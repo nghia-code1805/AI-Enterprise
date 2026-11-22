@@ -9,7 +9,7 @@ paths:
 
 Bổ sung cách làm cụ thể cho mục "Quy tắc nghiệp vụ và kỹ thuật bắt buộc" của `CLAUDE.md` gốc (không nhắc lại phần đã có ở đó).
 
-**Máy chặn, không chỉ nhắc:** các quy tắc dưới đây về `double`/`float`, `BigDecimal` (tạo từ `double`, `divide` thiếu scale), `Clock`, `@Profile` của controller và job, controller gọi repository, field injection, tenant từ request và `@NullMarked` do `ArchitectureRulesTest` chặn (`mep-core/src/test/java/vn/mep/`). Hook sau mỗi lần ghi file chỉ báo sớm. Muốn thêm quy tắc thì thêm hằng `public static final ArchRule` vào `MepArchitectureRules`, đưa vào `ALL`, và thêm vào `archfixtures.ArchFixtures` một mẫu vi phạm cùng một mẫu hợp lệ kèm test tương ứng; quy tắc viết sai sẽ lộ ra ở hai mẫu đó.
+**Máy chặn, không chỉ nhắc:** các quy tắc dưới đây về `double`/`float`, `BigDecimal` (tạo từ `double`, `divide` thiếu scale), `Clock`, `@Profile` của controller và job, controller gọi repository, field injection, tenant từ request và `@NullMarked` do `ArchitectureRulesTest` chặn (`mep-core/src/test/java/vn/mep/`). Phạm vi chặn là code trong `mep-core` và `mep-contracts`; `mep-integration` chưa được kiểm (hook vẫn báo sớm ở đó). Hook sau mỗi lần ghi file chỉ báo sớm. Muốn thêm quy tắc thì thêm hằng `public static final ArchRule` vào `MepArchitectureRules`, đưa vào `ALL`, và thêm vào `archfixtures.ArchFixtures` một mẫu vi phạm cùng một mẫu hợp lệ kèm test tương ứng; quy tắc viết sai sẽ lộ ra ở hai mẫu đó.
 
 ## Tiền và số lượng
 
@@ -46,6 +46,7 @@ Bổ sung cách làm cụ thể cho mục "Quy tắc nghiệp vụ và kỹ thu�
 ## Null
 
 - Mọi package có `@NullMarked` (`org.jspecify.annotations.NullMarked` trong `package-info.java`): tham số, giá trị trả về, field mặc định không null. NullAway (Error Prone) chặn lúc build ở code main của `vn.mep`; code test tắt NullAway nhưng vẫn chạy Error Prone.
+- NullAway kiểm theo `AnnotatedPackages=vn.mep`, nên package thiếu `@NullMarked` vẫn bị kiểm. `@NullMarked` là khai báo JSpecify cho IDE và công cụ khác, và được quy tắc `EVERY_PACKAGE_NULL_MARKED` bắt buộc.
 - Giá trị có thể null phải ghi `@Nullable` của JSpecify (`org.jspecify.annotations.Nullable`), không dùng `@Nullable` của thư viện khác.
 - Package mới phải có `package-info.java` gắn `@NullMarked`; `ArchitectureRulesTest` kiểm tra.
 - Thêm annotation processor mới (MapStruct, Hibernate...) vào `annotationProcessorPaths` của `maven-compiler-plugin` ở pom cha: khi đã khai báo danh sách này, javac không tự tìm processor trên classpath.

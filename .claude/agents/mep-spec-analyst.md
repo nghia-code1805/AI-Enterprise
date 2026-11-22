@@ -17,7 +17,7 @@ Nhận một tính năng hoặc câu hỏi, đọc tài liệu dự án và tr�
 2. `docs/adr/` — quyết định đã chấp nhận; ADR làm rõ hoặc thay đổi đặc tả thì theo ADR.
 3. `docs/spec/NN-*.md` — đặc tả (bản Markdown của docx gốc); số file = số mục.
 4. `docs/thuat-ngu.md` — tên bảng/lớp/mã sự kiện.
-5. `docs/phases/gdN/README.md` — phạm vi và checklist từng giai đoạn.
+5. `docs/phases/<base|gdN>/README.md` — phạm vi và checklist từng giai đoạn (kể cả `base`, nền tảng kỹ thuật làm trước GĐ 0).
 
 Bắt đầu từ mục 5 (bảng theo phân hệ) và `docs/thuat-ngu.md` để định vị, rồi đọc các mục liên quan: quy trình (4), hạch toán (6), giá thành (7), lương (8), kiến trúc (9), phân quyền (10), số dư đầu kỳ (11), lưu trữ (12), lộ trình (13).
 

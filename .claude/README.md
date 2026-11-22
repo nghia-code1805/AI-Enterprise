@@ -22,7 +22,7 @@ Cấu hình dùng chung cho cả nhóm (commit vào repo), trừ `settings.local
 | `/verify [core\|integration\|contracts]` | `mvnw verify` bằng JDK 21, tóm tắt lỗi theo nguyên nhân, nêu test bị bỏ qua |
 | `/modularity` | Chỉ chạy `ModularityTests`, giải thích vi phạm ranh giới module |
 | `/dev-up [db\|api\|worker\|gateway\|all]` | Bật PostgreSQL dev (cổng 55432) và các tiến trình, kiểm tra health |
-| `/phase-status [gdN]` | Tiến độ GĐ 0–5, việc kế tiếp, cổng kiểm tra |
+| `/phase-status [base\|gdN]` | Tiến độ base và GĐ 0–5, việc kế tiếp, cổng kiểm tra |
 | `/review-mep [phạm vi]` | Review thay đổi theo quy tắc MEP (agent `mep-rule-reviewer`, thêm `mep-accounting-expert` khi chạm hạch toán) |
 | `/spec <chủ đề>` | Tra cứu đặc tả, trả lời có dẫn mục |
 
@@ -67,9 +67,9 @@ Cấu hình dùng chung cho cả nhóm (commit vào repo), trừ `settings.local
 
 | Hook | Sự kiện | Việc |
 |---|---|---|
-| `session-context.mjs` | Đầu phiên, sau `/clear`, sau compact | Đưa vào ngữ cảnh: nhánh git, JDK, giai đoạn đang làm, việc kế tiếp |
+| `session-context.mjs` | Đầu phiên, sau `/clear`, sau compact | Đưa vào ngữ cảnh: nhánh git, JDK, giai đoạn đang làm (`base` trước, rồi `gd0`…), việc kế tiếp |
 | `guard-migrations.mjs` | Trước Edit/Write | Hỏi lại trước khi sửa migration đã có trên `main` |
-| `check-conventions.mjs` | Sau Edit/Write | Soát quy ước Java/SQL; vi phạm chắc chắn → Claude phải sửa ngay; dấu hiệu đáng ngờ → nhắc Claude tự xét |
+| `check-conventions.mjs` | Sau Edit/Write | Soát quy ước Java/SQL để báo sớm (chốt chặn là build: `ArchitectureRulesTest`, NullAway, Spotless, enforcer — ADR 0009); vi phạm chắc chắn → Claude phải sửa ngay; dấu hiệu đáng ngờ → nhắc Claude tự xét |
 
 Hook chạy bằng `node` dạng exec (không qua shell), nên chạy được cả khi Claude Code dùng Git Bash lẫn PowerShell.
 

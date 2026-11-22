@@ -8,7 +8,7 @@ allowed-tools: Read, Grep, Glob, Bash(git log*), Bash(git status*)
 
 1. Bảng tổng quan:
 
-   | Giai đoạn (base, GĐ) | Tên | Trạng thái | Việc chính | Cổng kiểm tra | Nhật ký gần nhất |
+   | Giai đoạn | Tên | Trạng thái | Việc chính | Cổng kiểm tra | Nhật ký gần nhất |
    |---|---|---|---|---|---|
 
    Cột việc chính và cổng dạng `đã xong/tổng`.

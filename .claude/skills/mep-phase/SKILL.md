@@ -6,7 +6,7 @@ argument-hint: "<việc đã làm> [base|gdN]"
 
 # Ghi tiến độ giai đoạn
 
-Mỗi giai đoạn có `docs/phases/<base|gdN>/README.md` (`base` là nền tảng kỹ thuật làm trước GĐ 0) gồm: Trạng thái, Phạm vi, Việc chính (checklist), Cổng kiểm tra (checklist), Bộ số liệu mẫu, Nhật ký. Lộ trình và cổng: mục 13.
+Mỗi giai đoạn có `docs/phases/<base|gdN>/README.md` (`base` là nền tảng kỹ thuật làm trước GĐ 0) gồm: Trạng thái, Phạm vi, Việc chính (checklist), Cổng kiểm tra (checklist), Bộ số liệu mẫu, Nhật ký. Lộ trình và cổng: mục 13. `base` không có mốc trong mục 13 (lộ trình đặc tả), nên bước đối chiếu mục 13 chỉ áp cho `gdN`; trạng thái của base ghi dạng `Đang làm — Mx` (Mx là mốc đang làm).
 
 ## Các bước
 

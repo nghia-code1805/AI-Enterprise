@@ -13,7 +13,7 @@ MEP là hệ thống quản trị doanh nghiệp sản xuất (ERP) bán dạng 
 
 ## Lệnh
 
-JAVA_HOME mặc định của máy dev này là JDK 8 → trỏ sang JDK 21 trước khi build (enforcer sẽ báo lỗi nếu quên):
+JAVA_HOME mặc định của máy dev này là JDK 8 → trỏ sang JDK 21 trước khi build. Quên thì JDK 8 chết ngay với `Unrecognized option: --add-exports` (`.mvn/jvm.config` có cờ này), trước cả khi enforcer chạy; JDK 9–20 thì enforcer báo cần JDK 21:
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_HOME\bin;$env:Path"
@@ -22,9 +22,9 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_H
 | Việc | Lệnh (PowerShell; bash dùng `./mvnw`) |
 |---|---|
 | Build + toàn bộ test | `.\mvnw.cmd -B verify` |
-| Định dạng code trước khi commit | `.\mvnw.cmd spotless:apply` (CI chạy `spotless:check`; `verify` cũng chạy check và hỏng build khi sai định dạng) |
 | Unit + kiểm tra tĩnh, không cần Docker | `.\mvnw.cmd -B verify -DskipITs` |
-| Chỉ test tích hợp | `.\mvnw.cmd -B verify -DskipUTs` |
+| Chỉ test tích hợp | `.\mvnw.cmd -B verify -DskipUTs` (chỉ `mep-core` có test `*IT`; `-DskipTests` bỏ cả unit lẫn IT) |
+| Định dạng code trước khi commit | `.\mvnw.cmd spotless:apply` (CI chạy `spotless:check`; `verify` cũng chạy check và hỏng build khi sai định dạng) |
 | Chỉ test ranh giới module | `.\mvnw.cmd -pl mep-core -am test "-Dtest=ModularityTests" "-Dsurefire.failIfNoSpecifiedTests=false"` |
 | PostgreSQL dev | `docker compose up -d` |
 | Chạy core-api (cổng 8180, chạy Flyway) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar` |
@@ -92,6 +92,7 @@ vn.mep.<module>/
 - Nhật ký thay đổi (ai, lúc nào, cũ/mới) cho dữ liệu chủ, chứng từ và quyền.
 - Kiểm tra lúc ghi (giữ hàng, hạn mức công nợ, cấp số) dùng `SELECT … FOR UPDATE` trong transaction; phần hiển thị dùng polling 15 giây ([ADR 0007](docs/adr/0007-polling-15-giay.md)).
 - Controller REST gắn `@Profile("api")`; job, poller outbox gắn `@Profile("worker")`.
+- Mọi package `@NullMarked` (JSpecify), NullAway chặn lúc biên dịch. Các quy tắc về tiền, `Clock`, profile, tenant, field injection do `ArchitectureRulesTest` chặn trong build ([ADR 0009](docs/adr/0009-rao-chan-chat-luong-tu-dong.md)); hook trong `.claude/` chỉ báo sớm.
 
 ## Flyway
 
@@ -104,7 +105,8 @@ vn.mep.<module>/
 
 - **Vòng phụ thuộc với accounting:** accounting phụ thuộc `events` của sales, purchasing, inventory, manufacturing, hr, finance, nên các module này **không được gọi `AccountingApi`** — Spring Modulith coi là vòng. Khi cần dữ liệu kế toán (ví dụ dư nợ để kiểm tra hạn mức), dùng đảo phụ thuộc (module nghiệp vụ khai báo interface trong API của mình, accounting cài đặt) và ghi ADR — xem hệ quả của ADR 0003.
 - **`vn.mep.contracts` nằm dưới `vn.mep`:** vì vậy lõi đặt `spring.modulith.detection-strategy: explicitly-annotated`; gói cấp 1 nào trong `mep-core` thiếu `@ApplicationModule` sẽ làm test fail.
-- **JDK:** máy dev mặc định JDK 8; build bằng JDK 21.
+- **JDK:** máy dev mặc định JDK 8; build bằng JDK 21. Quên đổi thì Maven chết ngay với `Unrecognized option: --add-exports` (từ `.mvn/jvm.config`), chưa tới enforcer.
+- **Biên dịch tăng dần:** sau khi đổi cấu hình biên dịch (`pom.xml`, `.mvn/jvm.config`), chạy `clean` — biên dịch tăng dần có thể báo "Nothing to compile" và bỏ qua NullAway/Error Prone.
 - **Spring Boot:** giữ nhánh 4.1.x (hỗ trợ mã nguồn mở đến 07/2027); nâng nhánh có kế hoạch mỗi năm, cùng bộ test đầy đủ.
 
 ## Quy ước

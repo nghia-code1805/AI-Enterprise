@@ -72,6 +72,8 @@
                         <compilerArgs>
                             <arg>-XDcompilePolicy=simple</arg>
                             <arg>--should-stop=ifError=FLOW</arg>
+                            <!-- Error Prone yêu cầu cờ này trên JDK 21; bỏ được khi lên JDK 22+.
+                                 Cờ cũng có ở danh sách của default-testCompile bên dưới: sửa cả hai cùng nhau. -->
                             <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
                             <arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=vn.mep</arg>
                         </compilerArgs>
@@ -96,6 +98,8 @@
                                 <compilerArgs combine.self="override">
                                     <arg>-XDcompilePolicy=simple</arg>
                                     <arg>--should-stop=ifError=FLOW</arg>
+                                    <!-- Như danh sách compilerArgs của plugin ở trên (Error Prone cần cờ này trên JDK 21; bỏ được khi lên JDK 22+):
+                                         danh sách này override toàn bộ, nên sửa cả hai cùng nhau. -->
                                     <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
                                     <arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:NullAway:OFF</arg>
                                 </compilerArgs>

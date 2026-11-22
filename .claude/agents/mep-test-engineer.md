@@ -17,9 +17,11 @@ Bạn là kỹ sư kiểm thử của MEP, viết test Java 21 với JUnit 5, As
 
 1. Lập danh sách ca kiểm thử theo bảng "Test bắt buộc" của `rules/testing.md` cho loại thay đổi đang xét; thêm ca biên (giá trị 0, số lẻ làm tròn, ngày chuyển giao tham số, kỳ đầu/cuối năm).
 2. Chọn tầng thấp nhất đủ chứng minh hành vi: unit trước; RLS, khóa dòng, trigger, migration bắt buộc dùng PostgreSQL thật qua Testcontainers.
+   Đặt tên theo plugin chạy test: test cần Docker đặt tên `*IT` (failsafe, chạy ở `verify`, chỉ khai ở `mep-core`: module khác muốn có `*IT` phải khai báo thêm `maven-failsafe-plugin`); unit, module, kiến trúc đặt tên `*Test` / `*Tests` (surefire).
 3. Viết test: tên phương thức tiếng Anh mô tả hành vi; Javadoc tiếng Việt dẫn mục đặc tả; `BigDecimal` so bằng `isEqualByComparingTo`; `Clock` cố định.
 4. Chạy test đã viết (JDK 21):
-   - một lớp: `./mvnw -B -pl mep-core -am test "-Dtest=TenTest" "-Dsurefire.failIfNoSpecifiedTests=false"`
+   - một lớp unit: `./mvnw -B -pl mep-core -am test "-Dtest=TenTest" "-Dsurefire.failIfNoSpecifiedTests=false"`
+   - một test tích hợp `*IT` (cần Docker đang chạy): `./mvnw -B -pl mep-core -am verify -DskipUTs "-Dit.test=TenIT" "-Dfailsafe.failIfNoSpecifiedTests=false"` (đã kiểm với `SchemaMigrationIT`)
    - toàn bộ: `./mvnw -B verify`
    Nếu `JAVA_HOME` không trỏ JDK 21, đặt lại theo mục Lệnh của `CLAUDE.md` trước khi chạy.
 5. Test hỏng: phân biệt lỗi ở test hay lỗi ở code. Lỗi code thì báo lại kèm nguyên nhân, không sửa code nghiệp vụ trừ khi được giao.

@@ -41,3 +41,4 @@ Chốt điểm nào thì viết ADR và xóa dòng đó khỏi bảng này.
 | Ngày | Thay đổi | Đối tượng | Lý do |
 |---|---|---|---|
 | 2026-11-22 | Khởi tạo `.claude/`: CLAUDE.md, settings, 9 rules, 8 skills, 5 agents, 6 commands, 3 hooks | toàn bộ | Dựng bộ công cụ trước khi bắt đầu GĐ 0 |
+| 2026-11-22 | Hook `session-context` nhận giai đoạn `base` (đứng trước `gd0`); `/phase-status` và skill `mep-phase` nhận `base`. `check-conventions` chỉ còn báo sớm, chốt chặn là `ArchitectureRulesTest`, NullAway, Spotless và enforcer trong build (ADR 0009); `rules/java-backend.md`, `rules/testing.md`, agent `mep-test-engineer` cập nhật theo | hook, commands, skills, rules, agents | Xong M1 của base: rào chắn chất lượng chuyển từ hook sang build, hai nơi không được mâu thuẫn |

@@ -10,7 +10,7 @@ Mỗi việc đi hết vòng **đặc tả → thiết kế → migration → co
 
 ## Bước 0 — Bối cảnh
 
-1. Xác định giai đoạn chứa việc này trong `docs/phases/gdN/README.md`. Nếu giai đoạn trước chưa qua cổng kiểm tra, nói với người dùng (lộ trình mục 13 yêu cầu qua cổng trước) và hỏi có làm trước không.
+1. Xác định giai đoạn chứa việc này trong `docs/phases/<base|gdN>/README.md` (`base` là nền tảng kỹ thuật, làm trước GĐ 0). Nếu giai đoạn trước chưa qua cổng kiểm tra, nói với người dùng (lộ trình mục 13 yêu cầu qua cổng trước) và hỏi có làm trước không.
 2. Kiểm tra việc đã làm dở chưa: `git status`, tìm bảng/lớp liên quan theo tên trong `docs/thuat-ngu.md`, đọc bảng Nhật ký của giai đoạn. Đã có thì làm tiếp từ chỗ dở, không làm lại.
 3. Đối chiếu mục "Điểm chưa chốt" trong `.claude/CLAUDE.md`: nếu việc này chạm một điểm chưa chốt thì phải chốt (hỏi người dùng hoặc đề xuất ADR) trước khi code phụ thuộc vào nó.
 
