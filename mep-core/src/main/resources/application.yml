@@ -1,0 +1,46 @@
+# Cấu hình chung cho cả hai vai trò của mep-core (profile api | worker).
+# Thông tin kết nối lấy từ biến môi trường; giá trị mặc định chỉ dành cho máy dev (docker-compose.yml).
+spring:
+  application:
+    name: mep-core
+  profiles:
+    default: api
+  datasource:
+    url: ${MEP_DB_URL:jdbc:postgresql://localhost:55432/mep}
+    username: ${MEP_DB_USER:mep}
+    password: ${MEP_DB_PASSWORD:mep}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none # Flyway là nguồn duy nhất của cấu trúc database
+  flyway:
+    # Mỗi module một schema và một thư mục migration (docs/adr/0005).
+    # Bảng lịch sử Flyway nằm ở schema đầu tiên (plt). Migration luôn ghi rõ tên schema.
+    schemas: plt,md,sal,pur,inv,mfg,qms,hr,acc,fin,bi
+    create-schemas: true
+    locations:
+      - classpath:db/migration/plt
+      - classpath:db/migration/md
+      - classpath:db/migration/sal
+      - classpath:db/migration/pur
+      - classpath:db/migration/inv
+      - classpath:db/migration/mfg
+      - classpath:db/migration/qms
+      - classpath:db/migration/hr
+      - classpath:db/migration/acc
+      - classpath:db/migration/fin
+      - classpath:db/migration/bi
+  modulith:
+    # Chỉ gói có @ApplicationModule mới là module. Cần vì mep-contracts (vn.mep.contracts) cũng nằm dưới vn.mep
+    # nhưng không phải module của lõi. ModularityTests chặn gói cấp 1 nào trong mep-core quên khai báo.
+    detection-strategy: explicitly-annotated
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

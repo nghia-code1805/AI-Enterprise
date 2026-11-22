@@ -1,0 +1,28 @@
+/**
+ * <b>Kế toán</b> – schema PostgreSQL {@code acc}, làm ở GĐ 1.
+ * <p>
+ * Bộ hạch toán (sự kiện → bút toán theo acc.posting_rule); sổ cái; công nợ phải thu, phải trả theo từng hóa đơn; TSCĐ và khấu hao; chi phí chờ phân bổ; giá thành; thuế; báo cáo tài chính theo TT99; khóa sổ.
+ * <p>
+ * Chứng từ chính: phiếu kế toán, bảng khấu hao, bảng giá thành.<br>
+ * Bảng dữ liệu cốt lõi: {@code account, posting_rule, journal_entry, journal_line, open_item, fixed_asset, cost_sheet, fiscal_period}.<br>
+ * Gói con (trong {@code internal}): gl, receivable, payable, asset, costing, tax.
+ * <p>
+ * Chỉ được phụ thuộc: {@code platform}, {@code masterdata}, {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
+ * <p>
+ * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
+ */
+@ApplicationModule(
+        displayName = "Kế toán",
+        allowedDependencies = {
+                "platform",
+                "masterdata",
+                "sales :: events",
+                "purchasing :: events",
+                "inventory :: events",
+                "manufacturing :: events",
+                "hr :: events",
+                "finance :: events"
+        })
+package vn.mep.accounting;
+
+import org.springframework.modulith.ApplicationModule;

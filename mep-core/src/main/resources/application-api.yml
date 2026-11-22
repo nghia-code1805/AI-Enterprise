@@ -1,0 +1,8 @@
+# core-api: REST, nhập và duyệt chứng từ. Chạy 2 bản sau load balancer (docs/spec/09-kien-truc.md, mục 9.2).
+# Chỉ vai trò này chạy Flyway migration (Flyway dùng advisory lock nên 2 bản khởi động cùng lúc vẫn an toàn).
+server:
+  port: ${MEP_API_PORT:8180}
+
+spring:
+  flyway:
+    enabled: true

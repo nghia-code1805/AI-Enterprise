@@ -1,0 +1,105 @@
+# Thuật ngữ và tên trong code
+
+Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này giữ hai bên khớp nhau. Tên bảng lấy đúng từ đặc tả ([mục 5](spec/05-phan-he.md)); tên lớp Java là tên dự kiến, đổi thì sửa ở đây trước.
+
+## Đối tượng nghiệp vụ
+
+| Tiếng Việt | Lớp Java (dự kiến) | Bảng | Module |
+|---|---|---|---|
+| Doanh nghiệp thuê | `Tenant` | `plt.tenant` | platform |
+| Người dùng | `AppUser` | `plt.app_user` | platform |
+| Vai trò / quyền / giao vai trò | `Role` / `Permission` / `UserRole` | `plt.role`, `plt.permission`, `plt.role_permission`, `plt.user_role` | platform |
+| Luồng phê duyệt / bước duyệt | `ApprovalFlow` / `ApprovalStep` | `plt.approval_flow`, `plt.approval_step` | platform |
+| Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
+| Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
+| Tham số pháp lý | `LegalParam` | `plt.legal_param` | platform |
+| Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |
+| Lô nhập dữ liệu | `ImportBatch` | `plt.import_batch` | platform |
+| Đơn vị tổ chức (pháp nhân, chi nhánh, nhà máy, phân xưởng, phòng ban, trung tâm chi phí) | `OrgUnit` | `md.org_unit` | masterdata |
+| Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
+| Liên kết bù trừ khách hàng – nhà cung cấp | `CustomerSupplierLink` | `md.customer_supplier_link` | masterdata |
+| Mặt hàng | `Item` | `md.item` | masterdata |
+| Quy đổi đơn vị tính | `UomConversion` | `md.uom_conversion` | masterdata |
+| Kho / vị trí (khu, kệ, ô) | `Warehouse` / `Location` | `md.warehouse`, `md.location` | masterdata |
+| Bảng giá | `PriceList` | `sal.price_list` | sales |
+| Báo giá | `Quotation` | `sal.quotation` | sales |
+| Đơn bán hàng | `SalesOrder`, `SalesOrderLine` | `sal.sales_order`, `sal.sales_order_line` | sales |
+| Hóa đơn bán (GTGT, điện tử) | `Invoice`, `InvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
+| Hàng bán bị trả lại | `SalesReturn` | `sal.sales_return` | sales |
+| Đề nghị mua | `Requisition` | `pur.requisition` | purchasing |
+| Yêu cầu báo giá | `Rfq` | `pur.rfq` | purchasing |
+| Đơn mua (PO) | `PurchaseOrder`, `PurchaseOrderLine` | `pur.purchase_order`, `pur.purchase_order_line` | purchasing |
+| Hóa đơn mua vào | `SupplierInvoice` | `pur.supplier_invoice` | purchasing |
+| Phiếu kho (nhập, xuất, chuyển, kiểm kê) | `StockMove` | `inv.stock_move` | inventory |
+| Tồn kho | `StockBalance` | `inv.stock_balance` | inventory |
+| Lô hàng | `Lot` | `inv.lot` | inventory |
+| Giữ hàng | `Reservation` | `inv.reservation` | inventory |
+| Lớp giá (tính giá xuất) | `CostLayer` | `inv.cost_layer` | inventory |
+| Định mức (BOM) | `Bom`, `BomLine` | `mfg.bom`, `mfg.bom_line` | manufacturing |
+| Quy trình công nghệ, công đoạn | `Routing`, `RoutingOp` | `mfg.routing`, `mfg.routing_op` | manufacturing |
+| Trung tâm công việc / máy | `WorkCenter` | `mfg.work_center` | manufacturing |
+| Lần chạy MRP | `MrpRun` | `mfg.mrp_run` | manufacturing |
+| Lệnh sản xuất | `ProductionOrder` | `mfg.production_order` | manufacturing |
+| Phiếu báo cáo công đoạn | `OperationReport` | `mfg.operation_report` | manufacturing |
+| Tiêu chuẩn kiểm tra / phiếu kiểm tra / phiếu xử lý lỗi | `InspectionPlan` / `Inspection` / `Ncr` | `qms.inspection_plan`, `qms.inspection`, `qms.ncr` | quality |
+| Nhân viên / hợp đồng / người phụ thuộc | `Employee` / `Contract` / `Dependent` | `hr.employee`, `hr.contract`, `hr.dependent` | hr |
+| Bảng chấm công / đơn nghỉ | `Timesheet` / `LeaveRequest` | `hr.timesheet`, `hr.leave_request` | hr |
+| Kỳ lương / khoản lương / phiếu lương | `PayPeriod` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.pay_period`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |
+| Tài khoản kế toán | `Account` | `acc.account` | accounting |
+| Quy tắc hạch toán | `PostingRule` | `acc.posting_rule` | accounting |
+| Bút toán (phiếu kế toán) | `JournalEntry`, `JournalLine` | `acc.journal_entry`, `acc.journal_line` | accounting |
+| Dòng công nợ mở | `OpenItem` | `acc.open_item` | accounting |
+| Tài sản cố định | `FixedAsset` | `acc.fixed_asset` | accounting |
+| Bảng tính giá thành | `CostSheet` | `acc.cost_sheet` | accounting |
+| Kỳ kế toán | `FiscalPeriod` | `acc.fiscal_period` | accounting |
+| Quỹ, tài khoản tiền | `CashAccount` | `fin.cash_account` | finance |
+| Phiếu thu / phiếu chi, ủy nhiệm chi | `Receipt` / `Payment` | `fin.receipt`, `fin.payment` | finance |
+| Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |
+| Ngân sách / khoản vay | `Budget` / `Loan` | `fin.budget`, `fin.loan` | finance |
+
+**Vòng đời chứng từ** ([mục 1](spec/01-tom-tat-gia-dinh.md), nguyên tắc 5): Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ = `DRAFT → PENDING_APPROVAL → APPROVED → POSTED` (dự kiến). Sửa chứng từ đã ghi sổ bằng chứng từ đảo, không có trạng thái "đã xóa".
+
+## Mã sự kiện hạch toán
+
+Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên record là dự kiến, chốt ở giai đoạn làm module đó; sự kiện của module nghiệp vụ nằm trong gói `vn.mep.<module>.events`.
+
+| Mã | Nghiệp vụ | Module phát | Record (dự kiến) |
+|---|---|---|---|
+| SAL-DLV | Xuất kho giao hàng | sales | `GoodsDelivered` |
+| SAL-INV | Hóa đơn bán hàng | sales | `SalesInvoiceIssued` |
+| SAL-RET | Hàng bán bị trả lại | sales | `SalesReturned` |
+| PUR-GR | Nhập kho hàng mua | purchasing | `GoodsReceived` |
+| PUR-INV | Hóa đơn mua vào | purchasing | `SupplierInvoiceRecorded` |
+| PUR-SVC | Hóa đơn dịch vụ mua ngoài | purchasing | `ServiceInvoiceRecorded` |
+| FA-ACQ | Mua tài sản cố định | purchasing | `FixedAssetPurchased` |
+| INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |
+| INV-ADJ | Kiểm kê thừa/thiếu | inventory | `StockCountAdjusted` |
+| MFG-ISS | Xuất NVL cho lệnh sản xuất | manufacturing | `MaterialIssued` |
+| MFG-RCV | Nhập kho sản phẩm | manufacturing | `FinishedGoodsReceived` |
+| HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved` |
+| FIN-RCV | Thu tiền khách hàng | finance | `CustomerPaymentReceived` |
+| FIN-PAY | Trả tiền nhà cung cấp | finance | `SupplierPaymentMade` |
+| FIN-SAL | Chi lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
+| MFG-CLOSE | Kết chuyển chi phí, giá thành | accounting (job giá thành) | — (nội bộ) |
+| ACC-NET | Bù trừ công nợ | accounting | — (nội bộ) |
+| ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển | accounting (job cuối kỳ) | — (nội bộ) |
+
+Phiếu kho của SAL-DLV, PUR-GR, MFG-ISS, MFG-RCV vẫn do module inventory ghi (nguyên tắc 3: tồn chỉ đổi qua phiếu kho); module nghiệp vụ gọi `InventoryApi` rồi phát sự kiện của mình.
+
+## Viết tắt
+
+| Viết tắt | Nghĩa |
+|---|---|
+| NVL / BTP / CCDC | Nguyên vật liệu / bán thành phẩm / công cụ dụng cụ |
+| TSCĐ | Tài sản cố định |
+| GTGT / TNCN | Thuế giá trị gia tăng (VAT) / thuế thu nhập cá nhân (PIT) |
+| BHXH / BHYT / BHTN / TNLĐ-BNN / KPCĐ | Bảo hiểm xã hội / y tế / thất nghiệp / tai nạn lao động – bệnh nghề nghiệp / kinh phí công đoàn |
+| NLĐ / NPT | Người lao động / người phụ thuộc |
+| BCTC | Báo cáo tài chính |
+| MTS / MTO | Sản xuất để tồn kho / sản xuất theo đơn hàng |
+| ATP | Số lượng có thể hứa giao (available-to-promise) |
+| MPS / MRP | Kế hoạch sản xuất tổng / hoạch định nhu cầu vật tư |
+| IQC / QC / NCR | Kiểm tra đầu vào / kiểm tra chất lượng / phiếu xử lý hàng không phù hợp |
+| OEE | Hiệu suất thiết bị tổng thể |
+| RLS / PITR | Row-Level Security / khôi phục theo thời điểm |
+| GĐ | Giai đoạn trong lộ trình ([mục 13](spec/13-lo-trinh.md)) |

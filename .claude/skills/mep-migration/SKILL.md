@@ -1,0 +1,63 @@
+---
+name: mep-migration
+description: Tạo hoặc sửa migration Flyway cho MEP đúng quy ước ADR 0005 — tên V<yyyyMMddHHmm>__<schema>_<mô_tả>.sql trong đúng thư mục schema, ghi rõ schema, tenant_id + Row-Level Security, kiểu numeric cho tiền/số lượng, khung bảng chứng từ (trạng thái, số chứng từ, lưu trữ, trigger chặn xóa), đổi cấu trúc hai bước, nạp tham số pháp lý. Dùng khi cần tạo bảng, thêm/đổi/xóa cột, index, policy RLS, trigger, nạp dữ liệu sẵn (hệ thống tài khoản TT99, tham số pháp lý 2026) hoặc khi người dùng nói "migration", "tạo bảng", "thêm cột", "đổi schema", "Flyway". Không dùng để sửa dữ liệu thật của khách (đó là việc vận hành, không phải migration).
+argument-hint: "<schema> <mô tả snake_case> [--table <bảng>] [--document]"
+---
+
+# Migration Flyway cho MEP
+
+Quy ước gốc: `CLAUDE.md` (mục Flyway), ADR 0004 (RLS), ADR 0005 (schema + Flyway theo module), mục 12 (lưu trữ). Hook `check-conventions` tự soát file sau khi ghi; hook `guard-migrations` hỏi lại trước khi sửa migration đã lên `main`.
+
+## 1. Chọn schema
+
+| Module | Schema | Module | Schema |
+|---|---|---|---|
+| platform | `plt` | manufacturing | `mfg` |
+| masterdata | `md` | quality | `qms` |
+| sales | `sal` | hr | `hr` |
+| purchasing | `pur` | accounting | `acc` |
+| inventory | `inv` | finance | `fin` |
+| | | reporting | `bi` |
+
+Bảng thuộc module làm chủ dữ liệu (mục 5). Một migration chỉ chạm schema của thư mục chứa nó.
+
+## 2. Tạo file bằng script
+
+```bash
+node .claude/skills/mep-migration/scripts/new-migration.mjs <schema> <mo_ta_snake_case> [--table <bang>] [--document] [--dry-run]
+```
+
+- Không cờ: file chỉ có phần đầu, dùng cho `alter table`, index, nạp dữ liệu.
+- `--table <bang>`: khung bảng nghiệp vụ (`id`, `tenant_id`, cột audit, `version`, index tenant, RLS + policy).
+- `--document`: thêm cột chứng từ (`org_unit_id`, `doc_date`, `doc_no`, `status`, `reversal_of_id`, `retention_class`, `retention_until`, `content_hash`), index duy nhất số chứng từ và trigger chặn xóa khi không còn là nháp.
+- `--dry-run`: chỉ in ra, không ghi.
+
+Script đặt phiên bản theo giờ máy và luôn lớn hơn mọi phiên bản đã có, nên không trùng giữa các thư mục. Mô tả viết snake_case tiếng Anh theo `docs/thuat-ngu.md` (ví dụ `create_sales_order`).
+
+Khung mẫu có dòng "KHUNG MẪU": kiểu khóa chính (`uuid`), kiểu `tenant_id` và biến phiên `app.tenant_id` là **đề xuất** chờ chốt ở GĐ 0. Khi bảng `plt` đầu tiên đã chốt các điểm này, sửa script cho khớp rồi mới dùng tiếp; xóa dòng "KHUNG MẪU" khỏi migration sau khi đã kiểm tra.
+
+## 3. Viết nội dung
+
+- Ghi rõ schema ở mọi đối tượng (`create table sal.x`, `on sal.x`, `references sal.x(id)`).
+- Tham chiếu module khác: chỉ cột id + comment bảng đích, không khóa ngoại (`customer_id uuid not null -- id của md.customer`).
+- Tiền VND `numeric(19,0)`; đơn giá, số lượng `numeric(19,4)`. Không dùng kiểu số thực.
+- Bảng dùng chung mọi tenant: thêm `-- global: <lý do>` ngay trên `create table`, không có `tenant_id`/RLS.
+- `comment on table/column` bằng tiếng Việt cho bảng và cột quan trọng.
+- Nạp dữ liệu sẵn:
+  - Tham số pháp lý vào `plt.legal_param` (migration trong thư mục `plt`): mỗi dòng có `effective_from`, `source_doc`; số liệu 2026 theo mục 8 — đối chiếu văn bản gốc.
+  - Hệ thống tài khoản TT99 vào `acc` (71 tài khoản cấp 1); không có TK 611, 631.
+
+## 4. Đổi cấu trúc bảng đã có
+
+Rolling deploy chạy song song 2 bản core-api (bản cũ và bản mới), nên làm hai bước:
+
+1. Phát hành 1: thêm cột/bảng mới (nullable hoặc có default), code ghi cả hai nơi hoặc đọc cột mới có dự phòng.
+2. Phát hành 2: khi không còn code dùng cái cũ, xóa/đổi tên/đổi kiểu bằng migration mới.
+
+Không bao giờ sửa migration đã lên `main` — sửa sai bằng migration mới.
+
+## 5. Kiểm chứng
+
+- Đọc lại thông báo của hook sau khi ghi file; sửa hết mục bị chặn.
+- Chạy `SchemaMigrationTests` (cần Docker) hoặc `/verify`. Docker tắt thì test tự bỏ qua — báo rõ là chưa kiểm chứng được migration.
+- Bảng mới có `tenant_id` → cần test cách ly tenant (rules/testing.md).

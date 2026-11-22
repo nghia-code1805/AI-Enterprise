@@ -1,0 +1,50 @@
+# Tài liệu MEP
+
+Đặc tả gốc là file `Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx` (21/11/2026) ở thư mục gốc repo. Thư mục `spec/` là bản Markdown của nó, **mỗi file một mục, giữ nguyên số mục**, để đọc và so sánh thay đổi trong Git.
+
+## Đặc tả (`spec/`)
+
+| Mục | File | Nội dung |
+|---|---|---|
+| 1 | [01-tom-tat-gia-dinh.md](spec/01-tom-tat-gia-dinh.md) | Tóm tắt, doanh nghiệp mẫu, 9 phân hệ, 6 nguyên tắc thiết kế |
+| 2 | [02-ban-do-phan-he.md](spec/02-ban-do-phan-he.md) | Bản đồ phân hệ, luồng sự kiện về Kế toán |
+| 3 | [03-du-lieu-chu.md](spec/03-du-lieu-chu.md) | 10 nhóm dữ liệu chủ, liên kết bù trừ khách hàng – nhà cung cấp |
+| 4 | [04-quy-trinh.md](spec/04-quy-trinh.md) | O2C, P2P, Plan-to-Produce, Hire-to-Pay, Record-to-Report |
+| 5 | [05-phan-he.md](spec/05-phan-he.md) | Chức năng, chứng từ, bảng cốt lõi của từng phân hệ |
+| 6 | [06-hach-toan.md](spec/06-hach-toan.md) | Ma trận hạch toán tự động theo TT99, quy tắc hạch toán mẫu |
+| 7 | [07-gia-thanh.md](spec/07-gia-thanh.md) | Giá thành theo lệnh, thứ tự chạy cuối kỳ |
+| 8 | [08-nhan-su-luong.md](spec/08-nhan-su-luong.md) | Công thức lương, tham số pháp lý 2026 |
+| 9 | [09-kien-truc.md](spec/09-kien-truc.md) | Kiến trúc kỹ thuật, cấu trúc code, outbox, rủi ro, thời gian thực |
+| 10 | [10-phan-quyen.md](spec/10-phan-quyen.md) | Phân quyền, vai trò mẫu, tách nhiệm, phê duyệt theo hạn mức |
+| 11 | [11-so-du-dau-ky.md](spec/11-so-du-dau-ky.md) | Số dư đầu kỳ, chuyển dữ liệu khách mới |
+| 12 | [12-luu-tru.md](spec/12-luu-tru.md) | Lưu trữ, tiêu hủy theo NĐ 174/2016 |
+| 13 | [13-lo-trinh.md](spec/13-lo-trinh.md) | Lộ trình 6 giai đoạn, 5 cổng kiểm tra |
+| 14 | [14-phap-ly.md](spec/14-phap-ly.md) | Căn cứ pháp lý và nguồn |
+
+Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, sơ đồ triển khai, lộ trình); mỗi hình có bản chữ trong file mục tương ứng.
+
+## Quyết định kiến trúc (`adr/`)
+
+| ADR | Quyết định |
+|---|---|
+| [0001](adr/0001-modular-monolith-va-integration-gateway.md) | Lõi modular monolith + một integration-gateway |
+| [0002](adr/0002-outbox-trong-postgresql.md) | Hàng đợi sự kiện là bảng outbox trong PostgreSQL |
+| [0003](adr/0003-hach-toan-qua-su-kien-va-posting-rule.md) | Phân hệ không tự ghi sổ cái; hạch toán theo quy tắc cấu hình |
+| [0004](adr/0004-multi-tenant-rls.md) | Multi-tenant bằng `tenant_id` + Row-Level Security |
+| [0005](adr/0005-schema-va-flyway-theo-module.md) | Mỗi module một schema và một thư mục Flyway |
+| [0006](adr/0006-tham-so-phap-ly-co-ngay-hieu-luc.md) | Tham số pháp lý có ngày hiệu lực |
+| [0007](adr/0007-polling-15-giay.md) | Polling 15 giây thay vì WebSocket/SSE |
+| [0008](adr/0008-tach-bang-khach-hang-nha-cung-cap.md) | Tách bảng khách hàng / nhà cung cấp + bảng liên kết bù trừ |
+
+Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
+
+## Giai đoạn (`phases/`)
+
+Mỗi giai đoạn một thư mục: phạm vi, việc chính, cổng kiểm tra, bộ số liệu mẫu, nhật ký.
+
+[GĐ 0](phases/gd0/README.md) · [GĐ 1](phases/gd1/README.md) · [GĐ 2](phases/gd2/README.md) · [GĐ 3](phases/gd3/README.md) · [GĐ 4](phases/gd4/README.md) · [GĐ 5](phases/gd5/README.md)
+
+## Khác
+
+- [thuat-ngu.md](thuat-ngu.md): thuật ngữ Việt ↔ tên lớp/bảng, mã sự kiện hạch toán, viết tắt.
+- Sơ đồ module sinh tự động khi chạy test: `mep-core/target/spring-modulith-docs/`.

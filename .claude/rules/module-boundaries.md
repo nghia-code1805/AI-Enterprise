@@ -1,0 +1,35 @@
+---
+paths:
+  - "mep-core/src/main/java/**"
+  - "mep-core/src/test/java/vn/mep/ModularityTests.java"
+---
+
+# Ranh giới module Spring Modulith
+
+Quy tắc bắt buộc ở `CLAUDE.md` gốc ("Quy tắc module"); file này nói cách áp dụng khi viết code. Hướng dẫn từng bước (thêm phương thức API, sự kiện, đảo phụ thuộc): skill `mep-module-boundary`.
+
+## Cái gì nằm ở đâu
+
+| Gói | Chứa | Module khác dùng được? |
+|---|---|---|
+| `vn.mep.<module>` (gốc) | `XxxApi` + kiểu mà API trả về/nhận vào (record DTO, enum) | Có |
+| `vn.mep.<module>.events` | record sự kiện bất biến, `@NamedInterface("events")` | Có, nếu `allowedDependencies` cho phép |
+| `vn.mep.<module>.internal…` | entity, repository, service, controller, cài đặt `XxxApi`, job | Không |
+
+- Kiểu trong chữ ký của `XxxApi` không được là kiểu trong `internal` — Spring Modulith coi đó là lộ kiểu nội bộ. Đặt record DTO ở gói gốc.
+- Cài đặt `XxxApi` nằm trong `internal`, có thể là lớp package-private gắn `@Service`.
+- Entity JPA không bao giờ đi ra khỏi module; tham chiếu module khác chỉ bằng id.
+
+## Phụ thuộc hiện khai báo (`package-info.java`)
+
+- `platform`: không phụ thuộc gì. `masterdata`: chỉ `platform`.
+- `accounting`: `platform`, `masterdata`, `<module> :: events` của sales, purchasing, inventory, manufacturing, hr, finance.
+- Các module còn lại chưa giới hạn bằng `allowedDependencies`, nhưng vẫn theo chiều nghiệp vụ → masterdata → platform và không tạo vòng.
+- `"sales"` trong `allowedDependencies` chỉ mở gói gốc; gói events cần ghi riêng `"sales :: events"`.
+
+## Bẫy thường gặp
+
+- Module trong danh sách trên gọi `AccountingApi` hoặc dùng `accounting.events` → vòng phụ thuộc. Cách xử lý: đảo phụ thuộc + ADR (skill `mep-module-boundary`).
+- Thêm gói cấp 1 mới dưới `vn.mep` trong `mep-core` mà không có `@ApplicationModule` → `ModularityTests` fail. Không thêm module ngoài 11 module khi chưa có ADR.
+- Spring `ApplicationEventPublisher` không thay cho outbox: sự kiện hạch toán và tích hợp luôn đi qua `plt.outbox_event` (ADR 0002).
+- Sau khi sửa `package-info.java`, thêm phụ thuộc mới hoặc chuyển lớp giữa các gói: chạy `/modularity`.

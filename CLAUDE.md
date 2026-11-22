@@ -1,0 +1,111 @@
+# CLAUDE.md
+
+Hướng dẫn cho Claude Code (và người mới vào dự án) khi làm việc trong repo MEP.
+
+## Dự án
+
+MEP là hệ thống quản trị doanh nghiệp sản xuất (ERP) bán dạng SaaS multi-tenant, kế toán theo Thông tư 99/2025/TT-BTC. Kiến trúc: lõi modular monolith (Spring Boot 4.1 + Spring Modulith 2.1, Java 21) + một integration-gateway, trên một PostgreSQL.
+
+- **Đặc tả:** `docs/spec/01..14-*.md`, chép từ file `Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx` ở thư mục gốc (docx là bản gốc). Đọc mục liên quan trước khi làm một tính năng; số mục trong code/tài liệu ("mục 7") khớp số file.
+- **Quyết định kiến trúc:** `docs/adr/`. **Thuật ngữ Việt ↔ tên trong code:** `docs/thuat-ngu.md`.
+- **Tiến độ:** `docs/phases/gd0..gd5/README.md` — đánh dấu checklist và ghi nhật ký khi xong việc.
+- **Hiện trạng:** mới có khung. 11 module có `XxxApi` rỗng, 11 schema rỗng; GĐ 0 chưa bắt đầu.
+
+## Lệnh
+
+JAVA_HOME mặc định của máy dev này là JDK 8 → trỏ sang JDK 21 trước khi build (enforcer sẽ báo lỗi nếu quên):
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+```
+
+| Việc | Lệnh (PowerShell; bash dùng `./mvnw`) |
+|---|---|
+| Build + toàn bộ test | `.\mvnw.cmd -B verify` |
+| Chỉ test ranh giới module | `.\mvnw.cmd -pl mep-core -am test "-Dtest=ModularityTests" "-Dsurefire.failIfNoSpecifiedTests=false"` |
+| PostgreSQL dev | `docker compose up -d` |
+| Chạy core-api (cổng 8180, chạy Flyway) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar` |
+| Chạy core-worker (cổng 8181) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=worker` |
+| Chạy integration-gateway (cổng 8190) | `java -jar mep-integration/target/mep-integration-0.1.0-SNAPSHOT.jar` |
+
+- `SchemaMigrationTests` dùng Testcontainers (PostgreSQL 17): cần Docker đang chạy, không có Docker thì tự bỏ qua.
+- `ModularityTests` sinh sơ đồ module vào `mep-core/target/spring-modulith-docs`.
+- Kết nối DB qua biến môi trường `MEP_DB_URL`, `MEP_DB_USER`, `MEP_DB_PASSWORD` (mặc định khớp `docker-compose.yml`: PostgreSQL dev ở cổng **55432**).
+- Cổng mặc định cố ý tránh 5432/5433/8080/8081 (máy dev này có PostgreSQL cài sẵn và dự án `pos-ban-hang` đang dùng các cổng đó). Đổi bằng `POSTGRES_PORT`, `MEP_API_PORT`, `MEP_WORKER_PORT`, `MEP_GATEWAY_PORT`.
+
+## Cấu trúc
+
+| Thư mục | Vai trò |
+|---|---|
+| `mep-core/` | Lõi: 1 JAR, profile `api` (mặc định) và `worker`; gói gốc `vn.mep` |
+| `mep-integration/` | integration-gateway: hóa đơn điện tử, ngân hàng, BHXH, máy chấm công; không ghi sổ sách |
+| `mep-contracts/` | DTO/hằng số dùng chung lõi ↔ gateway, Java thuần (không Spring) |
+| `mep-web/` | Frontend Angular — chưa khởi tạo |
+| `.claude/` | Bộ công cụ Claude Code: cách làm việc và điểm chưa chốt (`.claude/CLAUDE.md`), skills, agents, commands, rules theo đường dẫn, hooks — mục lục ở `.claude/README.md` |
+
+| Module (`vn.mep.*`) | Schema | GĐ | Việc chính |
+|---|---|---|---|
+| `platform` | `plt` | 0 | Tenant, phân quyền, phê duyệt, đánh số chứng từ, nhật ký, tham số pháp lý, outbox |
+| `masterdata` | `md` | 0 | Tổ chức, khách hàng, nhà cung cấp (+ liên kết bù trừ), mặt hàng, đơn vị tính, kho, vị trí |
+| `accounting` | `acc` | 1 | Bộ hạch toán, sổ cái, công nợ, TSCĐ, giá thành, thuế, BCTC, khóa sổ |
+| `finance` | `fin` | 1 | Thu chi, ngân hàng, dòng tiền, ngân sách, khoản vay |
+| `sales` | `sal` | 2 | Bảng giá, báo giá, đơn bán, giao hàng, hóa đơn điện tử, hàng trả lại |
+| `purchasing` | `pur` | 2 | Đề nghị mua, RFQ, đơn mua, đối chiếu 3 chiều |
+| `inventory` | `inv` | 2 | Phiếu kho, tồn theo lô/vị trí, giữ hàng, giá xuất kho |
+| `manufacturing` | `mfg` | 3 | BOM, routing, MPS, MRP, lệnh sản xuất, báo công đoạn |
+| `quality` | `qms` | 3 | Kiểm tra đầu vào/quá trình/thành phẩm, NCR |
+| `hr` | `hr` | 4 | Hồ sơ, chấm công, lương, bảo hiểm, thuế TNCN |
+| `reporting` | `bi` | 5 | Báo cáo, dashboard; chỉ đọc, đọc từ bản sao |
+
+Bố cục trong mỗi module:
+
+```text
+vn.mep.<module>/
+├── package-info.java   @ApplicationModule(displayName, allowedDependencies)
+├── XxxApi.java         interface công khai — module khác chỉ dùng cái này
+├── events/             record sự kiện, @NamedInterface("events")
+└── internal/           domain, web, infra và gói con nghiệp vụ — riêng tư
+```
+
+## Quy tắc module (bắt buộc — `ModularityTests` làm hỏng build nếu vi phạm)
+
+1. Chiều phụ thuộc: phân hệ nghiệp vụ → `masterdata` → `platform`, không có chiều ngược lại. `platform` không phụ thuộc module nào; `masterdata` chỉ phụ thuộc `platform`.
+2. Module khác chỉ được dùng `XxxApi` (gói gốc) và gói `events`; không chạm `internal`.
+3. `accounting` chỉ phụ thuộc `platform`, `masterdata` và `<module> :: events` của sales, purchasing, inventory, manufacturing, hr, finance; không gọi ngược để sửa dữ liệu nghiệp vụ.
+4. Mỗi module một schema; không khóa ngoại, không join chéo schema; dữ liệu của module khác đọc qua API của nó.
+5. Thêm module: tạo `package-info.java` có `@ApplicationModule` (lõi dùng `detection-strategy: explicitly-annotated`), thêm schema vào `spring.flyway.schemas`/`locations`, cập nhật danh sách trong `ModularityTests` và bảng trên. Không thêm module ngoài 11 module của đặc tả khi chưa có ADR.
+
+## Quy tắc nghiệp vụ và kỹ thuật bắt buộc
+
+- Tiền và số lượng dùng `BigDecimal`: VND scale 0; đơn giá, số lượng scale 4. Cấm `double`/`float` cho tiền và số lượng.
+- Mọi bảng nghiệp vụ có `tenant_id` (và đơn vị khi cần phạm vi dữ liệu); cách ly bằng Row-Level Security ([ADR 0004](docs/adr/0004-multi-tenant-rls.md)).
+- Vòng đời chứng từ: Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ. Số chứng từ cấp **khi duyệt**, theo tenant + loại + năm. Người lập không được tự duyệt.
+- Đã ghi sổ thì không sửa, không xóa — chỉ lập chứng từ đảo. Không xóa cứng dữ liệu kế toán (thời hạn lưu trữ ở [mục 12](docs/spec/12-luu-tru.md)).
+- Module nghiệp vụ **không ghi sổ cái**: ghi chứng từ + một dòng `plt.outbox_event` trong cùng transaction; `accounting` hạch toán theo `acc.posting_rule` ([ADR 0002](docs/adr/0002-outbox-trong-postgresql.md), [ADR 0003](docs/adr/0003-hach-toan-qua-su-kien-va-posting-rule.md)).
+- Tồn kho chỉ đổi qua phiếu kho (`inv.stock_move`) qua `InventoryApi`.
+- Thuế suất, tỷ lệ bảo hiểm, giảm trừ gia cảnh, lương tối thiểu… đọc từ `plt.legal_param` theo ngày hiệu lực; không viết cứng con số ([ADR 0006](docs/adr/0006-tham-so-phap-ly-co-ngay-hieu-luc.md)).
+- Không dùng TK 611, 631 (TT99 đã bỏ); chỉ kê khai thường xuyên.
+- Nhật ký thay đổi (ai, lúc nào, cũ/mới) cho dữ liệu chủ, chứng từ và quyền.
+- Kiểm tra lúc ghi (giữ hàng, hạn mức công nợ, cấp số) dùng `SELECT … FOR UPDATE` trong transaction; phần hiển thị dùng polling 15 giây ([ADR 0007](docs/adr/0007-polling-15-giay.md)).
+- Controller REST gắn `@Profile("api")`; job, poller outbox gắn `@Profile("worker")`.
+
+## Flyway
+
+- Migration ở `mep-core/src/main/resources/db/migration/<schema>/`, tên `V<yyyyMMddHHmm>__<schema>_<mô_tả>.sql` ([ADR 0005](docs/adr/0005-schema-va-flyway-theo-module.md)).
+- Luôn ghi rõ schema (`create table sal.sales_order …`); không dựa vào `search_path`.
+- Không sửa migration đã chạy ở môi trường thật; đổi cấu trúc theo hai bước (thêm trước, xóa ở lần sau).
+- Chỉ profile `api` chạy migration.
+
+## Bẫy đã biết
+
+- **Vòng phụ thuộc với accounting:** accounting phụ thuộc `events` của sales, purchasing, inventory, manufacturing, hr, finance, nên các module này **không được gọi `AccountingApi`** — Spring Modulith coi là vòng. Khi cần dữ liệu kế toán (ví dụ dư nợ để kiểm tra hạn mức), dùng đảo phụ thuộc (module nghiệp vụ khai báo interface trong API của mình, accounting cài đặt) và ghi ADR — xem hệ quả của ADR 0003.
+- **`vn.mep.contracts` nằm dưới `vn.mep`:** vì vậy lõi đặt `spring.modulith.detection-strategy: explicitly-annotated`; gói cấp 1 nào trong `mep-core` thiếu `@ApplicationModule` sẽ làm test fail.
+- **JDK:** máy dev mặc định JDK 8; build bằng JDK 21.
+- **Spring Boot:** giữ nhánh 4.1.x (hỗ trợ mã nguồn mở đến 07/2027); nâng nhánh có kế hoạch mỗi năm, cùng bộ test đầy đủ.
+
+## Quy ước
+
+- Tên lớp, bảng, cột, API bằng tiếng Anh theo `docs/thuat-ngu.md`; tài liệu, Javadoc, comment và thông điệp cho người dùng bằng tiếng Việt.
+- groupId và gói gốc: `vn.mep`.
+- Đổi quyết định kiến trúc → thêm ADR từ `docs/adr/0000-template.md`.
+- Sửa đặc tả → sửa cả `docs/spec` và file docx gốc.

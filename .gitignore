@@ -1,0 +1,34 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+*.swp
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+
+# Môi trường cục bộ (có mật khẩu) – chỉ commit .env.example
+.env
+
+# Claude Code: cấu hình riêng từng máy (JAVA_HOME…); .claude/ còn lại dùng chung
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Frontend (mep-web, khi khởi tạo Angular)
+node_modules/
+mep-web/dist/
+mep-web/.angular/
+
+# Log
+*.log
+
+# File khóa tạm của Word/Excel khi đang mở tài liệu
+~$*

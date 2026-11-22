@@ -1,0 +1,8 @@
+# core-worker: hạch toán từ outbox, MRP, giá thành, tính lương, job cuối kỳ, gửi việc sang integration-gateway.
+# Web server chỉ để phục vụ actuator (health, prometheus); controller nghiệp vụ gắn @Profile("api").
+server:
+  port: ${MEP_WORKER_PORT:8181}
+
+spring:
+  flyway:
+    enabled: false # chỉ core-api chạy migration

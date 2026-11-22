@@ -1,0 +1,24 @@
+# Môi trường dev: một PostgreSQL chính.
+# Production dùng dịch vụ managed có PITR + 1 bản sao chỉ đọc (docs/spec/09-kien-truc.md, mục 9.2).
+# Mở ra cổng 55432 (không phải 5432/5433) để không đụng PostgreSQL cài sẵn hay dự án khác trên máy dev.
+name: mep
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mep}
+      POSTGRES_USER: ${POSTGRES_USER:-mep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mep}
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

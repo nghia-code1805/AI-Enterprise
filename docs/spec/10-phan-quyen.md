@@ -1,0 +1,59 @@
+# 10. Phân quyền và kiểm soát nội bộ
+
+Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng từ ảnh hưởng tiền, hàng, sổ sách phải do người khác người lập duyệt, theo hạn mức mỗi doanh nghiệp tự cấu hình. Phần này là công cụ để khách hàng thực hiện quy chế quản trị nội bộ mà Thông tư 99 yêu cầu doanh nghiệp tự xây dựng: phân định rõ quyền, nghĩa vụ, trách nhiệm của từng bộ phận, cá nhân trong việc tạo lập, thực hiện, quản lý và kiểm soát giao dịch.
+
+## 10.1 Mô hình phân quyền
+
+- Quyền = chức năng × hành động (xem, tạo, sửa, duyệt, hủy, xuất file), ví dụ `sales.order:approve`.
+- Vai trò = tập quyền; một người có thể có nhiều vai trò.
+- Phạm vi dữ liệu gắn với từng lần giao vai trò: pháp nhân, chi nhánh, kho, phân xưởng. Thủ kho A chỉ thấy và lập phiếu cho kho A.
+- Quyền nhạy cảm tách riêng: xem lương, xem giá vốn và giá mua, sửa tài khoản ngân hàng của nhà cung cấp, sửa tham số pháp lý, mở lại kỳ đã khóa.
+- Bảng dữ liệu: `plt.permission, plt.role, plt.role_permission, plt.user_role(user_id, role_id, org_unit_id)`; kiểm tra quyền ở tầng service bằng `@PreAuthorize`, phạm vi dữ liệu lọc trong truy vấn cùng lúc với `tenant_id`.
+
+## 10.2 Vai trò mẫu
+
+| Vai trò | Được làm | Không được làm |
+|---|---|---|
+| Quản trị doanh nghiệp | Tạo người dùng, giao vai trò, cấu hình luồng duyệt | Duyệt chứng từ nghiệp vụ |
+| Nhân viên bán hàng | Báo giá, đơn bán | Xem giá vốn; duyệt đơn vượt hạn mức |
+| Trưởng phòng kinh doanh | Duyệt đơn bán, chiết khấu trong hạn mức | Sửa hóa đơn đã phát hành |
+| Nhân viên mua hàng | Đề nghị mua, đơn mua | Xác nhận nhập kho; duyệt thanh toán |
+| Thủ kho | Phiếu nhập, xuất, chuyển, kiểm kê ở kho được giao | Sửa đơn giá; sửa tồn không qua phiếu |
+| Quản đốc, kế hoạch | Lệnh sản xuất, báo công đoạn, yêu cầu cấp NVL | Xuất kho trực tiếp |
+| Nhân sự | Hồ sơ, chấm công, tính lương | Duyệt chi lương |
+| Kế toán viên | Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi | Khóa hoặc mở kỳ |
+| Kế toán trưởng | Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính | Tự lập rồi tự duyệt cùng một chứng từ |
+| Thủ quỹ | Phiếu thu, phiếu chi tiền mặt đã duyệt | Lập đề nghị thanh toán |
+| Giám đốc | Duyệt ở hạn mức cao nhất, xem toàn bộ báo cáo | — |
+
+## 10.3 Tách nhiệm: các cặp việc một người không được làm cả hai
+
+- Lập chứng từ và duyệt chính chứng từ đó (hệ thống chặn cứng).
+- Sửa tài khoản ngân hàng của nhà cung cấp và duyệt thanh toán cho nhà cung cấp đó; thanh toán trong 7 ngày sau khi đổi tài khoản phải duyệt thêm một cấp.
+- Lập đơn mua và xác nhận nhập kho của chính đơn đó.
+- Giữ kho (số lượng) và ghi sổ kế toán (giá trị).
+- Tính lương và duyệt chi lương.
+- Giữ quỹ tiền mặt và lập đề nghị chi.
+
+Khi giao vai trò tạo ra một cặp xung đột, hệ thống cảnh báo và yêu cầu Giám đốc xác nhận; doanh nghiệp nhỏ ít người có thể chấp nhận ngoại lệ nhưng ngoại lệ được ghi lại để kiểm toán.
+
+## 10.4 Phê duyệt theo hạn mức (cấu hình mặc định, mỗi doanh nghiệp tự sửa)
+
+| Chứng từ | Điều kiện | Người duyệt |
+|---|---|---|
+| Đơn bán | Vượt hạn mức công nợ, hoặc chiết khấu vượt mức cho phép | Trưởng phòng kinh doanh, rồi Giám đốc |
+| Đơn mua | Theo giá trị: dưới ngưỡng 1 / từ ngưỡng 1 trở lên | Trưởng phòng mua / Giám đốc |
+| Đề nghị thanh toán | Mọi trường hợp | Kế toán trưởng, rồi Giám đốc nếu vượt ngưỡng |
+| Bút toán thủ công | Mọi trường hợp | Kế toán trưởng |
+| Điều chỉnh tồn sau kiểm kê (INV-ADJ) | Mọi trường hợp | Kế toán trưởng và Giám đốc |
+| Bảng lương | Mỗi kỳ lương | Trưởng phòng nhân sự, rồi Giám đốc |
+| Mở lại kỳ đã khóa | Bắt buộc ghi lý do | Kế toán trưởng |
+
+Luồng duyệt lưu ở `plt.approval_flow(doc_type, condition, steps)`; mỗi lần duyệt ghi người, thời điểm, quyết định và ý kiến vào `plt.approval_step`. Ngưỡng tiền là tham số của từng doanh nghiệp, không viết cứng.
+
+## 10.5 Kiểm soát kỹ thuật đi kèm
+
+- Nhật ký thay đổi cho dữ liệu chủ, chứng từ và quyền: ai, lúc nào, từ đâu, giá trị cũ và mới; không ai, kể cả quản trị, xóa được nhật ký.
+- Đăng nhập hai lớp bắt buộc cho vai trò duyệt tiền, khóa kỳ và quản trị.
+- Báo cáo rà soát quyền hằng quý: ai đang có quyền gì, quyền nào không dùng 90 ngày, người đã nghỉ việc còn tài khoản không.
+- Cảnh báo bất thường: đổi tài khoản ngân hàng nhà cung cấp ngay trước kỳ thanh toán, chứng từ ghi lùi ngày vào kỳ sắp khóa.

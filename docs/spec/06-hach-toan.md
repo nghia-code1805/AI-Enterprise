@@ -1,0 +1,51 @@
+# 6. Ma trận hạch toán tự động
+
+Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ thống tài khoản Thông tư 99/2025; quy tắc lưu trong bảng `acc.posting_rule` nên mỗi doanh nghiệp thuê có thể đổi sang tài khoản chi tiết của mình mà không sửa code.
+
+| Mã sự kiện | Nghiệp vụ | Nợ | Có | Ghi chú |
+|---|---|---|---|---|
+| SAL-DLV | Xuất kho giao hàng | 632 | 155 (156 nếu là hàng hóa) | Giá xuất kho; gửi đại lý thì Nợ 157 |
+| SAL-INV | Hóa đơn bán hàng | 131 | 511, 3331 | Sinh một dòng công nợ mở (`open_item`) cho hóa đơn |
+| SAL-RET | Hàng bán bị trả lại | 521, 3331 | 131 | Kèm nhập lại kho: Nợ 155 / Có 632 |
+| FIN-RCV | Thu tiền khách hàng | 111, 112 | 131 | Đóng dòng công nợ mở của hóa đơn |
+| PUR-GR | Nhập kho hàng mua | 152, 153, 156 | 331 | Theo giá đơn mua (tạm tính nếu chưa có hóa đơn) |
+| PUR-INV | Hóa đơn mua vào | 133 | 331 | Chênh lệch giá hóa đơn so với tạm tính: điều chỉnh 152 (hoặc 632 nếu hàng đã xuất) |
+| PUR-SVC | Hóa đơn dịch vụ mua ngoài (điện, vận chuyển, sửa chữa) | 627, 641, 642, 133 | 331 | Theo bộ phận sử dụng dịch vụ; không qua kho |
+| FA-ACQ | Mua tài sản cố định | 211, 133 | 331 | Đồng thời tạo thẻ TSCĐ để ACC-DEP tính khấu hao |
+| FIN-PAY | Trả tiền nhà cung cấp | 331 | 111, 112 | |
+| ACC-NET | Bù trừ công nợ giữa khách hàng và nhà cung cấp đã liên kết | 331 | 131 | Số tiền = số nhỏ hơn giữa phải thu và phải trả; đóng dòng công nợ mở ở cả hai bên |
+| MFG-ISS | Xuất NVL cho lệnh sản xuất | 621 | 152 | Chi tiết theo mã lệnh |
+| INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | 627 | 152, 153 | CCDC giá trị lớn: qua 242 rồi phân bổ |
+| INV-ADJ | Kiểm kê: thiếu hoặc thừa so với sổ | Thiếu: 138 · Thừa: 152, 155 | Thiếu: 152, 155 · Thừa: 338 | Chờ xử lý theo biên bản kiểm kê, sau đó kết chuyển theo quyết định xử lý |
+| MFG-RCV | Nhập kho sản phẩm | 155 | 154 | Giá tạm tính, điều chỉnh ở MFG-CLOSE |
+| MFG-CLOSE | Kết chuyển chi phí, giá thành | 154 | 621, 622, 627 | Chênh lệch giá thực tế so với tạm tính: điều chỉnh 155 và 632 |
+| HR-PAY | Lương phải trả | 622, 627, 641, 642 | 334 | Theo bộ phận của nhân viên; 622 chi tiết theo lệnh |
+| HR-INS | Trích bảo hiểm, KPCĐ phần doanh nghiệp | 622, 627, 641, 642 | 338 | 21,5% bảo hiểm + 2% KPCĐ |
+| HR-INS | Khấu trừ lương nhân viên | 334 | 338, 3335 | 10,5% bảo hiểm; thuế TNCN vào 3335 |
+| FIN-SAL | Chi lương, nộp bảo hiểm, nộp thuế TNCN | 334, 338, 3335 | 112 | |
+| ACC-DEP | Khấu hao TSCĐ | 627, 641, 642 | 214 | Theo bộ phận sử dụng tài sản |
+| ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
+| ACC-VAT | Khấu trừ thuế GTGT cuối tháng | 3331 | 133 | |
+| ACC-FX | Đánh giá lại ngoại tệ | 413 | 515 hoặc 635 | Kết chuyển chênh lệch sau khi đánh giá lại |
+| ACC-CLOSE | Kết chuyển xác định kết quả | 511, 515, 711 → 911; 911 → 632, 635, 641, 642, 811, 821 | | Lãi/lỗ cuối cùng vào 421 |
+
+**Không dùng TK 611 và 631:** Thông tư 99 đã bỏ hai tài khoản này, nên hệ thống chỉ hỗ trợ kê khai thường xuyên.
+
+## Quy tắc hạch toán mẫu
+
+Mỗi dòng là một bản ghi của `acc.posting_rule`:
+
+```yaml
+event: SAL-INV
+lines:
+  - debit:  "${customer.receivableAccount}"   # mặc định 131
+    amount: "${invoice.totalWithTax}"
+    dims:   [customer, invoice]
+  - credit: "${line.item.revenueAccount}"     # mặc định 511
+    amount: "${line.amountBeforeTax}"
+    dims:   [item, costCenter]
+  - credit: "${line.taxCode.outputAccount}"   # mặc định 3331
+    amount: "${line.taxAmount}"
+```
+
+Bộ hạch toán luôn kiểm tra **tổng Nợ = tổng Có** và **kỳ chưa khóa** trước khi ghi; sự kiện lỗi nằm lại trong hàng đợi để kế toán xử lý, không chặn nghiệp vụ ở kho hay bán hàng.
