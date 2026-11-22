@@ -4,7 +4,11 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import javax.sql.DataSource;
+import net.ttddyy.dsproxy.support.ProxyDataSource;
+import net.ttddyy.dsproxy.support.ProxyDataSourceBuilder;
 import org.flywaydb.core.api.Location;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -41,6 +45,27 @@ public class MepTestDatabaseConfiguration {
     @Primary
     MutableClock mutableClock() {
         return new MutableClock(Instant.parse("2026-01-15T01:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+    }
+
+    /**
+     * Bọc mọi {@link DataSource} của ứng dụng bằng proxy đếm câu SQL ({@code datasource-proxy}) cho {@link SqlCounter}.
+     * Phải là {@code static}: {@code BeanPostProcessor} được tạo rất sớm, trước các bean cấu hình thường. Bỏ qua
+     * {@code DataSource} đã là proxy để không bọc hai lần.
+     */
+    @Bean
+    static BeanPostProcessor sqlCountingDataSourcePostProcessor() {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(Object bean, String beanName) {
+                if (bean instanceof DataSource dataSource && !(bean instanceof ProxyDataSource)) {
+                    return ProxyDataSourceBuilder.create(dataSource)
+                            .name("mep")
+                            .countQuery()
+                            .build();
+                }
+                return bean;
+            }
+        };
     }
 
     /** Nối thư mục migration của test vào danh sách {@code spring.flyway.locations} sẵn có, không thay thế. */

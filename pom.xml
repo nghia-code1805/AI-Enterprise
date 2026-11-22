@@ -33,6 +33,8 @@
         <jacoco.version>0.8.16</jacoco.version>
         <error-prone.version>2.53.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
+        <!-- Đếm câu SQL trong test (phát hiện N+1); Spring Boot không quản lý thư viện này -->
+        <datasource-proxy.version>1.11.1</datasource-proxy.version>
         <!-- Bỏ qua unit test (surefire): mvnw verify -DskipUTs. Test tích hợp (*IT, failsafe) bỏ qua bằng -DskipITs. -->
         <!-- skipUTs lấy mặc định từ skipTests: khi pom đặt giá trị tường minh cho <skipTests> của surefire, Maven bỏ qua cờ dòng lệnh -DskipTests;
              đi qua skipUTs thì -DskipTests vẫn bỏ qua cả unit lẫn IT như quen thuộc (dev-up, CI), còn -DskipUTs chỉ bỏ qua unit. -->
@@ -46,6 +48,11 @@
                 <groupId>vn.mep</groupId>
                 <artifactId>mep-contracts</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.ttddyy</groupId>
+                <artifactId>datasource-proxy</artifactId>
+                <version>${datasource-proxy.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.modulith</groupId>

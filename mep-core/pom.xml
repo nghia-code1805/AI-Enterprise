@@ -92,6 +92,12 @@
             <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Đếm câu SQL theo loại trong test tích hợp (SqlCounter) -->
+        <dependency>
+            <groupId>net.ttddyy</groupId>
+            <artifactId>datasource-proxy</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

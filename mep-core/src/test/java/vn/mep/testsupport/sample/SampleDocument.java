@@ -1,11 +1,16 @@
 package vn.mep.testsupport.sample;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import vn.mep.platform.kernel.TenantEntity;
 
@@ -27,6 +32,10 @@ public class SampleDocument extends TenantEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private SampleStatus status;
+
+    /** Dòng của chứng từ; nạp lười, lưu/xóa theo chứng từ. */
+    @OneToMany(mappedBy = "document", cascade = CascadeType.ALL)
+    private List<SampleDocumentLine> lines = new ArrayList<>();
 
     /** Dành cho JPA. */
     protected SampleDocument() {
@@ -59,5 +68,17 @@ public class SampleDocument extends TenantEntity {
 
     public void changeStatus(SampleStatus newStatus) {
         this.status = Objects.requireNonNull(newStatus, "newStatus");
+    }
+
+    /** Danh sách dòng (chỉ đọc). Lần đầu chạm vào một chứng từ đã nạp từ database sẽ nạp lười bằng một câu SELECT. */
+    public List<SampleDocumentLine> getLines() {
+        return Collections.unmodifiableList(lines);
+    }
+
+    /** Thêm một dòng vào chứng từ; dòng được lưu cùng chứng từ (cascade). */
+    public SampleDocumentLine addLine(int lineNo, BigDecimal quantity) {
+        SampleDocumentLine line = new SampleDocumentLine(this, lineNo, quantity);
+        lines.add(line);
+        return line;
     }
 }
