@@ -1,0 +1,191 @@
+package vn.mep;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static vn.mep.MepArchitectureRules.CONTROLLERS_DO_NOT_USE_REPOSITORIES;
+import static vn.mep.MepArchitectureRules.CONTROLLERS_ONLY_IN_API_PROFILE;
+import static vn.mep.MepArchitectureRules.EVERY_PACKAGE_NULL_MARKED;
+import static vn.mep.MepArchitectureRules.NO_BIGDECIMAL_FROM_DOUBLE;
+import static vn.mep.MepArchitectureRules.NO_DIVIDE_WITHOUT_SCALE;
+import static vn.mep.MepArchitectureRules.NO_FIELD_INJECTION;
+import static vn.mep.MepArchitectureRules.NO_FLOATING_POINT;
+import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
+import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
+import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
+
+import archfixtures.ArchFixtures.BigDecimalFromDouble;
+import archfixtures.ArchFixtures.BigDecimalFromString;
+import archfixtures.ArchFixtures.ComposedApiController;
+import archfixtures.ArchFixtures.ConstructorInjected;
+import archfixtures.ArchFixtures.ControllerInApiAndDev;
+import archfixtures.ArchFixtures.ControllerNotInWorker;
+import archfixtures.ArchFixtures.ControllerUsingRepository;
+import archfixtures.ArchFixtures.ControllerWithoutProfile;
+import archfixtures.ArchFixtures.DivideWithScale;
+import archfixtures.ArchFixtures.DivideWithoutScale;
+import archfixtures.ArchFixtures.FieldInjected;
+import archfixtures.ArchFixtures.InjectedClockUser;
+import archfixtures.ArchFixtures.JobInWorker;
+import archfixtures.ArchFixtures.JobWithoutProfile;
+import archfixtures.ArchFixtures.LambdaReturningDouble;
+import archfixtures.ArchFixtures.MoneyWithBigDecimal;
+import archfixtures.ArchFixtures.MoneyWithDouble;
+import archfixtures.ArchFixtures.SystemClockUser;
+import archfixtures.ArchFixtures.TenantFromHeader;
+import archfixtures.ArchFixtures.TenantFromRequestParam;
+import archfixtures.marked.MarkedClass;
+import archfixtures.unmarked.UnmarkedClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+
+/**
+ * Chặn build khi code của lõi vi phạm quy tắc kỹ thuật bắt buộc của dự án ({@link MepArchitectureRules}):
+ * tiền không dùng số thực, giờ lấy từ {@code Clock}, controller/job gắn đúng profile, tenant không đến từ
+ * request, mọi gói đều {@code @NullMarked}.
+ * <p>
+ * Có hai nhóm test. {@link #productionCodeFollowsEveryRule()} chạy từng quy tắc trên code thật ({@code vn.mep},
+ * không tính test). Các test còn lại chạy quy tắc trên lớp mẫu trong {@code archfixtures}: mỗi quy tắc có một
+ * mẫu vi phạm và một mẫu hợp lệ, nên quy tắc viết sai (bắt thiếu hoặc bắt nhầm) sẽ lộ ra ở đây, không phải đợi
+ * đến khi có code thật để phát hiện.
+ */
+class ArchitectureRulesTest {
+
+    private static final JavaClasses PRODUCTION = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("vn.mep");
+
+    @TestFactory
+    Stream<DynamicTest> productionCodeFollowsEveryRule() {
+        return MepArchitectureRules.ALL.stream()
+                .map(rule -> DynamicTest.dynamicTest(rule.getDescription(), () -> rule.check(PRODUCTION)));
+    }
+
+    @Test
+    void floatingPointFieldIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, MoneyWithDouble.class)).isTrue();
+    }
+
+    @Test
+    void bigDecimalFieldIsAccepted() {
+        assertThat(violates(NO_FLOATING_POINT, MoneyWithBigDecimal.class)).isFalse();
+    }
+
+    @Test
+    void floatingPointRuleIgnoresSyntheticLambdaMethods() {
+        assertThat(violates(NO_FLOATING_POINT, LambdaReturningDouble.class)).isFalse();
+    }
+
+    @Test
+    void bigDecimalFromDoubleIsRejected() {
+        assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalFromDouble.class))
+                .isTrue();
+    }
+
+    @Test
+    void bigDecimalFromStringIsAccepted() {
+        assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalFromString.class))
+                .isFalse();
+    }
+
+    @Test
+    void divideWithoutScaleIsRejected() {
+        assertThat(violates(NO_DIVIDE_WITHOUT_SCALE, DivideWithoutScale.class)).isTrue();
+    }
+
+    @Test
+    void divideWithScaleAndRoundingIsAccepted() {
+        assertThat(violates(NO_DIVIDE_WITHOUT_SCALE, DivideWithScale.class)).isFalse();
+    }
+
+    @Test
+    void systemClockIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, SystemClockUser.class)).isTrue();
+    }
+
+    @Test
+    void injectedClockIsAccepted() {
+        assertThat(violates(NO_SYSTEM_CLOCK, InjectedClockUser.class)).isFalse();
+    }
+
+    @Test
+    void controllerWithoutProfileIsRejected() {
+        assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ControllerWithoutProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerWithNegatedWorkerProfileIsRejected() {
+        assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ControllerNotInWorker.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerWithApiAmongProfilesIsAccepted() {
+        assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ControllerInApiAndDev.class))
+                .isFalse();
+    }
+
+    @Test
+    void controllerWithComposedApiAnnotationIsAccepted() {
+        assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ComposedApiController.class))
+                .isFalse();
+    }
+
+    @Test
+    void scheduledJobWithoutWorkerProfileIsRejected() {
+        assertThat(violates(SCHEDULED_ONLY_IN_WORKER_PROFILE, JobWithoutProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void scheduledJobInWorkerProfileIsAccepted() {
+        assertThat(violates(SCHEDULED_ONLY_IN_WORKER_PROFILE, JobInWorker.class))
+                .isFalse();
+    }
+
+    @Test
+    void controllerUsingRepositoryIsRejected() {
+        assertThat(violates(CONTROLLERS_DO_NOT_USE_REPOSITORIES, ControllerUsingRepository.class))
+                .isTrue();
+    }
+
+    @Test
+    void fieldInjectionIsRejected() {
+        assertThat(violates(NO_FIELD_INJECTION, FieldInjected.class)).isTrue();
+    }
+
+    @Test
+    void constructorInjectionIsAccepted() {
+        assertThat(violates(NO_FIELD_INJECTION, ConstructorInjected.class)).isFalse();
+    }
+
+    @Test
+    void tenantRequestParamIsRejected() {
+        assertThat(violates(TENANT_NOT_FROM_REQUEST, TenantFromRequestParam.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantRequestHeaderIsRejected() {
+        assertThat(violates(TENANT_NOT_FROM_REQUEST, TenantFromHeader.class)).isTrue();
+    }
+
+    @Test
+    void classInUnmarkedPackageIsRejected() {
+        assertThat(violates(EVERY_PACKAGE_NULL_MARKED, UnmarkedClass.class)).isTrue();
+    }
+
+    @Test
+    void classInNullMarkedPackageIsAccepted() {
+        assertThat(violates(EVERY_PACKAGE_NULL_MARKED, MarkedClass.class)).isFalse();
+    }
+
+    private static boolean violates(ArchRule rule, Class<?>... classes) {
+        return rule.evaluate(new ClassFileImporter().importClasses(classes)).hasViolation();
+    }
+}

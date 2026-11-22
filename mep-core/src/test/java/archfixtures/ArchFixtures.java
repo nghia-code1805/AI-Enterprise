@@ -1,0 +1,192 @@
+package archfixtures;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.ToDoubleFunction;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
+import org.springframework.data.repository.Repository;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Các lớp mẫu cho {@code ArchitectureRulesTest}: mỗi quy tắc của {@code MepArchitectureRules}
+ * có một lớp cố ý vi phạm và một lớp hợp lệ tương ứng.
+ * <p>
+ * Đặt ngoài gói {@code vn.mep} để {@code @SpringBootTest} không quét thành bean và để các quy tắc
+ * chạy trên code thật ({@code vn.mep}) không bắt nhầm chính các lớp cố ý sai này.
+ */
+public final class ArchFixtures {
+
+    private ArchFixtures() {}
+
+    // ---- NO_FLOATING_POINT ----
+
+    /** Vi phạm: field kiểu double. */
+    public static class MoneyWithDouble {
+        double amount;
+    }
+
+    /** Hợp lệ: field kiểu BigDecimal. */
+    public static class MoneyWithBigDecimal {
+        BigDecimal amount;
+    }
+
+    /**
+     * Hợp lệ: lambda sinh ra method synthetic {@code lambda$new$0(List)} trả về double; quy tắc phải bỏ
+     * qua method synthetic vì người viết không khai báo kiểu đó.
+     */
+    public static class LambdaReturningDouble {
+        final ToDoubleFunction<List<String>> size = list -> list.size();
+    }
+
+    // ---- NO_BIGDECIMAL_FROM_DOUBLE ----
+
+    /** Vi phạm: tạo BigDecimal từ double, giữ nguyên sai số nhị phân. */
+    @SuppressWarnings("BigDecimalLiteralDouble") // Mẫu cố ý sai: Error Prone cũng cảnh báo đúng chỗ này.
+    public static class BigDecimalFromDouble {
+        BigDecimal value = new BigDecimal(0.1);
+    }
+
+    /** Hợp lệ: tạo BigDecimal từ chuỗi. */
+    public static class BigDecimalFromString {
+        BigDecimal value = new BigDecimal("0.1");
+    }
+
+    // ---- NO_DIVIDE_WITHOUT_SCALE ----
+
+    /** Vi phạm: divide không có scale và chế độ làm tròn (ném ArithmeticException khi chia không hết). */
+    public static class DivideWithoutScale {
+        BigDecimal ratio(BigDecimal a, BigDecimal b) {
+            return a.divide(b);
+        }
+    }
+
+    /** Hợp lệ: divide có scale và RoundingMode. */
+    public static class DivideWithScale {
+        BigDecimal ratio(BigDecimal a, BigDecimal b) {
+            return a.divide(b, 0, RoundingMode.HALF_UP);
+        }
+    }
+
+    // ---- NO_SYSTEM_CLOCK ----
+
+    /** Vi phạm: lấy ngày từ đồng hồ hệ thống, test không cố định được thời điểm. */
+    @SuppressWarnings("JavaTimeDefaultTimeZone") // Mẫu cố ý sai: Error Prone cũng cảnh báo đúng chỗ này.
+    public static class SystemClockUser {
+        LocalDate today() {
+            return LocalDate.now();
+        }
+    }
+
+    /** Hợp lệ: lấy ngày từ Clock được tiêm vào. */
+    public static class InjectedClockUser {
+        LocalDate today(Clock clock) {
+            return LocalDate.now(clock);
+        }
+    }
+
+    // ---- CONTROLLERS_ONLY_IN_API_PROFILE ----
+
+    /** Vi phạm: controller không có @Profile nên chạy cả ở tiến trình worker. */
+    @RestController
+    public static class ControllerWithoutProfile {}
+
+    /** Vi phạm: {@code !worker} không bảo đảm là profile api (chạy cả khi không bật profile nào). */
+    @RestController
+    @Profile("!worker")
+    public static class ControllerNotInWorker {}
+
+    /** Hợp lệ: profile api nằm trong danh sách profile. */
+    @RestController
+    @Profile({"api", "dev"})
+    public static class ControllerInApiAndDev {}
+
+    /** Annotation ghép sẵn {@code @RestController @Profile("api")}, để thử việc đọc profile qua meta-annotation. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.TYPE)
+    @RestController
+    @Profile("api")
+    public @interface ApiController {}
+
+    /** Hợp lệ: profile api đến từ annotation ghép. */
+    @ApiController
+    public static class ComposedApiController {}
+
+    // ---- SCHEDULED_ONLY_IN_WORKER_PROFILE ----
+
+    /** Vi phạm: job @Scheduled không có @Profile nên chạy cả ở tiến trình api. */
+    @Component
+    public static class JobWithoutProfile {
+        @Scheduled(fixedDelay = 1000)
+        void run() {}
+    }
+
+    /** Hợp lệ: job @Scheduled chỉ chạy ở profile worker. */
+    @Component
+    @Profile("worker")
+    public static class JobInWorker {
+        @Scheduled(fixedDelay = 1000)
+        void run() {}
+    }
+
+    // ---- CONTROLLERS_DO_NOT_USE_REPOSITORIES ----
+
+    /** Repository mẫu cho controller phụ thuộc vào. */
+    public interface FixtureRepository extends Repository<Object, UUID> {}
+
+    /** Vi phạm: controller gọi thẳng repository, bỏ qua tầng service. */
+    @RestController
+    @Profile("api")
+    public static class ControllerUsingRepository {
+        final FixtureRepository repository;
+
+        ControllerUsingRepository(FixtureRepository repository) {
+            this.repository = repository;
+        }
+    }
+
+    // ---- NO_FIELD_INJECTION ----
+
+    /** Vi phạm: tiêm phụ thuộc qua field. */
+    public static class FieldInjected {
+        @Autowired
+        Object dependency;
+    }
+
+    /** Hợp lệ: tiêm phụ thuộc qua constructor. */
+    public static class ConstructorInjected {
+        final Object dependency;
+
+        ConstructorInjected(Object dependency) {
+            this.dependency = dependency;
+        }
+    }
+
+    // ---- TENANT_NOT_FROM_REQUEST ----
+
+    /** Vi phạm: nhận tenant từ query parameter. */
+    public static class TenantFromRequestParam {
+        String find(@RequestParam("tenantId") String tenantId) {
+            return tenantId;
+        }
+    }
+
+    /** Vi phạm: nhận tenant từ header (thuộc tính {@code name}, khác chữ hoa/thường với "tenant"). */
+    public static class TenantFromHeader {
+        String find(@RequestHeader(name = "X-Tenant-Id") String tenant) {
+            return tenant;
+        }
+    }
+}

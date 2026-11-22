@@ -9,6 +9,8 @@ paths:
 
 Bổ sung cách làm cụ thể cho mục "Quy tắc nghiệp vụ và kỹ thuật bắt buộc" của `CLAUDE.md` gốc (không nhắc lại phần đã có ở đó).
 
+**Máy chặn, không chỉ nhắc:** các quy tắc dưới đây về `double`/`float`, `BigDecimal` (tạo từ `double`, `divide` thiếu scale), `Clock`, `@Profile` của controller và job, controller gọi repository, field injection, tenant từ request và `@NullMarked` do `ArchitectureRulesTest` chặn (`mep-core/src/test/java/vn/mep/`). Hook sau mỗi lần ghi file chỉ báo sớm. Muốn thêm quy tắc thì thêm hằng `public static final ArchRule` vào `MepArchitectureRules`, đưa vào `ALL`, và thêm vào `archfixtures.ArchFixtures` một mẫu vi phạm cùng một mẫu hợp lệ kèm test tương ứng; quy tắc viết sai sẽ lộ ra ở hai mẫu đó.
+
 ## Tiền và số lượng
 
 - Tạo `BigDecimal` từ chuỗi hoặc số nguyên: `new BigDecimal("1250.5")`, `BigDecimal.valueOf(1_000_000L)`. Không dùng `new BigDecimal(double)`: nó giữ nguyên sai số nhị phân.

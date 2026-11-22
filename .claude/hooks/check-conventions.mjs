@@ -7,7 +7,8 @@
  * - Dấu hiệu đáng ngờ (double/float trong Java, số pháp lý viết cứng, thiếu @Profile, bảng thiếu
  *   tenant_id/RLS…) → `additionalContext`: Claude tự xét, bỏ qua nếu là dương tính giả.
  *
- * Đây là lưới an toàn rẻ chạy sau mỗi lần ghi; nguồn sự thật vẫn là ModularityTests,
+ * Đây là lưới an toàn rẻ chạy sau mỗi lần ghi, chỉ để báo sớm; nguồn sự thật là ModularityTests,
+ * ArchitectureRulesTest (quy tắc trong MepArchitectureRules: tiền, Clock, profile, tenant, null),
  * SchemaMigrationIT và review (agent mep-rule-reviewer). Không gọi tiến trình con, chỉ đọc file.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';

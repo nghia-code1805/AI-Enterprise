@@ -1,0 +1,308 @@
+package vn.mep;
+
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAnnotation;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaParameter;
+import com.tngtech.archunit.core.domain.properties.CanBeAnnotated;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.CompositeArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.MonthDay;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.Year;
+import java.time.YearMonth;
+import java.time.ZonedDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.data.repository.Repository;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+
+/**
+ * Quy tắc kỹ thuật bắt buộc của dự án (CLAUDE.md, {@code .claude/rules/java-backend.md}) viết thành ArchUnit,
+ * để build hỏng khi vi phạm thay vì chỉ nhắc ở hook soát code. {@link #ALL} gom đủ các quy tắc;
+ * {@code ArchitectureRulesTest} chạy từng quy tắc trên code thật và trên lớp mẫu.
+ * <p>
+ * Mọi quy tắc có {@code allowEmptyShould(true)}: ArchUnit 1.x mặc định báo lỗi khi quy tắc không kiểm được lớp nào,
+ * mà hiện chưa có controller hay job nào. Mốc sau thêm quy tắc mới vào lớp này, kèm một mẫu vi phạm và một mẫu hợp lệ
+ * trong {@code archfixtures.ArchFixtures}.
+ */
+public final class MepArchitectureRules {
+
+    private MepArchitectureRules() {}
+
+    private static final DescribedPredicate<JavaClass> FLOATING_POINT_TYPE = equivalentTo(double.class)
+            .or(equivalentTo(float.class))
+            .or(equivalentTo(Double.class))
+            .or(equivalentTo(Float.class))
+            .as("double, float, Double hoặc Float");
+
+    /** Các kiểu java.time có {@code now(...)} lấy giờ hệ thống nếu không truyền {@link Clock}. */
+    private static final Set<String> TIME_TYPES_WITH_NOW = Stream.of(
+                    LocalDate.class,
+                    LocalDateTime.class,
+                    LocalTime.class,
+                    Instant.class,
+                    ZonedDateTime.class,
+                    OffsetDateTime.class,
+                    OffsetTime.class,
+                    Year.class,
+                    YearMonth.class,
+                    MonthDay.class)
+            .map(Class::getName)
+            .collect(Collectors.toUnmodifiableSet());
+
+    /** Annotation gắn vào tham số controller để nhận giá trị từ request. */
+    private static final Set<String> REQUEST_BINDING_ANNOTATIONS = Stream.of(
+                    RequestParam.class, PathVariable.class, RequestHeader.class, CookieValue.class)
+            .map(Class::getName)
+            .collect(Collectors.toUnmodifiableSet());
+
+    /** Mục 9.4 và rules/java-backend.md: tiền và số lượng là BigDecimal, không dùng số thực nhị phân. */
+    public static final ArchRule NO_FLOATING_POINT = CompositeArchRule.of(
+                    noFields().should().haveRawType(FLOATING_POINT_TYPE))
+            .and(noCodeUnits().that().doNotHaveModifier(JavaModifier.SYNTHETIC).should(haveFloatingPointInSignature()))
+            .and(noClasses().should().callMethod(BigDecimal.class, "doubleValue"))
+            .and(noClasses().should().callMethod(BigDecimal.class, "floatValue"))
+            .because("tiền và số lượng dùng BigDecimal, số thực nhị phân double/float làm lệch số tiền"
+                    + " (mục 9.4, quy tắc kỹ thuật bắt buộc)")
+            .allowEmptyShould(true);
+
+    /** Tạo BigDecimal từ double giữ nguyên sai số nhị phân (0.1 thành 0.1000000000000000055...). */
+    public static final ArchRule NO_BIGDECIMAL_FROM_DOUBLE = CompositeArchRule.of(
+                    noClasses().should().callConstructor(BigDecimal.class, double.class))
+            .and(noClasses().should().callMethod(BigDecimal.class, "valueOf", double.class))
+            .because(
+                    "BigDecimal tạo từ double mang sai số nhị phân; dùng chuỗi hoặc số nguyên:"
+                            + " new BigDecimal(\"0.1\"), BigDecimal.valueOf(100L) (rules/java-backend.md, mục Tiền và số lượng)")
+            .allowEmptyShould(true);
+
+    /** Chỉ cho phép {@code divide(BigDecimal, int, RoundingMode)}. */
+    public static final ArchRule NO_DIVIDE_WITHOUT_SCALE = noClasses()
+            .should()
+            .callMethodWhere(divideOtherThanScaleAndRoundingMode())
+            .because("BigDecimal.divide phải ghi rõ scale và RoundingMode: chia không hết thì ném ArithmeticException,"
+                    + " còn dạng MathContext làm mất scale quy định (VND scale 0, đơn giá/số lượng scale 4;"
+                    + " rules/java-backend.md, mục Tiền và số lượng)")
+            .allowEmptyShould(true);
+
+    /** Không gọi {@code now(...)} lấy giờ hệ thống; thời điểm lấy từ {@link Clock} được tiêm vào. */
+    public static final ArchRule NO_SYSTEM_CLOCK = noClasses()
+            .should()
+            .callMethodWhere(nowWithoutClock())
+            .because("inject java.time.Clock để test cố định được thời điểm (ca chuyển giao tham số pháp lý,"
+                    + " kỳ kế toán); ngày chứng từ quyết định kỳ kế toán, không phải ngày hệ thống"
+                    + " (rules/java-backend.md, mục Ngày giờ; ADR 0006)")
+            .allowEmptyShould(true);
+
+    /** Controller chỉ chạy ở tiến trình api. */
+    public static final ArchRule CONTROLLERS_ONLY_IN_API_PROFILE = classes()
+            .that()
+            .areMetaAnnotatedWith(Controller.class)
+            .should(haveMergedProfile("api"))
+            .because("controller REST chỉ chạy ở tiến trình api, không chạy ở worker (mục 9.2:"
+                    + " một JAR hai profile api và worker)")
+            .allowEmptyShould(true);
+
+    /** Job {@code @Scheduled} chỉ chạy ở tiến trình worker. */
+    public static final ArchRule SCHEDULED_ONLY_IN_WORKER_PROFILE = classes()
+            .that()
+            .containAnyMethodsThat(CanBeAnnotated.Predicates.metaAnnotatedWith(Scheduled.class))
+            .should(haveMergedProfile("worker"))
+            .because(
+                    "job và poller outbox chỉ chạy ở tiến trình worker; nếu chạy cả ở api thì mỗi bản api cũng chạy job"
+                            + " (mục 9.2; ADR 0002)")
+            .allowEmptyShould(true);
+
+    /** Controller đi qua service, không gọi thẳng repository. */
+    public static final ArchRule CONTROLLERS_DO_NOT_USE_REPOSITORIES = noClasses()
+            .that()
+            .areMetaAnnotatedWith(Controller.class)
+            .should()
+            .dependOnClassesThat()
+            .areAssignableTo(Repository.class)
+            .because("controller đi qua service: quyền kiểm ở tầng service và transaction cũng bắt đầu ở đó,"
+                    + " gọi thẳng repository thì bỏ qua cả hai (rules/java-backend.md, mục Multi-tenant và phân quyền)")
+            .allowEmptyShould(true);
+
+    /** Tiêm phụ thuộc qua constructor. */
+    public static final ArchRule NO_FIELD_INJECTION = noFields()
+            .should()
+            .beAnnotatedWith(Autowired.class)
+            .because("tiêm phụ thuộc qua constructor để lớp bất biến và dựng được trong unit test không cần Spring")
+            .allowEmptyShould(true);
+
+    /** Tenant lấy từ claim JWT (security context), không từ request. */
+    public static final ArchRule TENANT_NOT_FROM_REQUEST = noCodeUnits()
+            .should(haveTenantBoundFromRequest())
+            .because("tenant_id lấy từ claim trong JWT, không nhận từ path, query, header hay cookie:"
+                    + " client gửi tenant lên là cách vượt cách ly dữ liệu (mục 9.4; ADR 0004;"
+                    + " rules/java-backend.md, mục Multi-tenant và phân quyền)")
+            .allowEmptyShould(true);
+
+    /** Mọi gói đều khai báo không-null mặc định. */
+    public static final ArchRule EVERY_PACKAGE_NULL_MARKED = classes()
+            .should(resideInNullMarkedPackage())
+            .because("mọi gói có @NullMarked để NullAway chặn null lúc build (ADR 0009;"
+                    + " rules/java-backend.md, mục Null); gói mới cần package-info.java")
+            .allowEmptyShould(true);
+
+    /** Toàn bộ quy tắc, theo thứ tự ở bảng trong kế hoạch M1. */
+    public static final List<ArchRule> ALL = List.of(
+            NO_FLOATING_POINT,
+            NO_BIGDECIMAL_FROM_DOUBLE,
+            NO_DIVIDE_WITHOUT_SCALE,
+            NO_SYSTEM_CLOCK,
+            CONTROLLERS_ONLY_IN_API_PROFILE,
+            SCHEDULED_ONLY_IN_WORKER_PROFILE,
+            CONTROLLERS_DO_NOT_USE_REPOSITORIES,
+            NO_FIELD_INJECTION,
+            TENANT_NOT_FROM_REQUEST,
+            EVERY_PACKAGE_NULL_MARKED);
+
+    /** Method/constructor có tham số hoặc kiểu trả về double/float (đặt sau {@code no...should} nên bắt vi phạm). */
+    private static ArchCondition<JavaCodeUnit> haveFloatingPointInSignature() {
+        return new ArchCondition<>("có tham số hoặc kiểu trả về double/float") {
+            @Override
+            public void check(JavaCodeUnit codeUnit, ConditionEvents events) {
+                boolean floatingPoint = Stream.concat(
+                                codeUnit.getRawParameterTypes().stream(), Stream.of(codeUnit.getRawReturnType()))
+                        .anyMatch(FLOATING_POINT_TYPE);
+                events.add(new SimpleConditionEvent(
+                        codeUnit,
+                        floatingPoint,
+                        codeUnit.getDescription() + " có tham số hoặc kiểu trả về double/float"));
+            }
+        };
+    }
+
+    /** Gọi {@code BigDecimal.divide} ở dạng khác {@code (BigDecimal, int, RoundingMode)}. */
+    private static DescribedPredicate<JavaMethodCall> divideOtherThanScaleAndRoundingMode() {
+        List<String> allowed = List.of(BigDecimal.class.getName(), "int", RoundingMode.class.getName());
+        return DescribedPredicate.describe(
+                "BigDecimal.divide không phải dạng (BigDecimal, int, RoundingMode)",
+                call -> call.getTargetOwner().isEquivalentTo(BigDecimal.class)
+                        && call.getTarget().getName().equals("divide")
+                        && !parameterTypeNames(call).equals(allowed));
+    }
+
+    /** Gọi {@code now(...)} của kiểu java.time mà không truyền {@link Clock}. */
+    private static DescribedPredicate<JavaMethodCall> nowWithoutClock() {
+        return DescribedPredicate.describe(
+                "java.time.*.now(...) không có tham số Clock",
+                call -> TIME_TYPES_WITH_NOW.contains(call.getTargetOwner().getName())
+                        && call.getTarget().getName().equals("now")
+                        && !parameterTypeNames(call).contains(Clock.class.getName()));
+    }
+
+    private static List<String> parameterTypeNames(JavaMethodCall call) {
+        return call.getTarget().getRawParameterTypes().stream()
+                .map(JavaClass::getName)
+                .toList();
+    }
+
+    /**
+     * Lớp có {@code @Profile} (kể cả qua meta-annotation, như {@code @ApiController} ghép sẵn) mà danh sách profile
+     * gộp có đúng phần tử {@code profile}. {@code @Profile("!worker")} không đạt: nó không giới hạn ở tiến trình đó.
+     */
+    private static ArchCondition<JavaClass> haveMergedProfile(String profile) {
+        return new ArchCondition<>("có @Profile chứa đúng \"" + profile + "\"") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                Profile merged = AnnotatedElementUtils.findMergedAnnotation(javaClass.reflect(), Profile.class);
+                boolean ok = merged != null && Arrays.asList(merged.value()).contains(profile);
+                if (!ok) {
+                    String actual = merged == null ? "không có @Profile" : "@Profile" + Arrays.toString(merged.value());
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass,
+                            javaClass.getName() + " phải gắn @Profile(\"" + profile + "\") nhưng " + actual));
+                }
+            }
+        };
+    }
+
+    /** Có tham số gắn annotation nhận giá trị từ request mà tên ({@code value} hoặc {@code name}) chứa "tenant". */
+    private static ArchCondition<JavaCodeUnit> haveTenantBoundFromRequest() {
+        return new ArchCondition<>("có tham số nhận tenant từ request") {
+            @Override
+            public void check(JavaCodeUnit codeUnit, ConditionEvents events) {
+                for (JavaParameter parameter : codeUnit.getParameters()) {
+                    for (JavaAnnotation<JavaParameter> annotation : parameter.getAnnotations()) {
+                        if (REQUEST_BINDING_ANNOTATIONS.contains(
+                                        annotation.getRawType().getName())
+                                && mentionsTenant(annotation)) {
+                            events.add(SimpleConditionEvent.satisfied(
+                                    codeUnit,
+                                    codeUnit.getDescription() + " nhận tenant từ request qua @"
+                                            + annotation.getRawType().getSimpleName() + " ở tham số thứ "
+                                            + parameter.getIndex()));
+                        }
+                    }
+                }
+            }
+        };
+    }
+
+    private static boolean mentionsTenant(JavaAnnotation<?> annotation) {
+        return Stream.of("value", "name")
+                .flatMap(property -> annotation.get(property).stream())
+                .anyMatch(value -> value.toString().toLowerCase(Locale.ROOT).contains("tenant"));
+    }
+
+    /**
+     * Gói của lớp có {@code package-info} gắn {@code @NullMarked}.
+     * <p>
+     * ArchUnit chỉ biết annotation của gói khi {@code package-info.class} nằm trong tập lớp đã nạp. Khi chạy trên
+     * code thật ({@code importPackages}) điều đó đúng; nhưng test mẫu chỉ nạp riêng từng lớp mẫu nên
+     * {@code JavaPackage} không thấy annotation dù gói có {@code @NullMarked}. Vì vậy nếu ArchUnit không thấy thì
+     * hỏi lại bằng reflection ({@code @NullMarked} giữ đến runtime). Gói thật sự thiếu {@code @NullMarked} thì cả hai
+     * đường đều không thấy, quy tắc vẫn báo vi phạm.
+     */
+    private static ArchCondition<JavaClass> resideInNullMarkedPackage() {
+        return new ArchCondition<>("nằm trong gói gắn @NullMarked") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean marked = javaClass.getPackage().isAnnotatedWith(NullMarked.class)
+                        || javaClass.reflect().getPackage().isAnnotationPresent(NullMarked.class);
+                if (!marked) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass,
+                            javaClass.getName() + " nằm trong gói " + javaClass.getPackageName()
+                                    + " chưa gắn @NullMarked ở package-info.java"));
+                }
+            }
+        };
+    }
+}

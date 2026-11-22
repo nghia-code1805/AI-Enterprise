@@ -58,7 +58,7 @@ class ModularityTests {
         Set<String> topLevelPackages = coreClasses.stream()
                 .map(JavaClass::getPackageName)
                 .filter(name -> name.startsWith(ROOT))
-                .map(name -> name.substring(ROOT.length()).split("\\.")[0])
+                .map(name -> firstSegment(name.substring(ROOT.length())))
                 .collect(Collectors.toSet());
 
         assertThat(moduleIdentifiers()).containsAll(topLevelPackages);
@@ -68,6 +68,12 @@ class ModularityTests {
     @Test
     void writeModuleDocumentation() {
         new Documenter(MODULES).writeDocumentation();
+    }
+
+    /** Phần đầu của tên gói tương đối: "platform.internal" thành "platform". */
+    private static String firstSegment(String relativePackage) {
+        int dot = relativePackage.indexOf('.');
+        return dot < 0 ? relativePackage : relativePackage.substring(0, dot);
     }
 
     private static Set<String> moduleIdentifiers() {
