@@ -1,11 +1,14 @@
 package vn.mep.testsupport;
 
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.flywaydb.core.api.Location;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /**
@@ -28,6 +31,16 @@ public class MepTestDatabaseConfiguration {
             registry.add("spring.flyway.user", () -> MepPostgres.OWNER);
             registry.add("spring.flyway.password", () -> MepPostgres.OWNER);
         };
+    }
+
+    /**
+     * Đồng hồ chỉnh tay được, thay bean {@code Clock} thật cho mọi nơi nhận {@code Clock} ({@code @Primary}).
+     * Thời điểm khởi đầu cố định (giờ Việt Nam 08:00 ngày 15/01/2026); test nào cần mốc riêng thì tự đặt lại.
+     */
+    @Bean
+    @Primary
+    MutableClock mutableClock() {
+        return new MutableClock(Instant.parse("2026-01-15T01:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
     }
 
     /** Nối thư mục migration của test vào danh sách {@code spring.flyway.locations} sẵn có, không thay thế. */

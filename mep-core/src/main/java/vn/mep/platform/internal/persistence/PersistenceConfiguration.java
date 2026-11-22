@@ -1,13 +1,20 @@
 package vn.mep.platform.internal.persistence;
 
 import jakarta.persistence.EntityManagerFactory;
+import java.time.Clock;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.transaction.autoconfigure.TransactionManagerCustomizers;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.auditing.DateTimeProvider;
+import org.springframework.data.domain.AuditorAware;
+import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.orm.jpa.JpaDialect;
 import org.springframework.orm.jpa.JpaTransactionManager;
+import vn.mep.platform.kernel.TenantContext;
 
 /**
  * Transaction manager của lõi: {@link JpaTransactionManager} dùng {@link TenantSessionJpaDialect} để mọi
@@ -18,10 +25,29 @@ import org.springframework.orm.jpa.JpaTransactionManager;
  * <p>
  * Mọi truy cập database phải nằm trong transaction: ngoài transaction không có tenant nên RLS cho thấy 0 dòng.
  * Đổi tenant giữa chừng một transaction không có tác dụng (xem {@link TenantSessionJpaDialect}).
+ * <p>
+ * Cũng bật JPA auditing cho {@code BaseEntity}: người tạo/sửa lấy từ {@link TenantContext} và giờ tạo/sửa lấy từ bean
+ * {@link Clock} (không dùng giờ hệ thống trực tiếp), nên test đặt được cả hai.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(DbSessionProperties.class)
+@EnableJpaAuditing(auditorAwareRef = "mepAuditorAware", dateTimeProviderRef = "mepDateTimeProvider")
 class PersistenceConfiguration {
+
+    /**
+     * Người dùng của phiên hiện tại làm người tạo/sửa. Ngoài mọi phạm vi {@link TenantContext} thì rỗng: cột
+     * {@code created_by} là {@code not null} nên lưu sẽ thất bại (và {@code TenantEntity} đã chặn trước đó).
+     */
+    @Bean
+    AuditorAware<UUID> mepAuditorAware() {
+        return TenantContext::currentUserId;
+    }
+
+    /** Giờ tạo/sửa theo {@link Clock} của lõi; kiểu {@code Instant} khớp cột {@code timestamptz}. */
+    @Bean
+    DateTimeProvider mepDateTimeProvider(Clock clock) {
+        return () -> Optional.of(clock.instant());
+    }
 
     @Bean
     JpaTransactionManager transactionManager(

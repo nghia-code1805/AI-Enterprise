@@ -13,7 +13,7 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: none # Flyway là nguồn duy nhất của cấu trúc database
+      ddl-auto: validate # Flyway là nguồn duy nhất của cấu trúc database; Hibernate chỉ kiểm ánh xạ entity khớp bảng, không sửa gì
   flyway:
     # Cùng database với ứng dụng nhưng đăng nhập bằng mep_owner: chỉ role này tạo/sửa được cấu trúc.
     url: ${spring.datasource.url}

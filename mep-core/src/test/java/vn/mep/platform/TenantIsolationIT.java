@@ -8,7 +8,10 @@ import static vn.mep.testsupport.TenantFixtures.USER_A;
 import static vn.mep.testsupport.TenantFixtures.asTenant;
 import static vn.mep.testsupport.TenantFixtures.runAsTenant;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +20,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.sample.SampleDocument;
+import vn.mep.testsupport.sample.SampleDocumentRepository;
 
 /**
  * Cách ly tenant bằng Row-Level Security (ADR 0004) trên PostgreSQL thật: dùng SQL viết tay (không qua entity)
@@ -37,6 +42,9 @@ class TenantIsolationIT {
 
     @Autowired
     PlatformTransactionManager transactionManager;
+
+    @Autowired
+    SampleDocumentRepository repository;
 
     @Test
     void tenantBCannotReadTenantARowsWithHandwrittenSql() {
@@ -157,6 +165,50 @@ class TenantIsolationIT {
                     assertThat(outerTenant).isEqualTo(TENANT_A.toString());
                     assertThat(currentTenantSetting()).isEqualTo(TENANT_A.toString());
                 }));
+    }
+
+    @Test
+    void tenantBCannotSeeTenantAEntitiesThroughJpa() {
+        UUID id = asTenant(
+                        TENANT_A, () -> repository.save(new SampleDocument("J-" + shortId(), new BigDecimal("1000"))))
+                .requireId();
+
+        Optional<SampleDocument> foundByB = asTenant(TENANT_B, () -> repository.findById(id));
+        List<UUID> allSeenByB = asTenant(
+                TENANT_B,
+                () -> repository.findAll().stream()
+                        .map(SampleDocument::requireId)
+                        .toList());
+        Optional<SampleDocument> foundByA = asTenant(TENANT_A, () -> repository.findById(id));
+
+        assertThat(foundByB).isEmpty();
+        assertThat(allSeenByB).doesNotContain(id);
+        assertThat(foundByA).isPresent();
+    }
+
+    @Test
+    void detachedEntityOfTenantACannotBeSavedInTenantB() {
+        String originalCode = "J-" + shortId();
+        UUID id = asTenant(TENANT_A, () -> repository.save(new SampleDocument(originalCode, new BigDecimal("1000"))))
+                .requireId();
+        SampleDocument detached =
+                asTenant(TENANT_A, () -> repository.findById(id).orElseThrow());
+        detached.rename("J-" + shortId());
+
+        Throwable thrown = catchThrowable(() -> asTenant(TENANT_B, () -> repository.save(detached)));
+
+        assertThat(thrown).isNotNull();
+        long seenByB = asTenant(TENANT_B, () -> tx.execute(status -> countById(id)));
+        SampleDocument seenByA =
+                asTenant(TENANT_A, () -> repository.findById(id).orElseThrow());
+        assertThat(seenByB).isZero();
+        assertThat(seenByA.getCode()).isEqualTo(originalCode);
+        assertThat(seenByA.getVersion()).isZero();
+        assertThat(seenByA.getTenantId()).isEqualTo(TENANT_A);
+    }
+
+    private static String shortId() {
+        return UUID.randomUUID().toString().substring(0, 8);
     }
 
     private void insertDocument(UUID id, UUID tenantId) {
