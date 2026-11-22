@@ -14,6 +14,9 @@ services:
       - "${POSTGRES_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011). Chỉ chạy khi volume pgdata còn trống:
+      # volume tạo trước M2 phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev).
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

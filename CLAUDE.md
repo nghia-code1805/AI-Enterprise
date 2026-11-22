@@ -31,10 +31,11 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_H
 | Chạy core-worker (cổng 8181) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=worker` |
 | Chạy integration-gateway (cổng 8190) | `java -jar mep-integration/target/mep-integration-0.1.0-SNAPSHOT.jar` |
 
-- `SchemaMigrationIT` dùng Testcontainers (PostgreSQL 17): cần Docker đang chạy, không có Docker thì tự bỏ qua. Test cần Docker đặt tên `*IT` (failsafe, chạy ở `verify`); unit, module, kiến trúc đặt tên `*Test` / `*Tests` (surefire).
+- Test `*IT` (như `SchemaMigrationIT`, `DatabaseRolesIT`) gắn `@MepIntegrationTest` (`mep-core/src/test/java/vn/mep/testsupport`): một PostgreSQL 17 Testcontainers dùng chung cả lượt chạy, chạy cùng script role `infra/db/init` như dev; cần Docker đang chạy, không có Docker thì tự bỏ qua. Test cần Docker đặt tên `*IT` (failsafe, chạy ở `verify`); unit, module, kiến trúc đặt tên `*Test` / `*Tests` (surefire).
 - Báo cáo coverage JaCoCo: `<module>/target/site/jacoco` (unit) và `<module>/target/site/jacoco-it` (tích hợp).
 - `ModularityTests` sinh sơ đồ module vào `mep-core/target/spring-modulith-docs`.
-- Kết nối DB qua biến môi trường `MEP_DB_URL`, `MEP_DB_USER`, `MEP_DB_PASSWORD` (mặc định khớp `docker-compose.yml`: PostgreSQL dev ở cổng **55432**).
+- Kết nối DB qua biến môi trường `MEP_DB_URL`, `MEP_DB_USER`, `MEP_DB_PASSWORD` (ứng dụng) và `MEP_DB_MIGRATION_USER`, `MEP_DB_MIGRATION_PASSWORD` (Flyway); mặc định khớp `docker-compose.yml`: PostgreSQL dev ở cổng **55432**.
+- Ba role DB (ADR 0011): ứng dụng kết nối bằng `mep_app` (chỉ DML, chịu RLS), Flyway bằng `mep_owner` (chủ schema và bảng), báo cáo bằng `mep_readonly`; cả ba không phải superuser và không bỏ qua RLS. Mật khẩu trùng tên role chỉ dành cho dev/test. Role do `infra/db/init/*.sql` tạo, **chỉ chạy khi volume PostgreSQL còn trống**: volume dev tạo trước M2 phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev).
 - Cổng mặc định cố ý tránh 5432/5433/8080/8081 (máy dev này có PostgreSQL cài sẵn và dự án `pos-ban-hang` đang dùng các cổng đó). Đổi bằng `POSTGRES_PORT`, `MEP_API_PORT`, `MEP_WORKER_PORT`, `MEP_GATEWAY_PORT`.
 
 ## Cấu trúc

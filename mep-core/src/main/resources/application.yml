@@ -1,5 +1,6 @@
 # Cấu hình chung cho cả hai vai trò của mep-core (profile api | worker).
 # Thông tin kết nối lấy từ biến môi trường; giá trị mặc định chỉ dành cho máy dev (docker-compose.yml).
+# Ứng dụng kết nối bằng mep_app (chỉ DML, chịu RLS); Flyway kết nối bằng mep_owner (chủ schema, chạy migration) — ADR 0011.
 spring:
   application:
     name: mep-core
@@ -7,13 +8,17 @@ spring:
     default: api
   datasource:
     url: ${MEP_DB_URL:jdbc:postgresql://localhost:55432/mep}
-    username: ${MEP_DB_USER:mep}
-    password: ${MEP_DB_PASSWORD:mep}
+    username: ${MEP_DB_USER:mep_app}
+    password: ${MEP_DB_PASSWORD:mep_app}
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: none # Flyway là nguồn duy nhất của cấu trúc database
   flyway:
+    # Cùng database với ứng dụng nhưng đăng nhập bằng mep_owner: chỉ role này tạo/sửa được cấu trúc.
+    url: ${spring.datasource.url}
+    user: ${MEP_DB_MIGRATION_USER:mep_owner}
+    password: ${MEP_DB_MIGRATION_PASSWORD:mep_owner}
     # Mỗi module một schema và một thư mục migration (docs/adr/0005).
     # Bảng lịch sử Flyway nằm ở schema đầu tiên (plt). Migration luôn ghi rõ tên schema.
     schemas: plt,md,sal,pur,inv,mfg,qms,hr,acc,fin,bi

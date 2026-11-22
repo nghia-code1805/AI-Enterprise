@@ -1,31 +1,21 @@
 package vn.mep;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static vn.mep.testsupport.MepSchemas.MODULE_SCHEMAS;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.MepPostgres;
 
 /**
  * Khởi động lõi (profile api) trên PostgreSQL thật và kiểm tra Flyway tạo đủ một schema cho mỗi module.
  * Tự bỏ qua khi máy không có Docker.
  */
-@SpringBootTest
-@Testcontainers(disabledWithoutDocker = true)
+@MepIntegrationTest
 class SchemaMigrationIT {
-
-    private static final List<String> MODULE_SCHEMAS =
-            List.of("plt", "md", "sal", "pur", "inv", "mfg", "qms", "hr", "acc", "fin", "bi");
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
     @Autowired
     JdbcTemplate jdbc;
@@ -39,10 +29,13 @@ class SchemaMigrationIT {
 
     @Test
     void flywayHistoryLivesInPlatformSchemaAndEveryModuleHasItsInitMigration() {
+        // mep_app không có quyền trên bảng lịch sử Flyway (bảng do Flyway tạo, không thuộc quyền mặc định), nên đọc
+        // bằng chủ schema.
+        var owner = MepPostgres.jdbcAs(MepPostgres.OWNER);
         List<String> scripts =
-                jdbc.queryForList("select script from plt.flyway_schema_history where success", String.class);
+                owner.queryForList("select script from plt.flyway_schema_history where success", String.class);
         Integer failed =
-                jdbc.queryForObject("select count(*) from plt.flyway_schema_history where not success", Integer.class);
+                owner.queryForObject("select count(*) from plt.flyway_schema_history where not success", Integer.class);
 
         assertThat(failed).isZero();
         for (String schema : MODULE_SCHEMAS) {

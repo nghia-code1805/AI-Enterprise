@@ -1,0 +1,85 @@
+package vn.mep.testsupport;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
+
+/**
+ * PostgreSQL 17 dùng chung cho mọi test tích hợp trong một lần chạy: khởi động một lần khi lớp được nạp rồi giữ
+ * đến hết JVM (Ryuk dọn container). Container chạy các script ở {@code infra/db/init} (tạo ba role) giống hệt
+ * môi trường dev ở {@code docker-compose.yml}, nên test thấy đúng role và quyền như ứng dụng thật.
+ * <p>
+ * Lớp chỉ được nạp khi một test thật sự chạy, nên máy không có Docker không bị kéo vào (test tự bỏ qua trước đó).
+ */
+public final class MepPostgres {
+
+    /** Role chạy Flyway, chủ mọi schema và bảng. */
+    public static final String OWNER = "mep_owner";
+
+    /** Role ứng dụng kết nối, chỉ có DML và chịu Row-Level Security. */
+    public static final String APP = "mep_app";
+
+    /** Role báo cáo, chỉ đọc. */
+    public static final String READONLY = "mep_readonly";
+
+    private static final String IMAGE = "postgres:17-alpine";
+    private static final String INIT_DIR = "infra/db/init";
+    private static final String CONTAINER_INIT_DIR = "/docker-entrypoint-initdb.d/";
+
+    private static final PostgreSQLContainer CONTAINER = start();
+
+    private MepPostgres() {}
+
+    /** JDBC URL của container; mọi role dùng chung URL này. */
+    public static String jdbcUrl() {
+        return CONTAINER.getJdbcUrl();
+    }
+
+    /** JdbcTemplate kết nối bằng {@code user}; mật khẩu của role dev/test trùng tên role. */
+    public static JdbcTemplate jdbcAs(String user) {
+        return new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), jdbcUrl(), user, user));
+    }
+
+    private static PostgreSQLContainer start() {
+        PostgreSQLContainer container = new PostgreSQLContainer(IMAGE);
+        for (Path script : initScripts()) {
+            container.withCopyFileToContainer(
+                    MountableFile.forHostPath(script), CONTAINER_INIT_DIR + script.getFileName());
+        }
+        container.start();
+        return container;
+    }
+
+    /** Các file {@code *.sql} trong {@code infra/db/init}, xếp theo tên (cũng là thứ tự image postgres chạy). */
+    private static List<Path> initScripts() {
+        Path dir = findInitDir();
+        try (Stream<Path> files = Files.list(dir)) {
+            return files.filter(file -> file.getFileName().toString().endsWith(".sql"))
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không đọc được thư mục script khởi tạo database: " + dir, e);
+        }
+    }
+
+    /** Đi từ thư mục làm việc lên cha cho tới khi thấy {@code infra/db/init} (Maven chạy test ở thư mục module). */
+    private static Path findInitDir() {
+        List<Path> tried = new ArrayList<>();
+        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
+            Path candidate = dir.resolve(INIT_DIR);
+            if (Files.isDirectory(candidate)) {
+                return candidate;
+            }
+            tried.add(candidate);
+        }
+        throw new IllegalStateException("Không thấy thư mục " + INIT_DIR + "; đã dò: " + tried);
+    }
+}

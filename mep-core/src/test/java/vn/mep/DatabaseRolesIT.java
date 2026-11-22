@@ -1,0 +1,88 @@
+package vn.mep;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static vn.mep.testsupport.MepSchemas.MODULE_SCHEMAS;
+
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import vn.mep.testsupport.MepIntegrationTest;
+
+/**
+ * Kiểm tra mô hình role của database (ADR 0011): ứng dụng chạy bằng {@code mep_app} không bỏ qua Row-Level Security,
+ * Flyway chạy bằng {@code mep_owner} nên là chủ mọi schema, còn {@code mep_app} và {@code mep_readonly}
+ * chỉ được dùng schema, không tạo được đối tượng trong đó.
+ */
+@MepIntegrationTest
+class DatabaseRolesIT {
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Test
+    void applicationConnectsAsMepAppWithoutBypassingRls() {
+        Map<String, Object> role = jdbc.queryForMap(
+                "select current_user as name, r.rolsuper, r.rolbypassrls from pg_roles r where r.rolname = current_user");
+
+        assertThat(role)
+                .containsEntry("name", "mep_app")
+                .containsEntry("rolsuper", false)
+                .containsEntry("rolbypassrls", false);
+    }
+
+    @Test
+    void flywayRunsAsOwnerOfEveryModuleSchema() {
+        Map<String, String> ownerBySchema = jdbc
+                .query(
+                        "select nspname, pg_get_userbyid(nspowner) as owner from pg_namespace where nspname = any(?::text[])",
+                        ps -> ps.setArray(1, ps.getConnection().createArrayOf("text", MODULE_SCHEMAS.toArray())),
+                        (rs, rowNum) -> Map.entry(rs.getString("nspname"), rs.getString("owner")))
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        assertThat(ownerBySchema).containsOnlyKeys(MODULE_SCHEMAS);
+        assertThat(ownerBySchema.values()).containsOnly("mep_owner");
+    }
+
+    @Test
+    void appAndReadonlyRolesCanUseButNotCreateInEveryModuleSchema() {
+        for (String schema : MODULE_SCHEMAS) {
+            assertThat(hasSchemaPrivilege("mep_app", schema, "USAGE"))
+                    .as("mep_app USAGE %s", schema)
+                    .isTrue();
+            assertThat(hasSchemaPrivilege("mep_readonly", schema, "USAGE"))
+                    .as("mep_readonly USAGE %s", schema)
+                    .isTrue();
+            assertThat(hasSchemaPrivilege("mep_app", schema, "CREATE"))
+                    .as("mep_app CREATE %s", schema)
+                    .isFalse();
+            assertThat(hasSchemaPrivilege("mep_readonly", schema, "CREATE"))
+                    .as("mep_readonly CREATE %s", schema)
+                    .isFalse();
+        }
+    }
+
+    @Test
+    void defaultPrivilegesGrantDmlToAppAndSelectToReadonly() {
+        Map<String, String> aclBySchema = jdbc
+                .query(
+                        "select n.nspname, d.defaclacl::text as acl from pg_default_acl d"
+                                + " join pg_namespace n on n.oid = d.defaclnamespace"
+                                + " where d.defaclobjtype = 'r' and pg_get_userbyid(d.defaclrole) = 'mep_owner'",
+                        (rs, rowNum) -> Map.entry(rs.getString("nspname"), rs.getString("acl")))
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        assertThat(aclBySchema).containsKeys(MODULE_SCHEMAS.toArray(String[]::new));
+        aclBySchema.forEach((schema, acl) -> assertThat(acl)
+                .as("quyền mặc định trên bảng của schema %s", schema)
+                .contains("mep_app=arwd/mep_owner", "mep_readonly=r/mep_owner"));
+    }
+
+    private boolean hasSchemaPrivilege(String role, String schema, String privilege) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("select has_schema_privilege(?, ?, ?)", Boolean.class, role, schema, privilege));
+    }
+}
