@@ -7,7 +7,7 @@
  * Bảng dữ liệu cốt lõi: {@code account, posting_rule, journal_entry, journal_line, open_item, fixed_asset, cost_sheet, fiscal_period}.<br>
  * Gói con (trong {@code internal}): gl, receivable, payable, asset, costing, tax.
  * <p>
- * Chỉ được phụ thuộc: {@code platform}, {@code masterdata}, {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
+ * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
@@ -15,6 +15,7 @@
         displayName = "Kế toán",
         allowedDependencies = {
             "platform",
+            "platform :: kernel",
             "masterdata",
             "sales :: events",
             "purchasing :: events",

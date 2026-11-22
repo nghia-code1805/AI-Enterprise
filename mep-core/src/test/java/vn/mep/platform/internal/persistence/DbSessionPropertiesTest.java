@@ -1,0 +1,85 @@
+package vn.mep.platform.internal.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+
+class DbSessionPropertiesTest {
+
+    @Test
+    void acceptsPositiveDurations() {
+        var properties = new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30));
+
+        assertThat(properties.lockTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(properties.statementTimeout()).isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void rejectsMissingLockTimeoutNamingTheKey() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(null, Duration.ofSeconds(30)))
+                .withMessageContaining("mep.db.lock-timeout");
+    }
+
+    @Test
+    void rejectsMissingStatementTimeoutNamingTheKey() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), null))
+                .withMessageContaining("mep.db.statement-timeout");
+    }
+
+    @Test
+    void rejectsZeroBecausePostgresqlTreatsItAsNoTimeout() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(Duration.ZERO, Duration.ofSeconds(30)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), Duration.ZERO));
+    }
+
+    @Test
+    void rejectsNegativeDurations() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(-1), Duration.ofSeconds(30)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), Duration.ofMillis(-1)));
+    }
+
+    @Test
+    void apiProfileUsesFiveSecondLockAndThirtySecondStatementTimeout() throws IOException {
+        DbSessionProperties properties = bind("application.yml");
+
+        assertThat(properties.lockTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(properties.statementTimeout()).isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void workerProfileOverridesToTenSecondLockAndFiveMinuteStatementTimeout() throws IOException {
+        // Profile worker nạp application-worker.yml đè lên application.yml.
+        DbSessionProperties properties = bind("application-worker.yml", "application.yml");
+
+        assertThat(properties.lockTimeout()).isEqualTo(Duration.ofSeconds(10));
+        assertThat(properties.statementTimeout()).isEqualTo(Duration.ofMinutes(5));
+    }
+
+    /** Gắn {@code mep.db.*} từ các file YAML thật trong classpath, file đứng trước thắng. */
+    private static DbSessionProperties bind(String... yamlFilesByPriority) throws IOException {
+        YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
+        List<PropertySource<?>> sources = new ArrayList<>();
+        for (String file : yamlFilesByPriority) {
+            sources.addAll(loader.load(file, new ClassPathResource(file)));
+        }
+        return new Binder(ConfigurationPropertySources.from(sources))
+                .bind("mep.db", DbSessionProperties.class)
+                .get();
+    }
+}

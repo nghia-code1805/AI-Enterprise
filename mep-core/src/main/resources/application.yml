@@ -40,6 +40,12 @@ spring:
     # nhưng không phải module của lõi. ModularityTests chặn gói cấp 1 nào trong mep-core quên khai báo.
     detection-strategy: explicitly-annotated
 
+mep:
+  db:
+    # Đặt cho mọi transaction bằng set_config(..., true) cùng app.tenant_id (ADR 0004). Profile worker nới ra ở application-worker.yml.
+    lock-timeout: 5s # chờ khóa dòng tối đa; quá thì lỗi thay vì chờ mãi
+    statement-timeout: 30s # một câu lệnh chạy tối đa
+
 management:
   endpoints:
     web:

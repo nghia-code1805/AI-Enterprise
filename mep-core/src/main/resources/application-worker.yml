@@ -6,3 +6,8 @@ server:
 spring:
   flyway:
     enabled: false # chỉ core-api chạy migration
+
+mep:
+  db:
+    lock-timeout: 10s # job tính toán giữ khóa lâu hơn request người dùng
+    statement-timeout: 5m # job dài (MRP, giá thành, tính lương) cần câu lệnh chạy lâu
