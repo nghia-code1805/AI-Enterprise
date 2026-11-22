@@ -9,7 +9,6 @@ import static vn.mep.testsupport.TenantFixtures.asTenant;
 import static vn.mep.testsupport.TenantFixtures.runAsTenant;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.SqlStates;
 import vn.mep.testsupport.sample.SampleDocument;
 import vn.mep.testsupport.sample.SampleDocumentRepository;
 
@@ -101,7 +101,7 @@ class TenantIsolationIT {
                 runAsTenant(TENANT_B, () -> tx.executeWithoutResult(status -> insertDocument(id, TENANT_A))));
 
         assertThat(thrown).isNotNull();
-        assertThat(sqlStateOf(thrown)).isEqualTo(INSUFFICIENT_PRIVILEGE);
+        assertThat(SqlStates.of(thrown)).isEqualTo(INSUFFICIENT_PRIVILEGE);
         long leaked = asTenant(TENANT_A, () -> tx.execute(status -> countById(id)));
         assertThat(leaked).isZero();
     }
@@ -239,15 +239,5 @@ class TenantIsolationIT {
 
     private int backendPid() {
         return jdbc.sql("select pg_backend_pid()").query(Integer.class).single();
-    }
-
-    /** SQLState của {@link SQLException} đầu tiên trong chuỗi nguyên nhân (Spring bọc lỗi JDBC thành DataAccessException). */
-    private static String sqlStateOf(Throwable thrown) {
-        for (Throwable cause = thrown; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sql) {
-                return sql.getSQLState();
-            }
-        }
-        throw new AssertionError("Chuỗi nguyên nhân không có SQLException", thrown);
     }
 }
