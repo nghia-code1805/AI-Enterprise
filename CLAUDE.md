@@ -22,6 +22,7 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_H
 | Việc | Lệnh (PowerShell; bash dùng `./mvnw`) |
 |---|---|
 | Build + toàn bộ test | `.\mvnw.cmd -B verify` |
+| Định dạng code trước khi commit | `.\mvnw.cmd spotless:apply` (CI chạy `spotless:check`; `verify` cũng chạy check và hỏng build khi sai định dạng) |
 | Unit + kiểm tra tĩnh, không cần Docker | `.\mvnw.cmd -B verify -DskipITs` |
 | Chỉ test tích hợp | `.\mvnw.cmd -B verify -DskipUTs` |
 | Chỉ test ranh giới module | `.\mvnw.cmd -pl mep-core -am test "-Dtest=ModularityTests" "-Dsurefire.failIfNoSpecifiedTests=false"` |

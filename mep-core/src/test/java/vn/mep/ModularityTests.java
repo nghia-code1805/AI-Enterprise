@@ -2,11 +2,10 @@ package vn.mep;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Set;
-import java.util.stream.Collectors;
-
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.docs.Documenter;
@@ -34,15 +33,27 @@ class ModularityTests {
     void coreHasExactlyTheElevenModulesOfTheSpec() {
         assertThat(moduleIdentifiers())
                 .containsExactlyInAnyOrder(
-                        "platform", "masterdata", "sales", "purchasing", "inventory",
-                        "manufacturing", "quality", "hr", "accounting", "finance", "reporting");
+                        "platform",
+                        "masterdata",
+                        "sales",
+                        "purchasing",
+                        "inventory",
+                        "manufacturing",
+                        "quality",
+                        "hr",
+                        "accounting",
+                        "finance",
+                        "reporting");
     }
 
     /** Gói cấp 1 thiếu @ApplicationModule sẽ không được kiểm tra ranh giới, nên không được phép tồn tại. */
     @Test
     void everyTopLevelPackageOfCoreIsADeclaredModule() {
         var coreClasses = new ClassFileImporter()
-                .importUrl(MepApplication.class.getProtectionDomain().getCodeSource().getLocation());
+                .importUrl(MepApplication.class
+                        .getProtectionDomain()
+                        .getCodeSource()
+                        .getLocation());
 
         Set<String> topLevelPackages = coreClasses.stream()
                 .map(JavaClass::getPackageName)
@@ -60,8 +71,6 @@ class ModularityTests {
     }
 
     private static Set<String> moduleIdentifiers() {
-        return MODULES.stream()
-                .map(module -> module.getIdentifier().toString())
-                .collect(Collectors.toSet());
+        return MODULES.stream().map(module -> module.getIdentifier().toString()).collect(Collectors.toSet());
     }
 }

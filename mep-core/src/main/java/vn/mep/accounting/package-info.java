@@ -14,14 +14,14 @@
 @ApplicationModule(
         displayName = "Kế toán",
         allowedDependencies = {
-                "platform",
-                "masterdata",
-                "sales :: events",
-                "purchasing :: events",
-                "inventory :: events",
-                "manufacturing :: events",
-                "hr :: events",
-                "finance :: events"
+            "platform",
+            "masterdata",
+            "sales :: events",
+            "purchasing :: events",
+            "inventory :: events",
+            "manufacturing :: events",
+            "hr :: events",
+            "finance :: events"
         })
 package vn.mep.accounting;
 

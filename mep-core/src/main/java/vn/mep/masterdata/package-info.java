@@ -13,9 +13,7 @@
  */
 @ApplicationModule(
         displayName = "Dữ liệu chủ",
-        allowedDependencies = {
-                "platform"
-        })
+        allowedDependencies = {"platform"})
 package vn.mep.masterdata;
 
 import org.springframework.modulith.ApplicationModule;

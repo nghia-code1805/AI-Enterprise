@@ -12,5 +12,4 @@ package vn.mep.masterdata;
  *   <li>cặp khách hàng – nhà cung cấp đã liên kết (bù trừ công nợ).</li>
  * </ul>
  */
-public interface MasterDataApi {
-}
+public interface MasterDataApi {}

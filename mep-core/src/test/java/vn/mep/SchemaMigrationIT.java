@@ -3,7 +3,6 @@ package vn.mep;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,18 +32,17 @@ class SchemaMigrationIT {
 
     @Test
     void flywayCreatesOneSchemaPerModule() {
-        List<String> schemas = jdbc.queryForList(
-                "select schema_name from information_schema.schemata", String.class);
+        List<String> schemas = jdbc.queryForList("select schema_name from information_schema.schemata", String.class);
 
         assertThat(schemas).containsAll(MODULE_SCHEMAS);
     }
 
     @Test
     void flywayHistoryLivesInPlatformSchemaAndEveryModuleHasItsInitMigration() {
-        List<String> scripts = jdbc.queryForList(
-                "select script from plt.flyway_schema_history where success", String.class);
-        Integer failed = jdbc.queryForObject(
-                "select count(*) from plt.flyway_schema_history where not success", Integer.class);
+        List<String> scripts =
+                jdbc.queryForList("select script from plt.flyway_schema_history where success", String.class);
+        Integer failed =
+                jdbc.queryForObject("select count(*) from plt.flyway_schema_history where not success", Integer.class);
 
         assertThat(failed).isZero();
         for (String schema : MODULE_SCHEMAS) {

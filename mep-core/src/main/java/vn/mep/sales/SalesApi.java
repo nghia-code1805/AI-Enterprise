@@ -10,5 +10,4 @@ package vn.mep.sales;
  *   <li>trạng thái hóa đơn và hóa đơn điện tử.</li>
  * </ul>
  */
-public interface SalesApi {
-}
+public interface SalesApi {}

@@ -14,5 +14,4 @@ package vn.mep.platform;
  *   <li>ghi sự kiện vào {@code plt.outbox_event} trong cùng transaction với chứng từ.</li>
  * </ul>
  */
-public interface PlatformApi {
-}
+public interface PlatformApi {}

@@ -11,5 +11,4 @@ package vn.mep.inventory;
  *   <li>đơn giá xuất kho theo phương pháp cấu hình.</li>
  * </ul>
  */
-public interface InventoryApi {
-}
+public interface InventoryApi {}

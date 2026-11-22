@@ -10,5 +10,4 @@ package vn.mep.finance;
  *   <li>kế hoạch dòng tiền.</li>
  * </ul>
  */
-public interface FinanceApi {
-}
+public interface FinanceApi {}

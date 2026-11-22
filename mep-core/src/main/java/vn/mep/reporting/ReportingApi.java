@@ -11,5 +11,4 @@ package vn.mep.reporting;
  * <p>
  * <b>Lưu ý:</b> Module nghiệp vụ không phụ thuộc reporting; interface này phục vụ lớp web của chính reporting.
  */
-public interface ReportingApi {
-}
+public interface ReportingApi {}

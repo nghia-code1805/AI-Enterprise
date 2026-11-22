@@ -10,5 +10,4 @@ package vn.mep.quality;
  *   <li>tiêu chuẩn kiểm tra theo mặt hàng.</li>
  * </ul>
  */
-public interface QualityApi {
-}
+public interface QualityApi {}

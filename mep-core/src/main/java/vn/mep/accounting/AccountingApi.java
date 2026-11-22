@@ -12,5 +12,4 @@ package vn.mep.accounting;
  * <p>
  * <b>Lưu ý:</b> Accounting phụ thuộc {@code events} của sales, purchasing, inventory, manufacturing, hr, finance. Các module đó KHÔNG được gọi interface này (sẽ tạo vòng phụ thuộc, ModularityTests báo lỗi); cách xử lý xem CLAUDE.md, mục "Bẫy đã biết".
  */
-public interface AccountingApi {
-}
+public interface AccountingApi {}

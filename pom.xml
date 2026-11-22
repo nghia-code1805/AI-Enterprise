@@ -124,6 +124,30 @@
                     </execution>
                 </executions>
             </plugin>
+
+            <!-- Định dạng code: palantir-java-format (không định dạng Javadoc nên Javadoc tiếng Việt giữ nguyên).
+                 Định dạng trước khi commit: mvnw spotless:apply. check chạy ở phase verify và làm hỏng build khi sai định dạng. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>3.12.0</version>
+                <configuration>
+                    <java>
+                        <palantirJavaFormat>
+                            <version>2.103.0</version>
+                        </palantirJavaFormat>
+                        <removeUnusedImports/>
+                    </java>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>spotless-check</id>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 </project>

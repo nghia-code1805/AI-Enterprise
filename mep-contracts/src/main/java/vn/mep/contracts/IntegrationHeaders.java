@@ -11,6 +11,5 @@ public final class IntegrationHeaders {
     /** Khóa idempotency: gửi lại cùng khóa thì gateway không thực hiện lần hai. */
     public static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
-    private IntegrationHeaders() {
-    }
+    private IntegrationHeaders() {}
 }

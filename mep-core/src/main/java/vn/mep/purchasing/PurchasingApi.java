@@ -10,5 +10,4 @@ package vn.mep.purchasing;
  *   <li>đơn mua còn mở và hàng đang về (đầu vào MRP).</li>
  * </ul>
  */
-public interface PurchasingApi {
-}
+public interface PurchasingApi {}

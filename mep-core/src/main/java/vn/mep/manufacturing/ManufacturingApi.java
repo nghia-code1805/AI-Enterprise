@@ -11,5 +11,4 @@ package vn.mep.manufacturing;
  *   <li>sản lượng báo công đoạn (dùng chung cho lương khoán và giá thành).</li>
  * </ul>
  */
-public interface ManufacturingApi {
-}
+public interface ManufacturingApi {}

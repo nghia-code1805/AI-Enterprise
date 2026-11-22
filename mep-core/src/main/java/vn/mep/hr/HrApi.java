@@ -10,5 +10,4 @@ package vn.mep.hr;
  *   <li>chi phí lương đã duyệt theo kỳ (622 chi tiết theo lệnh, cho giá thành).</li>
  * </ul>
  */
-public interface HrApi {
-}
+public interface HrApi {}
