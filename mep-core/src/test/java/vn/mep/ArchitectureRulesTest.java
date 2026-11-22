@@ -12,15 +12,20 @@ import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
 import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
 import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
 
+import archfixtures.ArchFixtures.BigDecimalDoubleValueCall;
 import archfixtures.ArchFixtures.BigDecimalFromDouble;
+import archfixtures.ArchFixtures.BigDecimalFromDoubleWithContext;
+import archfixtures.ArchFixtures.BigDecimalFromExactValues;
 import archfixtures.ArchFixtures.BigDecimalFromString;
 import archfixtures.ArchFixtures.BigDecimalToDoubleReference;
+import archfixtures.ArchFixtures.BigDecimalValueOfDouble;
 import archfixtures.ArchFixtures.ComposedApiController;
 import archfixtures.ArchFixtures.ConstructorInjected;
 import archfixtures.ArchFixtures.ControllerInApiAndDev;
 import archfixtures.ArchFixtures.ControllerInheritingApiProfile;
 import archfixtures.ArchFixtures.ControllerNotInWorker;
 import archfixtures.ArchFixtures.ControllerUsingRepository;
+import archfixtures.ArchFixtures.ControllerUsingService;
 import archfixtures.ArchFixtures.ControllerWithoutProfile;
 import archfixtures.ArchFixtures.DivideWithScale;
 import archfixtures.ArchFixtures.DivideWithoutScale;
@@ -29,6 +34,8 @@ import archfixtures.ArchFixtures.InjectedClockUser;
 import archfixtures.ArchFixtures.JobInWorker;
 import archfixtures.ArchFixtures.JobWithoutProfile;
 import archfixtures.ArchFixtures.LambdaReturningDouble;
+import archfixtures.ArchFixtures.MethodReturningDouble;
+import archfixtures.ArchFixtures.MethodWithBoxedFloatParameter;
 import archfixtures.ArchFixtures.MoneyWithBigDecimal;
 import archfixtures.ArchFixtures.MoneyWithDouble;
 import archfixtures.ArchFixtures.NonTenantRequestBindings;
@@ -36,6 +43,7 @@ import archfixtures.ArchFixtures.SystemClockMethodReference;
 import archfixtures.ArchFixtures.SystemClockUser;
 import archfixtures.ArchFixtures.TenantFromHeader;
 import archfixtures.ArchFixtures.TenantFromImplicitPathVariable;
+import archfixtures.ArchFixtures.TenantFromMatrixVariable;
 import archfixtures.ArchFixtures.TenantFromRequestParam;
 import archfixtures.marked.MarkedClass;
 import archfixtures.unmarked.UnmarkedClass;
@@ -92,9 +100,43 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void floatingPointReturnTypeIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, MethodReturningDouble.class)).isTrue();
+    }
+
+    @Test
+    void boxedFloatParameterIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, MethodWithBoxedFloatParameter.class))
+                .isTrue();
+    }
+
+    @Test
+    void bigDecimalDoubleValueCallIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, BigDecimalDoubleValueCall.class)).isTrue();
+    }
+
+    @Test
     void bigDecimalFromDoubleIsRejected() {
         assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalFromDouble.class))
                 .isTrue();
+    }
+
+    @Test
+    void bigDecimalFromDoubleWithMathContextIsRejected() {
+        assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalFromDoubleWithContext.class))
+                .isTrue();
+    }
+
+    @Test
+    void bigDecimalValueOfDoubleIsRejected() {
+        assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalValueOfDouble.class))
+                .isTrue();
+    }
+
+    @Test
+    void bigDecimalFromExactValuesIsAccepted() {
+        assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalFromExactValues.class))
+                .isFalse();
     }
 
     @Test
@@ -177,6 +219,12 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void controllerUsingServiceIsAccepted() {
+        assertThat(violates(CONTROLLERS_DO_NOT_USE_REPOSITORIES, ControllerUsingService.class))
+                .isFalse();
+    }
+
+    @Test
     void fieldInjectionIsRejected() {
         assertThat(violates(NO_FIELD_INJECTION, FieldInjected.class)).isTrue();
     }
@@ -200,6 +248,12 @@ class ArchitectureRulesTest {
     @Test
     void tenantImplicitPathVariableIsRejected() {
         assertThat(violates(TENANT_NOT_FROM_REQUEST, TenantFromImplicitPathVariable.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantMatrixVariableIsRejected() {
+        assertThat(violates(TENANT_NOT_FROM_REQUEST, TenantFromMatrixVariable.class))
                 .isTrue();
     }
 

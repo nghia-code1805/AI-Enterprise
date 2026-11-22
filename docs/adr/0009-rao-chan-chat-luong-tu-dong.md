@@ -15,15 +15,15 @@ Mục tiêu của base là mỗi mục tiêu chất lượng có một rào ch�
 - **Định dạng:** Spotless với palantir-java-format. `spotless:check` chạy trong `verify`; sửa bằng `spotless:apply`.
 - **Null an toàn:** Error Prone + NullAway với `AnnotatedPackages=vn.mep`. Mọi package có `package-info.java` gắn `@NullMarked` (JSpecify); chỗ nào chấp nhận null thì khai báo `@Nullable` rõ ràng.
 - **Kiến trúc:** ArchUnit. Các quy tắc là 10 hằng trong lớp `MepArchitectureRules` (gom trong `ALL`), chạy như test thường qua `ArchitectureRulesTest`; mỗi quy tắc có một mẫu vi phạm và một mẫu hợp lệ trong `archfixtures` để quy tắc viết sai (bắt thiếu hoặc bắt nhầm) lộ ra ngay. Gồm:
-  - `NO_FLOATING_POINT`: cấm `double`/`float` ở field, tham số, kiểu trả về và cấm `BigDecimal.doubleValue()`/`floatValue()`;
-  - `NO_BIGDECIMAL_FROM_DOUBLE`: cấm `new BigDecimal(double)` và `BigDecimal.valueOf(double)`;
+  - `NO_FLOATING_POINT`: cấm `double`/`float` (cả kiểu hộp `Double`/`Float`) ở field, tham số và kiểu trả về, và cấm gọi hoặc tham chiếu `BigDecimal.doubleValue()`/`floatValue()`;
+  - `NO_BIGDECIMAL_FROM_DOUBLE`: cấm `new BigDecimal(double)`, `new BigDecimal(double, MathContext)` và `BigDecimal.valueOf(double)` (xét tham số đầu tiên là `double`; `valueOf(long)` và `valueOf(long, int)` vẫn hợp lệ);
   - `NO_DIVIDE_WITHOUT_SCALE`: `BigDecimal.divide` chỉ dùng dạng `(BigDecimal, int, RoundingMode)`;
   - `NO_SYSTEM_CLOCK`: cấm `now()` của `java.time` khi không truyền `Clock`;
   - `CONTROLLERS_ONLY_IN_API_PROFILE`: controller phải có `@Profile("api")`;
   - `SCHEDULED_ONLY_IN_WORKER_PROFILE`: lớp có method `@Scheduled` phải có `@Profile("worker")`;
   - `CONTROLLERS_DO_NOT_USE_REPOSITORIES`: controller không phụ thuộc repository;
   - `NO_FIELD_INJECTION`: cấm `@Autowired` trên field;
-  - `TENANT_NOT_FROM_REQUEST`: cấm tham số controller nhận từ request (`@RequestParam`, `@PathVariable`, `@RequestHeader`, `@CookieValue`) mà tên chứa "tenant";
+  - `TENANT_NOT_FROM_REQUEST`: cấm mọi method và constructor (không chỉ controller) có tham số gắn annotation lấy từ request (`@RequestParam`, `@PathVariable`, `@RequestHeader`, `@CookieValue`, `@MatrixVariable`) mà tên chứa "tenant"; tên lấy từ `value`/`name` của annotation, hoặc từ tên tham số khi annotation không ghi tên (build giữ `-parameters`);
   - `EVERY_PACKAGE_NULL_MARKED`: mọi gói có `@NullMarked`.
 
   Test chỉ kiểm classpath của `mep-core` (gồm `mep-contracts`), chưa kiểm `mep-integration`.

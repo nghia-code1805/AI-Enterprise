@@ -17,7 +17,8 @@ updates:
           - 'com.google.errorprone*'
           - 'com.uber.nullaway*'
           - 'com.diffplug.spotless*'
-          - 'com.palantir.javaformat*'
+          # Phiên bản palantir-java-format nằm trong cấu hình plugin Spotless (<palantirJavaFormat><version>),
+          # Dependabot không đọc được nên không có mẫu nhóm cho nó: nâng tay cùng lúc nâng Spotless.
       testing:
         patterns:
           - 'org.testcontainers*'

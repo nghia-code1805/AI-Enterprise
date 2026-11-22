@@ -20,5 +20,5 @@ Chạy build + test của MEP và báo cáo trung thực. Tham số: `$ARGUMENTS
    - Mỗi lỗi: test hoặc bước nào, thông điệp chính, nguyên nhân khả dĩ, file:dòng cần sửa.
      - `ModularityTests` hỏng → giải thích vi phạm theo bảng trong skill `mep-module-boundary`.
      - Lỗi Flyway → chỉ ra migration và câu lệnh lỗi.
-     - Enforcer báo Java → vấn đề `JAVA_HOME`.
+     - `Unrecognized option: --add-exports` hoặc "Could not create the Java Virtual Machine" (từ `.mvn/jvm.config`) → `JAVA_HOME` đang là JDK 8; enforcer (`[21,)`) chỉ bắt JDK 9–20, báo cần JDK 21.
 5. Không tự sửa code trong lệnh này. Đề xuất bước sửa và hỏi người dùng có làm tiếp không.

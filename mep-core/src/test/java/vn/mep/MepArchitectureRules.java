@@ -50,6 +50,7 @@ import org.springframework.data.repository.Repository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.MatrixVariable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -90,7 +91,11 @@ public final class MepArchitectureRules {
 
     /** Annotation gắn vào tham số controller để nhận giá trị từ request. */
     private static final Set<String> REQUEST_BINDING_ANNOTATIONS = Stream.of(
-                    RequestParam.class, PathVariable.class, RequestHeader.class, CookieValue.class)
+                    RequestParam.class,
+                    PathVariable.class,
+                    RequestHeader.class,
+                    CookieValue.class,
+                    MatrixVariable.class)
             .map(Class::getName)
             .collect(Collectors.toUnmodifiableSet());
 
@@ -103,7 +108,11 @@ public final class MepArchitectureRules {
                     + " (mục 9.4, quy tắc kỹ thuật bắt buộc)")
             .allowEmptyShould(true);
 
-    /** Tạo BigDecimal từ double giữ nguyên sai số nhị phân (0.1 thành 0.1000000000000000055...). */
+    /**
+     * Tạo BigDecimal từ double giữ nguyên sai số nhị phân (0.1 thành 0.1000000000000000055...), kể cả khi kèm
+     * {@code MathContext}: {@code new BigDecimal(double)}, {@code new BigDecimal(double, MathContext)} và
+     * {@code BigDecimal.valueOf(double)}.
+     */
     public static final ArchRule NO_BIGDECIMAL_FROM_DOUBLE = noClasses()
             .should()
             .accessTargetWhere(bigDecimalFromDouble())
@@ -178,8 +187,10 @@ public final class MepArchitectureRules {
     /** Mọi gói đều khai báo không-null mặc định. */
     public static final ArchRule EVERY_PACKAGE_NULL_MARKED = classes()
             .should(resideInNullMarkedPackage())
-            .because("mọi gói có @NullMarked để NullAway chặn null lúc build (ADR 0009;"
-                    + " rules/java-backend.md, mục Null); gói mới cần package-info.java")
+            .because(
+                    "mọi gói có @NullMarked: đó là khai báo JSpecify cho IDE và công cụ, còn NullAway chặn null lúc build"
+                            + " theo AnnotatedPackages=vn.mep chứ không đọc @NullMarked (ADR 0009;"
+                            + " rules/java-backend.md, mục Null); gói mới cần package-info.java")
             .allowEmptyShould(true);
 
     /** Toàn bộ quy tắc, theo thứ tự ở bảng trong kế hoạch M1. */
@@ -228,15 +239,22 @@ public final class MepArchitectureRules {
                                 .contains(access.getTarget().getName()));
     }
 
-    /** Truy cập {@code new BigDecimal(double)} hoặc {@code BigDecimal.valueOf(double)}, kể cả dạng tham chiếu. */
+    /**
+     * Truy cập constructor hoặc {@code valueOf} của BigDecimal có tham số <b>đầu tiên</b> là {@code double}, kể cả
+     * dạng tham chiếu. Xét tham số đầu chứ không xét cả danh sách: {@code BigDecimal(double, MathContext)} mang cùng
+     * sai số nhị phân với {@code BigDecimal(double)}, còn {@code valueOf(long)} và {@code valueOf(long, int)} hợp lệ.
+     */
     private static DescribedPredicate<JavaAccess<?>> bigDecimalFromDouble() {
         return DescribedPredicate.describe(
-                "gọi hoặc tham chiếu BigDecimal(double)/BigDecimal.valueOf(double)",
+                "gọi hoặc tham chiếu BigDecimal(double, ...)/BigDecimal.valueOf(double)",
                 access -> isCodeUnitAccess(access)
                         && access.getTargetOwner().isEquivalentTo(BigDecimal.class)
                         && Set.of("<init>", "valueOf")
                                 .contains(access.getTarget().getName())
-                        && parameterTypeNames(access).equals(List.of("double")));
+                        && parameterTypeNames(access).stream()
+                                .findFirst()
+                                .filter("double"::equals)
+                                .isPresent());
     }
 
     /** Truy cập {@code BigDecimal.divide} ở dạng khác {@code (BigDecimal, int, RoundingMode)}. */

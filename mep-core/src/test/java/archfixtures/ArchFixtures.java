@@ -5,6 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -17,6 +18,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.data.repository.Repository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.MatrixVariable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -61,6 +63,25 @@ public final class ArchFixtures {
         final ToDoubleFunction<BigDecimal> toDouble = BigDecimal::doubleValue;
     }
 
+    /** Vi phạm: kiểu trả về double (method không có tham số số thực). */
+    public static class MethodReturningDouble {
+        double amount() {
+            return 0;
+        }
+    }
+
+    /** Vi phạm: tham số kiểu hộp {@code Float} cũng là số thực nhị phân. */
+    public static class MethodWithBoxedFloatParameter {
+        void apply(Float rate) {}
+    }
+
+    /** Vi phạm: gọi trực tiếp {@code BigDecimal.doubleValue()} (không qua tham chiếu method). */
+    public static class BigDecimalDoubleValueCall {
+        long truncated(BigDecimal amount) {
+            return (long) amount.doubleValue();
+        }
+    }
+
     // ---- NO_BIGDECIMAL_FROM_DOUBLE ----
 
     /** Vi phạm: tạo BigDecimal từ double, giữ nguyên sai số nhị phân. */
@@ -69,9 +90,38 @@ public final class ArchFixtures {
         BigDecimal value = new BigDecimal(0.1);
     }
 
+    /**
+     * Vi phạm: dạng có {@code MathContext} vẫn nhận {@code double} nên mang cùng sai số nhị phân; giá trị đi qua biến
+     * cục bộ nên chỉ quy tắc ở chỗ gọi constructor mới bắt được.
+     */
+    public static class BigDecimalFromDoubleWithContext {
+        BigDecimal value() {
+            double raw = Double.parseDouble("0.1");
+            return new BigDecimal(raw, MathContext.DECIMAL64);
+        }
+    }
+
+    /** Vi phạm: {@code BigDecimal.valueOf(double)} đi qua {@code Double.toString}, không phải giá trị chính xác. */
+    public static class BigDecimalValueOfDouble {
+        BigDecimal value() {
+            double raw = Double.parseDouble("0.1");
+            return BigDecimal.valueOf(raw);
+        }
+    }
+
     /** Hợp lệ: tạo BigDecimal từ chuỗi. */
     public static class BigDecimalFromString {
         BigDecimal value = new BigDecimal("0.1");
+    }
+
+    /**
+     * Hợp lệ: các dạng không nhận {@code double} ở tham số đầu: {@code valueOf(long)}, {@code valueOf(long, int)},
+     * {@code BigDecimal(String, MathContext)}. Chặn quy tắc bắt nhầm khi chỉ nhìn tên {@code valueOf}/{@code <init>}.
+     */
+    public static class BigDecimalFromExactValues {
+        final BigDecimal whole = BigDecimal.valueOf(100L);
+        final BigDecimal scaled = BigDecimal.valueOf(1L, 2);
+        final BigDecimal rounded = new BigDecimal("0.1", MathContext.DECIMAL64);
     }
 
     // ---- NO_DIVIDE_WITHOUT_SCALE ----
@@ -169,6 +219,20 @@ public final class ArchFixtures {
     /** Repository mẫu cho controller phụ thuộc vào. */
     public interface FixtureRepository extends Repository<Object, UUID> {}
 
+    /** Service mẫu cho controller phụ thuộc vào (không phải repository). */
+    public static class FixtureService {}
+
+    /** Hợp lệ: controller đi qua service, không phụ thuộc repository. */
+    @RestController
+    @Profile("api")
+    public static class ControllerUsingService {
+        final FixtureService service;
+
+        ControllerUsingService(FixtureService service) {
+            this.service = service;
+        }
+    }
+
     /** Vi phạm: controller gọi thẳng repository, bỏ qua tầng service. */
     @RestController
     @Profile("api")
@@ -219,6 +283,13 @@ public final class ArchFixtures {
      */
     public static class TenantFromImplicitPathVariable {
         String find(@PathVariable UUID tenantId) {
+            return tenantId.toString();
+        }
+    }
+
+    /** Vi phạm: nhận tenant từ matrix variable ({@code /orders;tenantId=...}), cũng là dữ liệu do client gửi lên. */
+    public static class TenantFromMatrixVariable {
+        String find(@MatrixVariable UUID tenantId) {
             return tenantId.toString();
         }
     }
