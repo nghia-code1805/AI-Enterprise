@@ -14,5 +14,12 @@
     <name>MEP Contracts</name>
     <description>DTO và hằng số giao tiếp dùng chung giữa lõi (mep-core) và integration-gateway</description>
 
-    <!-- Thư viện thuần: không phụ thuộc Spring để cả hai phía dùng được -->
+    <!-- Thư viện thuần: không phụ thuộc Spring để cả hai phía dùng được (chỉ có chú thích null của JSpecify) -->
+    <dependencies>
+        <!-- Chú thích null (@NullMarked, @Nullable); phiên bản do Spring Boot quản lý -->
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+    </dependencies>
 </project>

@@ -14,6 +14,8 @@
 @ApplicationModule(
         displayName = "Dữ liệu chủ",
         allowedDependencies = {"platform"})
+@NullMarked
 package vn.mep.masterdata;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

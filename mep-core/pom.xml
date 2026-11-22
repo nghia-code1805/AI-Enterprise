@@ -20,6 +20,12 @@
             <artifactId>mep-contracts</artifactId>
         </dependency>
 
+        <!-- Chú thích null (@NullMarked, @Nullable); phiên bản do Spring Boot quản lý -->
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+
         <!-- Web + vận hành -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

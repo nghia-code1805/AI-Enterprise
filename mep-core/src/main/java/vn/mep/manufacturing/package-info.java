@@ -10,6 +10,8 @@
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
 @ApplicationModule(displayName = "Kế hoạch & Sản xuất")
+@NullMarked
 package vn.mep.manufacturing;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

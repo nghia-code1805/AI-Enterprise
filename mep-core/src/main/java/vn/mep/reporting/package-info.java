@@ -10,6 +10,8 @@
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
 @ApplicationModule(displayName = "Báo cáo & phân tích")
+@NullMarked
 package vn.mep.reporting;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

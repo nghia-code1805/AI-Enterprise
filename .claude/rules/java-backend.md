@@ -41,6 +41,13 @@ Bổ sung cách làm cụ thể cho mục "Quy tắc nghiệp vụ và kỹ thu�
 - Inject `java.time.Clock`, không gọi `LocalDate.now()` trực tiếp trong logic nghiệp vụ (để test được ca chuyển giao tham số pháp lý, kỳ kế toán).
 - Ngày chứng từ (`doc_date`) quyết định kỳ kế toán và tham số pháp lý, không phải ngày hệ thống lúc ghi.
 
+## Null
+
+- Mọi package có `@NullMarked` (`org.jspecify.annotations.NullMarked` trong `package-info.java`): tham số, giá trị trả về, field mặc định không null. NullAway (Error Prone) chặn lúc build ở code main của `vn.mep`; code test tắt NullAway nhưng vẫn chạy Error Prone.
+- Giá trị có thể null phải ghi `@Nullable` của JSpecify (`org.jspecify.annotations.Nullable`), không dùng `@Nullable` của thư viện khác.
+- Package mới phải có `package-info.java` gắn `@NullMarked`; `ArchitectureRulesTest` kiểm tra.
+- Thêm annotation processor mới (MapStruct, Hibernate...) vào `annotationProcessorPaths` của `maven-compiler-plugin` ở pom cha: khi đã khai báo danh sách này, javac không tự tìm processor trên classpath.
+
 ## Đặt tên và ngôn ngữ
 
 - Tên lớp, bảng, cột theo `docs/thuat-ngu.md`. Thuật ngữ mới thì thêm vào đó trước rồi mới đặt tên trong code.

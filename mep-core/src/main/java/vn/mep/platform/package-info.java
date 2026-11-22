@@ -14,6 +14,8 @@
 @ApplicationModule(
         displayName = "Nền tảng",
         allowedDependencies = {})
+@NullMarked
 package vn.mep.platform;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

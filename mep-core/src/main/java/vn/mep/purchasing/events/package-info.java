@@ -6,6 +6,8 @@
  * Tên record là dự kiến, chốt khi làm GĐ 2; bảng mã sự kiện ở docs/thuat-ngu.md.
  */
 @NamedInterface("events")
+@NullMarked
 package vn.mep.purchasing.events;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.NamedInterface;

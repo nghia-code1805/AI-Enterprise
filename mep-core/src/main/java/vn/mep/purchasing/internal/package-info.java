@@ -4,4 +4,7 @@
  * <p>
  * Module khác không được truy cập gói này; Spring Modulith chặn trong ModularityTests.
  */
+@NullMarked
 package vn.mep.purchasing.internal;
+
+import org.jspecify.annotations.NullMarked;

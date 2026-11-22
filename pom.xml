@@ -31,6 +31,8 @@
         <java.version>21</java.version>
         <spring-modulith.version>2.1.3</spring-modulith.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <error-prone.version>2.53.0</error-prone.version>
+        <nullaway.version>0.14.4</nullaway.version>
         <!-- Bỏ qua unit test (surefire): mvnw verify -DskipUTs. Test tích hợp (*IT, failsafe) bỏ qua bằng -DskipITs. -->
         <!-- skipUTs lấy mặc định từ skipTests: khi pom đặt giá trị tường minh cho <skipTests> của surefire, Maven bỏ qua cờ dòng lệnh -DskipTests;
              đi qua skipUTs thì -DskipTests vẫn bỏ qua cả unit lẫn IT như quen thuộc (dev-up, CI), còn -DskipUTs chỉ bỏ qua unit. -->
@@ -56,6 +58,53 @@
     </dependencyManagement>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <!-- An toàn null: Error Prone + NullAway chạy trong javac (xem .mvn/jvm.config: các cờ add-exports/add-opens cho JDK 17+).
+                     NullAway chặn lúc build ở mọi package vn.mep (code main); code test tắt NullAway nhưng vẫn chạy Error Prone.
+                     Giữ parameters=true và release do Spring Boot parent cấu hình.
+                     LƯU Ý: khai báo annotationProcessorPaths làm javac không tự tìm annotation processor trên classpath nữa;
+                     processor mới (MapStruct, Hibernate...) phải thêm vào danh sách bên dưới. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <compilerArgs>
+                            <arg>-XDcompilePolicy=simple</arg>
+                            <arg>--should-stop=ifError=FLOW</arg>
+                            <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                            <arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=vn.mep</arg>
+                        </compilerArgs>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>com.google.errorprone</groupId>
+                                <artifactId>error_prone_core</artifactId>
+                                <version>${error-prone.version}</version>
+                            </path>
+                            <path>
+                                <groupId>com.uber.nullaway</groupId>
+                                <artifactId>nullaway</artifactId>
+                                <version>${nullaway.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                    <executions>
+                        <!-- Code test: NullAway tắt (field @Autowired, mock... không đánh dấu null), Error Prone vẫn bật -->
+                        <execution>
+                            <id>default-testCompile</id>
+                            <configuration>
+                                <compilerArgs combine.self="override">
+                                    <arg>-XDcompilePolicy=simple</arg>
+                                    <arg>--should-stop=ifError=FLOW</arg>
+                                    <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                                    <arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:NullAway:OFF</arg>
+                                </compilerArgs>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
