@@ -8,7 +8,7 @@
  *   tenant_id/RLS…) → `additionalContext`: Claude tự xét, bỏ qua nếu là dương tính giả.
  *
  * Đây là lưới an toàn rẻ chạy sau mỗi lần ghi; nguồn sự thật vẫn là ModularityTests,
- * SchemaMigrationTests và review (agent mep-rule-reviewer). Không gọi tiến trình con, chỉ đọc file.
+ * SchemaMigrationIT và review (agent mep-rule-reviewer). Không gọi tiến trình con, chỉ đọc file.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

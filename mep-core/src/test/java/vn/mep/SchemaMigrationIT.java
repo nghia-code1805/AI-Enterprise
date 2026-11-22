@@ -19,7 +19,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
-class SchemaMigrationTests {
+class SchemaMigrationIT {
 
     private static final List<String> MODULE_SCHEMAS =
             List.of("plt", "md", "sal", "pur", "inv", "mfg", "qms", "hr", "acc", "fin", "bi");

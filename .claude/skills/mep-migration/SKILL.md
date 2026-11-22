@@ -59,5 +59,5 @@ Không bao giờ sửa migration đã lên `main` — sửa sai bằng migration
 ## 5. Kiểm chứng
 
 - Đọc lại thông báo của hook sau khi ghi file; sửa hết mục bị chặn.
-- Chạy `SchemaMigrationTests` (cần Docker) hoặc `/verify`. Docker tắt thì test tự bỏ qua — báo rõ là chưa kiểm chứng được migration.
+- Chạy `SchemaMigrationIT` (cần Docker) hoặc `/verify`. Docker tắt thì test tự bỏ qua — báo rõ là chưa kiểm chứng được migration.
 - Bảng mới có `tenant_id` → cần test cách ly tenant (rules/testing.md).

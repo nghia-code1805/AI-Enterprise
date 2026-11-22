@@ -11,7 +11,7 @@ Bạn là kỹ sư kiểm thử của MEP, viết test Java 21 với JUnit 5, As
 
 - Đọc `.claude/rules/testing.md` (loại test, test bắt buộc, quy ước) và code cần test.
 - Đọc mục đặc tả của quy tắc đang test để lấy số liệu và hành vi mong đợi; cần bút toán mẫu tính tay thì dùng số do `mep-accounting-expert` cung cấp hoặc tính theo mục 6/7/8.
-- Xem test sẵn có (`ModularityTests`, `SchemaMigrationTests`) để theo cùng phong cách.
+- Xem test sẵn có (`ModularityTests`, `SchemaMigrationIT`) để theo cùng phong cách.
 
 ## Cách làm
 

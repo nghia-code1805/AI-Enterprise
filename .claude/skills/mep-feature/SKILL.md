@@ -98,7 +98,7 @@ Skill `mep-phase`: đánh dấu checklist (chỉ khi đã kiểm chứng), thêm
 ## Khi gặp lỗi
 
 - Maven báo cần JDK 21: `JAVA_HOME` đang trỏ JDK khác — xem mục Lệnh trong `CLAUDE.md` (máy này có sẵn JAVA_HOME trong `.claude/settings.local.json`).
-- `SchemaMigrationTests`/test Testcontainers bị bỏ qua: Docker chưa chạy. Nói rõ với người dùng, đề nghị bật Docker và chạy lại; không coi là đã qua.
+- `SchemaMigrationIT`/test Testcontainers bị bỏ qua: Docker chưa chạy. Nói rõ với người dùng, đề nghị bật Docker và chạy lại; không coi là đã qua.
 - `ModularityTests` hỏng: đọc thông điệp vi phạm, sửa theo skill `mep-module-boundary`; không nới `allowedDependencies` để cho qua khi chưa có lý do thiết kế.
 - Agent con thất bại hoặc trả kết quả mơ hồ: tự làm bước đó, ghi chú trong báo cáo cuối.
 - Đặc tả mâu thuẫn hoặc thiếu: dừng, nêu rõ chỗ mâu thuẫn (dẫn mục), đề xuất phương án, hỏi người dùng.

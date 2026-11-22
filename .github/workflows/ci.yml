@@ -20,7 +20,7 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # Gồm ModularityTests (ranh giới module) và SchemaMigrationTests (PostgreSQL qua Testcontainers;
+      # Gồm ModularityTests (ranh giới module) và SchemaMigrationIT (PostgreSQL qua Testcontainers;
       # runner ubuntu có sẵn Docker).
       - name: Build và test
         run: sh ./mvnw -B -ntp verify

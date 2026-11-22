@@ -17,4 +17,4 @@ Quy ước gốc: `CLAUDE.md` (mục Flyway) và ADR 0005. Hook `check-conventio
 - **Không sửa migration đã lên `main`** (hook `guard-migrations` sẽ hỏi lại). Sửa sai bằng migration mới.
 - **Dữ liệu nạp sẵn** (tham số pháp lý 2026, hệ thống tài khoản TT99): `insert` có `effective_from`, `source_doc`; đổi luật thì thêm dòng, không `update` dòng cũ. Không có TK 611, 631.
 - Comment trong migration và `comment on table/column` bằng tiếng Việt.
-- Sau khi thêm migration: chạy `SchemaMigrationTests` (cần Docker) hoặc `/verify`.
+- Sau khi thêm migration: chạy `SchemaMigrationIT` (cần Docker) hoặc `/verify`.

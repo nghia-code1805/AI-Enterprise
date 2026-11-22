@@ -7,7 +7,7 @@ allowed-tools: Bash(./mvnw *), Bash(sh ./mvnw *), PowerShell(.\mvnw.cmd *), Bash
 Chạy build + test của MEP và báo cáo trung thực. Tham số: `$ARGUMENTS`.
 
 1. **JDK:** build cần JDK 21. Nếu `JAVA_HOME` chưa trỏ JDK 21 (hook đầu phiên đã báo), đặt lại theo mục Lệnh trong `CLAUDE.md` trước khi chạy.
-2. **Docker:** chạy `docker info` để biết test Testcontainers (`SchemaMigrationTests` và test tích hợp DB) có chạy được không.
+2. **Docker:** chạy `docker info` để biết test Testcontainers (`SchemaMigrationIT` và test tích hợp DB) có chạy được không.
 3. **Lệnh:**
    - Không tham số: `./mvnw -B verify`
    - `core` / `integration` / `contracts`: `./mvnw -B -pl mep-<tên> -am verify`
@@ -15,7 +15,7 @@ Chạy build + test của MEP và báo cáo trung thực. Tham số: `$ARGUMENTS
    - Đang ở PowerShell thì dùng `.\mvnw.cmd` với cùng tham số.
 4. **Báo cáo** (tiếng Việt, ngắn):
    - Kết quả: THÀNH CÔNG / THẤT BẠI, thời gian chạy.
-   - Số test chạy / hỏng / lỗi / bỏ qua theo module (đọc `target/surefire-reports` nếu output bị cắt).
+   - Số test chạy / hỏng / lỗi / bỏ qua theo module (đọc `target/surefire-reports` và `target/failsafe-reports` nếu output bị cắt; test `*IT` nằm ở failsafe).
    - Test bị bỏ qua vì không có Docker: liệt kê, ghi rõ "chưa kiểm chứng".
    - Mỗi lỗi: test hoặc bước nào, thông điệp chính, nguyên nhân khả dĩ, file:dòng cần sửa.
      - `ModularityTests` hỏng → giải thích vi phạm theo bảng trong skill `mep-module-boundary`.

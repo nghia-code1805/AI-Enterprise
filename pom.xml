@@ -30,6 +30,9 @@
     <properties>
         <java.version>21</java.version>
         <spring-modulith.version>2.1.3</spring-modulith.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <!-- Bỏ qua unit test (surefire): mvnw verify -DskipUTs. Test tích hợp (*IT, failsafe) bỏ qua bằng -DskipITs. -->
+        <skipUTs>false</skipUTs>
     </properties>
 
     <dependencyManagement>
@@ -71,6 +74,50 @@
                                 </requireMavenVersion>
                             </rules>
                         </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Unit test, test module và test kiến trúc (*Test, *Tests): surefire. Test cần Docker/Testcontainers đặt tên *IT, do failsafe chạy (khai báo ở mep-core). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <skipTests>${skipUTs}</skipTests>
+                </configuration>
+            </plugin>
+
+            <!-- Báo cáo coverage tách hai bộ: unit (target/site/jacoco) và tích hợp (target/site/jacoco-it) -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>prepare-agent-integration</id>
+                        <goals>
+                            <goal>prepare-agent-integration</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report-integration</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report-integration</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>

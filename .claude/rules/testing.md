@@ -15,7 +15,7 @@ Agent `mep-test-engineer` làm theo các quy ước này.
 |---|---|---|
 | Unit | Logic thuần: tính tiền, công thức lương, chuyển trạng thái chứng từ | JUnit 5 + AssertJ, không Spring, không DB |
 | Module | Một module với ranh giới thật | `@ApplicationModuleTest` (Spring Modulith); bean của module khác dùng mock |
-| Tích hợp DB | RLS, khóa dòng, cấp số, trigger, migration, truy vấn native | `@SpringBootTest` + Testcontainers PostgreSQL 17 (`@ServiceConnection`, `disabledWithoutDocker = true` như `SchemaMigrationTests`) |
+| Tích hợp DB | RLS, khóa dòng, cấp số, trigger, migration, truy vấn native | `@SpringBootTest` + Testcontainers PostgreSQL 17 (`@ServiceConnection`, `disabledWithoutDocker = true` như `SchemaMigrationIT`), tên lớp `*IT` |
 | Kiến trúc | Ranh giới module | `ModularityTests` — chỉ sửa danh sách module khi có ADR thêm module |
 
 Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ có ở PostgreSQL thật.
@@ -30,6 +30,8 @@ Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ 
 
 ## Quy ước
 
+- Đặt tên theo plugin chạy test: test cần Docker/Testcontainers đặt tên `*IT` (maven-failsafe-plugin, chạy ở `verify`); unit, module, kiến trúc đặt tên `*Test` / `*Tests` (maven-surefire-plugin). Failsafe hiện chỉ khai báo ở `mep-core`: module khác muốn có `*IT` phải khai báo thêm `maven-failsafe-plugin`, nếu không test không chạy.
+- Báo cáo coverage JaCoCo: `target/site/jacoco` (unit) và `target/site/jacoco-it` (tích hợp) của từng module. Bỏ qua unit: `-DskipUTs`; bỏ qua IT: `-DskipITs`.
 - So sánh `BigDecimal` bằng `isEqualByComparingTo`, không `isEqualTo`.
 - Tên phương thức test tiếng Anh mô tả hành vi (như `ModularityTests`); Javadoc/comment tiếng Việt, dẫn mục đặc tả khi test một quy tắc nghiệp vụ.
 - Dữ liệu mẫu theo doanh nghiệp mẫu của đặc tả: ghế G01 (khung gỗ, ốc vít, sơn, thùng carton; 5 công đoạn), lệnh LSX-0001 (mục 7), ví dụ lương 20 triệu (mục 8). Bộ số liệu dùng để qua cổng giai đoạn đặt ở `docs/phases/gdN/data/`.
