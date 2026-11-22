@@ -1,0 +1,127 @@
+package vn.mep;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static vn.mep.testsupport.MepSchemas.MODULE_SCHEMAS;
+import static vn.mep.testsupport.schemalint.LintRule.CROSS_SCHEMA_FOREIGN_KEY;
+import static vn.mep.testsupport.schemalint.LintRule.ENUM_TYPE;
+import static vn.mep.testsupport.schemalint.LintRule.FLOATING_POINT_OR_MONEY_COLUMN;
+import static vn.mep.testsupport.schemalint.LintRule.FOREIGN_KEY_WITHOUT_INDEX;
+import static vn.mep.testsupport.schemalint.LintRule.GLOBAL_TABLE_WITHOUT_MARKER;
+import static vn.mep.testsupport.schemalint.LintRule.NUMERIC_WITHOUT_PRECISION;
+import static vn.mep.testsupport.schemalint.LintRule.PRIMARY_KEY_NOT_ID_UUID;
+import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_ENABLED;
+import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_FORCED;
+import static vn.mep.testsupport.schemalint.LintRule.TABLE_COMMENT_MISSING;
+import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL;
+import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_MISSING;
+import static vn.mep.testsupport.schemalint.LintRule.TIMESTAMP_WITHOUT_TIME_ZONE;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.MepPostgres;
+import vn.mep.testsupport.schemalint.LintRule;
+import vn.mep.testsupport.schemalint.SchemaLinter;
+import vn.mep.testsupport.schemalint.SchemaViolation;
+
+/**
+ * Biến quy ước bảng thành chốt chặn của build: mọi bảng đã migrate phải đúng quy ước (khóa chính {@code id uuid},
+ * RLS đủ bộ cho bảng có {@code tenant_id}, không dấu phẩy động, không {@code timestamp} trần, không khóa ngoại chéo
+ * schema…). Bộ kiểm đọc catalog PostgreSQL ({@link SchemaLinter}) và được tự kiểm trên hai fixture: một schema sai
+ * phải bắt đủ từng luật, một schema đúng không được bị báo gì. Tự bỏ qua khi máy không có Docker.
+ */
+@MepIntegrationTest
+class SchemaLintIT {
+
+    private static final String TEST_SCHEMA = "tst";
+    private static final Map<String, String> EXEMPT_TABLES =
+            Map.of("plt.flyway_schema_history", "Bảng lịch sử do Flyway tự tạo");
+
+    @Test
+    void everyMigratedTableFollowsTheConventions() {
+        List<String> schemas = new ArrayList<>(MODULE_SCHEMAS);
+        schemas.add(TEST_SCHEMA);
+
+        List<SchemaViolation> violations =
+                new SchemaLinter(MepPostgres.jdbcAs(MepPostgres.OWNER)).lint(schemas, EXEMPT_TABLES);
+
+        assertThat(violations)
+                .withFailMessage(() -> "Có %d vi phạm quy ước bảng (docs/db/quy-uoc.md):%n%s"
+                        .formatted(violations.size(), lines(violations)))
+                .isEmpty();
+    }
+
+    @Test
+    void linterReportsEveryRuleOnTheBadFixture() throws SQLException {
+        List<SchemaViolation> violations = lintFixture("db/lint/bad-conventions.sql", "lint_bad");
+
+        assertThat(violations)
+                .extracting(SchemaViolation::rule, SchemaViolation::object)
+                .contains(
+                        tuple(PRIMARY_KEY_NOT_ID_UUID, "lint_bad.pk_not_uuid"),
+                        tuple(TABLE_COMMENT_MISSING, "lint_bad.no_comment"),
+                        tuple(GLOBAL_TABLE_WITHOUT_MARKER, "lint_bad.global_without_marker"),
+                        tuple(TENANT_ID_NOT_UUID_NOT_NULL, "lint_bad.tenant_id_text.tenant_id"),
+                        tuple(TENANT_ID_NOT_UUID_NOT_NULL, "lint_bad.tenant_id_nullable.tenant_id"),
+                        tuple(RLS_NOT_ENABLED, "lint_bad.rls_disabled"),
+                        tuple(RLS_NOT_FORCED, "lint_bad.rls_not_forced"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.policy_missing"),
+                        tuple(FLOATING_POINT_OR_MONEY_COLUMN, "lint_bad.float_column.ratio"),
+                        tuple(FLOATING_POINT_OR_MONEY_COLUMN, "lint_bad.float_column.weight"),
+                        tuple(FLOATING_POINT_OR_MONEY_COLUMN, "lint_bad.float_column.price"),
+                        tuple(NUMERIC_WITHOUT_PRECISION, "lint_bad.unbounded_numeric.amount"),
+                        tuple(TIMESTAMP_WITHOUT_TIME_ZONE, "lint_bad.naive_timestamp.created_at"),
+                        tuple(CROSS_SCHEMA_FOREIGN_KEY, "lint_bad.cross_schema_fk"),
+                        tuple(FOREIGN_KEY_WITHOUT_INDEX, "lint_bad.fk_without_index"),
+                        tuple(ENUM_TYPE, "lint_bad.doc_status"));
+        assertThat(violations).extracting(SchemaViolation::rule).containsAll(Arrays.asList(LintRule.values()));
+    }
+
+    @Test
+    void linterAcceptsTheGoodFixture() throws SQLException {
+        List<SchemaViolation> violations = lintFixture("db/lint/good-conventions.sql", "lint_good");
+
+        assertThat(violations)
+                .withFailMessage(() -> "Fixture đúng quy ước mà bị báo %d vi phạm:%n%s"
+                        .formatted(violations.size(), lines(violations)))
+                .isEmpty();
+    }
+
+    /**
+     * Chạy script fixture trên một kết nối {@code mep_owner} riêng, tắt autocommit, lint schema của fixture trên
+     * đúng kết nối đó (dữ liệu chưa commit chỉ thấy được ở đây) rồi rollback: fixture không để lại gì trong database
+     * dùng chung.
+     */
+    private List<SchemaViolation> lintFixture(String script, String schema) throws SQLException {
+        try (Connection connection =
+                DriverManager.getConnection(MepPostgres.jdbcUrl(), MepPostgres.OWNER, MepPostgres.OWNER)) {
+            connection.setAutoCommit(false);
+            try {
+                new ResourceDatabasePopulator(false, false, "UTF-8", new ClassPathResource(script))
+                        .populate(connection);
+                JdbcTemplate jdbc = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+                return new SchemaLinter(jdbc).lint(List.of(schema), Map.of());
+            } finally {
+                connection.rollback();
+            }
+        }
+    }
+
+    private static String lines(List<SchemaViolation> violations) {
+        return violations.stream()
+                .map(violation -> "  " + violation)
+                .collect(Collectors.joining(System.lineSeparator()));
+    }
+}

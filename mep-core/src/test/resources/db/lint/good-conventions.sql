@@ -1,0 +1,44 @@
+-- Fixture của SchemaLintIT, KHÔNG phải migration Flyway: test chạy file này trong một transaction rồi rollback.
+-- Ba bảng đúng mọi quy ước, SchemaLinter không được báo gì: bảng tenant, bảng dùng chung, bảng dòng có khóa ngoại.
+create schema lint_good;
+
+-- Bảng tenant đầy đủ: khóa chính uuid, tenant_id uuid not null, RLS enable + force + policy chuẩn, comment.
+create table lint_good.document (
+    id uuid primary key,
+    tenant_id uuid not null,
+    code varchar(30) not null,
+    status text not null check (status in ('DRAFT', 'POSTED')),
+    total numeric(19,0) not null,
+    created_at timestamptz not null
+);
+comment on table lint_good.document is 'Đầu chứng từ mẫu hợp lệ';
+create index document_tenant_idx on lint_good.document (tenant_id);
+alter table lint_good.document enable row level security;
+alter table lint_good.document force row level security;
+create policy document_tenant_isolation on lint_good.document
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- Bảng dùng chung cho mọi tenant: không có tenant_id, comment bắt đầu bằng "global:".
+create table lint_good.country (
+    id uuid primary key,
+    iso_code varchar(2) not null
+);
+comment on table lint_good.country is 'global: danh mục quốc gia dùng chung cho mọi tenant';
+
+-- Bảng dòng: khóa ngoại cùng schema tới bảng đầu, index bắt đầu bằng cột khóa ngoại (kèm cột thứ tự dòng).
+create table lint_good.document_line (
+    id uuid primary key,
+    tenant_id uuid not null,
+    document_id uuid not null references lint_good.document (id),
+    line_no integer not null,
+    quantity numeric(19,4) not null,
+    unit_price numeric(19,4) not null
+);
+comment on table lint_good.document_line is 'Dòng chứng từ mẫu hợp lệ';
+create unique index document_line_document_no_idx on lint_good.document_line (document_id, line_no);
+alter table lint_good.document_line enable row level security;
+alter table lint_good.document_line force row level security;
+create policy document_line_tenant_isolation on lint_good.document_line
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
