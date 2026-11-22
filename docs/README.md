@@ -35,6 +35,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0006](adr/0006-tham-so-phap-ly-co-ngay-hieu-luc.md) | Tham số pháp lý có ngày hiệu lực |
 | [0007](adr/0007-polling-15-giay.md) | Polling 15 giây thay vì WebSocket/SSE |
 | [0008](adr/0008-tach-bang-khach-hang-nha-cung-cap.md) | Tách bảng khách hàng / nhà cung cấp + bảng liên kết bù trừ |
+| [0009](adr/0009-rao-chan-chat-luong-tu-dong.md) | Rào chắn chất lượng tự động trong build (Spotless, NullAway, ArchUnit, enforcer, failsafe) |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
@@ -42,7 +43,7 @@ Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh s�
 
 Mỗi giai đoạn một thư mục: phạm vi, việc chính, cổng kiểm tra, bộ số liệu mẫu, nhật ký.
 
-[GĐ 0](phases/gd0/README.md) · [GĐ 1](phases/gd1/README.md) · [GĐ 2](phases/gd2/README.md) · [GĐ 3](phases/gd3/README.md) · [GĐ 4](phases/gd4/README.md) · [GĐ 5](phases/gd5/README.md)
+[Base](phases/base/README.md) (nền tảng kỹ thuật BE + FE, làm trước GĐ 0) · [GĐ 0](phases/gd0/README.md) · [GĐ 1](phases/gd1/README.md) · [GĐ 2](phases/gd2/README.md) · [GĐ 3](phases/gd3/README.md) · [GĐ 4](phases/gd4/README.md) · [GĐ 5](phases/gd5/README.md)
 
 ## Khác
 

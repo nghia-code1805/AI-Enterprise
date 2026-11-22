@@ -8,7 +8,7 @@ MEP là hệ thống quản trị doanh nghiệp sản xuất (ERP) bán dạng 
 
 - **Đặc tả:** `docs/spec/01..14-*.md`, chép từ file `Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx` ở thư mục gốc (docx là bản gốc). Đọc mục liên quan trước khi làm một tính năng; số mục trong code/tài liệu ("mục 7") khớp số file.
 - **Quyết định kiến trúc:** `docs/adr/`. **Thuật ngữ Việt ↔ tên trong code:** `docs/thuat-ngu.md`.
-- **Tiến độ:** `docs/phases/gd0..gd5/README.md` — đánh dấu checklist và ghi nhật ký khi xong việc.
+- **Tiến độ:** `docs/phases/base/README.md` (nền tảng kỹ thuật, làm trước GĐ 0) và `docs/phases/gd0..gd5/README.md` — đánh dấu checklist và ghi nhật ký khi xong việc.
 - **Hiện trạng:** mới có khung. 11 module có `XxxApi` rỗng, 11 schema rỗng; GĐ 0 chưa bắt đầu.
 
 ## Lệnh

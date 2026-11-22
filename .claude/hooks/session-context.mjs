@@ -36,12 +36,12 @@ if (!javaHome) {
 }
 lines.push(`- JDK: ${jdk}`);
 
-// Giai đoạn đang làm: giai đoạn đầu tiên còn việc chính hoặc cổng kiểm tra chưa đánh dấu.
+// Giai đoạn đang làm: giai đoạn đầu tiên (base, rồi gd0…gd5) còn việc chính hoặc cổng kiểm tra chưa đánh dấu.
 const phasesDir = join(ROOT, 'docs', 'phases');
 if (existsSync(phasesDir)) {
   const phases = readdirSync(phasesDir)
-    .filter((d) => /^gd\d+$/.test(d) && existsSync(join(phasesDir, d, 'README.md')))
-    .sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)))
+    .filter((d) => (d === 'base' || /^gd\d+$/.test(d)) && existsSync(join(phasesDir, d, 'README.md')))
+    .sort((a, b) => phaseOrder(a) - phaseOrder(b))
     .map((d) => parsePhase(d, readFileSync(join(phasesDir, d, 'README.md'), 'utf8')));
   const active = phases.find((p) => p.tasks.some((t) => !t.done) || p.gates.some((g) => !g.done));
   if (active) {
@@ -61,6 +61,11 @@ lines.push('- Việc nghiệp vụ → skill mep-feature; kiểm chứng → /ve
 process.stdout.write(JSON.stringify({
   hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: lines.join('\n') },
 }));
+
+// Thư mục base (nền tảng kỹ thuật) đứng trước gd0.
+function phaseOrder(d) {
+  return d === 'base' ? -1 : Number(d.slice(2));
+}
 
 function parsePhase(dir, text) {
   const sections = {};
