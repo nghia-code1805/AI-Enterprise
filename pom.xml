@@ -32,7 +32,10 @@
         <spring-modulith.version>2.1.3</spring-modulith.version>
         <jacoco.version>0.8.16</jacoco.version>
         <!-- Bỏ qua unit test (surefire): mvnw verify -DskipUTs. Test tích hợp (*IT, failsafe) bỏ qua bằng -DskipITs. -->
-        <skipUTs>false</skipUTs>
+        <!-- skipUTs lấy mặc định từ skipTests: khi pom đặt giá trị tường minh cho <skipTests> của surefire, Maven bỏ qua cờ dòng lệnh -DskipTests;
+             đi qua skipUTs thì -DskipTests vẫn bỏ qua cả unit lẫn IT như quen thuộc (dev-up, CI), còn -DskipUTs chỉ bỏ qua unit. -->
+        <skipTests>false</skipTests>
+        <skipUTs>${skipTests}</skipUTs>
     </properties>
 
     <dependencyManagement>
