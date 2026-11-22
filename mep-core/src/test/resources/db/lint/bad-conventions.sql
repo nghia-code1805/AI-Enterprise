@@ -51,7 +51,8 @@ create table lint_bad.global_without_marker (
 );
 comment on table lint_bad.global_without_marker is 'Bảng dùng chung nhưng quên đánh dấu';
 
--- TENANT_ID_NOT_UUID_NOT_NULL: tenant_id kiểu text (policy so sánh text với text để tạo được bảng).
+-- TENANT_ID_NOT_UUID_NOT_NULL: tenant_id kiểu text. Policy phải so text với text để tạo được bảng nên không thể đúng biểu thức
+-- chuẩn (::uuid): bảng này còn bị báo thêm TENANT_POLICY_MISSING và TENANT_POLICY_WEAKENED, test chấp nhận phần thừa này.
 create table lint_bad.tenant_id_text (
     id uuid primary key,
     tenant_id text not null
@@ -105,6 +106,87 @@ create table lint_bad.policy_missing (
 comment on table lint_bad.policy_missing is 'Thiếu policy cách ly tenant';
 alter table lint_bad.policy_missing enable row level security;
 alter table lint_bad.policy_missing force row level security;
+
+-- TENANT_POLICY_MISSING + TENANT_POLICY_WEAKENED: using đúng chuẩn nhưng with check (true) cho ghi sang tenant khác;
+-- policy duy nhất này không đạt chuẩn nên vừa không có policy chuẩn vừa bị coi là policy lỏng.
+create table lint_bad.policy_weak_check (
+    id uuid primary key,
+    tenant_id uuid not null
+);
+comment on table lint_bad.policy_weak_check is 'Policy có with check (true)';
+alter table lint_bad.policy_weak_check enable row level security;
+alter table lint_bad.policy_weak_check force row level security;
+create policy policy_weak_check_tenant_isolation on lint_bad.policy_weak_check
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (true);
+
+-- TENANT_POLICY_MISSING + TENANT_POLICY_WEAKENED: using chứa biểu thức chuẩn nhưng thêm "or true" nên không cách ly gì.
+create table lint_bad.policy_or_true (
+    id uuid primary key,
+    tenant_id uuid not null
+);
+comment on table lint_bad.policy_or_true is 'Policy có or true';
+alter table lint_bad.policy_or_true enable row level security;
+alter table lint_bad.policy_or_true force row level security;
+create policy policy_or_true_tenant_isolation on lint_bad.policy_or_true
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or true)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- TENANT_POLICY_WEAKENED (chỉ luật này): có policy chuẩn nhưng thêm một policy permissive for select using (true);
+-- policy permissive được OR với nhau nên mọi tenant đọc được mọi dòng.
+create table lint_bad.policy_extra_permissive (
+    id uuid primary key,
+    tenant_id uuid not null
+);
+comment on table lint_bad.policy_extra_permissive is 'Có policy chuẩn nhưng thêm policy select mở toang';
+alter table lint_bad.policy_extra_permissive enable row level security;
+alter table lint_bad.policy_extra_permissive force row level security;
+create policy policy_extra_permissive_tenant_isolation on lint_bad.policy_extra_permissive
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+create policy policy_extra_permissive_select_all on lint_bad.policy_extra_permissive
+    for select
+    using (true);
+
+-- TENANT_POLICY_MISSING (không kèm WEAKENED): policy chuẩn nhưng là restrictive; không có policy permissive nào
+-- thì không dòng nào truy cập được, và luật WEAKENED không báo policy restrictive.
+create table lint_bad.policy_restrictive_only (
+    id uuid primary key,
+    tenant_id uuid not null
+);
+comment on table lint_bad.policy_restrictive_only is 'Chỉ có policy restrictive';
+alter table lint_bad.policy_restrictive_only enable row level security;
+alter table lint_bad.policy_restrictive_only force row level security;
+create policy policy_restrictive_only_tenant_isolation on lint_bad.policy_restrictive_only
+    as restrictive
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- TENANT_POLICY_MISSING + TENANT_POLICY_WEAKENED: policy chuẩn nhưng chỉ áp cho một role, không phải PUBLIC.
+create table lint_bad.policy_role_only (
+    id uuid primary key,
+    tenant_id uuid not null
+);
+comment on table lint_bad.policy_role_only is 'Policy chỉ áp cho một role';
+alter table lint_bad.policy_role_only enable row level security;
+alter table lint_bad.policy_role_only force row level security;
+create policy policy_role_only_tenant_isolation on lint_bad.policy_role_only
+    to mep_app
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- TENANT_POLICY_MISSING + TENANT_POLICY_WEAKENED: biểu thức chuẩn nhưng so với cột khác tenant_id.
+create table lint_bad.policy_wrong_column (
+    id uuid primary key,
+    tenant_id uuid not null,
+    owner_id uuid not null
+);
+comment on table lint_bad.policy_wrong_column is 'Policy so sánh sai cột';
+alter table lint_bad.policy_wrong_column enable row level security;
+alter table lint_bad.policy_wrong_column force row level security;
+create policy policy_wrong_column_tenant_isolation on lint_bad.policy_wrong_column
+    using (owner_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (owner_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
 -- FLOATING_POINT_OR_MONEY_COLUMN: ba kiểu bị cấm trên ba cột.
 create table lint_bad.float_column (

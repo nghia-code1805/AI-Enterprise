@@ -12,6 +12,7 @@ import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_FORCED;
 import static vn.mep.testsupport.schemalint.LintRule.TABLE_COMMENT_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_MISSING;
+import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_WEAKENED;
 import static vn.mep.testsupport.schemalint.LintRule.TIMESTAMP_WITHOUT_TIME_ZONE;
 
 import java.sql.Array;
@@ -52,15 +53,32 @@ public final class SchemaLinter {
 
     private static final String TABLE_COMMENT = "coalesce(obj_description(c.oid, 'pg_class'), '')";
 
-    /** Chuẩn hóa biểu thức policy PostgreSQL đã deparse: viết thường, gộp khoảng trắng thừa. */
-    private static final String POLICY_USING =
-            "regexp_replace(lower(pg_get_expr(p.polqual, p.polrelid)), '\\s+', ' ', 'g')";
+    /**
+     * Biểu thức policy chuẩn của bảng tenant (ADR 0004), đúng dạng PostgreSQL 17 lưu và in lại
+     * ({@code pg_get_expr}) cho {@code tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid}, sau khi
+     * chuẩn hóa (viết thường, gộp khoảng trắng). Đổi phiên bản PostgreSQL mà cách in đổi thì sửa hằng này (test fixture
+     * tốt sẽ đỏ ngay).
+     */
+    private static final String CANONICAL_TENANT_POLICY =
+            "(tenant_id = (nullif(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
+
+    /** {@link #CANONICAL_TENANT_POLICY} viết thành literal SQL. */
+    private static final String CANONICAL_TENANT_POLICY_LITERAL =
+            "'" + CANONICAL_TENANT_POLICY.replace("'", "''") + "'";
 
     /**
-     * Dấu hiệu của biểu thức policy chuẩn (ADR 0004) viết sẵn dạng literal SQL, tìm trong {@link #POLICY_USING};
-     * PostgreSQL lưu {@code 'app.tenant_id'::text} nên chỉ so đến hết tên biến.
+     * Policy chuẩn (điều kiện trên bí danh {@code p} của {@code pg_policy}): permissive, áp cho mọi lệnh và mọi role
+     * ({@code polroles = '{0}'} là PUBLIC), {@code using} đúng bằng biểu thức chuẩn, {@code with check} hoặc để trống
+     * (PostgreSQL khi đó dùng {@code using} cho dòng mới) hoặc đúng bằng biểu thức chuẩn. So sánh bằng, không so chuỗi
+     * con, để {@code ... or true}, so sánh cột khác hay {@code with check (true)} không lọt. Luôn trả true/false, không
+     * trả null, nên dùng được với {@code not}.
      */
-    private static final String TENANT_POLICY_MARKER = "'nullif(current_setting(''app.tenant_id'''";
+    private static final String IS_CANONICAL_TENANT_POLICY = "(p.polpermissive and p.polcmd = '*'"
+            + " and p.polroles = '{0}'::oid[]"
+            + " and coalesce(" + normalizedPolicyExpr("p.polqual") + " = " + CANONICAL_TENANT_POLICY_LITERAL
+            + ", false)"
+            + " and (p.polwithcheck is null or coalesce("
+            + normalizedPolicyExpr("p.polwithcheck") + " = " + CANONICAL_TENANT_POLICY_LITERAL + ", false)))";
 
     private final JdbcTemplate jdbc;
 
@@ -85,6 +103,7 @@ public final class SchemaLinter {
         violations.addAll(tenantTablesWithoutRls(scope));
         violations.addAll(tenantTablesWithoutForcedRls(scope));
         violations.addAll(tenantTablesWithoutTenantPolicy(scope));
+        violations.addAll(tenantTablesWithWeakenedPolicy(scope));
         violations.addAll(floatingPointOrMoneyColumns(scope));
         violations.addAll(numericColumnsWithoutPrecision(scope));
         violations.addAll(timestampColumnsWithoutTimeZone(scope));
@@ -162,14 +181,26 @@ public final class SchemaLinter {
     private List<SchemaViolation> tenantTablesWithoutTenantPolicy(Scope scope) {
         return query(
                 TENANT_POLICY_MISSING,
-                "bảng có tenant_id phải có policy cho mọi lệnh với biểu thức"
-                        + " tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
+                "bảng có tenant_id phải có policy permissive áp cho mọi lệnh và mọi role, với using (và with check nếu có)"
+                        + " đúng bằng tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
                 "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES + TABLE_SCOPE
                         + " and " + HAS_TENANT_ID
-                        + " and not exists (select 1 from pg_policy p where p.polrelid = c.oid"
-                        + " and p.polcmd = '*' and p.polqual is not null"
-                        + " and position(" + TENANT_POLICY_MARKER + " in " + POLICY_USING + ") > 0)"
+                        + " and not exists (select 1 from pg_policy p where p.polrelid = c.oid and "
+                        + IS_CANONICAL_TENANT_POLICY + ")"
                         + " order by obj",
+                scope::bindTables);
+    }
+
+    private List<SchemaViolation> tenantTablesWithWeakenedPolicy(Scope scope) {
+        return query(
+                TENANT_POLICY_WEAKENED,
+                "policy permissive trên bảng có tenant_id phải đúng chuẩn (mọi lệnh, mọi role, using và with check đúng"
+                        + " biểu thức tenant_id); policy permissive được OR với nhau nên một policy lỏng làm hở cách ly",
+                "select " + TABLE_NAME + " as obj, 'policy ' || p.polname as extra" + FROM_TABLES
+                        + " join pg_policy p on p.polrelid = c.oid" + TABLE_SCOPE
+                        + " and " + HAS_TENANT_ID
+                        + " and p.polpermissive and not " + IS_CANONICAL_TENANT_POLICY
+                        + " order by obj, p.polname",
                 scope::bindTables);
     }
 
@@ -253,6 +284,11 @@ public final class SchemaLinter {
                 sql,
                 binder,
                 (rs, rowNum) -> new SchemaViolation(rule, rs.getString("obj"), detail(message, rs.getString("extra"))));
+    }
+
+    /** Biểu thức policy ({@code polqual} hoặc {@code polwithcheck}) đã deparse, chuẩn hóa: viết thường, gộp khoảng trắng. */
+    private static String normalizedPolicyExpr(String column) {
+        return "btrim(regexp_replace(lower(pg_get_expr(" + column + ", p.polrelid)), '\\s+', ' ', 'g'))";
     }
 
     private static String detail(String message, String extra) {

@@ -15,6 +15,7 @@ import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_FORCED;
 import static vn.mep.testsupport.schemalint.LintRule.TABLE_COMMENT_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_MISSING;
+import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_WEAKENED;
 import static vn.mep.testsupport.schemalint.LintRule.TIMESTAMP_WITHOUT_TIME_ZONE;
 
 import java.sql.Connection;
@@ -78,6 +79,16 @@ class SchemaLintIT {
                         tuple(RLS_NOT_ENABLED, "lint_bad.rls_disabled"),
                         tuple(RLS_NOT_FORCED, "lint_bad.rls_not_forced"),
                         tuple(TENANT_POLICY_MISSING, "lint_bad.policy_missing"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.policy_weak_check"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.policy_weak_check"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.policy_or_true"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.policy_or_true"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.policy_extra_permissive"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.policy_restrictive_only"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.policy_role_only"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.policy_role_only"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.policy_wrong_column"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.policy_wrong_column"),
                         tuple(FLOATING_POINT_OR_MONEY_COLUMN, "lint_bad.float_column.ratio"),
                         tuple(FLOATING_POINT_OR_MONEY_COLUMN, "lint_bad.float_column.weight"),
                         tuple(FLOATING_POINT_OR_MONEY_COLUMN, "lint_bad.float_column.price"),
@@ -87,6 +98,29 @@ class SchemaLintIT {
                         tuple(FOREIGN_KEY_WITHOUT_INDEX, "lint_bad.fk_without_index"),
                         tuple(ENUM_TYPE, "lint_bad.doc_status"));
         assertThat(violations).extracting(SchemaViolation::rule).containsAll(Arrays.asList(LintRule.values()));
+    }
+
+    /**
+     * Ranh giới giữa hai luật policy: policy chuẩn cạnh một policy lỏng thì chỉ báo policy lỏng (và gọi đúng tên nó);
+     * policy restrictive không bị coi là policy lỏng.
+     */
+    @Test
+    void policyRulesTellMissingFromWeakenedPolicies() throws SQLException {
+        List<SchemaViolation> violations = lintFixture("db/lint/bad-conventions.sql", "lint_bad");
+
+        assertThat(violations)
+                .extracting(SchemaViolation::rule, SchemaViolation::object)
+                .doesNotContain(
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.policy_extra_permissive"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.policy_restrictive_only"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.policy_missing"));
+        assertThat(violations)
+                .filteredOn(violation -> violation.rule() == TENANT_POLICY_WEAKENED
+                        && violation.object().equals("lint_bad.policy_extra_permissive"))
+                .singleElement()
+                .satisfies(violation -> assertThat(violation.detail())
+                        .contains("policy_extra_permissive_select_all")
+                        .doesNotContain("policy_extra_permissive_tenant_isolation"));
     }
 
     @Test
