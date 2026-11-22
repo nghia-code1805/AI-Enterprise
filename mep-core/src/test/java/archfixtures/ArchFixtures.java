@@ -10,12 +10,14 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.repository.Repository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +51,14 @@ public final class ArchFixtures {
      */
     public static class LambdaReturningDouble {
         final ToDoubleFunction<List<String>> size = list -> list.size();
+    }
+
+    /**
+     * Vi phạm: {@code BigDecimal::doubleValue} là tham chiếu method, không phải lời gọi trực tiếp, và không sinh
+     * method synthetic; quy tắc phải bắt cả tham chiếu này.
+     */
+    public static class BigDecimalToDoubleReference {
+        final ToDoubleFunction<BigDecimal> toDouble = BigDecimal::doubleValue;
     }
 
     // ---- NO_BIGDECIMAL_FROM_DOUBLE ----
@@ -90,6 +100,11 @@ public final class ArchFixtures {
         }
     }
 
+    /** Vi phạm: {@code LocalDate::now} là tham chiếu method lấy giờ hệ thống, cũng không qua Clock. */
+    public static class SystemClockMethodReference {
+        final Supplier<LocalDate> today = LocalDate::now;
+    }
+
     /** Hợp lệ: lấy ngày từ Clock được tiêm vào. */
     public static class InjectedClockUser {
         LocalDate today(Clock clock) {
@@ -123,6 +138,14 @@ public final class ArchFixtures {
     /** Hợp lệ: profile api đến từ annotation ghép. */
     @ApiController
     public static class ComposedApiController {}
+
+    /** Lớp cha có {@code @Profile("api")}; {@code @Profile} không có {@code @Inherited} nên lớp con không thừa hưởng. */
+    @Profile("api")
+    public abstract static class BaseApiProfile {}
+
+    /** Vi phạm: chỉ thừa kế {@code @Profile("api")} từ lớp cha, Spring không đọc profile đó nên vẫn chạy ở worker. */
+    @RestController
+    public static class ControllerInheritingApiProfile extends BaseApiProfile {}
 
     // ---- SCHEDULED_ONLY_IN_WORKER_PROFILE ----
 
@@ -187,6 +210,23 @@ public final class ArchFixtures {
     public static class TenantFromHeader {
         String find(@RequestHeader(name = "X-Tenant-Id") String tenant) {
             return tenant;
+        }
+    }
+
+    /**
+     * Vi phạm: {@code @PathVariable} không ghi tên, Spring lấy tên từ tham số ({@code tenantId}) vì build giữ
+     * {@code -parameters}; đây là cách tự nhiên nhất để nhận tenant từ đường dẫn {@code /tenants/{tenantId}/...}.
+     */
+    public static class TenantFromImplicitPathVariable {
+        String find(@PathVariable UUID tenantId) {
+            return tenantId.toString();
+        }
+    }
+
+    /** Hợp lệ: tham số request không liên quan đến tenant, kể cả khi tên lấy ngầm từ tham số. */
+    public static class NonTenantRequestBindings {
+        String find(@PathVariable UUID orderId, @RequestParam("page") int page) {
+            return orderId + ":" + page;
         }
     }
 }

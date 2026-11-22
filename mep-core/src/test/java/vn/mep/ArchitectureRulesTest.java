@@ -14,9 +14,11 @@ import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
 
 import archfixtures.ArchFixtures.BigDecimalFromDouble;
 import archfixtures.ArchFixtures.BigDecimalFromString;
+import archfixtures.ArchFixtures.BigDecimalToDoubleReference;
 import archfixtures.ArchFixtures.ComposedApiController;
 import archfixtures.ArchFixtures.ConstructorInjected;
 import archfixtures.ArchFixtures.ControllerInApiAndDev;
+import archfixtures.ArchFixtures.ControllerInheritingApiProfile;
 import archfixtures.ArchFixtures.ControllerNotInWorker;
 import archfixtures.ArchFixtures.ControllerUsingRepository;
 import archfixtures.ArchFixtures.ControllerWithoutProfile;
@@ -29,8 +31,11 @@ import archfixtures.ArchFixtures.JobWithoutProfile;
 import archfixtures.ArchFixtures.LambdaReturningDouble;
 import archfixtures.ArchFixtures.MoneyWithBigDecimal;
 import archfixtures.ArchFixtures.MoneyWithDouble;
+import archfixtures.ArchFixtures.NonTenantRequestBindings;
+import archfixtures.ArchFixtures.SystemClockMethodReference;
 import archfixtures.ArchFixtures.SystemClockUser;
 import archfixtures.ArchFixtures.TenantFromHeader;
+import archfixtures.ArchFixtures.TenantFromImplicitPathVariable;
 import archfixtures.ArchFixtures.TenantFromRequestParam;
 import archfixtures.marked.MarkedClass;
 import archfixtures.unmarked.UnmarkedClass;
@@ -81,6 +86,12 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void bigDecimalDoubleValueMethodReferenceIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, BigDecimalToDoubleReference.class))
+                .isTrue();
+    }
+
+    @Test
     void bigDecimalFromDoubleIsRejected() {
         assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalFromDouble.class))
                 .isTrue();
@@ -105,6 +116,11 @@ class ArchitectureRulesTest {
     @Test
     void systemClockIsRejected() {
         assertThat(violates(NO_SYSTEM_CLOCK, SystemClockUser.class)).isTrue();
+    }
+
+    @Test
+    void systemClockMethodReferenceIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, SystemClockMethodReference.class)).isTrue();
     }
 
     @Test
@@ -134,6 +150,12 @@ class ArchitectureRulesTest {
     void controllerWithComposedApiAnnotationIsAccepted() {
         assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ComposedApiController.class))
                 .isFalse();
+    }
+
+    @Test
+    void controllerInheritingProfileFromSuperclassIsRejected() {
+        assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ControllerInheritingApiProfile.class))
+                .isTrue();
     }
 
     @Test
@@ -173,6 +195,18 @@ class ArchitectureRulesTest {
     @Test
     void tenantRequestHeaderIsRejected() {
         assertThat(violates(TENANT_NOT_FROM_REQUEST, TenantFromHeader.class)).isTrue();
+    }
+
+    @Test
+    void tenantImplicitPathVariableIsRejected() {
+        assertThat(violates(TENANT_NOT_FROM_REQUEST, TenantFromImplicitPathVariable.class))
+                .isTrue();
+    }
+
+    @Test
+    void nonTenantRequestBindingsAreAccepted() {
+        assertThat(violates(TENANT_NOT_FROM_REQUEST, NonTenantRequestBindings.class))
+                .isFalse();
     }
 
     @Test

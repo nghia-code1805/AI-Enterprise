@@ -7,10 +7,11 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.AccessTarget;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.domain.properties.CanBeAnnotated;
@@ -19,6 +20,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.lang.reflect.Executable;
+import java.lang.reflect.Parameter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -35,6 +38,7 @@ import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -94,16 +98,15 @@ public final class MepArchitectureRules {
     public static final ArchRule NO_FLOATING_POINT = CompositeArchRule.of(
                     noFields().should().haveRawType(FLOATING_POINT_TYPE))
             .and(noCodeUnits().that().doNotHaveModifier(JavaModifier.SYNTHETIC).should(haveFloatingPointInSignature()))
-            .and(noClasses().should().callMethod(BigDecimal.class, "doubleValue"))
-            .and(noClasses().should().callMethod(BigDecimal.class, "floatValue"))
+            .and(noClasses().should().accessTargetWhere(bigDecimalToFloatingPoint()))
             .because("tiền và số lượng dùng BigDecimal, số thực nhị phân double/float làm lệch số tiền"
                     + " (mục 9.4, quy tắc kỹ thuật bắt buộc)")
             .allowEmptyShould(true);
 
     /** Tạo BigDecimal từ double giữ nguyên sai số nhị phân (0.1 thành 0.1000000000000000055...). */
-    public static final ArchRule NO_BIGDECIMAL_FROM_DOUBLE = CompositeArchRule.of(
-                    noClasses().should().callConstructor(BigDecimal.class, double.class))
-            .and(noClasses().should().callMethod(BigDecimal.class, "valueOf", double.class))
+    public static final ArchRule NO_BIGDECIMAL_FROM_DOUBLE = noClasses()
+            .should()
+            .accessTargetWhere(bigDecimalFromDouble())
             .because(
                     "BigDecimal tạo từ double mang sai số nhị phân; dùng chuỗi hoặc số nguyên:"
                             + " new BigDecimal(\"0.1\"), BigDecimal.valueOf(100L) (rules/java-backend.md, mục Tiền và số lượng)")
@@ -112,7 +115,7 @@ public final class MepArchitectureRules {
     /** Chỉ cho phép {@code divide(BigDecimal, int, RoundingMode)}. */
     public static final ArchRule NO_DIVIDE_WITHOUT_SCALE = noClasses()
             .should()
-            .callMethodWhere(divideOtherThanScaleAndRoundingMode())
+            .accessTargetWhere(divideOtherThanScaleAndRoundingMode())
             .because("BigDecimal.divide phải ghi rõ scale và RoundingMode: chia không hết thì ném ArithmeticException,"
                     + " còn dạng MathContext làm mất scale quy định (VND scale 0, đơn giá/số lượng scale 4;"
                     + " rules/java-backend.md, mục Tiền và số lượng)")
@@ -121,7 +124,7 @@ public final class MepArchitectureRules {
     /** Không gọi {@code now(...)} lấy giờ hệ thống; thời điểm lấy từ {@link Clock} được tiêm vào. */
     public static final ArchRule NO_SYSTEM_CLOCK = noClasses()
             .should()
-            .callMethodWhere(nowWithoutClock())
+            .accessTargetWhere(nowWithoutClock())
             .because("inject java.time.Clock để test cố định được thời điểm (ca chuyển giao tham số pháp lý,"
                     + " kỳ kế toán); ngày chứng từ quyết định kỳ kế toán, không phải ngày hệ thống"
                     + " (rules/java-backend.md, mục Ngày giờ; ADR 0006)")
@@ -208,40 +211,79 @@ public final class MepArchitectureRules {
         };
     }
 
-    /** Gọi {@code BigDecimal.divide} ở dạng khác {@code (BigDecimal, int, RoundingMode)}. */
-    private static DescribedPredicate<JavaMethodCall> divideOtherThanScaleAndRoundingMode() {
+    /*
+     * Các predicate dưới đây xét JavaAccess chứ không chỉ JavaMethodCall: ArchUnit nạp tham chiếu method
+     * (LocalDate::now, BigDecimal::doubleValue, orElseGet(LocalDate::now)) thành JavaMethodReference, và
+     * callMethod/callMethodWhere không thấy loại này. accessTargetWhere duyệt getAccessesFromSelf() nên thấy cả
+     * lời gọi lẫn tham chiếu (và tham chiếu constructor BigDecimal::new).
+     */
+
+    /** Truy cập (gọi hoặc tham chiếu) {@code BigDecimal.doubleValue()} hoặc {@code floatValue()}. */
+    private static DescribedPredicate<JavaAccess<?>> bigDecimalToFloatingPoint() {
+        return DescribedPredicate.describe(
+                "gọi hoặc tham chiếu BigDecimal.doubleValue()/floatValue()",
+                access -> isCodeUnitAccess(access)
+                        && access.getTargetOwner().isEquivalentTo(BigDecimal.class)
+                        && Set.of("doubleValue", "floatValue")
+                                .contains(access.getTarget().getName()));
+    }
+
+    /** Truy cập {@code new BigDecimal(double)} hoặc {@code BigDecimal.valueOf(double)}, kể cả dạng tham chiếu. */
+    private static DescribedPredicate<JavaAccess<?>> bigDecimalFromDouble() {
+        return DescribedPredicate.describe(
+                "gọi hoặc tham chiếu BigDecimal(double)/BigDecimal.valueOf(double)",
+                access -> isCodeUnitAccess(access)
+                        && access.getTargetOwner().isEquivalentTo(BigDecimal.class)
+                        && Set.of("<init>", "valueOf")
+                                .contains(access.getTarget().getName())
+                        && parameterTypeNames(access).equals(List.of("double")));
+    }
+
+    /** Truy cập {@code BigDecimal.divide} ở dạng khác {@code (BigDecimal, int, RoundingMode)}. */
+    private static DescribedPredicate<JavaAccess<?>> divideOtherThanScaleAndRoundingMode() {
         List<String> allowed = List.of(BigDecimal.class.getName(), "int", RoundingMode.class.getName());
         return DescribedPredicate.describe(
                 "BigDecimal.divide không phải dạng (BigDecimal, int, RoundingMode)",
-                call -> call.getTargetOwner().isEquivalentTo(BigDecimal.class)
-                        && call.getTarget().getName().equals("divide")
-                        && !parameterTypeNames(call).equals(allowed));
+                access -> isCodeUnitAccess(access)
+                        && access.getTargetOwner().isEquivalentTo(BigDecimal.class)
+                        && access.getTarget().getName().equals("divide")
+                        && !parameterTypeNames(access).equals(allowed));
     }
 
-    /** Gọi {@code now(...)} của kiểu java.time mà không truyền {@link Clock}. */
-    private static DescribedPredicate<JavaMethodCall> nowWithoutClock() {
+    /** Truy cập {@code now(...)} của kiểu java.time mà không truyền {@link Clock}, kể cả {@code LocalDate::now}. */
+    private static DescribedPredicate<JavaAccess<?>> nowWithoutClock() {
         return DescribedPredicate.describe(
                 "java.time.*.now(...) không có tham số Clock",
-                call -> TIME_TYPES_WITH_NOW.contains(call.getTargetOwner().getName())
-                        && call.getTarget().getName().equals("now")
-                        && !parameterTypeNames(call).contains(Clock.class.getName()));
+                access -> isCodeUnitAccess(access)
+                        && TIME_TYPES_WITH_NOW.contains(access.getTargetOwner().getName())
+                        && access.getTarget().getName().equals("now")
+                        && !parameterTypeNames(access).contains(Clock.class.getName()));
     }
 
-    private static List<String> parameterTypeNames(JavaMethodCall call) {
-        return call.getTarget().getRawParameterTypes().stream()
-                .map(JavaClass::getName)
-                .toList();
+    /** Đích truy cập là method hoặc constructor (loại trừ truy cập field). */
+    private static boolean isCodeUnitAccess(JavaAccess<?> access) {
+        return access.getTarget() instanceof AccessTarget.CodeUnitAccessTarget;
+    }
+
+    /** Tên kiểu các tham số của method/constructor được truy cập; chỉ gọi sau khi {@link #isCodeUnitAccess}. */
+    private static List<String> parameterTypeNames(JavaAccess<?> access) {
+        return ((AccessTarget.CodeUnitAccessTarget) access.getTarget())
+                .getRawParameterTypes().stream().map(JavaClass::getName).toList();
     }
 
     /**
      * Lớp có {@code @Profile} (kể cả qua meta-annotation, như {@code @ApiController} ghép sẵn) mà danh sách profile
      * gộp có đúng phần tử {@code profile}. {@code @Profile("!worker")} không đạt: nó không giới hạn ở tiến trình đó.
+     * <p>
+     * Dùng {@code getMergedAnnotation} chứ không dùng {@code findMergedAnnotation}: {@code @Profile} không có
+     * {@code @Inherited} và Spring chỉ đọc nó từ chính lớp (hoặc meta-annotation của lớp), không đọc từ lớp cha hay
+     * interface. {@code find...} sẽ tìm cả lớp cha và cho qua một controller thật ra vẫn chạy ở worker.
      */
     private static ArchCondition<JavaClass> haveMergedProfile(String profile) {
         return new ArchCondition<>("có @Profile chứa đúng \"" + profile + "\"") {
             @Override
             public void check(JavaClass javaClass, ConditionEvents events) {
-                Profile merged = AnnotatedElementUtils.findMergedAnnotation(javaClass.reflect(), Profile.class);
+                Profile merged = AnnotatedElementUtils.getMergedAnnotation(javaClass.reflect(), Profile.class);
                 boolean ok = merged != null && Arrays.asList(merged.value()).contains(profile);
                 if (!ok) {
                     String actual = merged == null ? "không có @Profile" : "@Profile" + Arrays.toString(merged.value());
@@ -253,7 +295,11 @@ public final class MepArchitectureRules {
         };
     }
 
-    /** Có tham số gắn annotation nhận giá trị từ request mà tên ({@code value} hoặc {@code name}) chứa "tenant". */
+    /**
+     * Có tham số gắn annotation nhận giá trị từ request mà tên chứa "tenant". Tên là thuộc tính {@code value} hoặc
+     * {@code name} của annotation; khi annotation không ghi tên thì Spring lấy tên tham số (build giữ
+     * {@code -parameters}), nên đọc tên đó bằng reflection: {@code @PathVariable UUID tenantId} cũng bị bắt.
+     */
     private static ArchCondition<JavaCodeUnit> haveTenantBoundFromRequest() {
         return new ArchCondition<>("có tham số nhận tenant từ request") {
             @Override
@@ -262,7 +308,7 @@ public final class MepArchitectureRules {
                     for (JavaAnnotation<JavaParameter> annotation : parameter.getAnnotations()) {
                         if (REQUEST_BINDING_ANNOTATIONS.contains(
                                         annotation.getRawType().getName())
-                                && mentionsTenant(annotation)) {
+                                && bindsTenant(codeUnit, parameter, annotation)) {
                             events.add(SimpleConditionEvent.satisfied(
                                     codeUnit,
                                     codeUnit.getDescription() + " nhận tenant từ request qua @"
@@ -275,10 +321,32 @@ public final class MepArchitectureRules {
         };
     }
 
-    private static boolean mentionsTenant(JavaAnnotation<?> annotation) {
-        return Stream.of("value", "name")
+    private static boolean bindsTenant(
+            JavaCodeUnit codeUnit, JavaParameter parameter, JavaAnnotation<JavaParameter> annotation) {
+        List<String> explicitNames = Stream.of("value", "name")
                 .flatMap(property -> annotation.get(property).stream())
-                .anyMatch(value -> value.toString().toLowerCase(Locale.ROOT).contains("tenant"));
+                .map(Object::toString)
+                .filter(name -> !name.isEmpty())
+                .toList();
+        if (!explicitNames.isEmpty()) {
+            return explicitNames.stream().anyMatch(MepArchitectureRules::mentionsTenant);
+        }
+        return implicitParameterName(codeUnit, parameter)
+                .filter(MepArchitectureRules::mentionsTenant)
+                .isPresent();
+    }
+
+    /** Tên tham số lấy từ bytecode; chỉ gọi khi annotation không ghi tên, và rỗng nếu build không giữ tên tham số. */
+    private static Optional<String> implicitParameterName(JavaCodeUnit codeUnit, JavaParameter parameter) {
+        Parameter[] parameters = ((Executable) codeUnit.reflect()).getParameters();
+        if (parameter.getIndex() >= parameters.length || !parameters[parameter.getIndex()].isNamePresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(parameters[parameter.getIndex()].getName());
+    }
+
+    private static boolean mentionsTenant(String name) {
+        return name.toLowerCase(Locale.ROOT).contains("tenant");
     }
 
     /**
