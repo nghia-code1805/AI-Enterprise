@@ -30,8 +30,11 @@ import org.springframework.jdbc.core.PreparedStatementSetter;
  * {@code pg_index}, {@code pg_policy}, {@code pg_type}), không qua {@code information_schema} vì nó che mất phần
  * RLS và quyền. Mỗi luật ({@link LintRule}) một phương thức, mỗi phương thức một truy vấn.
  * <p>
- * "Bảng" là {@code pg_class.relkind in ('r', 'p')} không phải partition con, nằm trong các schema được kiểm và
- * không có trong danh sách miễn. Kết quả xếp theo thứ tự khai báo của luật, trong mỗi luật theo tên đối tượng.
+ * "Bảng" là {@code pg_class.relkind in ('r', 'p')} nằm trong các schema được kiểm và không có trong danh sách miễn.
+ * Partition con ({@code relispartition}) chỉ bị bốn luật RLS xét ({@link #RLS_SCOPE}): PostgreSQL không áp policy của
+ * bảng cha khi truy cập thẳng partition con mà default privileges vẫn cấp DML cho {@code mep_app} trên đó, nên mỗi
+ * partition con phải tự đủ bộ RLS. Các luật còn lại (comment, khóa chính, kiểu cột, khóa ngoại…) chỉ xét bảng không
+ * phải partition con ({@link #TABLE_SCOPE}). Kết quả xếp theo thứ tự khai báo của luật, trong mỗi luật theo tên đối tượng.
  * Chỉ thấy được những gì kết nối của {@code jdbc} nhìn thấy, nên fixture chưa commit phải lint trên đúng kết nối đó.
  */
 public final class SchemaLinter {
@@ -45,8 +48,14 @@ public final class SchemaLinter {
             FROM_TABLES + " join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped";
 
     /** Hai tham số: mảng schema được kiểm, mảng bảng được miễn (khóa {@code schema.bảng}). */
-    private static final String TABLE_SCOPE = " where c.relkind in ('r', 'p') and not c.relispartition"
-            + " and n.nspname = any(?) and (" + TABLE_NAME + ") <> all(?)";
+    private static final String IN_SCOPE_FILTER =
+            " c.relkind in ('r', 'p') and n.nspname = any(?) and (" + TABLE_NAME + ") <> all(?)";
+
+    /** Phạm vi của các luật thường: bảng và bảng cha phân vùng, không gồm partition con. */
+    private static final String TABLE_SCOPE = " where" + IN_SCOPE_FILTER + " and not c.relispartition";
+
+    /** Phạm vi của bốn luật RLS: như {@link #TABLE_SCOPE} nhưng gồm cả partition con. */
+    private static final String RLS_SCOPE = " where" + IN_SCOPE_FILTER;
 
     private static final String HAS_TENANT_ID = "exists (select 1 from pg_attribute t where t.attrelid = c.oid"
             + " and t.attname = 'tenant_id' and t.attnum > 0 and not t.attisdropped)";
@@ -164,7 +173,7 @@ public final class SchemaLinter {
         return query(
                 RLS_NOT_ENABLED,
                 "bảng có tenant_id phải bật row level security",
-                "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES + TABLE_SCOPE + " and "
+                "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES + RLS_SCOPE + " and "
                         + HAS_TENANT_ID + " and not c.relrowsecurity order by obj",
                 scope::bindTables);
     }
@@ -173,7 +182,7 @@ public final class SchemaLinter {
         return query(
                 RLS_NOT_FORCED,
                 "bảng có tenant_id phải force row level security để chủ bảng cũng chịu policy",
-                "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES + TABLE_SCOPE + " and "
+                "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES + RLS_SCOPE + " and "
                         + HAS_TENANT_ID + " and not c.relforcerowsecurity order by obj",
                 scope::bindTables);
     }
@@ -183,7 +192,7 @@ public final class SchemaLinter {
                 TENANT_POLICY_MISSING,
                 "bảng có tenant_id phải có policy permissive áp cho mọi lệnh và mọi role, với using (và with check nếu có)"
                         + " đúng bằng tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-                "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES + TABLE_SCOPE
+                "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES + RLS_SCOPE
                         + " and " + HAS_TENANT_ID
                         + " and not exists (select 1 from pg_policy p where p.polrelid = c.oid and "
                         + IS_CANONICAL_TENANT_POLICY + ")"
@@ -197,7 +206,7 @@ public final class SchemaLinter {
                 "policy permissive trên bảng có tenant_id phải đúng chuẩn (mọi lệnh, mọi role, using và with check đúng"
                         + " biểu thức tenant_id); policy permissive được OR với nhau nên một policy lỏng làm hở cách ly",
                 "select " + TABLE_NAME + " as obj, 'policy ' || p.polname as extra" + FROM_TABLES
-                        + " join pg_policy p on p.polrelid = c.oid" + TABLE_SCOPE
+                        + " join pg_policy p on p.polrelid = c.oid" + RLS_SCOPE
                         + " and " + HAS_TENANT_ID
                         + " and p.polpermissive and not " + IS_CANONICAL_TENANT_POLICY
                         + " order by obj, p.polname",

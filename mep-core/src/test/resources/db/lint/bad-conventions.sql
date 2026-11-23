@@ -260,5 +260,47 @@ create policy fk_without_index_tenant_isolation on lint_bad.fk_without_index
     using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
     with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
+-- Partition con: PostgreSQL không áp policy của bảng cha khi truy cập thẳng partition con, và default privileges vẫn cấp DML
+-- cho mep_app trên partition, nên mỗi partition con phải tự bật RLS, FORCE và có policy chuẩn. Bảng cha hợp lệ đủ bộ;
+-- bốn partition con thiếu lần lượt: tất cả (RLS_NOT_ENABLED + RLS_NOT_FORCED + TENANT_POLICY_MISSING), FORCE
+-- (RLS_NOT_FORCED), policy (TENANT_POLICY_MISSING), và có thêm policy select mở toang (TENANT_POLICY_WEAKENED).
+-- Partition con không cần comment (các luật khác chỉ xét bảng không phải partition con nên không báo gì ở đây).
+create table lint_bad.part_parent (
+    id uuid primary key,
+    tenant_id uuid not null
+) partition by hash (id);
+comment on table lint_bad.part_parent is 'Bảng cha phân vùng hợp lệ của fixture';
+alter table lint_bad.part_parent enable row level security;
+alter table lint_bad.part_parent force row level security;
+create policy part_parent_tenant_isolation on lint_bad.part_parent
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+create table lint_bad.part_child_bare partition of lint_bad.part_parent
+    for values with (modulus 4, remainder 0);
+
+create table lint_bad.part_child_not_forced partition of lint_bad.part_parent
+    for values with (modulus 4, remainder 1);
+alter table lint_bad.part_child_not_forced enable row level security;
+create policy part_child_not_forced_tenant_isolation on lint_bad.part_child_not_forced
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+create table lint_bad.part_child_no_policy partition of lint_bad.part_parent
+    for values with (modulus 4, remainder 2);
+alter table lint_bad.part_child_no_policy enable row level security;
+alter table lint_bad.part_child_no_policy force row level security;
+
+create table lint_bad.part_child_extra_permissive partition of lint_bad.part_parent
+    for values with (modulus 4, remainder 3);
+alter table lint_bad.part_child_extra_permissive enable row level security;
+alter table lint_bad.part_child_extra_permissive force row level security;
+create policy part_child_extra_permissive_tenant_isolation on lint_bad.part_child_extra_permissive
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+create policy part_child_extra_permissive_select_all on lint_bad.part_child_extra_permissive
+    for select
+    using (true);
+
 -- ENUM_TYPE: kiểu enum của PostgreSQL (trạng thái phải dùng text + check).
 create type lint_bad.doc_status as enum ('DRAFT', 'POSTED');

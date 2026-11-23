@@ -1,5 +1,6 @@
 -- Fixture của SchemaLintIT, KHÔNG phải migration Flyway: test chạy file này trong một transaction rồi rollback.
--- Ba bảng đúng mọi quy ước, SchemaLinter không được báo gì: bảng tenant, bảng dùng chung, bảng dòng có khóa ngoại.
+-- Các bảng đúng mọi quy ước, SchemaLinter không được báo gì: bảng tenant, bảng dùng chung, bảng dòng có khóa ngoại,
+-- bảng phân vùng có RLS đủ bộ ở cả bảng cha lẫn từng partition con.
 create schema lint_good;
 
 -- Bảng tenant đầy đủ: khóa chính uuid, tenant_id uuid not null, RLS enable + force + policy chuẩn, comment.
@@ -40,5 +41,33 @@ create unique index document_line_document_no_idx on lint_good.document_line (do
 alter table lint_good.document_line enable row level security;
 alter table lint_good.document_line force row level security;
 create policy document_line_tenant_isolation on lint_good.document_line
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- Bảng phân vùng: PostgreSQL không áp policy của bảng cha khi truy cập thẳng partition con, nên cả cha lẫn từng
+-- partition con đều bật RLS, FORCE và có policy chuẩn. Partition con không cần comment.
+create table lint_good.event (
+    id uuid primary key,
+    tenant_id uuid not null,
+    payload text not null
+) partition by hash (id);
+comment on table lint_good.event is 'Bảng phân vùng hợp lệ: RLS đủ bộ ở cha và ở từng partition con';
+alter table lint_good.event enable row level security;
+alter table lint_good.event force row level security;
+create policy event_tenant_isolation on lint_good.event
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+create table lint_good.event_p0 partition of lint_good.event for values with (modulus 2, remainder 0);
+alter table lint_good.event_p0 enable row level security;
+alter table lint_good.event_p0 force row level security;
+create policy event_p0_tenant_isolation on lint_good.event_p0
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+create table lint_good.event_p1 partition of lint_good.event for values with (modulus 2, remainder 1);
+alter table lint_good.event_p1 enable row level security;
+alter table lint_good.event_p1 force row level security;
+create policy event_p1_tenant_isolation on lint_good.event_p1
     using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
     with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);

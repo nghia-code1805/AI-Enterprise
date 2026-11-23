@@ -96,6 +96,12 @@ class SchemaLintIT {
                         tuple(TIMESTAMP_WITHOUT_TIME_ZONE, "lint_bad.naive_timestamp.created_at"),
                         tuple(CROSS_SCHEMA_FOREIGN_KEY, "lint_bad.cross_schema_fk"),
                         tuple(FOREIGN_KEY_WITHOUT_INDEX, "lint_bad.fk_without_index"),
+                        tuple(RLS_NOT_ENABLED, "lint_bad.part_child_bare"),
+                        tuple(RLS_NOT_FORCED, "lint_bad.part_child_bare"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.part_child_bare"),
+                        tuple(RLS_NOT_FORCED, "lint_bad.part_child_not_forced"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.part_child_no_policy"),
+                        tuple(TENANT_POLICY_WEAKENED, "lint_bad.part_child_extra_permissive"),
                         tuple(ENUM_TYPE, "lint_bad.doc_status"));
         assertThat(violations).extracting(SchemaViolation::rule).containsAll(Arrays.asList(LintRule.values()));
     }
@@ -121,6 +127,33 @@ class SchemaLintIT {
                 .satisfies(violation -> assertThat(violation.detail())
                         .contains("policy_extra_permissive_select_all")
                         .doesNotContain("policy_extra_permissive_tenant_isolation"));
+    }
+
+    /**
+     * PostgreSQL không áp policy của bảng cha khi truy cập thẳng partition con, nên bốn luật RLS xét cả partition con
+     * (mỗi con tự phải đủ bộ); bảng cha hợp lệ không bị báo, và các luật khác (comment, khóa chính…) không xét
+     * partition con.
+     */
+    @Test
+    void rlsRulesCoverPartitionChildrenButOtherRulesDoNot() throws SQLException {
+        List<SchemaViolation> violations = lintFixture("db/lint/bad-conventions.sql", "lint_bad");
+
+        assertThat(violations)
+                .extracting(SchemaViolation::rule, SchemaViolation::object)
+                .doesNotContain(
+                        tuple(RLS_NOT_ENABLED, "lint_bad.part_child_not_forced"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.part_child_not_forced"),
+                        tuple(RLS_NOT_ENABLED, "lint_bad.part_child_no_policy"),
+                        tuple(RLS_NOT_FORCED, "lint_bad.part_child_no_policy"),
+                        tuple(TENANT_POLICY_MISSING, "lint_bad.part_child_extra_permissive"),
+                        tuple(TABLE_COMMENT_MISSING, "lint_bad.part_child_bare"));
+        assertThat(violations)
+                .extracting(SchemaViolation::object)
+                .noneMatch(object -> object.startsWith("lint_bad.part_parent"));
+        assertThat(violations)
+                .filteredOn(violation -> violation.object().startsWith("lint_bad.part_child_"))
+                .extracting(SchemaViolation::rule)
+                .containsOnly(RLS_NOT_ENABLED, RLS_NOT_FORCED, TENANT_POLICY_MISSING, TENANT_POLICY_WEAKENED);
     }
 
     @Test
