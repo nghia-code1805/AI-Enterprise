@@ -25,7 +25,7 @@ Chi tiết: [docs/spec/09-kien-truc.md](docs/spec/09-kien-truc.md).
 ├── mep-integration/          integration-gateway
 ├── mep-contracts/            DTO dùng chung lõi ↔ gateway
 ├── mep-web/                  frontend Angular (chưa khởi tạo)
-├── docker-compose.yml        PostgreSQL cho dev
+├── docker-compose.yml        PostgreSQL và Keycloak cho dev
 └── Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx   đặc tả gốc
 ```
 
@@ -40,10 +40,12 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_H
 # 2. Build và chạy toàn bộ test (cần Docker cho test migration)
 .\mvnw.cmd -B verify
 
-# 3. Chạy PostgreSQL dev và core-api
+# 3. Chạy PostgreSQL + Keycloak dev (cổng 55432 và 8280) và core-api
 docker compose up -d
 java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar
-# → http://localhost:8180/actuator/health   (PostgreSQL dev ở cổng 55432)
+# → http://localhost:8180/actuator/health
+# Muốn đăng nhập thử bằng người dùng mẫu (sales.a…) thì thêm --spring.profiles.active=api,dev;
+# lấy token và gọi /api/me: xem bảng Lệnh trong CLAUDE.md
 
 # core-worker (cổng 8181) và gateway (cổng 8190)
 java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=worker

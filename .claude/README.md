@@ -21,7 +21,7 @@ Cấu hình dùng chung cho cả nhóm (commit vào repo), trừ `settings.local
 |---|---|
 | `/verify [core\|integration\|contracts]` | `mvnw verify` bằng JDK 21, tóm tắt lỗi theo nguyên nhân, nêu test bị bỏ qua |
 | `/modularity` | Chỉ chạy `ModularityTests`, giải thích vi phạm ranh giới module |
-| `/dev-up [db\|api\|worker\|gateway\|all]` | Bật PostgreSQL dev (cổng 55432) và các tiến trình, kiểm tra health |
+| `/dev-up [db\|api\|worker\|gateway\|all]` | Bật PostgreSQL dev (cổng 55432), Keycloak dev (cổng 8280) và các tiến trình, kiểm tra health |
 | `/phase-status [base\|gdN]` | Tiến độ base và GĐ 0–5, việc kế tiếp, cổng kiểm tra |
 | `/review-mep [phạm vi]` | Review thay đổi theo quy tắc MEP (agent `mep-rule-reviewer`, thêm `mep-accounting-expert` khi chạm hạch toán) |
 | `/spec <chủ đề>` | Tra cứu đặc tả, trả lời có dẫn mục |

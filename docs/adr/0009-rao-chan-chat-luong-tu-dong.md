@@ -14,7 +14,7 @@ Mục tiêu của base là mỗi mục tiêu chất lượng có một rào ch�
 
 - **Định dạng:** Spotless với palantir-java-format. `spotless:check` chạy trong `verify`; sửa bằng `spotless:apply`.
 - **Null an toàn:** Error Prone + NullAway với `AnnotatedPackages=vn.mep`. Mọi package có `package-info.java` gắn `@NullMarked` (JSpecify); chỗ nào chấp nhận null thì khai báo `@Nullable` rõ ràng.
-- **Kiến trúc:** ArchUnit. Các quy tắc là 10 hằng trong lớp `MepArchitectureRules` (gom trong `ALL`), chạy như test thường qua `ArchitectureRulesTest`; mỗi quy tắc có một mẫu vi phạm và một mẫu hợp lệ trong `archfixtures` để quy tắc viết sai (bắt thiếu hoặc bắt nhầm) lộ ra ngay. Gồm:
+- **Kiến trúc:** ArchUnit. Các quy tắc là 11 hằng trong lớp `MepArchitectureRules` (gom trong `ALL`), chạy như test thường qua `ArchitectureRulesTest`; mỗi quy tắc có một mẫu vi phạm và một mẫu hợp lệ trong `archfixtures` để quy tắc viết sai (bắt thiếu hoặc bắt nhầm) lộ ra ngay. Gồm:
   - `NO_FLOATING_POINT`: cấm `double`/`float` (cả kiểu hộp `Double`/`Float`) ở field, tham số và kiểu trả về, và cấm gọi hoặc tham chiếu `BigDecimal.doubleValue()`/`floatValue()`;
   - `NO_BIGDECIMAL_FROM_DOUBLE`: cấm `new BigDecimal(double)`, `new BigDecimal(double, MathContext)` và `BigDecimal.valueOf(double)` (xét tham số đầu tiên là `double`; `valueOf(long)` và `valueOf(long, int)` vẫn hợp lệ);
   - `NO_DIVIDE_WITHOUT_SCALE`: `BigDecimal.divide` chỉ dùng dạng `(BigDecimal, int, RoundingMode)`;
@@ -24,6 +24,7 @@ Mục tiêu của base là mỗi mục tiêu chất lượng có một rào ch�
   - `CONTROLLERS_DO_NOT_USE_REPOSITORIES`: controller không phụ thuộc repository Spring Data, lớp gắn `@Repository` (kể cả qua meta-annotation), `JdbcClient`, `JdbcTemplate`, `NamedParameterJdbcTemplate` hay `EntityManager`;
   - `NO_FIELD_INJECTION`: cấm field gắn `@Autowired`, `@Value`, `jakarta.inject.Inject` hay `jakarta.annotation.Resource` (field của `record` được loại trừ vì giá trị đến qua constructor);
   - `TENANT_NOT_FROM_REQUEST`: cấm mọi method và constructor (không chỉ controller) có tham số gắn annotation lấy từ request (`@RequestParam`, `@PathVariable`, `@RequestHeader`, `@CookieValue`, `@MatrixVariable`) mà tên chứa "tenant"; tên lấy từ `value`/`name` của annotation, hoặc từ tên tham số khi annotation không ghi tên (build giữ `-parameters`);
+  - `TENANT_SCOPE_ONLY_IN_ENTRY_POINTS` (thêm ở M3, 2026-11-23): mở hoặc đổi phạm vi tenant (`TenantContext.runAs`/`callAs`, kể cả tham chiếu method) chỉ ở chính `TenantContext`, gói `vn.mep.platform.internal.security` (filter bảo mật đặt tenant từ JWT đã kiểm chứng) và lớp gắn `@Profile("worker")` (job tự mở phạm vi cho từng tenant); code khác đổi tenant là cách vượt cách ly dữ liệu (xem [ADR 0013](0013-keycloak-xac-thuc-quyen-o-loi.md));
   - `EVERY_PACKAGE_NULL_MARKED`: mọi gói có `@NullMarked`.
 
   Ba quy tắc `NO_SYSTEM_CLOCK`, `CONTROLLERS_DO_NOT_USE_REPOSITORIES` và `NO_FIELD_INJECTION` được mở rộng ở M2 so với bản đầu của M1; danh sách trên là bản hiện hành, nguồn là [`MepArchitectureRules`](../../mep-core/src/test/java/vn/mep/MepArchitectureRules.java).

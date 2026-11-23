@@ -241,8 +241,8 @@ public final class MepArchitectureRules {
     /**
      * Mở hoặc đổi phạm vi tenant ({@code TenantContext.callAs}/{@code runAs}, kể cả tham chiếu method) chỉ ở ba nơi:
      * chính {@code TenantContext}, gói {@code vn.mep.platform.internal.security..} (filter bảo mật, đặt tenant từ JWT
-     * đã kiểm chứng) và lớp gắn {@code @Profile("worker")} (job tự mở phạm vi cho từng tenant). Gói bảo mật chưa có ở
-     * code main; mốc sau tạo nó.
+     * đã kiểm chứng; có {@code TenantContextFilter}) và lớp gắn {@code @Profile("worker")} (job tự mở phạm vi cho từng
+     * tenant).
      */
     public static final ArchRule TENANT_SCOPE_ONLY_IN_ENTRY_POINTS = noClasses()
             .that()

@@ -19,6 +19,7 @@ Agent `mep-test-engineer` làm theo các quy ước này.
 | Kiến trúc — ranh giới module | Phụ thuộc giữa module | `ModularityTests` — chỉ sửa danh sách module khi có ADR thêm module |
 | Kiến trúc — quy tắc code | Tiền, `Clock`, `@Profile`, tenant từ request, field injection, `@NullMarked` | `ArchitectureRulesTest` chạy các hằng trong `MepArchitectureRules` trên code thật và trên mẫu ở `archfixtures` (mỗi quy tắc một mẫu vi phạm, một mẫu hợp lệ); thêm quy tắc xem `rules/java-backend.md` |
 | Quy ước schema | Mọi bảng đã migrate: RLS đủ bộ, policy chuẩn, khóa chính `id uuid`, comment, kiểu số/thời điểm, khóa ngoại | `SchemaLintIT` (`*IT`, cần Docker): `SchemaLinter` đọc catalog PostgreSQL, đủ luật ở `docs/db/quy-uoc.md`. Bảng mới vi phạm thì sửa migration, không nới luật |
+| Bảo mật và quyền | Xác thực JWT, tenant theo token, quyền ở service, đường truy cập của web | Test web dựng bằng `@WithMepUser` (không cần token) hoặc token ký tay của `LocalJwtIssuer`; đường thật với Keycloak ở `KeycloakIT` (xem dưới). Tên `*IT` vì dùng PostgreSQL |
 
 Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ có ở PostgreSQL thật.
 
@@ -30,6 +31,16 @@ Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ 
 - `Concurrency.runTogether(parties, timeout, task)`: chạy một việc trên nhiều luồng bắt đầu cùng lúc, cho test khóa dòng, khóa lạc quan, cấp số đồng thời. `TenantContext` và transaction không tự truyền sang luồng làm việc: task tự mở lại phạm vi tenant và transaction.
 - `SqlStates.of(thrown)`: lấy SQLState từ chuỗi nguyên nhân của lỗi (như `MEP01`–`MEP03` của trigger dùng chung, `42501` của RLS), thay vì so khớp kiểu ngoại lệ bọc ngoài.
 - `MepPostgres.jdbcAs(MepPostgres.OWNER)` mở kết nối bằng role khác (`OWNER`, `APP`, `READONLY`) tới cùng container, cho test kiểm quyền và `SchemaLintIT`. Bảng mẫu của test nằm ở schema `tst` (`src/test/resources/db/testmigration`, `vn.mep.testsupport.sample`), không có trong JAR chạy thật.
+- `MepTestStateReset`: gắn sẵn trong `@MepIntegrationTest`, đặt `MutableClock` và `SqlCounter` về ban đầu trước mỗi test, vì context Spring và PostgreSQL dùng chung cả lượt chạy. Test không tự dọn hai thứ này.
+
+### Công cụ bảo mật (`mep-core/src/test/java/vn/mep/testsupport/security`)
+
+- `@WithMepUser(tenant, user, username, permissions)`: chạy test dưới một người dùng đã đăng nhập, không cần token. Dựng thẳng `MepAuthenticationToken` với `CurrentUser` từ các thuộc tính của annotation, **không qua `PermissionResolver`**: quyền là danh sách `permissions` ghi tại chỗ. Mặc định là `sales.a` của tenant A (khớp `TenantFixtures.TENANT_A`/`USER_A`). Với MockMvc, `TenantContextFilter` đặt `TenantContext` từ principal này như request thật.
+- `LocalJwtIssuer`: cấp JWT RS256 ký tay trong bộ nhớ và phục vụ JWKS qua HTTP trên cổng loopback, nên `JwtDecoder` thật của lõi (chữ ký, issuer, audience, hạn) chạy mà không cần Docker cho Keycloak. Đặt `issuer()` vào `spring.security.oauth2.resourceserver.jwt.issuer-uri` bằng `@DynamicPropertySource`. Chỉ để thử đường xác thực (mã lỗi, header 401), không thay cho Keycloak thật.
+- `MepKeycloak` + `KeycloakIT`/`KeycloakRealmIT`: Keycloak thật (Testcontainers, tag ghi cùng chỗ với `docker-compose.yml`, nạp đúng `infra/keycloak/realm-mep.json`), chứng minh đầu–cuối người dùng mẫu → token → `/api/me`, cách ly tenant và từ chối audience. Token thật mang thời điểm thật còn `MutableClock` của test đứng ở một mốc cố định trong quá khứ, nên test dùng token thật đặt `MutableClock` về giờ thật ở `@BeforeEach` (sau `MepTestStateReset`); nếu không, việc kiểm hạn mất nghĩa và token đã hết hạn thật vẫn lọt qua.
+- Lớp mẫu (controller, service như `SampleDocumentController`, `SampleDocumentService`, `TenantProbeController`) chỉ có ở test, trong `vn.mep.testsupport.sample`: gắn `@TestComponent` và nạp vào test cần bằng `@Import(…)`; không đặt chúng vào code main (lõi chưa có controller nghiệp vụ nào ngoài `GET /api/me`).
+- `@ActiveProfiles` thay hẳn profile mặc định: test cần quyền mẫu của profile `dev` khai `@ActiveProfiles({"api", "dev"})` (thiếu `api` thì không có controller).
+- MockMvc xóa `SecurityContext` sau mỗi `perform`: muốn gọi service trực tiếp bằng người dùng đó thì gọi **trước** `perform`. Mọi `*IT` dùng chung một database nên dùng mã (code, tên) không trùng giữa các test.
 
 ## Test bắt buộc theo loại thay đổi
 
