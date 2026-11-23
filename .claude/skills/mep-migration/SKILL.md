@@ -38,7 +38,7 @@ Khung mẫu đã khớp quy ước chốt ở M2 (ADR 0010, 0011): không còn p
 
 ## 3. Viết nội dung
 
-- Ghi rõ schema ở mọi đối tượng (`create table sal.x`, `on sal.x`, `references sal.x(id)`).
+- Ghi rõ schema ở mọi đối tượng (`create table sal.x`, `on sal.x`, `foreign key (tenant_id, x_id) references sal.x (tenant_id, id)` — khóa ngoại ghép, không `references sal.x(id)` một cột).
 - Tham chiếu module khác: chỉ cột id + comment bảng đích, không khóa ngoại (`customer_id uuid not null -- id của md.customer`).
 - Tiền VND `numeric(19,0)`; đơn giá, số lượng `numeric(19,4)`. Không dùng kiểu số thực.
 - Bảng dùng chung mọi tenant: thêm `-- global: <lý do>` ngay trên `create table` **và** để comment bảng bắt đầu bằng `global:`; không có `tenant_id`/RLS.

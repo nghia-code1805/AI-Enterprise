@@ -8,7 +8,7 @@ paths:
 Quy ước gốc: `CLAUDE.md` (mục Flyway), ADR 0005 và [`docs/db/quy-uoc.md`](../../docs/db/quy-uoc.md) (chi tiết cột, kiểu, RLS, trigger, quyền). Hook `check-conventions` soát nhanh các điểm dưới đây sau mỗi lần ghi file; chốt chặn là `SchemaLintIT` trong build. Quy trình đầy đủ ở skill `mep-migration`.
 
 - **Tạo file bằng script**, không tự đặt tên: `node .claude/skills/mep-migration/scripts/new-migration.mjs <schema> <mo_ta> [--table <bang>] [--document]`. Script lo phiên bản theo thời điểm, không trùng thư mục khác, đúng tiền tố schema.
-- **Ghi rõ schema** ở mọi đối tượng: `create table sal.sales_order`, `create index … on sal.sales_order`, `references sal.sales_order(id)`. Không `set search_path`.
+- **Ghi rõ schema** ở mọi đối tượng: `create table sal.sales_order`, `create index … on sal.sales_order`, `foreign key (tenant_id, sales_order_id) references sal.sales_order (tenant_id, id)` (khóa ngoại ghép, xem mục đầu – dòng bên dưới). Không `set search_path`.
 - **Chỉ chạm schema của thư mục mình.** Không khóa ngoại sang schema khác; cột tham chiếu module khác chỉ lưu id, comment ghi bảng đích (ví dụ `customer_id uuid not null -- id của md.customer`).
 - **Bảng nghiệp vụ** có `id uuid primary key` (không `default`), `tenant_id uuid not null`, `version bigint not null`, `created_at/by` và `updated_at/by` đều `not null`, không `default now()` (ứng dụng đặt theo `Clock`, ADR 0010).
 - **RLS đủ bộ trong cùng migration tạo bảng:** `enable row level security`, `force row level security` (chủ bảng `mep_owner` cũng chịu policy) và đúng một policy cách ly với `using` và `with check` là `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid` (ADR 0011). Không thêm policy permissive khác.
