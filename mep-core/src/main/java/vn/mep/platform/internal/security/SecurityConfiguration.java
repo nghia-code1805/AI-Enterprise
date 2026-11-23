@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -48,6 +49,13 @@ import vn.mep.platform.internal.web.idempotency.IdempotencyFilter;
  * {@code bearer_methods_supported} ({@code header} là cách gửi token duy nhất) và việc không tuyên bố token ràng buộc
  * chứng chỉ TLS: không lộ gì về dữ liệu. Mọi đường dẫn {@code .well-known} khác và mọi phương thức khác vẫn rơi vào
  * quy tắc từ chối.
+ * <p>
+ * Ngoại lệ công khai thứ hai: {@code GET /v3/api-docs} và {@code GET /v3/api-docs/**} (tài liệu OpenAPI của springdoc,
+ * ADR 0014). Chỉ có nội dung khi {@code springdoc.api-docs.enabled=true} (profile {@code dev} và test); ở môi trường thật
+ * springdoc tắt nên không có handler nào ở đó và request ra 404 {@code MEP-API-NOT-FOUND} qua
+ * {@code NoResourceFoundException} của MVC rồi {@code ApiExceptionHandler}, không phải 401/403. Mở công khai thay vì
+ * đòi đăng nhập để công cụ sinh client và trang xem API lấy được tài liệu mà không cần token; tài liệu chỉ mô tả hình
+ * dạng API, không có dữ liệu.
  * <p>
  * Không phiên, không CSRF (token nằm trong header {@code Authorization}, không phải cookie), không form login, không
  * HTTP Basic. Sau khi xác thực, {@link TenantContextFilter} đặt {@code TenantContext} theo tenant trong token cho cả
@@ -108,6 +116,8 @@ class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**")
                         .permitAll()
                         .requestMatchers("/actuator/**")
                         .hasAuthority(ACTUATOR_PERMISSION)

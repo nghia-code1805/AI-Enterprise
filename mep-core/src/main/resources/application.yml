@@ -71,6 +71,14 @@ mep:
         - integration.callback:write
     # static-grants (sub của người dùng → danh sách quyền) chỉ đặt ở profile dev; GĐ 0 thay bằng bảng plt.
 
+# Tài liệu OpenAPI (ADR 0014): /v3/api-docs tắt mặc định, chỉ bật ở profile dev và trong test của OpenAPI. Bản đã commit ở
+# docs/api/openapi.json do OpenApiDocumentIT giữ khớp với bản build sinh ra.
+springdoc:
+  api-docs:
+    enabled: false
+  override-with-generic-response: false # không tự thêm phản hồi 4xx/5xx chung của @ControllerAdvice; lỗi ghi ở docs/api/ma-loi.md
+  writer-with-order-by-keys: true # sắp xếp khóa JSON để bản sinh ra ổn định, diff gọn
+
 management:
   endpoints:
     web:

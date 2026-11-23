@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.web;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,7 +27,12 @@ import vn.mep.platform.kernel.ErrorCode;
  * <p>
  * Thân lỗi ghi thẳng bằng {@link ApiProblems#write}, không qua thương lượng nội dung của Spring MVC: trang lỗi không
  * được hỏng thêm lần nữa chỉ vì header {@code Accept} của client không nhận {@code application/problem+json}.
+ * <p>
+ * {@code @Hidden}: {@code /error} là đường nội bộ của container chứ không phải API cho client; không ẩn thì springdoc
+ * liệt kê nó ở {@code openapi.json} với đủ bảy phương thức HTTP. Cấu trúc lỗi chung là một phần của hợp đồng API và
+ * được mô tả ở {@code docs/api/ma-loi.md}.
  */
+@Hidden
 @RestController
 @Profile("api")
 class ApiErrorController implements ErrorController {

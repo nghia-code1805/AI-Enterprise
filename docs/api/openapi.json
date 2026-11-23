@@ -1,0 +1,101 @@
+{
+  "components" : {
+    "schemas" : {
+      "GrantResponse" : {
+        "properties" : {
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "permission" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MeResponse" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "grants" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GrantResponse"
+            },
+            "type" : "array"
+          },
+          "kind" : {
+            "enum" : [
+              "USER",
+              "SERVICE"
+            ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "tenantId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "description" : "API của lõi MEP, hệ thống quản trị doanh nghiệp sản xuất. Mọi API cần JWT Bearer do Keycloak cấp; tenant và người dùng lấy từ token, không từ tham số. Lỗi trả về dạng application/problem+json (RFC 9457) kèm mã MEP-… ổn định.",
+    "title" : "MEP Core API",
+    "version" : "1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "me-controller"
+        ]
+      }
+    }
+  },
+  "security" : [
+    {
+      "bearer" : [ ]
+    }
+  ],
+  "servers" : [
+    {
+      "url" : "/"
+    }
+  ]
+}

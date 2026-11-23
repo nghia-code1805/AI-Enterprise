@@ -322,6 +322,21 @@ class SecurityWebIT {
     }
 
     /**
+     * Tài liệu OpenAPI nằm ở đường dẫn công khai nhưng chỉ có khi bật springdoc (dev, test của OpenAPI). Context mặc
+     * định tắt nó ({@code springdoc.api-docs.enabled=false}, cũng là cấu hình ở môi trường thật), nên đường dẫn không
+     * có handler và ra 404 {@code MEP-API-NOT-FOUND} qua {@code NoResourceFoundException}: không phải 401/403, vì quy
+     * tắc công khai cho request qua kiểm quyền, và không lộ gì cả.
+     */
+    @Test
+    void apiDocsAreNotFoundWhenSpringdocIsDisabled() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MEP-API-NOT-FOUND"));
+        mvc.perform(get("/v3/api-docs/swagger-config")).andExpect(status().isNotFound());
+    }
+
+    /**
      * Container chuyển lỗi sang {@code /error} bằng một lần chuyển tiếp kiểu ERROR. MockMvc không tự chuyển tiếp, nên
      * test dựng lại lần chuyển đó: không được bị che thành 401/403 (yêu cầu gốc đã qua kiểm quyền), còn truy cập
      * thẳng {@code /error} vẫn bị từ chối.

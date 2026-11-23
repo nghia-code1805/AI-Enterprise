@@ -37,3 +37,8 @@ mep:
         - sales.quote:create
         - sales.order:read
         - sales.order:create
+
+# Tài liệu OpenAPI (ADR 0014): xem /v3/api-docs khi chạy dev; môi trường thật tắt (application.yml).
+springdoc:
+  api-docs:
+    enabled: true
