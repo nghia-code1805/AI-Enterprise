@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,10 +15,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import vn.mep.testsupport.security.Rfc6750Syntax;
 
 /**
- * Bộ kiểm JWT của lõi: issuer đúng, audience {@code mep-core}, thời hạn theo {@code Clock} với lệch đồng hồ 30 giây.
+ * Bộ kiểm JWT của lõi: issuer đúng, audience {@code mep-core}, bắt buộc có {@code exp} và còn hạn theo {@code Clock}
+ * với lệch đồng hồ 30 giây, header {@code typ} là {@code JWT} (hoặc vắng), và không ràng buộc khóa (claim {@code cnf}).
  * Chữ ký do {@code NimbusJwtDecoder} kiểm, không nằm trong bộ này.
  */
 class MepJwtValidatorsTest {
@@ -84,6 +87,52 @@ class MepJwtValidatorsTest {
     }
 
     @Test
+    void acceptsTokenWhoseTypeHeaderIsJwt() {
+        Jwt jwt = token().header("typ", "JWT").build();
+
+        assertThat(validate(jwt)).isTrue();
+    }
+
+    @Test
+    void acceptsTokenWithoutTypeHeader() {
+        Jwt jwt = token().build();
+
+        assertThat(jwt.getHeaders()).doesNotContainKey("typ");
+        assertThat(validate(jwt)).isTrue();
+    }
+
+    @Test
+    void rejectsTokenWhoseTypeHeaderIsNotJwt() {
+        Jwt jwt = token().header("typ", "logout+jwt").build();
+
+        assertThat(validate(jwt)).isFalse();
+    }
+
+    @Test
+    void rejectsTokenBoundToDpopKey() {
+        Jwt jwt = token().claim("cnf", Map.of("jkt", "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"))
+                .build();
+
+        assertThat(validate(jwt)).isFalse();
+    }
+
+    @Test
+    void rejectsTokenBoundToClientCertificate() {
+        Jwt jwt = token().claim("cnf", Map.of("x5t#S256", "bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2"))
+                .build();
+
+        assertThat(validate(jwt)).isFalse();
+    }
+
+    @Test
+    void rejectsTokenWithoutExpiry() {
+        Jwt jwt = token().claims(claims -> claims.remove(JwtClaimNames.EXP)).build();
+
+        assertThat(jwt.getExpiresAt()).isNull();
+        assertThat(validate(jwt)).isFalse();
+    }
+
+    @Test
     void rejectsTokenNotYetValidBeyondClockSkew() {
         Jwt jwt = token().notBefore(NOW.plusSeconds(31)).build();
 
@@ -128,7 +177,20 @@ class MepJwtValidatorsTest {
                 Arguments.of("no audience", tokenWithoutAudience().build()),
                 Arguments.of("expired", token().expiresAt(NOW.minusSeconds(31)).build()),
                 Arguments.of(
-                        "not yet valid", token().notBefore(NOW.plusSeconds(31)).build()));
+                        "no expiry",
+                        token().claims(claims -> claims.remove(JwtClaimNames.EXP))
+                                .build()),
+                Arguments.of(
+                        "not yet valid", token().notBefore(NOW.plusSeconds(31)).build()),
+                Arguments.of(
+                        "type header is not JWT",
+                        token().header("typ", "logout+jwt").build()),
+                Arguments.of(
+                        "bound to a DPoP key",
+                        token().claim("cnf", Map.of("jkt", "khoa-dpop")).build()),
+                Arguments.of(
+                        "bound to a client certificate",
+                        token().claim("cnf", Map.of("x5t#S256", "dau-van-tay")).build()));
     }
 
     private boolean validate(Jwt jwt) {

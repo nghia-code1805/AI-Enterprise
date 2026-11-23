@@ -6,6 +6,14 @@
  * Đây là gói duy nhất ngoài job worker được mở phạm vi {@code TenantContext}
  * (quy tắc {@code TENANT_SCOPE_ONLY_IN_ENTRY_POINTS}): tenant của request chỉ đến từ claim của JWT đã kiểm chứng.
  * <p>
+ * <b>Quy ước mô tả lỗi của token.</b> Mô tả lỗi mà bộ kiểm claim và bộ chuyển claim đặt vào token bị từ chối viết tiếng
+ * Anh, ngắn và chỉ gồm ASCII: đây là ngoại lệ có chủ ý của quy ước "thông điệp lỗi bằng tiếng Việt", vì mô tả đi
+ * nguyên vào tham số {@code error_description} của header {@code WWW-Authenticate}. RFC 6750 (mục 3) chỉ cho phép ký
+ * tự {@code %x20-21 / %x23-5B / %x5D-7E} ở đó (không dấu nháy kép, không gạch chéo ngược), Tomcat thay ký tự ngoài
+ * Latin-1 bằng dấu cách, và Spring Security âm thầm đổi mô tả vi phạm thành "Invalid token", làm mất lý do. Không đưa
+ * giá trị claim hay nội dung token vào mô tả. Lý do bằng tiếng Việt ghi ở log; phản hồi lỗi tiếng Việt đầy đủ
+ * ({@code ProblemDetail}) làm ở M4.
+ * <p>
  * Nội bộ module <b>Nền tảng</b>; module khác không truy cập gói này.
  */
 @NullMarked

@@ -53,16 +53,18 @@ import vn.mep.testsupport.security.MepKeycloak;
 @AutoConfigureMockMvc
 @ActiveProfiles({"api", "dev"})
 @Import({SampleDocumentService.class, SampleDocumentController.class})
-// Thay hẳn danh sách quyền dev của admin.b (không đụng sales.a: test /api/me dưới khẳng định đúng quyền dev). Dạng
-// ngoặc
-// vuông giữ nguyên khóa UUID của map.
+// Thay hẳn danh sách quyền dev của admin.b (không đụng sales.a: test /api/me dưới khẳng định đúng quyền dev).
+// Dạng ngoặc vuông giữ nguyên khóa UUID của map.
 @TestPropertySource(properties = "mep.security.static-grants[0193a000-0000-7000-8000-0000000000b0]=tst.sample:read")
 class KeycloakIT {
 
     private static final String ME = "/api/me";
     private static final String DOCUMENTS = "/api/test/sample-documents";
 
-    /** Mô tả lỗi audience mà {@code MepJwtValidators} đặt vào {@code WWW-Authenticate} (hằng đó private, nên chép lại). */
+    /**
+     * Mô tả lỗi audience mà {@code MepJwtValidators} đặt vào {@code WWW-Authenticate}. Lớp đó nằm ở gói {@code internal}
+     * và chuỗi là hằng {@code private} của nó, nên test chép lại: đổi chuỗi ở đó thì test này đỏ và phải sửa theo.
+     */
     private static final String AUDIENCE_REJECTED = "Token audience is not accepted";
 
     @Autowired

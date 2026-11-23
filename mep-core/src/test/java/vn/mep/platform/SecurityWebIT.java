@@ -18,6 +18,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.DispatcherType;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -129,6 +130,11 @@ class SecurityWebIT {
                         b -> b.claim("tenant_id", null).claim("azp", "admin-cli"),
                         "service client"),
                 rejection("audience is not mep-core", b -> b.audience("account"), "audience"),
+                // Token ràng buộc khóa DPoP (cnf.jkt) mà gửi như Bearer: lõi không kiểm khóa người gửi nên không nhận.
+                rejection(
+                        "token is bound to a DPoP key",
+                        b -> b.claim("cnf", Map.of("jkt", "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I")),
+                        "bound to a key or certificate"),
                 rejection(
                         "token is expired",
                         b -> b.issueTime(Date.from(Instant.EPOCH))
@@ -233,6 +239,19 @@ class SecurityWebIT {
                 .andExpect(jsonPath("$.bearer_methods_supported", contains("header")))
                 .andExpect(
                         jsonPath("$.tls_client_certificate_bound_access_tokens").value(false));
+    }
+
+    /**
+     * Filter của Spring khớp cả {@code /.well-known/oauth-protected-resource/**}: RFC 9728 (mục 3.1) cho metadata của
+     * một tài nguyên con nằm ở đường dẫn con, nên mọi đường dẫn con cũng công khai, kể cả đường dẫn không tồn tại. Nội
+     * dung chỉ là địa chỉ issuer và cách gửi token, không lộ gì về dữ liệu; test ghim để mở rộng này là có chủ đích.
+     */
+    @Test
+    void protectedResourceMetadataSubPathIsPublicToo() throws Exception {
+        mvc.perform(get("/.well-known/oauth-protected-resource/api/khong-co-that"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorization_servers", contains(LocalJwtIssuer.issuer())))
+                .andExpect(jsonPath("$.bearer_methods_supported", contains("header")));
     }
 
     /** Chỉ metadata RFC 9728 (GET) được mở; đường dẫn `.well-known` khác và phương thức khác vẫn bị từ chối. */

@@ -33,14 +33,8 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
 
     private static final String TENANT_CLAIM = "tenant_id";
 
-    /*
-     * Các mô tả lỗi dưới đây viết tiếng Anh, ngắn và chỉ gồm ASCII: đây là ngoại lệ có chủ ý của quy ước "thông điệp
-     * lỗi bằng tiếng Việt", vì chúng đi nguyên vào tham số error_description của header WWW-Authenticate. RFC 6750
-     * (mục 3) chỉ cho phép ký tự %x20-21 / %x23-5B / %x5D-7E ở đó (không dấu nháy kép, không gạch chéo ngược), và Tomcat
-     * thay ký tự ngoài Latin-1 bằng dấu cách. Spring Security còn âm thầm đổi mô tả vi phạm thành "Invalid token", làm
-     * mất lý do. Không đưa nội dung token vào đây. Lý do bằng tiếng Việt ghi ở log (xem reject); phản hồi lỗi tiếng
-     * Việt đầy đủ (ProblemDetail) làm ở M4.
-     */
+    // Mô tả lỗi viết tiếng Anh ASCII theo quy ước ở Javadoc của gói (đi nguyên vào WWW-Authenticate, RFC 6750); lý do
+    // bằng tiếng Việt ghi ở log, xem reject.
     private static final String INVALID_TENANT = "Token has a missing or invalid tenant_id claim";
     private static final String INVALID_SUBJECT = "Token has a missing or invalid sub claim";
     private static final String RESERVED_SUBJECT = "Token has a reserved sub claim";

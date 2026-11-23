@@ -34,11 +34,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *   <li>{@code /api/**}: cần đăng nhập, quyền chi tiết kiểm ở tầng service bằng {@code @PreAuthorize};</li>
  *   <li>mọi đường dẫn khác: từ chối (đóng mặc định).</li>
  * </ol>
- * Ngoại lệ có chủ ý, công khai và nằm ngoài danh sách trên: {@code GET /.well-known/oauth-protected-resource} (metadata
- * tài nguyên được bảo vệ, RFC 9728). Filter của resource server trả lời nó trước bước kiểm quyền, nên cấu hình ở
- * {@code protectedResourceMetadata} chứ không ở các quy tắc: nội dung chỉ gồm issuer của lõi, {@code header} là cách
- * gửi token duy nhất, và không tuyên bố token ràng buộc chứng chỉ TLS. Mọi đường dẫn {@code .well-known} khác và mọi
- * phương thức khác vẫn rơi vào quy tắc từ chối.
+ * Ngoại lệ có chủ ý, công khai và nằm ngoài danh sách trên: {@code GET /.well-known/oauth-protected-resource} và mọi
+ * đường dẫn con của nó (metadata tài nguyên được bảo vệ, RFC 9728; mục 3.1 cho metadata của tài nguyên con nằm ở
+ * đường dẫn con, và filter của Spring khớp cả {@code /**}, kể cả đường dẫn không tồn tại). Filter của resource server
+ * trả lời nó trước bước kiểm quyền, nên cấu hình ở {@code protectedResourceMetadata} chứ không ở các quy tắc. Nội dung
+ * gồm {@code resource} (suy từ URL của request), {@code authorization_servers} (issuer của lõi),
+ * {@code bearer_methods_supported} ({@code header} là cách gửi token duy nhất) và việc không tuyên bố token ràng buộc
+ * chứng chỉ TLS: không lộ gì về dữ liệu. Mọi đường dẫn {@code .well-known} khác và mọi phương thức khác vẫn rơi vào
+ * quy tắc từ chối.
  * <p>
  * Không phiên, không CSRF (token nằm trong header {@code Authorization}, không phải cookie), không form login, không
  * HTTP Basic. Sau khi xác thực, {@link TenantContextFilter} đặt {@code TenantContext} theo tenant trong token cho cả
