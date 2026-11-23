@@ -50,20 +50,43 @@ class TransactionSessionSettingsIT {
 
     @Test
     void settingsRevertAfterCommit() {
-        asTenant(TENANT_A, () -> tx.execute(status -> timeouts()));
+        int transactionBackend = asTenant(
+                TENANT_A,
+                () -> tx.execute(status -> {
+                    assertThat(timeouts()).containsExactly("5s", "30s");
+                    return backendPid();
+                }));
 
-        assertThat(show("statement_timeout")).isEqualTo("0");
-        assertThat(show("lock_timeout")).isEqualTo("0");
+        // Cùng luồng nên được trả lại đúng connection vừa chạy transaction; đọc cả ba giá trị trong một câu.
+        PlainConnectionState after = plainConnectionState();
+
+        assertThat(after.backendPid())
+                .as("phải là connection vừa chạy transaction, nếu không test không chứng minh việc dùng lại connection")
+                .isEqualTo(transactionBackend);
+        assertThat(after.statementTimeout()).isEqualTo("0");
+        assertThat(after.lockTimeout()).isEqualTo("0");
+        assertThat(after.tenant()).isEmpty();
     }
 
     @Test
     void tenantIdComesFromTenantContext() {
         String asA = asTenant(TENANT_A, () -> tx.execute(status -> tenantSetting()));
-        String asB = asTenant(TENANT_B, () -> tx.execute(status -> tenantSetting()));
+        int tenantBBackend = asTenant(
+                TENANT_B,
+                () -> tx.execute(status -> {
+                    assertThat(tenantSetting()).isEqualTo(TENANT_B.toString());
+                    return backendPid();
+                }));
+        // Transaction không tenant, cùng luồng nên dùng lại connection của tenant B: biến phiên của B không được còn
+        // sót.
+        int withoutTenantBackend = tx.execute(status -> backendPid());
         String withoutTenant = tx.execute(status -> tenantSetting());
 
         assertThat(asA).isEqualTo(TENANT_A.toString());
-        assertThat(asB).isEqualTo(TENANT_B.toString());
+        assertThat(withoutTenantBackend)
+                .as(
+                        "phải là connection vừa chạy cho tenant B, nếu không test không chứng minh việc dùng lại connection")
+                .isEqualTo(tenantBBackend);
         assertThat(withoutTenant).isEmpty();
     }
 
@@ -80,4 +103,21 @@ class TransactionSessionSettingsIT {
     private String show(String setting) {
         return jdbc.sql("show " + setting).query(String.class).single();
     }
+
+    private int backendPid() {
+        return jdbc.sql("select pg_backend_pid()").query(Integer.class).single();
+    }
+
+    /** Trạng thái connection đọc ngoài transaction, trong một câu để chắc cùng một connection. */
+    private PlainConnectionState plainConnectionState() {
+        return jdbc.sql("""
+                        select pg_backend_pid(), current_setting('statement_timeout'), current_setting('lock_timeout'),
+                               coalesce(current_setting('app.tenant_id', true), '')
+                        """)
+                .query((rs, rowNum) ->
+                        new PlainConnectionState(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4)))
+                .single();
+    }
+
+    private record PlainConnectionState(int backendPid, String statementTimeout, String lockTimeout, String tenant) {}
 }

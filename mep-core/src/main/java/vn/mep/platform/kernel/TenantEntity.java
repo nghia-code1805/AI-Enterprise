@@ -15,9 +15,13 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  *   <li>lưu thực thể mới: {@code tenantId} chưa có thì gán {@link TenantContext#requireTenantId()}; không có tenant
  *       trong phiên thì thất bại;</li>
- *   <li>lưu hoặc cập nhật thực thể đã có {@code tenantId} khác tenant của phiên hiện tại thì thất bại, kể cả khi
- *       thực thể nạp từ tenant này rồi đem lưu dưới tenant kia.</li>
+ *   <li>flush (insert hoặc update) thực thể đã có {@code tenantId} khác tenant của phiên lúc flush thì thất bại: bắt
+ *       trường hợp tenant của phiên đổi giữa chừng trong cùng một persistence context.</li>
  * </ul>
+ * Thực thể detached nạp ở tenant này rồi đem {@code save} dưới tenant kia không đi qua lớp chặn này: {@code save}
+ * chạy {@code merge}, phiên tenant kia không thấy dòng (RLS) nên khóa lạc quan ({@code @Version}) ném
+ * {@code ObjectOptimisticLockingFailureException}; chặn ở đây là RLS cùng {@code @Version}.
+ * <p>
  * {@code tenantId} không bao giờ đổi sau khi lưu ({@code updatable = false}) và không nhận từ request: nó chỉ lấy
  * từ {@link TenantContext}.
  */
