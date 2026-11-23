@@ -40,6 +40,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0011](adr/0011-rls-bien-phien-va-role-database.md) | Ba role database, RLS bắt buộc (cả chủ bảng) và biến phiên `app.tenant_id` theo transaction |
 | [0012](adr/0012-nhan-dung-chung-trong-platform.md) | Nhân dùng chung đặt trong `platform`, mở bằng named interface `kernel` |
 | [0013](adr/0013-keycloak-xac-thuc-quyen-o-loi.md) | Keycloak chỉ xác thực (một realm `mep`, claim `tenant_id`, audience `mep-core`); quyền nghiệp vụ và phạm vi đơn vị ở lõi |
+| [0014](adr/0014-quy-uoc-rest-api.md) | Quy ước REST: lỗi `ProblemDetail` có mã `MEP-…` ổn định, `BigDecimal` dạng chuỗi, phân trang offset/keyset, `ETag`/`If-Match`, `Idempotency-Key` ([mã lỗi](api/ma-loi.md)) |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

@@ -4,8 +4,12 @@
  * hiện là {@link vn.mep.platform.kernel.TenantContext} (tenant và người dùng của phiên hiện tại),
  * {@link vn.mep.platform.kernel.BaseEntity} (khóa chính UUID v7, khóa lạc quan, nhật ký tạo/sửa),
  * {@link vn.mep.platform.kernel.TenantEntity} (thực thể thuộc một tenant), {@link vn.mep.platform.kernel.CurrentUser}
- * (người dùng đăng nhập của request và các quyền của họ) cùng {@link vn.mep.platform.kernel.PermissionGrant}
- * (một quyền được cấp, kèm phạm vi đơn vị), xem ADR 0012 và ADR 0013.
+ * (người dùng đăng nhập của request và các quyền của họ), {@link vn.mep.platform.kernel.PermissionGrant}
+ * (một quyền được cấp, kèm phạm vi đơn vị), xem ADR 0012 và ADR 0013, cùng bộ kiểu lỗi của API (ADR 0014):
+ * {@link vn.mep.platform.kernel.ErrorCode} (mã lỗi ổn định, HTTP status, tiêu đề tiếng Việt),
+ * {@link vn.mep.platform.kernel.CommonErrorCode} (mã lỗi chung của web, nhóm {@code API}),
+ * {@link vn.mep.platform.kernel.FieldViolation} (lỗi gắn với một field) và
+ * {@link vn.mep.platform.kernel.BusinessException} (ngoại lệ nghiệp vụ mà tầng web đổi thành {@code ProblemDetail}).
  * <p>
  * Không đặt vào đây logic nghiệp vụ hay kiểu phụ thuộc vào {@code internal}; thứ gì cần ngoài tầm đó thì
  * đi qua {@code PlatformApi}.

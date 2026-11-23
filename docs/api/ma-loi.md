@@ -1,0 +1,67 @@
+# Mã lỗi của API
+
+Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode`, và `CommonErrorCodeTest` làm hỏng build nếu một mã trong enum chưa có mặt ở file này.
+
+## Dạng thân lỗi
+
+```json
+{
+  "type": "urn:mep:problem:MEP-API-VALIDATION",
+  "title": "Dữ liệu không hợp lệ",
+  "status": 400,
+  "detail": "Dữ liệu gửi lên có 2 lỗi, xem chi tiết ở từng ô.",
+  "instance": "/api/sales-orders",
+  "code": "MEP-API-VALIDATION",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "errors": [
+    { "field": "lines[0].quantity", "message": "Số lượng phải lớn hơn 0" },
+    { "field": "customerId", "message": "Phải chọn khách hàng" }
+  ]
+}
+```
+
+| Member | Ý nghĩa |
+|---|---|
+| `type` | `urn:mep:problem:<code>`; ổn định như `code`. |
+| `title` | Tiêu đề tiếng Việt của loại lỗi, cùng một chuỗi cho mỗi mã (cột "Tiêu đề" dưới đây). |
+| `status` | Mã HTTP; khớp status của phản hồi. |
+| `detail` | Câu tiếng Việt cụ thể, hiển thị được cho người dùng. |
+| `instance` | Đường dẫn của request, không kèm query. |
+| `code` | Mã lỗi `MEP-…`. |
+| `traceId` | 32 ký tự hex thường; người dùng đọc cho bộ phận hỗ trợ để tra log. Cũng có ở request attribute `vn.mep.traceId` và MDC `traceId`. |
+| `errors` | Luôn có mặt; mảng rỗng khi không có lỗi theo field. Mỗi phần tử `{ "field", "message" }`. |
+
+Thân lỗi không bao giờ chứa tên lớp Java, stack, thông điệp gốc của ngoại lệ, tên ràng buộc database hay câu SQL.
+
+## Mã lỗi chung (nhóm `API`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-API-VALIDATION` | 400 | Dữ liệu không hợp lệ | Dữ liệu gửi lên vi phạm ràng buộc kiểm tra; `errors[]` liệt kê từng field. | Tô đỏ các ô theo `errors[].field`, hiển thị `message` cạnh ô. |
+| `MEP-API-MALFORMED-BODY` | 400 | Nội dung gửi lên không đọc được | Thân không phải JSON hợp lệ, sai kiểu dữ liệu, hoặc có field lạ (kể cả `tenantId`). | Coi là lỗi lập trình giao diện: báo lỗi chung và ghi lại `traceId`. |
+| `MEP-API-INVALID-PARAMETER` | 400 | Tham số không hợp lệ | Tham số query, path hoặc header sai dạng: `size` ngoài 1–200, `sort` không thuộc danh sách cho phép, `cursor` hỏng, `If-Match` sai dạng. | Báo lỗi chung; không tự thử lại với cùng giá trị. |
+| `MEP-API-IDEMPOTENCY-KEY-INVALID` | 400 | Thiếu hoặc sai khóa chống gửi trùng | `POST` thiếu `Idempotency-Key` hoặc khóa không phải 1–128 ký tự `[A-Za-z0-9._:-]`. | Lỗi lập trình giao diện: sinh khóa (UUID) cho mỗi lần người dùng bấm gửi. |
+| `MEP-API-REQUEST-REJECTED` | 400 hoặc status thật | Yêu cầu bị từ chối | Mã dự phòng cho lỗi 4xx chưa có mã riêng (ví dụ `ResponseStatusException(418)`). Với mã này `status` của thân lỗi là status thật; 400 chỉ là giá trị danh nghĩa của enum. | Hiển thị `detail`; không rẽ nhánh theo status. |
+| `MEP-API-UNAUTHENTICATED` | 401 | Chưa đăng nhập hoặc phiên đã hết hạn | Thiếu token, token sai hoặc hết hạn. | Chuyển sang đăng nhập lại, sau đăng nhập quay về trang cũ. |
+| `MEP-API-FORBIDDEN` | 403 | Không có quyền thực hiện | Đã đăng nhập nhưng thiếu quyền của thao tác. | Báo "không có quyền", ẩn hoặc vô hiệu nút tương ứng; không đăng nhập lại. |
+| `MEP-API-NOT-FOUND` | 404 | Không tìm thấy | Đường dẫn không tồn tại hoặc bản ghi không có (kể cả bản ghi của tenant khác: không phân biệt để không lộ sự tồn tại). | Hiển thị trang "không tìm thấy" hoặc làm mới danh sách. |
+| `MEP-API-METHOD-NOT-ALLOWED` | 405 | Phương thức không được hỗ trợ | Đường dẫn có nhưng không nhận phương thức HTTP này. | Lỗi lập trình giao diện: báo lỗi chung. |
+| `MEP-API-NOT-ACCEPTABLE` | 406 | Không trả được định dạng yêu cầu | Header `Accept` đòi định dạng lõi không sinh được. | Lỗi lập trình giao diện: báo lỗi chung. |
+| `MEP-API-CONFLICT` | 409 | Dữ liệu đã bị người khác sửa | `If-Match` lệch phiên bản hoặc khóa lạc quan thất bại: người khác đã sửa bản ghi này. | Hộp thoại "Dữ liệu đã bị người khác sửa"; tải lại bản ghi để người dùng xem và sửa lại; không tự ghi đè. |
+| `MEP-API-DATA-INTEGRITY` | 409 | Dữ liệu vi phạm ràng buộc | Vi phạm ràng buộc database (trùng mã, khóa ngoại…) mà service không bắt thành lỗi nghiệp vụ riêng. | Hiển thị `detail`; mã nghiệp vụ cụ thể hơn của module (nếu có) ưu tiên hơn mã này. |
+| `MEP-API-IDEMPOTENCY-IN-PROGRESS` | 409 | Yêu cầu trùng đang được xử lý | Cùng `Idempotency-Key` đang chạy và chờ khóa quá hạn. | Chờ vài giây rồi gửi lại **cùng khóa**; không sinh khóa mới. |
+| `MEP-API-PAYLOAD-TOO-LARGE` | 413 | Nội dung gửi lên quá lớn | Thân yêu cầu vượt giới hạn (1 MiB với `POST` có `Idempotency-Key`). | Báo cho người dùng giảm kích thước dữ liệu. |
+| `MEP-API-UNSUPPORTED-MEDIA-TYPE` | 415 | Kiểu nội dung không được hỗ trợ | `Content-Type` của yêu cầu không được hỗ trợ. | Lỗi lập trình giao diện: báo lỗi chung. |
+| `MEP-API-IDEMPOTENCY-KEY-REUSED` | 422 | Khóa chống gửi trùng đã dùng cho yêu cầu khác | Cùng `Idempotency-Key` nhưng đường dẫn, query hoặc nội dung khác lần trước. | Lỗi lập trình giao diện: mỗi yêu cầu khác nhau phải có khóa khác nhau. |
+| `MEP-API-PRECONDITION-REQUIRED` | 428 | Thiếu phiên bản dữ liệu (If-Match) | `PUT`/`PATCH`/`DELETE` trên bản ghi có phiên bản mà thiếu `If-Match`. | Lỗi lập trình giao diện: gửi `If-Match` bằng `ETag` đã nhận ở lần đọc trước. |
+| `MEP-API-INTERNAL` | 500 | Lỗi hệ thống | Lỗi không lường trước. Thân không lộ nguyên nhân; log của lõi có `traceId` cùng stack. | Báo lỗi chung kèm `traceId` để người dùng đọc cho bộ phận hỗ trợ. |
+| `MEP-API-BUSY` | 503 | Hệ thống đang bận, vui lòng thử lại | Hết thời gian chờ khóa hoặc kết nối, hệ thống quá tải. | Báo "thử lại sau" và cho bấm thử lại; với thao tác ghi, thử lại bằng **cùng** `Idempotency-Key`. |
+
+## Quy tắc đặt mã cho module
+
+- Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.
+- Nhóm `API` dành cho lỗi chung ở trên. Module nghiệp vụ dùng nhóm theo **schema** của mình (`SAL`, `PUR`, `INV`, `ACC`, `PLT`, `MD`…), ví dụ `MEP-SAL-CREDIT-LIMIT-EXCEEDED`.
+- Mỗi module khai mã lỗi bằng một `enum` cài đặt `vn.mep.platform.kernel.ErrorCode` (đặt ở gói gốc của module để module khác và giao diện đọc được).
+- **Thêm dòng vào bảng của file này cùng lúc với enum của module** (một mục riêng cho nhóm, cùng cột như bảng trên). Mã đã công bố không đổi tên và không đổi nghĩa; hết dùng thì giữ lại và ghi "không còn dùng".
+- `title` là tiêu đề chung của loại lỗi; câu cụ thể cho người dùng (có tên đơn hàng, số tiền…) ở `detail` của `BusinessException`.
+- Dùng mã chung (`MEP-API-NOT-FOUND`, `MEP-API-CONFLICT`…) khi không có quy tắc nghiệp vụ riêng; chỉ đặt mã riêng khi giao diện cần xử lý khác đi.
