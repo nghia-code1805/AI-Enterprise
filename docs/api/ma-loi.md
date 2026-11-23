@@ -1,6 +1,6 @@
 # Mã lỗi của API
 
-Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode`, và `CommonErrorCodeTest` làm hỏng build nếu một mã trong enum chưa có mặt ở file này.
+Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode`, và `CommonErrorCodeTest` làm hỏng build theo cả hai chiều: mã có trong enum mà thiếu dòng ở bảng dưới đây, hoặc mã `MEP-API-*` có ở bảng mà không còn trong enum.
 
 ## Dạng thân lỗi
 
@@ -49,19 +49,20 @@ Thân lỗi không bao giờ chứa tên lớp Java, stack, thông điệp gốc
 | `MEP-API-NOT-ACCEPTABLE` | 406 | Không trả được định dạng yêu cầu | Header `Accept` đòi định dạng lõi không sinh được. | Lỗi lập trình giao diện: báo lỗi chung. |
 | `MEP-API-CONFLICT` | 409 | Dữ liệu đã bị người khác sửa | `If-Match` lệch phiên bản hoặc khóa lạc quan thất bại: người khác đã sửa bản ghi này. | Hộp thoại "Dữ liệu đã bị người khác sửa"; tải lại bản ghi để người dùng xem và sửa lại; không tự ghi đè. |
 | `MEP-API-DATA-INTEGRITY` | 409 | Dữ liệu vi phạm ràng buộc | Vi phạm ràng buộc database (trùng mã, khóa ngoại…) mà service không bắt thành lỗi nghiệp vụ riêng. | Hiển thị `detail`; mã nghiệp vụ cụ thể hơn của module (nếu có) ưu tiên hơn mã này. |
-| `MEP-API-IDEMPOTENCY-IN-PROGRESS` | 409 | Yêu cầu trùng đang được xử lý | Cùng `Idempotency-Key` đang chạy và chờ khóa quá hạn. | Chờ vài giây rồi gửi lại **cùng khóa**; không sinh khóa mới. |
+| `MEP-API-IDEMPOTENCY-IN-PROGRESS` | 409 | Yêu cầu trùng đang được xử lý | Cùng `Idempotency-Key` đang chạy ở request khác và request này chờ khóa của chính khóa đó quá hạn (`lock_timeout`). Chỉ xảy ra ở bước chờ khóa chống gửi trùng. | Chờ vài giây rồi gửi lại **cùng khóa**; không sinh khóa mới. |
 | `MEP-API-PAYLOAD-TOO-LARGE` | 413 | Nội dung gửi lên quá lớn | Thân yêu cầu vượt giới hạn (1 MiB với `POST` có `Idempotency-Key`). | Báo cho người dùng giảm kích thước dữ liệu. |
 | `MEP-API-UNSUPPORTED-MEDIA-TYPE` | 415 | Kiểu nội dung không được hỗ trợ | `Content-Type` của yêu cầu không được hỗ trợ. | Lỗi lập trình giao diện: báo lỗi chung. |
 | `MEP-API-IDEMPOTENCY-KEY-REUSED` | 422 | Khóa chống gửi trùng đã dùng cho yêu cầu khác | Cùng `Idempotency-Key` nhưng đường dẫn, query hoặc nội dung khác lần trước. | Lỗi lập trình giao diện: mỗi yêu cầu khác nhau phải có khóa khác nhau. |
 | `MEP-API-PRECONDITION-REQUIRED` | 428 | Thiếu phiên bản dữ liệu (If-Match) | `PUT`/`PATCH`/`DELETE` trên bản ghi có phiên bản mà thiếu `If-Match`. | Lỗi lập trình giao diện: gửi `If-Match` bằng `ETag` đã nhận ở lần đọc trước. |
 | `MEP-API-INTERNAL` | 500 | Lỗi hệ thống | Lỗi không lường trước. Thân không lộ nguyên nhân; log của lõi có `traceId` cùng stack. | Báo lỗi chung kèm `traceId` để người dùng đọc cho bộ phận hỗ trợ. |
-| `MEP-API-BUSY` | 503 | Hệ thống đang bận, vui lòng thử lại | Hết thời gian chờ khóa hoặc kết nối, hệ thống quá tải. | Báo "thử lại sau" và cho bấm thử lại; với thao tác ghi, thử lại bằng **cùng** `Idempotency-Key`. |
+| `MEP-API-BUSY` | 503 | Hệ thống đang bận, vui lòng thử lại | Hết thời gian chờ khóa dòng hoặc kết nối ở nơi khác (không phải khóa chống gửi trùng: trường hợp đó là `MEP-API-IDEMPOTENCY-IN-PROGRESS`), hệ thống quá tải. | Báo "thử lại sau" và cho bấm thử lại; với thao tác ghi, thử lại bằng **cùng** `Idempotency-Key`. |
 
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.
 - Nhóm `API` dành cho lỗi chung ở trên. Module nghiệp vụ dùng nhóm theo **schema** của mình (`SAL`, `PUR`, `INV`, `ACC`, `PLT`, `MD`…), ví dụ `MEP-SAL-CREDIT-LIMIT-EXCEEDED`.
-- Mỗi module khai mã lỗi bằng một `enum` cài đặt `vn.mep.platform.kernel.ErrorCode` (đặt ở gói gốc của module để module khác và giao diện đọc được).
+- Mỗi module khai mã lỗi bằng một `enum` cài đặt `vn.mep.platform.kernel.ErrorCode`, đặt trong `internal` của module đó: chỉ module đó ném lỗi này, module khác không phụ thuộc kiểu Java của nó. Hợp đồng công khai là **chuỗi mã** ở file này (và ở `openapi.json`), không phải kiểu Java: giao diện và module khác so khớp chuỗi.
 - **Thêm dòng vào bảng của file này cùng lúc với enum của module** (một mục riêng cho nhóm, cùng cột như bảng trên). Mã đã công bố không đổi tên và không đổi nghĩa; hết dùng thì giữ lại và ghi "không còn dùng".
 - `title` là tiêu đề chung của loại lỗi; câu cụ thể cho người dùng (có tên đơn hàng, số tiền…) ở `detail` của `BusinessException`.
 - Dùng mã chung (`MEP-API-NOT-FOUND`, `MEP-API-CONFLICT`…) khi không có quy tắc nghiệp vụ riêng; chỉ đặt mã riêng khi giao diện cần xử lý khác đi.
+- Lỗi nghiệp vụ luôn ném `BusinessException` với mã của module. **`@ResponseStatus` trên một ngoại lệ tự viết bị bỏ qua**: ngoại lệ đó ra 500 `MEP-API-INTERNAL`, không phải status ghi ở annotation. Lõi chỉ ánh xạ `BusinessException`, ngoại lệ chuẩn của Spring MVC, Spring Data và Hibernate, và `ResponseStatusException` (thành `MEP-API-REQUEST-REJECTED` khi là 4xx chưa có mã riêng).

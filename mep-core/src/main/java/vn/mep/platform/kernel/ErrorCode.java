@@ -6,7 +6,7 @@ package vn.mep.platform.kernel;
  * lỗi chung của web ở {@link CommonErrorCode}, lỗi nghiệp vụ ở {@code enum} riêng của từng module (xem
  * {@code docs/api/ma-loi.md}).
  * <p>
- * {@link #code()} có dạng {@code MEP-<NHÓM>-<TÊN>} (ví dụ {@code MEP-API-VALIDATION}, {@code MEP-SAL-CREDIT-LIMIT}),
+ * {@link #code()} có dạng {@code MEP-<NHÓM>-<TÊN>} (ví dụ {@code MEP-API-VALIDATION}, {@code MEP-SAL-CREDIT-LIMIT-EXCEEDED}),
  * đã đưa ra thì không đổi nghĩa và không đổi tên: giao diện và tích hợp bên ngoài so khớp chuỗi này.
  * {@link #title()} là tiêu đề chung của loại lỗi; câu cụ thể cho người dùng nằm ở {@code detail} của
  * {@link BusinessException}.

@@ -60,6 +60,7 @@ Thứ tự: entity + repository trong `internal` → service (`@Transactional`, 
 - Chứng từ (vòng đời, cấp số, duyệt, đảo, nhật ký): skill `mep-document`.
 - Sự kiện hạch toán và posting rule: skill `mep-posting`.
 - Thêm phương thức API, phụ thuộc giữa module, đảo phụ thuộc: skill `mep-module-boundary`.
+- Endpoint REST: theo mục "Web/API" của `.claude/rules/java-backend.md` (ném `BusinessException` với mã lỗi, `PageQuery` cho danh sách, `If-Match` cho sửa, `saveAndFlush` khi `POST` trả `version`, không handler bất đồng bộ); mã lỗi riêng của module thêm cùng một dòng ở `docs/api/ma-loi.md`; đổi API thì cập nhật `docs/api/openapi.json` (lệnh ở `CLAUDE.md`).
 
 ## Bước 5 — Test
 
@@ -70,6 +71,7 @@ Thứ tự: entity + repository trong `internal` → service (`@Transactional`, 
 | Sự kiện hạch toán | Bút toán đúng mục 6, Nợ = Có; kỳ khóa/thiếu quy tắc → trạng thái lỗi; xử lý lại không ghi trùng |
 | Tham số pháp lý | Tra theo ngày; ca chuyển giao hai mức |
 | Quyền | Thiếu quyền bị từ chối ở service |
+| Endpoint REST | Lỗi ra `ProblemDetail` đúng mã; `POST` qua `ApiRequests.postJson`; danh sách có phân trang; sửa có `If-Match`; `OpenApiDocumentIT` xanh |
 | Phụ thuộc module | `ModularityTests` |
 
 Nhiều test hoặc cần Testcontainers → giao agent `mep-test-engineer`.
