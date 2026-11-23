@@ -9,7 +9,10 @@
  * {@link vn.mep.platform.kernel.ErrorCode} (mã lỗi ổn định, HTTP status, tiêu đề tiếng Việt),
  * {@link vn.mep.platform.kernel.CommonErrorCode} (mã lỗi chung của web, nhóm {@code API}),
  * {@link vn.mep.platform.kernel.FieldViolation} (lỗi gắn với một field) và
- * {@link vn.mep.platform.kernel.BusinessException} (ngoại lệ nghiệp vụ mà tầng web đổi thành {@code ProblemDetail}).
+ * {@link vn.mep.platform.kernel.BusinessException} (ngoại lệ nghiệp vụ mà tầng web đổi thành {@code ProblemDetail}),
+ * và bộ kiểu phân trang: {@link vn.mep.platform.kernel.PageQuery} + {@link vn.mep.platform.kernel.SortableBy} +
+ * {@link vn.mep.platform.kernel.PageResult} (offset, sort theo danh sách cho phép) và
+ * {@link vn.mep.platform.kernel.CursorQuery} + {@link vn.mep.platform.kernel.CursorPage} (keyset theo {@code id}).
  * <p>
  * Không đặt vào đây logic nghiệp vụ hay kiểu phụ thuộc vào {@code internal}; thứ gì cần ngoài tầm đó thì
  * đi qua {@code PlatformApi}.

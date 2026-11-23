@@ -2,14 +2,19 @@ package vn.mep.testsupport.sample;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.test.context.TestComponent;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Service mẫu cho test phân quyền: quyền kiểm bằng {@code @PreAuthorize} ở chính service (không ở controller), nên gọi
- * thẳng service không qua web vẫn bị chặn. Cả hai phương thức mở transaction để {@code app.tenant_id} được đặt từ
+ * thẳng service không qua web vẫn bị chặn. Mọi phương thức mở transaction để {@code app.tenant_id} được đặt từ
  * {@code TenantContext}; việc kiểm quyền chạy trước transaction nên người thiếu quyền không chạm database. Nạp bằng
  * {@code @Import}.
  */
@@ -28,6 +33,22 @@ public class SampleDocumentService {
     @Transactional
     public List<SampleDocument> list() {
         return repository.findAll();
+    }
+
+    /** Một trang chứng từ có mã bắt đầu bằng {@code codePrefix} của tenant hiện tại. */
+    @PreAuthorize("hasAuthority('tst.sample:read')")
+    @Transactional(readOnly = true)
+    public Page<SampleDocument> page(String codePrefix, Pageable pageable) {
+        return repository.findByCodeStartingWith(codePrefix, pageable);
+    }
+
+    /** Tối đa {@code limit} chứng từ theo {@code id} tăng dần, bắt đầu sau {@code after} (null thì từ đầu). */
+    @PreAuthorize("hasAuthority('tst.sample:read')")
+    @Transactional(readOnly = true)
+    public List<SampleDocument> feed(String codePrefix, @Nullable UUID after, Limit limit) {
+        return after == null
+                ? repository.findByCodeStartingWithOrderByIdAsc(codePrefix, limit)
+                : repository.findByCodeStartingWithAndIdGreaterThanOrderByIdAsc(codePrefix, after, limit);
     }
 
     /** Tạo chứng từ nháp cho tenant hiện tại; tenant lấy từ {@code TenantContext}, không nhận từ tham số. */
