@@ -48,7 +48,7 @@
         </dependency>
         <!--
             Gateway gọi lõi bằng RestClient. Từ Spring Boot 4 bean RestClient.Builder (bộ chuyển đổi JSON của Boot,
-            timeout qua spring.http.client.*) nằm ở starter restclient, starter webmvc không kéo theo.
+            timeout qua spring.http.clients.*) nằm ở starter restclient, starter webmvc không kéo theo.
         -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

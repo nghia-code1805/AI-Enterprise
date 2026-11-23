@@ -3,14 +3,18 @@ package vn.mep.integration.core;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.endpoint.RestClientClientCredentialsTokenResponseClient;
+import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.client.OAuth2ClientHttpRequestInterceptor;
+import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -37,13 +41,39 @@ class CoreApiClientConfiguration {
 
     @Bean
     OAuth2AuthorizedClientManager coreAuthorizedClientManager(
-            ClientRegistrationRepository clientRegistrations, OAuth2AuthorizedClientService authorizedClients) {
+            ClientRegistrationRepository clientRegistrations,
+            OAuth2AuthorizedClientService authorizedClients,
+            RestClient.Builder restClientBuilder) {
         AuthorizedClientServiceOAuth2AuthorizedClientManager manager =
                 new AuthorizedClientServiceOAuth2AuthorizedClientManager(clientRegistrations, authorizedClients);
+        RestClientClientCredentialsTokenResponseClient tokenClient =
+                new RestClientClientCredentialsTokenResponseClient();
+        tokenClient.setRestClient(tokenRestClient(restClientBuilder));
         manager.setAuthorizedClientProvider(OAuth2AuthorizedClientProviderBuilder.builder()
-                .clientCredentials()
+                .clientCredentials(credentials -> credentials.accessTokenResponseClient(tokenClient))
                 .build());
         return manager;
+    }
+
+    /**
+     * {@code RestClient} gọi endpoint token của Keycloak. Mặc định Spring Security tự dựng {@code RestClient.builder()}
+     * trơn (không timeout): Keycloak nhận kết nối mà không trả lời sẽ giữ luồng gateway vô hạn, mà token là bước đầu
+     * của mọi lời gọi sang lõi. Dựng từ {@code RestClient.Builder} của Spring Boot nên dùng chung timeout
+     * {@code spring.http.clients.connect-timeout}/{@code read-timeout} với lời gọi lõi, không khai báo cặp số thứ hai.
+     * <p>
+     * Giữ đúng phần Spring Security tự cấu hình cho client token (xem {@code AbstractRestClientOAuth2AccessTokenResponseClient}):
+     * converter form và {@code OAuth2AccessTokenResponse}, và {@link OAuth2ErrorResponseErrorHandler} để phản hồi lỗi của
+     * endpoint token vẫn thành {@code OAuth2AuthorizationException}. Lỗi mạng và timeout cũng được chính client token bọc
+     * thành {@code OAuth2AuthorizationException} mã {@code invalid_token_response}.
+     */
+    private static RestClient tokenRestClient(RestClient.Builder restClientBuilder) {
+        return restClientBuilder
+                .configureMessageConverters(converters -> {
+                    converters.addCustomConverter(new FormHttpMessageConverter());
+                    converters.addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter());
+                })
+                .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+                .build();
     }
 
     @Bean
