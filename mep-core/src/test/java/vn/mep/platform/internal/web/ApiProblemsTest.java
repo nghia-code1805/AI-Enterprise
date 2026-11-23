@@ -206,6 +206,36 @@ class ApiProblemsTest {
         assertThat(json.get("detail").asString()).isEqualTo("Dữ liệu đã đổi");
     }
 
+    /**
+     * Nội dung đã nằm trong bộ đệm (do delegate hay code chạy trước ghi) không được đứng trước JSON làm hỏng thân lỗi;
+     * header đã đặt (như {@code WWW-Authenticate} của resource server) thì giữ nguyên.
+     */
+    @Test
+    void writeDiscardsBufferedContentButKeepsHeaders() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.addHeader("WWW-Authenticate", "Bearer");
+        response.getOutputStream().write("rác đã ghi trước".getBytes(StandardCharsets.UTF_8));
+
+        problems.write(response, problems.of(CommonErrorCode.FORBIDDEN, "Không có quyền", List.of(), request()));
+
+        JsonNode json = jsonMapper.readTree(response.getContentAsString(StandardCharsets.UTF_8));
+        assertThat(json.get("code").asString()).isEqualTo("MEP-API-FORBIDDEN");
+        assertThat(response.getHeader("WWW-Authenticate")).isEqualTo("Bearer");
+    }
+
+    /** Phản hồi đã gửi đi một phần thì không ghi thêm gì (status, nội dung giữ nguyên), chỉ ghi log. */
+    @Test
+    void writeLeavesCommittedResponseUntouched() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.getOutputStream().write("đã gửi".getBytes(StandardCharsets.UTF_8));
+        response.flushBuffer();
+
+        problems.write(response, problems.of(CommonErrorCode.CONFLICT, "Dữ liệu đã đổi", List.of(), request()));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("đã gửi");
+    }
+
     @Test
     void codeForStatusFallsBack() {
         ErrorCode teapot = ApiProblems.codeForStatus(418);

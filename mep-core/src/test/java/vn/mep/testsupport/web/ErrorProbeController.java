@@ -13,6 +13,7 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -64,6 +65,12 @@ public class ErrorProbeController {
     @GetMapping("/denied")
     public void denied() {
         throw new AccessDeniedException("Access Denied");
+    }
+
+    /** Lỗi xác thực ném từ trong controller (như service đòi đăng nhập mà phiên không còn hợp lệ). */
+    @GetMapping("/unauthenticated")
+    public void unauthenticated() {
+        throw new InsufficientAuthenticationException("Full authentication is required");
     }
 
     @GetMapping("/unexpected")

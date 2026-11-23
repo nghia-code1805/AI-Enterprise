@@ -2,7 +2,9 @@ package vn.mep.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -138,9 +140,29 @@ class ApiErrorHandlingIT {
         assertThat(body).doesNotContain("sample_document_code_uq").doesNotContain("duplicate key");
     }
 
+    /**
+     * Thiếu quyền ném từ trong controller hay service không bị advice của MVC bắt mà đi tiếp tới chuỗi bảo mật, nên
+     * cùng một chỗ ({@code ProblemAccessDeniedHandler}) tạo mọi thân 403 và header {@code WWW-Authenticate} của
+     * resource server còn nguyên. Principal của {@code @WithMepUser} không phải token OAuth2 của Spring nên header chỉ
+     * là {@code Bearer}, không có tham số {@code error}.
+     */
     @Test
     void accessDeniedIsForbidden() throws Exception {
-        expectProblem(mvc.perform(get(PROBE + "/denied")), CommonErrorCode.FORBIDDEN, PROBE + "/denied");
+        expectProblem(mvc.perform(get(PROBE + "/denied")), CommonErrorCode.FORBIDDEN, PROBE + "/denied")
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, is("Bearer")))
+                .andExpect(jsonPath("$.detail").value("Bạn không có quyền thực hiện thao tác này."));
+    }
+
+    /** Lỗi xác thực ném từ controller cũng đi tiếp tới entry point của chuỗi bảo mật: 401 kèm thử thách Bearer. */
+    @Test
+    void authenticationFailureInsideControllerIsUnauthorized() throws Exception {
+        expectProblem(
+                        mvc.perform(get(PROBE + "/unauthenticated")),
+                        CommonErrorCode.UNAUTHENTICATED,
+                        PROBE + "/unauthenticated")
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, startsWith("Bearer")))
+                .andExpect(jsonPath("$.detail")
+                        .value("Thiếu token, token không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại."));
     }
 
     /**

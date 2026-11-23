@@ -14,6 +14,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,14 +24,20 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.repository.Repository;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.MatrixVariable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.async.DeferredResult;
+import org.springframework.web.context.request.async.WebAsyncTask;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -371,6 +379,104 @@ public final class ArchFixtures {
 
         ControllerUsingComposedRepository(ComposedOrderStore store) {
             this.store = store;
+        }
+    }
+
+    // ---- NO_ASYNC_REQUEST_HANDLING ----
+
+    /** Vi phạm: handler trả {@code Callable}, Spring MVC chạy nó ở luồng khác, ngoài phạm vi tenant của request. */
+    @RestController
+    @Profile("api")
+    public static class ControllerReturningCallable {
+        @GetMapping("/callable")
+        Callable<String> run() {
+            return () -> "kết quả";
+        }
+    }
+
+    /** Vi phạm: xuất file bằng {@code StreamingResponseBody} bọc trong {@code ResponseEntity} cũng chạy ở luồng khác. */
+    @RestController
+    @Profile("api")
+    public static class ControllerReturningStreamingBody {
+        @GetMapping("/export")
+        ResponseEntity<StreamingResponseBody> export() {
+            return ResponseEntity.ok(output -> output.write(0));
+        }
+    }
+
+    /** Vi phạm: {@code CompletableFuture} là {@code CompletionStage}, Spring MVC cũng xử lý bất đồng bộ. */
+    @RestController
+    @Profile("api")
+    public static class ControllerReturningCompletableFuture {
+        @GetMapping("/future")
+        CompletableFuture<String> run() {
+            return CompletableFuture.completedFuture("kết quả");
+        }
+    }
+
+    /** Vi phạm: {@code DeferredResult} đợi luồng khác điền kết quả. */
+    @RestController
+    @Profile("api")
+    public static class ControllerReturningDeferredResult {
+        @GetMapping("/deferred")
+        DeferredResult<String> run() {
+            return new DeferredResult<>();
+        }
+    }
+
+    /** Vi phạm: {@code WebAsyncTask} là {@code Callable} kèm timeout, cũng chạy ở luồng khác. */
+    @RestController
+    @Profile("api")
+    public static class ControllerReturningWebAsyncTask {
+        @GetMapping("/task")
+        WebAsyncTask<String> run() {
+            return new WebAsyncTask<>(() -> "kết quả");
+        }
+    }
+
+    /** Vi phạm: {@code SseEmitter} là kiểu con của {@code ResponseBodyEmitter}, đẩy dữ liệu từ luồng khác. */
+    @RestController
+    @Profile("api")
+    public static class ControllerReturningSseEmitter {
+        @GetMapping("/events")
+        SseEmitter run() {
+            return new SseEmitter();
+        }
+    }
+
+    /** Lớp cha không phải controller khai báo handler bất đồng bộ; lớp con là controller thừa hưởng nó. */
+    public abstract static class BaseAsyncHandlers {
+        @GetMapping("/inherited")
+        Callable<String> inherited() {
+            return () -> "kết quả";
+        }
+    }
+
+    /** Vi phạm: controller thừa hưởng một handler trả {@code Callable} từ lớp cha. */
+    @RestController
+    @Profile("api")
+    public static class ControllerInheritingAsyncHandler extends BaseAsyncHandlers {}
+
+    /** Hợp lệ: handler đồng bộ trả {@code ResponseEntity<String>} (và kiểu thường), chạy hết trên luồng của request. */
+    @RestController
+    @Profile("api")
+    public static class ControllerReturningPlainResponseEntity {
+        @GetMapping("/plain")
+        ResponseEntity<String> get() {
+            return ResponseEntity.ok("kết quả");
+        }
+
+        @GetMapping("/list")
+        List<String> list() {
+            return List.of("kết quả");
+        }
+    }
+
+    /** Hợp lệ: quy tắc chỉ áp cho controller; service trả {@code CompletableFuture} là việc của chính service đó. */
+    @Component
+    public static class ServiceReturningCompletableFuture {
+        CompletableFuture<String> run() {
+            return CompletableFuture.completedFuture("kết quả");
         }
     }
 

@@ -11,8 +11,9 @@
  * nguyên vào tham số {@code error_description} của header {@code WWW-Authenticate}. RFC 6750 (mục 3) chỉ cho phép ký
  * tự {@code %x20-21 / %x23-5B / %x5D-7E} ở đó (không dấu nháy kép, không gạch chéo ngược), Tomcat thay ký tự ngoài
  * Latin-1 bằng dấu cách, và Spring Security âm thầm đổi mô tả vi phạm thành "Invalid token", làm mất lý do. Không đưa
- * giá trị claim hay nội dung token vào mô tả. Lý do bằng tiếng Việt ghi ở log; phản hồi lỗi tiếng Việt đầy đủ
- * ({@code ProblemDetail}) làm ở M4.
+ * giá trị claim hay nội dung token vào mô tả. Lý do bằng tiếng Việt ghi ở log; thân lỗi tiếng Việt đầy đủ
+ * ({@code ProblemDetail}) do {@code ProblemAuthenticationEntryPoint} và {@code ProblemAccessDeniedHandler} ghi bên
+ * cạnh header.
  * <p>
  * Nội bộ module <b>Nền tảng</b>; module khác không truy cập gói này.
  */

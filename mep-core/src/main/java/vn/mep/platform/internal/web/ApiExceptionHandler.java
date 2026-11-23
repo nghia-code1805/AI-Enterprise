@@ -1,11 +1,14 @@
 package vn.mep.platform.internal.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.core.MethodParameter;
@@ -16,6 +19,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.Errors;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
@@ -49,7 +54,8 @@ import vn.mep.platform.kernel.FieldViolation;
 /**
  * Đổi mọi lỗi nổi lên từ controller thành thân {@code ProblemDetail} của ADR 0014. Ngoại lệ chuẩn của Spring MVC đi
  * qua các hook của {@link ResponseEntityExceptionHandler} rồi hội tụ ở {@link #handleExceptionInternal}; ngoại lệ còn
- * lại (lỗi nghiệp vụ, lỗi database, thiếu quyền ở service, lỗi không lường) đi qua {@link ApiProblems#fromException}.
+ * lại (lỗi nghiệp vụ, lỗi database, lỗi không lường) đi qua {@link ApiProblems#fromException}. Lỗi bảo mật
+ * ({@link AccessDeniedException}, {@link AuthenticationException}) không xử lý ở đây mà đi tiếp tới chuỗi bảo mật.
  * <p>
  * Ánh xạ ngoại lệ của Spring MVC:
  * <table>
@@ -72,7 +78,9 @@ import vn.mep.platform.kernel.FieldViolation;
  *   <tr><td>bất kỳ ngoại lệ MVC nào mang status 5xx (lỗi cấu hình phía server)</td><td>{@code INTERNAL}, ghi log
  *       {@code ERROR}; riêng 503 là {@code BUSY}</td></tr>
  * </table>
- * Không gắn profile: actuator của worker cũng trả lỗi cùng dạng.
+ * Không gắn profile, nên advice cũng có ở worker và lỗi nào đi qua Spring MVC của actuator (như 404, 405) cùng dạng
+ * với api. Lỗi không qua Spring MVC thì không: dưới profile {@code worker} trang {@code /error} vẫn là
+ * {@code BasicErrorController} của Spring Boot ({@code ApiErrorController} chỉ có ở api).
  */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -81,6 +89,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     private static final String WRONG_TYPE = "Sai kiểu dữ liệu";
     private static final String MISSING_PARAMETER = "Thiếu tham số bắt buộc";
     private static final String INVALID_VALUE = "không hợp lệ";
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     private final ApiProblems problems;
 
@@ -91,9 +101,28 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /**
      * Mọi ngoại lệ không thuộc Spring MVC: một bảng ánh xạ duy nhất ở {@link ApiProblems#fromException}. Phản hồi luôn
      * là {@code application/problem+json}, không phụ thuộc header {@code Accept} của client.
+     * <p>
+     * Hai ngoại lệ không xử lý ở đây mà ném lại nguyên bản: {@link AccessDeniedException} (như {@code @PreAuthorize} ở
+     * service) và {@link AuthenticationException}. Chúng thoát khỏi Spring MVC tới {@code ExceptionTranslationFilter}
+     * của chuỗi bảo mật, nơi {@code ProblemAccessDeniedHandler} và {@code ProblemAuthenticationEntryPoint} dựng thân
+     * lỗi: chỉ một nơi tạo thân 401/403, header {@code WWW-Authenticate} của resource server được giữ cả với lỗi từ
+     * service, và người gọi chưa đăng nhập nhận 401 chứ không phải 403.
+     * <p>
+     * Phản hồi đã gửi đi một phần (như đang xuất dữ liệu) thì không còn ghi được thân lỗi: ghi log kèm {@code traceId}
+     * và stack rồi trả {@code null} để Spring coi như đã xử lý.
      */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ProblemDetail> handleOther(Exception ex, HttpServletRequest request) {
+    @Nullable
+    ResponseEntity<ProblemDetail> handleOther(Exception ex, HttpServletRequest request, HttpServletResponse response)
+            throws Exception {
+        Throwable cause = ApiProblems.unwrapServletException(ex);
+        if (cause instanceof AccessDeniedException || cause instanceof AuthenticationException) {
+            throw ex;
+        }
+        if (response.isCommitted()) {
+            log.warn("Phản hồi đã gửi đi, không ghi được thân lỗi, traceId={}", TraceIds.current(request), ex);
+            return null;
+        }
         ProblemDetail problem = problems.fromException(ex, request);
         return ResponseEntity.status(problem.getStatus())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)

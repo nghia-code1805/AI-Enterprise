@@ -3,10 +3,12 @@ package vn.mep.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -83,6 +86,57 @@ class SecurityWebIT {
                 .andReturn();
 
         assertThat(result.getResponse().getHeader(HttpHeaders.WWW_AUTHENTICATE)).matches(Rfc6750Syntax.HEADER_VALUE);
+    }
+
+    /**
+     * Thiếu token: thân lỗi {@code ProblemDetail} tiếng Việt (ADR 0014) cùng header {@code WWW-Authenticate: Bearer}
+     * do resource server đặt; hai thứ cùng có mặt, thân lỗi không thay thế thử thách của RFC 6750.
+     */
+    @Test
+    void missingTokenGetsProblemBodyAndBearerChallenge() throws Exception {
+        mvc.perform(get("/api/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, startsWith("Bearer")))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MEP-API-UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.type").value("urn:mep:problem:MEP-API-UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.instance").value("/api/me"))
+                .andExpect(jsonPath("$.errors").isArray())
+                .andExpect(jsonPath("$.traceId", matchesPattern("^[0-9a-f]{32}$")));
+    }
+
+    /**
+     * Token sai dạng: header {@code WWW-Authenticate} vẫn là tiếng Anh ASCII (RFC 6750, mục 3; Ruling 4 của M3) còn
+     * thân lỗi là tiếng Việt. Hai ngôn ngữ ở hai nơi là chủ ý: header đi nguyên vào tham số {@code error_description}.
+     */
+    @Test
+    void invalidTokenKeepsAsciiChallengeAndGetsVietnameseBody() throws Exception {
+        MvcResult result = mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer khong.phai.jwt"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("error=\"invalid_token\"")))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MEP-API-UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Thiếu token, token không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại."))
+                .andReturn();
+
+        assertThat(result.getResponse().getHeader(HttpHeaders.WWW_AUTHENTICATE)).matches(Rfc6750Syntax.HEADER_VALUE);
+    }
+
+    /** Đăng nhập rồi nhưng thiếu quyền actuator: 403 có thân lỗi tiếng Việt; header {@code Bearer} do delegate đặt. */
+    @Test
+    @WithMepUser
+    void forbiddenActuatorGetsProblemBody() throws Exception {
+        mvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, startsWith("Bearer")))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MEP-API-FORBIDDEN"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").value("Bạn không có quyền thực hiện thao tác này."))
+                .andExpect(jsonPath("$.instance").value("/actuator/prometheus"))
+                .andExpect(jsonPath("$.traceId", matchesPattern("^[0-9a-f]{32}$")));
     }
 
     /** Đối chứng cho các test từ chối bên dưới: cùng đường đi, token hợp lệ thì qua và tenant lấy từ token. */

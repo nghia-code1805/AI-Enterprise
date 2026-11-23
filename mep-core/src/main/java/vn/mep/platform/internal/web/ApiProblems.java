@@ -15,6 +15,7 @@ import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -38,7 +39,9 @@ import vn.mep.platform.kernel.FieldViolation;
 /**
  * Dựng thân lỗi {@code ProblemDetail} (RFC 9457) theo quy ước của ADR 0014 và ghi nó ra phản hồi. Mọi nơi trả lỗi của
  * lõi đi qua lớp này: advice của Spring MVC ({@code ApiExceptionHandler}), {@code /error} ({@code ApiErrorController})
- * và các filter, entry point của chuỗi bảo mật.
+ * và hai điểm từ chối của chuỗi bảo mật ({@code ProblemAuthenticationEntryPoint} cho 401,
+ * {@code ProblemAccessDeniedHandler} cho 403). Filter nào cần trả lỗi thì ghi bằng {@link #write}, không ném ngoại
+ * lệ: ngoại lệ thoát khỏi filter không qua advice nào, container chuyển nó sang {@code /error} và thành 500.
  * <p>
  * Thân lỗi có {@code type} = {@code urn:mep:problem:<code>}, {@code title} của mã, {@code status}, {@code detail} tiếng
  * Việt, {@code instance} = đường dẫn request (không kèm query; ở lần chuyển {@code /error} là đường dẫn gốc), cùng ba
@@ -60,6 +63,11 @@ import vn.mep.platform.kernel.FieldViolation;
  * </table>
  * Ngoại lệ bị bọc trong {@link ServletException} (container và {@code DispatcherServlet} bọc lỗi chưa xử lý như vậy)
  * được gỡ theo chuỗi {@code getCause()} trước khi tra bảng.
+ * <p>
+ * Hai dòng {@link AccessDeniedException} và {@link AuthenticationException} phục vụ {@code /error}. Lỗi bảo mật ném từ
+ * trong Spring MVC (như {@code @PreAuthorize} ở service) không đi qua advice mà tới chuỗi bảo mật, nơi hai lớp
+ * {@code Problem...} ở trên dựng thân lỗi, để chỉ có một nơi tạo thân 401/403 và header {@code WWW-Authenticate} của
+ * resource server còn nguyên.
  */
 @Component
 public class ApiProblems {
@@ -156,20 +164,23 @@ public class ApiProblems {
     /**
      * Ghi thân lỗi ra phản hồi: đặt status, {@code Content-Type: application/problem+json} và ghi JSON bằng
      * {@link JsonMapper} của Spring Boot (cùng cấu hình với Spring MVC). Filter, entry point và {@code /error} dùng hàm
-     * này; phản hồi đã gửi đi một phần thì không ghi được nữa nên chỉ ghi log.
+     * này.
+     * <p>
+     * Phản hồi đã gửi đi một phần thì không còn đổi được status hay thân: chỉ ghi log WARN rồi bỏ qua. Chưa gửi thì xóa
+     * bộ đệm thân trước khi ghi ({@code resetBuffer}), để chữ mà delegate hay code chạy trước đã ghi không đứng trước
+     * JSON; header và status đã đặt (như {@code WWW-Authenticate} của resource server) được giữ, nên không dùng
+     * {@code reset()}.
      */
     public void write(HttpServletResponse response, ProblemDetail problem) throws IOException {
         if (response.isCommitted()) {
+            Map<String, Object> properties = problem.getProperties();
             log.warn(
                     "Phản hồi đã gửi đi, không ghi được thân lỗi {} (traceId={})",
-                    problem.getProperties() == null
-                            ? null
-                            : problem.getProperties().get("code"),
-                    problem.getProperties() == null
-                            ? null
-                            : problem.getProperties().get("traceId"));
+                    properties == null ? null : properties.get("code"),
+                    properties == null ? null : properties.get("traceId"));
             return;
         }
+        response.resetBuffer();
         response.setStatus(problem.getStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         jsonMapper.writeValue(response.getOutputStream(), problem);
@@ -198,8 +209,11 @@ public class ApiProblems {
         return of(CommonErrorCode.INTERNAL, status, defaultDetail(CommonErrorCode.INTERNAL), List.of(), request);
     }
 
-    /** Thân lỗi với câu chung của mã ({@link #defaultDetail}). */
-    ProblemDetail withDefaultDetail(ErrorCode code, HttpServletRequest request) {
+    /**
+     * Thân lỗi với câu chung của mã ({@link #defaultDetail}). Công khai trong gói nội bộ của module để chuỗi bảo mật
+     * ({@code vn.mep.platform.internal.security}) dựng thân 401/403 mà không chép lại câu tiếng Việt.
+     */
+    public ProblemDetail withDefaultDetail(ErrorCode code, HttpServletRequest request) {
         return of(code, defaultDetail(code), List.of(), request);
     }
 
@@ -238,7 +252,8 @@ public class ApiProblems {
         };
     }
 
-    private static Throwable unwrapServletException(Throwable ex) {
+    /** Gỡ các lớp {@link ServletException} bọc ngoài theo chuỗi {@code getCause()}. */
+    static Throwable unwrapServletException(Throwable ex) {
         Throwable current = ex;
         while (current instanceof ServletException && current.getCause() != null) {
             current = current.getCause();

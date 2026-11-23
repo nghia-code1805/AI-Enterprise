@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_DO_NOT_USE_REPOSITORIES;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_ONLY_IN_API_PROFILE;
 import static vn.mep.MepArchitectureRules.EVERY_PACKAGE_NULL_MARKED;
+import static vn.mep.MepArchitectureRules.NO_ASYNC_REQUEST_HANDLING;
 import static vn.mep.MepArchitectureRules.NO_BIGDECIMAL_FROM_DOUBLE;
 import static vn.mep.MepArchitectureRules.NO_DIVIDE_WITHOUT_SCALE;
 import static vn.mep.MepArchitectureRules.NO_FIELD_INJECTION;
@@ -29,7 +30,15 @@ import archfixtures.ArchFixtures.ConstructorInjected;
 import archfixtures.ArchFixtures.ConstructorValueInjected;
 import archfixtures.ArchFixtures.ControllerInApiAndDev;
 import archfixtures.ArchFixtures.ControllerInheritingApiProfile;
+import archfixtures.ArchFixtures.ControllerInheritingAsyncHandler;
 import archfixtures.ArchFixtures.ControllerNotInWorker;
+import archfixtures.ArchFixtures.ControllerReturningCallable;
+import archfixtures.ArchFixtures.ControllerReturningCompletableFuture;
+import archfixtures.ArchFixtures.ControllerReturningDeferredResult;
+import archfixtures.ArchFixtures.ControllerReturningPlainResponseEntity;
+import archfixtures.ArchFixtures.ControllerReturningSseEmitter;
+import archfixtures.ArchFixtures.ControllerReturningStreamingBody;
+import archfixtures.ArchFixtures.ControllerReturningWebAsyncTask;
 import archfixtures.ArchFixtures.ControllerUsingComposedRepository;
 import archfixtures.ArchFixtures.ControllerUsingJdbcClient;
 import archfixtures.ArchFixtures.ControllerUsingJdbcRepository;
@@ -53,6 +62,7 @@ import archfixtures.ArchFixtures.NanoTimeUser;
 import archfixtures.ArchFixtures.NonTenantRequestBindings;
 import archfixtures.ArchFixtures.RecordWithValueComponent;
 import archfixtures.ArchFixtures.ResourceFieldInjected;
+import archfixtures.ArchFixtures.ServiceReturningCompletableFuture;
 import archfixtures.ArchFixtures.SystemClockMethodReference;
 import archfixtures.ArchFixtures.SystemClockUser;
 import archfixtures.ArchFixtures.SystemDefaultZoneClockUser;
@@ -82,7 +92,8 @@ import vn.mep.platform.internal.security.fixture.SecurityEntryPointFixture;
 /**
  * Chặn build khi code của lõi vi phạm quy tắc kỹ thuật bắt buộc của dự án ({@link MepArchitectureRules}):
  * tiền không dùng số thực, giờ lấy từ {@code Clock}, controller/job gắn đúng profile, tenant không đến từ
- * request và chỉ filter bảo mật hay job worker mới mở phạm vi tenant, mọi gói đều {@code @NullMarked}.
+ * request và chỉ filter bảo mật hay job worker mới mở phạm vi tenant, controller không trả kiểu bất đồng bộ, mọi gói
+ * đều {@code @NullMarked}.
  * <p>
  * Có hai nhóm test. {@link #productionCodeFollowsEveryRule()} chạy từng quy tắc trên code thật ({@code vn.mep},
  * không tính test). Các test còn lại chạy quy tắc trên lớp mẫu trong {@code archfixtures}: mỗi quy tắc có một
@@ -304,6 +315,60 @@ class ArchitectureRulesTest {
     void controllerUsingJdbcClientDirectlyIsRejected() {
         assertThat(violates(CONTROLLERS_DO_NOT_USE_REPOSITORIES, ControllerUsingJdbcClient.class))
                 .isTrue();
+    }
+
+    @Test
+    void controllerReturningCallableIsRejected() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerReturningCallable.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerReturningStreamingResponseBodyInResponseEntityIsRejected() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerReturningStreamingBody.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerReturningCompletionStageIsRejected() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerReturningCompletableFuture.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerReturningDeferredResultIsRejected() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerReturningDeferredResult.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerReturningWebAsyncTaskIsRejected() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerReturningWebAsyncTask.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerReturningSseEmitterIsRejected() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerReturningSseEmitter.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerInheritingAsyncHandlerIsRejected() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerInheritingAsyncHandler.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerReturningPlainResponseEntityIsAccepted() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ControllerReturningPlainResponseEntity.class))
+                .isFalse();
+    }
+
+    @Test
+    void asyncReturnTypeInNonControllerIsAccepted() {
+        assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ServiceReturningCompletableFuture.class))
+                .isFalse();
     }
 
     @Test

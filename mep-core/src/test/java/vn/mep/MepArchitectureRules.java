@@ -15,8 +15,11 @@ import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaParameter;
+import com.tngtech.archunit.core.domain.JavaParameterizedType;
+import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.core.domain.properties.CanBeAnnotated;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
@@ -44,6 +47,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletionStage;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
@@ -54,6 +59,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.data.repository.Repository;
+import org.springframework.http.HttpEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -64,6 +70,10 @@ import org.springframework.web.bind.annotation.MatrixVariable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.context.request.async.DeferredResult;
+import org.springframework.web.context.request.async.WebAsyncTask;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -121,6 +131,20 @@ public final class MepArchitectureRules {
             .or(assignableTo(NamedParameterJdbcTemplate.class))
             .or(assignableTo(EntityManager.class))
             .as("repository, lớp @Repository, JdbcClient, JdbcTemplate, NamedParameterJdbcTemplate hoặc EntityManager");
+
+    /**
+     * Kiểu trả về làm Spring MVC chạy phần còn lại của request ở luồng khác (xem {@link #NO_ASYNC_REQUEST_HANDLING}).
+     * {@code assignableTo} nên kiểu con cũng bị bắt: {@code WebAsyncTask} tự nó không phải {@code Callable} nên liệt kê
+     * riêng.
+     */
+    private static final DescribedPredicate<JavaClass> ASYNC_RESULT_TYPE = assignableTo(Callable.class)
+            .or(assignableTo(WebAsyncTask.class))
+            .or(assignableTo(DeferredResult.class))
+            .or(assignableTo(CompletionStage.class))
+            .or(assignableTo(StreamingResponseBody.class))
+            .or(assignableTo(ResponseBodyEmitter.class))
+            .as("Callable, WebAsyncTask, DeferredResult, CompletionStage, StreamingResponseBody hoặc"
+                    + " ResponseBodyEmitter");
 
     /** Gói của filter bảo mật, nơi tenant và người dùng được đặt từ claim JWT đã kiểm chứng. */
     private static final String SECURITY_PACKAGE = "vn.mep.platform.internal.security..";
@@ -265,6 +289,25 @@ public final class MepArchitectureRules {
                             + " rules/java-backend.md, mục Null); gói mới cần package-info.java")
             .allowEmptyShould(true);
 
+    /**
+     * Controller không trả kiểu làm Spring MVC chuyển việc sang luồng khác: {@code Callable} (kể cả
+     * {@code WebAsyncTask}), {@code DeferredResult}, {@code CompletionStage} và kiểu con (như {@code CompletableFuture}),
+     * {@code StreamingResponseBody}, {@code ResponseBodyEmitter} và kiểu con (như {@code SseEmitter}); cũng không trả
+     * {@code ResponseEntity} (hay {@code HttpEntity}) có tham số kiểu là một trong số đó. Xét mọi phương thức của lớp,
+     * kể cả phương thức thừa hưởng, trừ phương thức synthetic (lambda, bridge).
+     * <p>
+     * Các kiểu trả về reactive ({@code Mono}, {@code Flux}, {@code Flow.Publisher}) chưa được liệt kê vì lõi không có
+     * thư viện reactive; thêm thư viện đó thì thêm kiểu vào đây.
+     */
+    public static final ArchRule NO_ASYNC_REQUEST_HANDLING = classes()
+            .that()
+            .areMetaAnnotatedWith(Controller.class)
+            .should(haveNoAsyncHandlerMethod())
+            .because("TenantContextFilter chỉ bọc lần dispatch đầu của request: phần chạy bất đồng bộ không có"
+                    + " TenantContext nên truy cập bảng có RLS thấy 0 dòng mà không báo lỗi (lệch spec số 4,"
+                    + " ADR 0014); xuất file làm đồng bộ, cho tới khi có cách truyền tenant sang luồng async")
+            .allowEmptyShould(true);
+
     /** Toàn bộ quy tắc, theo thứ tự ở bảng trong kế hoạch M1. */
     public static final List<ArchRule> ALL = List.of(
             NO_FLOATING_POINT,
@@ -277,7 +320,41 @@ public final class MepArchitectureRules {
             NO_FIELD_INJECTION,
             TENANT_NOT_FROM_REQUEST,
             TENANT_SCOPE_ONLY_IN_ENTRY_POINTS,
-            EVERY_PACKAGE_NULL_MARKED);
+            EVERY_PACKAGE_NULL_MARKED,
+            NO_ASYNC_REQUEST_HANDLING);
+
+    /** Lớp không có phương thức nào (kể cả thừa hưởng) trả về kiểu bất đồng bộ, xem {@link #returnsAsyncResult}. */
+    private static ArchCondition<JavaClass> haveNoAsyncHandlerMethod() {
+        return new ArchCondition<>("không có phương thức trả về kiểu bất đồng bộ") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaMethod method : javaClass.getAllMethods()) {
+                    if (!method.getModifiers().contains(JavaModifier.SYNTHETIC) && returnsAsyncResult(method)) {
+                        events.add(SimpleConditionEvent.violated(
+                                method,
+                                method.getFullName() + " trả về "
+                                        + method.getReturnType().getName()
+                                        + ", Spring MVC sẽ chạy nó ở luồng khác không có TenantContext"));
+                    }
+                }
+            }
+        };
+    }
+
+    /**
+     * Kiểu trả về là kiểu bất đồng bộ, hoặc là {@code HttpEntity} ({@code ResponseEntity} là kiểu con) có tham số kiểu
+     * là kiểu bất đồng bộ. Tham số kiểu dạng wildcard ({@code ? extends StreamingResponseBody}) xét theo cận trên.
+     */
+    private static boolean returnsAsyncResult(JavaMethod method) {
+        if (ASYNC_RESULT_TYPE.test(method.getRawReturnType())) {
+            return true;
+        }
+        return method.getRawReturnType().isAssignableTo(HttpEntity.class)
+                && method.getReturnType() instanceof JavaParameterizedType parameterized
+                && parameterized.getActualTypeArguments().stream()
+                        .map(JavaType::toErasure)
+                        .anyMatch(ASYNC_RESULT_TYPE);
+    }
 
     /** Method/constructor có tham số hoặc kiểu trả về double/float (đặt sau {@code no...should} nên bắt vi phạm). */
     private static ArchCondition<JavaCodeUnit> haveFloatingPointInSignature() {

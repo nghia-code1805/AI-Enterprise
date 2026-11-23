@@ -16,12 +16,17 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import vn.mep.platform.internal.web.ApiProblems;
 
 /**
  * Bảo vệ web của lõi (ADR 0013), dùng chung cho hai profile: lõi là OAuth2 resource server, mọi {@code /api/**} cần
@@ -46,6 +51,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * Không phiên, không CSRF (token nằm trong header {@code Authorization}, không phải cookie), không form login, không
  * HTTP Basic. Sau khi xác thực, {@link TenantContextFilter} đặt {@code TenantContext} theo tenant trong token cho cả
  * request.
+ * <p>
+ * Từ chối có thân {@code ProblemDetail} tiếng Việt (ADR 0014): 401 do {@link ProblemAuthenticationEntryPoint}, 403 do
+ * {@link ProblemAccessDeniedHandler}. Cả hai bọc handler Bearer của resource server nên header {@code WWW-Authenticate}
+ * (RFC 6750, tiếng Anh ASCII) giữ nguyên, thân lỗi bổ sung cho người dùng. Một nơi duy nhất tạo thân 401/403: lỗi bảo
+ * mật ném từ trong Spring MVC (như {@code @PreAuthorize} ở service) cũng đi tiếp tới đây, advice của MVC không bắt.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
@@ -65,14 +75,24 @@ class SecurityConfiguration {
             JwtDecoder jwtDecoder,
             PermissionResolver permissionResolver,
             MepSecurityProperties properties,
+            ApiProblems problems,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri)
             throws Exception {
         MepJwtAuthenticationConverter converter = new MepJwtAuthenticationConverter(permissionResolver, properties);
+        // Từ chối có thân ProblemDetail tiếng Việt, vẫn giữ WWW-Authenticate của resource server (xem Javadoc của lớp).
+        // Cùng một cặp gắn ở exceptionHandling (lỗi thoát khỏi controller, kiểm quyền) và oauth2ResourceServer (token
+        // bị từ chối ở BearerTokenAuthenticationFilter): hai nơi này không tự dùng chung nhau.
+        AuthenticationEntryPoint entryPoint =
+                new ProblemAuthenticationEntryPoint(new BearerTokenAuthenticationEntryPoint(), problems);
+        AccessDeniedHandler deniedHandler =
+                new ProblemAccessDeniedHandler(new BearerTokenAccessDeniedHandler(), problems);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource(properties)))
+                .exceptionHandling(handling ->
+                        handling.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 .headers(headers -> headers.frameOptions(frame -> frame.deny())
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
                         .contentSecurityPolicy(
@@ -90,8 +110,9 @@ class SecurityConfiguration {
                         .authenticated()
                         .anyRequest()
                         .denyAll())
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(
-                                jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(converter))
+                .oauth2ResourceServer(oauth2 -> oauth2.authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(deniedHandler)
+                        .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(converter))
                         // Metadata RFC 9728 do filter của resource server phục vụ công khai (xem Javadoc của lớp). Mặc
                         // định thiếu authorization_servers và tuyên bố token gắn chứng chỉ TLS của client mà lõi không
                         // kiểm; bearer_methods_supported đã mặc định là ["header"] nên không thêm lần nữa (sẽ trùng).
