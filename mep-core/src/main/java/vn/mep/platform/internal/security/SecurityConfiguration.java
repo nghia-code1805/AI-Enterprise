@@ -1,0 +1,122 @@
+package vn.mep.platform.internal.security;
+
+import jakarta.servlet.DispatcherType;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+/**
+ * Bảo vệ web của lõi (ADR 0013), dùng chung cho hai profile: lõi là OAuth2 resource server, mọi {@code /api/**} cần
+ * JWT của Keycloak dành cho audience {@code mep-core}. Profile {@code worker} không có controller nên chỉ còn actuator.
+ * <p>
+ * Quy tắc truy cập, từ trên xuống, khớp quy tắc đầu tiên:
+ * <ol>
+ *   <li>{@code /actuator/health}, {@code /actuator/health/**}: công khai (health check của hạ tầng);</li>
+ *   <li>{@code /actuator/**}: cần quyền {@value #ACTUATOR_PERMISSION};</li>
+ *   <li>{@code /api/**}: cần đăng nhập, quyền chi tiết kiểm ở tầng service bằng {@code @PreAuthorize};</li>
+ *   <li>mọi đường dẫn khác: từ chối (đóng mặc định).</li>
+ * </ol>
+ * Không phiên, không CSRF (token nằm trong header {@code Authorization}, không phải cookie), không form login, không
+ * HTTP Basic. Sau khi xác thực, {@link TenantContextFilter} đặt {@code TenantContext} theo tenant trong token cho cả
+ * request.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableWebSecurity
+@EnableMethodSecurity
+@EnableConfigurationProperties(MepSecurityProperties.class)
+class SecurityConfiguration {
+
+    /** Quyền để xem actuator ngoài health (ví dụ {@code /actuator/prometheus}). */
+    static final String ACTUATOR_PERMISSION = "platform.actuator:read";
+
+    /** Đường dẫn khóa công khai của realm Keycloak, nối sau issuer. */
+    private static final String JWKS_PATH = "/protocol/openid-connect/certs";
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtDecoder jwtDecoder,
+            PermissionResolver permissionResolver,
+            MepSecurityProperties properties)
+            throws Exception {
+        MepJwtAuthenticationConverter converter = new MepJwtAuthenticationConverter(permissionResolver, properties);
+        http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource(properties)))
+                .headers(headers -> headers.frameOptions(frame -> frame.deny())
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .contentSecurityPolicy(
+                                csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
+                .authorizeHttpRequests(authorize -> authorize
+                        // Lỗi (404, 400, 500…) được container chuyển sang /error: yêu cầu gốc đã qua kiểm quyền, nếu
+                        // không cho qua thì mọi lỗi bị che thành 401/403. Truy cập trực tiếp /error vẫn bị từ chối.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**")
+                        .permitAll()
+                        .requestMatchers("/actuator/**")
+                        .hasAuthority(ACTUATOR_PERMISSION)
+                        .requestMatchers("/api/**")
+                        .authenticated()
+                        .anyRequest()
+                        .denyAll())
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(converter)))
+                .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class);
+        return http.build();
+    }
+
+    /**
+     * Decoder kiểm chữ ký bằng JWKS của Keycloak. Khóa chỉ được tải ở lần giải mã đầu tiên (rồi cache), nên khởi động
+     * lõi không gọi Keycloak và không phụ thuộc Keycloak đang chạy.
+     */
+    @Bean
+    JwtDecoder jwtDecoder(
+            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri,
+            MepSecurityProperties properties,
+            Clock clock) {
+        NimbusJwtDecoder decoder =
+                NimbusJwtDecoder.withJwkSetUri(issuerUri + JWKS_PATH).build();
+        decoder.setJwtValidator(MepJwtValidators.of(issuerUri, properties.audience(), clock));
+        return decoder;
+    }
+
+    /** Nguồn quyền hiện dùng: cấu hình cho dev/test. GĐ 0 thay bằng bản đọc bảng {@code plt}. */
+    @Bean
+    PermissionResolver permissionResolver(MepSecurityProperties properties) {
+        return new StaticPermissionResolver(properties);
+    }
+
+    /** CORS chỉ cho {@code /api/**}, chỉ origin của giao diện, không gửi kèm credentials. */
+    private static CorsConfigurationSource corsConfigurationSource(MepSecurityProperties properties) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(properties.corsAllowedOrigins());
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "If-Match"));
+        cors.setExposedHeaders(List.of("ETag", "Location"));
+        cors.setAllowCredentials(false);
+        cors.setMaxAge(Duration.ofHours(1));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
+        return source;
+    }
+}

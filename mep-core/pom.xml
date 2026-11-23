@@ -41,6 +41,19 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!--
+            Bảo mật: lõi là OAuth2 resource server, kiểm JWT do Keycloak cấp (ADR 0013). Từ Spring Boot 4 starter
+            resource server mang tên spring-boot-starter-security-oauth2-resource-server; phiên bản do Spring Boot quản lý.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
+
         <!-- Dữ liệu: PostgreSQL, mỗi module một schema, migration bằng Flyway -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -70,6 +83,18 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Từ Spring Boot 4 test auto-configuration tách theo công nghệ: @AutoConfigureMockMvc nằm ở module webmvc-test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- @WithSecurityContext, SecurityMockMvc* và tích hợp MockMvc với Spring Security -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

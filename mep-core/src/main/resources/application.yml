@@ -10,6 +10,13 @@ spring:
     url: ${MEP_DB_URL:jdbc:postgresql://localhost:55432/mep}
     username: ${MEP_DB_USER:mep_app}
     password: ${MEP_DB_PASSWORD:mep_app}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Issuer của realm mep trên Keycloak (ADR 0013): lõi chỉ nhận token do issuer này cấp, và lấy khóa kiểm chữ ký
+          # từ {issuer}/protocol/openid-connect/certs ở lần giải mã đầu tiên (khởi động không gọi Keycloak).
+          issuer-uri: ${MEP_OIDC_ISSUER:http://localhost:8280/realms/mep}
   jpa:
     open-in-view: false
     hibernate:
@@ -45,6 +52,18 @@ mep:
     # Đặt cho mọi transaction bằng set_config(..., true) cùng app.tenant_id (ADR 0004). Profile worker nới ra ở application-worker.yml.
     lock-timeout: 5s # chờ khóa dòng tối đa; quá thì lỗi thay vì chờ mãi
     statement-timeout: 30s # một câu lệnh chạy tối đa
+
+  security:
+    # Xác thực bằng JWT của Keycloak; quyền nghiệp vụ nạp ở lõi (ADR 0013, mục 10.1).
+    audience: mep-core # token phải có audience này; token của client khác (ví dụ admin-cli) bị từ chối
+    cors-allowed-origins: ${MEP_WEB_ORIGIN:http://localhost:4200} # origin của giao diện, cách nhau bằng dấu phẩy
+    permission-cache-ttl: 60s # thời gian giữ quyền đã nạp của một người dùng trước khi nạp lại
+    # Token không có tenant_id chỉ được nhận khi azp là client dịch vụ khai ở đây (azp → quyền của client).
+    # Không có tenant nên truy cập bảng có RLS thấy 0 dòng; quyền ở đây chỉ mở các endpoint gateway được phép gọi.
+    service-clients:
+      mep-integration:
+        - integration.callback:write
+    # static-grants (sub của người dùng → danh sách quyền) chỉ đặt ở profile dev; GĐ 0 thay bằng bảng plt.
 
 management:
   endpoints:
