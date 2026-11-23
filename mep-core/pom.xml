@@ -54,6 +54,12 @@
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- Cache quyền theo (tenant, người dùng) có hạn dùng (CachingPermissionResolver); phiên bản do Spring Boot quản lý -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <!-- Dữ liệu: PostgreSQL, mỗi module một schema, migration bằng Flyway -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

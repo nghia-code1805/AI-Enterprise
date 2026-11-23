@@ -21,6 +21,15 @@ class MepSecurityPropertiesTest {
 
     private static final UUID USER = UUID.fromString("0193a000-0000-7000-8000-0000000000a1");
 
+    // Người dùng mẫu của realm mep (infra/keycloak/realm-mep.json)
+    private static final UUID ADMIN_A = UUID.fromString("0193a000-0000-7000-8000-0000000000a0");
+    private static final UUID SALES_A = USER;
+    private static final UUID SALESMGR_A = UUID.fromString("0193a000-0000-7000-8000-0000000000a2");
+    private static final UUID ACCOUNTANT_A = UUID.fromString("0193a000-0000-7000-8000-0000000000a3");
+    private static final UUID CHIEF_A = UUID.fromString("0193a000-0000-7000-8000-0000000000a4");
+    private static final UUID ADMIN_B = UUID.fromString("0193a000-0000-7000-8000-0000000000b0");
+    private static final UUID SALES_B = UUID.fromString("0193a000-0000-7000-8000-0000000000b1");
+
     @Test
     void applicationYmlDeclaresCoreAudienceWebOriginAndIntegrationClient() throws IOException {
         MepSecurityProperties properties = bind(Map.of());
@@ -50,6 +59,35 @@ class MepSecurityPropertiesTest {
         assertThat(properties.staticGrants().get(USER)).containsExactly("sales.order:read", "sales.order:create");
     }
 
+    /**
+     * Profile dev cấp quyền cho bảy người dùng mẫu của realm {@code mep} (khóa là {@code sub} cố định của realm).
+     * Quyền của {@code sales.a} là nền cho các test của M3 sau này nên ghim đủ; các người dùng khác ghim đủ bộ khóa và
+     * từng danh sách để đổi realm hay đổi quyền mà quên một bên thì test đỏ.
+     */
+    @Test
+    void applicationDevYmlGrantsSampleUsersOfRealmTheirPermissions() throws IOException {
+        MepSecurityProperties properties = bind(Map.of(), "application-dev.yml");
+
+        assertThat(properties.staticGrants())
+                .containsOnlyKeys(ADMIN_A, SALES_A, SALESMGR_A, ACCOUNTANT_A, CHIEF_A, ADMIN_B, SALES_B);
+        assertThat(properties.staticGrants().get(SALES_A))
+                .containsExactly("sales.quote:create", "sales.order:read", "sales.order:create");
+        assertThat(properties.staticGrants().get(SALESMGR_A))
+                .containsExactly("sales.order:read", "sales.order:approve");
+        assertThat(properties.staticGrants().get(ACCOUNTANT_A))
+                .containsExactly("accounting.journal:read", "accounting.journal:create");
+        assertThat(properties.staticGrants().get(CHIEF_A))
+                .containsExactly("accounting.journal:read", "accounting.journal:approve", "accounting.period:close");
+        assertThat(properties.staticGrants().get(ADMIN_A))
+                .isEqualTo(properties.staticGrants().get(ADMIN_B));
+        assertThat(properties.staticGrants().get(ADMIN_A))
+                .containsExactly("platform.user:manage", "platform.actuator:read");
+        assertThat(properties.staticGrants().get(SALES_A))
+                .isEqualTo(properties.staticGrants().get(SALES_B));
+        // Phần còn lại của cấu hình vẫn lấy từ application.yml
+        assertThat(properties.audience()).isEqualTo("mep-core");
+    }
+
     @Test
     void rejectsBlankAudienceNamingTheKey() {
         assertThatIllegalArgumentException()
@@ -64,10 +102,19 @@ class MepSecurityPropertiesTest {
                 .withMessageContaining("mep.security.permission-cache-ttl");
     }
 
-    /** Gắn {@code mep.security.*} từ {@code application.yml} thật; {@code overrides} đứng trước (như biến môi trường). */
-    private static MepSecurityProperties bind(Map<String, Object> overrides) throws IOException {
+    /**
+     * Gắn {@code mep.security.*} từ {@code application.yml} thật; {@code overrides} đứng trước (như biến môi trường),
+     * rồi tới {@code profileResources} (file của profile, đứng trước file chung như Spring Boot nạp).
+     */
+    private static MepSecurityProperties bind(Map<String, Object> overrides, String... profileResources)
+            throws IOException {
         MutablePropertySources sources = new MutablePropertySources();
         sources.addLast(new MapPropertySource("overrides", overrides));
+        for (String resource : profileResources) {
+            new YamlPropertySourceLoader()
+                    .load(resource, new ClassPathResource(resource))
+                    .forEach(sources::addLast);
+        }
         new YamlPropertySourceLoader()
                 .load("application.yml", new ClassPathResource("application.yml"))
                 .forEach(sources::addLast);

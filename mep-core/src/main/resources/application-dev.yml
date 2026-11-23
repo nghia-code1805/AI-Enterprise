@@ -1,0 +1,39 @@
+# Chỉ nạp khi bật profile dev (ví dụ --spring.profiles.active=api,dev); không dùng cho môi trường thật.
+#
+# Quyền cấu hình sẵn cho bảy người dùng mẫu của realm mep (infra/keycloak/realm-mep.json), khóa là sub của người dùng
+# (id cố định trong realm). Keycloak chỉ xác thực; quyền nghiệp vụ nằm ở lõi (ADR 0013, mục 10.1). Chỉ dành cho máy dev:
+# GĐ 0 thay bằng bảng plt (permission, role, role_permission, user_role) và bỏ file này. Mỗi quyền áp cho toàn tenant.
+mep:
+  security:
+    static-grants:
+      # admin.a: quản trị người dùng và xem actuator
+      0193a000-0000-7000-8000-0000000000a0:
+        - platform.user:manage
+        - platform.actuator:read
+      # sales.a: nhân viên bán hàng
+      0193a000-0000-7000-8000-0000000000a1:
+        - sales.quote:create
+        - sales.order:read
+        - sales.order:create
+      # salesmgr.a: trưởng bộ phận bán hàng, duyệt đơn (khác người lập)
+      0193a000-0000-7000-8000-0000000000a2:
+        - sales.order:read
+        - sales.order:approve
+      # accountant.a: kế toán viên, lập bút toán
+      0193a000-0000-7000-8000-0000000000a3:
+        - accounting.journal:read
+        - accounting.journal:create
+      # chief.a: kế toán trưởng, duyệt bút toán và khóa kỳ
+      0193a000-0000-7000-8000-0000000000a4:
+        - accounting.journal:read
+        - accounting.journal:approve
+        - accounting.period:close
+      # admin.b (tenant B)
+      0193a000-0000-7000-8000-0000000000b0:
+        - platform.user:manage
+        - platform.actuator:read
+      # sales.b (tenant B)
+      0193a000-0000-7000-8000-0000000000b1:
+        - sales.quote:create
+        - sales.order:read
+        - sales.order:create

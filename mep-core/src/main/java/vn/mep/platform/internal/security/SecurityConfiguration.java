@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.security;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import java.time.Duration;
@@ -114,10 +115,15 @@ class SecurityConfiguration {
         return decoder;
     }
 
-    /** Nguồn quyền hiện dùng: cấu hình cho dev/test. GĐ 0 thay bằng bản đọc bảng {@code plt}. */
+    /**
+     * Nguồn quyền có cache theo {@code (tenant, người dùng)}, hết hạn sau {@code mep.security.permission-cache-ttl}.
+     * Nguồn hiện dùng là cấu hình cho dev/test; GĐ 0 thay {@code StaticPermissionResolver} bằng bản đọc bảng
+     * {@code plt}, cache giữ nguyên.
+     */
     @Bean
     PermissionResolver permissionResolver(MepSecurityProperties properties) {
-        return new StaticPermissionResolver(properties);
+        return new CachingPermissionResolver(
+                new StaticPermissionResolver(properties), properties.permissionCacheTtl(), Ticker.systemTicker());
     }
 
     /** CORS chỉ cho {@code /api/**}, chỉ origin của giao diện, không gửi kèm credentials. */
