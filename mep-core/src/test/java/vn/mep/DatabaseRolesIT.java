@@ -99,6 +99,46 @@ class DatabaseRolesIT {
                 .contains("mep_app=arwd/mep_owner", "mep_readonly=r/mep_owner"));
     }
 
+    /**
+     * Database {@code keycloak} (ADR 0013) tách hẳn khỏi database nghiệp vụ: ba role {@code mep_*} không kết nối, không
+     * tạo bảng tạm được ở đó (PUBLIC bị thu CONNECT và TEMP ở {@code infra/db/init/02-keycloak.sql}), còn chủ của nó là
+     * role {@code keycloak} vẫn giữ quyền của chủ.
+     */
+    @Test
+    void mepRolesCannotConnectToKeycloakDatabaseButItsOwnerCan() {
+        for (String role : List.of("mep_owner", "mep_app", "mep_readonly")) {
+            assertThat(hasDatabasePrivilege(role, "keycloak", "CONNECT"))
+                    .as("%s CONNECT keycloak", role)
+                    .isFalse();
+            assertThat(hasDatabasePrivilege(role, "keycloak", "TEMPORARY"))
+                    .as("%s TEMPORARY keycloak", role)
+                    .isFalse();
+        }
+        assertThat(hasDatabasePrivilege("keycloak", "keycloak", "CONNECT")).isTrue();
+        assertThat(hasDatabasePrivilege("keycloak", "keycloak", "CREATE")).isTrue();
+    }
+
+    /**
+     * Chiều ngược lại: role {@code keycloak} kết nối được database {@code mep} (PUBLIC có CONNECT mặc định) nhưng
+     * không dùng được schema nghiệp vụ nào, nên không đọc được bảng nào của MEP.
+     */
+    @Test
+    void keycloakRoleHasNoAccessToModuleSchemas() {
+        for (String schema : MODULE_SCHEMAS) {
+            assertThat(hasSchemaPrivilege("keycloak", schema, "USAGE"))
+                    .as("keycloak USAGE %s", schema)
+                    .isFalse();
+            assertThat(hasSchemaPrivilege("keycloak", schema, "CREATE"))
+                    .as("keycloak CREATE %s", schema)
+                    .isFalse();
+        }
+    }
+
+    private boolean hasDatabasePrivilege(String role, String database, String privilege) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select has_database_privilege(?, ?, ?)", Boolean.class, role, database, privilege));
+    }
+
     private boolean hasSchemaPrivilege(String role, String schema, String privilege) {
         return Boolean.TRUE.equals(
                 jdbc.queryForObject("select has_schema_privilege(?, ?, ?)", Boolean.class, role, schema, privilege));
