@@ -117,11 +117,12 @@ Ba hàm ở schema `plt` (migration `V202611221320__plt_shared_trigger_functions
 
 | Hàm | Gắn vào | SQLSTATE | Chặn |
 |---|---|---|---|
-| `plt.forbid_delete_unless_draft()` | `before delete … for each row` | `MEP01` | Xóa dòng có `status` khác `'DRAFT'` (chứng từ đã duyệt hoặc ghi sổ chỉ hủy bằng chứng từ đảo, mục 12.2) |
+| `plt.forbid_delete_unless_draft()` | `before delete … for each row` | `MEP01` | Xóa dòng có `status` khác `'DRAFT'`, kể cả `status` NULL (chứng từ đã duyệt hoặc ghi sổ chỉ hủy bằng chứng từ đảo, mục 12.2) |
 | `plt.forbid_change_when_posted()` | `before update … for each row` | `MEP02` | Sửa dòng có `status = 'POSTED'` theo giá trị cũ; chuyển `APPROVED` sang `POSTED` vẫn được |
 | `plt.append_only()` | `before update or delete … for each row` | `MEP03` | Mọi sửa và xóa trên bảng chỉ thêm dòng |
 
-- Hai hàm đầu đọc cột `id` và `status` của dòng cũ (`status` là chữ `DRAFT`, `POSTED`…), nên bảng dùng chúng phải có đúng hai cột đó. `plt.append_only()` không đòi cột nào.
+- Hai hàm đầu đọc cột `id` và `status` của dòng cũ (`status` là chữ `DRAFT`, `POSTED`…), nên bảng dùng chúng phải có đúng hai cột đó, và **`status` phải `not null`** (như mọi cột trạng thái, kèm `check`). `plt.append_only()` không đòi cột nào.
+- Hai hàm so sánh bằng `is distinct from`, nên nếu bảng lỡ để `status` NULL thì hành vi vẫn xác định: dòng NULL không phải nháp (xóa bị `MEP01` chặn) và không phải `POSTED` (sửa được, để sửa lại dữ liệu hỏng). `SharedTriggersIT` kiểm cả hai trường hợp.
 - Trigger gắn vào bảng nào thì viết trong migration của schema sở hữu bảng đó; không tạo hàm riêng mỗi schema:
 
 ```sql

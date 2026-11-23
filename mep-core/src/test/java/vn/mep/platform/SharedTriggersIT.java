@@ -7,6 +7,10 @@ import static vn.mep.testsupport.TenantFixtures.USER_A;
 import static vn.mep.testsupport.TenantFixtures.asTenant;
 import static vn.mep.testsupport.TenantFixtures.runAsTenant;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -16,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.MepPostgres;
 import vn.mep.testsupport.SqlStates;
 
 /**
@@ -83,6 +88,50 @@ class SharedTriggersIT {
     }
 
     @Test
+    void postedDocumentCannotBeMovedBackToDraft() {
+        UUID id = UUID.randomUUID();
+        inTenantA(() -> insertDocument(id, "POSTED"));
+
+        Throwable thrown = catchThrowable(() -> inTenantA(() -> updateStatus(id, "DRAFT")));
+
+        assertThat(thrown).isNotNull();
+        assertThat(SqlStates.of(thrown)).isEqualTo("MEP02");
+        assertThat(inTenantA(() -> statusOf(id))).isEqualTo("POSTED");
+    }
+
+    /**
+     * Bảng dùng hàm trigger mà quên {@code status not null} thì dòng {@code status} NULL không được lọt qua: so sánh
+     * {@code <>} với NULL cho NULL nên nhánh chặn từng không chạy và dòng bị xóa êm. Bảng tạm của kết nối
+     * {@code mep_owner}, rollback cuối test.
+     */
+    @Test
+    void deletingRowWithNullStatusIsRejected() throws SQLException {
+        inOwnerTransaction(statement -> {
+            createNullableStatusTable(statement);
+            statement.execute("insert into pg_temp.null_status_doc (id, status) values (gen_random_uuid(), null)");
+
+            Throwable thrown = catchThrowable(() -> statement.executeUpdate("delete from pg_temp.null_status_doc"));
+
+            assertThat(thrown).isNotNull();
+            assertThat(SqlStates.of(thrown)).isEqualTo("MEP01");
+            assertThat(thrown.getMessage()).contains("chỉ chứng từ nháp mới được xóa");
+        });
+    }
+
+    /** {@code status} NULL không phải POSTED nên dòng sửa được (để sửa lại dữ liệu hỏng), còn xóa thì bị chặn. */
+    @Test
+    void rowWithNullStatusIsNotPostedSoItCanBeUpdated() throws SQLException {
+        inOwnerTransaction(statement -> {
+            createNullableStatusTable(statement);
+            statement.execute("insert into pg_temp.null_status_doc (id, status) values (gen_random_uuid(), null)");
+
+            int updated = statement.executeUpdate("update pg_temp.null_status_doc set status = 'DRAFT'");
+
+            assertThat(updated).isEqualTo(1);
+        });
+    }
+
+    @Test
     void appendOnlyTableAcceptsInsertButRejectsUpdateAndDelete() {
         UUID id = UUID.randomUUID();
         inTenantA(() -> insertLog(id, "mở sổ"));
@@ -99,6 +148,34 @@ class SharedTriggersIT {
         assertThat(deleteThrown.getMessage()).contains("tst.sample_log");
         assertThat(inTenantA(() -> countLogs(id))).isEqualTo(1);
         assertThat(inTenantA(() -> messageOf(id))).isEqualTo("mở sổ");
+    }
+
+    /** Việc chạy trên một {@link Statement} của kết nối {@code mep_owner}; được phép ném {@link SQLException}. */
+    @FunctionalInterface
+    private interface OwnerWork {
+        void run(Statement statement) throws SQLException;
+    }
+
+    /** Chạy {@code work} trên kết nối {@code mep_owner} riêng, tắt autocommit, rồi rollback: không để lại gì trong database dùng chung. */
+    private static void inOwnerTransaction(OwnerWork work) throws SQLException {
+        try (Connection connection =
+                DriverManager.getConnection(MepPostgres.jdbcUrl(), MepPostgres.OWNER, MepPostgres.OWNER)) {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                work.run(statement);
+            } finally {
+                connection.rollback();
+            }
+        }
+    }
+
+    /** Bảng tạm có {@code status} cho phép NULL (cố ý vi phạm quy ước), gắn hai trigger xóa và sửa dùng chung. */
+    private static void createNullableStatusTable(Statement statement) throws SQLException {
+        statement.execute("create temp table null_status_doc (id uuid primary key, status text)");
+        statement.execute("create trigger null_status_doc_forbid_delete before delete on pg_temp.null_status_doc"
+                + " for each row execute function plt.forbid_delete_unless_draft()");
+        statement.execute("create trigger null_status_doc_forbid_change before update on pg_temp.null_status_doc"
+                + " for each row execute function plt.forbid_change_when_posted()");
     }
 
     /** Chạy {@code action} trong một transaction dưới tenant A và trả kết quả; lỗi từ database được ném ra nguyên vẹn. */
