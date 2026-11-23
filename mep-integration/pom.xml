@@ -37,10 +37,39 @@
             <artifactId>micrometer-registry-prometheus</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!--
+            Gateway là OAuth2 client: lấy token client credentials của Keycloak để gọi REST của lõi (ADR 0013).
+            Từ Spring Boot 4 starter mang tên spring-boot-starter-security-oauth2-client (tên cũ oauth2-client chỉ còn
+            là bí danh); phiên bản do Spring Boot quản lý. Kéo theo Spring Security.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+        </dependency>
+        <!--
+            Gateway gọi lõi bằng RestClient. Từ Spring Boot 4 bean RestClient.Builder (bộ chuyển đổi JSON của Boot,
+            timeout qua spring.http.client.*) nằm ở starter restclient, starter webmvc không kéo theo.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Từ Spring Boot 4 test auto-configuration tách theo công nghệ: @AutoConfigureMockMvc nằm ở module webmvc-test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Tích hợp MockMvc với Spring Security (springSecurity(), request post-processor) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

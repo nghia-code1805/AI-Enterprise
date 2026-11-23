@@ -1,0 +1,34 @@
+package vn.mep.integration.core;
+
+import org.springframework.web.client.RestClient;
+import vn.mep.contracts.security.MeResponse;
+
+/**
+ * Client REST của gateway gọi sang core-api. Mỗi request tự mang token client credentials của client
+ * {@code mep-integration} (xem {@link CoreApiClientConfiguration}); lõi nhận ra đây là client dịch vụ chứ không phải
+ * người dùng nên không có tenant, và quyền của nó (ví dụ {@code integration.callback:write}) do lõi cấp.
+ * <p>
+ * Lõi trả lỗi 4xx/5xx thì phương thức ném {@link org.springframework.web.client.RestClientResponseException} (401 khi
+ * token sai hoặc thiếu audience {@code mep-core}, 403 khi thiếu quyền); việc thử lại có giãn cách là của nơi gọi.
+ */
+public class CoreApiClient {
+
+    private final RestClient restClient;
+
+    /** @param restClient đã có base URL của lõi và interceptor đính token (xem {@link CoreApiClientConfiguration}) */
+    public CoreApiClient(RestClient restClient) {
+        this.restClient = restClient;
+    }
+
+    /**
+     * Hỏi lõi "tôi là ai": {@code GET /api/me}. Với client dịch vụ là {@code kind = SERVICE} cùng các quyền được cấp.
+     * Dùng để kiểm tra đường token và quyền của gateway còn thông.
+     */
+    public MeResponse me() {
+        MeResponse me = restClient.get().uri("/api/me").retrieve().body(MeResponse.class);
+        if (me == null) {
+            throw new IllegalStateException("Lõi trả về thân rỗng cho GET /api/me");
+        }
+        return me;
+    }
+}
