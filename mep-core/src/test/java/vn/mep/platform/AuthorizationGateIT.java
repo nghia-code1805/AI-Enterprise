@@ -10,13 +10,13 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static vn.mep.testsupport.TenantFixtures.TENANT_A;
 import static vn.mep.testsupport.TenantFixtures.TENANT_B;
 import static vn.mep.testsupport.TenantFixtures.USER_A;
 import static vn.mep.testsupport.TenantFixtures.asTenant;
+import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,7 +46,8 @@ import vn.mep.testsupport.security.WithMepUser;
  * tenant của mọi truy cập dữ liệu lấy từ người dùng đã xác thực chứ không từ request, và {@code GET /api/me} trả đúng
  * danh tính. Dùng PostgreSQL thật với RLS nên "không thấy dữ liệu tenant khác" là do database, không do code ứng dụng.
  * <p>
- * Mọi IT dùng chung một database và mỗi test tự sinh mã chứng từ riêng, chỉ khẳng định theo mã của mình.
+ * Mọi {@code POST} đi qua {@code ApiRequests.postJson} (body JSON kèm {@code Idempotency-Key}, ADR 0014). Mọi IT dùng
+ * chung một database và mỗi test tự sinh mã chứng từ riêng, chỉ khẳng định theo mã của mình.
  */
 @MepIntegrationTest
 @AutoConfigureMockMvc
@@ -80,10 +80,9 @@ class AuthorizationGateIT {
         assertThatThrownBy(() -> TenantContext.runAs(TENANT_A, USER_A, () -> service.create(uniqueCode("N"))))
                 .isInstanceOf(AccessDeniedException.class);
 
-        mvc.perform(post(DOCUMENTS)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"code\":\"" + uniqueCode("N") + "\"}"))
-                .andExpect(status().isForbidden());
+        mvc.perform(postJson(DOCUMENTS, "{\"code\":\"" + uniqueCode("N") + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MEP-API-FORBIDDEN"));
     }
 
     @Test
@@ -102,25 +101,42 @@ class AuthorizationGateIT {
     }
 
     /**
-     * Client gửi tenant B bằng query, header và body; chứng từ vẫn thuộc tenant A (tenant của người dùng). Đọc lại qua
+     * Client gửi tenant B bằng query và header; chứng từ vẫn thuộc tenant A (tenant của người dùng). Đọc lại qua
      * repository dưới từng tenant, không qua {@code mep_owner}: FORCE RLS áp cả chủ bảng nên đọc vòng bằng owner cũng
      * không thấy dòng nào.
      */
     @Test
     @WithMepUser(permissions = "tst.sample:create")
-    void clientSuppliedTenantIsIgnored() throws Exception {
+    void clientSuppliedTenantInQueryOrHeaderIsIgnored() throws Exception {
         String code = uniqueCode("X");
-        String body = "{\"code\":\"" + code + "\",\"tenantId\":\"" + TENANT_B + "\"}";
 
-        mvc.perform(post(DOCUMENTS)
+        mvc.perform(postJson(DOCUMENTS, "{\"code\":\"" + code + "\"}")
                         .param("tenantId", TENANT_B.toString())
-                        .header("X-Tenant-Id", TENANT_B.toString())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .header("X-Tenant-Id", TENANT_B.toString()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tenantId").value(TENANT_A.toString()));
 
         assertThat(codesSeenBy(TENANT_A, code)).containsExactly(code);
+        assertThat(codesSeenBy(TENANT_B, code)).isEmpty();
+    }
+
+    /**
+     * {@code tenantId} trong body là field lạ nên bị từ chối 400 {@code MEP-API-MALFORMED-BODY} thay vì bị lặng lẽ bỏ
+     * qua (ADR 0014, lệch spec số 2: hệ quả của quy tắc "Jackson từ chối field lạ"; {@code tenantId} ở query và header
+     * vẫn chỉ bị bỏ qua), và không chứng từ nào được ghi, dù ở tenant A hay tenant B.
+     */
+    @Test
+    @WithMepUser(permissions = "tst.sample:create")
+    void clientSuppliedTenantInBodyIsRejected() throws Exception {
+        String code = uniqueCode("Y");
+        String body = "{\"code\":\"" + code + "\",\"tenantId\":\"" + TENANT_B + "\"}";
+
+        mvc.perform(postJson(DOCUMENTS, body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEP-API-MALFORMED-BODY"))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("tenantId")));
+
+        assertThat(codesSeenBy(TENANT_A, code)).isEmpty();
         assertThat(codesSeenBy(TENANT_B, code)).isEmpty();
     }
 

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Controller mẫu cho test cách ly và phân quyền: chỉ chuyển lời gọi sang {@link SampleDocumentService}, không kiểm
  * quyền và không nhận tenant từ request (không có tham số tenant nào). Body có thêm field khác, kể cả {@code tenantId},
- * thì field đó bị bỏ qua. Nạp bằng {@code @Import}.
+ * thì bị từ chối 400 {@code MEP-API-MALFORMED-BODY} (ADR 0014). Nạp bằng {@code @Import}.
  */
 @TestComponent
 @RestController
