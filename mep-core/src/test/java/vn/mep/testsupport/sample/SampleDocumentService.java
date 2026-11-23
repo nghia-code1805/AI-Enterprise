@@ -83,6 +83,30 @@ public class SampleDocumentService {
         return repository.saveAndFlush(document);
     }
 
+    /**
+     * Gửi duyệt chứng từ nháp ({@code DRAFT} sang {@code PENDING_APPROVAL}) nếu nó vẫn ở phiên bản
+     * {@code expectedVersion}. {@code saveAndFlush} là quy tắc của ADR 0014 cho {@code POST} trả {@code version} mới:
+     * {@code POST} chạy trong transaction bao cả request của bộ lọc {@code Idempotency-Key}, nên không flush thì
+     * {@code UPDATE} (và việc tăng {@code version}) chỉ chạy lúc bộ lọc commit, sau khi controller đã dựng {@code ETag}
+     * từ phiên bản cũ.
+     *
+     * @throws BusinessException {@code NOT_FOUND} khi không có chứng từ, {@code CONFLICT} khi phiên bản đã đổi hoặc
+     *     chứng từ không còn ở trạng thái nháp
+     */
+    @PreAuthorize("hasAuthority('tst.sample:update')")
+    @Transactional
+    public SampleDocument submit(UUID id, long expectedVersion) {
+        SampleDocument document = find(id);
+        ETags.requireVersion(document, expectedVersion);
+        if (document.getStatus() != SampleStatus.DRAFT) {
+            throw new BusinessException(
+                    CommonErrorCode.CONFLICT,
+                    "Chứng từ mẫu " + id + " không còn ở trạng thái nháp nên không gửi duyệt được");
+        }
+        document.changeStatus(SampleStatus.PENDING_APPROVAL);
+        return repository.saveAndFlush(document);
+    }
+
     private SampleDocument find(UUID id) {
         return repository
                 .findById(id)

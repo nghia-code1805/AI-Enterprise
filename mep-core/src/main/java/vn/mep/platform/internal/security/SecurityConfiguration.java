@@ -27,6 +27,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import vn.mep.platform.internal.web.ApiProblems;
+import vn.mep.platform.internal.web.idempotency.IdempotencyFilter;
 
 /**
  * Bảo vệ web của lõi (ADR 0013), dùng chung cho hai profile: lõi là OAuth2 resource server, mọi {@code /api/**} cần
@@ -50,7 +51,10 @@ import vn.mep.platform.internal.web.ApiProblems;
  * <p>
  * Không phiên, không CSRF (token nằm trong header {@code Authorization}, không phải cookie), không form login, không
  * HTTP Basic. Sau khi xác thực, {@link TenantContextFilter} đặt {@code TenantContext} theo tenant trong token cho cả
- * request.
+ * request, rồi {@link IdempotencyFilter} bọc mỗi {@code POST} của người dùng trong một transaction có
+ * {@code Idempotency-Key} (ADR 0014). Thứ tự: {@code BearerTokenAuthenticationFilter} → {@link TenantContextFilter} →
+ * {@link IdempotencyFilter} → các filter còn lại (kể cả {@code ExceptionTranslationFilter}, nên 401/403 của tầng service
+ * tới bộ lọc dưới dạng phản hồi chứ không phải ngoại lệ).
  * <p>
  * Từ chối có thân {@code ProblemDetail} tiếng Việt (ADR 0014): 401 do {@link ProblemAuthenticationEntryPoint}, 403 do
  * {@link ProblemAccessDeniedHandler}. Cả hai bọc handler Bearer của resource server nên header {@code WWW-Authenticate}
@@ -76,6 +80,7 @@ class SecurityConfiguration {
             PermissionResolver permissionResolver,
             MepSecurityProperties properties,
             ApiProblems problems,
+            IdempotencyFilter idempotencyFilter,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri)
             throws Exception {
         MepJwtAuthenticationConverter converter = new MepJwtAuthenticationConverter(permissionResolver, properties);
@@ -120,7 +125,11 @@ class SecurityConfiguration {
                         // gọi); lõi chưa có cấu hình URL công khai cố định, và đặt cứng thì sai khi đổi tên miền.
                         .protectedResourceMetadata(metadata -> metadata.protectedResourceMetadataCustomizer(builder ->
                                 builder.authorizationServer(issuerUri).tlsClientCertificateBoundAccessTokens(false))))
-                .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class);
+                // Thứ tự filter: Bearer → TenantContextFilter → IdempotencyFilter. TenantContextFilter cần người dùng
+                // đã
+                // xác thực; IdempotencyFilter cần TenantContext để transaction bao request mang đúng tenant (RLS).
+                .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(idempotencyFilter, TenantContextFilter.class);
         return http.build();
     }
 
@@ -150,13 +159,17 @@ class SecurityConfiguration {
                 new StaticPermissionResolver(properties), properties.permissionCacheTtl(), Ticker.systemTicker());
     }
 
-    /** CORS chỉ cho {@code /api/**}, chỉ origin của giao diện, không gửi kèm credentials. */
+    /**
+     * CORS chỉ cho {@code /api/**}, chỉ origin của giao diện, không gửi kèm credentials. Trình duyệt chỉ cho script đọc
+     * header phản hồi nằm trong danh sách lộ ra: {@code ETag}, {@code Location} và header phát lại
+     * {@code Idempotent-Replayed}.
+     */
     private static CorsConfigurationSource corsConfigurationSource(MepSecurityProperties properties) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.corsAllowedOrigins());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "If-Match"));
-        cors.setExposedHeaders(List.of("ETag", "Location"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", IdempotencyFilter.KEY_HEADER, "If-Match"));
+        cors.setExposedHeaders(List.of("ETag", "Location", IdempotencyFilter.REPLAYED_HEADER));
         cors.setAllowCredentials(false);
         cors.setMaxAge(Duration.ofHours(1));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

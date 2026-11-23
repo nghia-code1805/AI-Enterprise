@@ -19,9 +19,18 @@ public final class ApiRequests {
 
     /** {@code POST} body JSON tới {@code uri}, kèm {@code Idempotency-Key} ngẫu nhiên. */
     public static MockHttpServletRequestBuilder postJson(String uri, String json) {
+        return postJson(uri, json, newIdempotencyKey());
+    }
+
+    /**
+     * {@code POST} body JSON tới {@code uri} với khóa chống gửi trùng cho trước, cho test gửi lại cùng một khóa. Không
+     * thêm {@code .header(IDEMPOTENCY_KEY, …)} sau {@link #postJson(String, String)}: request sẽ có hai giá trị khóa và
+     * bị từ chối 400.
+     */
+    public static MockHttpServletRequestBuilder postJson(String uri, String json, String idempotencyKey) {
         return MockMvcRequestBuilders.post(uri)
                 .contentType(MediaType.APPLICATION_JSON)
-                .header(IDEMPOTENCY_KEY, newIdempotencyKey())
+                .header(IDEMPOTENCY_KEY, idempotencyKey)
                 .content(json);
     }
 

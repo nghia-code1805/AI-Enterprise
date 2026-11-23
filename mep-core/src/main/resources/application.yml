@@ -53,6 +53,12 @@ mep:
     lock-timeout: 5s # chờ khóa dòng tối đa; quá thì lỗi thay vì chờ mãi
     statement-timeout: 30s # một câu lệnh chạy tối đa
 
+  web:
+    # Idempotency-Key cho POST của người dùng (ADR 0014): một transaction bao cả request, phát lại phản hồi 2xx đã lưu.
+    idempotency:
+      ttl: 24h # giữ phản hồi đã lưu của một khóa bao lâu; quá hạn thì khóa coi như chưa dùng
+      max-request-size: 1MB # body POST tối đa (1 MiB = 1048576 byte), đọc hết vào bộ nhớ để tính dấu vân tay; quá thì 413
+
   security:
     # Xác thực bằng JWT của Keycloak; quyền nghiệp vụ nạp ở lõi (ADR 0013, mục 10.1).
     audience: mep-core # token phải có audience này; token của client khác (ví dụ admin-cli) bị từ chối
