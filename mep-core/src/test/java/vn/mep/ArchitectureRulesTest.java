@@ -19,17 +19,26 @@ import archfixtures.ArchFixtures.BigDecimalFromExactValues;
 import archfixtures.ArchFixtures.BigDecimalFromString;
 import archfixtures.ArchFixtures.BigDecimalToDoubleReference;
 import archfixtures.ArchFixtures.BigDecimalValueOfDouble;
+import archfixtures.ArchFixtures.ClockConfiguration;
 import archfixtures.ArchFixtures.ComposedApiController;
+import archfixtures.ArchFixtures.ComposedClockConfiguration;
+import archfixtures.ArchFixtures.ConfigurationUsingCurrentTimeMillis;
 import archfixtures.ArchFixtures.ConstructorInjected;
+import archfixtures.ArchFixtures.ConstructorValueInjected;
 import archfixtures.ArchFixtures.ControllerInApiAndDev;
 import archfixtures.ArchFixtures.ControllerInheritingApiProfile;
 import archfixtures.ArchFixtures.ControllerNotInWorker;
+import archfixtures.ArchFixtures.ControllerUsingComposedRepository;
+import archfixtures.ArchFixtures.ControllerUsingJdbcClient;
+import archfixtures.ArchFixtures.ControllerUsingJdbcRepository;
 import archfixtures.ArchFixtures.ControllerUsingRepository;
 import archfixtures.ArchFixtures.ControllerUsingService;
 import archfixtures.ArchFixtures.ControllerWithoutProfile;
+import archfixtures.ArchFixtures.CurrentTimeMillisUser;
 import archfixtures.ArchFixtures.DivideWithScale;
 import archfixtures.ArchFixtures.DivideWithoutScale;
 import archfixtures.ArchFixtures.FieldInjected;
+import archfixtures.ArchFixtures.InjectFieldInjected;
 import archfixtures.ArchFixtures.InjectedClockUser;
 import archfixtures.ArchFixtures.JobInWorker;
 import archfixtures.ArchFixtures.JobWithoutProfile;
@@ -38,13 +47,20 @@ import archfixtures.ArchFixtures.MethodReturningDouble;
 import archfixtures.ArchFixtures.MethodWithBoxedFloatParameter;
 import archfixtures.ArchFixtures.MoneyWithBigDecimal;
 import archfixtures.ArchFixtures.MoneyWithDouble;
+import archfixtures.ArchFixtures.NanoTimeUser;
 import archfixtures.ArchFixtures.NonTenantRequestBindings;
+import archfixtures.ArchFixtures.RecordWithValueComponent;
+import archfixtures.ArchFixtures.ResourceFieldInjected;
 import archfixtures.ArchFixtures.SystemClockMethodReference;
 import archfixtures.ArchFixtures.SystemClockUser;
+import archfixtures.ArchFixtures.SystemDefaultZoneClockUser;
+import archfixtures.ArchFixtures.SystemUtcClockUser;
+import archfixtures.ArchFixtures.SystemZoneClockUser;
 import archfixtures.ArchFixtures.TenantFromHeader;
 import archfixtures.ArchFixtures.TenantFromImplicitPathVariable;
 import archfixtures.ArchFixtures.TenantFromMatrixVariable;
 import archfixtures.ArchFixtures.TenantFromRequestParam;
+import archfixtures.ArchFixtures.ValueFieldInjected;
 import archfixtures.marked.MarkedClass;
 import archfixtures.unmarked.UnmarkedClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -171,6 +187,47 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void currentTimeMillisIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, CurrentTimeMillisUser.class)).isTrue();
+    }
+
+    @Test
+    void currentTimeMillisIsRejectedEvenInConfigurationClass() {
+        assertThat(violates(NO_SYSTEM_CLOCK, ConfigurationUsingCurrentTimeMillis.class))
+                .isTrue();
+    }
+
+    @Test
+    void systemUtcClockOutsideConfigurationIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, SystemUtcClockUser.class)).isTrue();
+    }
+
+    @Test
+    void systemDefaultZoneClockOutsideConfigurationIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, SystemDefaultZoneClockUser.class)).isTrue();
+    }
+
+    @Test
+    void systemClockWithZoneOutsideConfigurationIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, SystemZoneClockUser.class)).isTrue();
+    }
+
+    @Test
+    void systemClockInConfigurationClassIsAccepted() {
+        assertThat(violates(NO_SYSTEM_CLOCK, ClockConfiguration.class)).isFalse();
+    }
+
+    @Test
+    void systemClockInComposedConfigurationClassIsAccepted() {
+        assertThat(violates(NO_SYSTEM_CLOCK, ComposedClockConfiguration.class)).isFalse();
+    }
+
+    @Test
+    void nanoTimeIsAccepted() {
+        assertThat(violates(NO_SYSTEM_CLOCK, NanoTimeUser.class)).isFalse();
+    }
+
+    @Test
     void controllerWithoutProfileIsRejected() {
         assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ControllerWithoutProfile.class))
                 .isTrue();
@@ -225,6 +282,24 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void controllerUsingCustomRepositoryWithJdbcClientIsRejected() {
+        assertThat(violates(CONTROLLERS_DO_NOT_USE_REPOSITORIES, ControllerUsingJdbcRepository.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerUsingComposedRepositoryAnnotationIsRejected() {
+        assertThat(violates(CONTROLLERS_DO_NOT_USE_REPOSITORIES, ControllerUsingComposedRepository.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerUsingJdbcClientDirectlyIsRejected() {
+        assertThat(violates(CONTROLLERS_DO_NOT_USE_REPOSITORIES, ControllerUsingJdbcClient.class))
+                .isTrue();
+    }
+
+    @Test
     void fieldInjectionIsRejected() {
         assertThat(violates(NO_FIELD_INJECTION, FieldInjected.class)).isTrue();
     }
@@ -232,6 +307,31 @@ class ArchitectureRulesTest {
     @Test
     void constructorInjectionIsAccepted() {
         assertThat(violates(NO_FIELD_INJECTION, ConstructorInjected.class)).isFalse();
+    }
+
+    @Test
+    void valueFieldIsRejected() {
+        assertThat(violates(NO_FIELD_INJECTION, ValueFieldInjected.class)).isTrue();
+    }
+
+    @Test
+    void injectFieldIsRejected() {
+        assertThat(violates(NO_FIELD_INJECTION, InjectFieldInjected.class)).isTrue();
+    }
+
+    @Test
+    void resourceFieldIsRejected() {
+        assertThat(violates(NO_FIELD_INJECTION, ResourceFieldInjected.class)).isTrue();
+    }
+
+    @Test
+    void valueOnRecordComponentIsAccepted() {
+        assertThat(violates(NO_FIELD_INJECTION, RecordWithValueComponent.class)).isFalse();
+    }
+
+    @Test
+    void valueOnConstructorParameterIsAccepted() {
+        assertThat(violates(NO_FIELD_INJECTION, ConstructorValueInjected.class)).isFalse();
     }
 
     @Test

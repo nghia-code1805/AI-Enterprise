@@ -98,6 +98,17 @@
             <artifactId>datasource-proxy</artifactId>
             <scope>test</scope>
         </dependency>
+        <!--
+            @Inject cho mẫu vi phạm của rule NO_FIELD_INJECTION (archfixtures). Hibernate đã kéo thư viện này vào ở scope
+            runtime (scope runtime vẫn nằm trên classpath biên dịch test); khai báo tường minh để mẫu không dựa vào phụ
+            thuộc bắc cầu. Không dùng scope test: khai báo trực tiếp thắng scope bắc cầu và sẽ loại thư viện khỏi JAR.
+            Phiên bản do Spring Boot quản lý.
+        -->
+        <dependency>
+            <groupId>jakarta.inject</groupId>
+            <artifactId>jakarta.inject-api</artifactId>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 
     <build>

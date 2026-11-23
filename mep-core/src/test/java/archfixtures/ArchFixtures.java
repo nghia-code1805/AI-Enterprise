@@ -1,5 +1,7 @@
 package archfixtures;
 
+import jakarta.annotation.Resource;
+import jakarta.inject.Inject;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -9,13 +11,18 @@ import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.repository.Repository;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.MatrixVariable;
@@ -162,6 +169,75 @@ public final class ArchFixtures {
         }
     }
 
+    /** Vi phạm: {@code System.currentTimeMillis()} là đồng hồ hệ thống, không qua Clock. */
+    public static class CurrentTimeMillisUser {
+        long nowMillis() {
+            return System.currentTimeMillis();
+        }
+    }
+
+    /** Vi phạm: service tự dựng Clock hệ thống UTC thay vì nhận Clock từ bean. */
+    public static class SystemUtcClockUser {
+        Clock clock() {
+            return Clock.systemUTC();
+        }
+    }
+
+    /** Vi phạm: {@code Clock.systemDefaultZone()} cũng là đồng hồ hệ thống, lại phụ thuộc múi giờ máy chạy. */
+    @SuppressWarnings("JavaTimeDefaultTimeZone") // Mẫu cố ý sai: Error Prone cũng cảnh báo đúng chỗ này.
+    public static class SystemDefaultZoneClockUser {
+        Clock clock() {
+            return Clock.systemDefaultZone();
+        }
+    }
+
+    /** Vi phạm: {@code Clock.system(ZoneId)} ngoài lớp {@code @Configuration}. */
+    public static class SystemZoneClockUser {
+        Clock clock() {
+            return Clock.system(ZoneId.of("Asia/Ho_Chi_Minh"));
+        }
+    }
+
+    /** Hợp lệ: lớp {@code @Configuration} là nơi duy nhất được dựng Clock hệ thống để khai báo bean. */
+    @Configuration(proxyBeanMethods = false)
+    public static class ClockConfiguration {
+        @Bean
+        Clock clock() {
+            return Clock.system(ZoneId.of("Asia/Ho_Chi_Minh"));
+        }
+    }
+
+    /** Annotation ghép sẵn {@code @Configuration}, để thử việc nhận lớp cấu hình qua meta-annotation. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.TYPE)
+    @Configuration(proxyBeanMethods = false)
+    public @interface ComposedConfiguration {}
+
+    /** Hợp lệ: lớp cấu hình qua annotation ghép cũng được dựng Clock hệ thống. */
+    @ComposedConfiguration
+    public static class ComposedClockConfiguration {
+        @Bean
+        Clock clock() {
+            return Clock.systemUTC();
+        }
+    }
+
+    /** Vi phạm: lớp {@code @Configuration} chỉ được dựng Clock hệ thống, không được lấy {@code currentTimeMillis()}. */
+    @Configuration(proxyBeanMethods = false)
+    public static class ConfigurationUsingCurrentTimeMillis {
+        @Bean
+        long startupMillis() {
+            return System.currentTimeMillis();
+        }
+    }
+
+    /** Hợp lệ: {@code System.nanoTime()} đo khoảng thời gian chứ không lấy thời điểm, vẫn được dùng. */
+    public static class NanoTimeUser {
+        long elapsedNanos(long startNanos) {
+            return System.nanoTime() - startNanos;
+        }
+    }
+
     // ---- CONTROLLERS_ONLY_IN_API_PROFILE ----
 
     /** Vi phạm: controller không có @Profile nên chạy cả ở tiến trình worker. */
@@ -244,6 +320,59 @@ public final class ArchFixtures {
         }
     }
 
+    /** Repository tự viết: gắn {@code @Repository} của Spring nhưng không kế thừa interface của Spring Data. */
+    @org.springframework.stereotype.Repository
+    public static class JdbcOrderRepository {
+        final JdbcClient jdbc;
+
+        JdbcOrderRepository(JdbcClient jdbc) {
+            this.jdbc = jdbc;
+        }
+    }
+
+    /** Vi phạm: controller gọi lớp {@code @Repository} tự viết bằng JdbcClient, bỏ qua tầng service. */
+    @RestController
+    @Profile("api")
+    public static class ControllerUsingJdbcRepository {
+        final JdbcOrderRepository repository;
+
+        ControllerUsingJdbcRepository(JdbcOrderRepository repository) {
+            this.repository = repository;
+        }
+    }
+
+    /** Vi phạm: controller dùng thẳng JdbcClient để truy vấn. */
+    @RestController
+    @Profile("api")
+    public static class ControllerUsingJdbcClient {
+        final JdbcClient jdbc;
+
+        ControllerUsingJdbcClient(JdbcClient jdbc) {
+            this.jdbc = jdbc;
+        }
+    }
+
+    /** Annotation ghép sẵn {@code @Repository}, để thử việc nhận repository qua meta-annotation. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.TYPE)
+    @org.springframework.stereotype.Repository
+    public @interface ComposedRepository {}
+
+    /** Lớp lưu trữ tự viết gắn annotation ghép {@code @ComposedRepository}. */
+    @ComposedRepository
+    public static class ComposedOrderStore {}
+
+    /** Vi phạm: controller phụ thuộc lớp lưu trữ có {@code @Repository} qua annotation ghép. */
+    @RestController
+    @Profile("api")
+    public static class ControllerUsingComposedRepository {
+        final ComposedOrderStore store;
+
+        ControllerUsingComposedRepository(ComposedOrderStore store) {
+            this.store = store;
+        }
+    }
+
     // ---- NO_FIELD_INJECTION ----
 
     /** Vi phạm: tiêm phụ thuộc qua field. */
@@ -258,6 +387,40 @@ public final class ArchFixtures {
 
         ConstructorInjected(Object dependency) {
             this.dependency = dependency;
+        }
+    }
+
+    /** Vi phạm: nạp cấu hình qua field gắn {@code @Value}. */
+    public static class ValueFieldInjected {
+        @Value("${fixture.name}")
+        String name;
+    }
+
+    /** Vi phạm: tiêm phụ thuộc qua field gắn {@code @Inject} (jakarta.inject). */
+    public static class InjectFieldInjected {
+        @Inject
+        Object dependency;
+    }
+
+    /** Vi phạm: tiêm phụ thuộc qua field gắn {@code @Resource} (jakarta.annotation). */
+    public static class ResourceFieldInjected {
+        @Resource
+        Object dependency;
+    }
+
+    /**
+     * Hợp lệ: {@code @Value} trên component của record. Annotation có đích FIELD nên lan xuống field private của
+     * record do trình biên dịch sinh ra, nhưng đó không phải tiêm qua field.
+     */
+    public record RecordWithValueComponent(
+            @Value("${fixture.name}") String name) {}
+
+    /** Hợp lệ: nhận cấu hình bằng tham số constructor gắn {@code @Value}. */
+    public static class ConstructorValueInjected {
+        final String name;
+
+        ConstructorValueInjected(@Value("${fixture.name}") String name) {
+            this.name = name;
         }
     }
 

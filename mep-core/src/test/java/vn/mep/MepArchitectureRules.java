@@ -1,6 +1,8 @@
 package vn.mep;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
+import static com.tngtech.archunit.core.domain.properties.CanBeAnnotated.Predicates.metaAnnotatedWith;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
@@ -12,6 +14,7 @@ import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.domain.properties.CanBeAnnotated;
@@ -20,6 +23,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import jakarta.persistence.EntityManager;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Parameter;
 import java.math.BigDecimal;
@@ -44,9 +48,14 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.data.repository.Repository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -89,6 +98,28 @@ public final class MepArchitectureRules {
             .map(Class::getName)
             .collect(Collectors.toUnmodifiableSet());
 
+    /** Phương thức của {@code Clock} dựng đồng hồ hệ thống; chỉ lớp {@code @Configuration} được gọi để khai báo bean. */
+    private static final Set<String> SYSTEM_CLOCK_FACTORIES = Set.of("systemUTC", "systemDefaultZone", "system");
+
+    /**
+     * Annotation tiêm giá trị vào field. So theo tên chứ không theo {@code Class}: {@code jakarta.inject} và
+     * {@code jakarta.annotation} không phải phụ thuộc biên dịch của code main.
+     */
+    private static final Set<String> FIELD_INJECTION_ANNOTATIONS = Set.of(
+            Autowired.class.getName(), Value.class.getName(), "jakarta.inject.Inject", "jakarta.annotation.Resource");
+
+    /**
+     * Lớp truy cập dữ liệu mà controller không được dùng trực tiếp: repository Spring Data, lớp {@code @Repository}
+     * (kể cả qua meta-annotation, như repository tự viết bằng JdbcClient) và các API truy vấn mức thấp.
+     */
+    private static final DescribedPredicate<JavaClass> DATA_ACCESS_TYPE = assignableTo(Repository.class)
+            .or(metaAnnotatedWith(org.springframework.stereotype.Repository.class))
+            .or(assignableTo(JdbcClient.class))
+            .or(assignableTo(JdbcTemplate.class))
+            .or(assignableTo(NamedParameterJdbcTemplate.class))
+            .or(assignableTo(EntityManager.class))
+            .as("repository, lớp @Repository, JdbcClient, JdbcTemplate, NamedParameterJdbcTemplate hoặc EntityManager");
+
     /** Annotation gắn vào tham số controller để nhận giá trị từ request. */
     private static final Set<String> REQUEST_BINDING_ANNOTATIONS = Stream.of(
                     RequestParam.class,
@@ -130,12 +161,22 @@ public final class MepArchitectureRules {
                     + " rules/java-backend.md, mục Tiền và số lượng)")
             .allowEmptyShould(true);
 
-    /** Không gọi {@code now(...)} lấy giờ hệ thống; thời điểm lấy từ {@link Clock} được tiêm vào. */
-    public static final ArchRule NO_SYSTEM_CLOCK = noClasses()
-            .should()
-            .accessTargetWhere(nowWithoutClock())
+    /**
+     * Không lấy giờ hệ thống ngoài bean {@link Clock}: {@code now(...)} không truyền {@code Clock} và
+     * {@code System.currentTimeMillis()} bị cấm ở mọi nơi; {@code Clock.systemUTC()}, {@code systemDefaultZone()},
+     * {@code system(ZoneId)} chỉ được gọi trong lớp {@code @Configuration} (kể cả qua meta-annotation) để khai báo
+     * bean. {@code System.nanoTime()} vẫn dùng được vì chỉ đo khoảng thời gian.
+     */
+    public static final ArchRule NO_SYSTEM_CLOCK = CompositeArchRule.of(
+                    noClasses().should().accessTargetWhere(nowWithoutClock().or(currentTimeMillis())))
+            .and(noClasses()
+                    .that()
+                    .areNotMetaAnnotatedWith(Configuration.class)
+                    .should()
+                    .accessTargetWhere(systemClockFactory()))
             .because("inject java.time.Clock để test cố định được thời điểm (ca chuyển giao tham số pháp lý,"
-                    + " kỳ kế toán); ngày chứng từ quyết định kỳ kế toán, không phải ngày hệ thống"
+                    + " kỳ kế toán); ngày chứng từ quyết định kỳ kế toán, không phải ngày hệ thống;"
+                    + " Clock hệ thống chỉ được dựng một lần ở lớp @Configuration để khai báo bean"
                     + " (rules/java-backend.md, mục Ngày giờ; ADR 0006)")
             .allowEmptyShould(true);
 
@@ -158,22 +199,30 @@ public final class MepArchitectureRules {
                             + " (mục 9.2; ADR 0002)")
             .allowEmptyShould(true);
 
-    /** Controller đi qua service, không gọi thẳng repository. */
+    /** Controller đi qua service, không gọi thẳng repository hay API truy vấn dữ liệu mức thấp. */
     public static final ArchRule CONTROLLERS_DO_NOT_USE_REPOSITORIES = noClasses()
             .that()
             .areMetaAnnotatedWith(Controller.class)
             .should()
-            .dependOnClassesThat()
-            .areAssignableTo(Repository.class)
+            .dependOnClassesThat(DATA_ACCESS_TYPE)
             .because("controller đi qua service: quyền kiểm ở tầng service và transaction cũng bắt đầu ở đó,"
-                    + " gọi thẳng repository thì bỏ qua cả hai (rules/java-backend.md, mục Multi-tenant và phân quyền)")
+                    + " gọi thẳng repository (kể cả repository tự viết bằng JdbcClient) hay"
+                    + " JdbcClient/JdbcTemplate/EntityManager thì bỏ qua cả hai"
+                    + " (rules/java-backend.md, mục Multi-tenant và phân quyền)")
             .allowEmptyShould(true);
 
-    /** Tiêm phụ thuộc qua constructor. */
+    /**
+     * Tiêm phụ thuộc và cấu hình qua constructor: cấm field gắn {@code @Autowired}, {@code @Value}, {@code @Inject}
+     * hay {@code @Resource}. Field của {@code record} được loại trừ: annotation đặt trên component của record có
+     * đích FIELD nên lan xuống field private do trình biên dịch sinh ra, còn giá trị thật sự đến qua constructor.
+     */
     public static final ArchRule NO_FIELD_INJECTION = noFields()
+            .that(notDeclaredInRecord())
             .should()
-            .beAnnotatedWith(Autowired.class)
-            .because("tiêm phụ thuộc qua constructor để lớp bất biến và dựng được trong unit test không cần Spring")
+            .beAnnotatedWith(fieldInjectionAnnotation())
+            .because(
+                    "tiêm phụ thuộc và cấu hình (@Autowired, @Value, @Inject, @Resource) qua constructor để lớp bất biến"
+                            + " và dựng được trong unit test không cần Spring")
             .allowEmptyShould(true);
 
     /** Tenant lấy từ claim JWT (security context), không từ request. */
@@ -276,6 +325,38 @@ public final class MepArchitectureRules {
                         && TIME_TYPES_WITH_NOW.contains(access.getTargetOwner().getName())
                         && access.getTarget().getName().equals("now")
                         && !parameterTypeNames(access).contains(Clock.class.getName()));
+    }
+
+    /** Truy cập {@code System.currentTimeMillis()}, kể cả dạng tham chiếu method. */
+    private static DescribedPredicate<JavaAccess<?>> currentTimeMillis() {
+        return DescribedPredicate.describe(
+                "System.currentTimeMillis()",
+                access -> isCodeUnitAccess(access)
+                        && access.getTargetOwner().isEquivalentTo(System.class)
+                        && access.getTarget().getName().equals("currentTimeMillis"));
+    }
+
+    /** Truy cập {@code Clock.systemUTC()}, {@code systemDefaultZone()} hoặc {@code system(ZoneId)}. */
+    private static DescribedPredicate<JavaAccess<?>> systemClockFactory() {
+        return DescribedPredicate.describe(
+                "Clock.systemUTC()/systemDefaultZone()/system(ZoneId) ngoài lớp @Configuration",
+                access -> isCodeUnitAccess(access)
+                        && access.getTargetOwner().isEquivalentTo(Clock.class)
+                        && SYSTEM_CLOCK_FACTORIES.contains(access.getTarget().getName()));
+    }
+
+    /** Field không thuộc {@code record}. */
+    private static DescribedPredicate<JavaField> notDeclaredInRecord() {
+        return DescribedPredicate.describe(
+                "không khai báo trong record", field -> !field.getOwner().isRecord());
+    }
+
+    /** Annotation tiêm giá trị vào field, so theo tên (xem {@link #FIELD_INJECTION_ANNOTATIONS}). */
+    private static DescribedPredicate<JavaAnnotation<?>> fieldInjectionAnnotation() {
+        return DescribedPredicate.describe(
+                "@Autowired, @Value, @Inject hoặc @Resource",
+                annotation -> FIELD_INJECTION_ANNOTATIONS.contains(
+                        annotation.getRawType().getName()));
     }
 
     /** Đích truy cập là method hoặc constructor (loại trừ truy cập field). */
