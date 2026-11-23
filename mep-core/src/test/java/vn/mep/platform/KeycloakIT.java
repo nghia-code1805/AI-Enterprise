@@ -1,12 +1,14 @@
 package vn.mep.platform;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static vn.mep.testsupport.TenantFixtures.TENANT_A;
@@ -59,6 +61,9 @@ class KeycloakIT {
 
     private static final String ME = "/api/me";
     private static final String DOCUMENTS = "/api/test/sample-documents";
+
+    /** Mô tả lỗi audience mà {@code MepJwtValidators} đặt vào {@code WWW-Authenticate} (hằng đó private, nên chép lại). */
+    private static final String AUDIENCE_REJECTED = "Token audience is not accepted";
 
     @Autowired
     MockMvc mvc;
@@ -125,11 +130,19 @@ class KeycloakIT {
                 .andExpect(jsonPath("$.grants", empty()));
     }
 
-    /** Token hợp lệ của realm nhưng cấp cho client khác (không có audience {@code mep-core}) thì lõi không nhận. */
+    /**
+     * Token hợp lệ của realm nhưng cấp cho client khác (không có audience {@code mep-core}) thì lõi không nhận. Token
+     * {@code admin-cli} cũng không có {@code tenant_id} và {@code azp} không phải client dịch vụ, nên nếu bộ kiểm
+     * audience bị gỡ thì bộ chuyển claim vẫn trả 401 vì lý do khác: chỉ khẳng định 401 là không phân biệt được hai
+     * trường hợp. Vì vậy test ghim cả mô tả lỗi trong header {@code WWW-Authenticate} (chuỗi của {@code
+     * MepJwtValidators}, giống cách {@code SecurityWebIT} ghim lý do từ chối).
+     */
     @Test
     void tokenWithoutCoreAudienceIsRejected() throws Exception {
         mvc.perform(get(ME).header(HttpHeaders.AUTHORIZATION, bearer(MepKeycloak.adminCliToken("sales.a"))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("error=\"invalid_token\"")))
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString(AUDIENCE_REJECTED)));
     }
 
     @Test
