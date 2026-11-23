@@ -146,6 +146,22 @@ class PaginationIT {
                 .andExpect(jsonPath("$.errors[*].field", hasItem("size")));
     }
 
+    /** {@code page × size} vượt {@code Integer.MAX_VALUE} là 400 lỗi field {@code page}, không phải 500 từ Spring Data. */
+    @Test
+    void pageBeyondTheOffsetLimitIsRejected() throws Exception {
+        Seed seed = seed();
+
+        mvc.perform(pageRequest(seed).param("page", "11000000").param("size", "200"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MEP-API-INVALID-PARAMETER"))
+                .andExpect(jsonPath("$.errors[0].field").value("page"));
+
+        mvc.perform(pageRequest(seed).param("page", "2147483647"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("page"));
+    }
+
     @Test
     void sortOnUnlistedPropertyIsRejected() throws Exception {
         Seed seed = seed();

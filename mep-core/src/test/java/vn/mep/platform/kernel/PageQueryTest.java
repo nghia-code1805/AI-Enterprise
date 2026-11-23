@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -76,6 +77,49 @@ class PageQueryTest {
                             .extracting(FieldViolation::field)
                             .containsExactly("page");
                 });
+    }
+
+    /**
+     * {@code page × size} vượt {@code Integer.MAX_VALUE} làm Spring Data ném lỗi lúc đổi offset sang {@code int} (thành 500);
+     * phải bị chặn ở đây thành 400 lỗi field {@code page}, kể cả khi {@code size} lấy mặc định.
+     */
+    @ParameterizedTest
+    @CsvSource({"2147483647,200", "2147483647,2", "10737419,200", "107374183,"})
+    void rejectsPageWhoseOffsetExceedsIntegerMax(String page, String size) {
+        assertThatThrownBy(() -> PageQuery.parse(page, size, List.of(), ALLOWED, null))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.errorCode()).isEqualTo(CommonErrorCode.INVALID_PARAMETER);
+                    assertThat(ex.violations())
+                            .extracting(FieldViolation::field)
+                            .containsExactly("page");
+                    assertThat(ex.violations().get(0).message()).contains("2147483647");
+                });
+    }
+
+    /** Biên: offset đúng bằng {@code Integer.MAX_VALUE} còn chấp nhận được, và {@code toPageable} dựng được. */
+    @ParameterizedTest
+    @CsvSource({"2147483647,1", "10737418,200", "107374182,"})
+    void acceptsPageWhoseOffsetIsAtMostIntegerMax(String page, String size) {
+        PageQuery query = PageQuery.parse(page, size, List.of(), ALLOWED, null);
+
+        assertThat(query.page()).isEqualTo(Integer.parseInt(page));
+        assertThat(query.toPageable().getOffset()).isLessThanOrEqualTo(Integer.MAX_VALUE);
+    }
+
+    @Test
+    void offsetLimitIsNotReportedWhenSizeItselfIsInvalid() {
+        assertThatThrownBy(() -> PageQuery.parse("2147483647", "0", List.of(), ALLOWED, null))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.violations())
+                                .extracting(FieldViolation::field)
+                                .containsExactly("size"));
+    }
+
+    @Test
+    void recordRejectsAnOffsetBeyondIntegerMax() {
+        assertThatThrownBy(() -> new PageQuery(Integer.MAX_VALUE, 2, Sort.unsorted()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

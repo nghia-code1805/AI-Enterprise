@@ -39,12 +39,24 @@ public record PageQuery(int page, int size, Sort sort) {
     private static final String SORT_SHAPE = "Giá trị sort phải có dạng <thuộc tính>[,asc|desc]";
     private static final int ECHO_LIMIT = 64;
 
+    /**
+     * Vị trí dòng đầu của trang ({@code page × size}) tối đa: Spring Data JPA đổi offset sang {@code int} và ném
+     * {@code InvalidDataAccessApiUsageException} (thành 500) khi vượt {@link Integer#MAX_VALUE}; chặn ở đây để client
+     * nhận 400 nói rõ lỗi ở {@code page}. Không có bảng nào đủ lớn để cần trang xa hơn: dữ liệu lớn dùng keyset.
+     */
+    private static final String OFFSET_TOO_FAR =
+            "vượt quá giới hạn: page × size không được lớn hơn " + Integer.MAX_VALUE;
+
     public PageQuery {
         if (page < 0) {
             throw new IllegalArgumentException("page phải từ 0, nhận " + page);
         }
         if (size < 1 || size > MAX_SIZE) {
             throw new IllegalArgumentException("size phải từ 1 đến " + MAX_SIZE + ", nhận " + size);
+        }
+        if (offsetExceedsLimit(page, size)) {
+            throw new IllegalArgumentException(
+                    "page × size không được lớn hơn " + Integer.MAX_VALUE + ", nhận " + page + " × " + size);
         }
         Objects.requireNonNull(sort, "sort");
     }
@@ -53,7 +65,8 @@ public record PageQuery(int page, int size, Sort sort) {
      * Phân tích tham số thô của request. Tham số vắng hoặc rỗng coi như không gửi. Mọi lỗi được gom lại và ném một lần
      * để client sửa hết trong một lượt.
      *
-     * @param page        giá trị {@code page}
+     * @param page        giá trị {@code page}; cùng {@code size} phải cho {@code page × size} không quá
+     *                    {@link Integer#MAX_VALUE}
      * @param size        giá trị {@code size}
      * @param sort        các giá trị {@code sort} (tham số lặp lại được), mỗi giá trị dạng
      *                    {@code <thuộc tính>[,asc|desc]}, hướng mặc định {@code asc}
@@ -75,6 +88,10 @@ public record PageQuery(int page, int size, Sort sort) {
         int pageNumber = PagingSupport.parseInt(
                 page, 0, 0, Integer.MAX_VALUE, new FieldViolation("page", "phải là số nguyên không âm"), violations);
         int pageSize = PagingSupport.parseSize(size, violations);
+        // Chỉ kiểm khi cả hai đã đọc được: lỗi của một trong hai thì giá trị thay thế không nói lên điều gì về vị trí.
+        if (violations.isEmpty() && offsetExceedsLimit(pageNumber, pageSize)) {
+            violations.add(new FieldViolation("page", OFFSET_TOO_FAR));
+        }
 
         List<String> requested = sort.stream().filter(value -> !value.isBlank()).toList();
         List<Sort.Order> orders;
@@ -96,6 +113,10 @@ public record PageQuery(int page, int size, Sort sort) {
         boolean sortsById = sort.stream().anyMatch(order -> order.getProperty().equals(TIE_BREAKER));
         Sort stable = sortsById ? sort : sort.and(Sort.by(Sort.Order.asc(TIE_BREAKER)));
         return PageRequest.of(page, size, stable);
+    }
+
+    private static boolean offsetExceedsLimit(int page, int size) {
+        return (long) page * size > Integer.MAX_VALUE;
     }
 
     private static List<Sort.Order> defaultOrders(@Nullable String defaultSort, Set<String> allowedSort) {
