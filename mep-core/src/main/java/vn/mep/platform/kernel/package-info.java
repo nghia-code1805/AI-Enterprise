@@ -12,7 +12,8 @@
  * {@link vn.mep.platform.kernel.BusinessException} (ngoại lệ nghiệp vụ mà tầng web đổi thành {@code ProblemDetail}),
  * và bộ kiểu phân trang: {@link vn.mep.platform.kernel.PageQuery} + {@link vn.mep.platform.kernel.SortableBy} +
  * {@link vn.mep.platform.kernel.PageResult} (offset, sort theo danh sách cho phép) và
- * {@link vn.mep.platform.kernel.CursorQuery} + {@link vn.mep.platform.kernel.CursorPage} (keyset theo {@code id}).
+ * {@link vn.mep.platform.kernel.CursorQuery} + {@link vn.mep.platform.kernel.CursorPage} (keyset theo {@code id}),
+ * và {@link vn.mep.platform.kernel.ETags} ({@code ETag}/{@code If-Match} theo {@code version}).
  * <p>
  * Không đặt vào đây logic nghiệp vụ hay kiểu phụ thuộc vào {@code internal}; thứ gì cần ngoài tầm đó thì
  * đi qua {@code PlatformApi}.

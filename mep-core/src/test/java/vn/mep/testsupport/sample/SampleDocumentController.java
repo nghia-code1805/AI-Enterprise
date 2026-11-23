@@ -4,18 +4,24 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.platform.kernel.CursorPage;
 import vn.mep.platform.kernel.CursorQuery;
+import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
@@ -70,6 +76,30 @@ public class SampleDocumentController {
         return view(service.create(request.code()));
     }
 
+    /** Một chứng từ, kèm {@code ETag} mạnh theo {@code version} để lần sửa sau gửi lại qua {@code If-Match}. */
+    @GetMapping("/{id}")
+    public ResponseEntity<SampleDocumentView> get(@PathVariable UUID id) {
+        return withETag(service.get(id));
+    }
+
+    /**
+     * Đổi mã chứng từ, cần {@code If-Match} là {@code ETag} của lần đọc trước (ADR 0014). Header khai
+     * {@code required = false} rồi tự {@link ETags#parseIfMatch}: thiếu header là 428, không phải 400 của Spring MVC.
+     * Phản hồi mang {@code ETag} mới của phiên bản vừa ghi.
+     */
+    @PutMapping("/{id}")
+    public ResponseEntity<SampleDocumentView> rename(
+            @PathVariable UUID id,
+            @RequestHeader(name = "If-Match", required = false) @Nullable String ifMatch,
+            @RequestBody RenameRequest request) {
+        long expectedVersion = ETags.parseIfMatch(ifMatch);
+        return withETag(service.rename(id, expectedVersion, request.code()));
+    }
+
+    private static ResponseEntity<SampleDocumentView> withETag(SampleDocument document) {
+        return ResponseEntity.ok().eTag(ETags.of(document)).body(view(document));
+    }
+
     private static SampleDocumentView view(SampleDocument document) {
         return new SampleDocumentView(
                 document.requireId(),
@@ -81,6 +111,9 @@ public class SampleDocumentController {
 
     /** Body của {@code POST}: chỉ có mã chứng từ. */
     public record CreateRequest(String code) {}
+
+    /** Body của {@code PUT}: mã mới của chứng từ. */
+    public record RenameRequest(String code) {}
 
     /** Chứng từ trả về, kèm tenant mà hệ thống gán để test đối chiếu, số tiền (chuỗi trong JSON) và phiên bản. */
     public record SampleDocumentView(UUID id, UUID tenantId, String code, BigDecimal amount, long version) {}

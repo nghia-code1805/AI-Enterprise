@@ -11,6 +11,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.ETags;
 
 /**
  * Service mẫu cho test phân quyền: quyền kiểm bằng {@code @PreAuthorize} ở chính service (không ở controller), nên gọi
@@ -49,6 +52,42 @@ public class SampleDocumentService {
         return after == null
                 ? repository.findByCodeStartingWithOrderByIdAsc(codePrefix, limit)
                 : repository.findByCodeStartingWithAndIdGreaterThanOrderByIdAsc(codePrefix, after, limit);
+    }
+
+    /**
+     * Một chứng từ theo id của tenant hiện tại; chứng từ của tenant khác không thấy được (RLS) nên cũng là không tìm
+     * thấy.
+     *
+     * @throws BusinessException {@code NOT_FOUND} khi không có chứng từ
+     */
+    @PreAuthorize("hasAuthority('tst.sample:read')")
+    @Transactional(readOnly = true)
+    public SampleDocument get(UUID id) {
+        return find(id);
+    }
+
+    /**
+     * Đổi mã chứng từ nếu nó vẫn ở phiên bản {@code expectedVersion} (ADR 0014). {@code saveAndFlush} để {@code UPDATE ...
+     * WHERE version = ?} chạy ngay trong phương thức này: người thua cuộc đua nhận
+     * {@code ObjectOptimisticLockingFailureException} (409) và {@code version} trả về là bản đã ghi, không phải bản
+     * dự tính ở bộ nhớ.
+     *
+     * @throws BusinessException {@code NOT_FOUND} khi không có chứng từ, {@code CONFLICT} khi phiên bản đã đổi
+     */
+    @PreAuthorize("hasAuthority('tst.sample:update')")
+    @Transactional
+    public SampleDocument rename(UUID id, long expectedVersion, String code) {
+        SampleDocument document = find(id);
+        ETags.requireVersion(document, expectedVersion);
+        document.rename(code);
+        return repository.saveAndFlush(document);
+    }
+
+    private SampleDocument find(UUID id) {
+        return repository
+                .findById(id)
+                .orElseThrow(
+                        () -> new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ mẫu " + id));
     }
 
     /** Tạo chứng từ nháp cho tenant hiện tại; tenant lấy từ {@code TenantContext}, không nhận từ tham số. */
