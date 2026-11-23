@@ -9,6 +9,8 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.Hibernate;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.proxy.HibernateProxy;
+import org.hibernate.proxy.LazyInitializer;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
@@ -29,9 +31,16 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  *       Đây là nhật ký tạo/sửa gần nhất, không thay thế nhật ký thay đổi chi tiết (cũ/mới) của mục 9.</li>
  * </ul>
  * <p>
- * Hai thực thể bằng nhau khi cùng lớp thật (kể cả khi một bên là proxy) và cùng {@code id} khác {@code null}; thực
- * thể chưa lưu chỉ bằng chính nó. {@link #hashCode()} cố định theo lớp để không đổi khi {@code id} được cấp lúc lưu
+ * Hai thực thể bằng nhau khi cùng lớp (kể cả khi một bên là proxy) và cùng {@code id} khác {@code null}; thực thể
+ * chưa lưu chỉ bằng chính nó. {@link #hashCode()} cố định theo lớp để không đổi khi {@code id} được cấp lúc lưu
  * (thực thể nằm trong {@code HashSet} trước khi lưu vẫn tìm thấy được sau đó).
+ * <p>
+ * {@link #equals(Object)} không khởi tạo proxy của bên kia: proxy chưa nạp được so theo lớp thực thể mà nó được tạo
+ * cho ({@code getPersistentClass}), {@code id} đọc qua getter (không nạp), nên {@code entity.equals(proxy)} dùng được
+ * cả với proxy tách rời chưa nạp. Với thực thể có kế thừa, proxy chưa nạp của lớp cha không bằng thực thể lớp con dù
+ * cùng {@code id}: so sánh cùng kiểu khai báo. Chiều ngược lại, {@code proxy.equals(...)} trên proxy tách rời chưa nạp,
+ * Hibernate nạp thực thể trước khi mã ở đây chạy nên vẫn ném {@code LazyInitializationException}: so sánh theo
+ * {@code id} hoặc viết {@code entity.equals(proxy)}.
  */
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)
@@ -107,16 +116,33 @@ public abstract class BaseEntity {
         if (this == other) {
             return true;
         }
-        if (other == null || Hibernate.getClass(this) != Hibernate.getClass(other)) {
+        if (other == null || classWithoutInitializing(this) != classWithoutInitializing(other)) {
             return false;
         }
         UUID thisId = getId();
-        // Đọc qua getter: nếu other là proxy chưa nạp thì truy cập field trực tiếp sẽ ra null.
+        // Đọc qua getter: nếu other là proxy chưa nạp thì truy cập field trực tiếp sẽ ra null; getter id không nạp
+        // proxy.
         return thisId != null && thisId.equals(((BaseEntity) other).getId());
     }
 
     @Override
     public int hashCode() {
-        return Hibernate.getClass(this).hashCode();
+        return classWithoutInitializing(this).hashCode();
+    }
+
+    /**
+     * Lớp của {@code entity} mà không khởi tạo proxy ({@code Hibernate.getClass} nạp proxy nên ném
+     * {@code LazyInitializationException} khi proxy đã tách rời; {@code Hibernate.getClassLazy} cũng cần session để
+     * tìm lớp con thật). Proxy chưa nạp trả lớp thực thể nó được tạo cho; proxy đã nạp trả lớp thật của đối tượng bên
+     * trong; đối tượng thường trả lớp của chính nó.
+     */
+    private static Class<?> classWithoutInitializing(Object entity) {
+        if (entity instanceof HibernateProxy proxy) {
+            LazyInitializer initializer = proxy.getHibernateLazyInitializer();
+            return initializer.isUninitialized()
+                    ? initializer.getPersistentClass()
+                    : initializer.getImplementation().getClass();
+        }
+        return entity.getClass();
     }
 }

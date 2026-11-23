@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -163,6 +164,36 @@ class BaseEntityIT {
                 asTenant(TENANT_A, () -> repository.findById(id).orElseThrow());
         assertThat(reloaded.getCode()).isEqualTo(originalCode);
         assertThat(reloaded.getVersion()).isZero();
+    }
+
+    /**
+     * {@code equals} so với proxy tách rời chưa nạp (lấy bằng {@code getReference}, transaction đã đóng) không được khởi
+     * tạo proxy: khởi tạo sẽ ném {@code LazyInitializationException}. Chỉ chiều {@code entity.equals(proxy)} kiểm được:
+     * {@code proxy.equals(...)} do Hibernate nạp thực thể trước khi mã của lớp nền chạy.
+     */
+    @Test
+    void equalsAgainstDetachedUninitializedProxyDoesNotInitializeIt() {
+        clock.setInstant(START);
+        UUID id = asTenant(TENANT_A, () -> repository.save(new SampleDocument(uniqueCode(), new BigDecimal("1000"))))
+                .requireId();
+        UUID otherId = asTenant(
+                        TENANT_A, () -> repository.save(new SampleDocument(uniqueCode(), new BigDecimal("2000"))))
+                .requireId();
+        SampleDocument proxy = asTenant(TENANT_A, () -> tx.execute(status -> repository.getReferenceById(id)));
+        SampleDocument sameRow =
+                asTenant(TENANT_A, () -> repository.findById(id).orElseThrow());
+        SampleDocument otherRow =
+                asTenant(TENANT_A, () -> repository.findById(otherId).orElseThrow());
+        assertThat(Hibernate.isInitialized(proxy))
+                .as("proxy phải chưa nạp, đã tách khỏi transaction")
+                .isFalse();
+
+        boolean sameId = sameRow.equals(proxy);
+        boolean differentId = otherRow.equals(proxy);
+
+        assertThat(sameId).isTrue();
+        assertThat(differentId).isFalse();
+        assertThat(Hibernate.isInitialized(proxy)).isFalse();
     }
 
     private long countByCode(UUID tenantId, String code) {
