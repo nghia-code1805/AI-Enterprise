@@ -26,13 +26,19 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * Bảo vệ web của lõi (ADR 0013), dùng chung cho hai profile: lõi là OAuth2 resource server, mọi {@code /api/**} cần
  * JWT của Keycloak dành cho audience {@code mep-core}. Profile {@code worker} không có controller nên chỉ còn actuator.
  * <p>
- * Quy tắc truy cập, từ trên xuống, khớp quy tắc đầu tiên:
+ * Quy tắc truy cập, từ trên xuống, khớp quy tắc đầu tiên (sau một ngoại lệ đứng trước mọi quy tắc, xem bên dưới):
  * <ol>
  *   <li>{@code /actuator/health}, {@code /actuator/health/**}: công khai (health check của hạ tầng);</li>
  *   <li>{@code /actuator/**}: cần quyền {@value #ACTUATOR_PERMISSION};</li>
  *   <li>{@code /api/**}: cần đăng nhập, quyền chi tiết kiểm ở tầng service bằng {@code @PreAuthorize};</li>
  *   <li>mọi đường dẫn khác: từ chối (đóng mặc định).</li>
  * </ol>
+ * Ngoại lệ có chủ ý, công khai và nằm ngoài danh sách trên: {@code GET /.well-known/oauth-protected-resource} (metadata
+ * tài nguyên được bảo vệ, RFC 9728). Filter của resource server trả lời nó trước bước kiểm quyền, nên cấu hình ở
+ * {@code protectedResourceMetadata} chứ không ở các quy tắc: nội dung chỉ gồm issuer của lõi, {@code header} là cách
+ * gửi token duy nhất, và không tuyên bố token ràng buộc chứng chỉ TLS. Mọi đường dẫn {@code .well-known} khác và mọi
+ * phương thức khác vẫn rơi vào quy tắc từ chối.
+ * <p>
  * Không phiên, không CSRF (token nằm trong header {@code Authorization}, không phải cookie), không form login, không
  * HTTP Basic. Sau khi xác thực, {@link TenantContextFilter} đặt {@code TenantContext} theo tenant trong token cho cả
  * request.
@@ -54,7 +60,8 @@ class SecurityConfiguration {
             HttpSecurity http,
             JwtDecoder jwtDecoder,
             PermissionResolver permissionResolver,
-            MepSecurityProperties properties)
+            MepSecurityProperties properties,
+            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri)
             throws Exception {
         MepJwtAuthenticationConverter converter = new MepJwtAuthenticationConverter(permissionResolver, properties);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -79,8 +86,15 @@ class SecurityConfiguration {
                         .authenticated()
                         .anyRequest()
                         .denyAll())
-                .oauth2ResourceServer(
-                        oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(converter)))
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(
+                                jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(converter))
+                        // Metadata RFC 9728 do filter của resource server phục vụ công khai (xem Javadoc của lớp). Mặc
+                        // định thiếu authorization_servers và tuyên bố token gắn chứng chỉ TLS của client mà lõi không
+                        // kiểm; bearer_methods_supported đã mặc định là ["header"] nên không thêm lần nữa (sẽ trùng).
+                        // resource để Spring tự suy từ URL của request (RFC 9728 mục 3.3 muốn nó khớp URL client đã
+                        // gọi); lõi chưa có cấu hình URL công khai cố định, và đặt cứng thì sai khi đổi tên miền.
+                        .protectedResourceMetadata(metadata -> metadata.protectedResourceMetadataCustomizer(builder ->
+                                builder.authorizationServer(issuerUri).tlsClientCertificateBoundAccessTokens(false))))
                 .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class);
         return http.build();
     }

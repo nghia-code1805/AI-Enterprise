@@ -1,10 +1,12 @@
 package vn.mep.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -211,6 +213,39 @@ class SecurityWebIT {
     @WithMepUser
     void unknownPathIsDenied() throws Exception {
         mvc.perform(get("/internal/anything")).andExpect(status().isForbidden());
+    }
+
+    /**
+     * Resource server của Spring Security 7 tự đăng ký {@code OAuth2ProtectedResourceMetadataFilter} đứng trước bước
+     * kiểm quyền, nên đường dẫn này công khai ngoài danh sách quy tắc: cấu hình có chủ đích (RFC 9728) và test này ghim
+     * nội dung. Authorization server là issuer của lõi; lõi không ràng buộc token vào chứng chỉ TLS của client nên
+     * không được tuyên bố ngược lại; {@code resource} theo URL mà client đã gọi.
+     */
+    @Test
+    void protectedResourceMetadataIsPublicAndPointsAtIssuer() throws Exception {
+        mvc.perform(get("/.well-known/oauth-protected-resource").with(request -> {
+                    request.setServerName("api.mep.example");
+                    return request;
+                }))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resource").value("http://api.mep.example"))
+                .andExpect(jsonPath("$.authorization_servers", contains(LocalJwtIssuer.issuer())))
+                .andExpect(jsonPath("$.bearer_methods_supported", contains("header")))
+                .andExpect(
+                        jsonPath("$.tls_client_certificate_bound_access_tokens").value(false));
+    }
+
+    /** Chỉ metadata RFC 9728 (GET) được mở; đường dẫn `.well-known` khác và phương thức khác vẫn bị từ chối. */
+    @Test
+    void otherWellKnownPathsAndMethodsAreDenied() throws Exception {
+        mvc.perform(get("/.well-known/openid-configuration")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/.well-known/oauth-protected-resource")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMepUser
+    void otherWellKnownPathIsForbiddenEvenForLoggedInUser() throws Exception {
+        mvc.perform(get("/.well-known/openid-configuration")).andExpect(status().isForbidden());
     }
 
     /**
