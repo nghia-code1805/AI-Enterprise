@@ -1,0 +1,313 @@
+{
+  "realm": "mep",
+  "displayName": "MEP",
+  "enabled": true,
+  "bruteForceProtected": true,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "accessTokenLifespan": 300,
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"tenant_id\",\"displayName\":\"Tenant\",\"validations\":{\"pattern\":{\"pattern\":\"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\",\"error-message\":\"tenant_id phải là UUID chữ thường\"}},\"required\":{\"roles\":[\"admin\",\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "mep-web",
+      "name": "MEP web",
+      "description": "Giao diện web (Angular): đăng nhập bằng authorization code + PKCE S256, không dùng direct grant.",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "mep-core-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "mep-core",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "mep-integration",
+      "name": "MEP integration-gateway",
+      "description": "integration-gateway gọi lõi: chỉ client credentials (service account), không có tenant_id. Secret chỉ dành cho dev/test.",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "mep-integration-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "mep-core-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "mep-core",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "mep-dev-cli",
+      "name": "MEP dev CLI",
+      "description": "CHỈ dev/test: direct access grant (mật khẩu) để lấy token bằng curl và test tích hợp. Không bật ở môi trường thật.",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "mep-core-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "mep-core",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "0193a000-0000-7000-8000-0000000000a0",
+      "username": "admin.a",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin.a@mep.test",
+      "firstName": "Quản trị",
+      "lastName": "doanh nghiệp A",
+      "attributes": {
+        "tenant_id": [
+          "0193a000-0000-7000-8000-00000000000a"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-mep"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin.a",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0193a000-0000-7000-8000-0000000000a1",
+      "username": "sales.a",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "sales.a@mep.test",
+      "firstName": "Nhân viên",
+      "lastName": "bán hàng A",
+      "attributes": {
+        "tenant_id": [
+          "0193a000-0000-7000-8000-00000000000a"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-mep"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "sales.a",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0193a000-0000-7000-8000-0000000000a2",
+      "username": "salesmgr.a",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "salesmgr.a@mep.test",
+      "firstName": "Trưởng phòng",
+      "lastName": "kinh doanh A",
+      "attributes": {
+        "tenant_id": [
+          "0193a000-0000-7000-8000-00000000000a"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-mep"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "salesmgr.a",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0193a000-0000-7000-8000-0000000000a3",
+      "username": "accountant.a",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "accountant.a@mep.test",
+      "firstName": "Kế toán",
+      "lastName": "viên A",
+      "attributes": {
+        "tenant_id": [
+          "0193a000-0000-7000-8000-00000000000a"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-mep"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "accountant.a",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0193a000-0000-7000-8000-0000000000a4",
+      "username": "chief.a",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "chief.a@mep.test",
+      "firstName": "Kế toán",
+      "lastName": "trưởng A",
+      "attributes": {
+        "tenant_id": [
+          "0193a000-0000-7000-8000-00000000000a"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-mep"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "chief.a",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0193a000-0000-7000-8000-0000000000b0",
+      "username": "admin.b",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin.b@mep.test",
+      "firstName": "Quản trị",
+      "lastName": "doanh nghiệp B",
+      "attributes": {
+        "tenant_id": [
+          "0193a000-0000-7000-8000-00000000000b"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-mep"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin.b",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "0193a000-0000-7000-8000-0000000000b1",
+      "username": "sales.b",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "sales.b@mep.test",
+      "firstName": "Nhân viên",
+      "lastName": "bán hàng B",
+      "attributes": {
+        "tenant_id": [
+          "0193a000-0000-7000-8000-00000000000b"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-mep"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "sales.b",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -39,6 +39,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0010](adr/0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md) | Khóa chính `uuid` v7 sinh ở ứng dụng, `tenant_id` kiểu `uuid` |
 | [0011](adr/0011-rls-bien-phien-va-role-database.md) | Ba role database, RLS bắt buộc (cả chủ bảng) và biến phiên `app.tenant_id` theo transaction |
 | [0012](adr/0012-nhan-dung-chung-trong-platform.md) | Nhân dùng chung đặt trong `platform`, mở bằng named interface `kernel` |
+| [0013](adr/0013-keycloak-xac-thuc-quyen-o-loi.md) | Keycloak chỉ xác thực (một realm `mep`, claim `tenant_id`, audience `mep-core`); quyền nghiệp vụ và phạm vi đơn vị ở lõi |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

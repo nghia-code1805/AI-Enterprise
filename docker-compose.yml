@@ -1,4 +1,4 @@
-# Môi trường dev: một PostgreSQL chính.
+# Môi trường dev: một PostgreSQL chính và một Keycloak (xác thực, ADR 0013).
 # Production dùng dịch vụ managed có PITR + 1 bản sao chỉ đọc (docs/spec/09-kien-truc.md, mục 9.2).
 # Mở ra cổng 55432 (không phải 5432/5433) để không đụng PostgreSQL cài sẵn hay dự án khác trên máy dev.
 name: mep
@@ -14,14 +14,40 @@ services:
       - "${POSTGRES_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011). Chỉ chạy khi volume pgdata còn trống:
-      # volume tạo trước M2 phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev).
+      # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011) và role + database keycloak (ADR 0013).
+      # Chỉ chạy khi volume pgdata còn trống: volume tạo trước M2 (role mep_*) hoặc trước M3 (database keycloak)
+      # phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev).
       - ./infra/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 20
+
+  keycloak:
+    # Tag này cũng ghi ở mep-core/src/test/java/vn/mep/testsupport/security/MepKeycloak.java: đổi cả hai chỗ cùng lúc.
+    image: quay.io/keycloak/keycloak:26.8
+    # start-dev: chỉ dành cho dev (HTTP, không cache phân tán). Môi trường thật dùng `start` với HTTPS và hostname.
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      # Tài khoản quản trị realm master: CHỈ dành cho máy dev.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "${KEYCLOAK_PORT:-8280}:8080"
+    volumes:
+      # Realm `mep` dạng code (người dùng mẫu, client, mapper tenant_id). Keycloak chỉ import khi realm chưa có:
+      # sửa realm-mep.json xong phải xóa realm `mep` trong Keycloak (hoặc làm mới volume) rồi khởi động lại mới thấy đổi.
+      # Database `keycloak` do infra/db/init/02-keycloak.sql tạo, cũng chỉ khi volume pgdata còn trống.
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
