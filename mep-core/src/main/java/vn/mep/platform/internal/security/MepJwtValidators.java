@@ -3,6 +3,8 @@ package vn.mep.platform.internal.security;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
@@ -17,6 +19,8 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
  * lõi (audience), và còn hạn theo {@link Clock} của lõi. Thiếu một trong ba là token bị từ chối (401).
  */
 final class MepJwtValidators {
+
+    private static final Logger log = LoggerFactory.getLogger(MepJwtValidators.class);
 
     /** Lệch đồng hồ cho phép giữa Keycloak và lõi khi so {@code exp}/{@code nbf}. */
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
@@ -36,16 +40,22 @@ final class MepJwtValidators {
     }
 
     /**
-     * Mô tả lỗi không chép lại nội dung token vì nó đi vào header {@code WWW-Authenticate} của phản hồi 401. Header
-     * HTTP là ISO-8859-1 nên Tomcat thay ký tự tiếng Việt ngoài Latin-1 bằng dấu cách; client chỉ cần mã
-     * {@code invalid_token}.
+     * Mô tả lỗi viết tiếng Anh, ngắn, chỉ gồm ASCII: đây là ngoại lệ có chủ ý của quy ước "thông điệp lỗi bằng tiếng
+     * Việt", vì nó đi nguyên vào tham số error_description của header WWW-Authenticate. RFC 6750 (mục 3) chỉ cho phép ký
+     * tự %x20-21 / %x23-5B / %x5D-7E ở đó (không dấu nháy kép, không gạch chéo ngược), Tomcat thay ký tự ngoài Latin-1
+     * bằng dấu cách, và Spring Security âm thầm đổi mô tả vi phạm thành "Invalid token". Không đưa nội dung token vào
+     * đây. Lý do bằng tiếng Việt ghi ở log; phản hồi lỗi tiếng Việt đầy đủ (ProblemDetail) làm ở M4.
      */
     private static OAuth2TokenValidator<Jwt> audienceValidator(String audience) {
-        OAuth2TokenValidatorResult failure = OAuth2TokenValidatorResult.failure(new OAuth2Error(
-                OAuth2ErrorCodes.INVALID_TOKEN, "Token không dành cho dịch vụ này (sai audience)", null));
+        OAuth2TokenValidatorResult failure = OAuth2TokenValidatorResult.failure(
+                new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Token audience is not accepted", null));
         return jwt -> {
             List<String> audiences = jwt.getAudience();
-            return audiences != null && audiences.contains(audience) ? OAuth2TokenValidatorResult.success() : failure;
+            if (audiences != null && audiences.contains(audience)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+            log.debug("Từ chối token: audience không chứa {}", audience);
+            return failure;
         };
     }
 }

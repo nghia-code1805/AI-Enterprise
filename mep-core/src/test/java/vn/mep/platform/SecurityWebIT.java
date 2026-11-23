@@ -1,5 +1,6 @@
 package vn.mep.platform;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,23 +12,39 @@ import static vn.mep.testsupport.TenantFixtures.TENANT_A;
 import static vn.mep.testsupport.TenantFixtures.TENANT_B;
 import static vn.mep.testsupport.TenantFixtures.USER_A;
 
+import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.DispatcherType;
+import java.time.Instant;
+import java.util.Date;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.sample.TenantProbeController;
+import vn.mep.testsupport.security.LocalJwtIssuer;
+import vn.mep.testsupport.security.Rfc6750Syntax;
 import vn.mep.testsupport.security.WithMepUser;
 
 /**
  * Bảo vệ web của lõi (ADR 0013) qua MockMvc, trên chuỗi bộ lọc thật của Spring Security: không token là 401, tenant
  * của request lấy từ principal chứ không từ client, actuator chỉ công khai phần health, header bảo mật và CORS.
  * <p>
- * {@code @WithMepUser} đưa principal vào security context thay cho JWT; phần kiểm JWT (chữ ký, audience, claim)
- * có test riêng ở {@code MepJwtValidatorsTest}, {@code MepJwtAuthenticationConverterTest} và test Keycloak thật.
+ * {@code @WithMepUser} đưa principal vào security context thay cho JWT. Token thật đi qua bean {@code JwtDecoder} của
+ * lõi với khóa của {@link LocalJwtIssuer} (JWKS qua HTTP cục bộ): test ghim mã lỗi và cú pháp header 401. Từng bộ kiểm
+ * claim có unit test riêng ({@code MepJwtValidatorsTest}, {@code MepJwtAuthenticationConverterTest}); hành vi với token
+ * của Keycloak thật do {@code KeycloakIT} kiểm.
  */
 @MepIntegrationTest
 @AutoConfigureMockMvc
@@ -40,6 +57,14 @@ class SecurityWebIT {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    MutableClock clock;
+
+    @DynamicPropertySource
+    static void localIssuer(DynamicPropertyRegistry registry) {
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", LocalJwtIssuer::issuer);
+    }
+
     @Test
     void requestWithoutTokenIsUnauthorized() throws Exception {
         mvc.perform(get(PROBE))
@@ -49,9 +74,75 @@ class SecurityWebIT {
 
     @Test
     void malformedTokenIsUnauthorizedWithInvalidTokenError() throws Exception {
-        mvc.perform(get(PROBE).header(HttpHeaders.AUTHORIZATION, "Bearer khong.phai.jwt"))
+        MvcResult result = mvc.perform(get(PROBE).header(HttpHeaders.AUTHORIZATION, "Bearer khong.phai.jwt"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("invalid_token")));
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("error=\"invalid_token\"")))
+                .andReturn();
+
+        assertThat(result.getResponse().getHeader(HttpHeaders.WWW_AUTHENTICATE)).matches(Rfc6750Syntax.HEADER_VALUE);
+    }
+
+    /** Đối chứng cho các test từ chối bên dưới: cùng đường đi, token hợp lệ thì qua và tenant lấy từ token. */
+    @Test
+    void validSignedTokenIsAcceptedAndTenantComesFromItsClaims() throws Exception {
+        String token = LocalJwtIssuer.sign(validClaims().build());
+
+        mvc.perform(get(PROBE).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantId").value(TENANT_A.toString()))
+                .andExpect(jsonPath("$.userId").value(USER_A.toString()));
+    }
+
+    /**
+     * Mọi lý do từ chối token đi qua chuỗi bảo mật thật (decoder tải JWKS, bộ kiểm claim, bộ chuyển claim) đều trả 401
+     * {@code invalid_token}, và header {@code WWW-Authenticate} chỉ gồm ASCII in được (RFC 6750, mục 3): Tomcat thay
+     * ký tự ngoài Latin-1 bằng dấu cách nên mô tả tiếng Việt làm hỏng header. {@code description} ghim đúng lý do, để
+     * test không xanh chỉ vì token bị từ chối nhầm chỗ.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rejectedTokens")
+    void rejectedTokenGetsInvalidTokenChallengeWithAsciiDescription(
+            String name, UnaryOperator<JWTClaimsSet.Builder> corruption, String description) throws Exception {
+        String token = LocalJwtIssuer.sign(corruption.apply(validClaims()).build());
+
+        MvcResult result = mvc.perform(get(PROBE).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+
+        String challenge = result.getResponse().getHeader(HttpHeaders.WWW_AUTHENTICATE);
+        assertThat(challenge)
+                .startsWith("Bearer ")
+                .contains("error=\"invalid_token\"")
+                .contains(description)
+                .matches(Rfc6750Syntax.HEADER_VALUE);
+    }
+
+    static Stream<Arguments> rejectedTokens() {
+        return Stream.of(
+                rejection("tenant_id is empty", b -> b.claim("tenant_id", ""), "tenant_id"),
+                rejection("tenant_id is not a UUID", b -> b.claim("tenant_id", "khong-phai-uuid"), "tenant_id"),
+                rejection("sub is not a UUID", b -> b.subject("khong-phai-uuid"), "sub claim"),
+                rejection(
+                        "no tenant_id and unknown client",
+                        b -> b.claim("tenant_id", null).claim("azp", "admin-cli"),
+                        "service client"),
+                rejection("audience is not mep-core", b -> b.audience("account"), "audience"),
+                rejection(
+                        "token is expired",
+                        b -> b.issueTime(Date.from(Instant.EPOCH))
+                                .expirationTime(Date.from(Instant.EPOCH.plusSeconds(60))),
+                        "expired"),
+                rejection("issuer is another realm", b -> b.issuer("http://127.0.0.1:1/realms/khac"), "iss claim"));
+    }
+
+    private static Arguments rejection(
+            String name, UnaryOperator<JWTClaimsSet.Builder> corruption, String description) {
+        return Arguments.of(name, corruption, description);
+    }
+
+    /** Claim của token hợp lệ tại thời điểm của đồng hồ test (bean {@code Clock} của context là {@code MutableClock}). */
+    private JWTClaimsSet.Builder validClaims() {
+        return LocalJwtIssuer.validClaims(clock.instant(), USER_A.toString(), TENANT_A.toString());
     }
 
     @Test

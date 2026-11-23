@@ -6,6 +6,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
@@ -20,14 +22,29 @@ import vn.mep.platform.kernel.TenantContext;
  * Token không có {@code tenant_id} chỉ được nhận khi {@code azp} là client dịch vụ đã khai ở
  * {@code mep.security.service-clients}; khi đó principal là {@link ServiceClient}, không có tenant. Mọi trường hợp
  * còn lại ném {@link InvalidBearerTokenException}: filter của resource server trả 401 {@code invalid_token}, thay vì
- * 500 hay chạy tiếp thiếu tenant. Thông điệp lỗi không chép giá trị claim.
+ * 500 hay chạy tiếp thiếu tenant. Mô tả lỗi và log không chép giá trị claim.
  * <p>
  * Quyền của người dùng được nạp qua {@link PermissionResolver} <b>bên trong</b> {@link TenantContext} của tenant và
  * người dùng đó, để bản đọc database chạy dưới RLS.
  */
 final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthenticationToken> {
 
+    private static final Logger log = LoggerFactory.getLogger(MepJwtAuthenticationConverter.class);
+
     private static final String TENANT_CLAIM = "tenant_id";
+
+    /*
+     * Các mô tả lỗi dưới đây viết tiếng Anh, ngắn và chỉ gồm ASCII: đây là ngoại lệ có chủ ý của quy ước "thông điệp
+     * lỗi bằng tiếng Việt", vì chúng đi nguyên vào tham số error_description của header WWW-Authenticate. RFC 6750
+     * (mục 3) chỉ cho phép ký tự %x20-21 / %x23-5B / %x5D-7E ở đó (không dấu nháy kép, không gạch chéo ngược), và Tomcat
+     * thay ký tự ngoài Latin-1 bằng dấu cách. Spring Security còn âm thầm đổi mô tả vi phạm thành "Invalid token", làm
+     * mất lý do. Không đưa nội dung token vào đây. Lý do bằng tiếng Việt ghi ở log (xem reject); phản hồi lỗi tiếng
+     * Việt đầy đủ (ProblemDetail) làm ở M4.
+     */
+    private static final String INVALID_TENANT = "Token has a missing or invalid tenant_id claim";
+    private static final String INVALID_SUBJECT = "Token has a missing or invalid sub claim";
+    private static final String RESERVED_SUBJECT = "Token has a reserved sub claim";
+    private static final String UNKNOWN_CLIENT = "Token has no tenant_id and is not from a known service client";
 
     /**
      * Dạng UUID chuẩn 8-4-4-4-12. {@link UUID#fromString} tự nó nhận cả dạng cụt như {@code 1-1-1-1-1}, nên kiểm
@@ -54,11 +71,17 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
     }
 
     private MepAuthenticationToken userOf(Jwt jwt, Object tenantClaim) {
-        UUID tenantId = requireUuid(tenantClaim, TENANT_CLAIM);
-        UUID userId = requireUuid(jwt.getClaims().get("sub"), "sub");
+        UUID tenantId = uuidOrNull(tenantClaim);
+        if (tenantId == null) {
+            throw reject("claim tenant_id rỗng hoặc không phải UUID", INVALID_TENANT);
+        }
+        UUID userId = uuidOrNull(jwt.getClaims().get("sub"));
+        if (userId == null) {
+            throw reject("claim sub thiếu hoặc không phải UUID", INVALID_SUBJECT);
+        }
         if (userId.equals(TenantContext.SYSTEM_USER_ID)) {
             // Người dùng hệ thống là danh tính của job và migration; token của người thật không được mang UUID đó.
-            throw invalid("Token mang danh tính người dùng hệ thống");
+            throw reject("claim sub trùng người dùng hệ thống", RESERVED_SUBJECT);
         }
         String username = textClaim(jwt, "preferred_username");
         if (username == null) {
@@ -80,21 +103,29 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
                 return new MepAuthenticationToken(new ServiceClient(clientId, Set.copyOf(permissions)));
             }
         }
-        throw invalid("Token không có tenant_id và không thuộc client dịch vụ nào được khai báo");
+        throw reject(
+                "token không có claim tenant_id và azp không phải client dịch vụ khai ở mep.security.service-clients",
+                UNKNOWN_CLIENT);
     }
 
-    private static UUID requireUuid(@Nullable Object claim, String name) {
+    private static @Nullable UUID uuidOrNull(@Nullable Object claim) {
         if (claim instanceof String text && UUID_FORMAT.matcher(text).matches()) {
             return UUID.fromString(text);
         }
-        throw invalid("Token thiếu claim " + name + " hoặc claim không phải UUID");
+        return null;
     }
 
     private static @Nullable String textClaim(Jwt jwt, String name) {
         return jwt.getClaims().get(name) instanceof String text && !text.isBlank() ? text : null;
     }
 
-    private static InvalidBearerTokenException invalid(String description) {
+    /**
+     * Ghi lý do tiếng Việt vào log rồi dựng ngoại lệ với mô tả ASCII cho header. Token đến được đây đã qua chữ ký, issuer,
+     * audience và hạn, nên claim hỏng là lỗi cấu hình realm hoặc client, đáng ở mức WARN. Cả hai chuỗi không chứa giá
+     * trị claim.
+     */
+    private static InvalidBearerTokenException reject(String reason, String description) {
+        log.warn("Từ chối token đã ký đúng: {}", reason);
         return new InvalidBearerTokenException(description);
     }
 }

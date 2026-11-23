@@ -6,10 +6,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
+import vn.mep.testsupport.security.Rfc6750Syntax;
 
 /**
  * Bộ kiểm JWT của lõi: issuer đúng, audience {@code mep-core}, thời hạn theo {@code Clock} với lệch đồng hồ 30 giây.
@@ -94,6 +99,36 @@ class MepJwtValidatorsTest {
         assertThat(result.getErrors())
                 .isNotEmpty()
                 .allSatisfy(error -> assertThat(error.getDescription()).doesNotContain("mat-khau-bi-mat"));
+    }
+
+    /**
+     * Mô tả lỗi đi vào {@code error_description} của header {@code WWW-Authenticate} (RFC 6750, mục 3): chỉ ASCII in
+     * được trừ dấu nháy kép và gạch chéo ngược, vì Tomcat thay ký tự ngoài Latin-1 bằng dấu cách.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rejectedTokens")
+    void everyFailureIsInvalidTokenWithHeaderSafeDescription(String name, Jwt jwt) {
+        OAuth2TokenValidatorResult result = validator.validate(jwt);
+
+        assertThat(result.getErrors()).isNotEmpty().allSatisfy(error -> {
+            assertThat(error.getErrorCode()).isEqualTo("invalid_token");
+            assertThat(error.getDescription()).matches(Rfc6750Syntax.ERROR_DESCRIPTION);
+        });
+    }
+
+    static Stream<Arguments> rejectedTokens() {
+        return Stream.of(
+                Arguments.of(
+                        "other issuer",
+                        token().issuer("http://localhost:8280/realms/khac").build()),
+                Arguments.of("no issuer", tokenWithoutIssuer().build()),
+                Arguments.of(
+                        "audience without core service",
+                        token().audience(List.of("account")).build()),
+                Arguments.of("no audience", tokenWithoutAudience().build()),
+                Arguments.of("expired", token().expiresAt(NOW.minusSeconds(31)).build()),
+                Arguments.of(
+                        "not yet valid", token().notBefore(NOW.plusSeconds(31)).build()));
     }
 
     private boolean validate(Jwt jwt) {

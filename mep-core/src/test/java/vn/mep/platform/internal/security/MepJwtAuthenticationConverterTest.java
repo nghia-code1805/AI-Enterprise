@@ -2,6 +2,7 @@ package vn.mep.platform.internal.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -12,8 +13,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -21,6 +25,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.PermissionGrant;
 import vn.mep.platform.kernel.TenantContext;
+import vn.mep.testsupport.security.Rfc6750Syntax;
 
 /**
  * Bộ chuyển {@code Jwt → MepAuthenticationToken}: tenant và người dùng chỉ đến từ claim {@code tenant_id} và
@@ -202,6 +207,69 @@ class MepJwtAuthenticationConverterTest {
         Jwt jwt = serviceToken("mep-web").build();
 
         assertThatExceptionOfType(InvalidBearerTokenException.class).isThrownBy(() -> converter.convert(jwt));
+    }
+
+    /**
+     * Mô tả lỗi đi vào {@code error_description} của header {@code WWW-Authenticate} (RFC 6750, mục 3): chỉ ASCII in
+     * được trừ dấu nháy kép và gạch chéo ngược. Spring Security không báo lỗi khi mô tả vi phạm mà âm thầm thay bằng
+     * "Invalid token", nên test ghim cả lý do ({@code reason}): mô tả vẫn là lý do thật, không phải câu thay
+     * thế. Lý do tiếng Việt nằm ở log, không nằm ở đây.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rejectedTokens")
+    void everyRejectionIsInvalidTokenWithHeaderSafeDescription(String name, Jwt jwt, String reason) {
+        InvalidBearerTokenException rejection =
+                catchThrowableOfType(InvalidBearerTokenException.class, () -> converter.convert(jwt));
+
+        assertThat(rejection).isNotNull();
+        assertThat(rejection.getError().getErrorCode()).isEqualTo("invalid_token");
+        assertThat(rejection.getError().getDescription())
+                .matches(Rfc6750Syntax.ERROR_DESCRIPTION)
+                .contains(reason);
+    }
+
+    static Stream<Arguments> rejectedTokens() {
+        Jwt withoutSubject = Jwt.withTokenValue("token-gia")
+                .header("alg", "RS256")
+                .claim("tenant_id", TENANT.toString())
+                .build();
+        Jwt withoutTenantAndClient = Jwt.withTokenValue("token-gia")
+                .header("alg", "RS256")
+                .subject(USER.toString())
+                .build();
+        return Stream.of(
+                Arguments.of(
+                        "tenant_id is empty", userToken().claim("tenant_id", "").build(), "tenant_id"),
+                Arguments.of(
+                        "tenant_id is blank",
+                        userToken().claim("tenant_id", "  ").build(),
+                        "tenant_id"),
+                Arguments.of(
+                        "tenant_id is not a UUID",
+                        userToken().claim("tenant_id", "khong-phai-uuid").build(),
+                        "tenant_id"),
+                Arguments.of(
+                        "tenant_id is not a string",
+                        userToken()
+                                .claim("tenant_id", List.of(TENANT.toString()))
+                                .build(),
+                        "tenant_id"),
+                Arguments.of(
+                        "sub is not a UUID",
+                        userToken().subject("khong-phai-uuid").build(),
+                        "sub claim"),
+                Arguments.of(
+                        "sub is the system user",
+                        userToken()
+                                .subject("00000000-0000-0000-0000-000000000000")
+                                .build(),
+                        "sub claim"),
+                Arguments.of("sub is missing", withoutSubject, "sub claim"),
+                Arguments.of(
+                        "no tenant_id and unknown client",
+                        serviceToken("admin-cli").build(),
+                        "service client"),
+                Arguments.of("no tenant_id and no authorized party", withoutTenantAndClient, "service client"));
     }
 
     private static Jwt.Builder userToken() {
