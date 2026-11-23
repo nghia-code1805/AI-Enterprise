@@ -50,7 +50,7 @@ Hai profile cùng dùng `mep_app`; worker chỉ nới timeout cho job dài (MRP,
 
 ## Hệ quả
 
-- **Mọi truy cập database nằm trong transaction.** Ngoài transaction không có `app.tenant_id` nên RLS cho thấy 0 dòng (đóng, không báo lỗi); lỗi này dễ lầm với "dữ liệu mất". Tenant đọc một lần lúc bắt đầu transaction; đổi `TenantContext` giữa chừng không đổi tenant của transaction đang chạy.
+- **Mọi truy cập database nằm trong transaction.** Ngoài transaction không có `app.tenant_id`: đọc, sửa, xóa thấy 0 dòng (không báo lỗi, dễ lầm với "dữ liệu mất"), còn `insert` bị từ chối với `42501` (`WITH CHECK` so `tenant_id` với tenant null). Phương thức CRUD kế thừa của repository Spring Data tự mở transaction, nên bẫy chủ yếu rơi vào `JdbcClient` hoặc `EntityManager` dùng trần ngoài `@Transactional` và vào phương thức truy vấn khai báo thêm (`findBy…`, `@Query`) mà chưa gắn `@Transactional`. Tenant đọc một lần lúc bắt đầu transaction; đổi `TenantContext` giữa chừng không đổi tenant của transaction đang chạy.
 - **Migration dữ liệu trên bảng tenant phải tự đặt `app.tenant_id`.** `FORCE` áp cả `mep_owner`, nên trong migration, câu `insert` vào bảng có `tenant_id` bị từ chối còn `update` và `delete` không thấy dòng nào, trừ khi migration đặt `set_config('app.tenant_id', '<uuid>', true)` trước. Migration đổi cấu trúc (DDL) không bị ảnh hưởng.
 - `mep_readonly` cũng chịu RLS: báo cáo phải đặt `app.tenant_id` như ứng dụng.
 - **Worker xử lý nhiều tenant** (poller outbox, job cuối kỳ) không thể dùng một biến phiên cố định; sẽ lấy sự kiện qua một hàm `SECURITY DEFINER` (dự kiến `plt.claim_outbox_events`) rồi xử lý từng sự kiện trong transaction riêng có đặt tenant; làm ở M5 và ghi rõ cách đặt `app.tenant_id` ở đó.

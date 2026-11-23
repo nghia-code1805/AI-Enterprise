@@ -94,7 +94,7 @@ create policy sales_order_tenant_isolation on sal.sales_order
 - Biểu thức luôn đúng dạng trên, cả `using` lẫn `with check`; không tự sáng tạo biểu thức khác.
 - Index theo tenant: bảng có index nào bắt đầu bằng `tenant_id` (như `unique (tenant_id, id)` hay index của bảng dòng ở trên) thì không cần thêm `…_tenant_idx`.
 - `nullif(…, '')` để biến phiên rỗng hoặc chưa đặt cho kết quả `null` (0 dòng) thay vì lỗi ép kiểu.
-- Biến `app.tenant_id` do transaction đặt ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)); truy cập ngoài transaction thấy 0 dòng.
+- Biến `app.tenant_id` do transaction đặt ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)); ngoài transaction đọc, sửa, xóa thấy 0 dòng, còn `insert` bị từ chối `42501` (`WITH CHECK` với tenant null). Repository Spring Data tự mở transaction cho phương thức CRUD kế thừa; bẫy chủ yếu rơi vào `JdbcClient`/`EntityManager` trần và phương thức truy vấn khai báo thêm chưa gắn `@Transactional`.
 - Policy chuẩn là policy permissive, áp cho mọi lệnh và mọi role (không ghi `for` và `to`: mặc định là `for all to public`). Thêm policy permissive khác trên bảng tenant làm hở cách ly, nên bị chặn (xem `TENANT_POLICY_WEAKENED`).
 - **Bảng phân vùng:** mỗi partition con phải tự bật RLS, `force` và có policy chuẩn, ngoài bảng cha. PostgreSQL không áp policy của bảng cha khi truy cập thẳng partition con (`select … from sal.sales_order_2026`), mà default privileges vẫn cấp DML cho `mep_app` trên partition mới, nên partition thiếu RLS làm lộ dữ liệu tenant khác. Migration tạo partition kèm ngay ba câu `enable`, `force`, `create policy` (như bảng thường). `SchemaLintIT` kiểm cả partition con với bốn luật RLS; các luật khác (comment, khóa chính…) chỉ xét bảng cha.
 

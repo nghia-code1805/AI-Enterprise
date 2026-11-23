@@ -24,7 +24,7 @@ Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ 
 
 ### Công cụ của test tích hợp (`mep-core/src/test/java/vn/mep/testsupport`)
 
-- `TenantFixtures`: hai tenant và hai người dùng cố định (`TENANT_A`, `TENANT_B`, `USER_A`, `USER_B`); `asTenant(tenant, () -> …)` và `runAsTenant` chạy một đoạn code dưới `TenantContext` của tenant đó. Mọi truy cập DB trong test nằm trong transaction (`TransactionTemplate` hoặc `@Transactional`), vì ngoài transaction không có `app.tenant_id` nên RLS cho thấy 0 dòng.
+- `TenantFixtures`: hai tenant và hai người dùng cố định (`TENANT_A`, `TENANT_B`, `USER_A`, `USER_B`); `asTenant(tenant, () -> …)` và `runAsTenant` chạy một đoạn code dưới `TenantContext` của tenant đó. Mọi truy cập DB trong test nằm trong transaction (`TransactionTemplate` hoặc `@Transactional`), vì ngoài transaction không có `app.tenant_id`: đọc, sửa, xóa thấy 0 dòng, `insert` bị từ chối `42501`. Test chứng minh không rò biến phiên giữa hai lần dùng connection phải lấy `pg_backend_pid()` ở cả hai lần và khẳng định trùng; không thì chưa chắc pool đã trả lại đúng connection đó và test xanh vô nghĩa.
 - `MutableClock`: bean `Clock` `@Primary` của test, đặt (`setInstant`) hoặc tiến (`advance`) được; mỗi test tự đặt lại thời điểm ở đầu test.
 - `SqlCounter`: đếm câu SQL theo loại để bắt N+1 (`reset()` rồi `assertSelectCount(n)`…). Gọi `reset()` **sau khi** transaction đã mở, vì câu `set_config` đặt biến phiên lúc bắt đầu transaction cũng được đếm là một SELECT.
 - `Concurrency.runTogether(parties, timeout, task)`: chạy một việc trên nhiều luồng bắt đầu cùng lúc, cho test khóa dòng, khóa lạc quan, cấp số đồng thời. `TenantContext` và transaction không tự truyền sang luồng làm việc: task tự mở lại phạm vi tenant và transaction.
