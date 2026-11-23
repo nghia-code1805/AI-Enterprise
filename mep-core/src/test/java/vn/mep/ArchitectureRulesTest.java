@@ -11,6 +11,7 @@ import static vn.mep.MepArchitectureRules.NO_FLOATING_POINT;
 import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
 import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
 import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
+import static vn.mep.MepArchitectureRules.TENANT_SCOPE_ONLY_IN_ENTRY_POINTS;
 
 import archfixtures.ArchFixtures.BigDecimalDoubleValueCall;
 import archfixtures.ArchFixtures.BigDecimalFromDouble;
@@ -22,6 +23,7 @@ import archfixtures.ArchFixtures.BigDecimalValueOfDouble;
 import archfixtures.ArchFixtures.ClockConfiguration;
 import archfixtures.ArchFixtures.ComposedApiController;
 import archfixtures.ArchFixtures.ComposedClockConfiguration;
+import archfixtures.ArchFixtures.ComposedWorkerJobScopingTenant;
 import archfixtures.ArchFixtures.ConfigurationUsingCurrentTimeMillis;
 import archfixtures.ArchFixtures.ConstructorInjected;
 import archfixtures.ArchFixtures.ConstructorValueInjected;
@@ -60,7 +62,11 @@ import archfixtures.ArchFixtures.TenantFromHeader;
 import archfixtures.ArchFixtures.TenantFromImplicitPathVariable;
 import archfixtures.ArchFixtures.TenantFromMatrixVariable;
 import archfixtures.ArchFixtures.TenantFromRequestParam;
+import archfixtures.ArchFixtures.TenantSwitchFromHeaderService;
+import archfixtures.ArchFixtures.TenantSwitchInApiProfile;
+import archfixtures.ArchFixtures.TenantSwitchMethodReference;
 import archfixtures.ArchFixtures.ValueFieldInjected;
+import archfixtures.ArchFixtures.WorkerJobScopingTenant;
 import archfixtures.marked.MarkedClass;
 import archfixtures.unmarked.UnmarkedClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -71,11 +77,12 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import vn.mep.platform.internal.security.fixture.SecurityEntryPointFixture;
 
 /**
  * Chặn build khi code của lõi vi phạm quy tắc kỹ thuật bắt buộc của dự án ({@link MepArchitectureRules}):
  * tiền không dùng số thực, giờ lấy từ {@code Clock}, controller/job gắn đúng profile, tenant không đến từ
- * request, mọi gói đều {@code @NullMarked}.
+ * request và chỉ filter bảo mật hay job worker mới mở phạm vi tenant, mọi gói đều {@code @NullMarked}.
  * <p>
  * Có hai nhóm test. {@link #productionCodeFollowsEveryRule()} chạy từng quy tắc trên code thật ({@code vn.mep},
  * không tính test). Các test còn lại chạy quy tắc trên lớp mẫu trong {@code archfixtures}: mỗi quy tắc có một
@@ -360,6 +367,42 @@ class ArchitectureRulesTest {
     @Test
     void nonTenantRequestBindingsAreAccepted() {
         assertThat(violates(TENANT_NOT_FROM_REQUEST, NonTenantRequestBindings.class))
+                .isFalse();
+    }
+
+    @Test
+    void tenantSwitchInServiceIsRejected() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, TenantSwitchFromHeaderService.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantSwitchByMethodReferenceIsRejected() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, TenantSwitchMethodReference.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantSwitchInApiProfileIsRejected() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, TenantSwitchInApiProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantSwitchInWorkerJobIsAccepted() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, WorkerJobScopingTenant.class))
+                .isFalse();
+    }
+
+    @Test
+    void tenantSwitchInComposedWorkerJobIsAccepted() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ComposedWorkerJobScopingTenant.class))
+                .isFalse();
+    }
+
+    @Test
+    void tenantSwitchInSecurityPackageIsAccepted() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, SecurityEntryPointFixture.class))
                 .isFalse();
     }
 

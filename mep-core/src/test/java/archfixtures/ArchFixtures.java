@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.platform.kernel.TenantContext;
 
 /**
  * Các lớp mẫu cho {@code ArchitectureRulesTest}: mỗi quy tắc của {@code MepArchitectureRules}
@@ -370,6 +371,60 @@ public final class ArchFixtures {
 
         ControllerUsingComposedRepository(ComposedOrderStore store) {
             this.store = store;
+        }
+    }
+
+    // ---- TENANT_SCOPE_ONLY_IN_ENTRY_POINTS ----
+
+    /** Vi phạm: service mở phạm vi tenant theo chuỗi client gửi lên, vượt cách ly dữ liệu. */
+    @Component
+    public static class TenantSwitchFromHeaderService {
+        void run(String tenantHeader, Runnable action) {
+            TenantContext.runAs(UUID.fromString(tenantHeader), TenantContext.SYSTEM_USER_ID, action);
+        }
+    }
+
+    /** Hàm có chữ ký của {@code TenantContext.callAs}, để thử việc tham chiếu method tới nó. */
+    public interface TenantScopeFunction {
+        String call(UUID tenantId, UUID userId, Supplier<String> action);
+    }
+
+    /** Vi phạm: {@code TenantContext::callAs} là tham chiếu method, không phải lời gọi trực tiếp. */
+    @Component
+    public static class TenantSwitchMethodReference {
+        final TenantScopeFunction scope = TenantContext::callAs;
+    }
+
+    /** Vi phạm: có {@code @Profile} nhưng không phải worker (ở đây api, tiến trình phục vụ request). */
+    @Component
+    @Profile("api")
+    public static class TenantSwitchInApiProfile {
+        void run(UUID tenantId, Runnable action) {
+            TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+        }
+    }
+
+    /** Hợp lệ: job của worker tự mở phạm vi tenant cho từng đơn vị việc. */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobScopingTenant {
+        void run(UUID tenantId, Runnable action) {
+            TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+        }
+    }
+
+    /** Annotation ghép sẵn {@code @Component @Profile("worker")}, để thử việc đọc profile qua meta-annotation. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.TYPE)
+    @Component
+    @Profile("worker")
+    public @interface ComposedWorkerJob {}
+
+    /** Hợp lệ: profile worker đến từ annotation ghép. */
+    @ComposedWorkerJob
+    public static class ComposedWorkerJobScopingTenant {
+        String run(UUID tenantId, Supplier<String> action) {
+            return TenantContext.callAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
         }
     }
 

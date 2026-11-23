@@ -71,23 +71,18 @@ class TransactionSessionSettingsIT {
     @Test
     void tenantIdComesFromTenantContext() {
         String asA = asTenant(TENANT_A, () -> tx.execute(status -> tenantSetting()));
-        int tenantBBackend = asTenant(
-                TENANT_B,
-                () -> tx.execute(status -> {
-                    assertThat(tenantSetting()).isEqualTo(TENANT_B.toString());
-                    return backendPid();
-                }));
+        BackendAndTenant asB = asTenant(TENANT_B, () -> tx.execute(status -> backendAndTenant()));
         // Transaction không tenant, cùng luồng nên dùng lại connection của tenant B: biến phiên của B không được còn
-        // sót.
-        int withoutTenantBackend = tx.execute(status -> backendPid());
-        String withoutTenant = tx.execute(status -> tenantSetting());
+        // sót. Connection và biến phiên đọc trong một câu để chắc cùng một connection.
+        BackendAndTenant withoutTenant = tx.execute(status -> backendAndTenant());
 
         assertThat(asA).isEqualTo(TENANT_A.toString());
-        assertThat(withoutTenantBackend)
+        assertThat(asB.tenant()).isEqualTo(TENANT_B.toString());
+        assertThat(withoutTenant.backendPid())
                 .as(
                         "phải là connection vừa chạy cho tenant B, nếu không test không chứng minh việc dùng lại connection")
-                .isEqualTo(tenantBBackend);
-        assertThat(withoutTenant).isEmpty();
+                .isEqualTo(asB.backendPid());
+        assertThat(withoutTenant.tenant()).isEmpty();
     }
 
     private String[] timeouts() {
@@ -108,6 +103,13 @@ class TransactionSessionSettingsIT {
         return jdbc.sql("select pg_backend_pid()").query(Integer.class).single();
     }
 
+    /** Connection và {@code app.tenant_id} của nó, đọc trong một câu để chắc cùng một connection. */
+    private BackendAndTenant backendAndTenant() {
+        return jdbc.sql("select pg_backend_pid(), coalesce(current_setting('app.tenant_id', true), '')")
+                .query((rs, rowNum) -> new BackendAndTenant(rs.getInt(1), rs.getString(2)))
+                .single();
+    }
+
     /** Trạng thái connection đọc ngoài transaction, trong một câu để chắc cùng một connection. */
     private PlainConnectionState plainConnectionState() {
         return jdbc.sql("""
@@ -118,6 +120,8 @@ class TransactionSessionSettingsIT {
                         new PlainConnectionState(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                 .single();
     }
+
+    private record BackendAndTenant(int backendPid, String tenant) {}
 
     private record PlainConnectionState(int backendPid, String statementTimeout, String lockTimeout, String tenant) {}
 }

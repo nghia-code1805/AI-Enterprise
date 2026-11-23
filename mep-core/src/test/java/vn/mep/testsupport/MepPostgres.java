@@ -45,7 +45,19 @@ public final class MepPostgres {
 
     /** JdbcTemplate kết nối bằng {@code user}; mật khẩu của role dev/test trùng tên role. */
     public static JdbcTemplate jdbcAs(String user) {
-        return new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), jdbcUrl(), user, user));
+        return jdbc(user, user);
+    }
+
+    /**
+     * JdbcTemplate kết nối bằng superuser của container (người dùng khởi tạo do Testcontainers đặt). Chỉ để test
+     * chứng minh một role như vậy bị từ chối; ứng dụng và test thường không bao giờ dùng role này.
+     */
+    public static JdbcTemplate jdbcAsSuperuser() {
+        return jdbc(CONTAINER.getUsername(), CONTAINER.getPassword());
+    }
+
+    private static JdbcTemplate jdbc(String user, String password) {
+        return new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), jdbcUrl(), user, password));
     }
 
     private static PostgreSQLContainer start() {

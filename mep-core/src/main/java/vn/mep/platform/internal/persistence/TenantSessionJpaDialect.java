@@ -24,8 +24,8 @@ import vn.mep.platform.kernel.TenantContext;
  * <p>
  * Hệ quả cần nhớ:
  * <ul>
- *   <li>mọi truy cập database phải nằm trong transaction: ngoài transaction không có tenant nên RLS cho thấy 0
- *       dòng (đóng, không lỗi);</li>
+ *   <li>mọi truy cập database phải nằm trong transaction: ngoài transaction không có tenant nên đọc, sửa và xóa thấy
+ *       0 dòng (không báo lỗi), còn {@code insert} bị RLS từ chối với SQLState {@code 42501};</li>
  *   <li>tenant đọc một lần lúc bắt đầu: đổi {@link TenantContext} giữa chừng không đổi tenant của transaction
  *       đang chạy.</li>
  * </ul>

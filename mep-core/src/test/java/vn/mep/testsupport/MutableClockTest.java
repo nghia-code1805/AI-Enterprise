@@ -34,6 +34,30 @@ class MutableClockTest {
     }
 
     @Test
+    void resetReturnsToInitialInstant() {
+        Instant initial = Instant.parse("2026-01-15T01:00:00Z");
+        MutableClock clock = new MutableClock(initial, ZONE);
+        clock.advance(Duration.ofDays(3));
+        clock.setInstant(Instant.parse("2027-03-01T00:00:00Z"));
+
+        clock.reset();
+
+        assertThat(clock.instant()).isEqualTo(initial);
+    }
+
+    @Test
+    void resetOnZoneViewResetsTheSharedInstant() {
+        Instant initial = Instant.parse("2026-01-15T01:00:00Z");
+        MutableClock clock = new MutableClock(initial, ZONE);
+        Clock utcView = clock.withZone(ZoneId.of("UTC"));
+        clock.advance(Duration.ofDays(1));
+
+        ((MutableClock) utcView).reset();
+
+        assertThat(clock.instant()).isEqualTo(initial);
+    }
+
+    @Test
     void zoneIsKept() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-15T01:00:00Z"), ZONE);
 

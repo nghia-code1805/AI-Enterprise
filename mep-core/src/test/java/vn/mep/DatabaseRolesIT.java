@@ -3,6 +3,7 @@ package vn.mep;
 import static org.assertj.core.api.Assertions.assertThat;
 import static vn.mep.testsupport.MepSchemas.MODULE_SCHEMAS;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,23 @@ class DatabaseRolesIT {
                 .containsEntry("name", "mep_app")
                 .containsEntry("rolsuper", false)
                 .containsEntry("rolbypassrls", false);
+    }
+
+    /**
+     * Không chỉ role của ứng dụng: cả ba role ({@code mep_owner}, {@code mep_app}, {@code mep_readonly}) đều không
+     * được là superuser hay có {@code BYPASSRLS}, vì hai thuộc tính này bỏ qua RLS ở mọi bảng (ADR 0011).
+     */
+    @Test
+    void everyRoleIsNeitherSuperuserNorBypassRls() {
+        List<Map<String, Object>> roles = jdbc.queryForList(
+                "select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('mep_owner', 'mep_app', 'mep_readonly')");
+
+        assertThat(roles)
+                .extracting(role -> role.get("rolname"))
+                .containsExactlyInAnyOrder("mep_owner", "mep_app", "mep_readonly");
+        assertThat(roles)
+                .allSatisfy(role ->
+                        assertThat(role).containsEntry("rolsuper", false).containsEntry("rolbypassrls", false));
     }
 
     @Test

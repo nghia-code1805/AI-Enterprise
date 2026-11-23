@@ -40,7 +40,9 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * cả với proxy tách rời chưa nạp. Với thực thể có kế thừa, proxy chưa nạp của lớp cha không bằng thực thể lớp con dù
  * cùng {@code id}: so sánh cùng kiểu khai báo. Chiều ngược lại, {@code proxy.equals(...)} trên proxy tách rời chưa nạp,
  * Hibernate nạp thực thể trước khi mã ở đây chạy nên vẫn ném {@code LazyInitializationException}: so sánh theo
- * {@code id} hoặc viết {@code entity.equals(proxy)}.
+ * {@code id} hoặc viết {@code entity.equals(proxy)}. Cùng hạn chế với {@link #hashCode()}: gọi {@code hashCode()} trên
+ * proxy tách rời chưa nạp cũng làm Hibernate nạp proxy trước khi mã ở đây chạy, nên không đưa proxy chưa nạp vào
+ * {@code HashSet} hay khóa của {@code HashMap}; dùng {@code id} làm khóa.
  */
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)

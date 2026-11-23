@@ -47,6 +47,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -63,6 +64,7 @@ import org.springframework.web.bind.annotation.MatrixVariable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import vn.mep.platform.kernel.TenantContext;
 
 /**
  * Quy tắc kỹ thuật bắt buộc của dự án (CLAUDE.md, {@code .claude/rules/java-backend.md}) viết thành ArchUnit,
@@ -119,6 +121,9 @@ public final class MepArchitectureRules {
             .or(assignableTo(NamedParameterJdbcTemplate.class))
             .or(assignableTo(EntityManager.class))
             .as("repository, lớp @Repository, JdbcClient, JdbcTemplate, NamedParameterJdbcTemplate hoặc EntityManager");
+
+    /** Gói của filter bảo mật, nơi tenant và người dùng được đặt từ claim JWT đã kiểm chứng. */
+    private static final String SECURITY_PACKAGE = "vn.mep.platform.internal.security..";
 
     /** Annotation gắn vào tham số controller để nhận giá trị từ request. */
     private static final Set<String> REQUEST_BINDING_ANNOTATIONS = Stream.of(
@@ -233,6 +238,24 @@ public final class MepArchitectureRules {
                     + " rules/java-backend.md, mục Multi-tenant và phân quyền)")
             .allowEmptyShould(true);
 
+    /**
+     * Mở hoặc đổi phạm vi tenant ({@code TenantContext.callAs}/{@code runAs}, kể cả tham chiếu method) chỉ ở ba nơi:
+     * chính {@code TenantContext}, gói {@code vn.mep.platform.internal.security..} (filter bảo mật, đặt tenant từ JWT
+     * đã kiểm chứng) và lớp gắn {@code @Profile("worker")} (job tự mở phạm vi cho từng tenant). Gói bảo mật chưa có ở
+     * code main; mốc sau tạo nó.
+     */
+    public static final ArchRule TENANT_SCOPE_ONLY_IN_ENTRY_POINTS = noClasses()
+            .that()
+            .doNotHaveFullyQualifiedName(TenantContext.class.getName())
+            .and()
+            .resideOutsideOfPackage(SECURITY_PACKAGE)
+            .and(notInWorkerProfile())
+            .should()
+            .accessTargetWhere(tenantScopeSwitch())
+            .because("tenant của request chỉ do filter bảo mật đặt từ JWT, job worker tự mở phạm vi;"
+                    + " code khác đổi tenant là cách vượt cách ly dữ liệu (ADR 0011; review cuối M2)")
+            .allowEmptyShould(true);
+
     /** Mọi gói đều khai báo không-null mặc định. */
     public static final ArchRule EVERY_PACKAGE_NULL_MARKED = classes()
             .should(resideInNullMarkedPackage())
@@ -253,6 +276,7 @@ public final class MepArchitectureRules {
             CONTROLLERS_DO_NOT_USE_REPOSITORIES,
             NO_FIELD_INJECTION,
             TENANT_NOT_FROM_REQUEST,
+            TENANT_SCOPE_ONLY_IN_ENTRY_POINTS,
             EVERY_PACKAGE_NULL_MARKED);
 
     /** Method/constructor có tham số hoặc kiểu trả về double/float (đặt sau {@code no...should} nên bắt vi phạm). */
@@ -345,6 +369,21 @@ public final class MepArchitectureRules {
                         && SYSTEM_CLOCK_FACTORIES.contains(access.getTarget().getName()));
     }
 
+    /** Truy cập {@code TenantContext.callAs} hoặc {@code runAs}, kể cả dạng tham chiếu method. */
+    private static DescribedPredicate<JavaAccess<?>> tenantScopeSwitch() {
+        return DescribedPredicate.describe(
+                "TenantContext.callAs(...)/runAs(...)",
+                access -> isCodeUnitAccess(access)
+                        && access.getTargetOwner().isEquivalentTo(TenantContext.class)
+                        && Set.of("callAs", "runAs").contains(access.getTarget().getName()));
+    }
+
+    /** Lớp không có {@code @Profile} chứa {@code "worker"} (xem {@link #hasMergedProfile}). */
+    private static DescribedPredicate<JavaClass> notInWorkerProfile() {
+        return DescribedPredicate.describe(
+                "không gắn @Profile(\"worker\")", javaClass -> !hasMergedProfile(javaClass, "worker"));
+    }
+
     /** Field không thuộc {@code record}. */
     private static DescribedPredicate<JavaField> notDeclaredInRecord() {
         return DescribedPredicate.describe(
@@ -382,9 +421,8 @@ public final class MepArchitectureRules {
         return new ArchCondition<>("có @Profile chứa đúng \"" + profile + "\"") {
             @Override
             public void check(JavaClass javaClass, ConditionEvents events) {
-                Profile merged = AnnotatedElementUtils.getMergedAnnotation(javaClass.reflect(), Profile.class);
-                boolean ok = merged != null && Arrays.asList(merged.value()).contains(profile);
-                if (!ok) {
+                if (!hasMergedProfile(javaClass, profile)) {
+                    Profile merged = mergedProfile(javaClass);
                     String actual = merged == null ? "không có @Profile" : "@Profile" + Arrays.toString(merged.value());
                     events.add(SimpleConditionEvent.violated(
                             javaClass,
@@ -392,6 +430,17 @@ public final class MepArchitectureRules {
                 }
             }
         };
+    }
+
+    /** {@code @Profile} gộp của lớp (xem {@link #haveMergedProfile}), {@code null} khi lớp không có. */
+    private static @Nullable Profile mergedProfile(JavaClass javaClass) {
+        return AnnotatedElementUtils.getMergedAnnotation(javaClass.reflect(), Profile.class);
+    }
+
+    /** Lớp có {@code @Profile} gộp mà danh sách giá trị có đúng phần tử {@code profile}. */
+    private static boolean hasMergedProfile(JavaClass javaClass, String profile) {
+        Profile merged = mergedProfile(javaClass);
+        return merged != null && Arrays.asList(merged.value()).contains(profile);
     }
 
     /**

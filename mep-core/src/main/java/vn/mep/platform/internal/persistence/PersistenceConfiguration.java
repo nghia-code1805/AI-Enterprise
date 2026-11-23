@@ -23,7 +23,8 @@ import vn.mep.platform.kernel.TenantContext;
  * Bean này thay bean mặc định của Spring Boot (cùng tên {@code transactionManager}, Boot tự lùi lại); các
  * {@link TransactionManagerCustomizers} của Boot vẫn được áp dụng.
  * <p>
- * Mọi truy cập database phải nằm trong transaction: ngoài transaction không có tenant nên RLS cho thấy 0 dòng.
+ * Mọi truy cập database phải nằm trong transaction: ngoài transaction không có tenant nên đọc, sửa và xóa thấy 0
+ * dòng (không báo lỗi), còn {@code insert} bị RLS từ chối với SQLState {@code 42501}.
  * Đổi tenant giữa chừng một transaction không có tác dụng (xem {@link TenantSessionJpaDialect}).
  * <p>
  * Cũng bật JPA auditing cho {@code BaseEntity}: người tạo/sửa lấy từ {@link TenantContext} và giờ tạo/sửa lấy từ bean

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static vn.mep.testsupport.TenantFixtures.TENANT_A;
 import static vn.mep.testsupport.TenantFixtures.TENANT_B;
 import static vn.mep.testsupport.TenantFixtures.USER_A;
+import static vn.mep.testsupport.TenantFixtures.USER_B;
 import static vn.mep.testsupport.TenantFixtures.asTenant;
 import static vn.mep.testsupport.TenantFixtures.runAsTenant;
 
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.sample.SampleDocument;
@@ -95,6 +97,30 @@ class BaseEntityIT {
         assertThat(reloaded.getUpdatedBy()).isEqualTo(USER_A);
         assertThat(reloaded.getCreatedAt()).isEqualTo(START);
         assertThat(reloaded.getCreatedBy()).isEqualTo(USER_A);
+    }
+
+    @Test
+    void updatedByChangesWhenAnotherUserUpdates() {
+        clock.setInstant(START);
+        UUID id = asTenant(TENANT_A, () -> repository.save(new SampleDocument(uniqueCode(), new BigDecimal("1000"))))
+                .requireId();
+
+        // Cùng tenant nhưng người dùng khác (USER_B) sửa, một giờ sau.
+        clock.advance(Duration.ofHours(1));
+        TenantContext.runAs(
+                TENANT_A,
+                USER_B,
+                () -> tx.executeWithoutResult(status -> {
+                    SampleDocument document = repository.findById(id).orElseThrow();
+                    document.rename(uniqueCode());
+                }));
+
+        SampleDocument reloaded =
+                asTenant(TENANT_A, () -> repository.findById(id).orElseThrow());
+        assertThat(reloaded.getCreatedBy()).isEqualTo(USER_A);
+        assertThat(reloaded.getCreatedAt()).isEqualTo(START);
+        assertThat(reloaded.getUpdatedBy()).isEqualTo(USER_B);
+        assertThat(reloaded.getUpdatedAt()).isEqualTo(START.plus(Duration.ofHours(1)));
     }
 
     @Test
