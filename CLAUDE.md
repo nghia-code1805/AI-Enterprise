@@ -28,7 +28,7 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_H
 | Chỉ test ranh giới module | `.\mvnw.cmd -pl mep-core -am test "-Dtest=ModularityTests" "-Dsurefire.failIfNoSpecifiedTests=false"` |
 | PostgreSQL + Keycloak dev (cổng 55432 và 8280) | `docker compose up -d` |
 | Chạy core-api (cổng 8180, chạy Flyway) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar` |
-| Chạy core-api với người dùng mẫu (quyền cấu hình sẵn ở `application-dev.yml`) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=api,dev` (`dev` đứng một mình thì mất `api`: không có controller, không chạy Flyway) |
+| Chạy core-api với người dùng mẫu (quyền cấu hình sẵn ở `application-dev.yml`) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=api,dev` (`dev` đứng một mình thì mất `api`: không có controller (`@Profile("api")`), cổng rơi về 8080 mặc định; Flyway vẫn chạy) |
 | Lấy token dev của `sales.a` (PowerShell: `curl.exe`) | `curl -d grant_type=password -d client_id=mep-dev-cli -d username=sales.a -d password=sales.a http://localhost:8280/realms/mep/protocol/openid-connect/token` → lấy `access_token` |
 | Gọi thử lõi bằng token đó | `curl -H "Authorization: Bearer <access_token>" http://localhost:8180/api/me` |
 | Chạy core-worker (cổng 8181) | `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=worker` |
