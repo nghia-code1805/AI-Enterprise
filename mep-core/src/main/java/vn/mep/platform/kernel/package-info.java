@@ -1,7 +1,9 @@
 /**
  * Hạt nhân dùng chung của module <b>Nền tảng</b>, công khai cho mọi module khác qua named interface {@code kernel}
  * ({@code allowedDependencies = "platform :: kernel"}): chỉ chứa những kiểu nhỏ, ổn định mà mọi module cần,
- * hiện là {@link vn.mep.platform.kernel.TenantContext}.
+ * hiện là {@link vn.mep.platform.kernel.TenantContext} (tenant và người dùng của phiên hiện tại),
+ * {@link vn.mep.platform.kernel.BaseEntity} (khóa chính UUID v7, khóa lạc quan, nhật ký tạo/sửa) và
+ * {@link vn.mep.platform.kernel.TenantEntity} (thực thể thuộc một tenant), xem ADR 0012.
  * <p>
  * Không đặt vào đây logic nghiệp vụ hay kiểu phụ thuộc vào {@code internal}; thứ gì cần ngoài tầm đó thì
  * đi qua {@code PlatformApi}.
