@@ -15,10 +15,21 @@ Agent `mep-test-engineer` làm theo các quy ước này.
 |---|---|---|
 | Unit | Logic thuần: tính tiền, công thức lương, chuyển trạng thái chứng từ | JUnit 5 + AssertJ, không Spring, không DB |
 | Module | Một module với ranh giới thật | `@ApplicationModuleTest` (Spring Modulith); bean của module khác dùng mock |
-| Tích hợp DB | RLS, khóa dòng, cấp số, trigger, migration, truy vấn native | `@SpringBootTest` + Testcontainers PostgreSQL 17 (`@ServiceConnection`, `disabledWithoutDocker = true` như `SchemaMigrationIT`), tên lớp `*IT` |
-| Kiến trúc | Ranh giới module | `ModularityTests` — chỉ sửa danh sách module khi có ADR thêm module |
+| Tích hợp DB | RLS, khóa dòng, cấp số, trigger, migration, truy vấn native | Gắn `@MepIntegrationTest` (`vn.mep.testsupport`), tên lớp `*IT`: một PostgreSQL 17 Testcontainers dùng chung cả lượt chạy, cùng script role `infra/db/init` như dev; ứng dụng kết nối bằng `mep_app` (chịu RLS), Flyway chạy bằng `mep_owner`; không có Docker thì tự bỏ qua. Công cụ đi kèm: `TenantFixtures`, `MutableClock`, `SqlCounter`, `Concurrency` (xem dưới) |
+| Kiến trúc — ranh giới module | Phụ thuộc giữa module | `ModularityTests` — chỉ sửa danh sách module khi có ADR thêm module |
+| Kiến trúc — quy tắc code | Tiền, `Clock`, `@Profile`, tenant từ request, field injection, `@NullMarked` | `ArchitectureRulesTest` chạy các hằng trong `MepArchitectureRules` trên code thật và trên mẫu ở `archfixtures` (mỗi quy tắc một mẫu vi phạm, một mẫu hợp lệ); thêm quy tắc xem `rules/java-backend.md` |
+| Quy ước schema | Mọi bảng đã migrate: RLS đủ bộ, policy chuẩn, khóa chính `id uuid`, comment, kiểu số/thời điểm, khóa ngoại | `SchemaLintIT` (`*IT`, cần Docker): `SchemaLinter` đọc catalog PostgreSQL, đủ luật ở `docs/db/quy-uoc.md`. Bảng mới vi phạm thì sửa migration, không nới luật |
 
 Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ có ở PostgreSQL thật.
+
+### Công cụ của test tích hợp (`mep-core/src/test/java/vn/mep/testsupport`)
+
+- `TenantFixtures`: hai tenant và hai người dùng cố định (`TENANT_A`, `TENANT_B`, `USER_A`, `USER_B`); `asTenant(tenant, () -> …)` và `runAsTenant` chạy một đoạn code dưới `TenantContext` của tenant đó. Mọi truy cập DB trong test nằm trong transaction (`TransactionTemplate` hoặc `@Transactional`), vì ngoài transaction không có `app.tenant_id` nên RLS cho thấy 0 dòng.
+- `MutableClock`: bean `Clock` `@Primary` của test, đặt (`setInstant`) hoặc tiến (`advance`) được; mỗi test tự đặt lại thời điểm ở đầu test.
+- `SqlCounter`: đếm câu SQL theo loại để bắt N+1 (`reset()` rồi `assertSelectCount(n)`…). Gọi `reset()` **sau khi** transaction đã mở, vì câu `set_config` đặt biến phiên lúc bắt đầu transaction cũng được đếm là một SELECT.
+- `Concurrency.runTogether(parties, timeout, task)`: chạy một việc trên nhiều luồng bắt đầu cùng lúc, cho test khóa dòng, khóa lạc quan, cấp số đồng thời. `TenantContext` và transaction không tự truyền sang luồng làm việc: task tự mở lại phạm vi tenant và transaction.
+- `SqlStates.of(thrown)`: lấy SQLState từ chuỗi nguyên nhân của lỗi (như `MEP01`–`MEP03` của trigger dùng chung, `42501` của RLS), thay vì so khớp kiểu ngoại lệ bọc ngoài.
+- `MepPostgres.jdbcAs(MepPostgres.OWNER)` mở kết nối bằng role khác (`OWNER`, `APP`, `READONLY`) tới cùng container, cho test kiểm quyền và `SchemaLintIT`. Bảng mẫu của test nằm ở schema `tst` (`src/test/resources/db/testmigration`, `vn.mep.testsupport.sample`), không có trong JAR chạy thật.
 
 ## Test bắt buộc theo loại thay đổi
 
@@ -35,5 +46,5 @@ Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ 
 - So sánh `BigDecimal` bằng `isEqualByComparingTo`, không `isEqualTo`.
 - Tên phương thức test tiếng Anh mô tả hành vi (như `ModularityTests`); Javadoc/comment tiếng Việt, dẫn mục đặc tả khi test một quy tắc nghiệp vụ.
 - Dữ liệu mẫu theo doanh nghiệp mẫu của đặc tả: ghế G01 (khung gỗ, ốc vít, sơn, thùng carton; 5 công đoạn), lệnh LSX-0001 (mục 7), ví dụ lương 20 triệu (mục 8). Bộ số liệu dùng để qua cổng giai đoạn đặt ở `docs/phases/<base|gdN>/data/`.
-- Inject `Clock` cố định thay vì phụ thuộc ngày chạy test.
+- Inject `Clock` cố định (unit test) hoặc dùng `MutableClock` (test tích hợp) thay vì phụ thuộc ngày chạy test.
 - Không có Docker thì test Testcontainers tự bỏ qua — khi báo kết quả phải nói rõ test nào đã bị bỏ qua.

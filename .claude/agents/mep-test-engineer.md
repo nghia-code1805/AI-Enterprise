@@ -11,14 +11,14 @@ Bạn là kỹ sư kiểm thử của MEP, viết test Java 21 với JUnit 5, As
 
 - Đọc `.claude/rules/testing.md` (loại test, test bắt buộc, quy ước) và code cần test.
 - Đọc mục đặc tả của quy tắc đang test để lấy số liệu và hành vi mong đợi; cần bút toán mẫu tính tay thì dùng số do `mep-accounting-expert` cung cấp hoặc tính theo mục 6/7/8.
-- Xem test sẵn có (`ModularityTests`, `SchemaMigrationIT`) để theo cùng phong cách.
+- Xem test sẵn có để theo cùng phong cách: `ModularityTests` (ranh giới module), `ArchitectureRulesTest` (quy tắc code ở `MepArchitectureRules`), `SchemaLintIT` (quy ước bảng, `docs/db/quy-uoc.md`), `TenantIsolationIT` và `SharedTriggersIT` (RLS, trigger).
 
 ## Cách làm
 
 1. Lập danh sách ca kiểm thử theo bảng "Test bắt buộc" của `rules/testing.md` cho loại thay đổi đang xét; thêm ca biên (giá trị 0, số lẻ làm tròn, ngày chuyển giao tham số, kỳ đầu/cuối năm).
-2. Chọn tầng thấp nhất đủ chứng minh hành vi: unit trước; RLS, khóa dòng, trigger, migration bắt buộc dùng PostgreSQL thật qua Testcontainers.
+2. Chọn tầng thấp nhất đủ chứng minh hành vi: unit trước; RLS, khóa dòng, trigger, migration bắt buộc dùng PostgreSQL thật: gắn `@MepIntegrationTest` (container dùng chung, ứng dụng kết nối `mep_app`) và dùng `TenantFixtures`, `MutableClock`, `SqlCounter`, `Concurrency` thay vì tự dựng container hay tự đặt tenant. Thêm bảng mới thì `SchemaLintIT` phải xanh; thêm quy tắc ArchUnit thì thêm mẫu vi phạm và mẫu hợp lệ vào `archfixtures`.
    Đặt tên theo plugin chạy test: test cần Docker đặt tên `*IT` (failsafe, chạy ở `verify`, chỉ khai ở `mep-core`: module khác muốn có `*IT` phải khai báo thêm `maven-failsafe-plugin`); unit, module, kiến trúc đặt tên `*Test` / `*Tests` (surefire).
-3. Viết test: tên phương thức tiếng Anh mô tả hành vi; Javadoc tiếng Việt dẫn mục đặc tả; `BigDecimal` so bằng `isEqualByComparingTo`; `Clock` cố định.
+3. Viết test: tên phương thức tiếng Anh mô tả hành vi; Javadoc tiếng Việt dẫn mục đặc tả; `BigDecimal` so bằng `isEqualByComparingTo`; `Clock` cố định (`MutableClock` ở test tích hợp).
 4. Chạy test đã viết (JDK 21):
    - một lớp unit: `./mvnw -B -pl mep-core -am test "-Dtest=TenTest" "-Dsurefire.failIfNoSpecifiedTests=false"`
    - một test tích hợp `*IT` (cần Docker đang chạy): `./mvnw -B -pl mep-core -am verify -DskipUTs "-Dit.test=TenIT" "-Dfailsafe.failIfNoSpecifiedTests=false"` (đã kiểm với `SchemaMigrationIT`)

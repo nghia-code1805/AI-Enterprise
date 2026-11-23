@@ -36,8 +36,15 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0007](adr/0007-polling-15-giay.md) | Polling 15 giây thay vì WebSocket/SSE |
 | [0008](adr/0008-tach-bang-khach-hang-nha-cung-cap.md) | Tách bảng khách hàng / nhà cung cấp + bảng liên kết bù trừ |
 | [0009](adr/0009-rao-chan-chat-luong-tu-dong.md) | Rào chắn chất lượng tự động trong build (Spotless, NullAway, ArchUnit, enforcer, failsafe) |
+| [0010](adr/0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md) | Khóa chính `uuid` v7 sinh ở ứng dụng, `tenant_id` kiểu `uuid` |
+| [0011](adr/0011-rls-bien-phien-va-role-database.md) | Ba role database, RLS bắt buộc (cả chủ bảng) và biến phiên `app.tenant_id` theo transaction |
+| [0012](adr/0012-nhan-dung-chung-trong-platform.md) | Nhân dùng chung đặt trong `platform`, mở bằng named interface `kernel` |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
+
+## Quy ước database (`db/`)
+
+[db/quy-uoc.md](db/quy-uoc.md): cột chung, mẫu bảng đầu – dòng, Row-Level Security, hàm trigger dùng chung, quyền, và danh sách luật mà `SchemaLintIT` kiểm trong build.
 
 ## Giai đoạn (`phases/`)
 

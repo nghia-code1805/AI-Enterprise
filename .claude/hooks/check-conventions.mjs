@@ -9,7 +9,8 @@
  *
  * Đây là lưới an toàn rẻ chạy sau mỗi lần ghi, chỉ để báo sớm; nguồn sự thật là ModularityTests,
  * ArchitectureRulesTest (quy tắc trong MepArchitectureRules: tiền, Clock, profile, tenant, null),
- * SchemaMigrationIT và review (agent mep-rule-reviewer). Không gọi tiến trình con, chỉ đọc file.
+ * SchemaMigrationIT, SchemaLintIT (quy ước bảng: RLS đủ bộ, policy chuẩn, kiểu cột…; docs/db/quy-uoc.md)
+ * và review (agent mep-rule-reviewer). Không gọi tiến trình con, chỉ đọc file.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -290,8 +291,19 @@ function checkMigration(rel, src) {
     if (/--\s*global\s*:/i.test(st.raw)) continue;
     if (!/\btenant_id\b/i.test(st.clean)) {
       warns.push(`${rel}:${lineOf(st.start + created.index + created[0].search(/create/i))}: bảng ${table} không có tenant_id. Bảng nghiệp vụ bắt buộc có tenant_id; nếu là bảng dùng chung mọi tenant thì thêm dòng \`-- global: <lý do>\` ngay trên create table.`);
-    } else if (!new RegExp(`alter\\s+table\\s+(?:only\\s+)?"?${folder}"?\\."?${created[2]}"?\\s+enable\\s+row\\s+level\\s+security`, 'i').test(clean)) {
-      warns.push(`${rel}: bảng ${table} có tenant_id nhưng chưa bật Row-Level Security và policy cách ly tenant trong cùng migration (ADR 0004).`);
+    } else {
+      const alterRls = (what) => new RegExp(`alter\\s+table\\s+(?:only\\s+)?"?${folder}"?\\."?${created[2]}"?\\s+${what}\\s+row\\s+level\\s+security`, 'i').test(clean);
+      if (!alterRls('enable')) {
+        warns.push(`${rel}: bảng ${table} có tenant_id nhưng chưa bật Row-Level Security và policy cách ly tenant trong cùng migration (ADR 0004).`);
+      } else {
+        if (!alterRls('force')) {
+          warns.push(`${rel}: bảng ${table} có tenant_id nhưng thiếu \`alter table ${table} force row level security\` — không có FORCE thì chủ bảng (mep_owner, chạy Flyway) bỏ qua policy (ADR 0011). SchemaLintIT sẽ báo RLS_NOT_FORCED.`);
+        }
+        const policies = statements.filter((p) => new RegExp(`^\\s*create\\s+policy\\s+"?\\w+"?\\s+on\\s+(?:only\\s+)?"?${folder}"?\\."?${created[2]}"?(?![\\w$])`, 'i').test(p.clean));
+        if (policies.some((p) => !/\bnullif\s*\(/i.test(p.clean))) {
+          warns.push(`${rel}: policy của bảng ${table} thiếu \`nullif(…)\` — biểu thức chuẩn là tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid; thiếu nullif thì biến phiên rỗng gây lỗi ép kiểu thay vì thấy 0 dòng (ADR 0011). SchemaLintIT sẽ báo TENANT_POLICY_MISSING hoặc TENANT_POLICY_WEAKENED.`);
+        }
+      }
     }
   }
 

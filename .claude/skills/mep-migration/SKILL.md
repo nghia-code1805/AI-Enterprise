@@ -6,7 +6,7 @@ argument-hint: "<schema> <mô tả snake_case> [--table <bảng>] [--document]"
 
 # Migration Flyway cho MEP
 
-Quy ước gốc: `CLAUDE.md` (mục Flyway), ADR 0004 (RLS), ADR 0005 (schema + Flyway theo module), mục 12 (lưu trữ). Hook `check-conventions` tự soát file sau khi ghi; hook `guard-migrations` hỏi lại trước khi sửa migration đã lên `main`.
+Quy ước gốc: `CLAUDE.md` (mục Flyway), [`docs/db/quy-uoc.md`](../../../docs/db/quy-uoc.md) (cột chung, kiểu, RLS, trigger, quyền, máy kiểm), ADR 0004 và ADR 0011 (RLS, role, biến phiên), ADR 0005 (schema + Flyway theo module), ADR 0010 (khóa chính), mục 12 (lưu trữ). Hook `check-conventions` tự soát file sau khi ghi; hook `guard-migrations` hỏi lại trước khi sửa migration đã lên `main`.
 
 ## 1. Chọn schema
 
@@ -28,21 +28,26 @@ node .claude/skills/mep-migration/scripts/new-migration.mjs <schema> <mo_ta_snak
 ```
 
 - Không cờ: file chỉ có phần đầu, dùng cho `alter table`, index, nạp dữ liệu.
-- `--table <bang>`: khung bảng nghiệp vụ (`id`, `tenant_id`, cột audit, `version`, index tenant, RLS + policy).
-- `--document`: thêm cột chứng từ (`org_unit_id`, `doc_date`, `doc_no`, `status`, `reversal_of_id`, `retention_class`, `retention_until`, `content_hash`), index duy nhất số chứng từ và trigger chặn xóa khi không còn là nháp.
+- `--table <bang>`: khung bảng nghiệp vụ theo `docs/db/quy-uoc.md`: `id uuid` (không default), `tenant_id`, `version bigint not null`, cột audit `created_*`/`updated_*` đều `not null` và không `default now()`, index tenant, `enable` + `force row level security`, policy `nullif(…)` đúng chuẩn, `comment on table`; kèm dòng gợi ý `unique (tenant_id, id)` (đích khóa ngoại ghép) để bỏ comment khi bảng có bảng dòng.
+- `--document`: thêm cột chứng từ (`org_unit_id`, `doc_date`, `doc_no`, `status text` + `check`, `reversal_of_id`, `retention_class`, `retention_until`, `content_hash`), index duy nhất số chứng từ và hai trigger dùng hàm chung của `plt`: `plt.forbid_delete_unless_draft()` (MEP01) và `plt.forbid_change_when_posted()` (MEP02); không tạo hàm riêng mỗi schema.
 - `--dry-run`: chỉ in ra, không ghi.
 
 Script đặt phiên bản theo giờ máy và luôn lớn hơn mọi phiên bản đã có, nên không trùng giữa các thư mục. Mô tả viết snake_case tiếng Anh theo `docs/thuat-ngu.md` (ví dụ `create_sales_order`).
 
-Khung mẫu có dòng "KHUNG MẪU": kiểu khóa chính (`uuid`), kiểu `tenant_id` và biến phiên `app.tenant_id` là **đề xuất** chờ chốt ở GĐ 0. Khi bảng `plt` đầu tiên đã chốt các điểm này, sửa script cho khớp rồi mới dùng tiếp; xóa dòng "KHUNG MẪU" khỏi migration sau khi đã kiểm tra.
+Khung mẫu đã khớp quy ước chốt ở M2 (ADR 0010, 0011): không còn phần chờ chốt. Điền mô tả tiếng Việt vào `comment on table`, thêm cột nghiệp vụ, bỏ các dòng gợi ý không dùng. Script chỉ sinh khung; sửa quy ước thì sửa `docs/db/quy-uoc.md` và script cùng lúc.
 
 ## 3. Viết nội dung
 
 - Ghi rõ schema ở mọi đối tượng (`create table sal.x`, `on sal.x`, `references sal.x(id)`).
 - Tham chiếu module khác: chỉ cột id + comment bảng đích, không khóa ngoại (`customer_id uuid not null -- id của md.customer`).
 - Tiền VND `numeric(19,0)`; đơn giá, số lượng `numeric(19,4)`. Không dùng kiểu số thực.
-- Bảng dùng chung mọi tenant: thêm `-- global: <lý do>` ngay trên `create table`, không có `tenant_id`/RLS.
-- `comment on table/column` bằng tiếng Việt cho bảng và cột quan trọng.
+- Bảng dùng chung mọi tenant: thêm `-- global: <lý do>` ngay trên `create table` **và** để comment bảng bắt đầu bằng `global:`; không có `tenant_id`/RLS.
+- Policy RLS đúng nguyên văn khung mẫu (`using` và `with check` cùng biểu thức `nullif(current_setting('app.tenant_id', true), '')::uuid`) cùng `enable` và `force row level security`; không thêm policy permissive khác.
+- Bảng dòng của chứng từ nằm cùng schema với bảng đầu: khóa ngoại ghép `foreign key (tenant_id, <đầu>_id) references <schema>.<đầu> (tenant_id, id)`, bảng đầu có `unique (tenant_id, id)`, và một index bắt đầu bằng đúng các cột của khóa ngoại.
+- Trạng thái `text` + `check`, không enum PostgreSQL; chuỗi có giới hạn nghiệp vụ `varchar(n)`; thời điểm `timestamptz`.
+- Bảng chỉ thêm dòng: `revoke update, delete on <bảng> from mep_app` và trigger `plt.append_only()` (MEP03).
+- `comment on table` (bắt buộc) và `comment on column` (cột quan trọng) bằng tiếng Việt.
+- Migration dữ liệu trên bảng có `tenant_id` phải tự đặt `app.tenant_id`: `force row level security` áp cả `mep_owner` (ADR 0011).
 - Nạp dữ liệu sẵn:
   - Tham số pháp lý vào `plt.legal_param` (migration trong thư mục `plt`): mỗi dòng có `effective_from`, `source_doc`; số liệu 2026 theo mục 8 — đối chiếu văn bản gốc.
   - Hệ thống tài khoản TT99 vào `acc` (71 tài khoản cấp 1); không có TK 611, 631.
@@ -59,5 +64,5 @@ Không bao giờ sửa migration đã lên `main` — sửa sai bằng migration
 ## 5. Kiểm chứng
 
 - Đọc lại thông báo của hook sau khi ghi file; sửa hết mục bị chặn.
-- Chạy `SchemaMigrationIT` (cần Docker) hoặc `/verify`. Docker tắt thì test tự bỏ qua — báo rõ là chưa kiểm chứng được migration.
+- Chạy `SchemaMigrationIT` và `SchemaLintIT` (cần Docker) hoặc `/verify`. `SchemaLintIT` kiểm quy ước bảng bằng catalog PostgreSQL (RLS đủ bộ, policy chuẩn, khóa chính `id uuid`, comment, kiểu số và thời điểm, khóa ngoại): đỏ thì sửa migration, không nới luật. Docker tắt thì test tự bỏ qua — báo rõ là chưa kiểm chứng được migration.
 - Bảng mới có `tenant_id` → cần test cách ly tenant (rules/testing.md).

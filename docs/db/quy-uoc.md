@@ -1,0 +1,183 @@
+# Quy ước database
+
+Áp cho mọi migration trong `mep-core/src/main/resources/db/migration/<schema>/`. Quyết định gốc: [ADR 0004](../adr/0004-multi-tenant-rls.md) (cách ly tenant), [ADR 0005](../adr/0005-schema-va-flyway-theo-module.md) (schema và Flyway), [ADR 0010](../adr/0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md) (khóa chính), [ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md) (role, RLS, biến phiên). Tên và cách đặt migration: [CLAUDE.md](../../CLAUDE.md), mục Flyway.
+
+Phần lớn quy ước được `SchemaLintIT` kiểm trong build ([Máy kiểm](#máy-kiểm)); mục nào chưa có máy kiểm thì ghi rõ.
+
+## Tên
+
+- Bảng và cột: `snake_case` tiếng Anh, số ít, theo [thuật ngữ](../thuat-ngu.md) (`sal.sales_order`, `sal.sales_order_line`). Thuật ngữ mới thì thêm vào `thuat-ngu.md` trước.
+- Luôn ghi rõ schema ở mọi đối tượng (`create table sal.sales_order`, `on sal.sales_order`, `references sal.sales_order`); không dựa vào `search_path`.
+- Index: `<bảng>_<mục đích>_idx`, index duy nhất `…_uq` (ví dụ `sales_order_tenant_idx`, `sales_order_doc_no_uq`).
+- Comment (`comment on table`, `comment on column`) bằng tiếng Việt. **Mọi bảng có comment**; cột quan trọng cũng nên có.
+
+## Cột chung
+
+Mọi bảng nghiệp vụ có các cột dưới đây, đều `not null`:
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | `uuid primary key` | UUID v7 do ứng dụng sinh, **không có `default`** |
+| `tenant_id` | `uuid not null` | Cách ly bằng RLS (xem dưới) |
+| `version` | `bigint not null` | Khóa lạc quan (`@Version`) |
+| `created_at`, `updated_at` | `timestamptz not null` | Ứng dụng đặt theo bean `Clock` |
+| `created_by`, `updated_by` | `uuid not null` | Người dùng từ `TenantContext` (`TenantContext.SYSTEM_USER_ID` cho job) |
+
+- **Không dùng `default now()`** và không `default` cho `id`, `version`, `created_*`, `updated_*`: ứng dụng đặt, giờ lấy từ `Clock` để test cố định được thời điểm; để database tự đặt thì hai nguồn giờ có thể lệch nhau. Cột trạng thái và lớp lưu trữ của chứng từ có `default` do khung mẫu `--document` đặt sẵn (`DRAFT`, `R10`).
+- Khóa chính đúng một cột tên `id`, kiểu `uuid`. Thực thể Java kế thừa `BaseEntity`/`TenantEntity` ([ADR 0012](../adr/0012-nhan-dung-chung-trong-platform.md)) thì ánh xạ khớp bộ cột này.
+- Bảng chỉ thêm dòng (nhật ký, sổ chỉ ghi thêm) không sửa dòng nên không cần `version`, `updated_*`.
+- Cột phạm vi dữ liệu theo đơn vị (`org_unit_id uuid not null`) thêm khi bảng cần lọc theo pháp nhân, chi nhánh.
+
+## Kiểu dữ liệu
+
+| Nội dung | Kiểu | Không dùng |
+|---|---|---|
+| Thời điểm | `timestamptz` | `timestamp` (không múi giờ) |
+| Ngày (ngày chứng từ, hiệu lực) | `date` | |
+| Tiền VND | `numeric(19,0)` | `real`, `double precision`, `float`, `money` |
+| Đơn giá, số lượng | `numeric(19,4)` | như trên |
+| Trạng thái, loại | `text` + `check (… in (…))` | `enum` của PostgreSQL |
+| Chuỗi có giới hạn nghiệp vụ (mã, số chứng từ, mã số thuế) | `varchar(n)` | |
+| Chuỗi tự do (ghi chú, mô tả) | `text` | |
+
+- `numeric` luôn khai báo độ chính xác; `numeric` trần bị chặn.
+- Trạng thái dùng `text` kèm `check` để thêm giá trị mới chỉ cần đổi ràng buộc, không phải đổi kiểu như `enum`.
+- Tham chiếu sang **module khác** (schema khác) chỉ lưu id, **không khóa ngoại**, và ghi bảng đích trong comment: `customer_id uuid not null -- id của md.customer`. Dữ liệu của module khác đọc qua API của nó.
+
+## Mẫu đầu – dòng chứng từ
+
+Bảng dòng nằm cùng schema với bảng đầu, có cột `<đầu>_id`, khóa ngoại và index. Cả hai bảng đều có `tenant_id`.
+
+**Khóa ngoại giữa hai bảng tenant trong cùng schema dùng khóa ghép `(tenant_id, <đầu>_id)`.** Kiểm tra toàn vẹn tham chiếu của PostgreSQL bỏ qua RLS, nên khóa ngoại một cột cho phép dòng của tenant A trỏ vào đầu chứng từ của tenant B mà không bị chặn. Khóa ghép buộc dòng và đầu cùng tenant ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)).
+
+```sql
+create table sal.sales_order (
+    id uuid primary key,
+    tenant_id uuid not null,
+    -- … cột chứng từ và cột nghiệp vụ …
+    constraint sales_order_tenant_id_uq unique (tenant_id, id)   -- đích của khóa ngoại ghép
+);
+
+create table sal.sales_order_line (
+    id uuid primary key,
+    tenant_id uuid not null,
+    sales_order_id uuid not null,
+    line_no integer not null,
+    quantity numeric(19,4) not null,
+    unit_price numeric(19,4) not null,
+    -- … version, created_*, updated_* …
+    constraint sales_order_line_order_fk
+        foreign key (tenant_id, sales_order_id) references sal.sales_order (tenant_id, id)
+);
+
+-- Một index bắt đầu bằng đúng các cột của khóa ngoại vừa phục vụ khóa ngoại, vừa đảm bảo số dòng không trùng.
+create unique index sales_order_line_order_no_uq on sal.sales_order_line (tenant_id, sales_order_id, line_no);
+```
+
+- Khóa ngoại phải có index bắt đầu bằng đúng các cột của nó (`FOREIGN_KEY_WITHOUT_INDEX`).
+- Chưa có luật tự động kiểm khóa ghép: `SchemaLintIT` hiện chỉ cấm khóa ngoại chéo schema và đòi index, còn các bảng mẫu của test (`tst.sample_document_line`) vẫn dùng khóa ngoại một cột. Luật kiểm khóa ghép được thêm ở mốc sau; đến lúc đó người viết migration và người review tự giữ quy ước này.
+
+## Cách ly tenant (Row-Level Security)
+
+Mọi bảng có `tenant_id` bật RLS đầy đủ trong cùng migration tạo bảng ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)):
+
+```sql
+create index sales_order_tenant_idx on sal.sales_order (tenant_id);
+
+alter table sal.sales_order enable row level security;
+alter table sal.sales_order force row level security;   -- chủ bảng (mep_owner) cũng chịu policy
+create policy sales_order_tenant_isolation on sal.sales_order
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+```
+
+- Biểu thức luôn đúng dạng trên, cả `using` lẫn `with check`; không tự sáng tạo biểu thức khác.
+- Index theo tenant: bảng có index nào bắt đầu bằng `tenant_id` (như `unique (tenant_id, id)` hay index của bảng dòng ở trên) thì không cần thêm `…_tenant_idx`.
+- `nullif(…, '')` để biến phiên rỗng hoặc chưa đặt cho kết quả `null` (0 dòng) thay vì lỗi ép kiểu.
+- Biến `app.tenant_id` do transaction đặt ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)); truy cập ngoài transaction thấy 0 dòng.
+- Policy chuẩn là policy permissive, áp cho mọi lệnh và mọi role (không ghi `for` và `to`: mặc định là `for all to public`). Thêm policy permissive khác trên bảng tenant làm hở cách ly, nên bị chặn (xem `TENANT_POLICY_WEAKENED`).
+
+## Bảng dùng chung mọi tenant (global)
+
+Bảng không có `tenant_id` (tham số pháp lý, danh mục quyền hệ thống…) đánh dấu ở hai nơi:
+
+```sql
+-- global: tham số pháp lý dùng chung cho mọi tenant
+create table plt.legal_param ( … );
+comment on table plt.legal_param is 'global: tham số pháp lý có ngày hiệu lực, dùng chung cho mọi tenant';
+```
+
+- Dòng `-- global: <lý do>` ngay trên `create table` để hook `check-conventions` không báo thiếu `tenant_id`.
+- Comment của bảng bắt đầu bằng `global:` để `SchemaLintIT` nhận ra (`GLOBAL_TABLE_WITHOUT_MARKER`).
+- Bảng global không có RLS; vẫn có khóa chính `id uuid` và comment như mọi bảng.
+
+## Hàm trigger dùng chung
+
+Ba hàm ở schema `plt` (migration `V202611221320__plt_shared_trigger_functions.sql`), mỗi hàm báo lỗi với SQLSTATE riêng để tầng ứng dụng nhận ra và trả thông điệp phù hợp:
+
+| Hàm | Gắn vào | SQLSTATE | Chặn |
+|---|---|---|---|
+| `plt.forbid_delete_unless_draft()` | `before delete … for each row` | `MEP01` | Xóa dòng có `status` khác `'DRAFT'` (chứng từ đã duyệt hoặc ghi sổ chỉ hủy bằng chứng từ đảo, mục 12.2) |
+| `plt.forbid_change_when_posted()` | `before update … for each row` | `MEP02` | Sửa dòng có `status = 'POSTED'` theo giá trị cũ; chuyển `APPROVED` sang `POSTED` vẫn được |
+| `plt.append_only()` | `before update or delete … for each row` | `MEP03` | Mọi sửa và xóa trên bảng chỉ thêm dòng |
+
+- Hai hàm đầu đọc cột `id` và `status` của dòng cũ (`status` là chữ `DRAFT`, `POSTED`…), nên bảng dùng chúng phải có đúng hai cột đó. `plt.append_only()` không đòi cột nào.
+- Trigger gắn vào bảng nào thì viết trong migration của schema sở hữu bảng đó; không tạo hàm riêng mỗi schema:
+
+```sql
+create trigger sales_order_forbid_delete before delete on sal.sales_order
+    for each row execute function plt.forbid_delete_unless_draft();
+create trigger sales_order_forbid_change_when_posted before update on sal.sales_order
+    for each row execute function plt.forbid_change_when_posted();
+```
+
+- Trigger áp cho mọi role kể cả `mep_owner`, nên là lớp chặn cuối khi quyền bị cấp nhầm.
+
+## Quyền
+
+- Ba role: `mep_owner` (Flyway, chủ bảng), `mep_app` (ứng dụng, chỉ DML), `mep_readonly` (chỉ `select`); chi tiết ở [ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md). Role tạo bởi `infra/db/init/01-roles.sql`.
+- Quyền trên bảng và sequence mới **tự có** nhờ default privileges: mỗi schema có migration `V…__<schema>_grants.sql` cấp `usage` trên schema và `alter default privileges for role mep_owner in schema <schema> …`. Migration tạo bảng không cần `grant`. Thêm schema mới thì thêm migration cấp quyền tương ứng.
+- **Bảng chỉ thêm dòng** (nhật ký thay đổi, sổ chỉ ghi thêm) thu bớt quyền ngay trong migration tạo bảng, kèm trigger `plt.append_only()` (ví dụ với `plt.audit_log`):
+
+```sql
+revoke update, delete on plt.audit_log from mep_app;
+create trigger audit_log_append_only before update or delete on plt.audit_log
+    for each row execute function plt.append_only();
+```
+
+  `revoke` chặn sớm bằng lỗi quyền (`42501`); trigger là lớp thứ hai (`MEP03`), vẫn chặn khi ai đó cấp lại quyền.
+- `mep_app` và `mep_readonly` chỉ được dùng schema, không tạo được đối tượng trong đó; `DatabaseRolesIT` kiểm điều này.
+- Migration dữ liệu trên bảng có `tenant_id` phải tự đặt `app.tenant_id`, vì RLS ép cả `mep_owner` ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)).
+
+## Máy kiểm
+
+`SchemaLintIT` (`mep-core/src/test/java/vn/mep/SchemaLintIT.java`, cần Docker) chạy `SchemaLinter` trên database đã migrate xong, đọc catalog PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_policy`, `pg_type`). Phạm vi: 11 schema của module và schema `tst` của test; bảng `plt.flyway_schema_history` do Flyway tạo được miễn. Bảng nào trái quy ước thì build đỏ, thông báo ghi tên luật và tên đối tượng.
+
+Hai fixture tự kiểm bộ kiểm (`mep-core/src/test/resources/db/lint/`): `bad-conventions.sql` phải bắt đủ từng luật, `good-conventions.sql` không được bị báo gì.
+
+| Luật (`LintRule`) | Bắt khi |
+|---|---|
+| `PRIMARY_KEY_NOT_ID_UUID` | Bảng không có khóa chính đúng một cột tên `id` kiểu `uuid` |
+| `TABLE_COMMENT_MISSING` | Bảng không có comment hoặc comment rỗng |
+| `GLOBAL_TABLE_WITHOUT_MARKER` | Bảng không có `tenant_id` mà comment không bắt đầu bằng `global:` |
+| `TENANT_ID_NOT_UUID_NOT_NULL` | Cột `tenant_id` không phải `uuid not null` |
+| `RLS_NOT_ENABLED` | Bảng có `tenant_id` chưa `enable row level security` |
+| `RLS_NOT_FORCED` | Bảng có `tenant_id` chưa `force row level security` |
+| `TENANT_POLICY_MISSING` | Bảng có `tenant_id` không có policy chuẩn (xem dưới) |
+| `TENANT_POLICY_WEAKENED` | Bảng có `tenant_id` có policy permissive không đạt chuẩn (lệnh hẹp hơn, role hẹp hơn, biểu thức khác, `with check` lỏng…) |
+| `FLOATING_POINT_OR_MONEY_COLUMN` | Cột `real`, `double precision` hoặc `money` |
+| `NUMERIC_WITHOUT_PRECISION` | Cột `numeric` không khai báo độ chính xác |
+| `TIMESTAMP_WITHOUT_TIME_ZONE` | Cột `timestamp without time zone` |
+| `CROSS_SCHEMA_FOREIGN_KEY` | Khóa ngoại trỏ sang bảng ở schema khác |
+| `FOREIGN_KEY_WITHOUT_INDEX` | Khóa ngoại không có index nào bắt đầu bằng đúng các cột của nó (index một phần hoặc chưa hợp lệ không tính) |
+| `ENUM_TYPE` | Có kiểu `enum` của PostgreSQL trong schema được kiểm |
+
+**Policy chuẩn của bảng tenant** là một policy `for all`, `to public`, permissive, có `using` đúng biểu thức chuẩn và `with check` để trống hoặc đúng biểu thức chuẩn. Biểu thức so với dạng PostgreSQL 17 in lại (`pg_get_expr`) sau khi viết thường và gộp khoảng trắng: `(tenant_id = (nullif(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`; so bằng chứ không so chuỗi con, nên `… or true`, so sánh cột khác hay `with check (true)` đều không lọt. Policy permissive được OR với nhau nên một policy lỏng làm hở cách ly dù đã có policy chuẩn; vì vậy mọi policy permissive khác chuẩn đều bị `TENANT_POLICY_WEAKENED` (và bảng chỉ có policy lỏng thì bị thêm `TENANT_POLICY_MISSING`). Policy restrictive không bị luật này báo. Đổi phiên bản PostgreSQL mà cách in biểu thức đổi thì sửa hằng `CANONICAL_TENANT_POLICY` trong `SchemaLinter` (fixture đúng sẽ đỏ ngay).
+
+**Máy chưa kiểm** (giữ bằng review và hook `check-conventions`): bộ cột chung `version`, `created_*`, `updated_*`; khóa ghép đầu – dòng; ràng buộc `check` của trạng thái; trigger và `revoke` của bảng chỉ thêm; nội dung tiếng Việt của comment; `varchar(n)` so với `text`.
+
+Chạy riêng:
+
+```bash
+./mvnw -B -pl mep-core -am verify -DskipUTs -Dit.test=SchemaLintIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false
+```

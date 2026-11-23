@@ -31,7 +31,7 @@ Cấu hình dùng chung cho cả nhóm (commit vào repo), trừ `settings.local
 | Skill | Dùng khi |
 |---|---|
 | `mep-feature` | Triển khai một việc nghiệp vụ trọn vòng — skill điều phối chính |
-| `mep-migration` | Tạo/sửa migration Flyway; có script `scripts/new-migration.mjs` sinh đúng tên và khung bảng |
+| `mep-migration` | Tạo/sửa migration Flyway; có script `scripts/new-migration.mjs` sinh đúng tên và khung bảng theo `docs/db/quy-uoc.md` |
 | `mep-module-boundary` | Thêm API/sự kiện, phụ thuộc giữa module, đảo phụ thuộc với accounting, đọc lỗi `ModularityTests` |
 | `mep-document` | Chứng từ: vòng đời, duyệt, cấp số, chứng từ đảo, nhật ký, lưu trữ |
 | `mep-posting` | Sự kiện hạch toán, posting rule, Nợ = Có, kỳ khóa |
@@ -69,7 +69,7 @@ Cấu hình dùng chung cho cả nhóm (commit vào repo), trừ `settings.local
 |---|---|---|
 | `session-context.mjs` | Đầu phiên, sau `/clear`, sau compact | Đưa vào ngữ cảnh: nhánh git, JDK, giai đoạn đang làm (`base` trước, rồi `gd0`…), việc kế tiếp |
 | `guard-migrations.mjs` | Trước Edit/Write | Hỏi lại trước khi sửa migration đã có trên `main` |
-| `check-conventions.mjs` | Sau Edit/Write | Soát quy ước Java/SQL để báo sớm (chốt chặn là build: `ArchitectureRulesTest`, NullAway, Spotless, enforcer — ADR 0009); vi phạm chắc chắn → Claude phải sửa ngay; dấu hiệu đáng ngờ → nhắc Claude tự xét |
+| `check-conventions.mjs` | Sau Edit/Write | Soát quy ước Java/SQL để báo sớm (chốt chặn là build: `ArchitectureRulesTest`, `SchemaLintIT` (quy ước bảng), NullAway, Spotless, enforcer — ADR 0009, `docs/db/quy-uoc.md`); vi phạm chắc chắn → Claude phải sửa ngay; dấu hiệu đáng ngờ → nhắc Claude tự xét |
 
 Hook chạy bằng `node` dạng exec (không qua shell), nên chạy được cả khi Claude Code dùng Git Bash lẫn PowerShell.
 

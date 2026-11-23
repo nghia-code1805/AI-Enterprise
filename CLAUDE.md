@@ -7,9 +7,9 @@ Hướng dẫn cho Claude Code (và người mới vào dự án) khi làm việ
 MEP là hệ thống quản trị doanh nghiệp sản xuất (ERP) bán dạng SaaS multi-tenant, kế toán theo Thông tư 99/2025/TT-BTC. Kiến trúc: lõi modular monolith (Spring Boot 4.1 + Spring Modulith 2.1, Java 21) + một integration-gateway, trên một PostgreSQL.
 
 - **Đặc tả:** `docs/spec/01..14-*.md`, chép từ file `Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx` ở thư mục gốc (docx là bản gốc). Đọc mục liên quan trước khi làm một tính năng; số mục trong code/tài liệu ("mục 7") khớp số file.
-- **Quyết định kiến trúc:** `docs/adr/`. **Thuật ngữ Việt ↔ tên trong code:** `docs/thuat-ngu.md`.
+- **Quyết định kiến trúc:** `docs/adr/`. **Thuật ngữ Việt ↔ tên trong code:** `docs/thuat-ngu.md`. **Quy ước database** (cột chung, kiểu, RLS, trigger, quyền, luật của `SchemaLintIT`): `docs/db/quy-uoc.md`.
 - **Tiến độ:** `docs/phases/base/README.md` (nền tảng kỹ thuật, làm trước GĐ 0) và `docs/phases/gd0..gd5/README.md` — đánh dấu checklist và ghi nhật ký khi xong việc.
-- **Hiện trạng:** mới có khung. 11 module có `XxxApi` rỗng, 11 schema rỗng; GĐ 0 chưa bắt đầu.
+- **Hiện trạng:** nền tảng kỹ thuật làm xong M1 (rào chắn build) và M2 (role DB, nhân dùng chung `platform.kernel`, hạ tầng test, `SchemaLintIT`). 11 module có `XxxApi` rỗng, 11 schema chưa có bảng nghiệp vụ; GĐ 0 chưa bắt đầu.
 
 ## Lệnh
 
@@ -75,7 +75,7 @@ vn.mep.<module>/
 ## Quy tắc module (bắt buộc — `ModularityTests` làm hỏng build nếu vi phạm)
 
 1. Chiều phụ thuộc: phân hệ nghiệp vụ → `masterdata` → `platform`, không có chiều ngược lại. `platform` không phụ thuộc module nào; `masterdata` chỉ phụ thuộc `platform`.
-2. Module khác chỉ được dùng `XxxApi` (gói gốc) và gói `events`; không chạm `internal`.
+2. Module khác chỉ được dùng `XxxApi` (gói gốc) và gói `events` (riêng `platform` còn mở gói `kernel`, [ADR 0012](docs/adr/0012-nhan-dung-chung-trong-platform.md)); không chạm `internal`.
 3. `accounting` chỉ phụ thuộc `platform`, `masterdata` và `<module> :: events` của sales, purchasing, inventory, manufacturing, hr, finance; không gọi ngược để sửa dữ liệu nghiệp vụ.
 4. Mỗi module một schema; không khóa ngoại, không join chéo schema; dữ liệu của module khác đọc qua API của nó.
 5. Thêm module: tạo `package-info.java` có `@ApplicationModule` (lõi dùng `detection-strategy: explicitly-annotated`), thêm schema vào `spring.flyway.schemas`/`locations`, cập nhật danh sách trong `ModularityTests` và bảng trên. Không thêm module ngoài 11 module của đặc tả khi chưa có ADR.
@@ -83,7 +83,7 @@ vn.mep.<module>/
 ## Quy tắc nghiệp vụ và kỹ thuật bắt buộc
 
 - Tiền và số lượng dùng `BigDecimal`: VND scale 0; đơn giá, số lượng scale 4. Cấm `double`/`float` cho tiền và số lượng.
-- Mọi bảng nghiệp vụ có `tenant_id` (và đơn vị khi cần phạm vi dữ liệu); cách ly bằng Row-Level Security ([ADR 0004](docs/adr/0004-multi-tenant-rls.md)).
+- Mọi bảng nghiệp vụ có `tenant_id` (và đơn vị khi cần phạm vi dữ liệu); cách ly bằng Row-Level Security: `enable` + `force`, policy `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`, biến phiên do transaction đặt ([ADR 0004](docs/adr/0004-multi-tenant-rls.md), [ADR 0011](docs/adr/0011-rls-bien-phien-va-role-database.md)). Khóa chính `uuid` v7 do ứng dụng sinh ([ADR 0010](docs/adr/0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md)).
 - Vòng đời chứng từ: Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ. Số chứng từ cấp **khi duyệt**, theo tenant + loại + năm. Người lập không được tự duyệt.
 - Đã ghi sổ thì không sửa, không xóa — chỉ lập chứng từ đảo. Không xóa cứng dữ liệu kế toán (thời hạn lưu trữ ở [mục 12](docs/spec/12-luu-tru.md)).
 - Module nghiệp vụ **không ghi sổ cái**: ghi chứng từ + một dòng `plt.outbox_event` trong cùng transaction; `accounting` hạch toán theo `acc.posting_rule` ([ADR 0002](docs/adr/0002-outbox-trong-postgresql.md), [ADR 0003](docs/adr/0003-hach-toan-qua-su-kien-va-posting-rule.md)).
@@ -99,11 +99,16 @@ vn.mep.<module>/
 
 - Migration ở `mep-core/src/main/resources/db/migration/<schema>/`, tên `V<yyyyMMddHHmm>__<schema>_<mô_tả>.sql` ([ADR 0005](docs/adr/0005-schema-va-flyway-theo-module.md)).
 - Luôn ghi rõ schema (`create table sal.sales_order …`); không dựa vào `search_path`.
+- Quy ước bảng (cột chung, kiểu, RLS đủ bộ, khóa ngoại ghép đầu – dòng, trigger dùng chung, quyền) ở `docs/db/quy-uoc.md`; `SchemaLintIT` làm hỏng build khi migration trái quy ước. Khung bảng sinh bằng `node .claude/skills/mep-migration/scripts/new-migration.mjs`.
 - Không sửa migration đã chạy ở môi trường thật; đổi cấu trúc theo hai bước (thêm trước, xóa ở lần sau).
 - Chỉ profile `api` chạy migration.
 
 ## Bẫy đã biết
 
+- **FORCE RLS áp cả `mep_owner`:** migration dữ liệu (`insert`/`update`/`delete` trên bảng có `tenant_id`) phải tự đặt `set_config('app.tenant_id', '<uuid>', true)`; không đặt thì `insert` bị từ chối còn `update`/`delete` không thấy dòng nào. Migration đổi cấu trúc (DDL) không bị ảnh hưởng ([ADR 0011](docs/adr/0011-rls-bien-phien-va-role-database.md)).
+- **Truy cập DB ngoài transaction thấy 0 dòng:** `app.tenant_id` do transaction đặt lúc bắt đầu, nên query ngoài transaction cho kết quả rỗng chứ không báo lỗi (dễ lầm với "dữ liệu mất"). Tenant chỉ đọc một lần lúc bắt đầu transaction: đổi `TenantContext` giữa chừng không đổi tenant của transaction đang chạy. Ngữ cảnh gắn với luồng: chuyển việc sang luồng khác phải tự mở lại `TenantContext.runAs`.
+- **Dùng kernel:** module nào dùng `TenantContext`, `BaseEntity`, `TenantEntity` khai báo `"platform :: kernel"` trong `allowedDependencies` (bên cạnh `"platform"`) khi module đã có danh sách này, nếu không `ModularityTests` đỏ ([ADR 0012](docs/adr/0012-nhan-dung-chung-trong-platform.md)).
+- **core-worker khởi động sau core-api trên database mới:** cả hai profile chạy Hibernate với `ddl-auto: validate` (đặt ở `application.yml` dùng chung), còn Flyway chỉ chạy ở profile `api`. Khi đã có thực thể, worker khởi động trước khi core-api migrate xong sẽ báo thiếu bảng hoặc cột.
 - **Vòng phụ thuộc với accounting:** accounting phụ thuộc `events` của sales, purchasing, inventory, manufacturing, hr, finance, nên các module này **không được gọi `AccountingApi`** — Spring Modulith coi là vòng. Khi cần dữ liệu kế toán (ví dụ dư nợ để kiểm tra hạn mức), dùng đảo phụ thuộc (module nghiệp vụ khai báo interface trong API của mình, accounting cài đặt) và ghi ADR — xem hệ quả của ADR 0003.
 - **`vn.mep.contracts` nằm dưới `vn.mep`:** vì vậy lõi đặt `spring.modulith.detection-strategy: explicitly-annotated`; gói cấp 1 nào trong `mep-core` thiếu `@ApplicationModule` sẽ làm test fail.
 - **JDK:** máy dev mặc định JDK 8; build bằng JDK 21. Quên đổi thì Maven chết ngay với `Unrecognized option: --add-exports` (từ `.mvn/jvm.config`), chưa tới enforcer.

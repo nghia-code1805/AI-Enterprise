@@ -18,13 +18,15 @@ Mục tiêu của base là mỗi mục tiêu chất lượng có một rào ch�
   - `NO_FLOATING_POINT`: cấm `double`/`float` (cả kiểu hộp `Double`/`Float`) ở field, tham số và kiểu trả về, và cấm gọi hoặc tham chiếu `BigDecimal.doubleValue()`/`floatValue()`;
   - `NO_BIGDECIMAL_FROM_DOUBLE`: cấm `new BigDecimal(double)`, `new BigDecimal(double, MathContext)` và `BigDecimal.valueOf(double)` (xét tham số đầu tiên là `double`; `valueOf(long)` và `valueOf(long, int)` vẫn hợp lệ);
   - `NO_DIVIDE_WITHOUT_SCALE`: `BigDecimal.divide` chỉ dùng dạng `(BigDecimal, int, RoundingMode)`;
-  - `NO_SYSTEM_CLOCK`: cấm `now()` của `java.time` khi không truyền `Clock`;
+  - `NO_SYSTEM_CLOCK`: cấm `now()` của `java.time` khi không truyền `Clock` và cấm `System.currentTimeMillis()` ở mọi nơi; `Clock.systemUTC()`, `Clock.systemDefaultZone()`, `Clock.system(ZoneId)` chỉ được gọi trong lớp `@Configuration` (kể cả qua meta-annotation) để khai báo bean; `System.nanoTime()` vẫn dùng được vì chỉ đo khoảng thời gian;
   - `CONTROLLERS_ONLY_IN_API_PROFILE`: controller phải có `@Profile("api")`;
   - `SCHEDULED_ONLY_IN_WORKER_PROFILE`: lớp có method `@Scheduled` phải có `@Profile("worker")`;
-  - `CONTROLLERS_DO_NOT_USE_REPOSITORIES`: controller không phụ thuộc repository;
-  - `NO_FIELD_INJECTION`: cấm `@Autowired` trên field;
+  - `CONTROLLERS_DO_NOT_USE_REPOSITORIES`: controller không phụ thuộc repository Spring Data, lớp gắn `@Repository` (kể cả qua meta-annotation), `JdbcClient`, `JdbcTemplate`, `NamedParameterJdbcTemplate` hay `EntityManager`;
+  - `NO_FIELD_INJECTION`: cấm field gắn `@Autowired`, `@Value`, `jakarta.inject.Inject` hay `jakarta.annotation.Resource` (field của `record` được loại trừ vì giá trị đến qua constructor);
   - `TENANT_NOT_FROM_REQUEST`: cấm mọi method và constructor (không chỉ controller) có tham số gắn annotation lấy từ request (`@RequestParam`, `@PathVariable`, `@RequestHeader`, `@CookieValue`, `@MatrixVariable`) mà tên chứa "tenant"; tên lấy từ `value`/`name` của annotation, hoặc từ tên tham số khi annotation không ghi tên (build giữ `-parameters`);
   - `EVERY_PACKAGE_NULL_MARKED`: mọi gói có `@NullMarked`.
+
+  Ba quy tắc `NO_SYSTEM_CLOCK`, `CONTROLLERS_DO_NOT_USE_REPOSITORIES` và `NO_FIELD_INJECTION` được mở rộng ở M2 so với bản đầu của M1; danh sách trên là bản hiện hành, nguồn là [`MepArchitectureRules`](../../mep-core/src/test/java/vn/mep/MepArchitectureRules.java).
 
   Test chỉ kiểm classpath của `mep-core` (gồm `mep-contracts`), chưa kiểm `mep-integration`.
 - **Ranh giới Maven module:** `maven-enforcer-plugin` với `bannedDependencies` cấm Spring trong `mep-contracts` (Java thuần) và cấm `mep-core` trong `mep-integration` (gateway không phụ thuộc lõi; chỉ dùng chung `mep-contracts`, theo ADR 0001).
@@ -33,7 +35,7 @@ Mục tiêu của base là mỗi mục tiêu chất lượng có một rào ch�
 - **Dependabot:** hằng tuần cho `maven` và `github-actions`, gom nhóm `spring`, `static-analysis`, `testing`. Bỏ qua bản minor và major của Spring Boot và Spring Modulith: giữ nhánh 4.1 và 2.1, nâng nhánh có kế hoạch mỗi năm (`CLAUDE.md`). Ecosystem `npm` thêm ở M7 (khi có `mep-web`), `docker` thêm ở M6 (khi có Dockerfile).
 - **Độ phủ:** JaCoCo chỉ lập báo cáo, chưa đặt ngưỡng ở M1.
 
-Ngoài phạm vi ADR này: kiểm tra schema bằng catalog PostgreSQL (làm ở M2).
+Ngoài phạm vi ADR này: kiểm tra schema bằng catalog PostgreSQL (làm ở M2: `SchemaLintIT`, xem [quy ước database](../db/quy-uoc.md)).
 
 ## Hệ quả
 

@@ -6,8 +6,10 @@
  *
  *   <schema>      một trong: plt md sal pur inv mfg qms hr acc fin bi
  *   <mo_ta>       snake_case ASCII, ví dụ create_sales_order
- *   --table       thêm khung bảng nghiệp vụ: tenant_id, cột audit, RLS
- *   --document    như --table, thêm cột chứng từ (trạng thái, số, ngày, lưu trữ, mã băm) và trigger chặn xóa
+ *   --table       thêm khung bảng nghiệp vụ theo docs/db/quy-uoc.md: id uuid, tenant_id, cột audit not null không default,
+ *                 version bigint, RLS (enable + force + policy nullif), comment bảng
+ *   --document    như --table, thêm cột chứng từ (trạng thái text + check, số, ngày, lưu trữ, mã băm) và hai trigger dùng
+ *                 hàm chung plt.forbid_delete_unless_draft() / plt.forbid_change_when_posted()
  *   --dry-run     chỉ in đường dẫn và nội dung, không ghi file
  *
  * Phiên bản = thời điểm hiện tại yyyyMMddHHmm (giờ máy), luôn lớn hơn mọi phiên bản đã có trong repo,
@@ -84,7 +86,7 @@ function stamp(d) {
 function render() {
   const header = [
     `-- ${description.replaceAll('_', ' ')} — module ${MODULE_OF[schema]}, schema ${schema}.`,
-    '-- Quy ước: docs/adr/0005-schema-va-flyway-theo-module.md. Luôn ghi rõ schema; không khóa ngoại chéo schema.',
+    '-- Quy ước: docs/adr/0005-schema-va-flyway-theo-module.md và docs/db/quy-uoc.md. Luôn ghi rõ schema; không khóa ngoại chéo schema.',
   ];
   if (!table) return `${header.join('\n')}\n\n`;
 
@@ -93,7 +95,7 @@ function render() {
     '    org_unit_id      uuid        not null,          -- pháp nhân/chi nhánh (phạm vi dữ liệu); id của md.org_unit, không khóa ngoại',
     '    doc_date         date        not null,          -- ngày chứng từ: quyết định kỳ kế toán và tham số pháp lý',
     '    doc_no           varchar(30),                   -- cấp KHI DUYỆT theo tenant + loại + năm; null khi còn nháp',
-    "    status           varchar(20) not null default 'DRAFT'",
+    "    status           text        not null default 'DRAFT'",
     "                     check (status in ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'POSTED')),",
     '    reversal_of_id   uuid,                          -- chứng từ bị đảo, nếu đây là chứng từ đảo',
     "    retention_class  varchar(4)  not null default 'R10' check (retention_class in ('R5', 'R10', 'PERM')),",
@@ -106,19 +108,21 @@ function render() {
   ];
   const lines = [
     ...header,
-    '-- KHUNG MẪU (.claude/skills/mep-migration): kiểu khóa chính, kiểu tenant_id và biến phiên RLS là đề xuất chờ chốt ở GĐ 0',
-    '-- (ADR 0004) — kiểm tra theo bảng đã có trong plt rồi xóa dòng này.',
     '',
     `create table ${t} (`,
-    '    id               uuid        primary key,',
+    '    id               uuid        primary key,       -- UUID v7 do ứng dụng sinh, không default (ADR 0010)',
     '    tenant_id        uuid        not null,',
     ...documentColumns,
-    '    version          bigint      not null default 0, -- khóa lạc quan (@Version)',
-    '    created_at       timestamptz not null default now(),',
+    '    version          bigint      not null,          -- khóa lạc quan (@Version)',
+    '    created_at       timestamptz not null,          -- ứng dụng đặt theo Clock, không default now()',
     '    created_by       uuid        not null,',
-    '    updated_at       timestamptz,',
-    '    updated_by       uuid',
+    '    updated_at       timestamptz not null,',
+    '    updated_by       uuid        not null',
     ');',
+    '',
+    '-- Bảng đầu của một chứng từ có bảng dòng: bỏ dấu -- ở dòng dưới để bảng dòng khai khóa ngoại ghép',
+    `-- (tenant_id, ${table}_id) trỏ vào đây (docs/db/quy-uoc.md, mục "Mẫu đầu – dòng chứng từ").`,
+    `-- alter table ${t} add constraint ${table}_tenant_id_uq unique (tenant_id, id);`,
     '',
     `create index ${table}_tenant_idx on ${t} (tenant_id);`,
   ];
@@ -130,33 +134,30 @@ function render() {
   }
   lines.push(
     '',
-    '-- Cách ly tenant bằng Row-Level Security (ADR 0004). Ứng dụng kết nối bằng role không phải chủ bảng;',
-    '-- nếu buộc dùng chung role với chủ bảng thì bật thêm FORCE ROW LEVEL SECURITY.',
+    '-- Cách ly tenant bằng Row-Level Security (ADR 0004, ADR 0011). FORCE để chủ bảng (mep_owner) cũng chịu policy;',
+    '-- biến phiên rỗng hoặc chưa đặt thì không thấy dòng nào. Biểu thức policy phải đúng nguyên văn (SchemaLintIT kiểm).',
     `alter table ${t} enable row level security;`,
+    `alter table ${t} force row level security;`,
     `create policy ${table}_tenant_isolation on ${t}`,
-    "    using (tenant_id = current_setting('app.tenant_id')::uuid)",
-    "    with check (tenant_id = current_setting('app.tenant_id')::uuid);",
+    "    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)",
+    "    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);",
   );
   if (document) {
     lines.push(
       '',
-      '-- Không xóa cứng: chỉ chứng từ nháp mới xóa được; đã duyệt/ghi sổ thì lập chứng từ đảo (mục 12.2).',
-      '-- Nếu schema đã có hàm này từ migration trước thì xóa đoạn create function bên dưới.',
-      `create or replace function ${schema}.forbid_delete_unless_draft() returns trigger`,
-      '    language plpgsql as $$',
-      'begin',
-      "    if old.status <> 'DRAFT' then",
-      "        raise exception 'Chứng từ % ở trạng thái % không được xóa; hãy lập chứng từ đảo', old.id, old.status;",
-      '    end if;',
-      '    return old;',
-      'end;',
-      '$$;',
-      '',
-      `create trigger ${table}_no_delete before delete on ${t}`,
-      `    for each row execute function ${schema}.forbid_delete_unless_draft();`,
+      '-- Không xóa cứng, không sửa khi đã ghi sổ (mục 12.2): dùng hàm trigger dùng chung của plt (SQLSTATE MEP01, MEP02).',
+      `create trigger ${table}_forbid_delete before delete on ${t}`,
+      '    for each row execute function plt.forbid_delete_unless_draft();',
+      `create trigger ${table}_forbid_change_when_posted before update on ${t}`,
+      '    for each row execute function plt.forbid_change_when_posted();',
     );
   }
-  lines.push('', `comment on table ${t} is '<mô tả tiếng Việt>';`, '');
+  lines.push(
+    '',
+    `comment on table ${t} is '<mô tả tiếng Việt>';`,
+    '-- comment on column … cho cột quan trọng; bảng chỉ thêm dòng thì thêm revoke update, delete ... from mep_app và trigger plt.append_only().',
+    '',
+  );
   return lines.join('\n');
 }
 

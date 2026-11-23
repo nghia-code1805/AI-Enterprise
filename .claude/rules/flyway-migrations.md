@@ -5,16 +5,22 @@ paths:
 
 # Migration Flyway
 
-Quy ước gốc: `CLAUDE.md` (mục Flyway) và ADR 0005. Hook `check-conventions` soát tự động các điểm dưới đây sau mỗi lần ghi file; quy trình đầy đủ ở skill `mep-migration`.
+Quy ước gốc: `CLAUDE.md` (mục Flyway), ADR 0005 và [`docs/db/quy-uoc.md`](../../docs/db/quy-uoc.md) (chi tiết cột, kiểu, RLS, trigger, quyền). Hook `check-conventions` soát nhanh các điểm dưới đây sau mỗi lần ghi file; chốt chặn là `SchemaLintIT` trong build. Quy trình đầy đủ ở skill `mep-migration`.
 
 - **Tạo file bằng script**, không tự đặt tên: `node .claude/skills/mep-migration/scripts/new-migration.mjs <schema> <mo_ta> [--table <bang>] [--document]`. Script lo phiên bản theo thời điểm, không trùng thư mục khác, đúng tiền tố schema.
 - **Ghi rõ schema** ở mọi đối tượng: `create table sal.sales_order`, `create index … on sal.sales_order`, `references sal.sales_order(id)`. Không `set search_path`.
 - **Chỉ chạm schema của thư mục mình.** Không khóa ngoại sang schema khác; cột tham chiếu module khác chỉ lưu id, comment ghi bảng đích (ví dụ `customer_id uuid not null -- id của md.customer`).
-- **Bảng nghiệp vụ** có `tenant_id`, bật RLS và policy cách ly tenant trong cùng migration. Bảng dùng chung mọi tenant (tham số pháp lý, danh mục quyền hệ thống…) ghi `-- global: <lý do>` ngay trên `create table`.
+- **Bảng nghiệp vụ** có `id uuid primary key` (không `default`), `tenant_id uuid not null`, `version bigint not null`, `created_at/by` và `updated_at/by` đều `not null`, không `default now()` (ứng dụng đặt theo `Clock`, ADR 0010).
+- **RLS đủ bộ trong cùng migration tạo bảng:** `enable row level security`, `force row level security` (chủ bảng `mep_owner` cũng chịu policy) và đúng một policy cách ly với `using` và `with check` là `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid` (ADR 0011). Không thêm policy permissive khác.
+- **Bảng dùng chung mọi tenant** (tham số pháp lý, danh mục quyền hệ thống…) ghi `-- global: <lý do>` ngay trên `create table` và comment bảng bắt đầu bằng `global:`.
+- **Đầu – dòng chứng từ:** khóa ngoại ghép `foreign key (tenant_id, <đầu>_id) references <schema>.<đầu> (tenant_id, id)`; bảng đầu có `unique (tenant_id, id)`; khóa ngoại có index bắt đầu bằng đúng các cột của nó (PostgreSQL kiểm khóa ngoại bỏ qua RLS, nên khóa ngoại một cột để lọt dòng chéo tenant).
+- **Kiểu:** thời điểm `timestamptz`; trạng thái `text` + `check` (không enum PostgreSQL); chuỗi có giới hạn nghiệp vụ `varchar(n)`.
+- **Bảng chỉ thêm dòng:** `revoke update, delete … from mep_app` và trigger `plt.append_only()`. Chứng từ dùng `plt.forbid_delete_unless_draft()` và `plt.forbid_change_when_posted()`, không tạo hàm riêng mỗi schema.
 - **Kiểu số:** tiền VND `numeric(19,0)`; đơn giá, số lượng `numeric(19,4)`. Không `real`, `double precision`, `float`, `money`.
-- **Chứng từ:** cột trạng thái (`DRAFT | PENDING_APPROVAL | APPROVED | POSTED`), `doc_no` cấp khi duyệt, `doc_date`, `retention_class`/`retention_until`, `content_hash`, trigger chặn xóa khi không còn là nháp (mục 12). Dùng `--document` để có khung.
+- **Chứng từ:** cột trạng thái `text` (`DRAFT | PENDING_APPROVAL | APPROVED | POSTED`), `doc_no` cấp khi duyệt, `doc_date`, `retention_class`/`retention_until`, `content_hash`, trigger chặn xóa khi không còn là nháp và chặn sửa khi đã ghi sổ (mục 12). Dùng `--document` để có khung.
 - **Đổi cấu trúc hai bước:** thêm cột/bảng mới trước; xóa, đổi tên, đổi kiểu ở lần phát hành sau khi code không còn dùng (rolling deploy 2 bản core-api).
 - **Không sửa migration đã lên `main`** (hook `guard-migrations` sẽ hỏi lại). Sửa sai bằng migration mới.
 - **Dữ liệu nạp sẵn** (tham số pháp lý 2026, hệ thống tài khoản TT99): `insert` có `effective_from`, `source_doc`; đổi luật thì thêm dòng, không `update` dòng cũ. Không có TK 611, 631.
-- Comment trong migration và `comment on table/column` bằng tiếng Việt.
-- Sau khi thêm migration: chạy `SchemaMigrationIT` (cần Docker) hoặc `/verify`.
+- Mọi bảng có `comment on table`; comment trong migration và `comment on table/column` bằng tiếng Việt.
+- **Migration dữ liệu trên bảng có `tenant_id`** phải tự đặt `set_config('app.tenant_id', '<uuid>', true)` trước: `force row level security` áp cả `mep_owner`, không đặt thì `insert` bị từ chối còn `update`/`delete` không thấy dòng nào.
+- Sau khi thêm migration: chạy `SchemaMigrationIT` và `SchemaLintIT` (cần Docker) hoặc `/verify`.
