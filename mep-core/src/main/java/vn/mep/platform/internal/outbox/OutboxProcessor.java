@@ -1,8 +1,11 @@
 package vn.mep.platform.internal.outbox;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -62,6 +65,9 @@ public class OutboxProcessor {
     /** Danh tính cho các bước chỉ ghi trạng thái sự kiện (không chạy handler nào). */
     private static final String BOOKKEEPING_ACTOR = "outbox:processor";
 
+    /** SQLState của hết thời gian chờ khóa dòng (lock_timeout). */
+    private static final String LOCK_NOT_AVAILABLE = "55P03";
+
     private final OutboxStore store;
     private final OutboxHandlerRegistry registry;
     private final WorkerScope scope;
@@ -99,7 +105,15 @@ public class OutboxProcessor {
      *         hay đặt {@code FAILED}); sự kiện bị bỏ qua vì worker khác đang giữ không tính
      */
     public int processBatch() {
-        List<OutboxCandidate> candidates = store.claim(clock.instant(), properties.batchSize());
+        List<OutboxCandidate> candidates;
+        try {
+            candidates = store.claim(clock.instant(), properties.batchSize());
+        } catch (RuntimeException e) {
+            // Không liệt kê được (database lỗi): bỏ qua lần quét này nhưng vẫn làm mới số liệu, để gauge không đứng
+            // yên.
+            log.error("Outbox: không liệt kê được sự kiện đến hạn, bỏ qua lần quét này", e);
+            candidates = List.of();
+        }
         int attempted = 0;
         for (OutboxCandidate candidate : candidates) {
             try {
@@ -108,13 +122,20 @@ public class OutboxProcessor {
                 }
             } catch (RuntimeException e) {
                 // Lỗi hạ tầng (database, ghi trạng thái) của một sự kiện không được chặn các sự kiện còn lại trong lô:
-                // sự kiện
-                // vẫn PENDING nên lần quét sau thử lại.
-                log.error(
-                        "Outbox: không xử lý được sự kiện {} của tenant {}",
-                        candidate.eventId(),
-                        candidate.tenantId(),
-                        e);
+                // sự kiện vẫn PENDING nên lần quét sau thử lại. Hết thời gian chờ khóa (worker khác đang giữ dòng) là
+                // chuyện bình thường khi nhiều worker cùng quét, không phải lỗi.
+                if (isLockTimeout(e)) {
+                    log.warn(
+                            "Outbox: hết thời gian chờ khóa khi xử lý sự kiện {} của tenant {}, lần quét sau thử lại",
+                            candidate.eventId(),
+                            candidate.tenantId());
+                } else {
+                    log.error(
+                            "Outbox: không xử lý được sự kiện {} của tenant {}",
+                            candidate.eventId(),
+                            candidate.tenantId(),
+                            e);
+                }
             }
         }
         refreshBacklog();
@@ -155,28 +176,39 @@ public class OutboxProcessor {
 
     /** Một cặp (sự kiện, handler): một transaction mới theo tenant của sự kiện. */
     private <P> HandlerOutcome runHandler(OutboxCandidate candidate, OutboxHandler<P> handler, Trace trace) {
-        HandlerOutcome outcome = scope.callInTenant(
-                candidate.tenantId(),
-                "outbox:" + handler.name(),
-                handler.permissions(),
-                () -> tx.execute(status -> {
-                    Optional<LockedEvent> locked = store.lockDue(candidate.eventId(), clock.instant());
-                    if (locked.isEmpty()) {
-                        return HandlerOutcome.SKIPPED;
-                    }
-                    LockedEvent event = locked.get();
-                    trace.traceId = event.traceId();
-                    if (store.isHandled(event.eventId(), handler.name())) {
-                        return HandlerOutcome.ALREADY_HANDLED;
-                    }
-                    return withTraceId(event.traceId(), () -> {
-                        P payload = Objects.requireNonNull(
-                                json.read(event.payload(), handler.payloadType()), "Nội dung sự kiện rỗng");
-                        handler.handle(messageOf(event), payload);
-                        store.markHandled(event.tenantId(), event.eventId(), handler.name(), clock.instant());
-                        return HandlerOutcome.HANDLED;
-                    });
-                }));
+        // MDC đặt trước khi mở phạm vi: WorkerScope chỉ sinh traceId mới khi chưa có, nên mọi dòng log của sự kiện này
+        // (handler
+        // đầu tiên, ghi thất bại, DONE) cùng một traceId dù sự kiện không có trace_id.
+        HandlerOutcome outcome = withTraceId(
+                trace.traceId,
+                () -> scope.callInTenant(
+                        candidate.tenantId(),
+                        "outbox:" + handler.name(),
+                        handler.permissions(),
+                        () -> tx.execute(status -> {
+                            Optional<LockedEvent> locked = store.lockDue(candidate.eventId(), clock.instant());
+                            if (locked.isEmpty()) {
+                                return HandlerOutcome.SKIPPED;
+                            }
+                            LockedEvent event = locked.get();
+                            // Sự kiện có trace_id (của request phát sinh nó) thì dùng nó cho mọi bước sau; không thì
+                            // giữ
+                            // traceId sinh riêng cho sự kiện này.
+                            String eventTrace = event.traceId();
+                            if (eventTrace != null) {
+                                trace.traceId = eventTrace;
+                            }
+                            if (store.isHandled(event.eventId(), handler.name())) {
+                                return HandlerOutcome.ALREADY_HANDLED;
+                            }
+                            return withTraceId(trace.traceId, () -> {
+                                P payload = Objects.requireNonNull(
+                                        json.read(event.payload(), handler.payloadType()), "Nội dung sự kiện rỗng");
+                                handler.handle(messageOf(event), payload);
+                                store.markHandled(event.tenantId(), event.eventId(), handler.name(), clock.instant());
+                                return HandlerOutcome.HANDLED;
+                            });
+                        })));
         return Objects.requireNonNull(outcome);
     }
 
@@ -210,13 +242,46 @@ public class OutboxProcessor {
                 return null;
             });
         } catch (RuntimeException e) {
+            withTraceId(trace.traceId, () -> {
+                logFailureNotRecorded(candidate, handler, failure, e);
+                return null;
+            });
+        }
+    }
+
+    /**
+     * Không ghi được lần thất bại: sự kiện vẫn {@code PENDING} và lần quét sau thử lại. Hết thời gian chờ khóa (55P03: worker
+     * khác đang giữ dòng) chỉ là {@code WARN}, vì với nhiều worker cùng quét đó là chuyện thường; lỗi khác là {@code ERROR}.
+     * Lỗi gốc của handler luôn được log kèm để không mất nguyên nhân.
+     */
+    private void logFailureNotRecorded(
+            OutboxCandidate candidate, OutboxHandler<?> handler, Throwable failure, RuntimeException writeError) {
+        if (isLockTimeout(writeError)) {
+            log.warn(
+                    "Outbox: handler {} lỗi ở sự kiện {} nhưng hết thời gian chờ khóa khi ghi lần thất bại; sự kiện vẫn chờ"
+                            + " xử lý",
+                    handler.name(),
+                    candidate.eventId(),
+                    failure);
+        } else {
             log.error(
                     "Outbox: handler {} lỗi ở sự kiện {} nhưng không ghi được lần thất bại; sự kiện vẫn chờ xử lý",
                     handler.name(),
                     candidate.eventId(),
-                    e);
+                    writeError);
             log.error("Lỗi gốc của handler {} ở sự kiện {}", handler.name(), candidate.eventId(), failure);
         }
+    }
+
+    /** Có {@link SQLException} {@code 55P03} (lock_not_available, do {@code lock_timeout}) trong chuỗi nguyên nhân không. */
+    private static boolean isLockTimeout(Throwable failure) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable current = failure; current != null && visited.add(current); current = current.getCause()) {
+            if (current instanceof SQLException sql && LOCK_NOT_AVAILABLE.equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Optional<FailureRecord> writeFailure(OutboxCandidate candidate, OutboxHandler<?> handler, String error) {
@@ -292,18 +357,14 @@ public class OutboxProcessor {
     /** Làm mới gauge tồn đọng; lỗi ở đây không được làm hỏng lần quét đã xử lý xong. */
     private void refreshBacklog() {
         try {
-            Instant now = clock.instant();
-            metrics.updateBacklog(store.stats(now), now);
+            metrics.updateBacklog(store.stats(clock.instant()));
         } catch (RuntimeException e) {
             log.warn("Outbox: không làm mới số liệu tồn đọng", e);
         }
     }
 
-    /** Chạy {@code action} dưới MDC {@code traceId} của sự kiện (nếu có), rồi trả MDC về như trước. */
-    private static <T extends @Nullable Object> T withTraceId(@Nullable String traceId, Supplier<T> action) {
-        if (traceId == null) {
-            return action.get();
-        }
+    /** Chạy {@code action} dưới MDC {@code traceId} đã cho, rồi trả MDC về như trước. */
+    private static <T extends @Nullable Object> T withTraceId(String traceId, Supplier<T> action) {
         String previous = MDC.get(TraceIds.MDC_KEY);
         MDC.put(TraceIds.MDC_KEY, traceId);
         try {
@@ -327,10 +388,12 @@ public class OutboxProcessor {
         HANDLED
     }
 
-    /** traceId của sự kiện, biết được sau khi khóa dòng trong transaction đầu tiên; dùng cho các bước sau và cho log. */
+    /**
+     * traceId dùng cho mọi dòng log của một sự kiện (handler, ghi thất bại, DONE). Khởi tạo bằng một traceId sinh riêng cho
+     * sự kiện; nếu sự kiện có {@code trace_id} (của request đã phát sinh nó) thì thay bằng nó ngay khi khóa được dòng.
+     */
     private static final class Trace {
-        @Nullable
-        String traceId;
+        String traceId = TraceIds.newTraceId();
     }
 
     private record FailureRecord(int attempts, boolean failed, Duration delay) {}

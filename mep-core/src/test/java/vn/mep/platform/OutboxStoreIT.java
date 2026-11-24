@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.mep.platform.internal.outbox.LockedEvent;
 import vn.mep.platform.internal.outbox.OutboxCandidate;
 import vn.mep.platform.internal.outbox.OutboxStats;
 import vn.mep.platform.internal.outbox.OutboxStore;
@@ -528,6 +529,186 @@ class OutboxStoreIT {
         // Tồn đọng không phụ thuộc mốc hỏi: p_now hiện không ảnh hưởng kết quả (giữ trong chữ ký cho nhất quán và dùng
         // sau này).
         assertThat(store.stats(start.plus(Duration.ofHours(2)))).isEqualTo(stats);
+    }
+
+    // --- khóa và ghi trạng thái của worker: mỗi câu SQL tự giữ điều kiện status = PENDING ---
+
+    @Test
+    void lockDueReturnsOnlyPendingEventsThatAreDue() {
+        UUID tenant = UUID.randomUUID();
+        Instant start = Instant.parse("1999-12-01T00:00:00Z");
+        clock.setInstant(start);
+        UUID pending = publishAs(tenant, "tst.LockProbe");
+        UUID done = publishAs(tenant, "tst.LockProbe");
+        UUID failed = publishAs(tenant, "tst.LockProbe");
+        UUID retrying = publishAs(tenant, "tst.LockProbe");
+        markDone(tenant, done, start);
+        markFailed(tenant, failed);
+        markRetrying(tenant, retrying, start.plus(Duration.ofHours(1)));
+
+        Optional<LockedEvent> locked = inTenant(tenant, () -> store.lockDue(pending, start));
+
+        assertThat(locked).hasValueSatisfying(event -> {
+            assertThat(event.eventId()).isEqualTo(pending);
+            assertThat(event.tenantId()).isEqualTo(tenant);
+            assertThat(event.eventType()).isEqualTo("tst.LockProbe");
+            assertThat(event.createdAt()).isEqualTo(start);
+        });
+        // DONE và FAILED không bao giờ được khóa lại; chờ thử lại thì chưa đến hạn.
+        assertThat(inTenant(tenant, () -> store.lockDue(done, start))).isEmpty();
+        assertThat(inTenant(tenant, () -> store.lockDue(failed, start))).isEmpty();
+        assertThat(inTenant(tenant, () -> store.lockDue(retrying, start))).isEmpty();
+        assertThat(inTenant(tenant, () -> store.lockDue(retrying, start.plus(Duration.ofHours(2)))))
+                .isPresent();
+        // Tenant khác không thấy sự kiện (RLS).
+        assertThat(inTenant(UUID.randomUUID(), () -> store.lockDue(pending, start)))
+                .isEmpty();
+    }
+
+    @Test
+    void lockPendingAttemptsReturnsOnlyForPendingEvents() {
+        UUID tenant = UUID.randomUUID();
+        Instant start = Instant.parse("1999-12-02T00:00:00Z");
+        clock.setInstant(start);
+        UUID fresh = publishAs(tenant, "tst.LockProbe");
+        UUID retrying = publishAs(tenant, "tst.LockProbe");
+        UUID done = publishAs(tenant, "tst.LockProbe");
+        UUID failed = publishAs(tenant, "tst.LockProbe");
+        markRetrying(tenant, retrying, start.plus(Duration.ofHours(1)));
+        markDone(tenant, done, start);
+        markFailed(tenant, failed);
+
+        assertThat(inTenant(tenant, () -> store.lockPendingAttempts(fresh))).hasValue(0);
+        // Đang chờ thử lại vẫn khóa được (không kiểm available_at): việc ghi thất bại không được mất.
+        assertThat(inTenant(tenant, () -> store.lockPendingAttempts(retrying))).hasValue(1);
+        // DONE và FAILED không bao giờ được hồi sinh.
+        assertThat(inTenant(tenant, () -> store.lockPendingAttempts(done))).isEmpty();
+        assertThat(inTenant(tenant, () -> store.lockPendingAttempts(failed))).isEmpty();
+    }
+
+    @Test
+    void recordFailureUpdatesPendingEventAndCanMarkItFailed() {
+        UUID tenant = UUID.randomUUID();
+        Instant start = Instant.parse("1999-12-03T00:00:00Z");
+        clock.setInstant(start);
+        UUID retry = publishAs(tenant, "tst.LockProbe");
+        UUID giveUp = publishAs(tenant, "tst.LockProbe");
+        Instant retryAt = start.plusSeconds(10);
+        Instant now = start.plusSeconds(1);
+
+        boolean retried = inTenant(tenant, () -> store.recordFailure(retry, 1, false, retryAt, "lỗi một", now));
+        boolean gaveUp = inTenant(tenant, () -> store.recordFailure(giveUp, 10, true, retryAt, "lỗi mười", now));
+
+        assertThat(retried).isTrue();
+        EventRow retryRow = rowOf(tenant, retry).orElseThrow();
+        assertThat(retryRow.status()).isEqualTo("PENDING");
+        assertThat(retryRow.attempts()).isEqualTo(1);
+        assertThat(retryRow.availableAt()).isEqualTo(retryAt);
+        assertThat(retryRow.lastError()).isEqualTo("lỗi một");
+        assertThat(retryRow.version()).isEqualTo(1);
+        assertThat(retryRow.updatedAt()).isEqualTo(now);
+        assertThat(retryRow.updatedBy()).isEqualTo(TenantContext.SYSTEM_USER_ID);
+        assertThat(gaveUp).isTrue();
+        EventRow giveUpRow = rowOf(tenant, giveUp).orElseThrow();
+        assertThat(giveUpRow.status()).isEqualTo("FAILED");
+        assertThat(giveUpRow.attempts()).isEqualTo(10);
+    }
+
+    @Test
+    void recordFailureChangesNothingOnDoneOrFailedEvents() {
+        UUID tenant = UUID.randomUUID();
+        Instant start = Instant.parse("1999-12-04T00:00:00Z");
+        clock.setInstant(start);
+        UUID done = publishAs(tenant, "tst.LockProbe");
+        UUID failed = publishAs(tenant, "tst.LockProbe");
+        markDone(tenant, done, start);
+        markFailed(tenant, failed);
+        EventRow doneBefore = rowOf(tenant, done).orElseThrow();
+        EventRow failedBefore = rowOf(tenant, failed).orElseThrow();
+        Instant later = start.plusSeconds(60);
+
+        // Gọi thẳng, không qua lockPendingAttempts: chính câu update phải từ chối dòng không còn PENDING.
+        boolean doneChanged = inTenant(tenant, () -> store.recordFailure(done, 5, false, later, "lỗi muộn", later));
+        boolean failedChanged = inTenant(tenant, () -> store.recordFailure(failed, 11, true, later, "lỗi muộn", later));
+
+        assertThat(doneChanged).isFalse();
+        assertThat(failedChanged).isFalse();
+        assertThat(rowOf(tenant, done).orElseThrow()).isEqualTo(doneBefore);
+        assertThat(rowOf(tenant, failed).orElseThrow()).isEqualTo(failedBefore);
+        assertThat(doneBefore.status()).isEqualTo("DONE");
+        assertThat(failedBefore.status()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void markDoneIfCompleteNeedsEveryListedHandler() {
+        UUID tenant = UUID.randomUUID();
+        Instant start = Instant.parse("1999-12-05T00:00:00Z");
+        clock.setInstant(start);
+        UUID event = publishAs(tenant, "tst.LockProbe");
+        Instant doneAt = start.plusSeconds(30);
+        inTenant(tenant, () -> insertHandled(tenant, event, "ke-toan-a", start));
+        // Handler ngoài danh sách đã xong không thay được handler trong danh sách chưa xong.
+        inTenant(tenant, () -> insertHandled(tenant, event, "ngoai-danh-sach", start));
+        EventRow before = rowOf(tenant, event).orElseThrow();
+
+        Optional<Instant> notYet =
+                inTenant(tenant, () -> store.markDoneIfComplete(event, List.of("ke-toan-a", "ke-toan-b"), doneAt));
+
+        assertThat(notYet).isEmpty();
+        assertThat(rowOf(tenant, event).orElseThrow()).isEqualTo(before);
+        assertThat(before.status()).isEqualTo("PENDING");
+
+        inTenant(tenant, () -> insertHandled(tenant, event, "ke-toan-b", start));
+        Optional<Instant> done =
+                inTenant(tenant, () -> store.markDoneIfComplete(event, List.of("ke-toan-a", "ke-toan-b"), doneAt));
+
+        assertThat(done).hasValue(start);
+        EventRow after = rowOf(tenant, event).orElseThrow();
+        assertThat(after.status()).isEqualTo("DONE");
+        assertThat(after.processedAt()).isEqualTo(doneAt);
+        assertThat(after.version()).isEqualTo(1);
+    }
+
+    @Test
+    void markDoneIfCompleteWithoutHandlersMarksPendingEventDone() {
+        UUID tenant = UUID.randomUUID();
+        Instant start = Instant.parse("1999-12-06T00:00:00Z");
+        clock.setInstant(start);
+        UUID event = publishAs(tenant, "tst.LockProbe");
+
+        Optional<Instant> done = inTenant(tenant, () -> store.markDoneIfComplete(event, List.of(), start));
+
+        assertThat(done).hasValue(start);
+        assertThat(rowOf(tenant, event).orElseThrow().status()).isEqualTo("DONE");
+    }
+
+    @Test
+    void markDoneIfCompleteChangesNothingOnDoneOrFailedEvents() {
+        UUID tenant = UUID.randomUUID();
+        Instant start = Instant.parse("1999-12-07T00:00:00Z");
+        clock.setInstant(start);
+        UUID done = publishAs(tenant, "tst.LockProbe");
+        UUID failed = publishAs(tenant, "tst.LockProbe");
+        markDone(tenant, done, start);
+        markFailed(tenant, failed);
+        for (UUID event : List.of(done, failed)) {
+            inTenant(tenant, () -> insertHandled(tenant, event, "ke-toan-a", start));
+        }
+        EventRow doneBefore = rowOf(tenant, done).orElseThrow();
+        EventRow failedBefore = rowOf(tenant, failed).orElseThrow();
+        Instant later = start.plusSeconds(60);
+
+        // Mọi handler đã xong, nhưng sự kiện đã DONE/FAILED nên không được đặt lại (processed_at, version đứng yên).
+        Optional<Instant> doneAgain =
+                inTenant(tenant, () -> store.markDoneIfComplete(done, List.of("ke-toan-a"), later));
+        Optional<Instant> failedDone =
+                inTenant(tenant, () -> store.markDoneIfComplete(failed, List.of("ke-toan-a"), later));
+
+        assertThat(doneAgain).isEmpty();
+        assertThat(failedDone).isEmpty();
+        assertThat(rowOf(tenant, done).orElseThrow()).isEqualTo(doneBefore);
+        assertThat(rowOf(tenant, failed).orElseThrow()).isEqualTo(failedBefore);
+        assertThat(failedBefore.status()).isEqualTo("FAILED");
     }
 
     // --- trợ giúp ---

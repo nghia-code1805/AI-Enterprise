@@ -63,6 +63,15 @@ class OutboxHandlerRegistry {
         this.byEventType = Map.copyOf(sorted);
     }
 
+    /** Tên mọi handler đã đăng ký, sắp theo tên. */
+    List<String> handlerNames() {
+        return byEventType.values().stream()
+                .flatMap(List::stream)
+                .map(OutboxHandler::name)
+                .sorted()
+                .toList();
+    }
+
     /** Handler của {@code eventType}, sắp theo tên; rỗng khi không handler nào đăng ký loại này. */
     List<OutboxHandler<?>> handlersFor(String eventType) {
         return byEventType.getOrDefault(eventType, List.of());

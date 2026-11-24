@@ -3,6 +3,7 @@ package vn.mep.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +43,7 @@ import vn.mep.testsupport.sample.OutboxPairHandlerB;
 import vn.mep.testsupport.sample.OutboxProbe;
 import vn.mep.testsupport.sample.OutboxProbeHandler;
 import vn.mep.testsupport.sample.OutboxProbePayload;
+import vn.mep.testsupport.sample.OutboxSwallowHandler;
 
 /**
  * Worker outbox trên PostgreSQL thật (ADR 0002, ADR 0017): mỗi cặp (sự kiện, handler) chạy một transaction dưới tenant của
@@ -49,8 +52,9 @@ import vn.mep.testsupport.sample.OutboxProbePayload;
  * <p>
  * Mọi IT dùng chung một database và {@code processBatch} lấy mọi sự kiện đến hạn của mọi tenant, nên mỗi test dùng tenant
  * ngẫu nhiên, chỉ khẳng định về sự kiện của chính nó (không bao giờ về số dòng toàn bảng), và <b>xóa sự kiện của mình ở
- * {@code @AfterEach}</b>. Test dọn dùng mốc thời gian 1998–2001 mà test khác không dùng; test số liệu đo độ lệch so với một
- * lần quét làm mốc.
+ * {@code @AfterEach}</b>. Test dọn dùng mốc thời gian 1990–1991, trước mọi mốc mà test khác dùng ({@code OutboxStoreIT}
+ * 1998–1999, {@code IdempotencyStoreIT} 2001), nên lần dọn (xóa sự kiện {@code DONE} cũ của <b>mọi</b> tenant) không bao giờ
+ * chạm sự kiện của test khác; test số liệu đo độ lệch so với một lần quét làm mốc.
  */
 @MepWorkerIntegrationTest
 class OutboxProcessorIT {
@@ -336,14 +340,14 @@ class OutboxProcessorIT {
     void purgeDeletesOnlyOldDoneEventsOfEveryTenant() {
         UUID tenant1 = UUID.randomUUID();
         UUID tenant2 = UUID.randomUUID();
-        Instant cutoff = Instant.parse("2000-01-01T00:00:00Z");
+        Instant cutoff = Instant.parse("1991-01-01T00:00:00Z");
         // retention mặc định 7 ngày: đặt đồng hồ sau mốc cắt đúng 7 ngày.
         clock.setInstant(cutoff.plus(Duration.ofDays(7)));
-        Instant createdAt = Instant.parse("1998-01-01T00:00:00Z");
+        Instant createdAt = Instant.parse("1990-01-01T00:00:00Z");
         Instant farFuture = Instant.parse("2099-01-01T00:00:00Z");
 
         UUID oldDone1 = insertEvent(tenant1, "DONE", createdAt, createdAt, cutoff.minusSeconds(1));
-        UUID oldDone2 = insertEvent(tenant2, "DONE", createdAt, createdAt, Instant.parse("1998-07-01T00:00:00Z"));
+        UUID oldDone2 = insertEvent(tenant2, "DONE", createdAt, createdAt, Instant.parse("1990-07-01T00:00:00Z"));
         UUID boundaryDone = insertEvent(tenant1, "DONE", createdAt, createdAt, cutoff);
         UUID recentDone = insertEvent(tenant2, "DONE", createdAt, createdAt, cutoff.plus(Duration.ofDays(4)));
         UUID oldPending = insertEvent(tenant1, "PENDING", createdAt, farFuture, null);
@@ -411,7 +415,11 @@ class OutboxProcessorIT {
         assertThat(gauge("failed")).isEqualTo(failed0 + 1);
         // Tuổi sự kiện PENDING cũ nhất tính từ created_at (kể cả sự kiện chờ hẹn): ít nhất là của sự kiện cũ nhất ở
         // đây.
-        assertThat(meters.get("mep.outbox.pending.oldest.age").gauge().value()).isGreaterThanOrEqualTo(100.0);
+        double age = meters.get("mep.outbox.pending.oldest.age").gauge().value();
+        assertThat(age).isGreaterThanOrEqualTo(100.0);
+        // Tuổi tính từ đồng hồ lúc scrape, không phải lúc quét: worker kẹt (không quét nữa) thì gauge vẫn tăng.
+        clock.advance(Duration.ofSeconds(60));
+        assertThat(meters.get("mep.outbox.pending.oldest.age").gauge().value()).isEqualTo(age + 60);
     }
 
     @Test
@@ -420,23 +428,60 @@ class OutboxProcessorIT {
         clock.setInstant(T0);
         double success0 = runs(OutboxProbeHandler.NAME, "success");
         double failure0 = runs(OutboxProbeHandler.NAME, "failure");
-        long lag0 = meters.timer("mep.outbox.lag").count();
+        Timer lag = meters.timer("mep.outbox.lag");
+        long lagCount0 = lag.count();
+        double lagTotal0 = lag.totalTime(TimeUnit.SECONDS);
         probe.failNext(OutboxProbeHandler.NAME, 1);
         publish(tenant, OutboxProbeHandler.EVENT_TYPE, payload());
 
+        // Mọi test xóa sự kiện của mình ở @AfterEach và handler của loại này chỉ chạy với sự kiện của test này, nên số
+        // lần
+        // chạy và độ trễ tăng lên đúng bằng phần của một sự kiện này.
         processor.processBatch();
         assertThat(runs(OutboxProbeHandler.NAME, "failure")).isEqualTo(failure0 + 1);
         assertThat(runs(OutboxProbeHandler.NAME, "success")).isEqualTo(success0);
-        assertThat(meters.timer("mep.outbox.lag").count()).isGreaterThanOrEqualTo(lag0);
+        // Chưa DONE nên chưa ghi độ trễ.
+        assertThat(lag.count()).isEqualTo(lagCount0);
+        assertThat(lag.totalTime(TimeUnit.SECONDS)).isEqualTo(lagTotal0);
 
-        // Sự kiện xong sau 25 giây kể từ lúc ghi: độ trễ được ghi một lần, tại lúc DONE.
+        // Sự kiện xong sau 25 giây kể từ lúc ghi: độ trễ được ghi đúng một lần, tại lúc DONE.
         clock.setInstant(T0.plusSeconds(25));
         processor.processBatch();
 
         assertThat(runs(OutboxProbeHandler.NAME, "success")).isEqualTo(success0 + 1);
-        assertThat(meters.timer("mep.outbox.lag").count()).isGreaterThanOrEqualTo(lag0 + 1);
-        assertThat(meters.timer("mep.outbox.lag").max(java.util.concurrent.TimeUnit.SECONDS))
-                .isGreaterThanOrEqualTo(25.0);
+        assertThat(runs(OutboxProbeHandler.NAME, "failure")).isEqualTo(failure0 + 1);
+        assertThat(lag.count()).isEqualTo(lagCount0 + 1);
+        assertThat(lag.totalTime(TimeUnit.SECONDS) - lagTotal0).isEqualTo(25.0);
+    }
+
+    /**
+     * Handler gọi một service {@code @Transactional} ném lỗi rồi nuốt lỗi đó: service tham gia transaction của worker nên
+     * đánh dấu nó rollback-only, và dù thân handler trả về bình thường, transaction không commit được. Worker phải coi đó
+     * là một lần thất bại (không {@code outbox_handled}, không dòng nào của handler hay của service còn lại), không được
+     * coi cặp này là xong.
+     */
+    @Test
+    void handlerSwallowingATransactionalServiceFailureIsStillAFailure() {
+        UUID tenant = UUID.randomUUID();
+        clock.setInstant(T0);
+        double failure0 = runs(OutboxSwallowHandler.NAME, "failure");
+        double success0 = runs(OutboxSwallowHandler.NAME, "success");
+        UUID eventId = publish(tenant, OutboxSwallowHandler.EVENT_TYPE, payload());
+
+        processor.processBatch();
+
+        // Handler đã chạy tới cuối và trả về bình thường (nó nuốt lỗi), nhưng transaction không commit được.
+        assertThat(probe.callsOf(OutboxSwallowHandler.NAME, eventId)).hasSize(1);
+        EventRow row = rowOf(tenant, eventId);
+        assertThat(row.status()).isEqualTo("PENDING");
+        assertThat(row.attempts()).isEqualTo(1);
+        assertThat(row.availableAt()).isEqualTo(T0.plusSeconds(10));
+        assertThat(row.lastError()).startsWith("org.springframework.transaction.UnexpectedRollbackException");
+        // Không ghi nhận xong và không dòng nào do handler hay service ghi còn lại.
+        assertThat(handledOf(tenant, eventId)).isEmpty();
+        assertThat(logMessagesOf(tenant)).isEmpty();
+        assertThat(runs(OutboxSwallowHandler.NAME, "failure")).isEqualTo(failure0 + 1);
+        assertThat(runs(OutboxSwallowHandler.NAME, "success")).isEqualTo(success0);
     }
 
     private double gauge(String status) {
@@ -546,6 +591,16 @@ class OutboxProcessorIT {
                                 .query(Long.class)
                                 .single()
                         > 0);
+    }
+
+    /** Các dòng {@code tst.sample_log} của tenant (do {@code OutboxSwallowHandler} và {@code RollbackProbeService} ghi). */
+    private List<String> logMessagesOf(UUID tenant) {
+        return inTenant(
+                tenant,
+                () -> jdbc.sql("select message from tst.sample_log where tenant_id = :tenant")
+                        .param("tenant", tenant)
+                        .query(String.class)
+                        .list());
     }
 
     private List<String> handledOf(UUID tenant, UUID eventId) {

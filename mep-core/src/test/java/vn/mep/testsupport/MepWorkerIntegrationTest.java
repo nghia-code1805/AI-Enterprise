@@ -14,6 +14,8 @@ import vn.mep.testsupport.sample.OutboxPairHandlerA;
 import vn.mep.testsupport.sample.OutboxPairHandlerB;
 import vn.mep.testsupport.sample.OutboxProbe;
 import vn.mep.testsupport.sample.OutboxProbeHandler;
+import vn.mep.testsupport.sample.OutboxSwallowHandler;
+import vn.mep.testsupport.sample.RollbackProbeService;
 
 /**
  * Như {@link MepIntegrationTest} nhưng chạy cả bean của profile {@code worker} (khung job, {@code WorkerScope},
@@ -29,7 +31,7 @@ import vn.mep.testsupport.sample.OutboxProbeHandler;
  *       đặt {@code PT0S} thì gọi thoải mái, còn khóa vẫn là khóa thật ({@code WorkerProfileIT} kiểm nó vẫn chặn khi có
  *       bản khác đang giữ);</li>
  *   <li>nạp sẵn {@link JobProbeService} (service mẫu có {@code @PreAuthorize}) và các handler outbox mẫu ({@link OutboxProbe},
- *       {@link OutboxProbeHandler}, {@link OutboxPairHandlerA}, {@link OutboxPairHandlerB}; mỗi handler chỉ phản ứng với loại sự kiện
+ *       {@link OutboxProbeHandler}, {@link OutboxPairHandlerA}, {@link OutboxPairHandlerB}, {@link OutboxSwallowHandler} cùng {@link RollbackProbeService}; mỗi handler chỉ phản ứng với loại sự kiện
  *       {@code tst.Outbox…Happened} của riêng nó).</li>
  * </ul>
  * <b>Mọi IT dùng annotation này phải giữ y nguyên cấu hình context</b> (không thêm {@code @Import},
@@ -57,6 +59,8 @@ import vn.mep.testsupport.sample.OutboxProbeHandler;
     OutboxProbe.class,
     OutboxProbeHandler.class,
     OutboxPairHandlerA.class,
-    OutboxPairHandlerB.class
+    OutboxPairHandlerB.class,
+    OutboxSwallowHandler.class,
+    RollbackProbeService.class
 })
 public @interface MepWorkerIntegrationTest {}
