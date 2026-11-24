@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -32,6 +33,7 @@ import org.springframework.data.repository.Repository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.annotation.Schedules;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.MatrixVariable;
@@ -354,6 +356,34 @@ public final class ArchFixtures {
         }
     }
 
+    /** Vi phạm: {@code Clock.tickMillis(ZoneId)} cũng dựng đồng hồ hệ thống (làm tròn theo mili giây). */
+    public static class TickMillisClockUser {
+        Clock clock() {
+            return Clock.tickMillis(ZoneId.of("Asia/Ho_Chi_Minh"));
+        }
+    }
+
+    /** Vi phạm: {@code Clock.tickSeconds(ZoneId)} dựng đồng hồ hệ thống làm tròn theo giây. */
+    public static class TickSecondsClockUser {
+        Clock clock() {
+            return Clock.tickSeconds(ZoneId.of("Asia/Ho_Chi_Minh"));
+        }
+    }
+
+    /** Vi phạm: {@code Clock.tickMinutes(ZoneId)} dựng đồng hồ hệ thống làm tròn theo phút. */
+    public static class TickMinutesClockUser {
+        Clock clock() {
+            return Clock.tickMinutes(ZoneId.of("Asia/Ho_Chi_Minh"));
+        }
+    }
+
+    /** Hợp lệ: {@code Clock.tick(Clock, Duration)} bọc Clock được tiêm vào, không lấy giờ hệ thống. */
+    public static class TickInjectedClockUser {
+        Clock clock(Clock injected) {
+            return Clock.tick(injected, Duration.ofSeconds(1));
+        }
+    }
+
     /** Hợp lệ: lớp {@code @Configuration} là nơi duy nhất được dựng Clock hệ thống để khai báo bean. */
     @Configuration(proxyBeanMethods = false)
     public static class ClockConfiguration {
@@ -443,6 +473,33 @@ public final class ArchFixtures {
     @Profile("worker")
     public static class JobInWorker {
         @Scheduled(fixedDelay = 1000)
+        void run() {}
+    }
+
+    /**
+     * Vi phạm: hai {@code @Scheduled} trên một phương thức được trình biên dịch gói thành {@code @Schedules}, bytecode không
+     * còn {@code @Scheduled} nào; không có @Profile nên job chạy cả ở tiến trình api.
+     */
+    @Component
+    public static class RepeatedScheduleJobWithoutProfile {
+        @Scheduled(fixedDelay = 1000)
+        @Scheduled(cron = "0 0 3 * * *")
+        void run() {}
+    }
+
+    /** Vi phạm: khai {@code @Schedules} tường minh, không có @Profile. */
+    @Component
+    public static class ExplicitSchedulesJobWithoutProfile {
+        @Schedules({@Scheduled(fixedDelay = 1000), @Scheduled(cron = "0 0 3 * * *")})
+        void run() {}
+    }
+
+    /** Hợp lệ: job nhiều lịch chỉ chạy ở profile worker. */
+    @Component
+    @Profile("worker")
+    public static class RepeatedScheduleJobInWorker {
+        @Scheduled(fixedDelay = 1000)
+        @Scheduled(cron = "0 0 3 * * *")
         void run() {}
     }
 
@@ -678,6 +735,64 @@ public final class ArchFixtures {
     public static class ComposedWorkerJobScopingTenant {
         String run(UUID tenantId, Supplier<String> action) {
             return TenantContext.callAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+        }
+    }
+
+    /** Vi phạm: profile gộp {@code {"api", "worker"}} chạy cả ở tiến trình api, không phải chỉ ở worker. */
+    @Component
+    @Profile({"api", "worker"})
+    public static class TenantSwitchInApiAndWorkerProfile {
+        void run(UUID tenantId, Runnable action) {
+            TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+        }
+    }
+
+    /** Hợp lệ: lớp ẩn danh dựng trong job worker (lớp riêng trong bytecode, không mang {@code @Profile}). */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobWithAnonymousTenantSwitch {
+        Runnable task(UUID tenantId, Runnable action) {
+            return new Runnable() {
+                @Override
+                public void run() {
+                    TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+                }
+            };
+        }
+    }
+
+    /** Hợp lệ: lớp lồng trong job worker. */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobWithNestedTenantSwitch {
+        static class Helper {
+            void run(UUID tenantId, Runnable action) {
+                TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+            }
+        }
+    }
+
+    /** Vi phạm: lớp ẩn danh trong service không có profile worker; được miễn chỉ khi lớp bao ngoài được miễn. */
+    @Component
+    public static class ServiceWithAnonymousTenantSwitch {
+        Runnable task(UUID tenantId, Runnable action) {
+            return new Runnable() {
+                @Override
+                public void run() {
+                    TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+                }
+            };
+        }
+    }
+
+    /** Vi phạm: lớp lồng trong lớp có profile gộp {@code {"api", "worker"}} (lớp bao ngoài không được miễn). */
+    @Component
+    @Profile({"api", "worker"})
+    public static class ApiAndWorkerWithNestedTenantSwitch {
+        static class Helper {
+            void run(UUID tenantId, Runnable action) {
+                TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+            }
         }
     }
 

@@ -16,6 +16,7 @@ import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
 import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
 import static vn.mep.MepArchitectureRules.TENANT_SCOPE_ONLY_IN_ENTRY_POINTS;
 
+import archfixtures.ArchFixtures;
 import archfixtures.ArchFixtures.ArithmeticWithoutRounding;
 import archfixtures.ArchFixtures.BigDecimalDoubleValueCall;
 import archfixtures.ArchFixtures.BigDecimalFromDouble;
@@ -111,6 +112,9 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -396,6 +400,30 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void tickMillisClockOutsideConfigurationIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, ArchFixtures.TickMillisClockUser.class))
+                .isTrue();
+    }
+
+    @Test
+    void tickSecondsClockOutsideConfigurationIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, ArchFixtures.TickSecondsClockUser.class))
+                .isTrue();
+    }
+
+    @Test
+    void tickMinutesClockOutsideConfigurationIsRejected() {
+        assertThat(violates(NO_SYSTEM_CLOCK, ArchFixtures.TickMinutesClockUser.class))
+                .isTrue();
+    }
+
+    @Test
+    void tickOverInjectedClockIsAccepted() {
+        assertThat(violates(NO_SYSTEM_CLOCK, ArchFixtures.TickInjectedClockUser.class))
+                .isFalse();
+    }
+
+    @Test
     void controllerWithoutProfileIsRejected() {
         assertThat(violates(CONTROLLERS_ONLY_IN_API_PROFILE, ControllerWithoutProfile.class))
                 .isTrue();
@@ -434,6 +462,24 @@ class ArchitectureRulesTest {
     @Test
     void scheduledJobInWorkerProfileIsAccepted() {
         assertThat(violates(SCHEDULED_ONLY_IN_WORKER_PROFILE, JobInWorker.class))
+                .isFalse();
+    }
+
+    @Test
+    void repeatedScheduledAnnotationWithoutWorkerProfileIsRejected() {
+        assertThat(violates(SCHEDULED_ONLY_IN_WORKER_PROFILE, ArchFixtures.RepeatedScheduleJobWithoutProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void explicitSchedulesAnnotationWithoutWorkerProfileIsRejected() {
+        assertThat(violates(SCHEDULED_ONLY_IN_WORKER_PROFILE, ArchFixtures.ExplicitSchedulesJobWithoutProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void repeatedScheduledAnnotationInWorkerProfileIsAccepted() {
+        assertThat(violates(SCHEDULED_ONLY_IN_WORKER_PROFILE, ArchFixtures.RepeatedScheduleJobInWorker.class))
                 .isFalse();
     }
 
@@ -658,6 +704,40 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void tenantSwitchInApiAndWorkerProfileIsRejected() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.TenantSwitchInApiAndWorkerProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantSwitchInAnonymousClassOfWorkerJobIsAccepted() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.WorkerJobWithAnonymousTenantSwitch.class))
+                .isFalse();
+    }
+
+    @Test
+    void tenantSwitchInNestedClassOfWorkerJobIsAccepted() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.WorkerJobWithNestedTenantSwitch.class))
+                .isFalse();
+    }
+
+    @Test
+    void tenantSwitchInAnonymousClassOfPlainServiceIsRejected() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.ServiceWithAnonymousTenantSwitch.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantSwitchInNestedClassOfApiAndWorkerClassIsRejected() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.ApiAndWorkerWithNestedTenantSwitch.class))
+                .isTrue();
+    }
+
+    @Test
     void classInUnmarkedPackageIsRejected() {
         assertThat(violates(EVERY_PACKAGE_NULL_MARKED, UnmarkedClass.class)).isTrue();
     }
@@ -669,5 +749,23 @@ class ArchitectureRulesTest {
 
     private static boolean violates(ArchRule rule, Class<?>... classes) {
         return rule.evaluate(new ClassFileImporter().importClasses(classes)).hasViolation();
+    }
+
+    /**
+     * Như {@link #violates} nhưng nạp thêm lớp lồng và lớp ẩn danh của {@code outer}: ArchUnit chỉ đánh giá lớp được nạp,
+     * và lớp ẩn danh không có tên viết ra được trong mã nên tìm theo tên nhị phân {@code Outer$1}, {@code Outer$2}...
+     */
+    private static boolean violatesWithInnerClasses(ArchRule rule, Class<?> outer) {
+        List<Class<?>> classes = new ArrayList<>();
+        classes.add(outer);
+        classes.addAll(Arrays.asList(outer.getDeclaredClasses()));
+        for (int index = 1; ; index++) {
+            try {
+                classes.add(Class.forName(outer.getName() + "$" + index));
+            } catch (ClassNotFoundException noMoreAnonymousClasses) {
+                break;
+            }
+        }
+        return violates(rule, classes.toArray(Class<?>[]::new));
     }
 }

@@ -67,6 +67,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.annotation.Schedules;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.MatrixVariable;
@@ -114,8 +115,13 @@ public final class MepArchitectureRules {
             .map(Class::getName)
             .collect(Collectors.toUnmodifiableSet());
 
-    /** Phương thức của {@code Clock} dựng đồng hồ hệ thống; chỉ lớp {@code @Configuration} được gọi để khai báo bean. */
-    private static final Set<String> SYSTEM_CLOCK_FACTORIES = Set.of("systemUTC", "systemDefaultZone", "system");
+    /**
+     * Phương thức của {@code Clock} dựng đồng hồ hệ thống; chỉ lớp {@code @Configuration} được gọi để khai báo bean.
+     * {@code tickMillis/tickSeconds/tickMinutes(ZoneId)} cũng dựng đồng hồ hệ thống (làm tròn theo mili giây, giây, phút);
+     * {@code tick(Clock, Duration)} thì không, vì nó bọc một {@code Clock} có sẵn.
+     */
+    private static final Set<String> SYSTEM_CLOCK_FACTORIES =
+            Set.of("systemUTC", "systemDefaultZone", "system", "tickMillis", "tickSeconds", "tickMinutes");
 
     /**
      * Annotation tiêm giá trị vào field. So theo tên chứ không theo {@code Class}: {@code jakarta.inject} và
@@ -230,8 +236,8 @@ public final class MepArchitectureRules {
     /**
      * Không lấy giờ hệ thống ngoài bean {@link Clock}: {@code now(...)} không truyền {@code Clock} và
      * {@code System.currentTimeMillis()} bị cấm ở mọi nơi; {@code Clock.systemUTC()}, {@code systemDefaultZone()},
-     * {@code system(ZoneId)} chỉ được gọi trong lớp {@code @Configuration} (kể cả qua meta-annotation) để khai báo
-     * bean. {@code System.nanoTime()} vẫn dùng được vì chỉ đo khoảng thời gian.
+     * {@code system(ZoneId)} và {@code tickMillis/tickSeconds/tickMinutes(ZoneId)} chỉ được gọi trong lớp
+     * {@code @Configuration} (kể cả qua meta-annotation) để khai báo bean. {@code System.nanoTime()} vẫn dùng được vì chỉ đo khoảng thời gian.
      */
     public static final ArchRule NO_SYSTEM_CLOCK = CompositeArchRule.of(
                     noClasses().should().accessTargetWhere(nowWithoutClock().or(currentTimeMillis())))
@@ -255,10 +261,15 @@ public final class MepArchitectureRules {
                     + " một JAR hai profile api và worker)")
             .allowEmptyShould(true);
 
-    /** Job {@code @Scheduled} chỉ chạy ở tiến trình worker. */
+    /**
+     * Job {@code @Scheduled} chỉ chạy ở tiến trình worker. Tính cả {@code @Schedules}: gắn hai {@code @Scheduled} lên
+     * một phương thức thì trình biên dịch gói chúng vào {@code @Schedules} và bytecode không còn {@code @Scheduled}
+     * nào, nên chỉ kiểm {@code @Scheduled} thì job nhiều lịch lọt qua.
+     */
     public static final ArchRule SCHEDULED_ONLY_IN_WORKER_PROFILE = classes()
             .that()
-            .containAnyMethodsThat(CanBeAnnotated.Predicates.metaAnnotatedWith(Scheduled.class))
+            .containAnyMethodsThat(CanBeAnnotated.Predicates.metaAnnotatedWith(Scheduled.class)
+                    .or(CanBeAnnotated.Predicates.metaAnnotatedWith(Schedules.class)))
             .should(haveMergedProfile("worker"))
             .because(
                     "job và poller outbox chỉ chạy ở tiến trình worker; nếu chạy cả ở api thì mỗi bản api cũng chạy job"
@@ -303,14 +314,23 @@ public final class MepArchitectureRules {
      * Mở hoặc đổi phạm vi tenant ({@code TenantContext.callAs}/{@code runAs}, kể cả tham chiếu method) chỉ ở ba nơi:
      * chính {@code TenantContext}, gói {@code vn.mep.platform.internal.security..} (filter bảo mật, đặt tenant từ JWT
      * đã kiểm chứng; có {@code TenantContextFilter}) và lớp gắn {@code @Profile("worker")} (job tự mở phạm vi cho từng
-     * tenant).
+     * tenant; hiện là {@code WorkerScope}).
+     * <p>
+     * Hai điểm chính xác của nơi thứ ba:
+     * <ul>
+     *   <li>chỉ lớp có {@code @Profile} gộp <b>đúng</b> {@code {"worker"}} được miễn; {@code @Profile({"api", "worker"})}
+     *       thì không, vì lớp đó cũng chạy ở tiến trình api (không dùng "chứa" như quy tắc
+     *       {@link #SCHEDULED_ONLY_IN_WORKER_PROFILE});</li>
+     *   <li>lớp lồng và lớp ẩn danh được miễn khi một lớp bao ngoài của chúng được miễn (chúng là lớp riêng trong bytecode,
+     *       không mang {@code @Profile}, nhưng chỉ chạy khi lớp bao ngoài chạy).</li>
+     * </ul>
      */
     public static final ArchRule TENANT_SCOPE_ONLY_IN_ENTRY_POINTS = noClasses()
             .that()
             .doNotHaveFullyQualifiedName(TenantContext.class.getName())
             .and()
             .resideOutsideOfPackage(SECURITY_PACKAGE)
-            .and(notInWorkerProfile())
+            .and(notInWorkerOnlyClass())
             .should()
             .accessTargetWhere(tenantScopeSwitch())
             .because("tenant của request chỉ do filter bảo mật đặt từ JWT, job worker tự mở phạm vi;"
@@ -580,10 +600,34 @@ public final class MepArchitectureRules {
                         && Set.of("callAs", "runAs").contains(access.getTarget().getName()));
     }
 
-    /** Lớp không có {@code @Profile} chứa {@code "worker"} (xem {@link #hasMergedProfile}). */
-    private static DescribedPredicate<JavaClass> notInWorkerProfile() {
+    /**
+     * Lớp không thuộc phần của một lớp chỉ chạy ở worker: chính nó hay một lớp bao ngoài (nhiều tầng) không có
+     * {@code @Profile} gộp đúng là {@code {"worker"}} (xem {@link #isWorkerOnly}).
+     */
+    private static DescribedPredicate<JavaClass> notInWorkerOnlyClass() {
         return DescribedPredicate.describe(
-                "không gắn @Profile(\"worker\")", javaClass -> !hasMergedProfile(javaClass, "worker"));
+                "không phải lớp @Profile(\"worker\") (hay lớp lồng, lớp ẩn danh bên trong một lớp như vậy)",
+                javaClass -> !isWorkerOnly(javaClass));
+    }
+
+    /**
+     * {@code @Profile} gộp của lớp có <b>đúng</b> một giá trị {@code "worker"}, hoặc một lớp bao ngoài của nó như vậy.
+     * <p>
+     * Đúng, không phải "chứa": {@code @Profile({"api", "worker"})} cũng chạy ở tiến trình api, nên không được mở phạm vi
+     * tenant. Lớp lồng và lớp ẩn danh (như {@code Runnable} dựng trong job) là lớp riêng trong bytecode, không mang
+     * {@code @Profile} của lớp bao ngoài; Spring cũng không đọc nó từ đó. Nhưng chúng chỉ chạy khi lớp bao ngoài chạy,
+     * nên được miễn khi lớp bao ngoài được miễn.
+     */
+    private static boolean isWorkerOnly(JavaClass javaClass) {
+        for (Optional<JavaClass> current = Optional.of(javaClass);
+                current.isPresent();
+                current = current.get().getEnclosingClass()) {
+            Profile merged = mergedProfile(current.get());
+            if (merged != null && Arrays.equals(merged.value(), new String[] {"worker"})) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Field không thuộc {@code record}. */
