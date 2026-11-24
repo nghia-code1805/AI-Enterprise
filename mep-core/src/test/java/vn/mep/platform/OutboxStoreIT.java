@@ -485,38 +485,49 @@ class OutboxStoreIT {
         assertThat(hasTablePrivilege("mep_app", "plt.outbox_handled", "INSERT")).isTrue();
     }
 
+    /**
+     * {@code outbox_stats} mô tả tồn đọng cho người vận hành: {@code pending} là MỌI sự kiện {@code PENDING} (kể cả sự kiện
+     * đang chờ thử lại, {@code available_at} ở tương lai), {@code failed} là mọi sự kiện {@code FAILED},
+     * {@code oldest_pending_at} là {@code created_at} sớm nhất của {@code PENDING} (tuổi của sự kiện chưa xử lý lâu nhất).
+     * Database dùng chung nên số đếm so theo hiệu trước/sau; sự kiện cũ nhất tạo ở năm 1998, sớm hơn mọi test khác.
+     */
     @Test
     void statsCountsPendingAndFailed() {
         UUID tenant = UUID.randomUUID();
-        // Mốc năm 1998 chỉ test này dùng, nên mọi sự kiện đến hạn trong cửa sổ đó là của test này.
         Instant start = Instant.parse("1998-02-03T04:00:00Z");
         Instant now = start.plusSeconds(60);
-        OutboxStats empty = store.stats(Instant.parse("1990-01-01T00:00:00Z"));
-        assertThat(empty.pending()).isZero();
-        assertThat(empty.oldestPendingAt()).isNull();
-        long failedBefore = store.stats(now).failed();
+        OutboxStats before = store.stats(now);
 
         clock.setInstant(start);
-        publishAs(tenant, "tst.OldestPending");
+        UUID retrying = publishAs(tenant, "tst.WaitingForRetry");
         clock.setInstant(start.plusSeconds(5));
         publishAs(tenant, "tst.NewerPending");
         clock.setInstant(start.plusSeconds(6));
         UUID done = publishAs(tenant, "tst.AlreadyDone");
         clock.setInstant(start.plusSeconds(7));
         UUID failed = publishAs(tenant, "tst.GaveUp");
-        clock.setInstant(start.plus(Duration.ofHours(1)));
-        publishAs(tenant, "tst.WaitingForRetry");
         markDone(tenant, done, start.plusSeconds(8));
         markFailed(tenant, failed);
+        // Sự kiện cũ nhất đã thử một lần và đang chờ thử lại sau 1 giờ: vẫn PENDING, nhưng chưa đến hạn tại `now`.
+        markRetrying(tenant, retrying, start.plus(Duration.ofHours(1)));
 
         OutboxStats stats = store.stats(now);
 
-        // pending: chờ xử lý và đã đến hạn; sự kiện hẹn giờ (đang chờ thử lại) chưa đến hạn nên chưa tính vào hàng chờ.
-        assertThat(stats.pending()).isEqualTo(2);
-        assertThat(stats.oldestPendingAt()).isEqualTo(start);
-        assertThat(stats.failed() - failedBefore).isEqualTo(1);
-        // Tới giờ hẹn thì sự kiện chờ thử lại cũng là hàng chờ.
-        assertThat(store.stats(start.plus(Duration.ofHours(2))).pending()).isEqualTo(3);
+        EventRow retryingRow = rowOf(tenant, retrying).orElseThrow();
+        assertThat(retryingRow.status()).isEqualTo("PENDING");
+        assertThat(retryingRow.attempts()).isEqualTo(1);
+        assertThat(retryingRow.availableAt()).isAfter(now);
+        // pending đếm cả sự kiện đang chờ thử lại (retrying) cùng sự kiện đến hạn (NewerPending); DONE và FAILED thì
+        // không.
+        assertThat(stats.pending() - before.pending()).isEqualTo(2);
+        assertThat(stats.failed() - before.failed()).isEqualTo(1);
+        // Cũ nhất theo created_at (start), không theo available_at (của retrying là start + 1 giờ, của NewerPending là
+        // start + 5 giây).
+        assertThat(retryingRow.createdAt()).isEqualTo(start);
+        assertThat(stats.oldestPendingAt()).isEqualTo(retryingRow.createdAt());
+        // Tồn đọng không phụ thuộc mốc hỏi: p_now hiện không ảnh hưởng kết quả (giữ trong chữ ký cho nhất quán và dùng
+        // sau này).
+        assertThat(store.stats(start.plus(Duration.ofHours(2)))).isEqualTo(stats);
     }
 
     // --- trợ giúp ---
@@ -567,6 +578,18 @@ class OutboxStoreIT {
                         update plt.outbox_event set status = 'DONE', processed_at = :at where id = :id
                         """)
                         .param("at", OffsetDateTime.ofInstant(processedAt, java.time.ZoneOffset.UTC))
+                        .param("id", eventId)
+                        .update());
+    }
+
+    /** Mô phỏng một lần thử thất bại: vẫn PENDING, đã đếm một lần, {@code available_at} dời về {@code availableAt}. */
+    private void markRetrying(UUID tenant, UUID eventId, Instant availableAt) {
+        inTenant(
+                tenant,
+                () -> jdbc.sql("""
+                        update plt.outbox_event set attempts = 1, last_error = 'x', available_at = :at where id = :id
+                        """)
+                        .param("at", OffsetDateTime.ofInstant(availableAt, java.time.ZoneOffset.UTC))
                         .param("id", eventId)
                         .update());
     }

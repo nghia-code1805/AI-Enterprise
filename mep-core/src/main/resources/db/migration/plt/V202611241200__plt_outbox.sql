@@ -37,6 +37,10 @@ create index outbox_event_done_idx on plt.outbox_event (processed_at) where stat
 -- plt.outbox_stats đếm sự kiện FAILED mỗi lần quét: dòng FAILED hiếm nên index này nhỏ, không phải quét cả bảng.
 create index outbox_event_failed_idx on plt.outbox_event (id) where status = 'FAILED';
 
+-- plt.outbox_stats lấy tuổi của sự kiện PENDING cũ nhất (min(created_at)): index một phần theo created_at để lấy dòng đầu index,
+-- không phải duyệt cả hàng chờ. Sự kiện đang chờ thử lại vẫn PENDING nên nằm trong cả hai index PENDING.
+create index outbox_event_pending_created_idx on plt.outbox_event (created_at) where status = 'PENDING';
+
 -- Cách ly tenant bằng Row-Level Security (ADR 0004, ADR 0011). Biểu thức policy phải đúng nguyên văn (SchemaLintIT kiểm).
 alter table plt.outbox_event enable row level security;
 alter table plt.outbox_event force row level security;
@@ -102,10 +106,12 @@ grant execute on function plt.claim_outbox_events(timestamptz, integer) to mep_a
 
 comment on function plt.claim_outbox_events(timestamptz, integer) is 'Liệt kê (id, tenant, loại) tối đa p_batch (kẹp 1..1000) sự kiện outbox PENDING đã đến hạn (available_at <= p_now) của mọi tenant theo (available_at, id); không khóa, không đổi trạng thái; SECURITY DEFINER chủ mep_cross_tenant (bỏ qua RLS), chỉ mep_app được gọi (ADR 0016, ADR 0017)';
 
--- Số liệu cho metric của worker: pending là số sự kiện PENDING đã đến hạn (hàng chờ thật sự; sự kiện đang chờ thử lại, hẹn
--- giờ ở tương lai, chưa tính), oldest_pending_at là available_at sớm nhất trong số đó (null khi không có), failed là số sự kiện
--- FAILED (dừng thử lại, chờ người xử lý). Mỗi giá trị là một truy vấn con để dùng được index từng phần ở trên thay vì quét
--- cả bảng. Chỉ trả số đếm và một mốc thời gian, không trả dữ liệu của sự kiện nào.
+-- Số liệu tồn đọng cho người vận hành và metric của worker: pending là số sự kiện PENDING, KỂ CẢ sự kiện đang chờ thử lại
+-- (available_at ở tương lai); failed là số sự kiện FAILED (dừng thử lại, chờ người xử lý); oldest_pending_at là created_at sớm
+-- nhất của sự kiện PENDING (tuổi của sự kiện chưa xử lý lâu nhất, dùng cho cảnh báo độ trễ; null khi không có sự kiện nào chờ).
+-- p_now hiện KHÔNG ảnh hưởng kết quả: giữ trong chữ ký để nhất quán với plt.claim_outbox_events và để dùng sau này. Mỗi giá trị
+-- là một truy vấn con để dùng index một phần (outbox_event_pending_idx, outbox_event_pending_created_idx, outbox_event_failed_idx)
+-- thay vì quét cả bảng đang giữ cả sự kiện DONE. Chỉ trả số đếm và một mốc thời gian, không trả dữ liệu của sự kiện nào.
 create function plt.outbox_stats(p_now timestamptz)
     returns table (pending bigint, failed bigint, oldest_pending_at timestamptz)
     language sql
@@ -113,15 +119,15 @@ create function plt.outbox_stats(p_now timestamptz)
     set search_path = pg_catalog, pg_temp
 as $function$
     select
-        (select count(*) from plt.outbox_event e where e.status = 'PENDING' and e.available_at <= p_now),
+        (select count(*) from plt.outbox_event e where e.status = 'PENDING'),
         (select count(*) from plt.outbox_event e where e.status = 'FAILED'),
-        (select min(e.available_at) from plt.outbox_event e where e.status = 'PENDING' and e.available_at <= p_now)
+        (select min(e.created_at) from plt.outbox_event e where e.status = 'PENDING')
 $function$;
 
 revoke all on function plt.outbox_stats(timestamptz) from public;
 grant execute on function plt.outbox_stats(timestamptz) to mep_app;
 
-comment on function plt.outbox_stats(timestamptz) is 'Đếm sự kiện outbox của mọi tenant: pending (PENDING đã đến hạn, available_at <= p_now), failed (FAILED), oldest_pending_at (available_at sớm nhất của pending); SECURITY DEFINER chủ mep_cross_tenant (bỏ qua RLS), chỉ mep_app được gọi (ADR 0016, ADR 0017)';
+comment on function plt.outbox_stats(timestamptz) is 'Tồn đọng outbox của mọi tenant: pending (mọi PENDING, kể cả đang chờ thử lại), failed (FAILED), oldest_pending_at (created_at sớm nhất của PENDING, null nếu không có); p_now hiện không ảnh hưởng kết quả (giữ cho nhất quán, dùng sau này); SECURITY DEFINER chủ mep_cross_tenant (bỏ qua RLS), chỉ mep_app được gọi (ADR 0016, ADR 0017)';
 
 reset role;
 
