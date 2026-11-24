@@ -4,7 +4,7 @@ package vn.mep.platform.kernel;
  * Mã lỗi chung của web, nhóm {@code API}: những lỗi mọi endpoint có thể gặp bất kể nghiệp vụ (dữ liệu sai dạng,
  * chưa đăng nhập, không có quyền, không tìm thấy, xung đột phiên bản, khóa chống gửi trùng…). Lỗi riêng của nghiệp vụ
  * đặt trong {@code enum} của module, nhóm theo schema ({@code MEP-SAL-…}); danh mục đầy đủ ở
- * {@code docs/api/ma-loi.md} và {@code CommonErrorCodeTest} chặn lệch giữa enum này với tài liệu đó.
+ * {@code docs/api/ma-loi.md} và {@code ErrorCodeCatalogTest} chặn lệch giữa enum này với tài liệu đó.
  */
 public enum CommonErrorCode implements ErrorCode {
 

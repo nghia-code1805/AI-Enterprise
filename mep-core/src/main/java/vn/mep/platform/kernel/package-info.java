@@ -18,6 +18,13 @@
  * và {@link vn.mep.platform.kernel.AuditTrail} (đánh dấu thực thể được ghi nhật ký thay đổi cũ/mới vào
  * {@code plt.audit_log} trong cùng transaction, ADR 0017).
  * <p>
+ * Khung chứng từ (ADR 0017): {@link vn.mep.platform.kernel.DocumentEntity} (lớp cha của mọi chứng từ: trạng thái, số
+ * chứng từ, hạn lưu trữ, mã băm; đổi trạng thái chỉ qua {@code DocumentLifecycle} của {@code platform}),
+ * {@link vn.mep.platform.kernel.DocumentStatus} (Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ và ma trận chuyển),
+ * {@link vn.mep.platform.kernel.RetentionClass} (lớp lưu trữ {@code R5}/{@code R10}/{@code PERM} và cách tính hạn) và
+ * {@link vn.mep.platform.kernel.DocumentErrorCode} (mã lỗi {@code MEP-PLT-*} của khung; đặt ở đây vì mọi chứng từ
+ * ném chúng qua {@code DocumentEntity}).
+ * <p>
  * Không đặt vào đây logic nghiệp vụ hay kiểu phụ thuộc vào {@code internal}; thứ gì cần ngoài tầm đó thì
  * đi qua {@code PlatformApi}.
  */

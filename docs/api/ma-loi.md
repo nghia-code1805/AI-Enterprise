@@ -1,6 +1,6 @@
 # Mã lỗi của API
 
-Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode`, và `CommonErrorCodeTest` làm hỏng build theo cả hai chiều: mã có trong enum mà thiếu dòng ở bảng dưới đây, hoặc mã `MEP-API-*` có ở bảng mà không còn trong enum.
+Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode` (nhóm `API`) và `DocumentErrorCode` (nhóm `PLT`, khung chứng từ), và `ErrorCodeCatalogTest` làm hỏng build theo cả hai chiều: mã có trong hai enum đó mà thiếu dòng ở bảng dưới đây, hoặc mã `MEP-API-*`/`MEP-PLT-*` có ở bảng mà không còn trong enum.
 
 ## Dạng thân lỗi
 
@@ -56,6 +56,16 @@ Thân lỗi không bao giờ chứa tên lớp Java, stack, thông điệp gốc
 | `MEP-API-PRECONDITION-REQUIRED` | 428 | Thiếu phiên bản dữ liệu (If-Match) | `PUT`/`PATCH`/`DELETE` trên bản ghi có phiên bản mà thiếu `If-Match`. | Lỗi lập trình giao diện: gửi `If-Match` bằng `ETag` đã nhận ở lần đọc trước. |
 | `MEP-API-INTERNAL` | 500 | Lỗi hệ thống | Lỗi không lường trước. Thân không lộ nguyên nhân; log của lõi có `traceId` cùng stack. | Báo lỗi chung kèm `traceId` để người dùng đọc cho bộ phận hỗ trợ. |
 | `MEP-API-BUSY` | 503 | Hệ thống đang bận, vui lòng thử lại | Tài nguyên chưa sẵn sàng, thử lại sau được: hết thời gian chờ khóa dòng hoặc quá thời gian câu lệnh (`lock_timeout`, `statement_timeout`), xung đột tuần tự hóa hay deadlock, pool kết nối cạn (chờ kết nối quá 5 giây), database mất kết nối hoặc quá nhiều kết nối. Không phải khóa chống gửi trùng: trường hợp đó là `MEP-API-IDEMPOTENCY-IN-PROGRESS`. Ghi log `WARN`, không `ERROR`. | Báo "thử lại sau" và cho bấm thử lại; với thao tác ghi, thử lại bằng **cùng** `Idempotency-Key`. |
+
+## Mã lỗi của khung chứng từ (nhóm `PLT`)
+
+Do `vn.mep.platform.kernel.DocumentErrorCode` khai (đặt ở `kernel` chứ không ở `internal`, vì mọi chứng từ kế thừa `DocumentEntity` và ném các mã này; xem [ADR 0017](../adr/0017-co-che-nghiep-vu-dung-chung.md), mục "Khung chứng từ"). `ErrorCodeCatalogTest` kiểm bảng này theo cả hai chiều như bảng trên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PLT-DOCUMENT-INVALID-STATE` | 409 | Trạng thái chứng từ không cho phép thao tác này | Thao tác không hợp với trạng thái hiện tại của chứng từ: gửi duyệt hoặc sửa chứng từ không còn là nháp, duyệt chứng từ không ở trạng thái chờ duyệt, ghi sổ chứng từ chưa duyệt; hoặc database chặn (xóa chứng từ không phải nháp, sửa chứng từ đã ghi sổ hay dòng của nó, lùi trạng thái đã duyệt). Chứng từ đã ghi sổ thì không sửa, không xóa, chỉ lập chứng từ đảo. Thân lỗi chỉ có câu cố định, không có tên bảng hay id dòng. | Tải lại chứng từ (có thể người khác vừa đổi trạng thái) rồi hiển thị trạng thái hiện tại; với chứng từ đã ghi sổ thì gợi ý lập chứng từ đảo. |
+| `MEP-PLT-SELF-APPROVAL` | 403 | Người lập không được tự duyệt chứng từ | Người duyệt chính là người lập chứng từ (`created_by`). Kiểm trước khi hỏi luồng duyệt và trước khi cấp số, nên chứng từ không đổi. | Báo "cần người khác duyệt"; ẩn hoặc vô hiệu nút Duyệt với người lập; không đăng nhập lại. |
+| `MEP-PLT-NUMBERING-UNAVAILABLE` | 503 | Chưa cấp được số chứng từ | Duyệt chứng từ cần cấp số nhưng chưa có bộ cấp số cho loại chứng từ này (`DocumentNumberAllocator` chưa cài hoặc từ chối loại này). Chứng từ giữ nguyên trạng thái chờ duyệt. | Báo "chưa cấp được số chứng từ, thử lại sau"; nếu lặp lại thì báo quản trị cùng `traceId` (thiếu cấu hình đánh số). |
 
 ## Quy tắc đặt mã cho module
 

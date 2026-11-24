@@ -55,7 +55,7 @@ Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh s�
 
 Hợp đồng REST của lõi ([ADR 0014](adr/0014-quy-uoc-rest-api.md)):
 
-- [api/ma-loi.md](api/ma-loi.md): dạng thân lỗi `ProblemDetail`, bảng mã lỗi `MEP-…` (khi nào xảy ra, giao diện nên làm gì) và quy tắc đặt mã cho module. `CommonErrorCodeTest` giữ bảng này khớp với enum.
+- [api/ma-loi.md](api/ma-loi.md): dạng thân lỗi `ProblemDetail`, bảng mã lỗi `MEP-…` (khi nào xảy ra, giao diện nên làm gì) và quy tắc đặt mã cho module. `ErrorCodeCatalogTest` giữ bảng này khớp với hai enum `CommonErrorCode` (nhóm `API`) và `DocumentErrorCode` (nhóm `PLT`, khung chứng từ).
 - [api/openapi.json](api/openapi.json): tài liệu OpenAPI do build sinh ra (springdoc); `OpenApiDocumentIT` làm hỏng build khi API đổi mà file chưa cập nhật. Giao diện sinh client TypeScript từ file này. Lệnh cập nhật ở `CLAUDE.md`, mục Lệnh.
 
 ## Giai đoạn (`phases/`)

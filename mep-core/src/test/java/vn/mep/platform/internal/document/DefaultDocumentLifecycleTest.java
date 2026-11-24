@@ -1,0 +1,431 @@
+package vn.mep.platform.internal.document;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
+import vn.mep.platform.internal.json.PlatformJson;
+import vn.mep.platform.internal.security.MepAuthenticationToken;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CurrentUser;
+import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentErrorCode;
+import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.RetentionClass;
+import vn.mep.platform.kernel.TenantContext;
+
+/**
+ * {@link DefaultDocumentLifecycle} với điểm mở rộng giả (mục 12.2, ADR 0017): gửi duyệt, duyệt nhiều cấp, chặn người lập tự
+ * duyệt, cấp số và hạn lưu <b>chỉ lúc duyệt</b>, trả về nháp, ghi sổ kèm mã băm, và hành vi mặc định khi chưa cài bộ cấp số (503).
+ * Unit test thuần: không Spring, không database; việc bắt buộc có transaction ({@code MANDATORY}) kiểm ở
+ * {@code DocumentLifecycleIT}.
+ */
+class DefaultDocumentLifecycleTest {
+
+    private static final UUID TENANT = UUID.fromString("0193a000-0000-7000-8000-00000000000a");
+    private static final UUID OTHER_TENANT = UUID.fromString("0193a000-0000-7000-8000-00000000000b");
+    private static final UUID CREATOR = UUID.fromString("0193a000-0000-7000-8000-0000000000a1");
+    private static final UUID APPROVER = UUID.fromString("0193a000-0000-7000-8000-0000000000a2");
+    private static final UUID SECOND_APPROVER = UUID.fromString("0193a000-0000-7000-8000-0000000000a3");
+    private static final UUID ORG_UNIT = UUID.fromString("0193a000-0000-7000-8000-0000000000c1");
+    private static final LocalDate DOC_DATE = LocalDate.of(2026, 3, 15);
+
+    private final RecordingAllocator allocator = new RecordingAllocator();
+    private final ScriptedFlow flow = new ScriptedFlow();
+    private final ContentHasher hasher = new ContentHasher(new PlatformJson());
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void submitWithApprovalRequiredGoesPending() {
+        TestDocument document = savedDraft();
+        flow.onSubmit(ApprovalOutcome.PENDING);
+
+        DocumentStatus status = inTenant(() -> lifecycle().submit(document));
+
+        assertThat(status).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        // Số chỉ cấp khi duyệt: chờ duyệt vẫn chưa có số và chưa có hạn lưu.
+        assertThat(document.getDocNo()).isNull();
+        assertThat(document.getRetentionUntil()).isNull();
+        assertThat(allocator.calls).isEmpty();
+    }
+
+    @Test
+    void submitWithoutApprovalIsApprovedWithNumberAndRetention() {
+        TestDocument document = savedDraft();
+        flow.onSubmit(ApprovalOutcome.APPROVED);
+
+        DocumentStatus status = inTenant(() -> lifecycle().submit(document));
+
+        assertThat(status).isEqualTo(DocumentStatus.APPROVED);
+        assertThat(document.getDocNo()).isEqualTo("TD-2026-0001");
+        assertThat(document.getRetentionUntil()).isEqualTo(LocalDate.of(2036, 12, 31));
+        assertThat(allocator.calls).containsExactly(new Allocation(TENANT, "TEST_DOC", DOC_DATE));
+    }
+
+    @Test
+    void permanentRetentionApprovesWithoutDeadline() {
+        TestDocument document = savedDraft(RetentionClass.PERM);
+        flow.onSubmit(ApprovalOutcome.APPROVED);
+
+        inTenant(() -> lifecycle().submit(document));
+
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.APPROVED);
+        assertThat(document.getRetentionUntil()).isNull();
+    }
+
+    @Test
+    void approvalByAnotherUserAllocatesNumberAndSetsRetention() {
+        TestDocument document = pending();
+        flow.onApprove(ApprovalOutcome.APPROVED);
+
+        DocumentStatus status = asUser(APPROVER, () -> lifecycle().approve(document));
+
+        assertThat(status).isEqualTo(DocumentStatus.APPROVED);
+        assertThat(document.getDocNo()).isEqualTo("TD-2026-0001");
+        assertThat(document.getRetentionUntil()).isEqualTo(LocalDate.of(2036, 12, 31));
+        // Bộ cấp số nhận ngày chứng từ (không phải ngày hệ thống) và tenant của phiên.
+        assertThat(allocator.calls).containsExactly(new Allocation(TENANT, "TEST_DOC", DOC_DATE));
+        assertThat(flow.approvers).containsExactly(APPROVER);
+    }
+
+    @Test
+    void creatorCannotApprove() {
+        TestDocument document = pending();
+        flow.onApprove(ApprovalOutcome.APPROVED);
+
+        Throwable thrown =
+                catchThrowable(() -> asUser(CREATOR, () -> lifecycle().approve(document)));
+
+        assertThat(thrown).isInstanceOfSatisfying(BusinessException.class, business -> {
+            assertThat(business.errorCode()).isEqualTo(DocumentErrorCode.SELF_APPROVAL);
+            assertThat(business.errorCode().httpStatus()).isEqualTo(403);
+        });
+        // Bị chặn trước khi hỏi luồng duyệt và trước khi cấp số: chứng từ không đổi.
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(document.getDocNo()).isNull();
+        assertThat(flow.approvers).isEmpty();
+        assertThat(allocator.calls).isEmpty();
+    }
+
+    @Test
+    void multiStepApprovalStaysPendingUntilLastStep() {
+        TestDocument document = pending();
+        flow.onApprove(ApprovalOutcome.PENDING);
+        flow.onApprove(ApprovalOutcome.APPROVED);
+
+        DocumentStatus afterFirst = asUser(APPROVER, () -> lifecycle().approve(document));
+
+        assertThat(afterFirst).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(document.getDocNo()).isNull();
+        assertThat(allocator.calls).isEmpty();
+
+        DocumentStatus afterLast = asUser(SECOND_APPROVER, () -> lifecycle().approve(document));
+
+        assertThat(afterLast).isEqualTo(DocumentStatus.APPROVED);
+        assertThat(document.getDocNo()).isEqualTo("TD-2026-0001");
+        assertThat(allocator.calls).hasSize(1);
+        assertThat(flow.approvers).containsExactly(APPROVER, SECOND_APPROVER);
+    }
+
+    @Test
+    void approvingADraftIsInvalidState() {
+        TestDocument document = savedDraft();
+
+        Throwable thrown =
+                catchThrowable(() -> asUser(APPROVER, () -> lifecycle().approve(document)));
+
+        assertInvalidState(thrown, "Chờ duyệt");
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+        assertThat(allocator.calls).isEmpty();
+    }
+
+    @Test
+    void submittingANonDraftIsInvalidState() {
+        TestDocument document = pending();
+
+        Throwable thrown = catchThrowable(() -> inTenant(() -> lifecycle().submit(document)));
+
+        assertInvalidState(thrown, "Nháp");
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+    }
+
+    @Test
+    void returnToDraftFromPending() {
+        TestDocument document = pending();
+
+        DocumentStatus status = inTenant(() -> lifecycle().returnToDraft(document));
+
+        assertThat(status).isEqualTo(DocumentStatus.DRAFT);
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+        assertThat(document.getDocNo()).isNull();
+        assertThat(allocator.calls).isEmpty();
+    }
+
+    @Test
+    void returnToDraftFromDraftOrApprovedIsInvalidState() {
+        TestDocument draft = savedDraft();
+        TestDocument approved = approved();
+
+        assertInvalidState(catchThrowable(() -> inTenant(() -> lifecycle().returnToDraft(draft))), "Chờ duyệt");
+        assertInvalidState(catchThrowable(() -> inTenant(() -> lifecycle().returnToDraft(approved))), "Chờ duyệt");
+        assertThat(approved.getStatus()).isEqualTo(DocumentStatus.APPROVED);
+    }
+
+    @Test
+    void markPostedSetsHashAndRequiresApproved() {
+        TestDocument document = approved();
+        String expected = hasher.sha256Hex(document.contentForHash());
+
+        // Không có người dùng đăng nhập (worker): ghi sổ vẫn chạy.
+        DocumentStatus status = inTenant(() -> lifecycle().markPosted(document));
+
+        assertThat(status).isEqualTo(DocumentStatus.POSTED);
+        assertThat(document.getContentHash()).isEqualTo(expected).matches("[0-9a-f]{64}");
+
+        // Đã ghi sổ rồi thì không ghi sổ lại; nháp và chờ duyệt cũng không ghi sổ được.
+        assertInvalidState(catchThrowable(() -> inTenant(() -> lifecycle().markPosted(document))), "Đã duyệt");
+        assertInvalidState(catchThrowable(() -> inTenant(() -> lifecycle().markPosted(savedDraft()))), "Đã duyệt");
+        assertInvalidState(catchThrowable(() -> inTenant(() -> lifecycle().markPosted(pending()))), "Đã duyệt");
+        assertThat(document.getContentHash()).isEqualTo(expected);
+    }
+
+    @Test
+    void unconfiguredNumberingIsUnavailable() {
+        TestDocument document = pending();
+        // Không đăng ký bộ cấp số nào: lõi dùng bản mặc định từ chối cấp số. Luồng mặc định là một cấp duyệt.
+        DefaultDocumentLifecycle withDefaults = new DefaultDocumentLifecycle(
+                providerOf(DocumentNumberAllocator.class, null), providerOf(ApprovalFlowResolver.class, null), hasher);
+
+        Throwable thrown = catchThrowable(() -> asUser(APPROVER, () -> withDefaults.approve(document)));
+
+        assertThat(thrown).isInstanceOfSatisfying(BusinessException.class, business -> {
+            assertThat(business.errorCode()).isEqualTo(DocumentErrorCode.NUMBERING_UNAVAILABLE);
+            assertThat(business.errorCode().httpStatus()).isEqualTo(503);
+        });
+        // Không cấp được số thì chứng từ không được duyệt.
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(document.getDocNo()).isNull();
+    }
+
+    @Test
+    void defaultFlowNeedsOneApprovalAfterSubmit() {
+        TestDocument document = savedDraft();
+        DefaultDocumentLifecycle withDefaults = new DefaultDocumentLifecycle(
+                providerOf(DocumentNumberAllocator.class, allocator),
+                providerOf(ApprovalFlowResolver.class, null),
+                hasher);
+
+        assertThat(inTenant(() -> withDefaults.submit(document))).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(asUser(APPROVER, () -> withDefaults.approve(document))).isEqualTo(DocumentStatus.APPROVED);
+        assertThat(document.getDocNo()).isEqualTo("TD-2026-0001");
+    }
+
+    @Test
+    void approveWithoutUserFails() {
+        TestDocument document = pending();
+
+        Throwable thrown = catchThrowable(() -> inTenant(() -> lifecycle().approve(document)));
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("người dùng đăng nhập");
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(allocator.calls).isEmpty();
+    }
+
+    @Test
+    void documentMustBeSavedBeforeItChangesState() {
+        TestDocument unsaved = new TestDocument(DOC_DATE, RetentionClass.R10);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> inTenant(() -> lifecycle().submit(unsaved)))
+                .withMessageContaining("chưa được lưu");
+        assertThat(unsaved.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+    }
+
+    @Test
+    void documentOfAnotherTenantIsRejected() {
+        TestDocument document = savedDraft();
+        ReflectionTestUtils.setField(document, "tenantId", OTHER_TENANT);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> inTenant(() -> lifecycle().submit(document)))
+                .withMessageContaining("chéo tenant");
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+    }
+
+    @Test
+    void documentTypeMustMatchTheFormat() {
+        TestDocument document = new TestDocument(DOC_DATE, RetentionClass.R10, "bad type");
+        saved(document);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> inTenant(() -> lifecycle().submit(document)))
+                .withMessageContaining("Mã loại chứng từ");
+    }
+
+    // ---- dựng chứng từ ở từng trạng thái ----
+
+    private TestDocument savedDraft() {
+        return savedDraft(RetentionClass.R10);
+    }
+
+    private TestDocument savedDraft(RetentionClass retentionClass) {
+        return saved(new TestDocument(DOC_DATE, retentionClass));
+    }
+
+    private TestDocument pending() {
+        TestDocument document = savedDraft();
+        document.markSubmitted();
+        return document;
+    }
+
+    private TestDocument approved() {
+        TestDocument document = pending();
+        document.markApproved("TD-2026-0099", LocalDate.of(2036, 12, 31));
+        return document;
+    }
+
+    /** Giả lập thực thể đã lưu: Hibernate và auditing đặt {@code id}, {@code tenantId}, {@code createdBy} lúc lưu. */
+    private static TestDocument saved(TestDocument document) {
+        ReflectionTestUtils.setField(document, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(document, "tenantId", TENANT);
+        ReflectionTestUtils.setField(document, "createdBy", CREATOR);
+        return document;
+    }
+
+    // ---- ngữ cảnh chạy ----
+
+    private DefaultDocumentLifecycle lifecycle() {
+        return new DefaultDocumentLifecycle(
+                providerOf(DocumentNumberAllocator.class, allocator),
+                providerOf(ApprovalFlowResolver.class, flow),
+                hasher);
+    }
+
+    /** Chạy dưới tenant của chứng từ, không có người dùng đăng nhập (như worker). */
+    private static <T> T inTenant(Supplier<T> action) {
+        return TenantContext.callAs(TENANT, TenantContext.SYSTEM_USER_ID, action);
+    }
+
+    /** Chạy dưới tenant và người dùng đăng nhập {@code userId}. */
+    private static <T> T asUser(UUID userId, Supplier<T> action) {
+        CurrentUser user = new CurrentUser(userId, TENANT, "user", "user", Set.of());
+        SecurityContextHolder.getContext().setAuthentication(new MepAuthenticationToken(user));
+        return TenantContext.callAs(TENANT, userId, action);
+    }
+
+    private static <T> ObjectProvider<T> providerOf(Class<T> type, T bean) {
+        StaticListableBeanFactory factory = new StaticListableBeanFactory();
+        if (bean != null) {
+            factory.addBean(type.getSimpleName(), bean);
+        }
+        return factory.getBeanProvider(type);
+    }
+
+    private static void assertInvalidState(Throwable thrown, String expectedStateLabel) {
+        assertThat(thrown).isInstanceOfSatisfying(BusinessException.class, business -> {
+            assertThat(business.errorCode()).isEqualTo(DocumentErrorCode.DOCUMENT_INVALID_STATE);
+            assertThat(business.errorCode().httpStatus()).isEqualTo(409);
+            assertThat(business.detail()).contains(expectedStateLabel);
+        });
+    }
+
+    // ---- điểm mở rộng giả ----
+
+    private record Allocation(UUID tenantId, String documentType, LocalDate docDate) {}
+
+    /** Ghi lại mọi lần cấp số và trả {@code TD-<năm>-000n}. */
+    private static final class RecordingAllocator implements DocumentNumberAllocator {
+
+        final List<Allocation> calls = new ArrayList<>();
+
+        @Override
+        public String allocate(UUID tenantId, String documentType, LocalDate docDate) {
+            calls.add(new Allocation(tenantId, documentType, docDate));
+            return "TD-" + docDate.getYear() + "-" + String.format("%04d", calls.size());
+        }
+    }
+
+    /** Luồng duyệt theo kịch bản: mỗi lần hỏi lấy kết quả kế tiếp trong hàng đợi (hết thì {@code PENDING}). */
+    private static final class ScriptedFlow implements ApprovalFlowResolver {
+
+        private final Deque<ApprovalOutcome> submitOutcomes = new ArrayDeque<>();
+        private final Deque<ApprovalOutcome> approveOutcomes = new ArrayDeque<>();
+        final List<UUID> approvers = new ArrayList<>();
+
+        void onSubmit(ApprovalOutcome outcome) {
+            submitOutcomes.add(outcome);
+        }
+
+        void onApprove(ApprovalOutcome outcome) {
+            approveOutcomes.add(outcome);
+        }
+
+        @Override
+        public ApprovalOutcome onSubmit(DocumentRef ref) {
+            return next(submitOutcomes);
+        }
+
+        @Override
+        public ApprovalOutcome onApprove(DocumentRef ref, UUID approverId) {
+            approvers.add(approverId);
+            return next(approveOutcomes);
+        }
+
+        private static ApprovalOutcome next(Deque<ApprovalOutcome> outcomes) {
+            ApprovalOutcome outcome = outcomes.poll();
+            return outcome == null ? ApprovalOutcome.PENDING : outcome;
+        }
+    }
+
+    /** Chứng từ thử: kế thừa khung, nội dung băm là vài cột cố định. */
+    private static final class TestDocument extends DocumentEntity {
+
+        private final String type;
+
+        TestDocument(LocalDate docDate, RetentionClass retentionClass) {
+            this(docDate, retentionClass, "TEST_DOC");
+        }
+
+        TestDocument(LocalDate docDate, RetentionClass retentionClass, String type) {
+            super(ORG_UNIT, docDate, retentionClass);
+            this.type = type;
+        }
+
+        @Override
+        public String documentType() {
+            return type;
+        }
+
+        @Override
+        public Object contentForHash() {
+            Map<String, Object> content = new LinkedHashMap<>();
+            content.put("docDate", getDocDate());
+            content.put("docNo", getDocNo());
+            content.put("orgUnitId", getOrgUnitId());
+            return content;
+        }
+    }
+}
