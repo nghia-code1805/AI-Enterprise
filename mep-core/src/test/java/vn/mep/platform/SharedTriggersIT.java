@@ -236,6 +236,90 @@ class SharedTriggersIT {
         });
     }
 
+    /**
+     * Xóa trạng thái (đặt NULL) cũng là lùi: bảng quên {@code status not null} không được để người ta qua mặt bằng cách đặt
+     * NULL (so sánh với NULL cho NULL nên điều kiện từng không chạy). Dòng cũ NULL thì đi đâu cũng được, để sửa dữ liệu hỏng.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"APPROVED", "POSTED"})
+    void approvedOrPostedCannotBeClearedToNull(String from) throws SQLException {
+        inOwnerTransaction(statement -> {
+            statement.execute("create temp table null_regress_doc (id uuid primary key, status text)");
+            statement.execute(
+                    "create trigger null_regress_doc_forbid_regression before update on pg_temp.null_regress_doc"
+                            + " for each row execute function plt.forbid_status_regression()");
+            statement.execute(
+                    "insert into pg_temp.null_regress_doc (id, status) values (gen_random_uuid(), '" + from + "')");
+
+            Throwable thrown =
+                    catchThrowable(() -> statement.executeUpdate("update pg_temp.null_regress_doc set status = null"));
+
+            assertThat(thrown).isNotNull();
+            assertThat(SqlStates.of(thrown)).isEqualTo("MEP04");
+            assertThat(thrown.getMessage()).contains("NULL");
+        });
+    }
+
+    @Test
+    void rowWithNullStatusCanMoveToAnyStatus() throws SQLException {
+        inOwnerTransaction(statement -> {
+            statement.execute("create temp table null_regress_doc (id uuid primary key, status text)");
+            statement.execute(
+                    "create trigger null_regress_doc_forbid_regression before update on pg_temp.null_regress_doc"
+                            + " for each row execute function plt.forbid_status_regression()");
+            statement.execute("insert into pg_temp.null_regress_doc (id, status) values (gen_random_uuid(), null)");
+
+            int updated = statement.executeUpdate("update pg_temp.null_regress_doc set status = 'POSTED'");
+
+            assertThat(updated).isEqualTo(1);
+        });
+    }
+
+    /**
+     * Tham số sai của trigger bảng dòng phải làm hỏng ngay (22023) chứ không âm thầm không bảo vệ gì: số tham số sai, và tên
+     * cột không có trong bảng dòng (tên bảng đầu sai đã tự báo lỗi qua regclass). Cột sai bị bắt ở cả ba lệnh, kể cả xóa (dòng
+     * cũ) và thêm (dòng mới).
+     */
+    @Test
+    void lineTriggerRejectsWrongArgumentsInsteadOfProtectingNothing() throws SQLException {
+        inOwnerTransaction(statement -> {
+            statement.execute("create temp table guard_line (id uuid primary key, document_id uuid)");
+            statement.execute(
+                    "insert into pg_temp.guard_line (id, document_id) values (gen_random_uuid(), gen_random_uuid())");
+            statement.execute(
+                    "create trigger guard_line_wrong_column before insert or update or delete on pg_temp.guard_line"
+                            + " for each row execute function plt.forbid_line_change_when_header_posted('tst.sample_document', 'no_such_column')");
+
+            for (String sql : new String[] {
+                "insert into pg_temp.guard_line (id, document_id) values (gen_random_uuid(), gen_random_uuid())",
+                "update pg_temp.guard_line set document_id = gen_random_uuid()",
+                "delete from pg_temp.guard_line"
+            }) {
+                statement.execute("savepoint wrong_column");
+                Throwable thrown = catchThrowable(() -> statement.execute(sql));
+                statement.execute("rollback to savepoint wrong_column");
+
+                assertThat(thrown).as(sql).isNotNull();
+                assertThat(SqlStates.of(thrown)).as(sql).isEqualTo("22023");
+                assertThat(thrown.getMessage())
+                        .as(sql)
+                        .contains("no_such_column")
+                        .contains("guard_line");
+            }
+
+            statement.execute("drop trigger guard_line_wrong_column on pg_temp.guard_line");
+            statement.execute(
+                    "create trigger guard_line_one_argument before insert or update or delete on pg_temp.guard_line"
+                            + " for each row execute function plt.forbid_line_change_when_header_posted('tst.sample_document')");
+            Throwable oneArgument = catchThrowable(() -> statement.execute(
+                    "insert into pg_temp.guard_line (id, document_id) values (gen_random_uuid(), gen_random_uuid())"));
+
+            assertThat(oneArgument).isNotNull();
+            assertThat(SqlStates.of(oneArgument)).isEqualTo("22023");
+            assertThat(oneArgument.getMessage()).contains("hai tham số");
+        });
+    }
+
     /** Chứng từ đã ghi sổ thì dòng không thêm, không sửa, không xóa được (mục 12.2): ba lệnh đều MEP02. */
     @Test
     void linesOfAPostedDocumentCannotBeInsertedUpdatedOrDeleted() {
