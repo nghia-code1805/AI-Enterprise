@@ -58,6 +58,7 @@ mep:
     # Đặt cho mọi transaction bằng set_config(..., true) cùng app.tenant_id (ADR 0004). Profile worker nới ra ở application-worker.yml.
     lock-timeout: 5s # chờ khóa dòng tối đa; quá thì lỗi thay vì chờ mãi
     statement-timeout: 30s # một câu lệnh chạy tối đa
+    idle-in-transaction-timeout: 60s # transaction đã mở mà không gửi lệnh nào quá thời gian này thì PostgreSQL hủy phiên, khỏi giữ khóa và kết nối mãi
 
   web:
     # Idempotency-Key cho POST của người dùng (ADR 0014): một transaction bao cả request, phát lại phản hồi 2xx đã lưu.

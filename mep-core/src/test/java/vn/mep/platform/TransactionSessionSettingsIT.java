@@ -13,9 +13,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.testsupport.MepIntegrationTest;
 
 /**
- * Mỗi transaction đặt {@code lock_timeout}, {@code statement_timeout} và {@code app.tenant_id} bằng
- * {@code set_config(..., true)} (ADR 0004): chỉ có hiệu lực trong transaction đó. Giá trị mặc định của profile
- * {@code api} (5 giây, 30 giây) lấy từ {@code application.yml}.
+ * Mỗi transaction đặt {@code lock_timeout}, {@code statement_timeout}, {@code idle_in_transaction_session_timeout} và
+ * {@code app.tenant_id} bằng {@code set_config(..., true)} (ADR 0004): chỉ có hiệu lực trong transaction đó. Giá trị
+ * mặc định của profile {@code api} (5 giây, 30 giây, 1 phút) lấy từ {@code application.yml}.
  */
 @MepIntegrationTest
 class TransactionSessionSettingsIT {
@@ -36,15 +36,28 @@ class TransactionSessionSettingsIT {
         assertThat(settings).containsExactly("5s", "30s");
     }
 
+    /**
+     * Transaction bị bỏ treo (mở rồi không gửi lệnh nào, ví dụ request chờ dịch vụ ngoài) giữ khóa và kết nối của pool:
+     * PostgreSQL tự hủy phiên sau {@code idle_in_transaction_session_timeout}, api đặt 1 phút.
+     */
+    @Test
+    void transactionSetsIdleInTransactionTimeout() {
+        String idle = asTenant(TENANT_A, () -> tx.execute(status -> show("idle_in_transaction_session_timeout")));
+
+        assertThat(idle).isEqualTo("1min");
+    }
+
     @Test
     void readOnlyTransactionGetsTheSameSettings() {
         TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
         readOnly.setReadOnly(true);
 
         String[] settings = asTenant(TENANT_A, () -> readOnly.execute(status -> timeouts()));
+        String idle = asTenant(TENANT_A, () -> readOnly.execute(status -> show("idle_in_transaction_session_timeout")));
         String tenant = asTenant(TENANT_A, () -> readOnly.execute(status -> tenantSetting()));
 
         assertThat(settings).containsExactly("5s", "30s");
+        assertThat(idle).isEqualTo("1min");
         assertThat(tenant).isEqualTo(TENANT_A.toString());
     }
 
@@ -65,6 +78,7 @@ class TransactionSessionSettingsIT {
                 .isEqualTo(transactionBackend);
         assertThat(after.statementTimeout()).isEqualTo("0");
         assertThat(after.lockTimeout()).isEqualTo("0");
+        assertThat(after.idleInTransactionTimeout()).isEqualTo("0");
         assertThat(after.tenant()).isEmpty();
     }
 
@@ -114,14 +128,20 @@ class TransactionSessionSettingsIT {
     private PlainConnectionState plainConnectionState() {
         return jdbc.sql("""
                         select pg_backend_pid(), current_setting('statement_timeout'), current_setting('lock_timeout'),
+                               current_setting('idle_in_transaction_session_timeout'),
                                coalesce(current_setting('app.tenant_id', true), '')
                         """)
-                .query((rs, rowNum) ->
-                        new PlainConnectionState(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4)))
+                .query((rs, rowNum) -> new PlainConnectionState(
+                        rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)))
                 .single();
     }
 
     private record BackendAndTenant(int backendPid, String tenant) {}
 
-    private record PlainConnectionState(int backendPid, String statementTimeout, String lockTimeout, String tenant) {}
+    private record PlainConnectionState(
+            int backendPid,
+            String statementTimeout,
+            String lockTimeout,
+            String idleInTransactionTimeout,
+            String tenant) {}
 }

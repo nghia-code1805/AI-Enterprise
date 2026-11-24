@@ -26,7 +26,7 @@ import org.springframework.transaction.support.DefaultTransactionDefinition;
 class TenantSessionJpaDialectTest {
 
     private static final DbSessionProperties PROPERTIES =
-            new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30));
+            new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30), Duration.ofMinutes(1));
 
     @Test
     void setConfigFailureIsNotSwallowed() {

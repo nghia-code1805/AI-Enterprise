@@ -13,6 +13,7 @@ import static vn.mep.testsupport.schemalint.LintRule.PRIMARY_KEY_NOT_ID_UUID;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_ENABLED;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_FORCED;
 import static vn.mep.testsupport.schemalint.LintRule.TABLE_COMMENT_MISSING;
+import static vn.mep.testsupport.schemalint.LintRule.TENANT_FOREIGN_KEY_NOT_COMPOSITE;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_WEAKENED;
@@ -96,6 +97,8 @@ class SchemaLintIT {
                         tuple(TIMESTAMP_WITHOUT_TIME_ZONE, "lint_bad.naive_timestamp.created_at"),
                         tuple(CROSS_SCHEMA_FOREIGN_KEY, "lint_bad.cross_schema_fk"),
                         tuple(FOREIGN_KEY_WITHOUT_INDEX, "lint_bad.fk_without_index"),
+                        tuple(TENANT_FOREIGN_KEY_NOT_COMPOSITE, "lint_bad.tenant_fk_single_column"),
+                        tuple(TENANT_FOREIGN_KEY_NOT_COMPOSITE, "lint_bad.tenant_fk_wrong_pairing"),
                         tuple(RLS_NOT_ENABLED, "lint_bad.part_child_bare"),
                         tuple(RLS_NOT_FORCED, "lint_bad.part_child_bare"),
                         tuple(TENANT_POLICY_MISSING, "lint_bad.part_child_bare"),
@@ -154,6 +157,28 @@ class SchemaLintIT {
                 .filteredOn(violation -> violation.object().startsWith("lint_bad.part_child_"))
                 .extracting(SchemaViolation::rule)
                 .containsOnly(RLS_NOT_ENABLED, RLS_NOT_FORCED, TENANT_POLICY_MISSING, TENANT_POLICY_WEAKENED);
+    }
+
+    /**
+     * Luật khóa ghép chỉ bắt đúng ca nó định bắt: khóa ngoại một cột giữa hai bảng tenant cùng schema (kể cả khi tenant_id
+     * của hai bên có nhưng không ghép cặp với nhau) bị báo kèm tên ràng buộc; khóa ghép đúng, khóa ngoại sang bảng dùng chung
+     * (không có tenant_id) và khóa ngoại chéo schema (đã có luật riêng) không bị báo luật này.
+     */
+    @Test
+    void compositeForeignKeyRuleFlagsOnlyUnpairedTenantForeignKeys() throws SQLException {
+        List<SchemaViolation> violations = lintFixture("db/lint/bad-conventions.sql", "lint_bad");
+
+        assertThat(violations)
+                .filteredOn(violation -> violation.rule() == TENANT_FOREIGN_KEY_NOT_COMPOSITE)
+                .extracting(SchemaViolation::object)
+                .containsExactlyInAnyOrder("lint_bad.tenant_fk_single_column", "lint_bad.tenant_fk_wrong_pairing");
+        assertThat(violations)
+                .filteredOn(violation -> violation.rule() == TENANT_FOREIGN_KEY_NOT_COMPOSITE
+                        && violation.object().equals("lint_bad.tenant_fk_single_column"))
+                .singleElement()
+                .satisfies(violation -> assertThat(violation.detail())
+                        .contains("tenant_fk_single_column_parent_fk")
+                        .contains("lint_bad.parent"));
     }
 
     @Test

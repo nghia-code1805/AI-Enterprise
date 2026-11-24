@@ -75,7 +75,8 @@ create unique index sales_order_line_order_no_uq on sal.sales_order_line (tenant
 ```
 
 - Khóa ngoại phải có index bắt đầu bằng đúng các cột của nó (`FOREIGN_KEY_WITHOUT_INDEX`).
-- Chưa có luật tự động kiểm khóa ghép: `SchemaLintIT` hiện chỉ cấm khóa ngoại chéo schema và đòi index, còn các bảng mẫu của test (`tst.sample_document_line`) vẫn dùng khóa ngoại một cột. Luật kiểm khóa ghép được thêm ở mốc sau; đến lúc đó người viết migration và người review tự giữ quy ước này.
+- Khóa ngoại giữa hai bảng cùng có `tenant_id` trong cùng schema mà không ghép cặp `tenant_id` nguồn với `tenant_id` đích bị `TENANT_FOREIGN_KEY_NOT_COMPOSITE` chặn (ghép chéo như `(tenant_id, x)` trỏ `(id, tenant_id)` cũng bị). Khóa ngoại sang bảng dùng chung (đích không có `tenant_id`) vẫn một cột; khóa ngoại chéo schema bị cấm hẳn (`CROSS_SCHEMA_FOREIGN_KEY`). Bảng mẫu `tst.sample_document_line` dùng khóa ghép `(tenant_id, document_id)`.
+- Bảng dòng gắn thêm trigger chặn sửa dòng khi đầu đã ghi sổ (xem [Hàm trigger dùng chung](#hàm-trigger-dùng-chung)).
 
 ## Cách ly tenant (Row-Level Security)
 
@@ -114,16 +115,20 @@ comment on table plt.legal_param is 'global: tham số pháp lý có ngày hiệ
 
 ## Hàm trigger dùng chung
 
-Ba hàm ở schema `plt` (migration `V202611221320__plt_shared_trigger_functions.sql`), mỗi hàm báo lỗi với SQLSTATE riêng để tầng ứng dụng nhận ra và trả thông điệp phù hợp:
+Năm hàm ở schema `plt` (migration `V202611221320__plt_shared_trigger_functions.sql` và `V202611240900__plt_document_guard_triggers.sql`), mỗi hàm báo lỗi với SQLSTATE riêng để tầng ứng dụng nhận ra và trả thông điệp phù hợp:
 
 | Hàm | Gắn vào | SQLSTATE | Chặn |
 |---|---|---|---|
 | `plt.forbid_delete_unless_draft()` | `before delete … for each row` | `MEP01` | Xóa dòng có `status` khác `'DRAFT'`, kể cả `status` NULL (chứng từ đã duyệt hoặc ghi sổ chỉ hủy bằng chứng từ đảo, mục 12.2) |
 | `plt.forbid_change_when_posted()` | `before update … for each row` | `MEP02` | Sửa dòng có `status = 'POSTED'` theo giá trị cũ; chuyển `APPROVED` sang `POSTED` vẫn được |
-| `plt.append_only()` | `before update or delete … for each row` | `MEP03` | Mọi sửa và xóa trên bảng chỉ thêm dòng |
+| `plt.append_only()` | `before update or delete … for each row`; `before truncate … for each statement` | `MEP03` | Mọi sửa và xóa trên bảng chỉ thêm dòng, và `truncate` cả bảng |
+| `plt.forbid_status_regression()` | `before update … for each row` | `MEP04` | Lùi trạng thái: dòng cũ ở `APPROVED` hoặc `POSTED` chỉ được giữ nguyên trạng thái hoặc đi `APPROVED` sang `POSTED`. Dòng cũ nháp hoặc chờ duyệt đi đâu cũng được (chờ duyệt bị từ chối thì về nháp) |
+| `plt.forbid_line_change_when_header_posted('<schema>.<đầu>', '<cột trỏ về đầu>')` | `before insert or update or delete … for each row` của **bảng dòng** | `MEP02` | Thêm, sửa, xóa dòng mà đầu chứng từ (của dòng cũ và/hoặc dòng mới) đang `POSTED`; đổi cột trỏ về đầu để chuyển dòng vào hoặc ra khỏi chứng từ đã ghi sổ cũng bị chặn |
 
-- Hai hàm đầu đọc cột `id` và `status` của dòng cũ (`status` là chữ `DRAFT`, `POSTED`…), nên bảng dùng chúng phải có đúng hai cột đó, và **`status` phải `not null`** (như mọi cột trạng thái, kèm `check`). `plt.append_only()` không đòi cột nào.
-- Hai hàm so sánh bằng `is distinct from`, nên nếu bảng lỡ để `status` NULL thì hành vi vẫn xác định: dòng NULL không phải nháp (xóa bị `MEP01` chặn) và không phải `POSTED` (sửa được, để sửa lại dữ liệu hỏng). `SharedTriggersIT` kiểm cả hai trường hợp.
+- `forbid_delete_unless_draft`, `forbid_change_when_posted` và `forbid_status_regression` đọc cột `id` và `status` của dòng cũ (`status` là chữ `DRAFT`, `POSTED`…), nên bảng dùng chúng phải có đúng hai cột đó, và **`status` phải `not null`** (như mọi cột trạng thái, kèm `check`). `plt.append_only()` không đòi cột nào. `plt.forbid_line_change_when_header_posted()` đòi bảng đầu có `id` và `status`, còn bảng dòng có cột trỏ về đầu (tham số thứ hai).
+- `forbid_status_regression` và `forbid_change_when_posted` bổ sung nhau, không thay nhau: hàm sau chặn sửa **mọi cột** của dòng đã `POSTED` (`MEP02`), hàm trước chặn **đổi trạng thái lùi** từ `APPROVED` (`MEP04`) mà vẫn cho sửa nội dung khi giữ nguyên trạng thái. Trigger `before` chạy theo thứ tự tên trigger, nên đặt tên `…_forbid_change_when_posted` (xếp trước) và `…_forbid_status_regression`: dòng `POSTED` ra `MEP02` trước.
+- Hàm chặn dòng đọc đầu bằng `select status from <đầu> where id = …` theo quyền và tenant của người gọi, **không khóa dòng đầu**: bước ghi sổ chứng từ phải khóa đầu (`select … for update`) nếu cần chặn cả dòng đang được thêm song song ở transaction khác.
+- Các hàm so sánh bằng `is distinct from`, nên nếu bảng lỡ để `status` NULL thì hành vi vẫn xác định: dòng NULL không phải nháp (xóa bị `MEP01` chặn) và không phải `POSTED` (sửa được, để sửa lại dữ liệu hỏng). `SharedTriggersIT` kiểm cả hai trường hợp.
 - Trigger gắn vào bảng nào thì viết trong migration của schema sở hữu bảng đó; không tạo hàm riêng mỗi schema:
 
 ```sql
@@ -131,6 +136,13 @@ create trigger sales_order_forbid_delete before delete on sal.sales_order
     for each row execute function plt.forbid_delete_unless_draft();
 create trigger sales_order_forbid_change_when_posted before update on sal.sales_order
     for each row execute function plt.forbid_change_when_posted();
+create trigger sales_order_forbid_status_regression before update on sal.sales_order
+    for each row execute function plt.forbid_status_regression();
+
+-- Bảng dòng: tham số là bảng đầu (có schema) và cột trỏ về đầu.
+create trigger sales_order_line_forbid_change_when_header_posted
+    before insert or update or delete on sal.sales_order_line
+    for each row execute function plt.forbid_line_change_when_header_posted('sal.sales_order', 'sales_order_id');
 ```
 
 - Trigger áp cho mọi role kể cả `mep_owner`, nên là lớp chặn cuối khi quyền bị cấp nhầm.
@@ -148,6 +160,12 @@ create trigger audit_log_append_only before update or delete on plt.audit_log
 ```
 
   `revoke` chặn sớm bằng lỗi quyền (`42501`); trigger là lớp thứ hai (`MEP03`), vẫn chặn khi ai đó cấp lại quyền.
+- **Bảng chỉ thêm dòng còn cần trigger `before truncate`:** `truncate` không đi qua trigger từng dòng, và chủ bảng `mep_owner` có quyền `truncate`, nên không có trigger này thì xóa sạch được cả sổ. `plt.append_only()` báo `MEP03` vô điều kiện nên dùng được cho trigger từng câu lệnh:
+
+```sql
+create trigger audit_log_forbid_truncate before truncate on plt.audit_log
+    for each statement execute function plt.append_only();
+```
 - **Bảng chứa bản sao nguyên văn của dữ liệu nghiệp vụ** (như `plt.idempotency_record`, chép thân phản hồi của mọi `POST`) thu `select` của role báo cáo ngay trong migration tạo bảng: `revoke select on plt.idempotency_record from mep_readonly;`. Báo cáo đọc dữ liệu nghiệp vụ từ bảng gốc, không cần bản sao bóng; `DatabaseRolesIT` kiểm.
 - `mep_app` và `mep_readonly` chỉ được dùng schema, không tạo được đối tượng trong đó; `DatabaseRolesIT` kiểm điều này.
 - Migration dữ liệu trên bảng có `tenant_id` phải tự đặt `app.tenant_id`, vì RLS ép cả `mep_owner` ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)).
@@ -173,11 +191,12 @@ Hai fixture tự kiểm bộ kiểm (`mep-core/src/test/resources/db/lint/`): `b
 | `TIMESTAMP_WITHOUT_TIME_ZONE` | Cột `timestamp without time zone` |
 | `CROSS_SCHEMA_FOREIGN_KEY` | Khóa ngoại trỏ sang bảng ở schema khác |
 | `FOREIGN_KEY_WITHOUT_INDEX` | Khóa ngoại không có index nào bắt đầu bằng đúng các cột của nó (index một phần hoặc chưa hợp lệ không tính) |
+| `TENANT_FOREIGN_KEY_NOT_COMPOSITE` | Khóa ngoại giữa hai bảng cùng có `tenant_id`, cùng schema, mà không ghép cặp `tenant_id` nguồn với `tenant_id` đích (khóa ngoại sang bảng dùng chung và khóa ngoại chéo schema không thuộc luật này) |
 | `ENUM_TYPE` | Có kiểu `enum` của PostgreSQL trong schema được kiểm |
 
 **Policy chuẩn của bảng tenant** là một policy `for all`, `to public`, permissive, có `using` đúng biểu thức chuẩn và `with check` để trống hoặc đúng biểu thức chuẩn. Biểu thức so với dạng PostgreSQL 17 in lại (`pg_get_expr`) sau khi viết thường và gộp khoảng trắng: `(tenant_id = (nullif(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`; so bằng chứ không so chuỗi con, nên `… or true`, so sánh cột khác hay `with check (true)` đều không lọt. Policy permissive được OR với nhau nên một policy lỏng làm hở cách ly dù đã có policy chuẩn; vì vậy mọi policy permissive khác chuẩn đều bị `TENANT_POLICY_WEAKENED` (và bảng chỉ có policy lỏng thì bị thêm `TENANT_POLICY_MISSING`). Policy restrictive không bị luật này báo. Đổi phiên bản PostgreSQL mà cách in biểu thức đổi thì sửa hằng `CANONICAL_TENANT_POLICY` trong `SchemaLinter` (fixture đúng sẽ đỏ ngay).
 
-**Máy chưa kiểm** (giữ bằng review và hook `check-conventions`): bộ cột chung `version`, `created_*`, `updated_*`; khóa ghép đầu – dòng; ràng buộc `check` của trạng thái; trigger và `revoke` của bảng chỉ thêm; nội dung tiếng Việt của comment; `varchar(n)` so với `text`.
+**Máy chưa kiểm** (giữ bằng review và hook `check-conventions`): bộ cột chung `version`, `created_*`, `updated_*`; ràng buộc `check` của trạng thái; trigger và `revoke` của bảng chỉ thêm; nội dung tiếng Việt của comment; `varchar(n)` so với `text`.
 
 Chạy riêng:
 

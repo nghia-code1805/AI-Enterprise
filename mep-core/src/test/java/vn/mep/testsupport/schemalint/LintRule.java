@@ -50,6 +50,13 @@ public enum LintRule {
     /** Khóa ngoại không có index nào bắt đầu bằng đúng các cột của nó. */
     FOREIGN_KEY_WITHOUT_INDEX,
 
+    /**
+     * Khóa ngoại giữa hai bảng cùng có {@code tenant_id} và cùng schema mà không ghép cặp {@code tenant_id} của bảng
+     * nguồn với {@code tenant_id} của bảng đích. Kiểm tra toàn vẹn tham chiếu của PostgreSQL bỏ qua RLS nên khóa ngoại
+     * một cột để dòng của tenant này trỏ vào dòng của tenant khác (ADR 0011).
+     */
+    TENANT_FOREIGN_KEY_NOT_COMPOSITE,
+
     /** Kiểu {@code enum} của PostgreSQL: trạng thái dùng {@code text} kèm {@code check}. */
     ENUM_TYPE
 }

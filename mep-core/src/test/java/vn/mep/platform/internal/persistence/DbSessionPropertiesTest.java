@@ -18,57 +18,77 @@ class DbSessionPropertiesTest {
 
     @Test
     void acceptsPositiveDurations() {
-        var properties = new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30));
+        var properties = new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30), Duration.ofMinutes(1));
 
         assertThat(properties.lockTimeout()).isEqualTo(Duration.ofSeconds(5));
         assertThat(properties.statementTimeout()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(properties.idleInTransactionTimeout()).isEqualTo(Duration.ofMinutes(1));
     }
 
     @Test
     void rejectsMissingLockTimeoutNamingTheKey() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new DbSessionProperties(null, Duration.ofSeconds(30)))
+                .isThrownBy(() -> new DbSessionProperties(null, Duration.ofSeconds(30), Duration.ofMinutes(1)))
                 .withMessageContaining("mep.db.lock-timeout");
     }
 
     @Test
     void rejectsMissingStatementTimeoutNamingTheKey() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), null))
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), null, Duration.ofMinutes(1)))
                 .withMessageContaining("mep.db.statement-timeout");
+    }
+
+    @Test
+    void rejectsMissingIdleInTransactionTimeoutNamingTheKey() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30), null))
+                .withMessageContaining("mep.db.idle-in-transaction-timeout");
     }
 
     @Test
     void rejectsZeroBecausePostgresqlTreatsItAsNoTimeout() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new DbSessionProperties(Duration.ZERO, Duration.ofSeconds(30)));
+                .isThrownBy(() -> new DbSessionProperties(Duration.ZERO, Duration.ofSeconds(30), Duration.ofMinutes(1)))
+                .withMessageContaining("mep.db.lock-timeout");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), Duration.ZERO));
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), Duration.ZERO, Duration.ofMinutes(1)))
+                .withMessageContaining("mep.db.statement-timeout");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30), Duration.ZERO))
+                .withMessageContaining("mep.db.idle-in-transaction-timeout");
     }
 
     @Test
     void rejectsNegativeDurations() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(-1), Duration.ofSeconds(30)));
+                .isThrownBy(() ->
+                        new DbSessionProperties(Duration.ofSeconds(-1), Duration.ofSeconds(30), Duration.ofMinutes(1)));
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new DbSessionProperties(Duration.ofSeconds(5), Duration.ofMillis(-1)));
+                .isThrownBy(() ->
+                        new DbSessionProperties(Duration.ofSeconds(5), Duration.ofMillis(-1), Duration.ofMinutes(1)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new DbSessionProperties(Duration.ofSeconds(5), Duration.ofSeconds(30), Duration.ofMillis(-1)));
     }
 
     @Test
-    void apiProfileUsesFiveSecondLockAndThirtySecondStatementTimeout() throws IOException {
+    void apiProfileUsesFiveSecondLockThirtySecondStatementAndOneMinuteIdleTimeout() throws IOException {
         DbSessionProperties properties = bind("application.yml");
 
         assertThat(properties.lockTimeout()).isEqualTo(Duration.ofSeconds(5));
         assertThat(properties.statementTimeout()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(properties.idleInTransactionTimeout()).isEqualTo(Duration.ofMinutes(1));
     }
 
     @Test
-    void workerProfileOverridesToTenSecondLockAndFiveMinuteStatementTimeout() throws IOException {
+    void workerProfileOverridesToTenSecondLockFiveMinuteStatementAndTenMinuteIdleTimeout() throws IOException {
         // Profile worker nạp application-worker.yml đè lên application.yml.
         DbSessionProperties properties = bind("application-worker.yml", "application.yml");
 
         assertThat(properties.lockTimeout()).isEqualTo(Duration.ofSeconds(10));
         assertThat(properties.statementTimeout()).isEqualTo(Duration.ofMinutes(5));
+        assertThat(properties.idleInTransactionTimeout()).isEqualTo(Duration.ofMinutes(10));
     }
 
     /** Gắn {@code mep.db.*} từ các file YAML thật trong classpath, file đứng trước thắng. */

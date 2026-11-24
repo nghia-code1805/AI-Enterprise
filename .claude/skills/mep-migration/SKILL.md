@@ -29,7 +29,7 @@ node .claude/skills/mep-migration/scripts/new-migration.mjs <schema> <mo_ta_snak
 
 - Không cờ: file chỉ có phần đầu, dùng cho `alter table`, index, nạp dữ liệu.
 - `--table <bang>`: khung bảng nghiệp vụ theo `docs/db/quy-uoc.md`: `id uuid` (không default), `tenant_id`, `version bigint not null`, cột audit `created_*`/`updated_*` đều `not null` và không `default now()`, index tenant, `enable` + `force row level security`, policy `nullif(…)` đúng chuẩn, `comment on table`; kèm dòng gợi ý `unique (tenant_id, id)` (đích khóa ngoại ghép) để bỏ comment khi bảng có bảng dòng.
-- `--document`: thêm cột chứng từ (`org_unit_id`, `doc_date`, `doc_no`, `status text` + `check`, `reversal_of_id`, `retention_class`, `retention_until`, `content_hash`), index duy nhất số chứng từ và hai trigger dùng hàm chung của `plt`: `plt.forbid_delete_unless_draft()` (MEP01) và `plt.forbid_change_when_posted()` (MEP02); không tạo hàm riêng mỗi schema.
+- `--document`: thêm cột chứng từ (`org_unit_id`, `doc_date`, `doc_no`, `status text` + `check`, `reversal_of_id`, `retention_class`, `retention_until`, `content_hash`), index duy nhất số chứng từ và ba trigger dùng hàm chung của `plt`: `plt.forbid_delete_unless_draft()` (MEP01), `plt.forbid_change_when_posted()` (MEP02) và `plt.forbid_status_regression()` (MEP04), kèm dòng mẫu (comment) gắn `plt.forbid_line_change_when_header_posted('<schema>.<bảng>', '<bảng>_id')` (MEP02) cho bảng dòng; không tạo hàm riêng mỗi schema.
 - `--dry-run`: chỉ in ra, không ghi.
 
 Script đặt phiên bản theo giờ máy và luôn lớn hơn mọi phiên bản đã có, nên không trùng giữa các thư mục. Mô tả viết snake_case tiếng Anh theo `docs/thuat-ngu.md` (ví dụ `create_sales_order`).
@@ -45,7 +45,7 @@ Khung mẫu đã khớp quy ước chốt ở M2 (ADR 0010, 0011): không còn p
 - Policy RLS đúng nguyên văn khung mẫu (`using` và `with check` cùng biểu thức `nullif(current_setting('app.tenant_id', true), '')::uuid`) cùng `enable` và `force row level security`; không thêm policy permissive khác.
 - Bảng dòng của chứng từ nằm cùng schema với bảng đầu: khóa ngoại ghép `foreign key (tenant_id, <đầu>_id) references <schema>.<đầu> (tenant_id, id)`, bảng đầu có `unique (tenant_id, id)`, và một index bắt đầu bằng đúng các cột của khóa ngoại.
 - Trạng thái `text` + `check`, không enum PostgreSQL; chuỗi có giới hạn nghiệp vụ `varchar(n)`; thời điểm `timestamptz`.
-- Bảng chỉ thêm dòng: `revoke update, delete on <bảng> from mep_app` và trigger `plt.append_only()` (MEP03).
+- Bảng chỉ thêm dòng: `revoke update, delete on <bảng> from mep_app`, trigger `plt.append_only()` (MEP03) cho `before update or delete … for each row` và một trigger `plt.append_only()` nữa cho `before truncate … for each statement`.
 - `comment on table` (bắt buộc) và `comment on column` (cột quan trọng) bằng tiếng Việt.
 - Migration dữ liệu trên bảng có `tenant_id` phải tự đặt `app.tenant_id`: `force row level security` áp cả `mep_owner` (ADR 0011).
 - Nạp dữ liệu sẵn:

@@ -8,8 +8,9 @@
  *   <mo_ta>       snake_case ASCII, ví dụ create_sales_order
  *   --table       thêm khung bảng nghiệp vụ theo docs/db/quy-uoc.md: id uuid, tenant_id, cột audit not null không default,
  *                 version bigint, RLS (enable + force + policy nullif), comment bảng
- *   --document    như --table, thêm cột chứng từ (trạng thái text + check, số, ngày, lưu trữ, mã băm) và hai trigger dùng
- *                 hàm chung plt.forbid_delete_unless_draft() / plt.forbid_change_when_posted()
+ *   --document    như --table, thêm cột chứng từ (trạng thái text + check, số, ngày, lưu trữ, mã băm) và ba trigger dùng
+ *                 hàm chung plt.forbid_delete_unless_draft() / plt.forbid_change_when_posted() /
+ *                 plt.forbid_status_regression(), kèm dòng mẫu gắn plt.forbid_line_change_when_header_posted() cho bảng dòng
  *   --dry-run     chỉ in đường dẫn và nội dung, không ghi file
  *
  * Phiên bản = thời điểm hiện tại yyyyMMddHHmm (giờ máy), luôn lớn hơn mọi phiên bản đã có trong repo,
@@ -145,17 +146,27 @@ function render() {
   if (document) {
     lines.push(
       '',
-      '-- Không xóa cứng, không sửa khi đã ghi sổ (mục 12.2): dùng hàm trigger dùng chung của plt (SQLSTATE MEP01, MEP02).',
+      '-- Không xóa cứng, không sửa khi đã ghi sổ, không lùi trạng thái đã duyệt (mục 12.2): hàm trigger dùng chung của plt',
+      '-- (SQLSTATE MEP01, MEP02, MEP04). Trigger before chạy theo thứ tự tên: giữ _forbid_change_when_posted đứng trước',
+      '-- _forbid_status_regression để dòng POSTED báo MEP02 trước.',
       `create trigger ${table}_forbid_delete before delete on ${t}`,
       '    for each row execute function plt.forbid_delete_unless_draft();',
       `create trigger ${table}_forbid_change_when_posted before update on ${t}`,
       '    for each row execute function plt.forbid_change_when_posted();',
+      `create trigger ${table}_forbid_status_regression before update on ${t}`,
+      '    for each row execute function plt.forbid_status_regression();',
+      '',
+      '-- Bảng dòng của chứng từ này (migration riêng): khóa ngoại ghép (tenant_id, <đầu>_id) rồi gắn trigger chặn sửa dòng',
+      '-- khi đầu đã ghi sổ (MEP02); tham số là bảng đầu có schema và cột của bảng dòng trỏ về đầu:',
+      `-- create trigger <bang_dong>_forbid_change_when_header_posted before insert or update or delete on ${schema}.<bang_dong>`,
+      `--     for each row execute function plt.forbid_line_change_when_header_posted('${t}', '${table}_id');`,
     );
   }
   lines.push(
     '',
     `comment on table ${t} is '<mô tả tiếng Việt>';`,
-    '-- comment on column … cho cột quan trọng; bảng chỉ thêm dòng thì thêm revoke update, delete ... from mep_app và trigger plt.append_only().',
+    '-- comment on column … cho cột quan trọng; bảng chỉ thêm dòng thì thêm revoke update, delete ... from mep_app và trigger plt.append_only()',
+    '-- (before update or delete for each row, và thêm một trigger before truncate for each statement vì truncate không đi qua trigger từng dòng).',
     '',
   );
   return lines.join('\n');

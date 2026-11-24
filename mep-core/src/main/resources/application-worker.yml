@@ -11,3 +11,4 @@ mep:
   db:
     lock-timeout: 10s # job tính toán giữ khóa lâu hơn request người dùng
     statement-timeout: 5m # job dài (MRP, giá thành, tính lương) cần câu lệnh chạy lâu
+    idle-in-transaction-timeout: 10m # job tính trong ứng dụng giữa hai câu lệnh (tổng hợp MRP, đối chiếu) nên nghỉ giữa transaction lâu hơn request

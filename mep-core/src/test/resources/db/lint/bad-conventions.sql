@@ -9,10 +9,11 @@ create table lint_bad_other.target (
     id uuid primary key
 );
 
--- Bảng cha hợp lệ, làm đích cho khóa ngoại cùng schema.
+-- Bảng cha hợp lệ, làm đích cho khóa ngoại cùng schema; unique (tenant_id, id) là đích của khóa ngoại ghép.
 create table lint_bad.parent (
     id uuid primary key,
-    tenant_id uuid not null
+    tenant_id uuid not null,
+    constraint parent_tenant_id_uq unique (tenant_id, id)
 );
 comment on table lint_bad.parent is 'Bảng cha hợp lệ của fixture';
 alter table lint_bad.parent enable row level security;
@@ -246,17 +247,53 @@ create policy cross_schema_fk_tenant_isolation on lint_bad.cross_schema_fk
     with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
 -- FOREIGN_KEY_WITHOUT_INDEX: parent_id chỉ là cột thứ hai của một index nên không được tính (index phải bắt đầu bằng cột khóa ngoại).
+-- Khóa ngoại ghép đúng (tenant_id, parent_id) nên không kéo theo TENANT_FOREIGN_KEY_NOT_COMPOSITE.
 create table lint_bad.fk_without_index (
     id uuid primary key,
     tenant_id uuid not null,
     code varchar(30) not null,
-    parent_id uuid not null references lint_bad.parent (id)
+    parent_id uuid not null,
+    constraint fk_without_index_parent_fk
+        foreign key (tenant_id, parent_id) references lint_bad.parent (tenant_id, id)
 );
 comment on table lint_bad.fk_without_index is 'Khóa ngoại thiếu index';
 create index fk_without_index_code_parent_idx on lint_bad.fk_without_index (code, parent_id);
 alter table lint_bad.fk_without_index enable row level security;
 alter table lint_bad.fk_without_index force row level security;
 create policy fk_without_index_tenant_isolation on lint_bad.fk_without_index
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- TENANT_FOREIGN_KEY_NOT_COMPOSITE: khóa ngoại một cột giữa hai bảng cùng có tenant_id, cùng schema. Kiểm tra tham chiếu
+-- của PostgreSQL bỏ qua RLS nên dòng của tenant này trỏ được vào dòng của tenant khác. Có index nên không kéo theo luật khác.
+create table lint_bad.tenant_fk_single_column (
+    id uuid primary key,
+    tenant_id uuid not null,
+    parent_id uuid not null,
+    constraint tenant_fk_single_column_parent_fk foreign key (parent_id) references lint_bad.parent (id)
+);
+comment on table lint_bad.tenant_fk_single_column is 'Khóa ngoại một cột giữa hai bảng tenant';
+create index tenant_fk_single_column_parent_idx on lint_bad.tenant_fk_single_column (parent_id);
+alter table lint_bad.tenant_fk_single_column enable row level security;
+alter table lint_bad.tenant_fk_single_column force row level security;
+create policy tenant_fk_single_column_tenant_isolation on lint_bad.tenant_fk_single_column
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- TENANT_FOREIGN_KEY_NOT_COMPOSITE: khóa ngoại hai cột có đủ tenant_id ở cả hai bên nhưng ghép chéo (tenant_id nguồn với
+-- id đích, parent_id nguồn với tenant_id đích): có mặt tenant_id không đủ, phải ghép cặp tenant_id với tenant_id.
+create table lint_bad.tenant_fk_wrong_pairing (
+    id uuid primary key,
+    tenant_id uuid not null,
+    parent_id uuid not null,
+    constraint tenant_fk_wrong_pairing_parent_fk
+        foreign key (tenant_id, parent_id) references lint_bad.parent (id, tenant_id)
+);
+comment on table lint_bad.tenant_fk_wrong_pairing is 'Khóa ngoại hai cột ghép chéo tenant_id';
+create index tenant_fk_wrong_pairing_parent_idx on lint_bad.tenant_fk_wrong_pairing (tenant_id, parent_id);
+alter table lint_bad.tenant_fk_wrong_pairing enable row level security;
+alter table lint_bad.tenant_fk_wrong_pairing force row level security;
+create policy tenant_fk_wrong_pairing_tenant_isolation on lint_bad.tenant_fk_wrong_pairing
     using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
     with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 

@@ -3,23 +3,6 @@
 -- bảng phân vùng có RLS đủ bộ ở cả bảng cha lẫn từng partition con.
 create schema lint_good;
 
--- Bảng tenant đầy đủ: khóa chính uuid, tenant_id uuid not null, RLS enable + force + policy chuẩn, comment.
-create table lint_good.document (
-    id uuid primary key,
-    tenant_id uuid not null,
-    code varchar(30) not null,
-    status text not null check (status in ('DRAFT', 'POSTED')),
-    total numeric(19,0) not null,
-    created_at timestamptz not null
-);
-comment on table lint_good.document is 'Đầu chứng từ mẫu hợp lệ';
-create index document_tenant_idx on lint_good.document (tenant_id);
-alter table lint_good.document enable row level security;
-alter table lint_good.document force row level security;
-create policy document_tenant_isolation on lint_good.document
-    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
-    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
-
 -- Bảng dùng chung cho mọi tenant: không có tenant_id, comment bắt đầu bằng "global:".
 create table lint_good.country (
     id uuid primary key,
@@ -27,17 +10,41 @@ create table lint_good.country (
 );
 comment on table lint_good.country is 'global: danh mục quốc gia dùng chung cho mọi tenant';
 
--- Bảng dòng: khóa ngoại cùng schema tới bảng đầu, index bắt đầu bằng cột khóa ngoại (kèm cột thứ tự dòng).
+-- Bảng tenant đầy đủ: khóa chính uuid, tenant_id uuid not null, RLS enable + force + policy chuẩn, comment.
+-- unique (tenant_id, id) là đích của khóa ngoại ghép từ bảng dòng; country_id là khóa ngoại một cột sang bảng dùng chung
+-- (không có tenant_id nên không cần ghép).
+create table lint_good.document (
+    id uuid primary key,
+    tenant_id uuid not null,
+    code varchar(30) not null,
+    status text not null check (status in ('DRAFT', 'POSTED')),
+    total numeric(19,0) not null,
+    created_at timestamptz not null,
+    country_id uuid references lint_good.country (id),
+    constraint document_tenant_id_uq unique (tenant_id, id)
+);
+comment on table lint_good.document is 'Đầu chứng từ mẫu hợp lệ';
+create index document_country_idx on lint_good.document (country_id);
+alter table lint_good.document enable row level security;
+alter table lint_good.document force row level security;
+create policy document_tenant_isolation on lint_good.document
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- Bảng dòng: khóa ngoại ghép (tenant_id, document_id) tới bảng đầu cùng schema, buộc dòng và đầu cùng tenant; index duy nhất
+-- bắt đầu bằng đúng các cột khóa ngoại (kèm cột thứ tự dòng).
 create table lint_good.document_line (
     id uuid primary key,
     tenant_id uuid not null,
-    document_id uuid not null references lint_good.document (id),
+    document_id uuid not null,
     line_no integer not null,
     quantity numeric(19,4) not null,
-    unit_price numeric(19,4) not null
+    unit_price numeric(19,4) not null,
+    constraint document_line_document_fk
+        foreign key (tenant_id, document_id) references lint_good.document (tenant_id, id)
 );
 comment on table lint_good.document_line is 'Dòng chứng từ mẫu hợp lệ';
-create unique index document_line_document_no_idx on lint_good.document_line (document_id, line_no);
+create unique index document_line_document_no_uq on lint_good.document_line (tenant_id, document_id, line_no);
 alter table lint_good.document_line enable row level security;
 alter table lint_good.document_line force row level security;
 create policy document_line_tenant_isolation on lint_good.document_line

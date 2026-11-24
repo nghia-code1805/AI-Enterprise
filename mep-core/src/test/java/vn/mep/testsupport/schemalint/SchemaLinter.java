@@ -10,6 +10,7 @@ import static vn.mep.testsupport.schemalint.LintRule.PRIMARY_KEY_NOT_ID_UUID;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_ENABLED;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_FORCED;
 import static vn.mep.testsupport.schemalint.LintRule.TABLE_COMMENT_MISSING;
+import static vn.mep.testsupport.schemalint.LintRule.TENANT_FOREIGN_KEY_NOT_COMPOSITE;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_WEAKENED;
@@ -57,8 +58,7 @@ public final class SchemaLinter {
     /** Phạm vi của bốn luật RLS: như {@link #TABLE_SCOPE} nhưng gồm cả partition con. */
     private static final String RLS_SCOPE = " where" + IN_SCOPE_FILTER;
 
-    private static final String HAS_TENANT_ID = "exists (select 1 from pg_attribute t where t.attrelid = c.oid"
-            + " and t.attname = 'tenant_id' and t.attnum > 0 and not t.attisdropped)";
+    private static final String HAS_TENANT_ID = hasTenantId("c");
 
     private static final String TABLE_COMMENT = "coalesce(obj_description(c.oid, 'pg_class'), '')";
 
@@ -118,6 +118,7 @@ public final class SchemaLinter {
         violations.addAll(timestampColumnsWithoutTimeZone(scope));
         violations.addAll(crossSchemaForeignKeys(scope));
         violations.addAll(foreignKeysWithoutIndex(scope));
+        violations.addAll(tenantForeignKeysNotComposite(scope));
         violations.addAll(enumTypes(scope));
         return violations;
     }
@@ -278,6 +279,33 @@ public final class SchemaLinter {
                 scope::bindTables);
     }
 
+    private List<SchemaViolation> tenantForeignKeysNotComposite(Scope scope) {
+        // Hai bảng cùng có tenant_id, cùng schema (khóa ngoại chéo schema đã có luật riêng). Khóa ngoại đạt khi có một
+        // vị trí
+        // mà cột nguồn là tenant_id và cột đích cùng vị trí cũng là tenant_id (conkey và confkey song song theo vị
+        // trí), nên
+        // khóa ghép chéo như (tenant_id, x) trỏ (id, tenant_id) vẫn bị báo. Khóa ngoại sang bảng dùng chung (đích không
+        // có
+        // tenant_id) không bị báo.
+        return query(
+                TENANT_FOREIGN_KEY_NOT_COMPOSITE,
+                "khóa ngoại giữa hai bảng có tenant_id trong cùng schema phải ghép (tenant_id, <cột>) trỏ (tenant_id, id);"
+                        + " kiểm tra tham chiếu của PostgreSQL bỏ qua RLS nên khóa ngoại một cột để dòng của tenant này trỏ vào dòng"
+                        + " của tenant khác",
+                "select " + TABLE_NAME + " as obj, 'ràng buộc ' || k.conname || ' trỏ sang ' || rn.nspname || '.'"
+                        + " || rc.relname as extra" + FROM_TABLES
+                        + " join pg_constraint k on k.conrelid = c.oid and k.contype = 'f'"
+                        + " join pg_class rc on rc.oid = k.confrelid"
+                        + " join pg_namespace rn on rn.oid = rc.relnamespace"
+                        + TABLE_SCOPE + " and rn.oid = n.oid and " + HAS_TENANT_ID + " and " + hasTenantId("rc")
+                        + " and not exists (select 1 from unnest(k.conkey, k.confkey) as u(src, dst)"
+                        + " join pg_attribute sa on sa.attrelid = k.conrelid and sa.attnum = u.src"
+                        + " join pg_attribute da on da.attrelid = k.confrelid and da.attnum = u.dst"
+                        + " where sa.attname = 'tenant_id' and da.attname = 'tenant_id')"
+                        + " order by obj, k.conname",
+                scope::bindTables);
+    }
+
     private List<SchemaViolation> enumTypes(Scope scope) {
         return query(
                 ENUM_TYPE,
@@ -293,6 +321,12 @@ public final class SchemaLinter {
                 sql,
                 binder,
                 (rs, rowNum) -> new SchemaViolation(rule, rs.getString("obj"), detail(message, rs.getString("extra"))));
+    }
+
+    /** Điều kiện "bảng có bí danh {@code alias} (của {@code pg_class}) có cột {@code tenant_id}". */
+    private static String hasTenantId(String alias) {
+        return "exists (select 1 from pg_attribute t where t.attrelid = " + alias + ".oid"
+                + " and t.attname = 'tenant_id' and t.attnum > 0 and not t.attisdropped)";
     }
 
     /** Biểu thức policy ({@code polqual} hoặc {@code polwithcheck}) đã deparse, chuẩn hóa: viết thường, gộp khoảng trắng. */
