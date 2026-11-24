@@ -89,8 +89,15 @@ import vn.mep.platform.kernel.FieldViolation;
  *       commit, không phải 2xx thì rollback (không lưu, client được thử lại cùng khóa);</li>
  *   <li>commit xong mới gửi body đã đệm cho client.</li>
  * </ol>
- * Lỗi đều được ghi bằng {@link ApiProblems#write}, không ném ra (ngoại lệ thoát khỏi filter thành 500 ở
- * {@code /error}); riêng ngoại lệ bay ra từ chain thì rollback rồi ném lại nguyên vẹn để container xử lý như mọi lỗi.
+ * Lỗi của chính bộ lọc được ghi bằng {@link ApiProblems#write}, không ném ra (ngoại lệ thoát khỏi filter thành 500 ở
+ * {@code /error}): khóa sai dạng, body quá lớn, không mở được transaction (PostgreSQL dừng, pool cạn quá
+ * {@code connection-timeout}: 503 {@code BUSY}), lỗi khóa, lưu hay commit. Hai trường hợp bay ra ngoài bộ lọc: ngoại lệ
+ * từ chain thì rollback rồi ném lại nguyên vẹn để container xử lý như mọi lỗi; và {@code IOException} khi đọc body (client
+ * ngắt kết nối, chunk hỏng) bay ra trước khi mở transaction, vì không còn client để nhận thân lỗi.
+ * <p>
+ * Lỗi ném từ {@code afterCommit} của một {@code TransactionSynchronization} (do service đăng ký) xảy ra <b>sau</b> khi
+ * đã commit: dữ liệu và bản ghi khóa đã ghi, nhưng bộ lọc vẫn coi lệnh commit là lỗi nên client có thể nhận thân lỗi.
+ * Client gửi lại cùng khóa thì nhận phát lại phản hồi 2xx đã lưu, không chạy lại controller.
  * <p>
  * Không tự đăng ký vào servlet container: {@code IdempotencyConfiguration} khai bean kèm {@code FilterRegistrationBean}
  * tắt, và {@code SecurityConfiguration} gắn bộ lọc vào chuỗi bảo mật sau {@code TenantContextFilter}.

@@ -135,9 +135,9 @@ class SecurityConfiguration {
                         // gọi); lõi chưa có cấu hình URL công khai cố định, và đặt cứng thì sai khi đổi tên miền.
                         .protectedResourceMetadata(metadata -> metadata.protectedResourceMetadataCustomizer(builder ->
                                 builder.authorizationServer(issuerUri).tlsClientCertificateBoundAccessTokens(false))))
-                // Thứ tự filter: Bearer → TenantContextFilter → IdempotencyFilter. TenantContextFilter cần người dùng
-                // đã
-                // xác thực; IdempotencyFilter cần TenantContext để transaction bao request mang đúng tenant (RLS).
+                // Thứ tự filter: Bearer → TenantContextFilter → IdempotencyFilter.
+                // TenantContextFilter cần người dùng đã xác thực; IdempotencyFilter cần TenantContext để
+                // transaction bao request mang đúng tenant (RLS).
                 .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(idempotencyFilter, TenantContextFilter.class);
         return http.build();

@@ -14,7 +14,7 @@ Mọi cơ chế kỹ thuật dùng chung, làm trước GĐ 0: rào chắn chấ
 - [x] M2 · Database nền và hạ tầng test — role DB, migration nền `plt`, kernel thực thể, `SchemaLintIT`, `@MepIntegrationTest` ([ADR 0010](../../adr/0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md), [ADR 0011](../../adr/0011-rls-bien-phien-va-role-database.md), [ADR 0012](../../adr/0012-nhan-dung-chung-trong-platform.md); quy ước ở [docs/db/quy-uoc.md](../../db/quy-uoc.md))
 - [x] M3 · Danh tính và bảo mật (Keycloak) — OAuth2 resource server, `CurrentUser`/`TenantContext`, `GET /api/me` ([ADR 0013](../../adr/0013-keycloak-xac-thuc-quyen-o-loi.md))
 - [x] M4 · Quy ước Web/API — `ProblemDetail` có mã `MEP-…`, Jackson 3 (`BigDecimal` là chuỗi, từ chối field lạ), phân trang offset/keyset, `ETag`/`If-Match`, `Idempotency-Key`, `openapi.json` ([ADR 0014](../../adr/0014-quy-uoc-rest-api.md); mã lỗi ở [docs/api/ma-loi.md](../../api/ma-loi.md))
-- [ ] M5 · Cơ chế nghiệp vụ dùng chung — outbox, nhật ký thay đổi, change feed, khung chứng từ, job, `Amounts`
+- [ ] M5 · Cơ chế nghiệp vụ dùng chung — outbox, nhật ký thay đổi, change feed, khung chứng từ, job, `Amounts`, job dọn `plt.idempotency_record` quá hạn (cần index `expires_at`, hàm SECURITY DEFINER đa tenant — [ADR 0014](../../adr/0014-quy-uoc-rest-api.md))
 - [ ] M6 · Vận hành và chịu tải — log JSON, tracing, metric, Dockerfile, k6
 - [ ] M7 · Frontend base (`mep-web`, làm được từ sau M4) — Angular 22, `mep-ui`, auth, polling, SignalStore
 - [ ] M8 · Tài liệu và đồng bộ — ADR, đặc tả + docx, `CLAUDE.md`, rules

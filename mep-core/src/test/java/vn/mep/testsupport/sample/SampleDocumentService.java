@@ -18,8 +18,10 @@ import vn.mep.platform.kernel.ETags;
 /**
  * Service mẫu cho test phân quyền: quyền kiểm bằng {@code @PreAuthorize} ở chính service (không ở controller), nên gọi
  * thẳng service không qua web vẫn bị chặn. Mọi phương thức mở transaction để {@code app.tenant_id} được đặt từ
- * {@code TenantContext}; việc kiểm quyền chạy trước transaction nên người thiếu quyền không chạm database. Nạp bằng
- * {@code @Import}.
+ * {@code TenantContext}. Kiểm quyền chạy trước phần thân phương thức, nên người thiếu quyền không chạm dữ liệu
+ * nghiệp vụ. Riêng với {@code POST}: bộ lọc {@code Idempotency-Key} đã mở transaction và lấy advisory lock (đọc
+ * {@code plt.idempotency_record}) trước khi service kiểm quyền, nên người thiếu quyền vẫn chạm database ở mức đó, rồi
+ * transaction bị hủy vì phản hồi 403 không phải 2xx nên không được lưu. Nạp bằng {@code @Import}.
  */
 @TestComponent
 @Service
