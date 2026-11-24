@@ -70,6 +70,11 @@ mep:
     retention: 7d # giữ sự kiện DONE bấy lâu rồi job outbox-purge xóa (tính từ processed_at)
     purge-batch-size: 10000 # sự kiện xóa mỗi lô của job dọn
 
+  # Change feed (ADR 0007, ADR 0017): GET /api/updates?since= trả id đã đổi kể từ một phiên bản; giao diện hỏi mỗi 15 giây.
+  change-feed:
+    retention: 24h # giữ dòng bấy lâu (tính từ changed_at) rồi job change-feed-purge xóa; người đọc có phiên bản cũ hơn bị reset (tải lại)
+    max-changes: 1000 # số thay đổi tối đa mỗi lần trả lời; nhiều hơn thì hasMore và giao diện hỏi tiếp ngay
+
   web:
     # Idempotency-Key cho POST của người dùng (ADR 0014): một transaction bao cả request, phát lại phản hồi 2xx đã lưu.
     idempotency:

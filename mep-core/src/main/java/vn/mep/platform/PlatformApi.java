@@ -6,7 +6,7 @@ import java.util.UUID;
  * API công khai của module <b>Nền tảng</b>: module khác chỉ được dùng interface này
  * và các kiểu trong gói {@code events}, không chạm vào {@code internal}.
  * <p>
- * Hiện cung cấp việc ghi sự kiện vào outbox; thêm dần khi làm GĐ 0. Dự kiến còn:
+ * Hiện cung cấp việc ghi sự kiện vào outbox và báo thay đổi cho giao diện (change feed); thêm dần khi làm GĐ 0. Dự kiến còn:
  * <ul>
  *   <li>tenant và đơn vị (pháp nhân, chi nhánh) của phiên hiện tại;</li>
  *   <li>kiểm tra quyền và phạm vi dữ liệu;</li>
@@ -50,4 +50,31 @@ public interface PlatformApi {
      * @throws IllegalStateException    ngoài mọi phạm vi {@code TenantContext}
      */
     UUID publish(String eventType, String aggregateType, UUID aggregateId, Object payload);
+
+    /**
+     * Báo cho giao diện rằng đối tượng {@code (topic, entityId)} của tenant hiện tại vừa đổi (ADR 0007, ADR 0017): thêm một dòng
+     * vào change feed ({@code plt.change_feed}) để {@code GET /api/updates?since=} của người dùng cùng tenant báo "có thay đổi
+     * mới" ở lần hỏi kế tiếp (tối đa chừng 15 giây). Change feed chỉ mang id và loại đối tượng; giao diện tải lại đối tượng qua
+     * API của module nguồn nên vẫn bị kiểm quyền ở đó.
+     * <p>
+     * <b>Cùng transaction với dữ liệu đã đổi:</b> phải gọi khi đang có một transaction (ném
+     * {@code IllegalTransactionStateException} nếu không). Transaction rollback thì thay đổi cũng mất, không bao giờ có thông
+     * báo cho một thay đổi không xảy ra. Cùng {@code (topic, entityId)} gọi nhiều lần trong một transaction chỉ ghi một dòng,
+     * nên gọi ở mọi chỗ ghi mà không sợ trùng.
+     * <p>
+     * <b>Phiên bản do database cấp lúc commit</b> (không phải lúc gọi hàm này): trong một tenant, thay đổi commit sau luôn có
+     * phiên bản lớn hơn, nên giao diện giữ phiên bản đã đọc thì không bao giờ sót thay đổi của transaction commit muộn. Hệ quả:
+     * các transaction của cùng một tenant có gọi hàm này xếp hàng ở lúc commit (một khóa ngắn, nhả ngay khi commit xong), và
+     * transaction không nên mở lâu hơn thời hạn lưu của change feed (24 giờ).
+     * <p>
+     * Tenant lấy từ {@code TenantContext}, người đổi ({@code changed_by}) là người dùng của phiên; không nhận tenant từ tham số.
+     * Lỗi của hàm này đánh dấu transaction của người gọi chỉ còn rollback, như {@link #publish}.
+     *
+     * @param topic    loại đối tượng dạng {@code <module>.<bảng>} khớp {@code ^[a-z]{2,4}\.[a-z][a-z0-9_]{1,60}$} (cùng dạng
+     *                 {@code aggregateType} của {@link #publish}, ví dụ {@code sal.sales_order})
+     * @param entityId id của đối tượng đã đổi
+     * @throws IllegalArgumentException {@code topic} sai dạng
+     * @throws IllegalStateException    ngoài mọi phạm vi {@code TenantContext}
+     */
+    void notifyChange(String topic, UUID entityId);
 }
