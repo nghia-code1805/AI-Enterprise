@@ -53,6 +53,41 @@
           "SERVICE"
         ],
         "type" : "string"
+      },
+      "TopicChanges" : {
+        "properties" : {
+          "ids" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "topic" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "UpdatesResponse" : {
+        "properties" : {
+          "changes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TopicChanges"
+            },
+            "type" : "array"
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "reset" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
       }
     },
     "securitySchemes" : {
@@ -87,6 +122,40 @@
         },
         "tags" : [
           "me-controller"
+        ]
+      }
+    },
+    "/api/updates" : {
+      "get" : {
+        "description" : "Trả các id đã đổi (gom theo loại đối tượng) kể từ phiên bản since của tenant người dùng. Lần hỏi đầu bỏ trống since để nhận phiên bản hiện tại. reset = true nghĩa là since không còn dùng được: tải lại toàn bộ rồi hỏi tiếp từ version. hasMore = true nghĩa là còn nữa: hỏi tiếp ngay từ version.",
+        "operationId" : "updates",
+        "parameters" : [
+          {
+            "description" : "Phiên bản của lần trả lời trước (chuỗi số thập phân); bỏ trống ở lần hỏi đầu",
+            "in" : "query",
+            "name" : "since",
+            "required" : false,
+            "schema" : {
+              "pattern" : "^[0-9]{1,18}$",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UpdatesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Thay đổi kể từ một phiên bản",
+        "tags" : [
+          "updates-controller"
         ]
       }
     }

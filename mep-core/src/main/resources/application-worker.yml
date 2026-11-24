@@ -35,6 +35,9 @@ mep:
     outbox-purge:
       cron: "0 30 2 * * *" # 02:30 hằng ngày; ngưỡng giữ sự kiện DONE là mep.outbox.retention
       lock-at-least-for: PT30S
+    change-feed-purge:
+      cron: "0 */10 * * * *" # mỗi 10 phút; ngưỡng giữ là mep.change-feed.retention
+      lock-at-least-for: PT30S
     job-run-purge:
       cron: "0 0 3 * * *" # 03:00 hằng ngày
       retention: 90d # giữ lịch sử chạy job bao lâu

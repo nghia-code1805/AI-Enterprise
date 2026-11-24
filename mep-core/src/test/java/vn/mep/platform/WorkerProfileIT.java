@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.platform.internal.changefeed.ChangeFeedPurgeJob;
 import vn.mep.platform.internal.job.JobRunner;
 import vn.mep.platform.internal.job.WorkerScope;
 import vn.mep.platform.internal.outbox.OutboxPoller;
@@ -30,7 +32,7 @@ import vn.mep.testsupport.MepIntegrationTest;
  * Tiến trình chạy <b>chỉ</b> profile {@code worker} (đúng như core-worker thật): không có controller, có khung job và
  * job dọn idempotency, actuator mở health nhưng đóng phần còn lại, và job chạy được trên database thật rồi ghi
  * {@code plt.job_run}. Profile {@code worker} tắt Flyway nên test bật lại để chạy một mình trên database còn trống;
- * lịch tự chạy tắt để không job nào chạy giữa các test; {@code lock-at-least-for} của ba job đặt {@code PT0S} (cùng
+ * lịch tự chạy tắt để không job nào chạy giữa các test; {@code lock-at-least-for} của bốn job đặt {@code PT0S} (cùng
  * giá trị với {@code MepWorkerIntegrationTest}) để gọi {@code run()} nhiều lần trong một lượt test.
  * <p>
  * Mọi IT dùng chung một database và job {@code idempotency-purge} có thể có dòng {@code job_run} từ lượt chạy khác của
@@ -44,7 +46,8 @@ import vn.mep.testsupport.MepIntegrationTest;
             "spring.flyway.enabled=true",
             "mep.jobs.idempotency-purge.lock-at-least-for=PT0S",
             "mep.jobs.job-run-purge.lock-at-least-for=PT0S",
-            "mep.jobs.outbox-purge.lock-at-least-for=PT0S"
+            "mep.jobs.outbox-purge.lock-at-least-for=PT0S",
+            "mep.jobs.change-feed-purge.lock-at-least-for=PT0S"
         })
 @AutoConfigureMockMvc
 class WorkerProfileIT {
@@ -59,6 +62,9 @@ class WorkerProfileIT {
 
     @Autowired
     IdempotencyPurgeJob idempotencyPurgeJob;
+
+    @Autowired
+    ChangeFeedPurgeJob changeFeedPurgeJob;
 
     @Autowired
     JdbcClient jdbc;
@@ -88,6 +94,35 @@ class WorkerProfileIT {
         assertThat(context.getBeansOfType(OutboxPoller.class)).hasSize(1);
         assertThat(context.getBeansOfType(OutboxPurgeJob.class)).hasSize(1);
         assertThat(context.getBeansOfType(OutboxHandler.class)).isEmpty();
+    }
+
+    /**
+     * Worker có job dọn change feed (ADR 0017) và chạy được trên database thật dưới khóa ShedLock: mỗi lần {@code run()} ghi một
+     * dòng {@code plt.job_run} {@code SUCCEEDED}, gọi hai lần liền đều chạy vì {@code lock-at-least-for=PT0S}. Chỉ khẳng định về dòng
+     * {@code job_run} của chính lần chạy này (database dùng chung, số dòng đã dọn tùy dữ liệu của test khác).
+     */
+    @Test
+    void changeFeedPurgeJobRunsAndIsRecorded() {
+        assertThat(context.getBeansOfType(ChangeFeedPurgeJob.class)).hasSize(1);
+        String name = "change-feed-purge";
+        Set<UUID> before = new HashSet<>(jdbc.sql("select id from plt.job_run where job_name = :job")
+                .param("job", name)
+                .query(UUID.class)
+                .list());
+
+        changeFeedPurgeJob.run();
+        changeFeedPurgeJob.run();
+
+        List<String> statuses = jdbc
+                .sql("select id, status from plt.job_run where job_name = :job")
+                .param("job", name)
+                .query((rs, rowNum) -> Map.entry(rs.getObject("id", UUID.class), rs.getString("status")))
+                .list()
+                .stream()
+                .filter(run -> !before.contains(run.getKey()))
+                .map(Map.Entry::getValue)
+                .toList();
+        assertThat(statuses).containsExactly("SUCCEEDED", "SUCCEEDED");
     }
 
     @Test
