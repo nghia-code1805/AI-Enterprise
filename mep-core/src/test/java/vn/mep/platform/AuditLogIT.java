@@ -29,6 +29,7 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.audit.AuditOrigin;
 import vn.mep.platform.internal.json.PlatformJson;
@@ -96,7 +97,7 @@ class AuditLogIT {
             assertThat(row.tenantId()).isEqualTo(tenant);
             assertThat(row.occurredAt()).isEqualTo(START);
             assertThat(row.changes())
-                    .doesNotContainKeys("version", "createdAt", "createdBy", "updatedAt", "updatedBy")
+                    .doesNotContainKeys("tenantId", "version", "createdAt", "createdBy", "updatedAt", "updatedBy")
                     .containsEntry("name", Map.of("new", name))
                     .containsEntry("amount", Map.of("new", "100"))
                     .containsEntry("active", Map.of("new", true))
@@ -144,6 +145,26 @@ class AuditLogIT {
     }
 
     @Test
+    void updateOfOnlyExcludedPropertiesWritesNoAuditRow() {
+        UUID tenant = UUID.randomUUID();
+        UUID id = inTenant(tenant, () -> repository.save(new SampleAudited(uniqueName(), new BigDecimal("100"))))
+                .requireId();
+        long versionBefore = versionOf(tenant, id);
+
+        // Chỉ đổi updatedAt (thuộc tính bị bỏ khỏi nhật ký): Hibernate vẫn chạy câu update và tăng version.
+        inTenant(
+                tenant,
+                () -> tx.execute(status -> {
+                    SampleAudited entity = repository.findById(id).orElseThrow();
+                    ReflectionTestUtils.setField(entity, "updatedAt", Instant.parse("2020-01-01T00:00:00Z"));
+                    return null;
+                }));
+
+        assertThat(versionOf(tenant, id)).isGreaterThan(versionBefore);
+        assertThat(auditRows(tenant, id)).extracting(AuditRow::action).containsExactly("INSERT");
+    }
+
+    @Test
     void deleteRecordsOldValues() {
         UUID tenant = UUID.randomUUID();
         String name = uniqueName();
@@ -158,7 +179,7 @@ class AuditLogIT {
         List<AuditRow> rows = auditRows(tenant, id);
         assertThat(rows).extracting(AuditRow::action).containsExactly("INSERT", "DELETE");
         assertThat(rows.get(1).changes())
-                .doesNotContainKeys("version", "createdAt", "createdBy", "updatedAt", "updatedBy")
+                .doesNotContainKeys("tenantId", "version", "createdAt", "createdBy", "updatedAt", "updatedBy")
                 .containsEntry("name", Map.of("old", name))
                 .containsEntry("amount", Map.of("old", "100"))
                 .containsEntry("active", Map.of("old", true));
@@ -437,6 +458,15 @@ class AuditLogIT {
     @SuppressWarnings("unchecked")
     private Map<String, Object> readChanges(String changesJson) {
         return json.read(changesJson, Map.class);
+    }
+
+    private long versionOf(UUID tenant, UUID id) {
+        return inTenant(
+                tenant,
+                () -> tx.execute(status -> jdbc.sql("select version from tst.sample_audited where id = :id")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single()));
     }
 
     private long countByName(UUID tenant, String name) {

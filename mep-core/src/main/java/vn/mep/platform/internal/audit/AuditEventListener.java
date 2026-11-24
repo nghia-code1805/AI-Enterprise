@@ -35,12 +35,15 @@ import vn.mep.platform.kernel.TenantEntity;
  * listener "post-commit".
  * <p>
  * Nội dung {@code changes}: khóa là tên thuộc tính Java; thêm {@code {"p":{"new":v}}}, sửa chỉ thuộc tính đổi
- * {@code {"p":{"old":a,"new":b}}}, xóa {@code {"p":{"old":v}}}. Bỏ {@code version}, {@code createdAt}, {@code createdBy},
- * {@code updatedAt}, {@code updatedBy} và collection; quan hệ nhiều-một ghi id của thực thể đích (không nạp proxy); giá trị
+ * {@code {"p":{"old":a,"new":b}}}, xóa {@code {"p":{"old":v}}}. Bỏ {@code tenantId} (đã có cột {@code tenant_id}),
+ * {@code version}, {@code createdAt}, {@code createdBy}, {@code updatedAt}, {@code updatedBy} và collection (collection
+ * sở hữu bị từ chối lúc khởi động, xem {@code AuditHibernateConfiguration}); quan hệ nhiều-một ghi id của thực thể đích
+ * (không nạp proxy); giá trị
  * ghi bằng {@link PlatformJson} ({@code BigDecimal} là chuỗi, ngày giờ ISO-8601). Lần sửa mà không còn thuộc tính nào đổi sau
  * khi bỏ các thuộc tính trên (ví dụ chỉ tăng {@code version}) không ghi dòng nào. Giá trị cũ lấy từ trạng thái Hibernate đã
- * nạp (thực thể tách rời lưu bằng {@code merge} thì là trạng thái hiện có trong database); không có trạng thái cũ thì chỉ ghi
- * {@code new}.
+ * nạp (thực thể tách rời lưu bằng {@code merge} thì là trạng thái hiện có trong database). Lần sửa mà Hibernate không có
+ * trạng thái cũ (ví dụ {@code Session.update} một thực thể tách rời không nạp lại) <b>ném {@link IllegalStateException}</b>
+ * làm flush thất bại, thay vì ghi một dòng thiếu {@code old}.
  * <p>
  * Người thực hiện lấy từ {@link TenantContext} (id) và principal của {@code SecurityContext} (loại: {@link CurrentUser} là
  * {@code USER}, {@link SystemActor} là {@code SYSTEM}, {@link ServiceClient} là {@code SERVICE}; không có principal thì
@@ -49,9 +52,12 @@ import vn.mep.platform.kernel.TenantEntity;
  */
 final class AuditEventListener implements PostInsertEventListener, PostUpdateEventListener, PostDeleteEventListener {
 
-    /** Thuộc tính của {@code BaseEntity} đã có cột riêng trong bảng nghiệp vụ, không đáng ghi vào mỗi dòng nhật ký. */
+    /**
+     * Thuộc tính của {@code TenantEntity}/{@code BaseEntity} đã có cột riêng ({@code tenantId} là cột {@code tenant_id} của
+     * chính dòng nhật ký), không đáng ghi vào mỗi dòng nhật ký.
+     */
     private static final Set<String> EXCLUDED_PROPERTIES =
-            Set.of("version", "createdAt", "createdBy", "updatedAt", "updatedBy");
+            Set.of("tenantId", "version", "createdAt", "createdBy", "updatedAt", "updatedBy");
 
     /** Độ rộng cột {@code trace_id}. */
     private static final int MAX_TRACE_ID_LENGTH = 32;
@@ -99,15 +105,18 @@ final class AuditEventListener implements PostInsertEventListener, PostUpdateEve
         EntityPersister persister = event.getPersister();
         Object[] state = event.getState();
         Object @Nullable [] oldState = event.getOldState();
+        if (oldState == null) {
+            // Ghi một dòng chỉ có "new" là nhật ký thiếu giá trị cũ mà không báo: thà làm flush thất bại.
+            throw new IllegalStateException(
+                    "Hibernate không có trạng thái cũ của thực thể " + entityType + " " + event.getId()
+                            + " nên không ghi được giá trị cũ vào nhật ký thay đổi. Nạp thực thể rồi sửa trong phiên"
+                            + " (find rồi đổi thuộc tính, hoặc merge) thay vì cập nhật thực thể tách rời không nạp lại.");
+        }
         for (int i = 0; i < state.length; i++) {
             if (!isRecorded(persister, i)) {
                 continue;
             }
-            if (oldState == null) {
-                changes.put(
-                        persister.getPropertyNames()[i],
-                        change(false, null, true, jsonValue(event.getSession(), persister, i, state[i])));
-            } else if (!persister.getPropertyTypes()[i].isEqual(oldState[i], state[i], event.getFactory())) {
+            if (!persister.getPropertyTypes()[i].isEqual(oldState[i], state[i], event.getFactory())) {
                 changes.put(
                         persister.getPropertyNames()[i],
                         change(

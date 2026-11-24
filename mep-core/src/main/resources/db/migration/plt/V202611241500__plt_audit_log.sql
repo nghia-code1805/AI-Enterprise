@@ -29,7 +29,7 @@ comment on column plt.audit_log.source is 'Nơi phát sinh: HTTP <METHOD> <path>
 comment on column plt.audit_log.client_ip is 'Địa chỉ máy gọi (request.getRemoteAddr()); header của proxy làm ở M6';
 comment on column plt.audit_log.entity_type is 'Bảng của thực thể đã đổi, dạng <schema>.<bảng>';
 comment on column plt.audit_log.entity_id is 'Khóa chính của dòng đã đổi';
-comment on column plt.audit_log.changes is 'JSON khóa là tên thuộc tính Java: INSERT {"p":{"new":v}}, UPDATE {"p":{"old":a,"new":b}} chỉ thuộc tính đổi, DELETE {"p":{"old":v}}; không ghi version, createdAt/By, updatedAt/By và collection; BigDecimal là chuỗi';
+comment on column plt.audit_log.changes is 'JSON khóa là tên thuộc tính Java: INSERT {"p":{"new":v}}, UPDATE {"p":{"old":a,"new":b}} chỉ thuộc tính đổi, DELETE {"p":{"old":v}}; không ghi tenantId (đã có cột tenant_id), version, createdAt/By, updatedAt/By và collection; BigDecimal là chuỗi';
 
 -- Lịch sử một đối tượng theo thời gian; bắt đầu bằng tenant_id nên cũng là index theo tenant của luật RLS.
 create index audit_log_entity_idx on plt.audit_log (tenant_id, entity_type, entity_id, occurred_at);

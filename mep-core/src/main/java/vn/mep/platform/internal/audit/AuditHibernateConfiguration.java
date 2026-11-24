@@ -14,7 +14,9 @@ import org.hibernate.event.spi.EventType;
 import org.hibernate.integrator.spi.Integrator;
 import org.hibernate.jpa.boot.spi.IntegratorProvider;
 import org.hibernate.jpa.boot.spi.JpaSettings;
+import org.hibernate.mapping.Component;
 import org.hibernate.mapping.PersistentClass;
+import org.hibernate.mapping.Property;
 import org.hibernate.mapping.Table;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -31,8 +33,10 @@ import vn.mep.platform.kernel.TenantEntity;
  * <p>
  * Cả hai listener chạy với <b>mọi</b> thực thể của ứng dụng; vì vậy {@link AuditEventListener} tra tên thực thể trong bảng dựng
  * một lần lúc khởi động (chỉ lớp {@link AuditTrail}) và bỏ qua phần còn lại ngay, còn {@link TenantConsistencyListener} chỉ
- * kiểm {@link TenantEntity}. Gắn {@link AuditTrail} lên lớp không phải {@link TenantEntity}, hoặc lên lớp {@code @Table} thiếu
- * {@code schema}, làm lõi từ chối khởi động thay vì lỗi ở lần ghi đầu tiên.
+ * kiểm {@link TenantEntity}. Gắn {@link AuditTrail} lên lớp không phải {@link TenantEntity}, lên lớp {@code @Table} thiếu
+ * {@code schema}, hoặc lên lớp có collection <b>sở hữu</b> ({@code @ElementCollection}, {@code @ManyToMany} phía sở hữu,
+ * {@code @OneToMany} với {@code @JoinColumn}) làm lõi từ chối khởi động thay vì lỗi (hay thiếu dấu vết) ở lần ghi đầu tiên.
+ * Collection nghịch đảo ({@code mappedBy}) được phép và bị bỏ qua.
  */
 @Configuration(proxyBeanMethods = false)
 class AuditHibernateConfiguration {
@@ -100,9 +104,32 @@ class AuditHibernateConfiguration {
                     throw new IllegalStateException("Lớp " + mapped.getName() + " gắn @AuditTrail nhưng không kế thừa"
                             + " TenantEntity: nhật ký thay đổi cần tenant_id.");
                 }
+                requireNoOwningCollection(mapped, entity.getPropertyClosure());
                 types.put(entity.getEntityName(), entityType(mapped, entity.getRootTable()));
             }
             return types;
+        }
+
+        /**
+         * Thay đổi của collection sở hữu chỉ làm Hibernate tăng {@code version} của thực thể chứ không phải một lần sửa thuộc
+         * tính, nên nhật ký bỏ sót nó mà không báo (thêm hay bớt một quyền của vai trò, một vai trò của người dùng...). Bắt
+         * lúc khởi động để nhà phát triển mô hình hóa liên kết thành thực thể riêng.
+         */
+        private static void requireNoOwningCollection(Class<?> mapped, List<Property> properties) {
+            for (Property property : properties) {
+                if (property.getValue() instanceof org.hibernate.mapping.Collection collection
+                        && !collection.isInverse()) {
+                    throw new IllegalStateException("Lớp " + mapped.getName()
+                            + " gắn @AuditTrail nhưng có collection sở hữu '"
+                            + property.getName() + "' (@ElementCollection, @ManyToMany phía sở hữu hoặc @OneToMany với"
+                            + " @JoinColumn): thay đổi của nó chỉ tăng version của thực thể nên nhật ký bỏ sót. Mô hình hóa"
+                            + " liên kết thành một thực thể riêng gắn @AuditTrail (mỗi liên kết một dòng); collection"
+                            + " nghịch đảo (mappedBy) thì được phép.");
+                }
+                if (property.getValue() instanceof Component component) {
+                    requireNoOwningCollection(mapped, component.getProperties());
+                }
+            }
         }
 
         private static String entityType(Class<?> mapped, Table table) {

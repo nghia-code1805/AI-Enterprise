@@ -37,6 +37,11 @@ import vn.mep.platform.kernel.Ids;
  * Hàng chờ nằm ở một {@link WeakHashMap} theo phiên (như Envers giữ tiến trình của nó): phiên bị thu gom thì hàng chờ đi theo,
  * không rò bộ nhớ dù transaction không bao giờ hoàn tất. Callback không giữ tham chiếu mạnh tới phiên (nhận phiên qua tham
  * số).
+ * <p>
+ * Hai điều cần nhớ khi nâng Hibernate hay đo tải: (1) {@code TransactionCompletionCallbacks} là API {@code @Incubating} của
+ * Hibernate 7.4, có thể đổi giữa các bản; ba IT của nhật ký (rollback không để dòng, đúng một lần, lỗi ghi làm hỏng commit)
+ * là chốt chặn; (2) mọi lần gom đi qua một khóa {@code synchronized} chung của {@code pending}: đo ở M8 trước khi coi là
+ * đủ nhanh.
  */
 final class AuditWriter {
 
@@ -74,11 +79,6 @@ final class AuditWriter {
             }
             entries.add(entry);
         }
-    }
-
-    /** Số phiên đang có hàng chờ (để test kiểm không rò). */
-    int sessionsWithPendingEntries() {
-        return pending.size();
     }
 
     /** Ghi cả hàng chờ trên connection của {@code session}; hàng chờ được tháo rỗng nên một lần gọi lại không ghi hai lần. */

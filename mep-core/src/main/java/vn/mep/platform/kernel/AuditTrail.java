@@ -17,10 +17,17 @@ import java.lang.annotation.Target;
  * {@code @Table} (phải khai {@code schema}).
  * <p>
  * Nội dung {@code changes} (JSON, khóa là tên thuộc tính Java): thêm thì {@code {"p":{"new":v}}}, sửa thì chỉ thuộc tính
- * đổi {@code {"p":{"old":a,"new":b}}}, xóa thì {@code {"p":{"old":v}}}. Không ghi {@code version},
- * {@code createdAt}, {@code createdBy}, {@code updatedAt}, {@code updatedBy} và collection; quan hệ {@code @ManyToOne} ghi
- * id của thực thể đích; {@code BigDecimal} ghi thành chuỗi. Lần sửa mà chỉ đổi các thuộc tính bị bỏ (ví dụ chỉ tăng
- * {@code version}) không ghi dòng nào.
+ * đổi {@code {"p":{"old":a,"new":b}}}, xóa thì {@code {"p":{"old":v}}}. Không ghi {@code tenantId} (đã có cột
+ * {@code tenant_id}), {@code version}, {@code createdAt}, {@code createdBy}, {@code updatedAt}, {@code updatedBy} và
+ * collection; quan hệ {@code @ManyToOne} ghi id của thực thể đích; {@code BigDecimal} ghi thành chuỗi. Lần sửa mà chỉ đổi
+ * các thuộc tính bị bỏ (ví dụ chỉ {@code updatedAt}) không ghi dòng nào. Lần sửa mà Hibernate không có trạng thái cũ (cập
+ * nhật thực thể tách rời không nạp lại) làm flush thất bại thay vì ghi một dòng thiếu giá trị cũ.
+ * <p>
+ * <b>Không dùng collection sở hữu</b> ({@code @ElementCollection}, {@code @ManyToMany} phía sở hữu, {@code @OneToMany} với
+ * {@code @JoinColumn}) trên lớp này: thay đổi của chúng chỉ làm Hibernate tăng {@code version} chứ không phải sửa một thuộc
+ * tính, nên sẽ không để lại dòng nhật ký nào (ví dụ gán quyền cho vai trò). Lõi từ chối khởi động; hãy mô hình hóa liên kết
+ * thành thực thể riêng gắn {@code @AuditTrail}, mỗi liên kết một dòng. Collection nghịch đảo ({@code mappedBy}) vẫn được
+ * phép và bị bỏ qua.
  * <p>
  * <b>Giới hạn quan trọng:</b> nhật ký đi theo sự kiện của Hibernate nên chỉ thấy thay đổi qua JPA (persist, merge, xóa
  * thực thể, kể cả cascade). Câu JPQL {@code update}/{@code delete} hàng loạt, {@code JdbcClient} và SQL thuần <b>không</b>
