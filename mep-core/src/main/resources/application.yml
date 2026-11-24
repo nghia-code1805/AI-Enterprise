@@ -60,6 +60,16 @@ mep:
     statement-timeout: 30s # một câu lệnh chạy tối đa
     idle-in-transaction-timeout: 60s # transaction đã mở mà không gửi lệnh nào quá thời gian này thì PostgreSQL hủy phiên, khỏi giữ khóa và kết nối mãi
 
+  # Outbox (ADR 0002, ADR 0017): poller của worker lấy sự kiện đến hạn, mỗi cặp (sự kiện, handler) chạy một transaction theo tenant.
+  outbox:
+    poll-interval: 3s # nghỉ giữa hai lần quét (tính từ lúc lần quét trước xong)
+    batch-size: 100 # sự kiện tối đa mỗi lần quét
+    max-attempts: 10 # thất bại lần thứ 10 thì sự kiện thành FAILED, chờ người xử lý
+    backoff-initial: 10s # lần thử thứ n chờ min(backoff-initial × 2^(n−1), backoff-max)
+    backoff-max: 1h
+    retention: 7d # giữ sự kiện DONE bấy lâu rồi job outbox-purge xóa (tính từ processed_at)
+    purge-batch-size: 10000 # sự kiện xóa mỗi lô của job dọn
+
   web:
     # Idempotency-Key cho POST của người dùng (ADR 0014): một transaction bao cả request, phát lại phản hồi 2xx đã lưu.
     idempotency:

@@ -20,6 +20,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.platform.internal.job.JobRunner;
 import vn.mep.platform.internal.job.WorkerScope;
+import vn.mep.platform.internal.outbox.OutboxPoller;
+import vn.mep.platform.internal.outbox.OutboxProcessor;
+import vn.mep.platform.internal.outbox.OutboxPurgeJob;
 import vn.mep.platform.internal.web.idempotency.IdempotencyPurgeJob;
 import vn.mep.testsupport.MepIntegrationTest;
 
@@ -27,7 +30,7 @@ import vn.mep.testsupport.MepIntegrationTest;
  * Tiến trình chạy <b>chỉ</b> profile {@code worker} (đúng như core-worker thật): không có controller, có khung job và
  * job dọn idempotency, actuator mở health nhưng đóng phần còn lại, và job chạy được trên database thật rồi ghi
  * {@code plt.job_run}. Profile {@code worker} tắt Flyway nên test bật lại để chạy một mình trên database còn trống;
- * lịch tự chạy tắt để không job nào chạy giữa các test; {@code lock-at-least-for} của hai job đặt {@code PT0S} (cùng
+ * lịch tự chạy tắt để không job nào chạy giữa các test; {@code lock-at-least-for} của ba job đặt {@code PT0S} (cùng
  * giá trị với {@code MepWorkerIntegrationTest}) để gọi {@code run()} nhiều lần trong một lượt test.
  * <p>
  * Mọi IT dùng chung một database và job {@code idempotency-purge} có thể có dòng {@code job_run} từ lượt chạy khác của
@@ -40,7 +43,8 @@ import vn.mep.testsupport.MepIntegrationTest;
             "mep.worker.scheduling.enabled=false",
             "spring.flyway.enabled=true",
             "mep.jobs.idempotency-purge.lock-at-least-for=PT0S",
-            "mep.jobs.job-run-purge.lock-at-least-for=PT0S"
+            "mep.jobs.job-run-purge.lock-at-least-for=PT0S",
+            "mep.jobs.outbox-purge.lock-at-least-for=PT0S"
         })
 @AutoConfigureMockMvc
 class WorkerProfileIT {
@@ -72,6 +76,18 @@ class WorkerProfileIT {
         assertThat(context.getBeansOfType(JobRunner.class)).hasSize(1);
         assertThat(context.getBeansOfType(WorkerScope.class)).hasSize(1);
         assertThat(context.getBeansOfType(IdempotencyPurgeJob.class)).hasSize(1);
+    }
+
+    /**
+     * Worker có bộ xử lý outbox đầy đủ (bộ xử lý, poller, job dọn) dù không có handler nào: danh sách handler rỗng là hợp
+     * lệ (sự kiện không ai nghe được đánh dấu xong). Handler mẫu chỉ nạp ở {@code MepWorkerIntegrationTest}.
+     */
+    @Test
+    void workerProfileHasTheOutboxWorkerEvenWithoutHandlers() {
+        assertThat(context.getBeansOfType(OutboxProcessor.class)).hasSize(1);
+        assertThat(context.getBeansOfType(OutboxPoller.class)).hasSize(1);
+        assertThat(context.getBeansOfType(OutboxPurgeJob.class)).hasSize(1);
+        assertThat(context.getBeansOfType(OutboxHandler.class)).isEmpty();
     }
 
     @Test
