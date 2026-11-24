@@ -151,8 +151,8 @@ class DatabaseRolesIT {
     }
 
     /**
-     * Chiều ngược lại: role {@code keycloak} kết nối được database {@code mep} (PUBLIC có CONNECT mặc định) nhưng
-     * không dùng được schema nghiệp vụ nào, nên không đọc được bảng nào của MEP.
+     * Chiều ngược lại: role {@code keycloak} không dùng được schema nghiệp vụ nào, nên không đọc được bảng nào của MEP
+     * (từ {@code 03-cross-tenant.sql} nó cũng không còn kết nối được database {@code mep}: PUBLIC bị thu CONNECT).
      */
     @Test
     void keycloakRoleHasNoAccessToModuleSchemas() {
@@ -164,6 +164,173 @@ class DatabaseRolesIT {
                     .as("keycloak CREATE %s", schema)
                     .isFalse();
         }
+    }
+
+    /**
+     * Role {@code mep_cross_tenant} (ADR 0016) là role duy nhất bỏ qua RLS để hàm {@code SECURITY DEFINER} đa tenant đọc
+     * chéo tenant: không đăng nhập được, không phải superuser, không thừa hưởng quyền của role nào. Ba role {@code mep_*}
+     * còn lại vẫn không bỏ qua RLS ({@link #everyRoleIsNeitherSuperuserNorBypassRls()}).
+     */
+    @Test
+    void crossTenantRoleCannotLogInButBypassesRls() {
+        Map<String, Object> role = jdbc.queryForMap("select rolcanlogin, rolbypassrls, rolsuper, rolinherit,"
+                + " rolcreatedb, rolcreaterole from pg_roles where rolname = 'mep_cross_tenant'");
+
+        assertThat(role)
+                .containsEntry("rolcanlogin", false)
+                .containsEntry("rolbypassrls", true)
+                .containsEntry("rolsuper", false)
+                .containsEntry("rolinherit", false)
+                .containsEntry("rolcreatedb", false)
+                .containsEntry("rolcreaterole", false);
+    }
+
+    /**
+     * Chỉ {@code mep_owner} là thành viên của {@code mep_cross_tenant}, và chỉ để {@code SET ROLE} (đổi chủ hoặc thay hàm
+     * trong migration): không thừa hưởng quyền của nó, nên Flyway chạy migration thường vẫn chịu RLS.
+     */
+    @Test
+    void onlyOwnerMayAssumeCrossTenantRoleAndDoesNotInheritIt() {
+        List<Map<String, Object>> members = jdbc.queryForList("select pg_get_userbyid(m.member) as member,"
+                + " m.inherit_option, m.set_option, m.admin_option from pg_auth_members m"
+                + " where m.roleid = 'mep_cross_tenant'::regrole");
+
+        assertThat(members)
+                .singleElement()
+                .satisfies(member -> assertThat(member)
+                        .containsEntry("member", "mep_owner")
+                        .containsEntry("inherit_option", false)
+                        .containsEntry("set_option", true)
+                        .containsEntry("admin_option", false));
+        assertThat(roleHasPrivilege("mep_owner", "mep_cross_tenant", "SET")).isTrue();
+        assertThat(roleHasPrivilege("mep_owner", "mep_cross_tenant", "USAGE")).isFalse();
+    }
+
+    @Test
+    void appCannotAssumeCrossTenantRole() {
+        for (String role : List.of(MepPostgres.APP, MepPostgres.READONLY)) {
+            JdbcTemplate connection = MepPostgres.jdbcAs(role);
+
+            assertThatThrownBy(() -> connection.execute("set role mep_cross_tenant"))
+                    .as("%s SET ROLE mep_cross_tenant", role)
+                    .isInstanceOf(DataAccessException.class)
+                    .satisfies(denied -> assertThat(SqlStates.of(denied)).isEqualTo("42501"));
+        }
+    }
+
+    /**
+     * Mặc định PostgreSQL cho PUBLIC {@code CONNECT} và {@code TEMPORARY} trên database mới. {@code 03-cross-tenant.sql}
+     * thu cả hai: role nào được tạo thêm (kể cả {@code keycloak}, không có quyền riêng nào ở đây) không tự kết nối được,
+     * và không role ứng dụng nào tạo được schema tạm để chiếm {@code search_path} của hàm {@code SECURITY DEFINER}.
+     * {@code datacl} null nghĩa là còn mặc định (PUBLIC có đủ quyền), nên phải khẳng định nó đã được ghi.
+     */
+    @Test
+    void publicHasNoConnectOrTemp() {
+        assertThat(jdbc.queryForObject(
+                        "select datacl is not null from pg_database where datname = current_database()", Boolean.class))
+                .as("datacl đã được ghi tường minh (không còn mặc định)")
+                .isTrue();
+        List<String> publicPrivileges = jdbc.queryForList(
+                "select a.privilege_type from pg_database d cross join lateral aclexplode(d.datacl) a"
+                        + " where d.datname = current_database() and a.grantee = 0",
+                String.class);
+        assertThat(publicPrivileges).doesNotContain("CONNECT", "TEMPORARY");
+
+        String database = jdbc.queryForObject("select current_database()", String.class);
+        assertThat(hasDatabasePrivilege("keycloak", database, "CONNECT")).isFalse();
+        assertThat(hasDatabasePrivilege("keycloak", database, "TEMPORARY")).isFalse();
+        for (String role : List.of("mep_owner", "mep_app", "mep_readonly")) {
+            assertThat(hasDatabasePrivilege(role, database, "CONNECT"))
+                    .as("%s CONNECT %s", role, database)
+                    .isTrue();
+        }
+    }
+
+    /**
+     * Ứng dụng và báo cáo không tạo được bảng tạm; {@code mep_owner} (Flyway, vai trò tin cậy nhất) giữ {@code TEMPORARY}
+     * cho migration dữ liệu cần bảng trung gian.
+     */
+    @Test
+    void onlyOwnerKeepsTemporaryPrivilege() {
+        String database = jdbc.queryForObject("select current_database()", String.class);
+
+        assertThat(hasDatabasePrivilege("mep_owner", database, "TEMPORARY")).isTrue();
+        assertThat(hasDatabasePrivilege("mep_app", database, "TEMPORARY")).isFalse();
+        assertThat(hasDatabasePrivilege("mep_readonly", database, "TEMPORARY")).isFalse();
+        for (String role : List.of(MepPostgres.APP, MepPostgres.READONLY)) {
+            JdbcTemplate connection = MepPostgres.jdbcAs(role);
+
+            assertThatThrownBy(() -> connection.execute("create temp table probe_temp (id int)"))
+                    .as("%s tạo bảng tạm", role)
+                    .isInstanceOf(DataAccessException.class)
+                    .satisfies(denied -> assertThat(SqlStates.of(denied)).isEqualTo("42501"));
+        }
+    }
+
+    /**
+     * Hàm dọn {@code plt.idempotency_record} là hàm {@code SECURITY DEFINER} đa tenant đầu tiên: ứng dụng ({@code mep_app})
+     * gọi được và chỉ nó (cùng chủ hàm) có {@code EXECUTE}, không PUBLIC. Gọi với mốc 1970 để không xóa dòng nào của test khác.
+     */
+    @Test
+    void appCanExecutePurgeFunction() {
+        String function = "plt.purge_idempotency_records(timestamptz, integer)";
+
+        Map<String, Object> definition = jdbc.queryForMap(
+                "select pg_get_userbyid(p.proowner) as owner, p.prosecdef, p.proconfig::text as config"
+                        + " from pg_proc p where p.oid = ?::regprocedure",
+                function);
+        assertThat(definition)
+                .containsEntry("owner", "mep_cross_tenant")
+                .containsEntry("prosecdef", true)
+                .containsEntry("config", "{\"search_path=pg_catalog, pg_temp\"}");
+        List<String> grantees = jdbc.queryForList(
+                "select coalesce(r.rolname, 'PUBLIC') from pg_proc p cross join lateral aclexplode(p.proacl) a"
+                        + " left join pg_roles r on r.oid = a.grantee where p.oid = ?::regprocedure",
+                String.class,
+                function);
+        assertThat(grantees).containsExactlyInAnyOrder("mep_cross_tenant", "mep_app");
+
+        assertThat(jdbc.queryForObject(
+                        "select has_function_privilege('mep_app', ?, 'EXECUTE')", Boolean.class, function))
+                .isTrue();
+        Integer purged = jdbc.queryForObject(
+                "select plt.purge_idempotency_records('1970-01-01T00:00:00Z'::timestamptz, 1)", Integer.class);
+        assertThat(purged).isZero();
+    }
+
+    /** Role báo cáo không gọi được hàm đa tenant nào: đó là cách đọc chéo tenant, chỉ dành cho worker của ứng dụng. */
+    @Test
+    void readonlyCannotExecuteCrossTenantFunctions() {
+        List<String> definerFunctions = jdbc.queryForList(
+                "select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace"
+                        + " where p.prosecdef and n.nspname = any(?::text[])",
+                String.class,
+                (Object) MODULE_SCHEMAS.toArray(String[]::new));
+
+        assertThat(definerFunctions).anyMatch(function -> function.contains("purge_idempotency_records"));
+        for (String function : definerFunctions) {
+            assertThat(hasFunctionPrivilege("mep_readonly", function, "EXECUTE"))
+                    .as("mep_readonly EXECUTE %s", function)
+                    .isFalse();
+            assertThat(hasFunctionPrivilege("mep_app", function, "EXECUTE"))
+                    .as("mep_app EXECUTE %s", function)
+                    .isTrue();
+        }
+        JdbcTemplate readonly = MepPostgres.jdbcAs(MepPostgres.READONLY);
+        assertThatThrownBy(() -> readonly.queryForObject(
+                        "select plt.purge_idempotency_records('1970-01-01T00:00:00Z'::timestamptz, 1)", Integer.class))
+                .isInstanceOf(DataAccessException.class)
+                .satisfies(denied -> assertThat(SqlStates.of(denied)).isEqualTo("42501"));
+    }
+
+    private boolean roleHasPrivilege(String member, String role, String privilege) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("select pg_has_role(?, ?, ?)", Boolean.class, member, role, privilege));
+    }
+
+    private boolean hasFunctionPrivilege(String role, String function, String privilege) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select has_function_privilege(?, ?, ?)", Boolean.class, role, function, privilege));
     }
 
     private boolean hasTablePrivilege(String role, String table, String privilege) {

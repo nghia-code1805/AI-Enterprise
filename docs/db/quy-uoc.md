@@ -154,7 +154,8 @@ create trigger sales_order_line_forbid_change_when_header_posted
 
 ## Quyền
 
-- Ba role: `mep_owner` (Flyway, chủ bảng), `mep_app` (ứng dụng, chỉ DML), `mep_readonly` (chỉ `select`); chi tiết ở [ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md). Role tạo bởi `infra/db/init/01-roles.sql`.
+- Ba role: `mep_owner` (Flyway, chủ bảng), `mep_app` (ứng dụng, chỉ DML), `mep_readonly` (chỉ `select`); chi tiết ở [ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md). Role tạo bởi `infra/db/init/01-roles.sql`. Role thứ tư `mep_cross_tenant` (`NOLOGIN BYPASSRLS`, `infra/db/init/03-cross-tenant.sql`) chỉ để làm chủ hàm `SECURITY DEFINER` đa tenant, xem [mục dưới](#hàm-security-definer-đa-tenant) và [ADR 0016](../adr/0016-ham-security-definer-da-tenant.md).
+- PUBLIC bị thu `CONNECT` và `TEMPORARY` trên database nghiệp vụ (`03-cross-tenant.sql`): role mới cần vào database phải được `grant connect on database mep` riêng; chỉ `mep_owner` giữ `TEMPORARY`. `DatabaseRolesIT` kiểm.
 - Quyền trên bảng và sequence mới **tự có** nhờ default privileges: mỗi schema có migration `V…__<schema>_grants.sql` cấp `usage` trên schema và `alter default privileges for role mep_owner in schema <schema> …`. Migration tạo bảng không cần `grant`. Thêm schema mới thì thêm migration cấp quyền tương ứng.
 - **Bảng chỉ thêm dòng** (nhật ký thay đổi, sổ chỉ ghi thêm) thu bớt quyền ngay trong migration tạo bảng, kèm trigger `plt.append_only()` (ví dụ với `plt.audit_log`):
 
@@ -175,9 +176,43 @@ create trigger audit_log_forbid_truncate before truncate on plt.audit_log
 - `mep_app` và `mep_readonly` chỉ được dùng schema, không tạo được đối tượng trong đó; `DatabaseRolesIT` kiểm điều này.
 - Migration dữ liệu trên bảng có `tenant_id` phải tự đặt `app.tenant_id`, vì RLS ép cả `mep_owner` ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)).
 
+## Hàm SECURITY DEFINER đa tenant
+
+Mọi bảng có `tenant_id` bật `FORCE ROW LEVEL SECURITY`, nên ngay cả hàm do `mep_owner` làm chủ cũng chỉ thấy dòng của tenant đang đặt. Việc phải nhìn ngang các tenant (dọn bản ghi quá hạn, liệt kê sự kiện outbox của mọi tenant) viết thành hàm `SECURITY DEFINER` do role `mep_cross_tenant` (`NOLOGIN BYPASSRLS`) làm chủ ([ADR 0016](../adr/0016-ham-security-definer-da-tenant.md)). Hàm đa tenant đầu tiên: `plt.purge_idempotency_records(p_now timestamptz, p_batch integer)`, ở `V202611241000__plt_cross_tenant_and_idempotency_purge.sql`; mẫu để chép.
+
+Mỗi hàm:
+
+1. **Chủ là `mep_cross_tenant`.** `mep_owner` chỉ có `SET` (không thừa hưởng) với role này, nên tạo hàm trong khối `set role`:
+2. **`set search_path = pg_catalog, pg_temp`** đúng nguyên văn, mọi đối tượng trong thân hàm ghi rõ schema.
+3. **`revoke all on function … from public`** rồi `grant execute … to mep_app`; không cấp cho `mep_readonly`.
+4. **Chỉ trả id, tenant, số đếm**, không trả dữ liệu nghiệp vụ; giới hạn lô `least(greatest(p_batch, 1), <trần>)`.
+5. **Thời điểm đi qua tham số** (`p_now`, `p_before`) do người gọi lấy từ bean `Clock`; không `now()` trong logic chọn dòng.
+6. **Không giữ khóa trong hàm** (khóa nhả ngay khi câu lệnh xong): hàm chỉ liệt kê hoặc xóa theo hạn; việc cần khóa chạy từng việc một trong transaction theo tenant, dưới RLS thường.
+7. Quyền trên bảng cấp cho `mep_cross_tenant` tối thiểu, trong migration của hàm cần nó (`grant select, delete on plt.idempotency_record to mep_cross_tenant`), và `usage, create` trên schema chứa hàm (một lần cho mỗi schema).
+
+```sql
+set role mep_cross_tenant;
+
+create function plt.purge_idempotency_records(p_now timestamptz, p_batch integer)
+    returns integer
+    language sql
+    security definer
+    set search_path = pg_catalog, pg_temp
+as $function$ … $function$;
+
+revoke all on function plt.purge_idempotency_records(timestamptz, integer) from public;
+grant execute on function plt.purge_idempotency_records(timestamptz, integer) to mep_app;
+
+reset role;
+```
+
+**Thay hàm ở migration sau** cũng phải `set role mep_cross_tenant; create or replace function …; reset role;`: `create or replace` đòi người chạy là chủ hàm, mà `mep_owner` có `SET` chứ không `INHERIT`, nên ngoài khối này bị từ chối "must be owner of function". `create or replace` giữ nguyên chủ và quyền đã cấp; đổi chữ ký là hàm mới nên phải `revoke` và `grant` lại. Tạo hàm bằng `mep_owner` thì chủ sai (`SECURITY_DEFINER_WRONG_OWNER`).
+
+Migration đầu tiên dùng role này mở bằng khối `do $$ … $$` kiểm role có tồn tại, ném lỗi tiếng Việt chỉ về `infra/db/init/03-cross-tenant.sql` (volume dev tạo trước M5 chưa có role). Ba luật lint dưới đây kiểm điểm 1–3; điểm 4–7 giữ bằng review.
+
 ## Máy kiểm
 
-`SchemaLintIT` (`mep-core/src/test/java/vn/mep/SchemaLintIT.java`, cần Docker) chạy `SchemaLinter` trên database đã migrate xong, đọc catalog PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_policy`, `pg_type`). Phạm vi: 11 schema của module và schema `tst` của test; bảng `plt.flyway_schema_history` do Flyway tạo được miễn. Bảng nào trái quy ước thì build đỏ, thông báo ghi tên luật và tên đối tượng.
+`SchemaLintIT` (`mep-core/src/test/java/vn/mep/SchemaLintIT.java`, cần Docker) chạy `SchemaLinter` trên database đã migrate xong, đọc catalog PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_policy`, `pg_type`, `pg_proc`). Phạm vi: 11 schema của module và schema `tst` của test; bảng `plt.flyway_schema_history` do Flyway tạo được miễn. Bảng nào trái quy ước thì build đỏ, thông báo ghi tên luật và tên đối tượng.
 
 Hai fixture tự kiểm bộ kiểm (`mep-core/src/test/resources/db/lint/`): `bad-conventions.sql` phải bắt đủ từng luật, `good-conventions.sql` không được bị báo gì.
 
@@ -198,6 +233,9 @@ Hai fixture tự kiểm bộ kiểm (`mep-core/src/test/resources/db/lint/`): `b
 | `FOREIGN_KEY_WITHOUT_INDEX` | Khóa ngoại không có index nào bắt đầu bằng đúng các cột của nó (index một phần hoặc chưa hợp lệ không tính) |
 | `TENANT_FOREIGN_KEY_NOT_COMPOSITE` | Khóa ngoại giữa hai bảng cùng có `tenant_id`, cùng schema, mà không ghép cặp `tenant_id` nguồn với `tenant_id` đích (khóa ngoại sang bảng dùng chung và khóa ngoại chéo schema không thuộc luật này) |
 | `ENUM_TYPE` | Có kiểu `enum` của PostgreSQL trong schema được kiểm |
+| `SECURITY_DEFINER_WITHOUT_SEARCH_PATH` | Hàm `SECURITY DEFINER` không có đúng `search_path=pg_catalog, pg_temp` (không đặt, hoặc đặt giá trị khác như `public`) |
+| `SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC` | Hàm `SECURITY DEFINER` mà PUBLIC còn `EXECUTE`: `proacl` null (quyền mặc định) hoặc có mục cấp cho PUBLIC |
+| `SECURITY_DEFINER_WRONG_OWNER` | Hàm `SECURITY DEFINER` có chủ khác `mep_cross_tenant` |
 
 **Policy chuẩn của bảng tenant** là một policy `for all`, `to public`, permissive, có `using` đúng biểu thức chuẩn và `with check` để trống hoặc đúng biểu thức chuẩn. Biểu thức so với dạng PostgreSQL 17 in lại (`pg_get_expr`) sau khi viết thường và gộp khoảng trắng: `(tenant_id = (nullif(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`; so bằng chứ không so chuỗi con, nên `… or true`, so sánh cột khác hay `with check (true)` đều không lọt. Policy permissive được OR với nhau nên một policy lỏng làm hở cách ly dù đã có policy chuẩn; vì vậy mọi policy permissive khác chuẩn đều bị `TENANT_POLICY_WEAKENED` (và bảng chỉ có policy lỏng thì bị thêm `TENANT_POLICY_MISSING`). Policy restrictive không bị luật này báo. Đổi phiên bản PostgreSQL mà cách in biểu thức đổi thì sửa hằng `CANONICAL_TENANT_POLICY` trong `SchemaLinter` (fixture đúng sẽ đỏ ngay).
 

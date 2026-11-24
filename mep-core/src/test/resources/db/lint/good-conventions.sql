@@ -78,3 +78,20 @@ alter table lint_good.event_p1 force row level security;
 create policy event_p1_tenant_isolation on lint_good.event_p1
     using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
     with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- Hàm SECURITY DEFINER đúng quy ước (ADR 0016): chủ mep_cross_tenant (mep_owner SET ROLE sang nó để tạo), search_path cố định
+-- pg_catalog, pg_temp, PUBLIC bị thu execute và chỉ cấp cho mep_app. Thân hàm dùng chuỗi trong dấu nháy đơn vì trình chạy
+-- script tách câu lệnh theo dấu chấm phẩy.
+grant usage, create on schema lint_good to mep_cross_tenant;
+set role mep_cross_tenant;
+create function lint_good.safe_definer() returns integer
+    language sql security definer set search_path = pg_catalog, pg_temp
+    as 'select 1';
+revoke all on function lint_good.safe_definer() from public;
+grant execute on function lint_good.safe_definer() to mep_app;
+reset role;
+
+-- Hàm security invoker thường: ba luật hàm definer không áp dụng.
+create function lint_good.plain_invoker() returns integer
+    language sql
+    as 'select 1';

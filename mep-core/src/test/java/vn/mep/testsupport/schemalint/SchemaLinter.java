@@ -9,6 +9,9 @@ import static vn.mep.testsupport.schemalint.LintRule.NUMERIC_WITHOUT_PRECISION;
 import static vn.mep.testsupport.schemalint.LintRule.PRIMARY_KEY_NOT_ID_UUID;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_ENABLED;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_FORCED;
+import static vn.mep.testsupport.schemalint.LintRule.SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC;
+import static vn.mep.testsupport.schemalint.LintRule.SECURITY_DEFINER_WITHOUT_SEARCH_PATH;
+import static vn.mep.testsupport.schemalint.LintRule.SECURITY_DEFINER_WRONG_OWNER;
 import static vn.mep.testsupport.schemalint.LintRule.TABLE_COMMENT_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_FOREIGN_KEY_NOT_COMPOSITE;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL;
@@ -28,7 +31,7 @@ import org.springframework.jdbc.core.PreparedStatementSetter;
 
 /**
  * Kiểm quy ước bảng bằng catalog PostgreSQL ({@code pg_class}, {@code pg_attribute}, {@code pg_constraint},
- * {@code pg_index}, {@code pg_policy}, {@code pg_type}), không qua {@code information_schema} vì nó che mất phần
+ * {@code pg_index}, {@code pg_policy}, {@code pg_type}, {@code pg_proc}), không qua {@code information_schema} vì nó che mất phần
  * RLS và quyền. Mỗi luật ({@link LintRule}) một phương thức, mỗi phương thức một truy vấn.
  * <p>
  * "Bảng" là {@code pg_class.relkind in ('r', 'p')} nằm trong các schema được kiểm và không có trong danh sách miễn.
@@ -57,6 +60,16 @@ public final class SchemaLinter {
 
     /** Phạm vi của bốn luật RLS: như {@link #TABLE_SCOPE} nhưng gồm cả partition con. */
     private static final String RLS_SCOPE = " where" + IN_SCOPE_FILTER;
+
+    /** Role làm chủ hàm {@code SECURITY DEFINER} đa tenant (ADR 0016); duy nhất có {@code BYPASSRLS} ngoài superuser. */
+    private static final String CROSS_TENANT_ROLE = "mep_cross_tenant";
+
+    /** Tên đầy đủ của hàm (không kèm kiểu tham số, nằm ở phần chi tiết vì hàm có thể nạp chồng). */
+    private static final String FUNCTION_NAME = "n.nspname || '.' || p.proname";
+
+    /** Một tham số: mảng schema được kiểm. Chỉ hàm {@code SECURITY DEFINER}; hàm {@code SECURITY INVOKER} không bị các luật này xét. */
+    private static final String FROM_DEFINER_FUNCTIONS = " from pg_proc p join pg_namespace n on n.oid = p.pronamespace"
+            + " where p.prosecdef and n.nspname = any(?)";
 
     private static final String HAS_TENANT_ID = hasTenantId("c");
 
@@ -120,6 +133,9 @@ public final class SchemaLinter {
         violations.addAll(foreignKeysWithoutIndex(scope));
         violations.addAll(tenantForeignKeysNotComposite(scope));
         violations.addAll(enumTypes(scope));
+        violations.addAll(definerFunctionsWithoutSafeSearchPath(scope));
+        violations.addAll(definerFunctionsExecutableByPublic(scope));
+        violations.addAll(definerFunctionsWithWrongOwner(scope));
         return violations;
     }
 
@@ -313,6 +329,51 @@ public final class SchemaLinter {
                 "select n.nspname || '.' || t.typname as obj, ''::text as extra"
                         + " from pg_type t join pg_namespace n on n.oid = t.typnamespace"
                         + " where t.typtype = 'e' and n.nspname = any(?) order by obj",
+                scope::bindSchemas);
+    }
+
+    private List<SchemaViolation> definerFunctionsWithoutSafeSearchPath(Scope scope) {
+        // proconfig giữ mọi "set <tham số> = …" của hàm dưới dạng "tên=giá trị"; search_path in lại đúng "pg_catalog,
+        // pg_temp"
+        // (có dấu phẩy và một khoảng trắng). Chỉ nhận đúng giá trị này: search_path khác (public, thiếu pg_temp ở
+        // cuối...)
+        // vẫn để người gọi chiếm chỗ tên đối tượng.
+        return query(
+                SECURITY_DEFINER_WITHOUT_SEARCH_PATH,
+                "hàm SECURITY DEFINER phải đặt đúng set search_path = pg_catalog, pg_temp (pg_temp đứng cuối), mọi đối tượng"
+                        + " ghi rõ schema",
+                "select " + FUNCTION_NAME + " as obj, "
+                        + "coalesce((select 'hiện là ' || c from unnest(p.proconfig) c where c like 'search_path=%'),"
+                        + " 'chưa đặt search_path') || ', hàm (' || pg_get_function_identity_arguments(p.oid) || ')'"
+                        + " as extra" + FROM_DEFINER_FUNCTIONS
+                        + " and not ('search_path=pg_catalog, pg_temp' = any(coalesce(p.proconfig, '{}'::text[])))"
+                        + " order by obj, extra",
+                scope::bindSchemas);
+    }
+
+    private List<SchemaViolation> definerFunctionsExecutableByPublic(Scope scope) {
+        // proacl null là quyền mặc định: PostgreSQL cho PUBLIC chạy hàm mới. Có mục thì kiểm grantee 0 (PUBLIC).
+        return query(
+                SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC,
+                "hàm SECURITY DEFINER phải thu execute của PUBLIC (revoke all on function … from public) rồi chỉ cấp cho"
+                        + " role cần gọi",
+                "select " + FUNCTION_NAME + " as obj, 'hàm (' || pg_get_function_identity_arguments(p.oid) || ')'"
+                        + " as extra" + FROM_DEFINER_FUNCTIONS
+                        + " and (p.proacl is null or exists (select 1 from aclexplode(p.proacl) a"
+                        + " where a.grantee = 0 and a.privilege_type = 'EXECUTE'))"
+                        + " order by obj, extra",
+                scope::bindSchemas);
+    }
+
+    private List<SchemaViolation> definerFunctionsWithWrongOwner(Scope scope) {
+        return query(
+                SECURITY_DEFINER_WRONG_OWNER,
+                "hàm SECURITY DEFINER phải do mep_cross_tenant làm chủ (tạo trong khối set role mep_cross_tenant)",
+                "select " + FUNCTION_NAME + " as obj, 'chủ hiện tại là ' || pg_get_userbyid(p.proowner)"
+                        + " || ', hàm (' || pg_get_function_identity_arguments(p.oid) || ')' as extra"
+                        + FROM_DEFINER_FUNCTIONS
+                        + " and pg_get_userbyid(p.proowner) <> '" + CROSS_TENANT_ROLE + "'"
+                        + " order by obj, extra",
                 scope::bindSchemas);
     }
 

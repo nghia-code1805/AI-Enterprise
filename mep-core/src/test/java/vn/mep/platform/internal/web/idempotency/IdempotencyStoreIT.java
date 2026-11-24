@@ -47,6 +47,13 @@ import vn.mep.testsupport.SqlStates;
 class IdempotencyStoreIT {
 
     private static final Instant EXPIRES_AT = Instant.parse("2026-11-24T10:15:30.123456Z");
+
+    /**
+     * Mốc dọn của các test {@code purge…}: sớm hơn mọi hạn mà test khác ghi (đều từ năm 2026), để chỉ bản ghi của test
+     * dọn mới đủ điều kiện dù mọi IT dùng chung một database.
+     */
+    private static final Instant PURGE_NOW = Instant.parse("2001-01-01T00:00:00Z");
+
     private static final Duration WAIT = Duration.ofSeconds(30);
 
     @Autowired
@@ -314,6 +321,113 @@ class IdempotencyStoreIT {
     }
 
     /**
+     * Dọn bản ghi quá hạn của mọi tenant mà không cần tenant: hai tenant, mỗi bên một bản quá hạn và một bản còn hạn.
+     * Mốc {@link #PURGE_NOW} (năm 2001) nằm trước mọi hạn mà test khác ghi, nên chỉ bản ghi của test này đủ điều kiện dù
+     * mọi IT dùng chung một database.
+     */
+    @Test
+    void purgeDeletesExpiredRecordsOfEveryTenantOnly() {
+        UUID tenantX = UUID.randomUUID();
+        UUID tenantY = UUID.randomUUID();
+        String expiredX = uniqueKey();
+        String aliveX = uniqueKey();
+        String expiredY = uniqueKey();
+        String aliveY = uniqueKey();
+        try {
+            inTenant(tenantX, () -> store.save(newRecord(USER_A, expiredX, "1", PURGE_NOW.minusSeconds(60))));
+            inTenant(tenantX, () -> store.save(newRecord(USER_A, aliveX, "2", PURGE_NOW.plusSeconds(60))));
+            inTenant(tenantY, () -> store.save(newRecord(USER_B, expiredY, "3", PURGE_NOW.minusSeconds(1))));
+            inTenant(tenantY, () -> store.save(newRecord(USER_B, aliveY, "4", PURGE_NOW.plusSeconds(1))));
+
+            int purged = store.purgeExpired(PURGE_NOW, 100);
+
+            assertThat(purged).isEqualTo(2);
+            assertThat(countByKey(tenantX, expiredX)).isZero();
+            assertThat(countByKey(tenantX, aliveX)).isEqualTo(1);
+            assertThat(countByKey(tenantY, expiredY)).isZero();
+            assertThat(countByKey(tenantY, aliveY)).isEqualTo(1);
+            assertThat(store.purgeExpired(PURGE_NOW, 100))
+                    .as("dọn lần hai không còn gì")
+                    .isZero();
+        } finally {
+            deleteByKeys(tenantX, expiredX, aliveX);
+            deleteByKeys(tenantY, expiredY, aliveY);
+        }
+    }
+
+    /** Một lần dọn chỉ xóa tối đa {@code batchSize} bản ghi; gọi lại thì xóa phần còn lại. */
+    @Test
+    void batchSizeLimitsOnePurge() {
+        UUID tenant = UUID.randomUUID();
+        List<String> keys = List.of(uniqueKey(), uniqueKey(), uniqueKey());
+        try {
+            saveExpired(tenant, keys);
+
+            assertThat(store.purgeExpired(PURGE_NOW, 2)).isEqualTo(2);
+            assertThat(store.purgeExpired(PURGE_NOW, 2)).isEqualTo(1);
+            assertThat(store.purgeExpired(PURGE_NOW, 2)).isZero();
+        } finally {
+            deleteByKeys(tenant, keys.toArray(String[]::new));
+        }
+    }
+
+    /** Cỡ lô không dương thì vẫn dọn một bản ghi mỗi lần (hàm kẹp về 1), không dọn tất cả và không lỗi. */
+    @Test
+    void nonPositiveBatchSizePurgesOneRecordAtATime() {
+        UUID tenant = UUID.randomUUID();
+        List<String> keys = List.of(uniqueKey(), uniqueKey());
+        try {
+            saveExpired(tenant, keys);
+
+            assertThat(store.purgeExpired(PURGE_NOW, 0)).isEqualTo(1);
+            assertThat(store.purgeExpired(PURGE_NOW, -5)).isEqualTo(1);
+            assertThat(store.purgeExpired(PURGE_NOW, 0)).isZero();
+        } finally {
+            deleteByKeys(tenant, keys.toArray(String[]::new));
+        }
+    }
+
+    /**
+     * Điều kiện quá hạn giống {@code IdempotencyFilter} (bản ghi bị coi là chưa có khi {@code !expiresAt.isAfter(now)}):
+     * hạn đúng bằng mốc là đã quá hạn, hạn muộn hơn mốc một micro giây thì còn.
+     */
+    @Test
+    void recordExpiringExactlyAtNowIsPurgedButOneMicrosecondLaterIsKept() {
+        UUID tenant = UUID.randomUUID();
+        String atNow = uniqueKey();
+        String justAfter = uniqueKey();
+        try {
+            inTenant(tenant, () -> store.save(newRecord(USER_A, atNow, "1", PURGE_NOW)));
+            inTenant(tenant, () -> store.save(newRecord(USER_A, justAfter, "2", PURGE_NOW.plusNanos(1_000))));
+
+            assertThat(store.purgeExpired(PURGE_NOW, 100)).isEqualTo(1);
+
+            assertThat(countByKey(tenant, atNow)).isZero();
+            assertThat(countByKey(tenant, justAfter)).isEqualTo(1);
+        } finally {
+            deleteByKeys(tenant, atNow, justAfter);
+        }
+    }
+
+    /** Lưu mỗi khóa một bản ghi đã quá hạn so với {@link #PURGE_NOW}, trong tenant {@code tenant}. */
+    private void saveExpired(UUID tenant, List<String> keys) {
+        for (int i = 0; i < keys.size(); i++) {
+            String key = keys.get(i);
+            String seed = String.valueOf(i);
+            inTenant(tenant, () -> store.save(newRecord(USER_A, key, seed, PURGE_NOW.minusSeconds(10))));
+        }
+    }
+
+    /** Dọn bản ghi test để không để lại dòng quá hạn cho test khác dùng chung database. */
+    private void deleteByKeys(UUID tenantId, String... keys) {
+        inTenant(
+                tenantId,
+                () -> jdbc.sql("delete from plt.idempotency_record where idempotency_key in (:keys)")
+                        .param("keys", List.of(keys))
+                        .update());
+    }
+
+    /**
      * Chờ tới khi PostgreSQL báo có phiên đang chờ khóa advisory của {@code key} (tenant A, người dùng A): bằng chứng
      * xác định rằng luồng kia đã vào hàng chờ, thay cho việc ngủ một khoảng cố định rồi hy vọng.
      */
@@ -349,6 +463,10 @@ class IdempotencyStoreIT {
     }
 
     private static IdempotencyRecord newRecord(UUID userId, String key, String hashSeed) {
+        return newRecord(userId, key, hashSeed, EXPIRES_AT);
+    }
+
+    private static IdempotencyRecord newRecord(UUID userId, String key, String hashSeed, Instant expiresAt) {
         return new IdempotencyRecord(
                 userId,
                 key,
@@ -360,7 +478,7 @@ class IdempotencyStoreIT {
                 null,
                 null,
                 "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                EXPIRES_AT);
+                expiresAt);
     }
 
     /** Chuỗi 64 ký tự (độ dài của SHA-256 hex) khác nhau theo {@code seed}. */

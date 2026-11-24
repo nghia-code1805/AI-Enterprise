@@ -1,8 +1,8 @@
 -- Tạo role và database cho Keycloak (ADR 0013). Keycloak lưu người dùng, mật khẩu băm và phiên đăng nhập ở đây,
 -- tách hẳn khỏi database nghiệp vụ `mep`: lõi và Flyway không đụng tới, role `mep_*` không kết nối được vào database
 -- này (PUBLIC bị thu CONNECT và TEMP ở cuối script).
--- Chiều ngược lại không bị chặn: role `keycloak` vẫn kết nối được database `mep` (PostgreSQL cho PUBLIC CONNECT mặc
--- định) nhưng không có quyền gì trên schema nghiệp vụ nào ở đó.
+-- Chiều ngược lại: role `keycloak` kết nối được database `mep` khi script này chạy (PostgreSQL cho PUBLIC CONNECT mặc
+-- định; 03-cross-tenant.sql thu quyền đó sau) và dù kết nối được cũng không có quyền gì trên schema nghiệp vụ nào ở đó.
 -- Chạy bằng superuser của image postgres (docker-entrypoint-initdb.d) hoặc của Testcontainers, sau 01-roles.sql; chạy lại không lỗi.
 --   keycloak : role Keycloak dùng để kết nối (KC_DB_USERNAME) và là chủ database `keycloak`.
 -- NOSUPERUSER NOBYPASSRLS như ba role của MEP. Mật khẩu trùng tên role CHỈ dành cho máy dev và test.

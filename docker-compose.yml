@@ -14,9 +14,10 @@ services:
       - "${POSTGRES_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011) và role + database keycloak (ADR 0013).
+      # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011), role + database keycloak (ADR 0013) và role mep_cross_tenant (ADR 0016).
       # Chỉ chạy khi volume pgdata còn trống: volume tạo trước M2 (role mep_*) hoặc trước M3 (database keycloak)
-      # phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev).
+      # phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev); volume tạo trước M5 (thiếu 03) chỉ cần chạy tay
+      # script đó, xem CLAUDE.md, mục Lệnh.
       - ./infra/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]

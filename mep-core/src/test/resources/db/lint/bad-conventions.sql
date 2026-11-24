@@ -341,3 +341,54 @@ create policy part_child_extra_permissive_select_all on lint_bad.part_child_extr
 
 -- ENUM_TYPE: kiểu enum của PostgreSQL (trạng thái phải dùng text + check).
 create type lint_bad.doc_status as enum ('DRAFT', 'POSTED');
+
+-- Hàm SECURITY DEFINER (ADR 0016). Chủ hợp lệ là mep_cross_tenant: mep_owner được SET ROLE sang nó (không thừa hưởng) nên
+-- tạo hàm trong khối set role bên dưới, và role đó cần quyền create trên schema. Thân hàm dùng chuỗi trong dấu nháy đơn
+-- (không dùng dollar-quote) vì trình chạy script tách câu lệnh theo dấu chấm phẩy.
+grant usage, create on schema lint_bad to mep_cross_tenant;
+set role mep_cross_tenant;
+
+-- SECURITY_DEFINER_WITHOUT_SEARCH_PATH: chưa đặt search_path (các mặt khác hợp lệ).
+create function lint_bad.definer_without_search_path() returns integer
+    language sql security definer
+    as 'select 1';
+revoke all on function lint_bad.definer_without_search_path() from public;
+grant execute on function lint_bad.definer_without_search_path() to mep_app;
+
+-- SECURITY_DEFINER_WITHOUT_SEARCH_PATH: có search_path nhưng không phải pg_catalog, pg_temp (public cho người gọi chiếm chỗ).
+create function lint_bad.definer_weak_search_path() returns integer
+    language sql security definer set search_path = public
+    as 'select 1';
+revoke all on function lint_bad.definer_weak_search_path() from public;
+grant execute on function lint_bad.definer_weak_search_path() to mep_app;
+
+-- SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC: chưa thu quyền mặc định (proacl null nên PUBLIC còn execute).
+create function lint_bad.definer_default_acl() returns integer
+    language sql security definer set search_path = pg_catalog, pg_temp
+    as 'select 1';
+
+-- SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC: thu rồi lại cấp tường minh cho PUBLIC.
+create function lint_bad.definer_granted_to_public() returns integer
+    language sql security definer set search_path = pg_catalog, pg_temp
+    as 'select 1';
+revoke all on function lint_bad.definer_granted_to_public() from public;
+grant execute on function lint_bad.definer_granted_to_public() to mep_app, public;
+
+reset role;
+
+-- SECURITY_DEFINER_WRONG_OWNER: chủ là mep_owner (vẫn chịu RLS), các mặt khác hợp lệ.
+create function lint_bad.definer_wrong_owner() returns integer
+    language sql security definer set search_path = pg_catalog, pg_temp
+    as 'select 1';
+revoke all on function lint_bad.definer_wrong_owner() from public;
+grant execute on function lint_bad.definer_wrong_owner() to mep_app;
+
+-- Sai cả ba luật cùng lúc: chủ mep_owner, không search_path, PUBLIC còn execute.
+create function lint_bad.definer_everything_wrong() returns integer
+    language sql security definer
+    as 'select 1';
+
+-- Hàm security invoker (mặc định) không bị ba luật trên dù không search_path và PUBLIC còn execute.
+create function lint_bad.invoker_unprotected() returns integer
+    language sql
+    as 'select 1';

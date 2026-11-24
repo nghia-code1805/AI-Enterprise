@@ -42,6 +42,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0013](adr/0013-keycloak-xac-thuc-quyen-o-loi.md) | Keycloak chỉ xác thực (một realm `mep`, claim `tenant_id`, audience `mep-core`); quyền nghiệp vụ và phạm vi đơn vị ở lõi |
 | [0014](adr/0014-quy-uoc-rest-api.md) | Quy ước REST: lỗi `ProblemDetail` có mã `MEP-…` ổn định, `BigDecimal` dạng chuỗi, phân trang offset/keyset, `ETag`/`If-Match`, `Idempotency-Key` ([mã lỗi](api/ma-loi.md)) |
 | [0015](adr/0015-lam-tron-half-up.md) | Làm tròn `HALF_UP` một lần ở cuối phép tính, VND scale 0, đơn giá và số lượng scale 4; chỉ `Amounts` làm tròn (ArchUnit chặn) |
+| [0016](adr/0016-ham-security-definer-da-tenant.md) | Role `mep_cross_tenant` (`NOLOGIN BYPASSRLS`) làm chủ hàm `SECURITY DEFINER` đa tenant, quy tắc viết hàm, ba luật lint, `DatabaseRoleGuard` từ chối thành viên role bỏ qua RLS, thu `CONNECT`/`TEMPORARY` của PUBLIC |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

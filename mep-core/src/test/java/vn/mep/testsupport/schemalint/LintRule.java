@@ -58,5 +58,25 @@ public enum LintRule {
     TENANT_FOREIGN_KEY_NOT_COMPOSITE,
 
     /** Kiểu {@code enum} của PostgreSQL: trạng thái dùng {@code text} kèm {@code check}. */
-    ENUM_TYPE
+    ENUM_TYPE,
+
+    /**
+     * Hàm {@code SECURITY DEFINER} không đặt đúng {@code set search_path = pg_catalog, pg_temp}. Hàm chạy với quyền của chủ
+     * hàm ({@code mep_cross_tenant} bỏ qua RLS) nên nếu {@code search_path} theo phiên của người gọi thì người gọi dựng một
+     * schema, kiểu hay toán tử trùng tên để chạy mã của mình với quyền đó (ADR 0016).
+     */
+    SECURITY_DEFINER_WITHOUT_SEARCH_PATH,
+
+    /**
+     * Hàm {@code SECURITY DEFINER} mà PUBLIC còn quyền {@code EXECUTE}: {@code proacl} null (PostgreSQL mặc định cho PUBLIC
+     * chạy hàm mới) hoặc có mục cấp cho PUBLIC. Mọi role, kể cả {@code mep_readonly}, gọi được hàm đọc chéo tenant (ADR 0016).
+     */
+    SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC,
+
+    /**
+     * Hàm {@code SECURITY DEFINER} có chủ khác {@code mep_cross_tenant}. Chủ hàm quyết định quyền khi chạy: chủ là
+     * {@code mep_owner} thì hàm vẫn chịu RLS (thấy 0 dòng của tenant khác), chủ là role khác thì quyền rộng hơn dự định
+     * (ADR 0016).
+     */
+    SECURITY_DEFINER_WRONG_OWNER
 }

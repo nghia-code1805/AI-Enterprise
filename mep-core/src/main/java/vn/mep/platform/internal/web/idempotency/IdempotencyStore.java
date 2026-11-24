@@ -1,6 +1,10 @@
 package vn.mep.platform.internal.web.idempotency;
 
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.CannotAcquireLockException;
@@ -14,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Kho lưu phản hồi theo {@code Idempotency-Key} (ADR 0014). Mọi phương thức <b>bắt buộc</b> đang trong một
  * transaction ({@link Propagation#MANDATORY}): khóa advisory của PostgreSQL gắn với transaction, và {@code app.tenant_id}
- * (RLS) cũng do transaction đặt. Gọi ngoài transaction thì ném {@code IllegalTransactionStateException}.
+ * (RLS) cũng do transaction đặt. Gọi ngoài transaction thì ném {@code IllegalTransactionStateException}. Ngoại lệ duy
+ * nhất là {@link #purgeExpired} của job dọn: tự mở transaction và không cần tenant.
  * <p>
  * Cách dùng của bộ lọc: trong một transaction bao cả request, {@link #lock} trước, rồi {@link #find}; có bản ghi còn
  * hạn thì phát lại, quá hạn thì {@link #delete} rồi chạy request và {@link #save} phản hồi mới. Khóa nhả khi
@@ -90,5 +95,35 @@ public class IdempotencyStore {
      */
     public IdempotencyRecord save(IdempotencyRecord record) {
         return repository.saveAndFlush(record);
+    }
+
+    /**
+     * Xóa tối đa {@code batchSize} bản ghi đã quá hạn của <b>mọi tenant</b> (job dọn của worker, ADR 0016), trả số bản ghi
+     * đã xóa; nhỏ hơn {@code batchSize} nghĩa là đã hết bản ghi quá hạn. {@code batchSize} nhỏ hơn 1 được kẹp thành 1,
+     * lớn hơn 10000 kẹp thành 10000 (ở hàm {@code plt.purge_idempotency_records}).
+     * <p>
+     * Khác các phương thức còn lại của lớp: không cần transaction có sẵn mà tự mở một transaction
+     * ({@link Propagation#REQUIRED}, tham gia nếu đã có), và không cần tenant: RLS của bảng chỉ cho thấy dòng của
+     * tenant hiện tại, nên việc xóa chéo tenant do hàm {@code SECURITY DEFINER} của {@code mep_cross_tenant} làm. Hàm chỉ
+     * trả số đếm.
+     * <p>
+     * Quá hạn là {@code expires_at <= now}, giống {@code IdempotencyFilter} (bản ghi bị coi là chưa có khi
+     * {@code !expiresAt.isAfter(now)}). Thời điểm do người gọi truyền (bean {@code Clock}), không lấy giờ database.
+     *
+     * @param now thời điểm làm mốc; bản ghi có {@code expires_at} không muộn hơn mốc này bị xóa
+     * @param batchSize số bản ghi tối đa xóa trong lần gọi này
+     * @return số bản ghi đã xóa
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public int purgeExpired(Instant now, int batchSize) {
+        // Cột là timestamptz (micro giây): cắt phần nano để mốc so sánh khớp độ chính xác của database, không bị làm
+        // tròn lên.
+        OffsetDateTime cutoff = OffsetDateTime.ofInstant(now.truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC);
+        Integer purged = jdbc.sql("select plt.purge_idempotency_records(cast(:now as timestamptz), :batch)")
+                .param("now", cutoff)
+                .param("batch", batchSize)
+                .query(Integer.class)
+                .single();
+        return purged;
     }
 }

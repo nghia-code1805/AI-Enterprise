@@ -12,6 +12,9 @@ import static vn.mep.testsupport.schemalint.LintRule.NUMERIC_WITHOUT_PRECISION;
 import static vn.mep.testsupport.schemalint.LintRule.PRIMARY_KEY_NOT_ID_UUID;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_ENABLED;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_FORCED;
+import static vn.mep.testsupport.schemalint.LintRule.SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC;
+import static vn.mep.testsupport.schemalint.LintRule.SECURITY_DEFINER_WITHOUT_SEARCH_PATH;
+import static vn.mep.testsupport.schemalint.LintRule.SECURITY_DEFINER_WRONG_OWNER;
 import static vn.mep.testsupport.schemalint.LintRule.TABLE_COMMENT_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_FOREIGN_KEY_NOT_COMPOSITE;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL;
@@ -105,8 +108,56 @@ class SchemaLintIT {
                         tuple(RLS_NOT_FORCED, "lint_bad.part_child_not_forced"),
                         tuple(TENANT_POLICY_MISSING, "lint_bad.part_child_no_policy"),
                         tuple(TENANT_POLICY_WEAKENED, "lint_bad.part_child_extra_permissive"),
-                        tuple(ENUM_TYPE, "lint_bad.doc_status"));
+                        tuple(ENUM_TYPE, "lint_bad.doc_status"),
+                        tuple(SECURITY_DEFINER_WITHOUT_SEARCH_PATH, "lint_bad.definer_without_search_path"),
+                        tuple(SECURITY_DEFINER_WITHOUT_SEARCH_PATH, "lint_bad.definer_weak_search_path"),
+                        tuple(SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC, "lint_bad.definer_default_acl"),
+                        tuple(SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC, "lint_bad.definer_granted_to_public"),
+                        tuple(SECURITY_DEFINER_WRONG_OWNER, "lint_bad.definer_wrong_owner"));
         assertThat(violations).extracting(SchemaViolation::rule).containsAll(Arrays.asList(LintRule.values()));
+    }
+
+    /**
+     * Ba luật hàm {@code SECURITY DEFINER} bắt đúng hàm vi phạm luật đó và không báo nhầm: hàm chỉ sai một mặt chỉ bị báo
+     * một luật, hàm sai cả ba bị báo cả ba, hàm {@code security invoker} (không search_path, PUBLIC còn execute) không bị
+     * báo luật nào, và mỗi luật nói rõ điều sai (search_path hiện tại, chủ hiện tại).
+     */
+    @Test
+    void definerFunctionRulesFlagOnlyUnsafeSecurityDefinerFunctions() throws SQLException {
+        List<SchemaViolation> violations = lintFixture("db/lint/bad-conventions.sql", "lint_bad");
+
+        assertThat(violationsOf(violations, SECURITY_DEFINER_WITHOUT_SEARCH_PATH))
+                .containsExactlyInAnyOrder(
+                        "lint_bad.definer_without_search_path",
+                        "lint_bad.definer_weak_search_path",
+                        "lint_bad.definer_everything_wrong");
+        assertThat(violationsOf(violations, SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC))
+                .containsExactlyInAnyOrder(
+                        "lint_bad.definer_default_acl",
+                        "lint_bad.definer_granted_to_public",
+                        "lint_bad.definer_everything_wrong");
+        assertThat(violationsOf(violations, SECURITY_DEFINER_WRONG_OWNER))
+                .containsExactlyInAnyOrder("lint_bad.definer_wrong_owner", "lint_bad.definer_everything_wrong");
+        assertThat(violations)
+                .extracting(SchemaViolation::object)
+                .noneMatch(object -> object.equals("lint_bad.invoker_unprotected"));
+        assertThat(violations)
+                .filteredOn(violation -> violation.rule() == SECURITY_DEFINER_WITHOUT_SEARCH_PATH
+                        && violation.object().equals("lint_bad.definer_weak_search_path"))
+                .singleElement()
+                .satisfies(violation -> assertThat(violation.detail()).contains("search_path=public"));
+        assertThat(violations)
+                .filteredOn(violation -> violation.rule() == SECURITY_DEFINER_WRONG_OWNER
+                        && violation.object().equals("lint_bad.definer_wrong_owner"))
+                .singleElement()
+                .satisfies(violation -> assertThat(violation.detail()).contains("mep_owner"));
+    }
+
+    private static List<String> violationsOf(List<SchemaViolation> violations, LintRule rule) {
+        return violations.stream()
+                .filter(violation -> violation.rule() == rule)
+                .map(SchemaViolation::object)
+                .toList();
     }
 
     /**
