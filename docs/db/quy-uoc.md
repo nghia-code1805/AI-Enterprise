@@ -25,7 +25,7 @@ Mọi bảng nghiệp vụ có các cột dưới đây, đều `not null`:
 
 - **Không dùng `default now()`** và không `default` cho `id`, `version`, `created_*`, `updated_*`: ứng dụng đặt, giờ lấy từ `Clock` để test cố định được thời điểm; để database tự đặt thì hai nguồn giờ có thể lệch nhau. Cột trạng thái và lớp lưu trữ của chứng từ có `default` do khung mẫu `--document` đặt sẵn (`DRAFT`, `R10`).
 - Khóa chính đúng một cột tên `id`, kiểu `uuid`. Thực thể Java kế thừa `BaseEntity`/`TenantEntity` ([ADR 0012](../adr/0012-nhan-dung-chung-trong-platform.md)) thì ánh xạ khớp bộ cột này.
-- Bảng chỉ thêm dòng (nhật ký, sổ chỉ ghi thêm) không sửa dòng nên không cần `version`, `updated_*`.
+- Bảng chỉ thêm dòng (nhật ký, sổ chỉ ghi thêm) không sửa dòng nên không cần `version`, `updated_*`, với điều kiện có trigger `plt.append_only()` (cả `before update or delete` lẫn `before truncate`), `revoke` quyền sửa xóa và comment nói rõ là chỉ thêm ([ADR 0017](../adr/0017-co-che-nghiep-vu-dung-chung.md)). Bảng toàn cục của khung job (`plt.shedlock`, `plt.job_run`) cũng ngoài bộ cột chung, xem ADR đó.
 - Cột phạm vi dữ liệu theo đơn vị (`org_unit_id uuid not null`) thêm khi bảng cần lọc theo pháp nhân, chi nhánh.
 
 ## Kiểu dữ liệu
@@ -111,7 +111,7 @@ comment on table plt.legal_param is 'global: tham số pháp lý có ngày hiệ
 
 - Dòng `-- global: <lý do>` ngay trên `create table` để hook `check-conventions` không báo thiếu `tenant_id`.
 - Comment của bảng bắt đầu bằng `global:` để `SchemaLintIT` nhận ra (`GLOBAL_TABLE_WITHOUT_MARKER`).
-- Bảng global không có RLS; vẫn có khóa chính `id uuid` và comment như mọi bảng.
+- Bảng global không có RLS; vẫn có khóa chính `id uuid` và comment như mọi bảng. Ngoại lệ duy nhất là bảng của thư viện đòi khóa chính khác (`plt.shedlock`), được miễn lint bằng `EXEMPT_TABLES` của `SchemaLintIT` kèm lý do.
 
 ## Hàm trigger dùng chung
 
@@ -212,7 +212,7 @@ Migration đầu tiên dùng role này mở bằng khối `do $$ … $$` kiểm 
 
 ## Máy kiểm
 
-`SchemaLintIT` (`mep-core/src/test/java/vn/mep/SchemaLintIT.java`, cần Docker) chạy `SchemaLinter` trên database đã migrate xong, đọc catalog PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_policy`, `pg_type`, `pg_proc`). Phạm vi: 11 schema của module và schema `tst` của test; bảng `plt.flyway_schema_history` do Flyway tạo được miễn. Bảng nào trái quy ước thì build đỏ, thông báo ghi tên luật và tên đối tượng.
+`SchemaLintIT` (`mep-core/src/test/java/vn/mep/SchemaLintIT.java`, cần Docker) chạy `SchemaLinter` trên database đã migrate xong, đọc catalog PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_policy`, `pg_type`, `pg_proc`). Phạm vi: 11 schema của module và schema `tst` của test; bảng `plt.flyway_schema_history` do Flyway tạo và `plt.shedlock` của ShedLock (khóa chính phải là `name`, [ADR 0017](../adr/0017-co-che-nghiep-vu-dung-chung.md)) được miễn khỏi lint (ShedLock đọc ghi bảng theo tên cột cố định). Bảng nào trái quy ước thì build đỏ, thông báo ghi tên luật và tên đối tượng.
 
 Hai fixture tự kiểm bộ kiểm (`mep-core/src/test/resources/db/lint/`): `bad-conventions.sql` phải bắt đủ từng luật, `good-conventions.sql` không được bị báo gì.
 

@@ -1,0 +1,39 @@
+package vn.mep.testsupport;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Inherited;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import vn.mep.testsupport.sample.JobProbeService;
+
+/**
+ * Như {@link MepIntegrationTest} nhưng chạy cả bean của profile {@code worker} (khung job, {@code WorkerScope},
+ * {@code JobRunner}, các job) cùng profile {@code api}: dùng cho test cần gọi job hay chạy một đoạn việc dưới danh tính
+ * hệ thống.
+ * <ul>
+ *   <li>{@code mep.worker.scheduling.enabled=false}: không bật {@code @EnableScheduling}, nên không có job nào tự chạy
+ *       theo lịch giữa các test; test gọi thẳng {@code run()} của job;</li>
+ *   <li>{@code spring.flyway.enabled=true}: {@code application-worker.yml} tắt Flyway, nhưng test có thể chạy một mình trên
+ *       database còn trống;</li>
+ *   <li>nạp sẵn {@link JobProbeService} (service mẫu có {@code @PreAuthorize}).</li>
+ * </ul>
+ * <b>Mọi IT dùng annotation này phải giữ y nguyên cấu hình context</b> (không thêm {@code @Import},
+ * {@code @TestPropertySource} hay {@code @MockitoBean} riêng): context Spring được dùng chung giữa các lớp chỉ khi cấu hình
+ * giống hệt, mà mỗi context giữ một pool 10 kết nối nên máy yếu không chịu nổi nhiều context. Cần bean mẫu mới thì thêm
+ * vào {@code @Import} ở đây. Test chỉ chạy profile {@code worker} (không {@code api}) khai riêng, như
+ * {@code WorkerProfileIT}.
+ */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Documented
+@Inherited
+@MepIntegrationTest
+@ActiveProfiles({"api", "worker"})
+@TestPropertySource(properties = {"mep.worker.scheduling.enabled=false", "spring.flyway.enabled=true"})
+@Import(JobProbeService.class)
+public @interface MepWorkerIntegrationTest {}

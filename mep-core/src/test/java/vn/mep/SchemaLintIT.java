@@ -51,8 +51,11 @@ import vn.mep.testsupport.schemalint.SchemaViolation;
 class SchemaLintIT {
 
     private static final String TEST_SCHEMA = "tst";
-    private static final Map<String, String> EXEMPT_TABLES =
-            Map.of("plt.flyway_schema_history", "Bảng lịch sử do Flyway tự tạo");
+    private static final Map<String, String> EXEMPT_TABLES = Map.of(
+            "plt.flyway_schema_history",
+            "Bảng lịch sử do Flyway tự tạo",
+            "plt.shedlock",
+            "ShedLock cần khóa chính name (tên job) và đọc ghi bảng theo tên cột cố định, không theo id uuid");
 
     @Test
     void everyMigratedTableFollowsTheConventions() {

@@ -1,0 +1,245 @@
+package vn.mep.platform;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
+import vn.mep.platform.internal.job.JobRunPurgeJob;
+import vn.mep.platform.internal.job.JobRunner;
+import vn.mep.testsupport.MepWorkerIntegrationTest;
+import vn.mep.testsupport.MutableClock;
+
+/**
+ * {@link JobRunner} trên PostgreSQL thật: mỗi lần chạy job ghi một dòng {@code plt.job_run} (RUNNING rồi SUCCEEDED hay
+ * FAILED) bằng transaction riêng, lỗi của job được ghi lại chứ không ném ra scheduler, và job chạy dưới danh tính
+ * hệ thống với đúng quyền đã khai báo.
+ * <p>
+ * Mọi IT dùng chung một database nên mỗi test dùng tên job riêng và chỉ đọc dòng của tên đó.
+ */
+@MepWorkerIntegrationTest
+class JobRunnerIT {
+
+    private static final Instant T0 = Instant.parse("2026-03-01T03:00:00Z");
+
+    @Autowired
+    JobRunner runner;
+
+    @Autowired
+    JobRunPurgeJob jobRunPurgeJob;
+
+    @Autowired
+    MutableClock clock;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    TransactionTemplate tx;
+
+    @Test
+    void successfulRunIsRecorded() {
+        String job = uniqueJobName();
+        clock.setInstant(T0);
+
+        runner.run(job, Set.of(), () -> {
+            clock.advance(Duration.ofSeconds(5));
+            return 42L;
+        });
+
+        JobRunRow row = onlyRunOf(job);
+        assertThat(row.status()).isEqualTo("SUCCEEDED");
+        assertThat(row.processedCount()).isEqualTo(42L);
+        assertThat(row.startedAt()).isEqualTo(T0);
+        assertThat(row.finishedAt()).isEqualTo(T0.plusSeconds(5));
+        assertThat(row.errorMessage()).isNull();
+        assertThat(row.instanceId()).isNotBlank();
+        assertThat(row.traceId()).matches("[0-9a-f]{32}");
+    }
+
+    @Test
+    void failedRunIsRecordedAndNotRethrown() {
+        String job = uniqueJobName();
+        clock.setInstant(T0);
+
+        assertThatCode(() -> runner.run(job, Set.of(), () -> {
+                    clock.advance(Duration.ofSeconds(2));
+                    throw new IllegalStateException("không kết nối được ngân hàng");
+                }))
+                .doesNotThrowAnyException();
+
+        JobRunRow row = onlyRunOf(job);
+        assertThat(row.status()).isEqualTo("FAILED");
+        assertThat(row.processedCount()).isNull();
+        assertThat(row.startedAt()).isEqualTo(T0);
+        assertThat(row.finishedAt()).isEqualTo(T0.plusSeconds(2));
+        assertThat(row.errorMessage())
+                .startsWith("java.lang.IllegalStateException: ")
+                .contains("không kết nối được ngân hàng");
+        assertThat(row.traceId()).matches("[0-9a-f]{32}");
+    }
+
+    @Test
+    void longErrorMessageIsTruncatedTo2000Characters() {
+        String job = uniqueJobName();
+
+        runner.run(job, Set.of(), () -> {
+            throw new IllegalStateException("x".repeat(5000));
+        });
+
+        assertThat(onlyRunOf(job).errorMessage()).hasSize(2000);
+    }
+
+    @Test
+    void runIsVisibleAsRunningWhileTheWorkExecutes() {
+        String job = uniqueJobName();
+        AtomicReference<String> statusSeenByWork = new AtomicReference<>();
+
+        runner.run(job, Set.of(), () -> {
+            statusSeenByWork.set(jdbc.sql("select status from plt.job_run where job_name = :job")
+                    .param("job", job)
+                    .query(String.class)
+                    .single());
+            return 0L;
+        });
+
+        // Dòng RUNNING đã commit bằng transaction riêng trước khi job chạy, nên thấy được từ bên trong job.
+        assertThat(statusSeenByWork.get()).isEqualTo("RUNNING");
+        assertThat(onlyRunOf(job).status()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void workRunsAsSystemActorWithDeclaredPermissions() {
+        String job = uniqueJobName();
+        List<String> seen = new ArrayList<>();
+
+        runner.run(job, Set.of("tst.job:run"), () -> {
+            var authentication = SecurityContextHolder.getContext().getAuthentication();
+            seen.add(authentication.getName());
+            authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .forEach(seen::add);
+            return 1L;
+        });
+
+        assertThat(seen).containsExactly("system:job:" + job, "tst.job:run");
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    /** Dòng {@code job_run} ghi bằng transaction riêng nên không mất khi transaction của người gọi bị hủy. */
+    @Test
+    void runIsRecordedIndependentlyOfCallersTransaction() {
+        String job = uniqueJobName();
+
+        tx.executeWithoutResult(status -> {
+            runner.run(job, Set.of(), () -> 7L);
+            status.setRollbackOnly();
+        });
+
+        JobRunRow row = onlyRunOf(job);
+        assertThat(row.status()).isEqualTo("SUCCEEDED");
+        assertThat(row.processedCount()).isEqualTo(7L);
+    }
+
+    /**
+     * Job dọn lịch sử chỉ xóa dòng cũ hơn {@code mep.jobs.job-run-purge.retention} (90 ngày) so với bean {@code Clock}.
+     * Chỉ gọi {@code run()} một lần trong cả lượt chạy vì ShedLock giữ khóa tối thiểu 30 giây.
+     */
+    @Test
+    void jobRunPurgeDeletesOnlyRowsOlderThanRetention() {
+        // Đồng hồ ở mốc mặc định của test (15/01/2026): mốc cắt là 17/10/2025, nên chỉ dòng mẫu cũ bị xóa, không đụng
+        // dòng
+        // của test khác dùng chung database (đều từ năm 2026).
+        String oldJob = uniqueJobName();
+        String recentJob = uniqueJobName();
+        insertRun(oldJob, Instant.parse("2025-01-01T00:00:00Z"));
+        insertRun(recentJob, Instant.parse("2026-01-01T00:00:00Z"));
+
+        jobRunPurgeJob.run();
+
+        assertThat(countRunsOf(oldJob)).isZero();
+        assertThat(countRunsOf(recentJob)).isEqualTo(1);
+        JobRunRow purgeRun = latestRunOf("job-run-purge");
+        assertThat(purgeRun.status()).isEqualTo("SUCCEEDED");
+        assertThat(purgeRun.processedCount()).isGreaterThanOrEqualTo(1L);
+    }
+
+    private void insertRun(String job, Instant startedAt) {
+        jdbc.sql("""
+                        insert into plt.job_run (id, job_name, instance_id, started_at, finished_at, status, processed_count)
+                        values (:id, :job, 'it', cast(:at as timestamptz), cast(:at as timestamptz), 'SUCCEEDED', 0)
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("job", job)
+                .param("at", OffsetDateTime.ofInstant(startedAt, java.time.ZoneOffset.UTC))
+                .update();
+    }
+
+    private long countRunsOf(String job) {
+        Long count = jdbc.sql("select count(*) from plt.job_run where job_name = :job")
+                .param("job", job)
+                .query(Long.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+
+    private JobRunRow onlyRunOf(String job) {
+        List<JobRunRow> rows = runsOf(job);
+        assertThat(rows).as("số dòng job_run của %s", job).hasSize(1);
+        return rows.get(0);
+    }
+
+    private JobRunRow latestRunOf(String job) {
+        List<JobRunRow> rows = runsOf(job);
+        assertThat(rows).as("job_run của %s", job).isNotEmpty();
+        return rows.get(rows.size() - 1);
+    }
+
+    private List<JobRunRow> runsOf(String job) {
+        return jdbc.sql("""
+                        select status, processed_count, started_at, finished_at, error_message, instance_id, trace_id
+                        from plt.job_run where job_name = :job order by started_at, id
+                        """)
+                .param("job", job)
+                .query((rs, rowNum) -> {
+                    OffsetDateTime started = rs.getObject("started_at", OffsetDateTime.class);
+                    OffsetDateTime finished = rs.getObject("finished_at", OffsetDateTime.class);
+                    Long processed = rs.getObject("processed_count", Long.class);
+                    return new JobRunRow(
+                            rs.getString("status"),
+                            processed,
+                            started == null ? null : started.toInstant(),
+                            finished == null ? null : finished.toInstant(),
+                            rs.getString("error_message"),
+                            rs.getString("instance_id"),
+                            rs.getString("trace_id"));
+                })
+                .list();
+    }
+
+    private static String uniqueJobName() {
+        return "it-" + UUID.randomUUID();
+    }
+
+    /** Một dòng {@code plt.job_run} đọc lại cho test. */
+    private record JobRunRow(
+            String status,
+            Long processedCount,
+            Instant startedAt,
+            Instant finishedAt,
+            String errorMessage,
+            String instanceId,
+            String traceId) {}
+}

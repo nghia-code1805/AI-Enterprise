@@ -1,0 +1,38 @@
+package vn.mep.platform.internal.job;
+
+import javax.sql.DataSource;
+import net.javacrumbs.shedlock.core.LockProvider;
+import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
+import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Khóa job theo lịch giữa nhiều bản core-worker bằng ShedLock (ADR 0017): job gắn {@code @SchedulerLock} chỉ chạy ở một
+ * bản tại một thời điểm, bản khác bỏ qua lần đó. Khóa nằm ở bảng {@code plt.shedlock} (chung mọi tenant, không RLS).
+ * <p>
+ * {@code usingDbTime()}: hạn khóa tính theo giờ database, không theo đồng hồ từng máy, nên máy lệch giờ không làm hai
+ * bản cùng giữ khóa (ngoại lệ có chủ ý của quy tắc "giờ lấy từ bean Clock"). {@code lockAtMostFor} mặc định 10 phút: bản
+ * worker chết giữa chừng thì sau chừng đó bản khác chạy được job; job nào chạy lâu hơn khai {@code lockAtMostFor} riêng.
+ * <p>
+ * Lưu ý: ShedLock ghi {@code timezone('utc', CURRENT_TIMESTAMP)} (kiểu {@code timestamp} không múi giờ) vào cột
+ * {@code timestamptz}, nên PostgreSQL đổi theo múi giờ của phiên; driver JDBC đặt múi giờ phiên bằng múi giờ mặc định
+ * của JVM. Mọi bản worker phải cùng múi giờ JVM (cùng image, đặt {@code -Duser.timezone=UTC} cho chắc), nếu không khóa
+ * lệch nhau theo độ chênh múi giờ.
+ */
+@Configuration(proxyBeanMethods = false)
+@Profile("worker")
+@EnableSchedulerLock(defaultLockAtMostFor = "PT10M")
+class SchedulerLockConfiguration {
+
+    @Bean
+    LockProvider lockProvider(DataSource dataSource) {
+        return new JdbcTemplateLockProvider(JdbcTemplateLockProvider.Configuration.builder()
+                .withJdbcTemplate(new JdbcTemplate(dataSource))
+                .withTableName("plt.shedlock")
+                .usingDbTime()
+                .build());
+    }
+}

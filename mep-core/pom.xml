@@ -96,6 +96,19 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!--
+            Khóa job theo lịch (@SchedulerLock) giữa nhiều bản core-worker, lưu ở bảng plt.shedlock (ADR 0017). Chỉ profile
+            worker dùng, nhưng cùng một JAR nên thư viện nằm trong classpath cả hai profile. Phiên bản ở pom gốc (shedlock.version).
+        -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+        </dependency>
+
         <!-- Ranh giới module -->
         <dependency>
             <groupId>org.springframework.modulith</groupId>

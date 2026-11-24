@@ -6,9 +6,31 @@ server:
 spring:
   flyway:
     enabled: false # chỉ core-api chạy migration
+  task:
+    scheduling:
+      thread-name-prefix: mep-job-
+      pool:
+        size: 4 # mặc định của Spring Boot là 1 luồng: một job chạy lâu sẽ chặn mọi job khác và poller outbox
+      shutdown:
+        await-termination: true # tắt worker thì chờ job đang chạy xong (tối đa như dưới) thay vì cắt ngang giữa transaction
+        await-termination-period: 30s
 
 mep:
   db:
     lock-timeout: 10s # job tính toán giữ khóa lâu hơn request người dùng
     statement-timeout: 5m # job dài (MRP, giá thành, tính lương) cần câu lệnh chạy lâu
     idle-in-transaction-timeout: 10m # job tính trong ứng dụng giữa hai câu lệnh (tổng hợp MRP, đối chiếu) nên nghỉ giữa transaction lâu hơn request
+
+  worker:
+    scheduling:
+      enabled: true # false thì không bật @EnableScheduling: không job nào tự chạy theo lịch (test dùng để gọi thẳng run() của job)
+
+  # Job theo lịch của worker (ADR 0017). Cron theo múi giờ mặc định của JVM; mỗi lần chạy một bản worker nhờ ShedLock
+  # (plt.shedlock, giữ tối thiểu 30 giây, tối đa 10 phút) và để lại một dòng plt.job_run.
+  jobs:
+    idempotency-purge:
+      cron: "0 */15 * * * *" # mỗi 15 phút
+      batch-size: 1000 # bản ghi xóa mỗi lô; một lần chạy tối đa 100 lô
+    job-run-purge:
+      cron: "0 0 3 * * *" # 03:00 hằng ngày
+      retention: 90d # giữ lịch sử chạy job bao lâu

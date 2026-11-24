@@ -10,11 +10,12 @@ import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.PermissionGrant;
 
 /**
- * Kết quả xác thực của lõi, luôn ở trạng thái đã xác thực: principal là {@link CurrentUser} (người dùng) hoặc
- * {@link ServiceClient} (client dịch vụ); authorities là các mã quyền ({@code sales.order:approve}) để
- * {@code @PreAuthorize("hasAuthority(...)")} kiểm ở tầng service.
+ * Kết quả xác thực của lõi, luôn ở trạng thái đã xác thực: principal là {@link CurrentUser} (người dùng),
+ * {@link ServiceClient} (client dịch vụ) hoặc {@link SystemActor} (phần việc worker tự chạy, ADR 0017); authorities là
+ * các mã quyền ({@code sales.order:approve}) để {@code @PreAuthorize("hasAuthority(...)")} kiểm ở tầng service.
  * <p>
- * Constructor công khai để test dựng được security context mà không qua JWT (xem {@code @WithMepUser}).
+ * Constructor công khai để test dựng được security context mà không qua JWT (xem {@code @WithMepUser}) và để
+ * {@code WorkerScope} dựng danh tính hệ thống.
  */
 public final class MepAuthenticationToken extends AbstractAuthenticationToken {
 
@@ -34,6 +35,12 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
         setAuthenticated(true);
     }
 
+    public MepAuthenticationToken(SystemActor actor) {
+        super(authorities(actor.permissions().stream()));
+        this.principal = actor;
+        setAuthenticated(true);
+    }
+
     private static Collection<GrantedAuthority> authorities(Stream<String> permissions) {
         return permissions.<GrantedAuthority>map(SimpleGrantedAuthority::new).collect(Collectors.toUnmodifiableSet());
     }
@@ -49,11 +56,14 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
         return "";
     }
 
-    /** {@code sub} với người dùng, {@code azp} với client dịch vụ. */
+    /** {@code sub} với người dùng, {@code azp} với client dịch vụ, {@code system:<tên>} với phần việc của worker. */
     @Override
     public String getName() {
         if (principal instanceof CurrentUser user) {
             return user.userId().toString();
+        }
+        if (principal instanceof SystemActor actor) {
+            return "system:" + actor.name();
         }
         return ((ServiceClient) principal).clientId();
     }
