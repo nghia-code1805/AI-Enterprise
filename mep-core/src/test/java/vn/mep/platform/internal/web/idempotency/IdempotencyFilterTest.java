@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLTransientConnectionException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,6 +56,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
@@ -306,6 +308,27 @@ class IdempotencyFilterTest {
         assertThat(events).containsExactly("begin", "lock", "rollback");
         assertThat(chain.calls).isZero();
         verify(store, never()).save(any());
+    }
+
+    /**
+     * Mở transaction hỏng (PostgreSQL dừng, pool cạn quá {@code connection-timeout}): bộ lọc ghi 503 {@code BUSY} qua
+     * {@code ApiProblems} thay vì ném ngoại lệ (ném thì thoát khỏi filter, container chuyển sang {@code /error} và ra
+     * 500). Không chạm kho, không chạy chain.
+     */
+    @Test
+    void failureToOpenTransactionIsBusyServiceUnavailable() throws Exception {
+        transactionManager.beginFailure = new CannotCreateTransactionException(
+                "Could not open JPA EntityManager for transaction",
+                new SQLTransientConnectionException("HikariPool-1 - Connection is not available, request timed out"));
+        Chain chain = new Chain((req, res) -> res.setStatus(201));
+
+        MockHttpServletResponse response = perform(filter(), post(URI, BODY, KEY), chain);
+
+        JsonNode problem = assertProblem(response, 503, "MEP-API-BUSY");
+        assertThat(problem.get("detail").asString()).doesNotContain("Hikari").doesNotContain("JPA");
+        assertThat(events).containsExactly("begin-failed");
+        assertThat(chain.calls).isZero();
+        verifyNoInteractions(store);
     }
 
     /**
@@ -672,6 +695,7 @@ class IdempotencyFilterTest {
 
         private final transient List<String> events;
         private final transient FakeTransaction transaction = new FakeTransaction();
+        private transient @Nullable RuntimeException beginFailure;
         private transient @Nullable RuntimeException commitFailure;
         private transient Runnable onCommit = () -> {};
         private transient @Nullable TransactionDefinition lastDefinition;
@@ -693,6 +717,11 @@ class IdempotencyFilterTest {
 
         @Override
         protected void doBegin(Object transaction, TransactionDefinition definition) {
+            RuntimeException failure = beginFailure;
+            if (failure != null) {
+                events.add("begin-failed");
+                throw failure;
+            }
             FakeTransaction fake = (FakeTransaction) transaction;
             fake.active = true;
             fake.rollbackOnly = false;

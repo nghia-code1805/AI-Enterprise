@@ -10,6 +10,12 @@ spring:
     url: ${MEP_DB_URL:jdbc:postgresql://localhost:55432/mep}
     username: ${MEP_DB_USER:mep_app}
     password: ${MEP_DB_PASSWORD:mep_app}
+    hikari:
+      # Mỗi POST của người dùng giữ một kết nối suốt request, kể cả lúc chờ advisory lock (transaction bao request của
+      # Idempotency-Key, ADR 0014): nhiều lần gửi trùng cùng lúc có thể cạn pool. Khai tường minh để không phụ thuộc mặc định.
+      maximum-pool-size: 10
+      # Chờ kết nối quá 5 giây thì thôi, client nhận 503 MEP-API-BUSY (ApiProblems) thay vì treo tới 30 giây rồi 500.
+      connection-timeout: 5000 # mili giây (Hikari nhận số, không nhận "5s")
   security:
     oauth2:
       resourceserver:

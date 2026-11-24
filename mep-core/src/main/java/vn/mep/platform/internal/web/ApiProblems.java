@@ -12,8 +12,12 @@ import jakarta.validation.Path;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.sql.SQLException;
+import java.sql.SQLTransientException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,12 +28,15 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.CannotCreateTransactionException;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
@@ -53,16 +60,26 @@ import vn.mep.platform.kernel.FieldViolation;
  *   <caption>Ngoại lệ → mã lỗi</caption>
  *   <tr><th>Ngoại lệ</th><th>Mã</th></tr>
  *   <tr><td>{@link BusinessException}</td><td>mã, {@code detail} và lỗi theo field của nó</td></tr>
- *   <tr><td>{@link OptimisticLockingFailureException}</td><td>{@code CONFLICT}</td></tr>
- *   <tr><td>{@link PessimisticLockingFailureException}, {@link QueryTimeoutException}</td><td>{@code BUSY}</td></tr>
+ *   <tr><td>{@link OptimisticLockingFailureException} (dù nguyên nhân có SQLState nào)</td><td>{@code CONFLICT}</td></tr>
+ *   <tr><td>{@link PessimisticLockingFailureException}, {@link QueryTimeoutException},
+ *       {@link CannotGetJdbcConnectionException}, {@link TransientDataAccessResourceException}</td>
+ *       <td>{@code BUSY}, log {@code WARN}</td></tr>
+ *   <tr><td>{@link CannotCreateTransactionException} có nguyên nhân là {@link SQLTransientException} (Hikari hết kết
+ *       nối)</td><td>{@code BUSY}, log {@code WARN}</td></tr>
+ *   <tr><td>{@link SQLException} có SQLState {@code 55P03} (lock_timeout), {@code 57014} (statement_timeout hoặc hủy),
+ *       {@code 40001} (tuần tự hóa), {@code 40P01} (deadlock), {@code 53300} (quá nhiều kết nối) hoặc lớp {@code 08}
+ *       (mất kết nối)</td><td>{@code BUSY}, log {@code WARN}</td></tr>
  *   <tr><td>{@link DataIntegrityViolationException}</td><td>{@code DATA_INTEGRITY}</td></tr>
  *   <tr><td>{@link AccessDeniedException}</td><td>{@code FORBIDDEN}</td></tr>
  *   <tr><td>{@link AuthenticationException}</td><td>{@code UNAUTHENTICATED}</td></tr>
  *   <tr><td>{@link ConstraintViolationException}</td><td>{@code VALIDATION}, {@code errors[]} theo property path</td></tr>
- *   <tr><td>mọi ngoại lệ khác</td><td>{@code INTERNAL} 500, ghi log {@code ERROR} kèm {@code traceId} và stack</td></tr>
+ *   <tr><td>không ngoại lệ nào trong chuỗi khớp</td><td>{@code INTERNAL} 500, ghi log {@code ERROR} kèm {@code traceId} và stack</td></tr>
  * </table>
- * Ngoại lệ bị bọc trong {@link ServletException} (container và {@code DispatcherServlet} bọc lỗi chưa xử lý như vậy)
- * được gỡ theo chuỗi {@code getCause()} trước khi tra bảng.
+ * Bảng áp cho <b>cả chuỗi nguyên nhân</b>, đi từ ngoại lệ ngoài cùng vào trong ({@code getCause()}, có chặn vòng lặp):
+ * ngoại lệ đầu tiên khớp một dòng bất kỳ thì thắng, nên lớp bọc ngoài không che lỗi bên trong ({@link ServletException}
+ * mà container bọc lỗi chưa xử lý, {@code TransactionSystemException} bọc {@link ConstraintViolationException} của Bean
+ * Validation lúc commit, {@code UncategorizedSQLException} bọc lỗi SQL…). Ngoại lệ ngoài thắng ngoại lệ trong: khóa
+ * lạc quan bọc SQLState {@code 40001} vẫn là {@code CONFLICT}.
  * <p>
  * Hai dòng {@link AccessDeniedException} và {@link AuthenticationException} phục vụ {@code /error}. Lỗi bảo mật ném từ
  * trong Spring MVC (như {@code @PreAuthorize} ở service) không đi qua advice mà tới chuỗi bảo mật, nơi hai lớp
@@ -78,6 +95,16 @@ public class ApiProblems {
 
     /** Message của {@code errors[]} khi Bean Validation không trả câu nào (không xảy ra với ràng buộc chuẩn). */
     private static final String INVALID_VALUE = "không hợp lệ";
+
+    /**
+     * SQLState của lỗi tạm thời, thử lại sau được: {@code 55P03} lock_not_available (quá {@code lock_timeout}),
+     * {@code 57014} query_canceled (quá {@code statement_timeout} hoặc bị hủy), {@code 40001} serialization_failure,
+     * {@code 40P01} deadlock_detected, {@code 53300} too_many_connections.
+     */
+    private static final Set<String> BUSY_SQL_STATES = Set.of("55P03", "57014", "40001", "40P01", "53300");
+
+    /** Tiền tố SQLState của lớp 08 (connection_exception): mất hoặc không mở được kết nối. */
+    private static final String CONNECTION_EXCEPTION_CLASS = "08";
 
     private final JsonMapper jsonMapper;
 
@@ -107,37 +134,92 @@ public class ApiProblems {
         return problem;
     }
 
-    /** Thân lỗi cho một ngoại lệ không thuộc Spring MVC, theo bảng ở Javadoc của lớp. */
+    /**
+     * Thân lỗi cho một ngoại lệ không thuộc Spring MVC, theo bảng ở Javadoc của lớp: đi từ ngoại lệ ngoài cùng vào trong
+     * theo chuỗi {@code getCause()} (có chặn vòng lặp), ánh xạ đầu tiên khớp thắng; chỉ khi không lớp nào khớp mới là
+     * {@code INTERNAL}.
+     */
     public ProblemDetail fromException(Throwable ex, HttpServletRequest request) {
-        Throwable cause = unwrapServletException(ex);
-        if (cause instanceof BusinessException business) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable current = ex; current != null && visited.add(current); current = current.getCause()) {
+            ProblemDetail mapped = mapOne(current, request);
+            if (mapped != null) {
+                return mapped;
+            }
+        }
+        return internalError(ex, CommonErrorCode.INTERNAL.httpStatus(), request);
+    }
+
+    /** Một dòng của bảng ánh xạ áp cho đúng một ngoại lệ (không xét nguyên nhân của nó), {@code null} khi không khớp. */
+    private @Nullable ProblemDetail mapOne(Throwable ex, HttpServletRequest request) {
+        if (ex instanceof BusinessException business) {
             return of(business.errorCode(), business.detail(), business.violations(), request);
         }
-        if (cause instanceof OptimisticLockingFailureException) {
+        // Khóa lạc quan đứng trước nhóm BUSY: dù nguyên nhân bên dưới mang SQLState 40001, người dùng cần tải lại dữ
+        // liệu.
+        if (ex instanceof OptimisticLockingFailureException) {
             return withDefaultDetail(CommonErrorCode.CONFLICT, request);
         }
-        if (cause instanceof PessimisticLockingFailureException || cause instanceof QueryTimeoutException) {
+        if (isBusy(ex)) {
+            // Lỗi hạ tầng có thể tự khỏi (hết chờ khóa, pool cạn, mất kết nối): WARN, không ERROR; thân lỗi không có
+            // SQL.
             log.warn(
-                    "Hết thời gian chờ khóa hoặc câu lệnh, traceId={}: {}",
+                    "Tài nguyên chưa sẵn sàng (khóa, kết nối hoặc thời gian chờ), traceId={}: {}",
                     TraceIds.current(request),
-                    cause.toString());
+                    ex.toString());
             return withDefaultDetail(CommonErrorCode.BUSY, request);
         }
-        if (cause instanceof DataIntegrityViolationException) {
+        if (ex instanceof DataIntegrityViolationException) {
             // Thông điệp gốc có tên ràng buộc và giá trị vi phạm: chỉ ghi log, không đưa vào thân lỗi.
-            log.warn("Vi phạm ràng buộc database, traceId={}: {}", TraceIds.current(request), cause.toString());
+            log.warn("Vi phạm ràng buộc database, traceId={}: {}", TraceIds.current(request), ex.toString());
             return withDefaultDetail(CommonErrorCode.DATA_INTEGRITY, request);
         }
-        if (cause instanceof AccessDeniedException) {
+        if (ex instanceof AccessDeniedException) {
             return withDefaultDetail(CommonErrorCode.FORBIDDEN, request);
         }
-        if (cause instanceof AuthenticationException) {
+        if (ex instanceof AuthenticationException) {
             return withDefaultDetail(CommonErrorCode.UNAUTHENTICATED, request);
         }
-        if (cause instanceof ConstraintViolationException violations) {
+        if (ex instanceof ConstraintViolationException violations) {
             return validation(fieldViolations(violations.getConstraintViolations()), request);
         }
-        return internalError(cause, CommonErrorCode.INTERNAL.httpStatus(), request);
+        return null;
+    }
+
+    /**
+     * Ngoại lệ báo tài nguyên chưa sẵn sàng, thử lại sau được: khóa hay câu lệnh quá hạn, không lấy được kết nối, hoặc
+     * một {@link SQLException} có SQLState tạm thời ({@link #BUSY_SQL_STATES}, lớp {@code 08}). Các loại của Spring
+     * (như {@link CannotGetJdbcConnectionException}) khớp theo kiểu; {@link CannotCreateTransactionException} chỉ khi
+     * nguyên nhân là {@link SQLTransientException} (Hikari hết kết nối ném
+     * {@code SQLTransientConnectionException} không có SQLState).
+     */
+    private static boolean isBusy(Throwable ex) {
+        if (ex instanceof PessimisticLockingFailureException
+                || ex instanceof QueryTimeoutException
+                || ex instanceof CannotGetJdbcConnectionException
+                || ex instanceof TransientDataAccessResourceException) {
+            return true;
+        }
+        if (ex instanceof CannotCreateTransactionException) {
+            return hasCauseOfType(ex, SQLTransientException.class);
+        }
+        if (ex instanceof SQLException sql) {
+            String state = sql.getSQLState();
+            return state != null && (BUSY_SQL_STATES.contains(state) || state.startsWith(CONNECTION_EXCEPTION_CLASS));
+        }
+        return false;
+    }
+
+    /** Có ngoại lệ kiểu {@code type} trong chuỗi nguyên nhân của {@code ex} (không tính chính {@code ex}); chặn vòng lặp. */
+    private static boolean hasCauseOfType(Throwable ex, Class<? extends Throwable> type) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        visited.add(ex);
+        for (Throwable cause = ex.getCause(); cause != null && visited.add(cause); cause = cause.getCause()) {
+            if (type.isInstance(cause)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

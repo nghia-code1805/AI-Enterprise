@@ -14,30 +14,42 @@ import jakarta.validation.constraints.Positive;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.platform.kernel.BusinessException;
@@ -108,6 +120,137 @@ class ApiProblemsTest {
                 Arguments.of(new IllegalStateException("bí mật password=xyz"), CommonErrorCode.INTERNAL),
                 Arguments.of(new ServletException("bí mật"), CommonErrorCode.INTERNAL),
                 Arguments.of(new StackOverflowError(), CommonErrorCode.INTERNAL));
+    }
+
+    /** Lỗi lấy kết nối của Hikari: {@code SQLTransientConnectionException} không mang SQLState. */
+    private static SQLTransientConnectionException hikariTimeout() {
+        return new SQLTransientConnectionException("HikariPool-1 - Connection is not available, request timed out");
+    }
+
+    private static UncategorizedSQLException uncategorized(String sqlState) {
+        return new UncategorizedSQLException("bí mật", "select 1", new SQLException("bí mật", sqlState));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("busyExceptions")
+    @ExtendWith(OutputCaptureExtension.class)
+    void databaseUnavailableOrTimedOutIsBusyAndLoggedAsWarning(Throwable exception, CapturedOutput output) {
+        ProblemDetail problem = problems.fromException(exception, request());
+
+        assertThat(problem.getStatus()).isEqualTo(503);
+        assertThat(problem.getProperties()).containsEntry("code", CommonErrorCode.BUSY.code());
+        assertThat(problem.getDetail()).isEqualTo("Hệ thống đang bận. Hãy thử lại sau ít phút.");
+        assertThat(problem.getProperties()).containsEntry("errors", List.of());
+        // Lỗi hạ tầng có thể tự khỏi: ghi WARN kèm traceId, không ERROR.
+        String log = output.getOut() + output.getErr();
+        assertThat(log).contains("WARN").contains(TRACE_ID).doesNotContain("ERROR");
+    }
+
+    static Stream<Arguments> busyExceptions() {
+        return Stream.of(
+                Arguments.of(new CannotGetJdbcConnectionException("bí mật", hikariTimeout())),
+                Arguments.of(new TransientDataAccessResourceException("bí mật select 1")),
+                Arguments.of(new CannotCreateTransactionException("bí mật", hikariTimeout())),
+                // Hibernate bọc lỗi lấy kết nối trước khi Spring bọc thành CannotCreateTransactionException:
+                // SQLTransientException nằm sâu hơn một cấp nguyên nhân.
+                Arguments.of(new CannotCreateTransactionException(
+                        "bí mật", new IllegalStateException("bí mật", hikariTimeout()))),
+                Arguments.of(new ServletException(
+                        "bí mật", new CannotCreateTransactionException("bí mật", hikariTimeout()))),
+                Arguments.of(new DataAccessResourceFailureException("bí mật", new SQLException("bí mật", "08006"))),
+                Arguments.of(uncategorized("55P03")),
+                Arguments.of(uncategorized("57014")),
+                Arguments.of(uncategorized("40001")),
+                Arguments.of(uncategorized("40P01")),
+                Arguments.of(uncategorized("53300")),
+                Arguments.of(uncategorized("08001")),
+                // SQLException nằm sâu, dưới nhiều lớp bọc không có nghĩa.
+                Arguments.of(new IllegalStateException(
+                        "bí mật", new RuntimeException("bí mật", new SQLException("bí mật", "55P03")))));
+    }
+
+    /** Chỉ các SQLState trong bảng mới là BUSY; lỗi SQL khác (ví dụ 23505 trùng khóa) không bị nuốt thành BUSY. */
+    @ParameterizedTest(name = "SQLState {0} -> INTERNAL")
+    @ValueSource(strings = {"23505", "42P01", "42501", "22001", "XX000"})
+    void otherSqlStatesAreNotBusy(String sqlState) {
+        ProblemDetail problem = problems.fromException(uncategorized(sqlState), request());
+
+        assertThat(problem.getProperties()).containsEntry("code", CommonErrorCode.INTERNAL.code());
+    }
+
+    /** Không mở được transaction vì lý do khác (không phải lỗi tạm thời của JDBC) vẫn là lỗi hệ thống. */
+    @Test
+    void cannotCreateTransactionWithoutTransientCauseIsInternal() {
+        ProblemDetail problem = problems.fromException(
+                new CannotCreateTransactionException("bí mật", new IllegalStateException("bí mật")), request());
+
+        assertThat(problem.getProperties()).containsEntry("code", CommonErrorCode.INTERNAL.code());
+    }
+
+    /** Khóa lạc quan luôn là CONFLICT, dù nguyên nhân bên dưới mang SQLState của lỗi tuần tự hóa (40001). */
+    @Test
+    void optimisticLockStaysConflictEvenWithSerializationSqlState() {
+        OptimisticLockingFailureException conflict =
+                new OptimisticLockingFailureException("bí mật", new SQLException("bí mật", "40001"));
+
+        ProblemDetail direct = problems.fromException(conflict, request());
+        ProblemDetail wrapped = problems.fromException(new TransactionSystemException("bí mật", conflict), request());
+
+        assertThat(direct.getProperties()).containsEntry("code", CommonErrorCode.CONFLICT.code());
+        assertThat(wrapped.getProperties()).containsEntry("code", CommonErrorCode.CONFLICT.code());
+    }
+
+    /**
+     * Bean Validation của JPA nổ lúc flush hoặc commit nên Spring bọc nó trong {@code TransactionSystemException}: đi hết
+     * chuỗi nguyên nhân thì ra 400 {@code VALIDATION} kèm {@code errors[]} thay vì 500.
+     */
+    @Test
+    void constraintViolationInsideTransactionSystemExceptionIsValidation() {
+        Set<ConstraintViolation<Order>> violations =
+                validatorFactory.getValidator().validate(new Order(List.of(new Line(BigDecimal.ZERO))));
+        TransactionSystemException wrapped = new TransactionSystemException(
+                "Could not commit JPA transaction",
+                new RuntimeException("Error while committing", new ConstraintViolationException(violations)));
+
+        ProblemDetail problem = problems.fromException(wrapped, request());
+
+        assertThat(problem.getStatus()).isEqualTo(400);
+        assertThat(problem.getProperties()).containsEntry("code", CommonErrorCode.VALIDATION.code());
+        assertThat(problem.getProperties())
+                .containsEntry("errors", List.of(new FieldViolation("lines[0].quantity", "phải lớn hơn 0")));
+    }
+
+    /** Ánh xạ đầu tiên khớp từ ngoài vào trong thắng, cho mọi dòng của bảng, không chỉ lớp bọc {@code ServletException}. */
+    @Test
+    void firstMatchingMappingFromOutermostWins() {
+        BusinessException business = new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ");
+
+        assertThat(problems.fromException(new IllegalStateException("bí mật", business), request())
+                        .getProperties())
+                .containsEntry("code", CommonErrorCode.NOT_FOUND.code());
+        assertThat(problems.fromException(
+                                new RuntimeException("bí mật", new DataIntegrityViolationException("bí mật")),
+                                request())
+                        .getProperties())
+                .containsEntry("code", CommonErrorCode.DATA_INTEGRITY.code());
+        // Lớp ngoài khớp trước lớp trong: DataIntegrity bọc SQLState 40001 vẫn là DATA_INTEGRITY.
+        assertThat(problems.fromException(
+                                new DataIntegrityViolationException("bí mật", new SQLException("bí mật", "40001")),
+                                request())
+                        .getProperties())
+                .containsEntry("code", CommonErrorCode.DATA_INTEGRITY.code());
+    }
+
+    /** Chuỗi nguyên nhân có vòng (A gây ra B, B gây ra A) không làm treo vòng lặp: không ánh xạ nào khớp thì INTERNAL. */
+    @Test
+    void causeCycleDoesNotLoopForever() {
+        RuntimeException first = new RuntimeException("bí mật 1");
+        RuntimeException second = new RuntimeException("bí mật 2", first);
+        first.initCause(second);
+
+        ProblemDetail problem = problems.fromException(first, request());
+
+        assertThat(problem.getProperties()).containsEntry("code", CommonErrorCode.INTERNAL.code());
     }
 
     @Test

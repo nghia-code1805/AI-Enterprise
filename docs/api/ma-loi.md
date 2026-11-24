@@ -55,7 +55,7 @@ Thân lỗi không bao giờ chứa tên lớp Java, stack, thông điệp gốc
 | `MEP-API-IDEMPOTENCY-KEY-REUSED` | 422 | Khóa chống gửi trùng đã dùng cho yêu cầu khác | Cùng `Idempotency-Key` nhưng đường dẫn, query hoặc nội dung khác lần trước. | Lỗi lập trình giao diện: mỗi yêu cầu khác nhau phải có khóa khác nhau. |
 | `MEP-API-PRECONDITION-REQUIRED` | 428 | Thiếu phiên bản dữ liệu (If-Match) | `PUT`/`PATCH`/`DELETE` trên bản ghi có phiên bản mà thiếu `If-Match`. | Lỗi lập trình giao diện: gửi `If-Match` bằng `ETag` đã nhận ở lần đọc trước. |
 | `MEP-API-INTERNAL` | 500 | Lỗi hệ thống | Lỗi không lường trước. Thân không lộ nguyên nhân; log của lõi có `traceId` cùng stack. | Báo lỗi chung kèm `traceId` để người dùng đọc cho bộ phận hỗ trợ. |
-| `MEP-API-BUSY` | 503 | Hệ thống đang bận, vui lòng thử lại | Hết thời gian chờ khóa dòng hoặc kết nối ở nơi khác (không phải khóa chống gửi trùng: trường hợp đó là `MEP-API-IDEMPOTENCY-IN-PROGRESS`), hệ thống quá tải. | Báo "thử lại sau" và cho bấm thử lại; với thao tác ghi, thử lại bằng **cùng** `Idempotency-Key`. |
+| `MEP-API-BUSY` | 503 | Hệ thống đang bận, vui lòng thử lại | Tài nguyên chưa sẵn sàng, thử lại sau được: hết thời gian chờ khóa dòng hoặc quá thời gian câu lệnh (`lock_timeout`, `statement_timeout`), xung đột tuần tự hóa hay deadlock, pool kết nối cạn (chờ kết nối quá 5 giây), database mất kết nối hoặc quá nhiều kết nối. Không phải khóa chống gửi trùng: trường hợp đó là `MEP-API-IDEMPOTENCY-IN-PROGRESS`. Ghi log `WARN`, không `ERROR`. | Báo "thử lại sau" và cho bấm thử lại; với thao tác ghi, thử lại bằng **cùng** `Idempotency-Key`. |
 
 ## Quy tắc đặt mã cho module
 
