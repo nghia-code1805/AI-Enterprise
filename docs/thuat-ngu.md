@@ -15,6 +15,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Tham số pháp lý | `LegalParam` | `plt.legal_param` | platform |
 | Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |
 | Ghi nhận handler đã xử lý một sự kiện (mỗi cặp sự kiện–handler đúng một dòng) | `OutboxHandled` | `plt.outbox_handled` | platform |
+| Thay đổi cho giao diện (change feed: mỗi dòng một đối tượng đã đổi, phiên bản cấp lúc commit) | `ChangeFeedStore` (dòng `ChangeFeedRow`) | `plt.change_feed` | platform |
+| Mốc dọn change feed (phiên bản lớn nhất đã dọn, một dòng dùng chung mọi tenant) | — | `plt.change_feed_purge` | platform |
 | Khóa chống gửi trùng (phản hồi đã lưu theo header Idempotency-Key) | `IdempotencyRecord` (cột `idempotency_key`) | `plt.idempotency_record` | platform |
 | Lần chạy job (nhật ký mỗi lần job của worker chạy) | `JobRun` | `plt.job_run` | platform |
 | Lô nhập dữ liệu | `ImportBatch` | `plt.import_batch` | platform |
