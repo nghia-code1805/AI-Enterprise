@@ -6,8 +6,11 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -141,6 +144,165 @@ public class OutboxStore {
                     return new OutboxStats(
                             rs.getLong("pending"), rs.getLong("failed"), oldest == null ? null : oldest.toInstant());
                 })
+                .single();
+    }
+
+    /**
+     * Khóa sự kiện của worker: {@code PENDING} và đã đến hạn tại {@code now}, {@code for update skip locked}. Không có dòng
+     * (đã {@code DONE}/{@code FAILED}, chưa đến hạn do một worker khác vừa dời hẹn, đang bị worker khác khóa, hoặc không
+     * thuộc tenant của transaction) thì trả rỗng và người gọi bỏ qua sự kiện ở lượt này. Chạy trong transaction theo tenant
+     * của sự kiện, dưới RLS; khóa nhả khi transaction kết thúc.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<LockedEvent> lockDue(UUID eventId, Instant now) {
+        return jdbc.sql("""
+                        select id, tenant_id, event_type, aggregate_type, aggregate_id, created_at, trace_id,
+                               cast(payload as text) as payload
+                        from plt.outbox_event
+                        where id = :id and status = 'PENDING' and available_at <= :now
+                        for update skip locked
+                        """)
+                .param("id", eventId)
+                .param("now", utc(now))
+                .query((rs, rowNum) -> new LockedEvent(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("tenant_id", UUID.class),
+                        rs.getString("event_type"),
+                        rs.getString("aggregate_type"),
+                        rs.getObject("aggregate_id", UUID.class),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                        rs.getString("trace_id"),
+                        rs.getString("payload")))
+                .optional();
+    }
+
+    /** Handler này đã xử lý xong sự kiện này chưa ({@code plt.outbox_handled}); chạy sau khi đã khóa sự kiện. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean isHandled(UUID eventId, String handler) {
+        return jdbc.sql(
+                        "select exists (select 1 from plt.outbox_handled where event_id = :eventId and handler = :handler)")
+                .param("eventId", eventId)
+                .param("handler", handler)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Ghi nhận handler đã xử lý xong sự kiện, cùng transaction với phần việc của handler. Trùng cặp (sự kiện, handler)
+     * vi phạm {@code unique} và làm cả transaction (kể cả phần việc của handler) rollback.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void markHandled(UUID tenantId, UUID eventId, String handler, Instant now) {
+        jdbc.sql("""
+                        insert into plt.outbox_handled (id, tenant_id, event_id, handler, handled_at)
+                        values (:id, :tenantId, :eventId, :handler, :now)
+                        """)
+                .param("id", Ids.newId())
+                .param("tenantId", tenantId)
+                .param("eventId", eventId)
+                .param("handler", handler)
+                .param("now", utc(now))
+                .update();
+    }
+
+    /**
+     * Khóa sự kiện {@code PENDING} để ghi một lần thất bại và trả số lần đã thất bại trước đó; rỗng nếu sự kiện không còn
+     * {@code PENDING} ({@code DONE}/{@code FAILED} không bao giờ được hồi sinh). Khác {@link #lockDue}: chờ khóa (tới
+     * {@code lock_timeout} của phiên) thay vì bỏ qua, vì việc ghi thất bại không được mất; không kiểm {@code available_at}
+     * vì sự kiện vừa được xử lý đã đến hạn.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public OptionalInt lockPendingAttempts(UUID eventId) {
+        return jdbc.sql("select attempts from plt.outbox_event where id = :id and status = 'PENDING' for update")
+                .param("id", eventId)
+                .query(Integer.class)
+                .optional()
+                .map(OptionalInt::of)
+                .orElseGet(OptionalInt::empty);
+    }
+
+    /**
+     * Ghi một lần thất bại: {@code attempts}, giờ thử lại, lỗi và (nếu hết số lần) trạng thái {@code FAILED}. Chỉ sửa khi
+     * còn {@code PENDING}; gọi sau {@link #lockPendingAttempts} trong cùng transaction.
+     *
+     * @return {@code true} nếu đã sửa một dòng
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean recordFailure(
+            UUID eventId, int attempts, boolean failed, Instant availableAt, String lastError, Instant now) {
+        int updated = jdbc.sql("""
+                        update plt.outbox_event
+                        set attempts = :attempts, status = :status, available_at = :availableAt,
+                            last_error = :lastError, version = version + 1, updated_at = :now, updated_by = :userId
+                        where id = :id and status = 'PENDING'
+                        """)
+                .param("id", eventId)
+                .param("attempts", attempts)
+                .param("status", failed ? "FAILED" : "PENDING")
+                .param("availableAt", utc(availableAt))
+                .param("lastError", lastError)
+                .param("now", utc(now))
+                .param("userId", TenantContext.SYSTEM_USER_ID)
+                .update();
+        return updated > 0;
+    }
+
+    /**
+     * Đặt sự kiện {@code DONE} nếu <b>mọi</b> handler trong {@code handlerNames} đã có dòng ở {@code plt.outbox_handled}.
+     * Khóa sự kiện (chờ khóa, như {@link #lockPendingAttempts}) rồi mới đếm, nên không đua với handler đang chạy; chỉ sửa
+     * khi còn {@code PENDING}. Không bao giờ đặt {@code DONE} khi còn handler chưa xong, kể cả khi người gọi tin là xong.
+     *
+     * @return {@code created_at} của sự kiện nếu đã đặt {@code DONE} (để đo độ trễ); rỗng nếu không còn {@code PENDING}
+     *         hoặc còn handler chưa xong
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Instant> markDoneIfComplete(UUID eventId, Collection<String> handlerNames, Instant now) {
+        Optional<OffsetDateTime> createdAt = jdbc.sql(
+                        "select created_at from plt.outbox_event where id = :id and status = 'PENDING' for update")
+                .param("id", eventId)
+                .query(OffsetDateTime.class)
+                .optional();
+        if (createdAt.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!handlerNames.isEmpty()) {
+            long handled = jdbc.sql("""
+                            select count(distinct handler) from plt.outbox_handled
+                            where event_id = :eventId and handler in (:handlers)
+                            """)
+                    .param("eventId", eventId)
+                    .param("handlers", handlerNames)
+                    .query(Long.class)
+                    .single();
+            if (handled != handlerNames.size()) {
+                return Optional.empty();
+            }
+        }
+        int updated = jdbc.sql("""
+                        update plt.outbox_event
+                        set status = 'DONE', processed_at = :now, version = version + 1, updated_at = :now,
+                            updated_by = :userId
+                        where id = :id and status = 'PENDING'
+                        """)
+                .param("id", eventId)
+                .param("now", utc(now))
+                .param("userId", TenantContext.SYSTEM_USER_ID)
+                .update();
+        return updated > 0 ? Optional.of(createdAt.get().toInstant()) : Optional.empty();
+    }
+
+    /**
+     * Xóa tối đa {@code batchSize} sự kiện {@code DONE} có {@code processed_at < before} của <b>mọi tenant</b> (job dọn của
+     * worker), trả số đã xóa; nhỏ hơn {@code batchSize} nghĩa là đã hết. Dòng {@code plt.outbox_handled} xóa theo khóa ngoại.
+     * Không bao giờ xóa {@code PENDING}/{@code FAILED}. Chạy được khi không có tenant (hàm {@code SECURITY DEFINER}, ADR
+     * 0016); tự mở transaction nếu chưa có. {@code batchSize} kẹp trong 1..10000 ở hàm SQL.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public int purgeDone(Instant before, int batchSize) {
+        return jdbc.sql("select plt.purge_outbox_events(cast(:before as timestamptz), :batch)")
+                .param("before", utc(before))
+                .param("batch", batchSize)
+                .query(Integer.class)
                 .single();
     }
 

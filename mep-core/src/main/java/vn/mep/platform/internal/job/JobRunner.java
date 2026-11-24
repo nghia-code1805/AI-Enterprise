@@ -105,7 +105,8 @@ public class JobRunner {
     }
 
     /**
-     * Mô tả lỗi để ghi vào {@code plt.job_run.error_message}: tên lớp và thông điệp, cắt ở
+     * Mô tả lỗi để ghi vào {@code plt.job_run.error_message} (và {@code plt.outbox_event.last_error} của worker outbox): tên
+     * lớp và thông điệp, cắt ở
      * {@value #ERROR_MESSAGE_MAX_LENGTH} ký tự; ký tự NUL bị thay bằng dấu cách (PostgreSQL không lưu được NUL trong
      * kiểu {@code text}).
      * <p>
@@ -115,7 +116,7 @@ public class JobRunner {
      * không có RLS. Chi tiết đầy đủ vẫn nằm ở log {@code ERROR} của worker (nơi người vận hành xem, không phải dữ liệu
      * trong bảng ai cũng đọc được).
      */
-    static String describe(Throwable failure) {
+    public static String describe(Throwable failure) {
         SQLException sql = findSqlException(failure);
         String text;
         if (sql != null) {
