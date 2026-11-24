@@ -79,6 +79,7 @@ import org.springframework.web.context.request.async.WebAsyncTask;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -162,6 +163,13 @@ public final class MepArchitectureRules {
 
     /** Gói của filter bảo mật, nơi tenant và người dùng được đặt từ claim JWT đã kiểm chứng. */
     private static final String SECURITY_PACKAGE = "vn.mep.platform.internal.security..";
+
+    /** Gói của khung chứng từ ({@code DefaultDocumentLifecycle}), nơi duy nhất được chuyển trạng thái chứng từ. */
+    private static final String DOCUMENT_PACKAGE = "vn.mep.platform.internal.document..";
+
+    /** Bốn hàm chuyển trạng thái của {@link DocumentEntity}, chỉ khung chứng từ được gọi. */
+    private static final Set<String> DOCUMENT_TRANSITION_METHODS =
+            Set.of("markSubmitted", "markApproved", "markReturnedToDraft", "markPosted");
 
     /** Annotation gắn vào tham số controller để nhận giá trị từ request. */
     private static final Set<String> REQUEST_BINDING_ANNOTATIONS = Stream.of(
@@ -339,6 +347,24 @@ public final class MepArchitectureRules {
                     + " code khác đổi tenant là cách vượt cách ly dữ liệu (ADR 0011; review cuối M2)")
             .allowEmptyShould(true);
 
+    /**
+     * Chuyển trạng thái chứng từ ({@code DocumentEntity.markSubmitted/markApproved/markReturnedToDraft/markPosted}, kể cả tham
+     * chiếu method và gọi qua lớp con của {@code DocumentEntity}) chỉ ở gói {@code vn.mep.platform.internal.document..} và chính
+     * {@code DocumentEntity}. Gọi thẳng từ chỗ khác bỏ qua luồng duyệt, kiểm tra trạng thái nguồn, chặn tự duyệt, cấp số và mã
+     * băm; module nghiệp vụ đi qua {@code DocumentLifecycle}.
+     */
+    public static final ArchRule DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE = noClasses()
+            .that()
+            .doNotHaveFullyQualifiedName(DocumentEntity.class.getName())
+            .and()
+            .resideOutsideOfPackage(DOCUMENT_PACKAGE)
+            .should()
+            .accessTargetWhere(documentTransition())
+            .because(
+                    "trạng thái chứng từ chỉ đổi qua DocumentLifecycle: gọi mark… trực tiếp bỏ qua luồng duyệt, chặn người lập"
+                            + " tự duyệt, cấp số khi duyệt và mã băm lúc ghi sổ (mục 12.2, ADR 0017)")
+            .allowEmptyShould(true);
+
     /** Mọi gói đều khai báo không-null mặc định. */
     public static final ArchRule EVERY_PACKAGE_NULL_MARKED = classes()
             .should(resideInNullMarkedPackage())
@@ -395,6 +421,7 @@ public final class MepArchitectureRules {
             NO_FIELD_INJECTION,
             TENANT_NOT_FROM_REQUEST,
             TENANT_SCOPE_ONLY_IN_ENTRY_POINTS,
+            DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE,
             EVERY_PACKAGE_NULL_MARKED,
             NO_ASYNC_REQUEST_HANDLING,
             NO_SPRING_DATA_PAGING_IN_CONTROLLERS);
@@ -605,6 +632,21 @@ public final class MepArchitectureRules {
                         && access.getTargetOwner().isEquivalentTo(TenantContext.class)
                         && Set.of("callAs", "runAs", "callWithoutTenant")
                                 .contains(access.getTarget().getName()));
+    }
+
+    /**
+     * Truy cập (gọi hoặc tham chiếu) một trong bốn hàm chuyển trạng thái của {@link DocumentEntity}. Xét chủ của đích là kiểu
+     * con của {@code DocumentEntity}: bytecode của {@code voucher.markApproved(...)} trỏ vào kiểu khai báo của biến
+     * ({@code SampleVoucher}) chứ không phải {@code DocumentEntity}, nên so đúng lớp {@code DocumentEntity} sẽ bỏ sót.
+     * {@code DocumentLifecycle.markPosted(...)} không bị bắt vì {@code DocumentLifecycle} không phải kiểu con của nó.
+     */
+    private static DescribedPredicate<JavaAccess<?>> documentTransition() {
+        return DescribedPredicate.describe(
+                "DocumentEntity.markSubmitted()/markApproved(...)/markReturnedToDraft()/markPosted(...)",
+                access -> isCodeUnitAccess(access)
+                        && access.getTargetOwner().isAssignableTo(DocumentEntity.class)
+                        && DOCUMENT_TRANSITION_METHODS.contains(
+                                access.getTarget().getName()));
     }
 
     /**

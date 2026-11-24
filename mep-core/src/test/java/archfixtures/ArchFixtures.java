@@ -45,8 +45,11 @@ import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.context.request.async.WebAsyncTask;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.PageQuery;
+import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.platform.kernel.SortableBy;
 import vn.mep.platform.kernel.TenantContext;
 
@@ -1025,6 +1028,99 @@ public final class ArchFixtures {
     public static class ServiceTakingPageable {
         List<String> find(Pageable pageable, Sort sort) {
             return List.of(pageable.toString() + sort);
+        }
+    }
+
+    /** Chứng từ mẫu cho các quy tắc về chuyển trạng thái chứng từ: kế thừa khung, không thêm gì. */
+    public static class FixtureDocument extends DocumentEntity {
+        public FixtureDocument() {
+            super(UUID.randomUUID(), LocalDate.of(2026, 3, 15), RetentionClass.R10);
+        }
+
+        @Override
+        public String documentType() {
+            return "FIXTURE_DOC";
+        }
+
+        @Override
+        public Object contentForHash() {
+            return Map.of();
+        }
+    }
+
+    /**
+     * Vi phạm: service tự duyệt chứng từ bằng {@code markApproved} qua kiểu con của {@code DocumentEntity}, bỏ qua kiểm tra
+     * người lập, cấp số và luồng duyệt của {@code DocumentLifecycle}.
+     */
+    @Component
+    public static class ServiceMarkingApprovedDirectly {
+        void approve(FixtureDocument document) {
+            document.markApproved("DOC-1", null);
+        }
+    }
+
+    /** Vi phạm: gửi duyệt thẳng bằng {@code markSubmitted}. */
+    @Component
+    public static class ServiceMarkingSubmittedDirectly {
+        void submit(FixtureDocument document) {
+            document.markSubmitted();
+        }
+    }
+
+    /** Vi phạm: trả về nháp thẳng bằng {@code markReturnedToDraft}. */
+    @Component
+    public static class ServiceReturningToDraftDirectly {
+        void reject(FixtureDocument document) {
+            document.markReturnedToDraft();
+        }
+    }
+
+    /** Vi phạm: ghi sổ thẳng bằng {@code markPosted}, bỏ qua mã băm nội dung do {@code DocumentLifecycle} tính. */
+    @Component
+    public static class ServiceMarkingPostedDirectly {
+        void post(FixtureDocument document, String hash) {
+            document.markPosted(hash);
+        }
+    }
+
+    /** Vi phạm: tham chiếu method {@code markSubmitted} cũng là truy cập (lambda hay {@code forEach} không lách được). */
+    @Component
+    public static class ServiceMarkingByMethodReference {
+        void submitAll(List<FixtureDocument> documents) {
+            documents.forEach(FixtureDocument::markSubmitted);
+        }
+    }
+
+    /** Vi phạm: gọi qua biến khai báo kiểu {@code DocumentEntity} (không phải kiểu con) vẫn bị bắt. */
+    @Component
+    public static class ServiceMarkingThroughBaseType {
+        void approve(DocumentEntity document) {
+            document.markApproved("DOC-2", null);
+        }
+    }
+
+    /** Hợp lệ: đi qua {@code DocumentLifecycle} ({@code markPosted} ở đây là hàm của lifecycle, không phải của thực thể). */
+    @Component
+    public static class ServiceUsingLifecycle {
+        private final DocumentLifecycle lifecycle;
+
+        ServiceUsingLifecycle(DocumentLifecycle lifecycle) {
+            this.lifecycle = lifecycle;
+        }
+
+        void flow(FixtureDocument document) {
+            lifecycle.submit(document);
+            lifecycle.approve(document);
+            lifecycle.markPosted(document);
+            lifecycle.returnToDraft(document);
+        }
+    }
+
+    /** Hợp lệ: đọc trạng thái và sửa khi còn nháp ({@code requireDraft} của chính thực thể) không phải chuyển trạng thái. */
+    @Component
+    public static class ServiceReadingDocumentState {
+        boolean isApproved(FixtureDocument document) {
+            return document.getStatus().name().equals("APPROVED") && document.getDocNo() != null;
         }
     }
 }

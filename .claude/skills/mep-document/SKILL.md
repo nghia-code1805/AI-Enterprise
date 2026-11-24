@@ -24,12 +24,13 @@ Nguồn: mục 1 (nguyên tắc 5), 9.4 (quy tắc kỹ thuật), 10 (phân quy�
 
 ## Cài đặt
 
+- **Dùng khung chứng từ của `platform` (M5, [ADR 0017](../../../docs/adr/0017-co-che-nghiep-vu-dung-chung.md), mục "Khung chứng từ"), không tự cài lại vòng đời:** thực thể kế thừa `DocumentEntity` (`vn.mep.platform.kernel`; thêm `@AuditTrail`, `@Table` có `schema`, khai `documentType()` và `contentForHash()`, bảng sinh bằng `--document`), đổi trạng thái chỉ qua `DocumentLifecycle` (`submit`, `approve`, `returnToDraft`, `markPosted`; gọi trong transaction đang chạy, ngoài transaction là lỗi). Khung đã làm: kiểm trạng thái nguồn, **chặn người lập tự duyệt** (`MEP-PLT-SELF-APPROVAL`), cấp số **khi duyệt** qua `DocumentNumberAllocator`, tính `retention_until` theo năm dương lịch, `content_hash` SHA-256 lúc ghi sổ. Việc còn lại của service nghiệp vụ: `@PreAuthorize`, ghi outbox (`PlatformApi.publish`) và `notifyChange` cùng transaction, cài `DocumentNumberAllocator` cho loại chứng từ của mình (chưa có thì duyệt báo `MEP-PLT-NUMBERING-UNAVAILABLE`) và `ApprovalFlowResolver` nếu duyệt theo hạn mức (mặc định một cấp). Sửa **dòng con** của chứng từ phải nạp chứng từ bằng `@Lock(PESSIMISTIC_FORCE_INCREMENT)` (mẫu: `SampleVoucherService.editLine`) để `version` của gốc, tức `ETag`, tăng theo. Gọi `markSubmitted/markApproved/markReturnedToDraft/markPosted` của thực thể ngoài `vn.mep.platform.internal.document` bị `DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE` chặn trong build.
 - Mọi bước chuyển trạng thái là một phương thức service `@Transactional` có `@PreAuthorize` với quyền dạng `<chức-năng>:<hành-động>` (`sales.order:approve`…).
 - Khóa dòng chứng từ khi duyệt (`@Lock(PESSIMISTIC_WRITE)`) để hai người không duyệt trùng; kiểm tra lại trạng thái sau khi khóa.
 - Cấp số, khởi động luồng duyệt, ghi outbox, ghi nhật ký: gọi qua `PlatformApi` (platform làm chủ `doc_sequence`, `approval_*`, `audit_log`, `outbox_event`).
 - Ngưỡng tiền của luồng duyệt là tham số của từng doanh nghiệp, không viết cứng (mục 10.4).
 - Cặp tách nhiệm (mục 10.3) — ví dụ người lập đơn mua không xác nhận nhập kho của chính đơn đó; thanh toán trong 7 ngày sau khi đổi tài khoản ngân hàng nhà cung cấp phải duyệt thêm một cấp.
-- Ghi sổ: tính `content_hash` (SHA-256) trên nội dung chứng từ, đặt `retention_until` = cuối năm tài chính chứa `doc_date` + số năm theo `retention_class` (`R5`/`R10`/`PERM`, mặc định `R10`).
+- Ghi sổ (khung chứng từ làm sẵn): tính `content_hash` (SHA-256) trên nội dung chứng từ, đặt `retention_until` (lúc duyệt) = 31/12 của năm dương lịch chứa `doc_date` + số năm theo `retention_class` (`R5`/`R10`/`PERM`, mặc định `R10`).
 - Cập nhật hiển thị (thông báo chờ duyệt) đi qua polling `/api/updates` (ADR 0007), không đẩy realtime.
 - Bảng: tạo bằng `mep-migration … --document`.
 

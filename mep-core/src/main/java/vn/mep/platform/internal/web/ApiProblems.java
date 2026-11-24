@@ -40,6 +40,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
 
@@ -61,6 +62,9 @@ import vn.mep.platform.kernel.FieldViolation;
  *   <tr><th>Ngoại lệ</th><th>Mã</th></tr>
  *   <tr><td>{@link BusinessException}</td><td>mã, {@code detail} và lỗi theo field của nó</td></tr>
  *   <tr><td>{@link OptimisticLockingFailureException} (dù nguyên nhân có SQLState nào)</td><td>{@code CONFLICT}</td></tr>
+ *   <tr><td>{@link SQLException} có SQLState {@code MEP01}, {@code MEP02} hoặc {@code MEP04} (trigger chặn chứng từ của
+ *       {@code plt}: xóa chứng từ không phải nháp, sửa chứng từ hoặc dòng của chứng từ đã ghi sổ, lùi trạng thái đã duyệt)</td>
+ *       <td>{@code DOCUMENT_INVALID_STATE} (409, {@code MEP-PLT-DOCUMENT-INVALID-STATE}) với câu cố định, log {@code WARN}</td></tr>
  *   <tr><td>{@link PessimisticLockingFailureException}, {@link QueryTimeoutException},
  *       {@link CannotGetJdbcConnectionException}, {@link TransientDataAccessResourceException}</td>
  *       <td>{@code BUSY}, log {@code WARN}</td></tr>
@@ -102,6 +106,20 @@ public class ApiProblems {
      * {@code 40P01} deadlock_detected, {@code 53300} too_many_connections.
      */
     private static final Set<String> BUSY_SQL_STATES = Set.of("55P03", "57014", "40001", "40P01", "53300");
+
+    /**
+     * SQLState riêng của các hàm trigger chặn chứng từ ở schema {@code plt} (xem {@code docs/db/quy-uoc.md}): {@code MEP01} xóa
+     * chứng từ không phải nháp, {@code MEP02} sửa chứng từ hoặc dòng của chứng từ đã ghi sổ, {@code MEP04} lùi trạng thái đã duyệt.
+     * {@code MEP03} (bảng chỉ thêm) không nằm đây: đó là lỗi lập trình, không phải trạng thái chứng từ mà người dùng sửa được.
+     */
+    private static final Set<String> DOCUMENT_GUARD_SQL_STATES = Set.of("MEP01", "MEP02", "MEP04");
+
+    /**
+     * Câu {@code detail} cố định của {@code DOCUMENT_INVALID_STATE} khi database chặn: thông điệp của trigger có tên bảng và id
+     * dòng nên chỉ ghi log, không đưa vào thân lỗi.
+     */
+    private static final String DOCUMENT_GUARD_DETAIL =
+            "Chứng từ đã duyệt hoặc đã ghi sổ nên không sửa, không xóa và không lùi trạng thái được. Muốn hủy hoặc điều chỉnh, hãy lập chứng từ đảo.";
 
     /** Tiền tố SQLState của lớp 08 (connection_exception): mất hoặc không mở được kết nối. */
     private static final String CONNECTION_EXCEPTION_CLASS = "08";
@@ -160,6 +178,11 @@ public class ApiProblems {
         if (ex instanceof OptimisticLockingFailureException) {
             return withDefaultDetail(CommonErrorCode.CONFLICT, request);
         }
+        if (ex instanceof SQLException sql && isDocumentGuard(sql)) {
+            // Trigger chặn chứng từ (MEP01, MEP02, MEP04): thông điệp gốc có tên bảng và id dòng, chỉ ghi log.
+            log.warn("Database chặn thao tác trên chứng từ, traceId={}: {}", TraceIds.current(request), ex.toString());
+            return of(DocumentErrorCode.DOCUMENT_INVALID_STATE, DOCUMENT_GUARD_DETAIL, List.of(), request);
+        }
         if (isBusy(ex)) {
             // Lỗi hạ tầng có thể tự khỏi (hết chờ khóa, pool cạn, mất kết nối): WARN, không ERROR; thân lỗi không có
             // SQL.
@@ -184,6 +207,16 @@ public class ApiProblems {
             return validation(fieldViolations(violations.getConstraintViolations()), request);
         }
         return null;
+    }
+
+    /**
+     * {@link SQLException} do trigger chặn chứng từ ({@link #DOCUMENT_GUARD_SQL_STATES}). SQLState có thể {@code null} (ví dụ
+     * {@code SQLTransientConnectionException} của Hikari không mang mã): {@code Set.of(...).contains(null)} ném
+     * {@link NullPointerException}, mà bộ xử lý lỗi không được tự gây lỗi, nên kiểm {@code null} trước.
+     */
+    private static boolean isDocumentGuard(SQLException sql) {
+        String state = sql.getSQLState();
+        return state != null && DOCUMENT_GUARD_SQL_STATES.contains(state);
     }
 
     /**

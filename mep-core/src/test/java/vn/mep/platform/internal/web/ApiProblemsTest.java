@@ -54,6 +54,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
 
@@ -167,6 +168,62 @@ class ApiProblemsTest {
                 // SQLException nằm sâu, dưới nhiều lớp bọc không có nghĩa.
                 Arguments.of(new IllegalStateException(
                         "bí mật", new RuntimeException("bí mật", new SQLException("bí mật", "55P03")))));
+    }
+
+    /**
+     * Trigger chặn chứng từ của {@code plt}: SQLState {@code MEP01} (xóa chứng từ không phải nháp), {@code MEP02} (sửa chứng từ
+     * hay dòng của chứng từ đã ghi sổ) và {@code MEP04} (lùi trạng thái đã duyệt) ở bất kỳ đâu trong chuỗi nguyên nhân thành 409
+     * {@code MEP-PLT-DOCUMENT-INVALID-STATE}. Thân lỗi chỉ có câu cố định: thông điệp của trigger có tên bảng và id dòng.
+     */
+    @ParameterizedTest(name = "SQLState {0} -> DOCUMENT_INVALID_STATE")
+    @ValueSource(strings = {"MEP01", "MEP02", "MEP04"})
+    void documentGuardSqlStatesAreInvalidState(String sqlState) {
+        String leak = "Chứng từ tst.sample_voucher id=0193a000-0000-7000-8000-000000000001 bí mật";
+        List<Throwable> shapes = List.of(
+                new SQLException(leak, sqlState),
+                new UncategorizedSQLException(leak, "delete from tst.sample_voucher", new SQLException(leak, sqlState)),
+                new TransactionSystemException(
+                        "Could not commit JPA transaction",
+                        new RuntimeException(leak, new ServletException(leak, new SQLException(leak, sqlState)))));
+
+        for (Throwable shape : shapes) {
+            ProblemDetail problem = problems.fromException(shape, request());
+
+            assertThat(problem.getStatus()).isEqualTo(409);
+            assertThat(problem.getTitle()).isEqualTo(DocumentErrorCode.DOCUMENT_INVALID_STATE.title());
+            assertThat(problem.getProperties())
+                    .containsEntry("code", "MEP-PLT-DOCUMENT-INVALID-STATE")
+                    .containsEntry("errors", List.of());
+            assertThat(problem.getDetail())
+                    .as("câu cố định, không chép thông điệp của trigger")
+                    .contains("lập chứng từ đảo")
+                    .doesNotContain("tst.")
+                    .doesNotContain("sample_voucher")
+                    .doesNotContain("id=")
+                    .doesNotContain("bí mật");
+        }
+    }
+
+    /**
+     * {@link SQLException} không có SQLState ở giữa chuỗi nguyên nhân không làm bộ xử lý lỗi ném {@code NullPointerException}
+     * (tra {@code Set.of(...)} bằng {@code null} sẽ ném): không ánh xạ nào khớp thì là lỗi hệ thống như trước.
+     */
+    @Test
+    void sqlExceptionWithoutSqlStateIsNotMistakenForADocumentGuard() {
+        ProblemDetail problem = problems.fromException(
+                new IllegalStateException("bí mật", new SQLException("bí mật không có SQLState")), request());
+
+        assertThat(problem.getStatus()).isEqualTo(500);
+        assertThat(problem.getProperties()).containsEntry("code", CommonErrorCode.INTERNAL.code());
+    }
+
+    /** {@code MEP03} (bảng chỉ thêm) là lỗi lập trình, không phải trạng thái chứng từ người dùng sửa được: vẫn là lỗi hệ thống. */
+    @Test
+    void appendOnlyViolationIsNotADocumentState() {
+        ProblemDetail problem = problems.fromException(uncategorized("MEP03"), request());
+
+        assertThat(problem.getStatus()).isEqualTo(500);
+        assertThat(problem.getProperties()).containsEntry("code", CommonErrorCode.INTERNAL.code());
     }
 
     /** Chỉ các SQLState trong bảng mới là BUSY; lỗi SQL khác (ví dụ 23505 trùng khóa) không bị nuốt thành BUSY. */

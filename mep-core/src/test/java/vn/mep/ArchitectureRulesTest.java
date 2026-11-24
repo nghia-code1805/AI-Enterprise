@@ -3,6 +3,7 @@ package vn.mep;
 import static org.assertj.core.api.Assertions.assertThat;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_DO_NOT_USE_REPOSITORIES;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_ONLY_IN_API_PROFILE;
+import static vn.mep.MepArchitectureRules.DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE;
 import static vn.mep.MepArchitectureRules.EVERY_PACKAGE_NULL_MARKED;
 import static vn.mep.MepArchitectureRules.NO_ASYNC_REQUEST_HANDLING;
 import static vn.mep.MepArchitectureRules.NO_BIGDECIMAL_FROM_DOUBLE;
@@ -118,6 +119,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import vn.mep.platform.internal.document.fixture.DocumentLifecycleFixture;
 import vn.mep.platform.internal.security.fixture.SecurityEntryPointFixture;
 import vn.mep.platform.kernel.Amounts;
 
@@ -774,6 +776,63 @@ class ArchitectureRulesTest {
         assertThat(violatesWithInnerClasses(
                         TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.ApiAndWorkerWithNestedTenantSwitch.class))
                 .isTrue();
+    }
+
+    @Test
+    void markApprovedOutsideTheDocumentPackageIsRejected() {
+        assertThat(violates(DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceMarkingApprovedDirectly.class))
+                .isTrue();
+    }
+
+    @Test
+    void markSubmittedOutsideTheDocumentPackageIsRejected() {
+        assertThat(violates(
+                        DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceMarkingSubmittedDirectly.class))
+                .isTrue();
+    }
+
+    @Test
+    void markReturnedToDraftOutsideTheDocumentPackageIsRejected() {
+        assertThat(violates(
+                        DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceReturningToDraftDirectly.class))
+                .isTrue();
+    }
+
+    @Test
+    void markPostedOutsideTheDocumentPackageIsRejected() {
+        assertThat(violates(DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceMarkingPostedDirectly.class))
+                .isTrue();
+    }
+
+    @Test
+    void transitionByMethodReferenceIsRejected() {
+        assertThat(violates(
+                        DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceMarkingByMethodReference.class))
+                .isTrue();
+    }
+
+    @Test
+    void transitionThroughBaseTypeVariableIsRejected() {
+        assertThat(violates(DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceMarkingThroughBaseType.class))
+                .isTrue();
+    }
+
+    @Test
+    void transitionsThroughDocumentLifecycleAreAccepted() {
+        assertThat(violates(DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceUsingLifecycle.class))
+                .isFalse();
+    }
+
+    @Test
+    void readingDocumentStateIsAccepted() {
+        assertThat(violates(DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceReadingDocumentState.class))
+                .isFalse();
+    }
+
+    @Test
+    void transitionsInsideTheDocumentPackageAreAccepted() {
+        assertThat(violates(DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, DocumentLifecycleFixture.class))
+                .isFalse();
     }
 
     @Test
