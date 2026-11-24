@@ -390,6 +390,10 @@ class ApiProblemsTest {
         assertThat(ApiProblems.codeForStatus(502)).isEqualTo(CommonErrorCode.INTERNAL);
         assertThat(ApiProblems.codeForStatus(503)).isEqualTo(CommonErrorCode.BUSY);
         assertThat(ApiProblems.codeForStatus(428)).isEqualTo(CommonErrorCode.PRECONDITION_REQUIRED);
+        // 409 chung (ví dụ ResponseStatusException(409)) không phải xung đột phiên bản: CONFLICT chỉ dành cho khóa lạc
+        // quan
+        // và If-Match lệch, hai chỗ đó đã ánh xạ tường minh.
+        assertThat(ApiProblems.codeForStatus(409)).isEqualTo(CommonErrorCode.REQUEST_REJECTED);
         assertThat(ApiProblems.codeForStatus(404)).isEqualTo(CommonErrorCode.NOT_FOUND);
     }
 

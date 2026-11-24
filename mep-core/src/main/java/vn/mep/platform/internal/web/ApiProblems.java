@@ -223,9 +223,11 @@ public class ApiProblems {
     }
 
     /**
-     * Mã cho một status HTTP chưa có ngoại lệ cụ thể: 401, 403, 404, 405, 406, 409, 413, 415, 428, 503 có mã riêng; 4xx
-     * khác là {@code REQUEST_REJECTED}, 5xx khác là {@code INTERNAL}. Đi kèm {@link #of(ErrorCode, int, String, List,
-     * HttpServletRequest)} để thân lỗi giữ status thật.
+     * Mã cho một status HTTP chưa có ngoại lệ cụ thể: 401, 403, 404, 405, 406, 413, 415, 428, 503 có mã riêng; 4xx khác
+     * là {@code REQUEST_REJECTED}, 5xx khác là {@code INTERNAL}. 409 chung (ví dụ {@code ResponseStatusException(409)}) là
+     * {@code REQUEST_REJECTED} giữ status 409: {@code CONFLICT} chỉ dành cho khóa lạc quan và {@code If-Match} lệch, hai chỗ
+     * đã ánh xạ tường minh. Đi kèm {@link #of(ErrorCode, int, String, List, HttpServletRequest)} để thân lỗi giữ status
+     * thật.
      */
     public static ErrorCode codeForStatus(int status) {
         return switch (status) {
@@ -234,7 +236,6 @@ public class ApiProblems {
             case 404 -> CommonErrorCode.NOT_FOUND;
             case 405 -> CommonErrorCode.METHOD_NOT_ALLOWED;
             case 406 -> CommonErrorCode.NOT_ACCEPTABLE;
-            case 409 -> CommonErrorCode.CONFLICT;
             case 413 -> CommonErrorCode.PAYLOAD_TOO_LARGE;
             case 415 -> CommonErrorCode.UNSUPPORTED_MEDIA_TYPE;
             case 428 -> CommonErrorCode.PRECONDITION_REQUIRED;

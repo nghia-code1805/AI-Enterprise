@@ -13,7 +13,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@code ETag} mạnh theo {@code version} và đọc {@code If-Match} (ADR 0014): chỉ nhận đúng một giá trị dạng
- * {@code "<số không âm>"}; thiếu là 428, sai dạng là 400, lệch phiên bản là 409.
+ * {@code "<số không âm>"} (hoặc dạng yếu {@code W/"<số không âm>"} mà proxy nén đổi ra); thiếu là 428, sai dạng là 400,
+ * lệch phiên bản là 409.
  */
 class ETagsTest {
 
@@ -42,6 +43,18 @@ class ETagsTest {
                 .isEqualTo(Long.parseLong(ifMatch.replace("\"", "").strip()));
     }
 
+    /**
+     * Proxy nén (nginx gzip, Cloudflare) đổi ETag mạnh "3" thành yếu W/"3". Lõi chỉ phát ETag là số version nên dạng yếu
+     * vẫn xác định đúng phiên bản: nhận như "3" (lệch so với plan ban đầu của M4, ADR 0014).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"W/\"3\"", "W/\"0\"", " W/\"41\" "})
+    void parsesWeakETagLikeTheStrongOne(String ifMatch) {
+        assertThat(ETags.parseIfMatch(ifMatch))
+                .isEqualTo(Long.parseLong(
+                        ifMatch.replace("W/", "").replace("\"", "").strip()));
+    }
+
     @Test
     void roundTripsWhatItFormats() {
         assertThat(ETags.parseIfMatch(ETags.of(12345L))).isEqualTo(12345L);
@@ -62,7 +75,12 @@ class ETagsTest {
     @ValueSource(
             strings = {
                 "*",
-                "W/\"3\"",
+                "W/*",
+                "W/3",
+                "w/\"3\"",
+                "W/\"\"",
+                "W/\"abc\"",
+                "W/\"3\", W/\"4\"",
                 "\"3\", \"4\"",
                 "3",
                 "\"abc\"",

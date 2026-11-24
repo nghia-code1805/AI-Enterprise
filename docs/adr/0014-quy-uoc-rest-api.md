@@ -32,7 +32,7 @@ Cùng lúc, M3 hoãn lại ba việc cho M4: thân lỗi tiếng Việt cho 401/
 
 **Phân trang keyset** cho bảng lớn. `cursor` mờ đục: base64url không padding của 16 byte UUID (22 ký tự), `size` như trên. Thứ tự theo `id` (UUID v7 tăng theo thời gian, [ADR 0010](0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md)); `nextCursor` là `null` khi hết. Cursor chỉ nhận đúng dạng do lõi sinh ra: sai độ dài, ký tự ngoài bảng base64url hoặc bit thừa ở ký tự cuối khác 0 (một `id` chỉ có đúng một cursor, nên cursor sửa tay không âm thầm trỏ về cùng vị trí) thì 400 `MEP-API-INVALID-PARAMETER`; `cursor=` rỗng thì quay về trang đầu.
 
-**`ETag` và `If-Match`.** `version` của thực thể (khóa lạc quan) là ETag mạnh `"<version>"` (ví dụ `"3"`). Sửa thiếu `If-Match` → 428 `MEP-API-PRECONDITION-REQUIRED`; `If-Match` sai dạng (`*`, `W/"3"`, danh sách, không phải số) → 400 `MEP-API-INVALID-PARAMETER`; lệch phiên bản → 409 `MEP-API-CONFLICT`. Lỗi khóa lạc quan của Hibernate lúc commit cũng ra 409 `MEP-API-CONFLICT`.
+**`ETag` và `If-Match`.** `version` của thực thể (khóa lạc quan) là ETag mạnh `"<version>"` (ví dụ `"3"`). Sửa thiếu `If-Match` → 428 `MEP-API-PRECONDITION-REQUIRED`; `If-Match` sai dạng (`*`, danh sách, không phải số, `W/` không kèm giá trị trong nháy kép) → 400 `MEP-API-INVALID-PARAMETER`; lệch phiên bản → 409 `MEP-API-CONFLICT`. ETag yếu `W/"3"` được nhận như `"3"` (điểm lệch 5): proxy nén đổi ETag mạnh thành yếu, và lõi chỉ phát ETag là số `version` nên dạng yếu vẫn xác định đúng phiên bản. Lỗi khóa lạc quan của Hibernate lúc commit cũng ra 409 `MEP-API-CONFLICT`.
 
 **`Idempotency-Key`.**
 - Bắt buộc cho mọi `POST` dưới `/api/**` mà principal là `CurrentUser`. Dạng hợp lệ, sau khi bỏ cặp nháy kép bao ngoài nếu có: 1–128 ký tự `[A-Za-z0-9._:-]`. Thiếu hoặc sai dạng → 400 `MEP-API-IDEMPOTENCY-KEY-INVALID`.
@@ -51,12 +51,14 @@ Cùng lúc, M3 hoãn lại ba việc cho M4: thân lỗi tiếng Việt cho 401/
 
 **Ba việc hoãn từ M3 được làm ở M4:** thân `ProblemDetail` tiếng Việt cho 401/403; handler bất đồng bộ bị cấm (xem dưới) thay vì để chạy không có tenant; bẫy đổi tên starter của Spring Boot 4 ghi vào `CLAUDE.md`.
 
-### Bốn điểm lệch có chủ ý so với kế hoạch base
+### Sáu điểm lệch có chủ ý so với kế hoạch base
 
 1. **Job dọn `plt.idempotency_record` dời sang M5.** `FORCE ROW LEVEL SECURITY` áp cả `mep_owner`, và luật `TENANT_POLICY_WEAKENED` của `SchemaLintIT` cấm policy permissive thứ hai, nên worker không xóa chéo tenant được nếu chưa có hàm `SECURITY DEFINER` đa tenant; [ADR 0011](0011-rls-bien-phien-va-role-database.md) hẹn cơ chế đó ở M5 (`plt.claim_outbox_events`). M4 chỉ có cột `expires_at`: bản ghi quá hạn được coi như chưa có. Nếu sai thì cái giá là bảng dev phình thêm tới M5.
 2. **Field `tenantId` (và mọi field lạ) trong body bị từ chối 400**, không còn "bỏ qua" như test M3. Đây là hệ quả của quy tắc "Jackson từ chối field lạ" và khớp `.claude/rules/java-backend.md` ("bỏ qua hoặc từ chối"). `tenantId` ở query và header vẫn bị bỏ qua.
 3. **`Idempotency-Key` chỉ áp cho `POST` dưới `/api/**` của người dùng (`CurrentUser`).** Client dịch vụ không có tenant nên không ghi được bảng có RLS; họ đi qua mà không cần khóa. Xem lại cùng điểm chưa chốt "Gateway gọi lõi thay mặt một tenant". `PUT`/`PATCH`/`DELETE` không cần khóa vì đã có `If-Match`.
 4. **Handler bất đồng bộ bị cấm** (`Callable`, `DeferredResult`, `StreamingResponseBody`…) bằng ArchUnit, cho tới khi có cách truyền tenant sang luồng async: `TenantContextFilter` bỏ qua async dispatch nên các handler này chạy không có tenant, thấy 0 dòng mà không báo lỗi. Xuất file làm đồng bộ.
+5. **`If-Match: W/"n"` được chấp nhận như `"n"`** (kế hoạch ghi `W/"3"` là sai dạng → 400). Proxy nén (nginx gzip, Cloudflare) đổi ETag mạnh `"3"` thành `W/"3"`, nên client sau proxy gửi lại dạng yếu và bị 400 oan. Lõi chỉ phát ETag là số `version` và so sánh số, nên dạng yếu không gây nhầm phiên bản. Vẫn từ chối `*`, danh sách, số không nháy và `W/` không nháy (`ETags.parseIfMatch`). Ruling của controller trong đợt sửa cuối M4.
+6. **`codeForStatus(409)` không còn là `CONFLICT`.** 409 chung (ví dụ `ResponseStatusException(409)` của code chưa dùng `BusinessException`) ra `MEP-API-REQUEST-REJECTED` và giữ status 409; `MEP-API-CONFLICT` chỉ dành cho khóa lạc quan và `If-Match` lệch (đã ánh xạ tường minh), vì giao diện rẽ nhánh "tải lại bản ghi" theo mã này. Ruling của controller trong đợt sửa cuối M4.
 
 ## Hệ quả
 

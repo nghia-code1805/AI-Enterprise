@@ -6,11 +6,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import jakarta.servlet.ServletException;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -55,6 +59,24 @@ class ApiExceptionHandlerTest {
 
         assertThat(response).isNotNull();
         assertThat(response.getStatusCode().value()).isEqualTo(500);
+    }
+
+    /**
+     * 409 chung của {@code ResponseStatusException} không phải xung đột phiên bản: giữ status 409 nhưng mã là
+     * {@code REQUEST_REJECTED}. {@code CONFLICT} chỉ dành cho khóa lạc quan và {@code If-Match} lệch.
+     */
+    @Test
+    void genericConflictStatusIsRequestRejectedNotConflict() throws Exception {
+        ResponseEntity<Object> response = handler.handleException(
+                new ResponseStatusException(HttpStatus.CONFLICT, "bí mật"), new ServletWebRequest(request()));
+
+        assertThat(response).isNotNull();
+        assertThat(response.getStatusCode().value()).isEqualTo(409);
+        assertThat(response.getBody()).isInstanceOfSatisfying(ProblemDetail.class, problem -> {
+            assertThat(problem.getStatus()).isEqualTo(409);
+            assertThat(problem.getProperties()).containsEntry("code", "MEP-API-REQUEST-REJECTED");
+            assertThat(problem.getDetail()).isEqualTo("Yêu cầu bị từ chối.");
+        });
     }
 
     /** Phản hồi đã gửi đi thì không còn chỗ cho thân lỗi: trả {@code null} để Spring coi như đã xử lý xong. */

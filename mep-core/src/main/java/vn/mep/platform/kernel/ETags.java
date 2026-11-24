@@ -14,8 +14,11 @@ import org.jspecify.annotations.Nullable;
  * còn {@code @Version} lúc flush bắt hai người cùng nạp bản hiện tại rồi cùng sửa (Hibernate ném
  * {@code ObjectOptimisticLockingFailureException}, tầng web cũng đổi thành 409 {@code MEP-API-CONFLICT}).
  * <p>
- * Chỉ nhận đúng một giá trị dạng {@code "<số không âm>"} (nháy kép, không số 0 đứng đầu): {@code *}, ETag yếu
- * ({@code W/"3"}), danh sách và số không nháy đều bị từ chối, vì lõi chỉ phát ra đúng dạng đó.
+ * Chỉ nhận đúng một giá trị dạng {@code "<số không âm>"} (nháy kép, không số 0 đứng đầu) hoặc dạng yếu
+ * {@code W/"<số không âm>"}: proxy nén (nginx gzip, Cloudflare) đổi ETag mạnh {@code "3"} thành {@code W/"3"}, và vì lõi
+ * chỉ phát ETag là số {@code version} nên dạng yếu vẫn xác định đúng phiên bản, được nhận như {@code "3"} (lệch so với
+ * plan ban đầu của M4, ghi ở ADR 0014). {@code *}, danh sách, số không nháy và {@code W/} không kèm giá trị trong nháy
+ * kép đều bị từ chối.
  */
 public final class ETags {
 
@@ -23,6 +26,9 @@ public final class ETags {
     public static final String IF_MATCH_HEADER = "If-Match";
 
     private static final Pattern STRONG_VERSION = Pattern.compile("\"(0|[1-9][0-9]*)\"");
+
+    /** Dấu hiệu ETag yếu (RFC 9110, mục 8.8.3): đúng hai ký tự {@code W/}, phân biệt hoa thường. */
+    private static final String WEAK_PREFIX = "W/";
 
     private ETags() {}
 
@@ -45,7 +51,7 @@ public final class ETags {
      *
      * @param ifMatch giá trị header; {@code null} hoặc rỗng khi client không gửi
      * @throws BusinessException {@code PRECONDITION_REQUIRED} (428) khi thiếu header; {@code INVALID_PARAMETER} (400) với
-     *     field {@code If-Match} khi không đúng dạng {@code "<số không âm>"}
+     *     field {@code If-Match} khi không đúng dạng {@code "<số không âm>"} hay {@code W/"<số không âm>"}
      */
     public static long parseIfMatch(@Nullable String ifMatch) {
         String value = ifMatch == null ? "" : ifMatch.strip();
@@ -55,16 +61,17 @@ public final class ETags {
                     "Thiếu header If-Match: gửi kèm phiên bản dữ liệu đã đọc, là giá trị ETag của lần đọc trước (ví dụ \"3\")",
                     List.of(new FieldViolation(IF_MATCH_HEADER, "Bắt buộc có khi sửa dữ liệu")));
         }
-        if (STRONG_VERSION.matcher(value).matches()) {
+        String quoted = value.startsWith(WEAK_PREFIX) ? value.substring(WEAK_PREFIX.length()) : value;
+        if (STRONG_VERSION.matcher(quoted).matches()) {
             try {
-                return Long.parseLong(value.substring(1, value.length() - 1));
+                return Long.parseLong(quoted.substring(1, quoted.length() - 1));
             } catch (NumberFormatException tooLarge) {
                 // Chỉ gồm chữ số nhưng vượt phạm vi long: cũng là sai dạng, rơi xuống lỗi chung bên dưới.
             }
         }
         throw new BusinessException(
                 CommonErrorCode.INVALID_PARAMETER,
-                "If-Match phải là đúng một phiên bản trong nháy kép, ví dụ \"3\" (không nhận *, ETag yếu W/\"3\" hay danh sách)",
+                "If-Match phải là đúng một phiên bản trong nháy kép, ví dụ \"3\" (dạng yếu W/\"3\" cũng được; không nhận *, danh sách hay số không nháy)",
                 List.of(new FieldViolation(IF_MATCH_HEADER, "Phải có dạng \"<số phiên bản>\", ví dụ \"3\"")));
     }
 

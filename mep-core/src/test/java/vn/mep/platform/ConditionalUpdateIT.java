@@ -128,6 +128,28 @@ class ConditionalUpdateIT {
         assertThat(codeInDatabase(id)).isEqualTo(secondCode);
     }
 
+    /**
+     * Proxy nén (nginx gzip, Cloudflare) đổi ETag mạnh thành yếu: client gửi lại {@code W/"0"} vẫn xác định đúng phiên
+     * bản 0, nên được nhận như {@code "0"} (ADR 0014). Phiên bản lệch ở dạng yếu vẫn là 409.
+     */
+    @Test
+    void updateWithWeakETagIsAcceptedLikeTheStrongOne() throws Exception {
+        UUID id = create(TENANT_A);
+        String code = uniqueCode();
+
+        mvc.perform(renameRequest(id, "W/\"0\"", code))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"1\""))
+                .andExpect(jsonPath("$.code").value(code));
+        assertThat(codeInDatabase(id)).isEqualTo(code);
+        assertThat(versionInDatabase(id)).isEqualTo(1L);
+
+        mvc.perform(renameRequest(id, "W/\"0\"", uniqueCode()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEP-API-CONFLICT"));
+        assertThat(codeInDatabase(id)).isEqualTo(code);
+    }
+
     @Test
     void updateWithStaleETagIsConflict() throws Exception {
         UUID id = create(TENANT_A);
@@ -164,7 +186,7 @@ class ConditionalUpdateIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"*", "W/\"0\"", "\"0\", \"1\"", "0", "\"abc\"", "\"-1\""})
+    @ValueSource(strings = {"*", "W/*", "w/\"0\"", "\"0\", \"1\"", "0", "\"abc\"", "\"-1\""})
     void updateWithMalformedIfMatchIsInvalidParameter(String ifMatch) throws Exception {
         UUID id = create(TENANT_A);
         String codeBefore = codeInDatabase(id);
