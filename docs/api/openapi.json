@@ -25,11 +25,7 @@
             "type" : "array"
           },
           "kind" : {
-            "enum" : [
-              "USER",
-              "SERVICE"
-            ],
-            "type" : "string"
+            "$ref" : "#/components/schemas/PrincipalKind"
           },
           "name" : {
             "type" : "string"
@@ -50,6 +46,13 @@
           }
         },
         "type" : "object"
+      },
+      "PrincipalKind" : {
+        "enum" : [
+          "USER",
+          "SERVICE"
+        ],
+        "type" : "string"
       }
     },
     "securitySchemes" : {
@@ -73,7 +76,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/MeResponse"
                 }

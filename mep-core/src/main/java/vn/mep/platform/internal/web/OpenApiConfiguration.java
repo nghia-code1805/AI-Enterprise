@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.web;
 
+import io.swagger.v3.core.jackson.ModelResolver;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -25,6 +26,8 @@ import org.springframework.context.annotation.Configuration;
  *   <li><b>Bảo mật</b>: mọi API cần JWT Bearer (ADR 0013) nên khai một lần ở mức tài liệu thay vì từng endpoint.</li>
  *   <li><b>{@code BigDecimal} là chuỗi</b> ({@code type: string, format: decimal}) khớp quy ước JSON trên dây
  *       ({@code JacksonConfiguration}); mặc định springdoc ghi {@code number}, sai với điều client nhận được.</li>
+ *   <li><b>Enum là schema riêng</b> tham chiếu bằng {@code $ref} (như {@code PrincipalKind}), và phản hồi thành công
+ *       khai media type {@code application/json} ({@code springdoc.default-produces-media-type}).</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
@@ -36,6 +39,11 @@ class OpenApiConfiguration {
     static {
         // Cấu hình toàn cục của springdoc, áp cho mọi schema sinh ra: tiền và số lượng đi trên dây dưới dạng chuỗi.
         SpringDocUtils.getConfig().replaceWithSchema(BigDecimal.class, new StringSchema().format("decimal"));
+        // Enum thành schema riêng, tham chiếu bằng $ref: client sinh ra một kiểu enum duy nhất thay vì chép danh sách
+        // giá
+        // trị ở từng nơi dùng. Cờ tĩnh của swagger-core (springdoc không có khóa cấu hình tương ứng), áp cho mọi
+        // schema.
+        ModelResolver.enumsAsRef = true;
     }
 
     @Bean

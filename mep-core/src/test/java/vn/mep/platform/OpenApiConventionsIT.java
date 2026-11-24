@@ -70,6 +70,45 @@ class OpenApiConventionsIT {
         assertThat(document.path("security").toString()).contains("\"bearer\"");
     }
 
+    /**
+     * Phản hồi thành công của API khai media type {@code application/json} chứ không phải media type "mọi kiểu"
+     * mặc định của springdoc: client sinh từ tài liệu biết đúng cách đọc thân phản hồi.
+     */
+    @Test
+    void successResponsesAreDocumentedAsJson() throws Exception {
+        JsonNode content = document()
+                .path("paths")
+                .path("/api/me")
+                .path("get")
+                .path("responses")
+                .path("200")
+                .path("content");
+
+        assertThat(content.has("application/json")).isTrue();
+        assertThat(content.has("*/*")).isFalse();
+    }
+
+    /**
+     * Enum là schema riêng được tham chiếu bằng {@code $ref} (như {@code PrincipalKind} của {@code /api/me}), không chép
+     * lại danh sách giá trị ở từng nơi dùng: client sinh ra một kiểu enum duy nhất.
+     */
+    @Test
+    void enumIsDocumentedAsReferencedSchema() throws Exception {
+        JsonNode document = document();
+
+        JsonNode kind = document.path("components").path("schemas").path("PrincipalKind");
+        assertThat(kind.path("type").asString()).isEqualTo("string");
+        assertThat(kind.path("enum").toString()).isEqualTo("[\"USER\",\"SERVICE\"]");
+        assertThat(document.path("components")
+                        .path("schemas")
+                        .path("MeResponse")
+                        .path("properties")
+                        .path("kind")
+                        .path("$ref")
+                        .asString())
+                .isEqualTo("#/components/schemas/PrincipalKind");
+    }
+
     private JsonNode probeProperties() throws Exception {
         return document().path("components").path("schemas").path("MoneyProbe").path("properties");
     }
