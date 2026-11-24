@@ -30,6 +30,7 @@ import jakarta.persistence.EntityManager;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Parameter;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
@@ -76,6 +77,7 @@ import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.context.request.async.WebAsyncTask;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -165,9 +167,14 @@ public final class MepArchitectureRules {
             .map(Class::getName)
             .collect(Collectors.toUnmodifiableSet());
 
-    /** Mục 9.4 và rules/java-backend.md: tiền và số lượng là BigDecimal, không dùng số thực nhị phân. */
+    /**
+     * Mục 9.4 và rules/java-backend.md: tiền và số lượng là BigDecimal, không dùng số thực nhị phân. Cấm {@code double},
+     * {@code float}, {@code Double}, {@code Float} ở field, tham số và kiểu trả về, kể cả khi "dính" vào kiểu khác: mảng
+     * ({@code double[]}, {@code Double[][]}) và tham số kiểu ({@code List<Double>}, {@code Map<String, Float>},
+     * {@code List<? extends Double>}, lồng nhiều tầng).
+     */
     public static final ArchRule NO_FLOATING_POINT = CompositeArchRule.of(
-                    noFields().should().haveRawType(FLOATING_POINT_TYPE))
+                    noFields().should(haveFloatingPointInType()))
             .and(noCodeUnits().that().doNotHaveModifier(JavaModifier.SYNTHETIC).should(haveFloatingPointInSignature()))
             .and(noClasses().should().accessTargetWhere(bigDecimalToFloatingPoint()))
             .because("tiền và số lượng dùng BigDecimal, số thực nhị phân double/float làm lệch số tiền"
@@ -187,13 +194,37 @@ public final class MepArchitectureRules {
                             + " new BigDecimal(\"0.1\"), BigDecimal.valueOf(100L) (rules/java-backend.md, mục Tiền và số lượng)")
             .allowEmptyShould(true);
 
-    /** Chỉ cho phép {@code divide(BigDecimal, int, RoundingMode)}. */
+    /**
+     * Chỉ cho phép {@code divide(BigDecimal, int, RoundingMode)}, và dạng đó cũng chỉ được gọi trong {@link Amounts}
+     * ({@link #ROUNDING_ONLY_IN_AMOUNTS}).
+     */
     public static final ArchRule NO_DIVIDE_WITHOUT_SCALE = noClasses()
             .should()
             .accessTargetWhere(divideOtherThanScaleAndRoundingMode())
             .because("BigDecimal.divide phải ghi rõ scale và RoundingMode: chia không hết thì ném ArithmeticException,"
                     + " còn dạng MathContext làm mất scale quy định (VND scale 0, đơn giá/số lượng scale 4;"
                     + " rules/java-backend.md, mục Tiền và số lượng)")
+            .allowEmptyShould(true);
+
+    /**
+     * Làm tròn {@code BigDecimal} chỉ ở {@link Amounts}: ngoài lớp đó không ai được gọi hoặc tham chiếu một phương thức
+     * hay constructor của {@code BigDecimal} có tham số {@link RoundingMode} hoặc {@link MathContext}
+     * ({@code setScale(int, RoundingMode)}, {@code divide(BigDecimal, int, RoundingMode)},
+     * {@code divide(BigDecimal, RoundingMode)}, {@code divide(BigDecimal, MathContext)}, {@code round(MathContext)}, và
+     * cả {@code multiply}/{@code add}/{@code sqrt}/constructor có {@code MathContext}), hay dạng cũ làm tròn bằng hằng số
+     * nguyên ({@code setScale(int, int)}, {@code divide(BigDecimal, int, int)}, {@code divide(BigDecimal, int)}).
+     * {@code setScale(int)} không kèm chế độ làm tròn vẫn dùng được: nó ném lỗi khi phải bỏ chữ số khác 0 chứ không tự
+     * làm tròn.
+     */
+    public static final ArchRule ROUNDING_ONLY_IN_AMOUNTS = noClasses()
+            .that()
+            .doNotHaveFullyQualifiedName(Amounts.class.getName())
+            .should()
+            .accessTargetWhere(bigDecimalRounding())
+            .because(
+                    "làm tròn tiền và số lượng chỉ ở Amounts (HALF_UP, VND scale 0, đơn giá và số lượng scale 4, làm tròn"
+                            + " một lần ở cuối phép tính): mỗi nơi tự chọn RoundingMode hay làm tròn từng bước thì cùng một"
+                            + " phép tính ra số khác nhau từng đồng giữa các module (ADR 0015)")
             .allowEmptyShould(true);
 
     /**
@@ -334,6 +365,7 @@ public final class MepArchitectureRules {
             NO_FLOATING_POINT,
             NO_BIGDECIMAL_FROM_DOUBLE,
             NO_DIVIDE_WITHOUT_SCALE,
+            ROUNDING_ONLY_IN_AMOUNTS,
             NO_SYSTEM_CLOCK,
             CONTROLLERS_ONLY_IN_API_PROFILE,
             SCHEDULED_ONLY_IN_WORKER_PROFILE,
@@ -400,18 +432,45 @@ public final class MepArchitectureRules {
                         .anyMatch(ASYNC_RESULT_TYPE);
     }
 
-    /** Method/constructor có tham số hoặc kiểu trả về double/float (đặt sau {@code no...should} nên bắt vi phạm). */
+    /**
+     * Kiểu có dính số thực: chính nó, phần tử cơ sở của mảng, hoặc một kiểu nào trong tham số kiểu (kể cả cận của
+     * wildcard và type variable). {@code getAllInvolvedRawTypes} bỏ qua mảng của kiểu nguyên thủy
+     * ({@code double[]} chỉ cho ra chính {@code double[]}) nên mỗi kiểu thô còn phải lấy thành phần cơ sở.
+     */
+    private static boolean involvesFloatingPoint(JavaType type) {
+        return type.getAllInvolvedRawTypes().stream()
+                .map(JavaClass::getBaseComponentType)
+                .anyMatch(FLOATING_POINT_TYPE);
+    }
+
+    /** Field có kiểu dính số thực (đặt sau {@code no...should} nên bắt vi phạm), xem {@link #involvesFloatingPoint}. */
+    private static ArchCondition<JavaField> haveFloatingPointInType() {
+        return new ArchCondition<>("có kiểu double/float, kể cả mảng và tham số kiểu") {
+            @Override
+            public void check(JavaField field, ConditionEvents events) {
+                events.add(new SimpleConditionEvent(
+                        field,
+                        involvesFloatingPoint(field.getType()),
+                        field.getDescription() + " có kiểu liên quan tới double/float"));
+            }
+        };
+    }
+
+    /**
+     * Method/constructor có tham số hoặc kiểu trả về dính số thực (đặt sau {@code no...should} nên bắt vi phạm), xem
+     * {@link #involvesFloatingPoint}.
+     */
     private static ArchCondition<JavaCodeUnit> haveFloatingPointInSignature() {
-        return new ArchCondition<>("có tham số hoặc kiểu trả về double/float") {
+        return new ArchCondition<>("có tham số hoặc kiểu trả về double/float, kể cả mảng và tham số kiểu") {
             @Override
             public void check(JavaCodeUnit codeUnit, ConditionEvents events) {
                 boolean floatingPoint = Stream.concat(
-                                codeUnit.getRawParameterTypes().stream(), Stream.of(codeUnit.getRawReturnType()))
-                        .anyMatch(FLOATING_POINT_TYPE);
+                                codeUnit.getParameterTypes().stream(), Stream.of(codeUnit.getReturnType()))
+                        .anyMatch(MepArchitectureRules::involvesFloatingPoint);
                 events.add(new SimpleConditionEvent(
                         codeUnit,
                         floatingPoint,
-                        codeUnit.getDescription() + " có tham số hoặc kiểu trả về double/float"));
+                        codeUnit.getDescription() + " có tham số hoặc kiểu trả về liên quan tới double/float"));
             }
         };
     }
@@ -460,6 +519,28 @@ public final class MepArchitectureRules {
                         && access.getTargetOwner().isEquivalentTo(BigDecimal.class)
                         && access.getTarget().getName().equals("divide")
                         && !parameterTypeNames(access).equals(allowed));
+    }
+
+    /**
+     * Truy cập (gọi hoặc tham chiếu) method hay constructor của {@code BigDecimal} làm tròn: có tham số
+     * {@link RoundingMode} hoặc {@link MathContext}, hoặc là dạng cũ làm tròn bằng hằng {@code int}
+     * ({@code setScale(int, int)}, {@code divide} có nhiều hơn một tham số mà không có {@code RoundingMode}).
+     * {@code divide(BigDecimal)} không làm tròn và do {@link #NO_DIVIDE_WITHOUT_SCALE} lo.
+     */
+    private static DescribedPredicate<JavaAccess<?>> bigDecimalRounding() {
+        Set<String> roundingTypes = Set.of(RoundingMode.class.getName(), MathContext.class.getName());
+        return DescribedPredicate.describe(
+                "làm tròn BigDecimal: có tham số RoundingMode/MathContext, hoặc setScale(int, int)/divide(BigDecimal, int[, int])",
+                access -> {
+                    if (!isCodeUnitAccess(access) || !access.getTargetOwner().isEquivalentTo(BigDecimal.class)) {
+                        return false;
+                    }
+                    List<String> parameters = parameterTypeNames(access);
+                    String name = access.getTarget().getName();
+                    return parameters.stream().anyMatch(roundingTypes::contains)
+                            || (name.equals("setScale") && parameters.size() == 2)
+                            || (name.equals("divide") && parameters.size() > 1);
+                });
     }
 
     /** Truy cập {@code now(...)} của kiểu java.time mà không truyền {@link Clock}, kể cả {@code LocalDate::now}. */

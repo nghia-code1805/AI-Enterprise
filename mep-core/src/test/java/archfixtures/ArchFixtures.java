@@ -13,9 +13,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +43,7 @@ import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.context.request.async.WebAsyncTask;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.SortableBy;
 import vn.mep.platform.kernel.TenantContext;
@@ -103,6 +106,56 @@ public final class ArchFixtures {
         }
     }
 
+    /** Vi phạm: mảng {@code double[]} ở field, vì {@code double[]} không bằng kiểu {@code double} khi so theo kiểu thô. */
+    public static class DoubleArrayField {
+        double[] rates;
+    }
+
+    /** Vi phạm: số thực "dính" vào kiểu tham số của field, {@code List<Double>}. */
+    public static class ListOfDoubleField {
+        List<Double> rates;
+    }
+
+    /** Vi phạm: {@code Map<String, Float>} ở tham số phương thức. */
+    public static class MethodTakingMapOfFloat {
+        void apply(Map<String, Float> rates) {}
+    }
+
+    /** Vi phạm: kiểu trả về {@code float[]}. */
+    public static class MethodReturningFloatArray {
+        float[] values() {
+            return new float[0];
+        }
+    }
+
+    /** Vi phạm: kiểu trả về lồng nhiều tầng, {@code Map<String, List<Double>>}. */
+    public static class MethodReturningNestedListOfDouble {
+        Map<String, List<Double>> series() {
+            return Map.of();
+        }
+    }
+
+    /** Vi phạm: tham số wildcard có cận trên là số thực, {@code List<? extends Double>}. */
+    public static class MethodTakingWildcardOfDouble {
+        void apply(List<? extends Double> rates) {}
+    }
+
+    /** Vi phạm: constructor có tham số {@code Double[]}, mảng kiểu hộp. */
+    public static class ConstructorTakingBoxedArray {
+        ConstructorTakingBoxedArray(Double[] rates) {}
+    }
+
+    /** Hợp lệ: generic và mảng không dính số thực ({@code List<BigDecimal>}, {@code Map<String, long[]>}, {@code byte[]}). */
+    public static class GenericsAndArraysWithoutFloatingPoint {
+        List<BigDecimal> amounts;
+        Map<String, long[]> counters;
+        byte[] payload;
+
+        Map<String, List<BigDecimal>> series(int[] indexes, List<? extends Number> numbers) {
+            return Map.of();
+        }
+    }
+
     // ---- NO_BIGDECIMAL_FROM_DOUBLE ----
 
     /** Vi phạm: tạo BigDecimal từ double, giữ nguyên sai số nhị phân. */
@@ -158,6 +211,95 @@ public final class ArchFixtures {
     public static class DivideWithScale {
         BigDecimal ratio(BigDecimal a, BigDecimal b) {
             return a.divide(b, 0, RoundingMode.HALF_UP);
+        }
+    }
+
+    // ---- ROUNDING_ONLY_IN_AMOUNTS ----
+
+    /** Vi phạm: {@code setScale} kèm {@code RoundingMode} ngoài {@code Amounts}. */
+    public static class RoundingBySetScale {
+        BigDecimal vnd(BigDecimal value) {
+            return value.setScale(0, RoundingMode.HALF_UP);
+        }
+    }
+
+    /** Vi phạm: {@code divide(BigDecimal, int, RoundingMode)}, dạng duy nhất {@code NO_DIVIDE_WITHOUT_SCALE} cho phép. */
+    public static class RoundingByDivideWithScale {
+        BigDecimal ratio(BigDecimal a, BigDecimal b) {
+            return a.divide(b, 2, RoundingMode.HALF_UP);
+        }
+    }
+
+    /** Vi phạm: {@code divide(BigDecimal, RoundingMode)} (giữ scale của số bị chia). */
+    public static class RoundingByDivideWithRoundingMode {
+        BigDecimal ratio(BigDecimal a, BigDecimal b) {
+            return a.divide(b, RoundingMode.HALF_UP);
+        }
+    }
+
+    /** Vi phạm: {@code divide(BigDecimal, MathContext)}. */
+    public static class RoundingByDivideWithMathContext {
+        BigDecimal ratio(BigDecimal a, BigDecimal b) {
+            return a.divide(b, MathContext.DECIMAL64);
+        }
+    }
+
+    /** Vi phạm: {@code round(MathContext)}. */
+    public static class RoundingByRoundWithMathContext {
+        BigDecimal rounded(BigDecimal value) {
+            return value.round(MathContext.DECIMAL32);
+        }
+    }
+
+    /** Vi phạm: phép tính khác có {@code MathContext} ({@code multiply(BigDecimal, MathContext)}) cũng làm tròn. */
+    public static class RoundingByMultiplyWithMathContext {
+        BigDecimal product(BigDecimal a, BigDecimal b) {
+            return a.multiply(b, MathContext.DECIMAL64);
+        }
+    }
+
+    /** Vi phạm: constructor có {@code MathContext} làm tròn ngay lúc dựng. */
+    public static class RoundingByConstructorWithMathContext {
+        BigDecimal parsed(String text) {
+            return new BigDecimal(text, MathContext.DECIMAL64);
+        }
+    }
+
+    /** Vi phạm: dạng cũ {@code setScale(int, int)} với hằng {@code ROUND_HALF_UP} (đã deprecated). */
+    @SuppressWarnings("deprecation") // Mẫu cố ý dùng API cũ: quy tắc phải bắt cả cách làm tròn kiểu số nguyên.
+    public static class RoundingByLegacyIntMode {
+        BigDecimal vnd(BigDecimal value) {
+            return value.setScale(0, BigDecimal.ROUND_HALF_UP);
+        }
+    }
+
+    /** Vi phạm: tham chiếu method tới {@code BigDecimal::round} cũng là làm tròn. */
+    public static class RoundingByMethodReference {
+        final BiFunction<BigDecimal, MathContext, BigDecimal> rounder = BigDecimal::round;
+    }
+
+    /** Hợp lệ: {@code setScale(int)} không kèm chế độ làm tròn (ném lỗi khi mất chữ số, không tự làm tròn). */
+    public static class ScaleWithoutRounding {
+        BigDecimal exact(BigDecimal value) {
+            return value.setScale(2);
+        }
+    }
+
+    /** Hợp lệ: phép tính không làm tròn ({@code add}, {@code multiply}, {@code divide(BigDecimal)} không bị bắt ở đây). */
+    public static class ArithmeticWithoutRounding {
+        BigDecimal total(BigDecimal a, BigDecimal b) {
+            return a.add(b).multiply(b).subtract(a).negate();
+        }
+    }
+
+    /** Hợp lệ: làm tròn đi qua {@code Amounts}. */
+    public static class RoundingThroughAmounts {
+        BigDecimal vnd(BigDecimal value) {
+            return Amounts.vnd(value);
+        }
+
+        BigDecimal line(BigDecimal quantity, BigDecimal unitPrice) {
+            return Amounts.lineAmount(quantity, unitPrice);
         }
     }
 

@@ -21,7 +21,6 @@ Chốt điểm nào thì viết ADR và xóa dòng đó khỏi bảng này.
 
 | Điểm | Chốt khi | Ghi chú |
 |---|---|---|
-| Chế độ làm tròn `BigDecimal` | Lần đầu có phép chia, tính thuế | Gom vào một chỗ dùng chung |
 | Định dạng số chứng từ | `plt.doc_sequence` (GĐ 0) | Theo tenant + loại + năm |
 | Ai đặt trạng thái `POSTED` cho chứng từ nghiệp vụ | Bộ hạch toán (GĐ 1) | accounting không được sửa dữ liệu nghiệp vụ; module nghiệp vụ không được phụ thuộc accounting |
 | sales đọc dư nợ để kiểm tra hạn mức công nợ | GĐ 2 | Checklist GĐ 2 đã ghi "Quyết định cần chốt"; mẫu đảo phụ thuộc trong skill `mep-module-boundary` |

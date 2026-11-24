@@ -13,7 +13,8 @@
  * và bộ kiểu phân trang: {@link vn.mep.platform.kernel.PageQuery} + {@link vn.mep.platform.kernel.SortableBy} +
  * {@link vn.mep.platform.kernel.PageResult} (offset, sort theo danh sách cho phép) và
  * {@link vn.mep.platform.kernel.CursorQuery} + {@link vn.mep.platform.kernel.CursorPage} (keyset theo {@code id}),
- * và {@link vn.mep.platform.kernel.ETags} ({@code ETag}/{@code If-Match} theo {@code version}).
+ * {@link vn.mep.platform.kernel.ETags} ({@code ETag}/{@code If-Match} theo {@code version}),
+ * và {@link vn.mep.platform.kernel.Amounts} (nơi duy nhất làm tròn tiền và số lượng: {@code HALF_UP}, ADR 0015).
  * <p>
  * Không đặt vào đây logic nghiệp vụ hay kiểu phụ thuộc vào {@code internal}; thứ gì cần ngoài tầm đó thì
  * đi qua {@code PlatformApi}.

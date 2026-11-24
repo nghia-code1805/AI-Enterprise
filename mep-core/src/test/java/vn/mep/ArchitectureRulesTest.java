@@ -11,10 +11,12 @@ import static vn.mep.MepArchitectureRules.NO_FIELD_INJECTION;
 import static vn.mep.MepArchitectureRules.NO_FLOATING_POINT;
 import static vn.mep.MepArchitectureRules.NO_SPRING_DATA_PAGING_IN_CONTROLLERS;
 import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
+import static vn.mep.MepArchitectureRules.ROUNDING_ONLY_IN_AMOUNTS;
 import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
 import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
 import static vn.mep.MepArchitectureRules.TENANT_SCOPE_ONLY_IN_ENTRY_POINTS;
 
+import archfixtures.ArchFixtures.ArithmeticWithoutRounding;
 import archfixtures.ArchFixtures.BigDecimalDoubleValueCall;
 import archfixtures.ArchFixtures.BigDecimalFromDouble;
 import archfixtures.ArchFixtures.BigDecimalFromDoubleWithContext;
@@ -28,6 +30,7 @@ import archfixtures.ArchFixtures.ComposedClockConfiguration;
 import archfixtures.ArchFixtures.ComposedWorkerJobScopingTenant;
 import archfixtures.ArchFixtures.ConfigurationUsingCurrentTimeMillis;
 import archfixtures.ArchFixtures.ConstructorInjected;
+import archfixtures.ArchFixtures.ConstructorTakingBoxedArray;
 import archfixtures.ArchFixtures.ConstructorValueInjected;
 import archfixtures.ArchFixtures.ControllerInApiAndDev;
 import archfixtures.ArchFixtures.ControllerInheritingApiProfile;
@@ -54,13 +57,20 @@ import archfixtures.ArchFixtures.ControllerWithoutProfile;
 import archfixtures.ArchFixtures.CurrentTimeMillisUser;
 import archfixtures.ArchFixtures.DivideWithScale;
 import archfixtures.ArchFixtures.DivideWithoutScale;
+import archfixtures.ArchFixtures.DoubleArrayField;
 import archfixtures.ArchFixtures.FieldInjected;
+import archfixtures.ArchFixtures.GenericsAndArraysWithoutFloatingPoint;
 import archfixtures.ArchFixtures.InjectFieldInjected;
 import archfixtures.ArchFixtures.InjectedClockUser;
 import archfixtures.ArchFixtures.JobInWorker;
 import archfixtures.ArchFixtures.JobWithoutProfile;
 import archfixtures.ArchFixtures.LambdaReturningDouble;
+import archfixtures.ArchFixtures.ListOfDoubleField;
 import archfixtures.ArchFixtures.MethodReturningDouble;
+import archfixtures.ArchFixtures.MethodReturningFloatArray;
+import archfixtures.ArchFixtures.MethodReturningNestedListOfDouble;
+import archfixtures.ArchFixtures.MethodTakingMapOfFloat;
+import archfixtures.ArchFixtures.MethodTakingWildcardOfDouble;
 import archfixtures.ArchFixtures.MethodWithBoxedFloatParameter;
 import archfixtures.ArchFixtures.MoneyWithBigDecimal;
 import archfixtures.ArchFixtures.MoneyWithDouble;
@@ -68,6 +78,17 @@ import archfixtures.ArchFixtures.NanoTimeUser;
 import archfixtures.ArchFixtures.NonTenantRequestBindings;
 import archfixtures.ArchFixtures.RecordWithValueComponent;
 import archfixtures.ArchFixtures.ResourceFieldInjected;
+import archfixtures.ArchFixtures.RoundingByConstructorWithMathContext;
+import archfixtures.ArchFixtures.RoundingByDivideWithMathContext;
+import archfixtures.ArchFixtures.RoundingByDivideWithRoundingMode;
+import archfixtures.ArchFixtures.RoundingByDivideWithScale;
+import archfixtures.ArchFixtures.RoundingByLegacyIntMode;
+import archfixtures.ArchFixtures.RoundingByMethodReference;
+import archfixtures.ArchFixtures.RoundingByMultiplyWithMathContext;
+import archfixtures.ArchFixtures.RoundingByRoundWithMathContext;
+import archfixtures.ArchFixtures.RoundingBySetScale;
+import archfixtures.ArchFixtures.RoundingThroughAmounts;
+import archfixtures.ArchFixtures.ScaleWithoutRounding;
 import archfixtures.ArchFixtures.ServiceReturningCompletableFuture;
 import archfixtures.ArchFixtures.ServiceTakingPageable;
 import archfixtures.ArchFixtures.SystemClockMethodReference;
@@ -95,10 +116,12 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import vn.mep.platform.internal.security.fixture.SecurityEntryPointFixture;
+import vn.mep.platform.kernel.Amounts;
 
 /**
  * Chặn build khi code của lõi vi phạm quy tắc kỹ thuật bắt buộc của dự án ({@link MepArchitectureRules}):
- * tiền không dùng số thực, giờ lấy từ {@code Clock}, controller/job gắn đúng profile, tenant không đến từ
+ * tiền không dùng số thực (kể cả mảng và tham số kiểu như {@code List<Double>}), chỉ {@code Amounts} được làm tròn
+ * {@code BigDecimal}, giờ lấy từ {@code Clock}, controller/job gắn đúng profile, tenant không đến từ
  * request và chỉ filter bảo mật hay job worker mới mở phạm vi tenant, controller không trả kiểu bất đồng bộ và không
  * nhận {@code Pageable}/{@code Sort} của Spring Data, mọi gói đều {@code @NullMarked}.
  * <p>
@@ -157,6 +180,50 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void doubleArrayFieldIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, DoubleArrayField.class)).isTrue();
+    }
+
+    @Test
+    void listOfDoubleFieldIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, ListOfDoubleField.class)).isTrue();
+    }
+
+    @Test
+    void mapOfFloatParameterIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, MethodTakingMapOfFloat.class)).isTrue();
+    }
+
+    @Test
+    void floatArrayReturnTypeIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, MethodReturningFloatArray.class)).isTrue();
+    }
+
+    @Test
+    void nestedListOfDoubleReturnTypeIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, MethodReturningNestedListOfDouble.class))
+                .isTrue();
+    }
+
+    @Test
+    void wildcardOfDoubleParameterIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, MethodTakingWildcardOfDouble.class))
+                .isTrue();
+    }
+
+    @Test
+    void boxedArrayConstructorParameterIsRejected() {
+        assertThat(violates(NO_FLOATING_POINT, ConstructorTakingBoxedArray.class))
+                .isTrue();
+    }
+
+    @Test
+    void genericsAndArraysWithoutFloatingPointAreAccepted() {
+        assertThat(violates(NO_FLOATING_POINT, GenericsAndArraysWithoutFloatingPoint.class))
+                .isFalse();
+    }
+
+    @Test
     void bigDecimalFromDoubleIsRejected() {
         assertThat(violates(NO_BIGDECIMAL_FROM_DOUBLE, BigDecimalFromDouble.class))
                 .isTrue();
@@ -194,6 +261,82 @@ class ArchitectureRulesTest {
     @Test
     void divideWithScaleAndRoundingIsAccepted() {
         assertThat(violates(NO_DIVIDE_WITHOUT_SCALE, DivideWithScale.class)).isFalse();
+    }
+
+    @Test
+    void setScaleWithRoundingModeIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingBySetScale.class)).isTrue();
+    }
+
+    @Test
+    void divideWithScaleAndRoundingModeIsRejectedOutsideAmounts() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByDivideWithScale.class))
+                .isTrue();
+    }
+
+    @Test
+    void divideWithRoundingModeIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByDivideWithRoundingMode.class))
+                .isTrue();
+    }
+
+    @Test
+    void divideWithMathContextIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByDivideWithMathContext.class))
+                .isTrue();
+    }
+
+    @Test
+    void roundWithMathContextIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByRoundWithMathContext.class))
+                .isTrue();
+    }
+
+    @Test
+    void multiplyWithMathContextIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByMultiplyWithMathContext.class))
+                .isTrue();
+    }
+
+    @Test
+    void constructorWithMathContextIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByConstructorWithMathContext.class))
+                .isTrue();
+    }
+
+    @Test
+    void legacyIntegerRoundingModeIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByLegacyIntMode.class))
+                .isTrue();
+    }
+
+    @Test
+    void roundingMethodReferenceIsRejected() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingByMethodReference.class))
+                .isTrue();
+    }
+
+    @Test
+    void setScaleWithoutRoundingModeIsAccepted() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, ScaleWithoutRounding.class))
+                .isFalse();
+    }
+
+    @Test
+    void arithmeticWithoutRoundingIsAccepted() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, ArithmeticWithoutRounding.class))
+                .isFalse();
+    }
+
+    @Test
+    void roundingThroughAmountsIsAccepted() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, RoundingThroughAmounts.class))
+                .isFalse();
+    }
+
+    @Test
+    void amountsItselfMayRound() {
+        assertThat(violates(ROUNDING_ONLY_IN_AMOUNTS, Amounts.class)).isFalse();
     }
 
     @Test
