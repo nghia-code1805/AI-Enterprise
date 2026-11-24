@@ -119,4 +119,59 @@ class TenantContextTest {
         assertThatNullPointerException().isThrownBy(() -> TenantContext.runAs(TENANT_A, null, () -> {}));
         assertThatNullPointerException().isThrownBy(() -> TenantContext.runAs(TENANT_A, USER_A, null));
     }
+
+    @Test
+    void callWithoutTenantRemovesTheOuterScopeAndRestoresIt() {
+        TenantContext.runAs(TENANT_A, USER_A, () -> {
+            String result = TenantContext.callWithoutTenant(() -> {
+                assertThat(TenantContext.currentTenantId()).isEmpty();
+                assertThat(TenantContext.currentUserId()).isEmpty();
+                return "xong";
+            });
+
+            assertThat(result).isEqualTo("xong");
+            assertThat(TenantContext.currentTenantId()).contains(TENANT_A);
+            assertThat(TenantContext.currentUserId()).contains(USER_A);
+        });
+    }
+
+    @Test
+    void callWithoutTenantRestoresTheOuterScopeWhenActionThrows() {
+        TenantContext.runAs(TENANT_A, USER_A, () -> {
+            assertThatThrownBy(() -> TenantContext.callWithoutTenant(() -> {
+                        throw new IllegalArgumentException("hỏng");
+                    }))
+                    .isInstanceOf(IllegalArgumentException.class);
+
+            assertThat(TenantContext.currentTenantId()).contains(TENANT_A);
+        });
+    }
+
+    @Test
+    void callWithoutTenantOutsideAnyScopeLeavesNoScopeBehind() {
+        TenantContext.callWithoutTenant(() -> {
+            assertThat(TenantContext.currentTenantId()).isEmpty();
+            return null;
+        });
+
+        assertThat(TenantContext.currentTenantId()).isEmpty();
+        assertThatNullPointerException().isThrownBy(() -> TenantContext.callWithoutTenant(null));
+    }
+
+    @Test
+    void anInnerScopeOpenedInsideCallWithoutTenantIsUndoneToo() {
+        TenantContext.runAs(
+                TENANT_A,
+                USER_A,
+                () -> TenantContext.callWithoutTenant(() -> {
+                    TenantContext.runAs(
+                            TENANT_B,
+                            USER_B,
+                            () -> assertThat(TenantContext.currentTenantId()).contains(TENANT_B));
+                    assertThat(TenantContext.currentTenantId()).isEmpty();
+                    return null;
+                }));
+
+        assertThat(TenantContext.currentTenantId()).isEmpty();
+    }
 }

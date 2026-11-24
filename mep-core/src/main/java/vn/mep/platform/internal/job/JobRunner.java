@@ -1,10 +1,14 @@
 package vn.mep.platform.internal.job;
 
 import java.lang.management.ManagementFactory;
+import java.sql.SQLException;
 import java.time.Clock;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -24,6 +28,10 @@ import vn.mep.platform.internal.web.TraceIds;
  * lịch vẫn diễn ra. Ngoại lệ duy nhất là {@link VirtualMachineError} (hết bộ nhớ, tràn stack): sau khi cố ghi lỗi nó
  * được ném tiếp, vì tiến trình không còn đáng tin. Nếu không ghi nổi dòng {@code RUNNING} (database lỗi) thì lần chạy
  * bị bỏ qua và log {@code ERROR}: không chạy việc mà không để lại dấu vết.
+ * <p>
+ * Gọi {@link #run} trong một transaction đang chạy là lỗi lập trình và ném {@code IllegalStateException} (xem
+ * {@link WorkerScope}); job là việc đứng ngoài transaction, tự mở transaction (một tenant một transaction) bên trong
+ * phần việc. {@code error_message} không bao giờ chứa thông điệp của lỗi SQL (xem {@link #describe}).
  */
 @Component
 @Profile("worker")
@@ -97,14 +105,39 @@ public class JobRunner {
     }
 
     /**
-     * Tên lớp và thông điệp của lỗi, cắt ở {@value #ERROR_MESSAGE_MAX_LENGTH} ký tự. Ký tự NUL bị thay bằng dấu cách:
-     * PostgreSQL không lưu được NUL trong kiểu {@code text}.
+     * Mô tả lỗi để ghi vào {@code plt.job_run.error_message}: tên lớp và thông điệp, cắt ở
+     * {@value #ERROR_MESSAGE_MAX_LENGTH} ký tự; ký tự NUL bị thay bằng dấu cách (PostgreSQL không lưu được NUL trong
+     * kiểu {@code text}).
+     * <p>
+     * <b>Lỗi có {@link SQLException} trong chuỗi nguyên nhân thì chỉ ghi tên lớp và SQLState, không ghi thông điệp.</b>
+     * Thông điệp lỗi của PostgreSQL có thể chứa giá trị dòng dữ liệu (như {@code Failing row contains (...)},
+     * {@code Key (...)=(...) already exists}), mà dòng dữ liệu đó thuộc một tenant, còn {@code plt.job_run} là bảng chung
+     * không có RLS. Chi tiết đầy đủ vẫn nằm ở log {@code ERROR} của worker (nơi người vận hành xem, không phải dữ liệu
+     * trong bảng ai cũng đọc được).
      */
     static String describe(Throwable failure) {
-        String message = failure.getMessage();
-        String text = failure.getClass().getName() + (message == null ? "" : ": " + message);
+        SQLException sql = findSqlException(failure);
+        String text;
+        if (sql != null) {
+            String state = sql.getSQLState();
+            text = failure.getClass().getName() + " (SQLState " + (state == null ? "không rõ" : state) + ")";
+        } else {
+            String message = failure.getMessage();
+            text = failure.getClass().getName() + (message == null ? "" : ": " + message);
+        }
         text = text.replace('\u0000', ' ');
         return text.length() <= ERROR_MESSAGE_MAX_LENGTH ? text : text.substring(0, ERROR_MESSAGE_MAX_LENGTH);
+    }
+
+    /** {@link SQLException} đầu tiên trong chuỗi nguyên nhân (gồm chính {@code failure}), hoặc {@code null}. */
+    private static @Nullable SQLException findSqlException(Throwable failure) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable current = failure; current != null && visited.add(current); current = current.getCause()) {
+            if (current instanceof SQLException sql) {
+                return sql;
+            }
+        }
+        return null;
     }
 
     /** Tiến trình worker này: {@code <mã tiến trình>@<tên máy>}, để biết bản worker nào chạy lần đó; tối đa 100 ký tự. */

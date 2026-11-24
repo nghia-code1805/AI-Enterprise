@@ -2,6 +2,7 @@ package vn.mep.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -138,14 +140,34 @@ class JobRunnerIT {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
-    /** Dòng {@code job_run} ghi bằng transaction riêng nên không mất khi transaction của người gọi bị hủy. */
+    /**
+     * Job là việc đứng ngoài transaction (một tenant một transaction mở bên trong phần việc): gọi {@code run} giữa một
+     * transaction đang chạy là lỗi lập trình, bị từ chối trước khi làm gì, và không để lại dòng {@code job_run} nào.
+     */
     @Test
-    void runIsRecordedIndependentlyOfCallersTransaction() {
+    void runInsideATransactionIsRejected() {
+        String job = uniqueJobName();
+        AtomicBoolean ran = new AtomicBoolean();
+
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> runner.run(job, Set.of(), () -> {
+                    ran.set(true);
+                    return 1L;
+                })))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("transaction đang chạy");
+
+        assertThat(ran).isFalse();
+        assertThat(countRunsOf(job)).isZero();
+    }
+
+    /** Dòng {@code job_run} ghi bằng transaction riêng nên không bị cuốn theo khi transaction của chính phần việc bị hủy. */
+    @Test
+    void runIsRecordedIndependentlyOfTheWorksOwnTransaction() {
         String job = uniqueJobName();
 
-        tx.executeWithoutResult(status -> {
-            runner.run(job, Set.of(), () -> 7L);
-            status.setRollbackOnly();
+        runner.run(job, Set.of(), () -> {
+            tx.executeWithoutResult(status -> status.setRollbackOnly());
+            return 7L;
         });
 
         JobRunRow row = onlyRunOf(job);
@@ -154,8 +176,36 @@ class JobRunnerIT {
     }
 
     /**
+     * {@code plt.job_run} là bảng chung không có RLS, còn thông điệp lỗi của PostgreSQL chứa giá trị của dòng vi phạm
+     * ({@code Failing row contains (...)}), vốn thuộc về một tenant. Ở đây ép một lỗi ràng buộc thật (cột {@code job_name}
+     * không được null) với một giá trị nhận dạng được, rồi đòi lỗi ghi vào bảng chỉ có tên lớp và SQLState.
+     */
+    @Test
+    void sqlErrorTextIsNotStoredInJobRun() {
+        String job = uniqueJobName();
+
+        runner.run(job, Set.of(), () -> {
+            tx.executeWithoutResult(
+                    status -> jdbc.sql("""
+                            insert into plt.job_run (id, job_name, instance_id, started_at, status)
+                            values (:id, null, 'giá-trị-nhạy-cảm-của-tenant', now(), 'RUNNING')
+                            """).param("id", UUID.randomUUID()).update());
+            return 0L;
+        });
+
+        JobRunRow row = onlyRunOf(job);
+        assertThat(row.status()).isEqualTo("FAILED");
+        assertThat(row.errorMessage())
+                .endsWith(" (SQLState 23502)")
+                .doesNotContain("giá-trị-nhạy-cảm-của-tenant")
+                .doesNotContain("Failing row")
+                .doesNotContain("violates");
+    }
+
+    /**
      * Job dọn lịch sử chỉ xóa dòng cũ hơn {@code mep.jobs.job-run-purge.retention} (90 ngày) so với bean {@code Clock}.
-     * Chỉ gọi {@code run()} một lần trong cả lượt chạy vì ShedLock giữ khóa tối thiểu 30 giây.
+     * Test đặt {@code lock-at-least-for} của job về {@code PT0S} ({@code MepWorkerIntegrationTest}) nên ShedLock không
+     * giữ khóa sau khi xong và có thể gọi {@code run()} bao nhiêu lần cũng được.
      */
     @Test
     void jobRunPurgeDeletesOnlyRowsOlderThanRetention() {

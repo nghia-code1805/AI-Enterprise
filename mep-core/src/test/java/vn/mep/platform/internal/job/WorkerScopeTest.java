@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.mep.platform.internal.security.SystemActor;
 import vn.mep.platform.internal.web.TraceIds;
 import vn.mep.platform.kernel.CurrentUser;
@@ -153,6 +157,86 @@ class WorkerScopeTest {
         assertThat(outerAfter.name()).isEqualTo("system:job:outer");
         assertThat(outerAfter.authorities()).containsExactly("tst.outer:run");
         assertThat(outerAfter.traceId()).isEqualTo(inner.traceId());
+    }
+
+    @Test
+    void callInTenantInsideATransactionIsRejectedBeforeAnythingRuns() {
+        AtomicBoolean ran = new AtomicBoolean();
+
+        Throwable thrown = inActiveTransaction(() ->
+                catchThrowable(() -> scope.callInTenant(TENANT_A, "job:x", PERMISSIONS, () -> ran.getAndSet(true))));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("transaction đang chạy")
+                .hasMessageContaining("callInTenant");
+        assertThat(ran).isFalse();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(MDC.get(TraceIds.MDC_KEY)).isNull();
+        assertThat(TenantContext.currentTenantId()).isEmpty();
+    }
+
+    @Test
+    void callGlobalInsideATransactionIsRejectedBeforeAnythingRuns() {
+        AtomicBoolean ran = new AtomicBoolean();
+
+        Throwable thrown = inActiveTransaction(
+                () -> catchThrowable(() -> scope.callGlobal("job:x", PERMISSIONS, () -> ran.getAndSet(true))));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("transaction đang chạy")
+                .hasMessageContaining("callGlobal");
+        assertThat(ran).isFalse();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    void scopesAreAcceptedOnceTheTransactionIsOver() {
+        inActiveTransaction(() -> null);
+
+        assertThat(scope.callGlobal("job:x", Set.of(), () -> "chạy được")).isEqualTo("chạy được");
+        assertThat(scope.callInTenant(TENANT_A, "job:x", Set.of(), () -> "chạy được"))
+                .isEqualTo("chạy được");
+    }
+
+    @Test
+    void callGlobalRunsWithoutTheOuterTenantAndRestoresItAfterwards() {
+        UUID outerUser = UUID.randomUUID();
+
+        TenantContext.runAs(TENANT_B, outerUser, () -> {
+            Snapshot inside = scope.callGlobal("job:y", Set.of(), Snapshot::capture);
+
+            assertThat(inside.tenant()).isEmpty();
+            assertThat(inside.user()).isEmpty();
+            assertThat(TenantContext.currentTenantId()).contains(TENANT_B);
+            assertThat(TenantContext.currentUserId()).contains(outerUser);
+        });
+    }
+
+    @Test
+    void callGlobalRestoresTheOuterTenantWhenActionThrows() {
+        TenantContext.runAs(TENANT_B, UUID.randomUUID(), () -> {
+            Throwable thrown = catchThrowable(() -> scope.callGlobal("job:y", Set.of(), () -> {
+                throw new IllegalStateException("hỏng");
+            }));
+
+            assertThat(thrown).isInstanceOf(IllegalStateException.class);
+            assertThat(TenantContext.currentTenantId()).contains(TENANT_B);
+        });
+    }
+
+    /**
+     * Chạy {@code action} khi luồng này được đánh dấu "đang trong transaction", giả lập transaction của Spring mà không
+     * cần database: {@code TransactionSynchronizationManager.isActualTransactionActive()} là điều mà code kiểm.
+     */
+    private static <T extends @Nullable Object> T inActiveTransaction(Supplier<T> action) {
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            return action.get();
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
     }
 
     /** Ảnh chụp những gì code nghiệp vụ nhìn thấy ở một thời điểm trong phạm vi. */

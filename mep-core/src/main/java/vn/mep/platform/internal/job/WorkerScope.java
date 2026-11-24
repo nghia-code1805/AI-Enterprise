@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.security.SystemActor;
 import vn.mep.platform.internal.web.TraceIds;
@@ -29,7 +30,11 @@ import vn.mep.platform.kernel.TenantContext;
  * {@code SecurityContext} cũ được đặt lại nguyên đối tượng, {@code traceId} cũ (hoặc không có) được khôi phục. Luồng của
  * scheduler được dùng lại cho việc khác nên không để rò danh tính hay tenant sang việc sau.
  * <p>
- * Là lớp {@code @Profile("worker")} nên được mở {@code TenantContext.callAs} (quy tắc
+ * Chỉ mở phạm vi <b>ngoài</b> transaction: transaction đặt {@code app.tenant_id} một lần lúc bắt đầu, nên mở phạm vi
+ * mới giữa chừng không đổi tenant của nó mà vẫn chạy phần việc như thể đã đổi. Cả hai phương thức ném
+ * {@code IllegalStateException} khi đang trong transaction; transaction mở bên trong phạm vi thì bình thường.
+ * <p>
+ * Là lớp {@code @Profile("worker")} nên được mở {@code TenantContext.callAs}/{@code callWithoutTenant} (quy tắc
  * {@code TENANT_SCOPE_ONLY_IN_ENTRY_POINTS}); tiến trình api không có bean này.
  */
 @Component
@@ -42,21 +47,42 @@ public class WorkerScope {
      *
      * @param actorName   {@code job:<tên job>} hoặc {@code outbox:<tên handler>}
      * @param permissions quyền job hay handler khai báo, để {@code @PreAuthorize} ở service kiểm
+     * @throws IllegalStateException khi đang trong một transaction: tenant của transaction đã đặt từ lúc nó bắt đầu, nên
+     *                               đổi phạm vi giữa chừng sẽ ngầm vẫn dùng tenant cũ (xem {@link TenantContext})
      */
     public <T extends @Nullable Object> T callInTenant(
             UUID tenantId, String actorName, Set<String> permissions, Supplier<T> action) {
         Objects.requireNonNull(tenantId, "tenantId");
+        requireNoTransaction("callInTenant");
         return withIdentity(
                 actorName, permissions, () -> TenantContext.callAs(tenantId, TenantContext.SYSTEM_USER_ID, action));
     }
 
     /**
      * Chạy {@code action} không gắn tenant: việc chung của hệ thống (dọn dữ liệu, liệt kê việc qua hàm
-     * {@code SECURITY DEFINER}). Truy cập bảng có RLS trong phạm vi này thấy 0 dòng; muốn đụng dữ liệu của tenant thì
-     * mở thêm {@link #callInTenant} cho từng tenant.
+     * {@code SECURITY DEFINER}). Tenant của phạm vi ngoài (nếu có) bị gỡ trong lúc chạy và được khôi phục sau đó, nên
+     * truy cập bảng có RLS trong phạm vi này thấy 0 dòng; muốn đụng dữ liệu của tenant thì mở thêm
+     * {@link #callInTenant} cho từng tenant.
+     *
+     * @throws IllegalStateException khi đang trong một transaction (cùng lý do với {@link #callInTenant})
      */
     public <T extends @Nullable Object> T callGlobal(String actorName, Set<String> permissions, Supplier<T> action) {
-        return withIdentity(actorName, permissions, action);
+        Objects.requireNonNull(action, "action");
+        requireNoTransaction("callGlobal");
+        return withIdentity(actorName, permissions, () -> TenantContext.callWithoutTenant(action));
+    }
+
+    /**
+     * Mở phạm vi trong một transaction đang chạy là lỗi lập trình: transaction đã đặt {@code app.tenant_id} lúc bắt đầu,
+     * nên tenant mới không có tác dụng với nó và phần việc bên trong âm thầm chạy dưới tenant cũ (hoặc không tenant).
+     * Mở phạm vi trước, rồi mới mở transaction bên trong.
+     */
+    private static void requireNoTransaction(String method) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("WorkerScope." + method + " không được gọi trong một transaction đang chạy:"
+                    + " tenant của transaction đã được đặt từ lúc bắt đầu nên đổi phạm vi ở đây sẽ không có tác dụng."
+                    + " Mở phạm vi trước, rồi mở transaction bên trong nó.");
+        }
     }
 
     private static <T extends @Nullable Object> T withIdentity(

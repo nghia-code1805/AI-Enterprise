@@ -311,18 +311,20 @@ public final class MepArchitectureRules {
             .allowEmptyShould(true);
 
     /**
-     * Mở hoặc đổi phạm vi tenant ({@code TenantContext.callAs}/{@code runAs}, kể cả tham chiếu method) chỉ ở ba nơi:
-     * chính {@code TenantContext}, gói {@code vn.mep.platform.internal.security..} (filter bảo mật, đặt tenant từ JWT
-     * đã kiểm chứng; có {@code TenantContextFilter}) và lớp gắn {@code @Profile("worker")} (job tự mở phạm vi cho từng
-     * tenant; hiện là {@code WorkerScope}).
+     * Mở, đổi hoặc gỡ phạm vi tenant ({@code TenantContext.callAs}/{@code runAs}/{@code callWithoutTenant}, kể cả tham
+     * chiếu method) chỉ ở ba nơi: chính {@code TenantContext}, gói {@code vn.mep.platform.internal.security..} (filter
+     * bảo mật, đặt tenant từ JWT đã kiểm chứng; có {@code TenantContextFilter}) và lớp gắn {@code @Profile("worker")}
+     * (job tự mở phạm vi cho từng tenant; hiện là {@code WorkerScope}).
      * <p>
-     * Hai điểm chính xác của nơi thứ ba:
+     * Ba điểm chính xác của nơi thứ ba:
      * <ul>
      *   <li>chỉ lớp có {@code @Profile} gộp <b>đúng</b> {@code {"worker"}} được miễn; {@code @Profile({"api", "worker"})}
      *       thì không, vì lớp đó cũng chạy ở tiến trình api (không dùng "chứa" như quy tắc
      *       {@link #SCHEDULED_ONLY_IN_WORKER_PROFILE});</li>
-     *   <li>lớp lồng và lớp ẩn danh được miễn khi một lớp bao ngoài của chúng được miễn (chúng là lớp riêng trong bytecode,
-     *       không mang {@code @Profile}, nhưng chỉ chạy khi lớp bao ngoài chạy).</li>
+     *   <li>lớp ẩn danh, lớp cục bộ và lớp lồng không {@code static} được miễn khi một lớp bao ngoài của chúng được miễn
+     *       (chúng là lớp riêng trong bytecode, không mang {@code @Profile}, nhưng chỉ chạy khi lớp bao ngoài chạy);</li>
+     *   <li>lớp lồng {@code static} <b>không</b> đi theo lớp bao ngoài: nó là lớp độc lập, ai cũng dùng được, nên phải tự có
+     *       {@code @Profile("worker")}.</li>
      * </ul>
      */
     public static final ArchRule TENANT_SCOPE_ONLY_IN_ENTRY_POINTS = noClasses()
@@ -582,52 +584,72 @@ public final class MepArchitectureRules {
                         && access.getTarget().getName().equals("currentTimeMillis"));
     }
 
-    /** Truy cập {@code Clock.systemUTC()}, {@code systemDefaultZone()} hoặc {@code system(ZoneId)}. */
+    /**
+     * Truy cập {@code Clock.systemUTC()}, {@code systemDefaultZone()}, {@code system(ZoneId)} hoặc
+     * {@code tickMillis/tickSeconds/tickMinutes(ZoneId)} (xem {@link #SYSTEM_CLOCK_FACTORIES}).
+     */
     private static DescribedPredicate<JavaAccess<?>> systemClockFactory() {
         return DescribedPredicate.describe(
-                "Clock.systemUTC()/systemDefaultZone()/system(ZoneId) ngoài lớp @Configuration",
+                "Clock.systemUTC()/systemDefaultZone()/system(ZoneId)/tickMillis(ZoneId)/tickSeconds(ZoneId)/tickMinutes(ZoneId)"
+                        + " ngoài lớp @Configuration",
                 access -> isCodeUnitAccess(access)
                         && access.getTargetOwner().isEquivalentTo(Clock.class)
                         && SYSTEM_CLOCK_FACTORIES.contains(access.getTarget().getName()));
     }
 
-    /** Truy cập {@code TenantContext.callAs} hoặc {@code runAs}, kể cả dạng tham chiếu method. */
+    /** Truy cập {@code TenantContext.callAs}, {@code runAs} hoặc {@code callWithoutTenant}, kể cả dạng tham chiếu method. */
     private static DescribedPredicate<JavaAccess<?>> tenantScopeSwitch() {
         return DescribedPredicate.describe(
-                "TenantContext.callAs(...)/runAs(...)",
+                "TenantContext.callAs(...)/runAs(...)/callWithoutTenant(...)",
                 access -> isCodeUnitAccess(access)
                         && access.getTargetOwner().isEquivalentTo(TenantContext.class)
-                        && Set.of("callAs", "runAs").contains(access.getTarget().getName()));
+                        && Set.of("callAs", "runAs", "callWithoutTenant")
+                                .contains(access.getTarget().getName()));
     }
 
     /**
-     * Lớp không thuộc phần của một lớp chỉ chạy ở worker: chính nó hay một lớp bao ngoài (nhiều tầng) không có
-     * {@code @Profile} gộp đúng là {@code {"worker"}} (xem {@link #isWorkerOnly}).
+     * Lớp không thuộc phần của một lớp chỉ chạy ở worker: chính nó hay một lớp bao ngoài mà nó "đi theo" (xem
+     * {@link #isWorkerOnly}) không có {@code @Profile} gộp đúng là {@code {"worker"}}.
      */
     private static DescribedPredicate<JavaClass> notInWorkerOnlyClass() {
         return DescribedPredicate.describe(
-                "không phải lớp @Profile(\"worker\") (hay lớp lồng, lớp ẩn danh bên trong một lớp như vậy)",
+                "không phải lớp @Profile(\"worker\") (hay lớp ẩn danh, lớp cục bộ, lớp lồng không static bên trong một lớp"
+                        + " như vậy)",
                 javaClass -> !isWorkerOnly(javaClass));
     }
 
     /**
-     * {@code @Profile} gộp của lớp có <b>đúng</b> một giá trị {@code "worker"}, hoặc một lớp bao ngoài của nó như vậy.
+     * {@code @Profile} gộp của lớp có <b>đúng</b> một giá trị {@code "worker"}, hoặc một lớp bao ngoài mà nó đi theo như
+     * vậy.
      * <p>
      * Đúng, không phải "chứa": {@code @Profile({"api", "worker"})} cũng chạy ở tiến trình api, nên không được mở phạm vi
-     * tenant. Lớp lồng và lớp ẩn danh (như {@code Runnable} dựng trong job) là lớp riêng trong bytecode, không mang
-     * {@code @Profile} của lớp bao ngoài; Spring cũng không đọc nó từ đó. Nhưng chúng chỉ chạy khi lớp bao ngoài chạy,
-     * nên được miễn khi lớp bao ngoài được miễn.
+     * tenant. Lớp lồng và lớp ẩn danh là lớp riêng trong bytecode, không mang {@code @Profile} của lớp bao ngoài; Spring
+     * cũng không đọc nó từ đó. Chỉ lớp <b>chỉ sống nhờ</b> lớp bao ngoài thì đi theo nó: lớp ẩn danh (như {@code Runnable}
+     * dựng trong job), lớp cục bộ và lớp lồng không {@code static} (thuộc một đối tượng của lớp bao ngoài). Lớp lồng
+     * {@code static} là một lớp độc lập (khai báo chung chỗ nhưng ai cũng dùng được, có thể là bean riêng hay được gọi từ
+     * nơi chạy ở api), nên phải tự có {@code @Profile("worker")}.
      */
     private static boolean isWorkerOnly(JavaClass javaClass) {
         for (Optional<JavaClass> current = Optional.of(javaClass);
                 current.isPresent();
                 current = current.get().getEnclosingClass()) {
-            Profile merged = mergedProfile(current.get());
+            JavaClass candidate = current.get();
+            Profile merged = mergedProfile(candidate);
             if (merged != null && Arrays.equals(merged.value(), new String[] {"worker"})) {
                 return true;
             }
+            if (!followsEnclosingClass(candidate)) {
+                return false;
+            }
         }
         return false;
+    }
+
+    /** Lớp ẩn danh, lớp cục bộ hoặc lớp lồng không {@code static}: chỉ chạy khi lớp bao ngoài chạy. */
+    private static boolean followsEnclosingClass(JavaClass javaClass) {
+        return javaClass.isAnonymousClass()
+                || javaClass.isLocalClass()
+                || (javaClass.isMemberClass() && !javaClass.getModifiers().contains(JavaModifier.STATIC));
     }
 
     /** Field không thuộc {@code record}. */

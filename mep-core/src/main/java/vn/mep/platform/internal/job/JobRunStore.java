@@ -5,13 +5,13 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
-import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.platform.kernel.Ids;
 
 /**
  * Đọc ghi {@code plt.job_run}, bảng chung của mọi tenant (không có {@code tenant_id}, không RLS). Mỗi phương thức mở
@@ -34,8 +34,7 @@ public class JobRunStore {
     /** Ghi một lần chạy mới ở trạng thái {@code RUNNING} và trả id của nó. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public UUID start(String jobName, String instanceId, Instant startedAt, @Nullable String traceId) {
-        // Cùng bộ sinh UUID v7 mà thực thể JPA dùng (BaseEntity); bộ sinh không đọc phiên Hibernate nên truyền null.
-        UUID id = UuidVersion7Strategy.INSTANCE.generateUuid(null);
+        UUID id = Ids.newId();
         jdbc.sql("""
                         insert into plt.job_run (id, job_name, instance_id, started_at, status, trace_id)
                         values (:id, :jobName, :instanceId, cast(:startedAt as timestamptz), 'RUNNING', :traceId)

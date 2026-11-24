@@ -212,7 +212,7 @@ Migration đầu tiên dùng role này mở bằng khối `do $$ … $$` kiểm 
 
 ## Máy kiểm
 
-`SchemaLintIT` (`mep-core/src/test/java/vn/mep/SchemaLintIT.java`, cần Docker) chạy `SchemaLinter` trên database đã migrate xong, đọc catalog PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_policy`, `pg_type`, `pg_proc`). Phạm vi: 11 schema của module và schema `tst` của test; bảng `plt.flyway_schema_history` do Flyway tạo và `plt.shedlock` của ShedLock (khóa chính phải là `name`, [ADR 0017](../adr/0017-co-che-nghiep-vu-dung-chung.md)) được miễn khỏi lint (ShedLock đọc ghi bảng theo tên cột cố định). Bảng nào trái quy ước thì build đỏ, thông báo ghi tên luật và tên đối tượng.
+`SchemaLintIT` (`mep-core/src/test/java/vn/mep/SchemaLintIT.java`, cần Docker) chạy `SchemaLinter` trên database đã migrate xong, đọc catalog PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_policy`, `pg_type`, `pg_proc`). Phạm vi: 11 schema của module và schema `tst` của test; bảng `plt.flyway_schema_history` do Flyway tạo và `plt.shedlock` của ShedLock (khóa chính phải là `name` và hai cột thời điểm phải là `timestamp` UTC chứ không phải `timestamptz` để không phụ thuộc múi giờ phiên, [ADR 0017](../adr/0017-co-che-nghiep-vu-dung-chung.md)) được miễn khỏi lint. Bảng nào trái quy ước thì build đỏ, thông báo ghi tên luật và tên đối tượng.
 
 Hai fixture tự kiểm bộ kiểm (`mep-core/src/test/resources/db/lint/`): `bad-conventions.sql` phải bắt đủ từng luật, `good-conventions.sql` không được bị báo gì.
 

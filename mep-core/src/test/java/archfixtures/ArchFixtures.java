@@ -761,14 +761,93 @@ public final class ArchFixtures {
         }
     }
 
-    /** Hợp lệ: lớp lồng trong job worker. */
+    /**
+     * Hợp lệ: lớp lồng {@code static} tự có {@code @Profile("worker")} (lớp lồng static không đi theo lớp bao ngoài).
+     */
     @Component
     @Profile("worker")
     public static class WorkerJobWithNestedTenantSwitch {
+        @Profile("worker")
         static class Helper {
             void run(UUID tenantId, Runnable action) {
                 TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
             }
+        }
+    }
+
+    /**
+     * Vi phạm: lớp lồng {@code static} không có {@code @Profile} riêng: nó độc lập với lớp bao ngoài (ai cũng dùng được,
+     * kể cả code chạy ở api) nên không được miễn dù lớp bao ngoài là job worker.
+     */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobWithStaticNestedWithoutProfile {
+        static class Helper {
+            void run(UUID tenantId, Runnable action) {
+                TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+            }
+        }
+    }
+
+    /** Hợp lệ: lớp lồng không {@code static} (inner class) gắn với một đối tượng của job worker. */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobWithInnerClassTenantSwitch {
+        class Helper {
+            void run(UUID tenantId, Runnable action) {
+                TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+            }
+        }
+    }
+
+    /** Hợp lệ: lớp cục bộ khai báo trong phương thức của job worker. */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobWithLocalClassTenantSwitch {
+        void run(UUID tenantId, Runnable action) {
+            class Local {
+                void go() {
+                    TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+                }
+            }
+            new Local().go();
+        }
+    }
+
+    /**
+     * Vi phạm: lớp ẩn danh nằm trong lớp lồng {@code static} không có profile; đi lên gặp lớp lồng static thì dừng, không
+     * tới được job worker bao ngoài.
+     */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobWithAnonymousInsideStaticNested {
+        static class Helper {
+            Runnable task(UUID tenantId, Runnable action) {
+                return new Runnable() {
+                    @Override
+                    public void run() {
+                        TenantContext.runAs(tenantId, TenantContext.SYSTEM_USER_ID, action);
+                    }
+                };
+            }
+        }
+    }
+
+    /** Vi phạm: gỡ tenant ({@code callWithoutTenant}) ở lớp chạy ở api cũng là đổi phạm vi tenant. */
+    @Component
+    @Profile("api")
+    public static class TenantClearInApiProfile {
+        String run(Supplier<String> action) {
+            return TenantContext.callWithoutTenant(action);
+        }
+    }
+
+    /** Hợp lệ: job của worker gỡ tenant để chạy việc chung của hệ thống. */
+    @Component
+    @Profile("worker")
+    public static class WorkerJobClearingTenant {
+        String run(Supplier<String> action) {
+            return TenantContext.callWithoutTenant(action);
         }
     }
 

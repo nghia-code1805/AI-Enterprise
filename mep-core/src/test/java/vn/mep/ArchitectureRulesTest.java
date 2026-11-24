@@ -113,7 +113,6 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
@@ -724,6 +723,46 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void tenantSwitchInStaticNestedClassWithoutOwnProfileIsRejected() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.WorkerJobWithStaticNestedWithoutProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void tenantSwitchInInnerClassOfWorkerJobIsAccepted() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.WorkerJobWithInnerClassTenantSwitch.class))
+                .isFalse();
+    }
+
+    @Test
+    void tenantSwitchInLocalClassOfWorkerJobIsAccepted() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.WorkerJobWithLocalClassTenantSwitch.class))
+                .isFalse();
+    }
+
+    @Test
+    void tenantSwitchInAnonymousClassInsideStaticNestedClassIsRejected() {
+        assertThat(violatesWithInnerClasses(
+                        TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.WorkerJobWithAnonymousInsideStaticNested.class))
+                .isTrue();
+    }
+
+    @Test
+    void clearingTenantOutsideWorkerIsRejected() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.TenantClearInApiProfile.class))
+                .isTrue();
+    }
+
+    @Test
+    void clearingTenantInWorkerJobIsAccepted() {
+        assertThat(violates(TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.WorkerJobClearingTenant.class))
+                .isFalse();
+    }
+
+    @Test
     void tenantSwitchInAnonymousClassOfPlainServiceIsRejected() {
         assertThat(violatesWithInnerClasses(
                         TENANT_SCOPE_ONLY_IN_ENTRY_POINTS, ArchFixtures.ServiceWithAnonymousTenantSwitch.class))
@@ -752,20 +791,25 @@ class ArchitectureRulesTest {
     }
 
     /**
-     * Như {@link #violates} nhưng nạp thêm lớp lồng và lớp ẩn danh của {@code outer}: ArchUnit chỉ đánh giá lớp được nạp,
-     * và lớp ẩn danh không có tên viết ra được trong mã nên tìm theo tên nhị phân {@code Outer$1}, {@code Outer$2}...
+     * Như {@link #violates} nhưng nạp thêm mọi lớp lồng, lớp cục bộ và lớp ẩn danh của {@code outer}: ArchUnit chỉ đánh
+     * giá lớp được nạp, và lớp cục bộ hay ẩn danh không có tên viết ra được trong mã ({@code Outer$1},
+     * {@code Outer$1Local}), nên tìm theo tên nhị phân bắt đầu bằng {@code Outer$} trong cùng gói.
      */
     private static boolean violatesWithInnerClasses(ArchRule rule, Class<?> outer) {
         List<Class<?>> classes = new ArrayList<>();
         classes.add(outer);
-        classes.addAll(Arrays.asList(outer.getDeclaredClasses()));
-        for (int index = 1; ; index++) {
-            try {
-                classes.add(Class.forName(outer.getName() + "$" + index));
-            } catch (ClassNotFoundException noMoreAnonymousClasses) {
-                break;
+        new ClassFileImporter().importPackagesOf(outer).forEach(javaClass -> {
+            if (javaClass.getName().startsWith(outer.getName() + "$")) {
+                try {
+                    classes.add(Class.forName(javaClass.getName()));
+                } catch (ClassNotFoundException e) {
+                    throw new IllegalStateException(e);
+                }
             }
-        }
+        });
+        assertThat(classes)
+                .as("lớp của %s và lớp bên trong nó", outer.getSimpleName())
+                .hasSizeGreaterThan(1);
         return violates(rule, classes.toArray(Class<?>[]::new));
     }
 }

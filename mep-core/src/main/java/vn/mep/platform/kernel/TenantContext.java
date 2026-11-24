@@ -78,6 +78,25 @@ public final class TenantContext {
         }
     }
 
+    /**
+     * Chạy {@code action} <b>không có tenant</b>: phạm vi ngoài (nếu có) bị gỡ trong lúc chạy và được khôi phục khi
+     * {@code action} xong hoặc ném ngoại lệ. Dành cho việc chung của hệ thống không thuộc tenant nào (job dọn dữ liệu
+     * qua hàm {@code SECURITY DEFINER}); bảng có RLS trong phạm vi này thấy 0 dòng. Cùng quy tắc với {@link #callAs}:
+     * chỉ được gọi ở nơi được phép đổi phạm vi tenant ({@code TENANT_SCOPE_ONLY_IN_ENTRY_POINTS}).
+     */
+    public static <T extends @Nullable Object> T callWithoutTenant(Supplier<T> action) {
+        Objects.requireNonNull(action, "action");
+        Scope outer = CURRENT.get();
+        CURRENT.remove();
+        try {
+            return action.get();
+        } finally {
+            if (outer != null) {
+                CURRENT.set(outer);
+            }
+        }
+    }
+
     /** Như {@link #callAs} cho đoạn code không trả giá trị. */
     public static void runAs(UUID tenantId, UUID userId, Runnable action) {
         Objects.requireNonNull(action, "action");
