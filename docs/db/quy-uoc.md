@@ -148,6 +148,7 @@ create trigger audit_log_append_only before update or delete on plt.audit_log
 ```
 
   `revoke` chặn sớm bằng lỗi quyền (`42501`); trigger là lớp thứ hai (`MEP03`), vẫn chặn khi ai đó cấp lại quyền.
+- **Bảng chứa bản sao nguyên văn của dữ liệu nghiệp vụ** (như `plt.idempotency_record`, chép thân phản hồi của mọi `POST`) thu `select` của role báo cáo ngay trong migration tạo bảng: `revoke select on plt.idempotency_record from mep_readonly;`. Báo cáo đọc dữ liệu nghiệp vụ từ bảng gốc, không cần bản sao bóng; `DatabaseRolesIT` kiểm.
 - `mep_app` và `mep_readonly` chỉ được dùng schema, không tạo được đối tượng trong đó; `DatabaseRolesIT` kiểm điều này.
 - Migration dữ liệu trên bảng có `tenant_id` phải tự đặt `app.tenant_id`, vì RLS ép cả `mep_owner` ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)).
 

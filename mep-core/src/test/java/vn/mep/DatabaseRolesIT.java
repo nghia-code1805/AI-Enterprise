@@ -1,6 +1,7 @@
 package vn.mep;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static vn.mep.testsupport.MepSchemas.MODULE_SCHEMAS;
 
 import java.util.List;
@@ -8,8 +9,11 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.MepPostgres;
+import vn.mep.testsupport.SqlStates;
 
 /**
  * Kiểm tra mô hình role của database (ADR 0011): ứng dụng chạy bằng {@code mep_app} không bỏ qua Row-Level Security,
@@ -100,6 +104,34 @@ class DatabaseRolesIT {
     }
 
     /**
+     * {@code plt.idempotency_record} chép thân phản hồi của mọi {@code POST} (bản sao bóng của dữ liệu nghiệp vụ): role
+     * báo cáo không có lý do đọc nó nên migration tạo bảng thu {@code select} của {@code mep_readonly}, còn
+     * {@code mep_app} vẫn có đủ DML để lưu và phát lại phản hồi. Bảng khác (ví dụ {@code tst.sample_document}) vẫn theo
+     * quyền mặc định, để thấy {@code revoke} chỉ nhắm đúng bảng này.
+     */
+    @Test
+    void readonlyCannotSelectIdempotencyRecordButAppKeepsDml() {
+        assertThat(hasTablePrivilege("mep_readonly", "plt.idempotency_record", "SELECT"))
+                .as("mep_readonly SELECT plt.idempotency_record")
+                .isFalse();
+        for (String privilege : List.of("SELECT", "INSERT", "UPDATE", "DELETE")) {
+            assertThat(hasTablePrivilege("mep_app", "plt.idempotency_record", privilege))
+                    .as("mep_app %s plt.idempotency_record", privilege)
+                    .isTrue();
+        }
+        assertThat(hasTablePrivilege("mep_readonly", "tst.sample_document", "SELECT"))
+                .as("mep_readonly SELECT tst.sample_document")
+                .isTrue();
+
+        JdbcTemplate readonly = MepPostgres.jdbcAs(MepPostgres.READONLY);
+        assertThatThrownBy(() -> readonly.queryForObject("select count(*) from plt.idempotency_record", Long.class))
+                .isInstanceOf(DataAccessException.class)
+                .satisfies(denied -> assertThat(SqlStates.of(denied)).isEqualTo("42501"));
+        assertThat(readonly.queryForObject("select count(*) from tst.sample_document", Long.class))
+                .isNotNull();
+    }
+
+    /**
      * Database {@code keycloak} (ADR 0013) tách hẳn khỏi database nghiệp vụ: ba role {@code mep_*} không kết nối, không
      * tạo bảng tạm được ở đó (PUBLIC bị thu CONNECT và TEMP ở {@code infra/db/init/02-keycloak.sql}), còn chủ của nó là
      * role {@code keycloak} vẫn giữ quyền của chủ.
@@ -132,6 +164,11 @@ class DatabaseRolesIT {
                     .as("keycloak CREATE %s", schema)
                     .isFalse();
         }
+    }
+
+    private boolean hasTablePrivilege(String role, String table, String privilege) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("select has_table_privilege(?, ?, ?)", Boolean.class, role, table, privilege));
     }
 
     private boolean hasDatabasePrivilege(String role, String database, String privilege) {

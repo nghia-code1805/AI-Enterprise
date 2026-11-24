@@ -33,6 +33,11 @@ create policy idempotency_record_tenant_isolation on plt.idempotency_record
     using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
     with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
+-- Bảng chép nguyên thân phản hồi của mọi POST (bản sao bóng của dữ liệu nghiệp vụ, kể cả dữ liệu nhạy cảm như lương):
+-- role báo cáo không có lý do đọc nó, nên thu select ngay trong migration tạo bảng (docs/db/quy-uoc.md, mục Quyền).
+-- mep_app giữ đủ DML để lưu, phát lại và xóa bản ghi quá hạn.
+revoke select on plt.idempotency_record from mep_readonly;
+
 comment on table plt.idempotency_record is 'Phản hồi 2xx đã lưu theo khóa chống gửi trùng (Idempotency-Key) của POST /api, giữ theo expires_at (mặc định 24 giờ) để phát lại khi client gửi lại cùng khóa; bản ghi quá hạn được coi như chưa có, job dọn làm ở M5 (ADR 0014)';
 comment on column plt.idempotency_record.user_id is 'Người dùng gửi request; khóa chống gửi trùng có phạm vi (tenant, người dùng, khóa)';
 comment on column plt.idempotency_record.idempotency_key is 'Giá trị header Idempotency-Key (1-128 ký tự), đã bỏ cặp nháy kép bao ngoài';
