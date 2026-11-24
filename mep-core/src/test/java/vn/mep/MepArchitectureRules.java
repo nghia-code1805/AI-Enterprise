@@ -58,6 +58,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.repository.Repository;
 import org.springframework.http.HttpEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -145,6 +147,10 @@ public final class MepArchitectureRules {
             .or(assignableTo(ResponseBodyEmitter.class))
             .as("Callable, WebAsyncTask, DeferredResult, CompletionStage, StreamingResponseBody hoặc"
                     + " ResponseBodyEmitter");
+
+    /** Kiểu phân trang và sắp xếp của Spring Data, thay bằng {@code PageQuery} + {@code @SortableBy} ở controller. */
+    private static final DescribedPredicate<JavaClass> SPRING_DATA_PAGING_TYPE =
+            assignableTo(Pageable.class).or(assignableTo(Sort.class)).as("Pageable hoặc Sort của Spring Data");
 
     /** Gói của filter bảo mật, nơi tenant và người dùng được đặt từ claim JWT đã kiểm chứng. */
     private static final String SECURITY_PACKAGE = "vn.mep.platform.internal.security..";
@@ -308,6 +314,21 @@ public final class MepArchitectureRules {
                     + " ADR 0014); xuất file làm đồng bộ, cho tới khi có cách truyền tenant sang luồng async")
             .allowEmptyShould(true);
 
+    /**
+     * Controller không nhận {@code Pageable} hay {@code Sort} của Spring Data (kể cả kiểu con như {@code PageRequest}) ở
+     * tham số phương thức nào, kể cả phương thức thừa hưởng, trừ phương thức synthetic. Danh sách phân trang nhận
+     * {@code PageQuery} kèm {@code @SortableBy}.
+     */
+    public static final ArchRule NO_SPRING_DATA_PAGING_IN_CONTROLLERS = classes()
+            .that()
+            .areMetaAnnotatedWith(Controller.class)
+            .should(haveNoSpringDataPagingParameter())
+            .because(
+                    "Pageable của Spring Data nhận sort theo mọi thuộc tính, kể cả thuộc tính lồng: client dò được thứ tự"
+                            + " theo thuộc tính không được phép xem (sort oracle) và thuộc tính lạ ra 500; dùng PageQuery +"
+                            + " @SortableBy để chỉ nhận thuộc tính trong danh sách cho phép (ADR 0014)")
+            .allowEmptyShould(true);
+
     /** Toàn bộ quy tắc, theo thứ tự ở bảng trong kế hoạch M1. */
     public static final List<ArchRule> ALL = List.of(
             NO_FLOATING_POINT,
@@ -321,7 +342,30 @@ public final class MepArchitectureRules {
             TENANT_NOT_FROM_REQUEST,
             TENANT_SCOPE_ONLY_IN_ENTRY_POINTS,
             EVERY_PACKAGE_NULL_MARKED,
-            NO_ASYNC_REQUEST_HANDLING);
+            NO_ASYNC_REQUEST_HANDLING,
+            NO_SPRING_DATA_PAGING_IN_CONTROLLERS);
+
+    /** Lớp không có phương thức nào (kể cả thừa hưởng) nhận tham số {@code Pageable} hoặc {@code Sort} của Spring Data. */
+    private static ArchCondition<JavaClass> haveNoSpringDataPagingParameter() {
+        return new ArchCondition<>("không có phương thức nhận Pageable hoặc Sort của Spring Data") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaMethod method : javaClass.getAllMethods()) {
+                    if (method.getModifiers().contains(JavaModifier.SYNTHETIC)) {
+                        continue;
+                    }
+                    for (JavaClass parameterType : method.getRawParameterTypes()) {
+                        if (SPRING_DATA_PAGING_TYPE.test(parameterType)) {
+                            events.add(SimpleConditionEvent.violated(
+                                    method,
+                                    method.getFullName() + " nhận tham số " + parameterType.getName()
+                                            + ", dùng PageQuery + @SortableBy"));
+                        }
+                    }
+                }
+            }
+        };
+    }
 
     /** Lớp không có phương thức nào (kể cả thừa hưởng) trả về kiểu bất đồng bộ, xem {@link #returnsAsyncResult}. */
     private static ArchCondition<JavaClass> haveNoAsyncHandlerMethod() {

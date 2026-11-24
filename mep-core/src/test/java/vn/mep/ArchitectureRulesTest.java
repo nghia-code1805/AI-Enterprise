@@ -9,6 +9,7 @@ import static vn.mep.MepArchitectureRules.NO_BIGDECIMAL_FROM_DOUBLE;
 import static vn.mep.MepArchitectureRules.NO_DIVIDE_WITHOUT_SCALE;
 import static vn.mep.MepArchitectureRules.NO_FIELD_INJECTION;
 import static vn.mep.MepArchitectureRules.NO_FLOATING_POINT;
+import static vn.mep.MepArchitectureRules.NO_SPRING_DATA_PAGING_IN_CONTROLLERS;
 import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
 import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
 import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
@@ -31,6 +32,7 @@ import archfixtures.ArchFixtures.ConstructorValueInjected;
 import archfixtures.ArchFixtures.ControllerInApiAndDev;
 import archfixtures.ArchFixtures.ControllerInheritingApiProfile;
 import archfixtures.ArchFixtures.ControllerInheritingAsyncHandler;
+import archfixtures.ArchFixtures.ControllerInheritingPageableHandler;
 import archfixtures.ArchFixtures.ControllerNotInWorker;
 import archfixtures.ArchFixtures.ControllerReturningCallable;
 import archfixtures.ArchFixtures.ControllerReturningCompletableFuture;
@@ -39,6 +41,10 @@ import archfixtures.ArchFixtures.ControllerReturningPlainResponseEntity;
 import archfixtures.ArchFixtures.ControllerReturningSseEmitter;
 import archfixtures.ArchFixtures.ControllerReturningStreamingBody;
 import archfixtures.ArchFixtures.ControllerReturningWebAsyncTask;
+import archfixtures.ArchFixtures.ControllerTakingPageQuery;
+import archfixtures.ArchFixtures.ControllerTakingPageRequest;
+import archfixtures.ArchFixtures.ControllerTakingPageable;
+import archfixtures.ArchFixtures.ControllerTakingSort;
 import archfixtures.ArchFixtures.ControllerUsingComposedRepository;
 import archfixtures.ArchFixtures.ControllerUsingJdbcClient;
 import archfixtures.ArchFixtures.ControllerUsingJdbcRepository;
@@ -63,6 +69,7 @@ import archfixtures.ArchFixtures.NonTenantRequestBindings;
 import archfixtures.ArchFixtures.RecordWithValueComponent;
 import archfixtures.ArchFixtures.ResourceFieldInjected;
 import archfixtures.ArchFixtures.ServiceReturningCompletableFuture;
+import archfixtures.ArchFixtures.ServiceTakingPageable;
 import archfixtures.ArchFixtures.SystemClockMethodReference;
 import archfixtures.ArchFixtures.SystemClockUser;
 import archfixtures.ArchFixtures.SystemDefaultZoneClockUser;
@@ -92,8 +99,8 @@ import vn.mep.platform.internal.security.fixture.SecurityEntryPointFixture;
 /**
  * Chặn build khi code của lõi vi phạm quy tắc kỹ thuật bắt buộc của dự án ({@link MepArchitectureRules}):
  * tiền không dùng số thực, giờ lấy từ {@code Clock}, controller/job gắn đúng profile, tenant không đến từ
- * request và chỉ filter bảo mật hay job worker mới mở phạm vi tenant, controller không trả kiểu bất đồng bộ, mọi gói
- * đều {@code @NullMarked}.
+ * request và chỉ filter bảo mật hay job worker mới mở phạm vi tenant, controller không trả kiểu bất đồng bộ và không
+ * nhận {@code Pageable}/{@code Sort} của Spring Data, mọi gói đều {@code @NullMarked}.
  * <p>
  * Có hai nhóm test. {@link #productionCodeFollowsEveryRule()} chạy từng quy tắc trên code thật ({@code vn.mep},
  * không tính test). Các test còn lại chạy quy tắc trên lớp mẫu trong {@code archfixtures}: mỗi quy tắc có một
@@ -368,6 +375,42 @@ class ArchitectureRulesTest {
     @Test
     void asyncReturnTypeInNonControllerIsAccepted() {
         assertThat(violates(NO_ASYNC_REQUEST_HANDLING, ServiceReturningCompletableFuture.class))
+                .isFalse();
+    }
+
+    @Test
+    void controllerTakingSpringDataPageableIsRejected() {
+        assertThat(violates(NO_SPRING_DATA_PAGING_IN_CONTROLLERS, ControllerTakingPageable.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerTakingSpringDataSortIsRejected() {
+        assertThat(violates(NO_SPRING_DATA_PAGING_IN_CONTROLLERS, ControllerTakingSort.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerTakingPageableSubtypeIsRejected() {
+        assertThat(violates(NO_SPRING_DATA_PAGING_IN_CONTROLLERS, ControllerTakingPageRequest.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerInheritingPageableHandlerIsRejected() {
+        assertThat(violates(NO_SPRING_DATA_PAGING_IN_CONTROLLERS, ControllerInheritingPageableHandler.class))
+                .isTrue();
+    }
+
+    @Test
+    void controllerTakingPageQueryIsAccepted() {
+        assertThat(violates(NO_SPRING_DATA_PAGING_IN_CONTROLLERS, ControllerTakingPageQuery.class))
+                .isFalse();
+    }
+
+    @Test
+    void springDataPagingInNonControllerIsAccepted() {
+        assertThat(violates(NO_SPRING_DATA_PAGING_IN_CONTROLLERS, ServiceTakingPageable.class))
                 .isFalse();
     }
 

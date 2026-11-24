@@ -23,6 +23,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.repository.Repository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,6 +41,8 @@ import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.context.request.async.WebAsyncTask;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import vn.mep.platform.kernel.PageQuery;
+import vn.mep.platform.kernel.SortableBy;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -622,6 +627,68 @@ public final class ArchFixtures {
     public static class NonTenantRequestBindings {
         String find(@PathVariable UUID orderId, @RequestParam("page") int page) {
             return orderId + ":" + page;
+        }
+    }
+    // ---- NO_SPRING_DATA_PAGING_IN_CONTROLLERS ----
+
+    /** Vi phạm: handler nhận {@code Pageable} của Spring Data, client sort được theo mọi thuộc tính. */
+    @RestController
+    @Profile("api")
+    public static class ControllerTakingPageable {
+        @GetMapping("/pageable")
+        List<String> list(Pageable pageable) {
+            return List.of(String.valueOf(pageable.getPageNumber()));
+        }
+    }
+
+    /** Vi phạm: handler nhận {@code Sort} của Spring Data. */
+    @RestController
+    @Profile("api")
+    public static class ControllerTakingSort {
+        @GetMapping("/sort")
+        List<String> list(@RequestParam("q") String query, Sort sort) {
+            return List.of(query + sort);
+        }
+    }
+
+    /** Vi phạm: kiểu con của {@code Pageable} ({@code PageRequest}) cũng bị bắt. */
+    @RestController
+    @Profile("api")
+    public static class ControllerTakingPageRequest {
+        @GetMapping("/page-request")
+        List<String> list(PageRequest request) {
+            return List.of(String.valueOf(request.getPageSize()));
+        }
+    }
+
+    /** Lớp cha không phải controller khai báo handler nhận {@code Pageable}; lớp con là controller thừa hưởng nó. */
+    public abstract static class BasePagingHandlers {
+        @GetMapping("/inherited-pageable")
+        List<String> inherited(Pageable pageable) {
+            return List.of(String.valueOf(pageable.getPageSize()));
+        }
+    }
+
+    /** Vi phạm: controller thừa hưởng một handler nhận {@code Pageable} từ lớp cha. */
+    @RestController
+    @Profile("api")
+    public static class ControllerInheritingPageableHandler extends BasePagingHandlers {}
+
+    /** Hợp lệ: danh sách nhận {@code PageQuery} kèm {@code @SortableBy} (ADR 0014). */
+    @RestController
+    @Profile("api")
+    public static class ControllerTakingPageQuery {
+        @GetMapping("/page-query")
+        List<String> list(@SortableBy({"code", "createdAt"}) PageQuery page) {
+            return List.of(String.valueOf(page.page()));
+        }
+    }
+
+    /** Hợp lệ: quy tắc chỉ áp cho controller; service và repository nhận {@code Pageable} là việc bình thường. */
+    @Component
+    public static class ServiceTakingPageable {
+        List<String> find(Pageable pageable, Sort sort) {
+            return List.of(pageable.toString() + sort);
         }
     }
 }
