@@ -81,12 +81,17 @@ public class IdempotencyStore {
     }
 
     /**
-     * Xóa bản ghi rồi {@code flush} ngay: Hibernate mặc định chạy {@code INSERT} trước {@code DELETE} khi flush, nên
-     * không flush thì {@link #save} một bản ghi mới cùng khóa trong cùng transaction sẽ vấp chỉ mục duy nhất.
+     * Xóa bản ghi theo id, <b>không</b> kiểm phiên bản, và dung thứ dòng đã bị xóa trước. Bản ghi quá hạn có thể bị job
+     * dọn ({@link #purgeExpired}) xóa giữa lúc bộ lọc {@link #find} và lúc xóa; xóa thực thể có {@code @Version} khi đó
+     * là 0 dòng và ra {@code StaleObjectStateException}, tức 409 {@code MEP-API-CONFLICT} cho một {@code POST} hợp lệ.
+     * <p>
+     * Câu {@code DELETE} chạy ngay (không đợi flush cuối transaction) nên {@link #save} một bản ghi mới cùng khóa trong
+     * cùng transaction không vấp chỉ mục duy nhất (Hibernate mặc định chạy {@code INSERT} trước {@code DELETE} khi
+     * flush). Thực thể {@code record} vẫn nằm trong persistence context nhưng không bị sửa, nên không sinh thêm câu
+     * lệnh nào lúc commit.
      */
     public void delete(IdempotencyRecord record) {
-        repository.delete(record);
-        repository.flush();
+        repository.deleteByRecordId(record.requireId());
     }
 
     /**

@@ -32,6 +32,8 @@ set role mep_cross_tenant;
 -- Không dùng "for update skip locked" ở truy vấn con vì khóa dòng đòi quyền update, mà mep_cross_tenant chỉ có select và delete (quyền tối thiểu
 -- cho role bỏ qua RLS). delete tự khóa các dòng nó xóa: gặp dòng đang bị request cùng khóa giữ (filter xóa bản quá hạn rồi ghi lại) thì chờ
 -- request đó xong rồi bỏ qua dòng đã mất, nên lần dọn này có thể xóa ít hơn p_batch và lần sau lấy phần còn lại.
+-- Điều kiện r.expires_at <= p_now nhắc lại ở delete ngoài: sau khi chờ khóa dòng, PostgreSQL kiểm lại điều kiện của câu lệnh
+-- ngoài trên phiên bản dòng mới nhất, nên dòng được gia hạn trong lúc dọn chờ khóa không bị xóa nhầm.
 -- Chỉ trả số đếm, không trả dữ liệu của bản ghi nào.
 create function plt.purge_idempotency_records(p_now timestamptz, p_batch integer)
     returns integer
@@ -50,6 +52,7 @@ as $function$
         delete from plt.idempotency_record r
         using expired e
         where r.id = e.id
+          and r.expires_at <= p_now
         returning r.id
     )
     select count(*)::integer from deleted

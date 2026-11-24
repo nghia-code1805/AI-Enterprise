@@ -210,6 +210,39 @@ class IdempotencyStoreIT {
                 .isEqualTo(hash("2"));
     }
 
+    /**
+     * Cuộc đua có thật khi có job dọn: bộ lọc nạp bản ghi quá hạn, job dọn xóa nó, rồi bộ lọc mới xóa. Xóa thực thể có
+     * {@code @Version} khi đó là 0 dòng và ra {@code StaleObjectStateException} (409 cho một POST hợp lệ); xóa theo id
+     * phải dung thứ dòng đã mất, và ghi bản ghi mới cùng khóa sau đó vẫn chạy.
+     */
+    @Test
+    void deleteToleratesRecordAlreadyPurgedByTheJob() {
+        UUID tenant = UUID.randomUUID();
+        String key = uniqueKey();
+        try {
+            inTenant(tenant, () -> store.save(newRecord(USER_A, key, "1", PURGE_NOW.minusSeconds(10))));
+
+            inTenant(tenant, () -> {
+                IdempotencyRecord expired = store.find(USER_A, key).orElseThrow();
+                assertThat(store.purgeExpired(PURGE_NOW, 100))
+                        .as("job dọn xóa dòng trước")
+                        .isEqualTo(1);
+
+                store.delete(expired);
+                store.save(newRecord(USER_A, key, "2"));
+                return null;
+            });
+
+            assertThat(countByKey(tenant, key)).isEqualTo(1);
+            assertThat(inTenant(tenant, () -> store.find(USER_A, key))
+                            .orElseThrow()
+                            .getRequestHash())
+                    .isEqualTo(hash("2"));
+        } finally {
+            deleteByKeys(tenant, key);
+        }
+    }
+
     @Test
     void lockOnSameKeySerializesTransactions() throws Exception {
         String key = uniqueKey();
