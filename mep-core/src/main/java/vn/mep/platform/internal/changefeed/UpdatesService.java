@@ -20,10 +20,10 @@ import vn.mep.platform.kernel.CurrentUser;
  * <b>Chỉ người dùng đăng nhập</b> (không đòi quyền riêng: kết quả chỉ là id và loại đối tượng của chính tenant, xem dữ liệu
  * thật vẫn phải qua API có quyền); client dịch vụ không có tenant nên bị từ chối bằng {@link AccessDeniedException} (403).
  * <p>
- * Quy tắc, với {@code current = max(seq của tenant, mốc dọn)}:
+ * Quy tắc, với {@code current = max(seq của tenant, mốc dọn của tenant)}:
  * <ul>
  *   <li>{@code since} rỗng (lần hỏi đầu): trả {@code version = current}, không có thay đổi;</li>
- *   <li>{@code since > current} (ở tương lai, ví dụ database được khôi phục) hoặc {@code since < mốc dọn} (thay đổi đã bị
+ *   <li>{@code since > current} (ở tương lai: máy chủ chưa từng cấp giá trị đó; khôi phục database về bản cũ chưa được phát hiện, xem ADR 0017) hoặc {@code since < mốc dọn của tenant} (thay đổi đã bị
  *       dọn, có thể đã sót): {@code reset = true}, {@code version = current}, không có thay đổi. Sau {@code reset} giao diện hỏi
  *       với {@code version} vừa nhận, nên mỗi lần dọn chỉ gây tối đa một {@code reset} cho mỗi người dùng;</li>
  *   <li>còn lại: tối đa {@code max-changes} thay đổi có {@code seq > since} theo thứ tự {@code seq}, gom theo topic;

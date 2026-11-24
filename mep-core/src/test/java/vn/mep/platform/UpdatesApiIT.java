@@ -2,33 +2,47 @@ package vn.mep.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static vn.mep.testsupport.web.ApiRequests.newIdempotencyKey;
+import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jwt.JWTClaimsSet;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.kernel.Ids;
 import vn.mep.testsupport.MepIntegrationTest;
+import vn.mep.testsupport.MepPostgres;
 import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.TenantFixtures;
+import vn.mep.testsupport.sample.ChangeFeedProbeController;
+import vn.mep.testsupport.sample.ChangeFeedProbeService;
 import vn.mep.testsupport.security.LocalJwtIssuer;
 
 /**
@@ -36,10 +50,17 @@ import vn.mep.testsupport.security.LocalJwtIssuer;
  * {@code TenantContextFilter} và {@code UpdatesService} trên PostgreSQL. Không token là 401, token client dịch vụ (không có
  * tenant) là 403, {@code since} sai dạng là 400 ở field {@code since}, {@code since} rỗng như vắng, và phiên bản ra là chuỗi.
  * <p>
+ * Lớp này cũng kiểm lỗi của change feed ở <b>commit</b> (trigger cấp {@code seq} chờ khóa advisory theo tenant quá
+ * {@code lock_timeout}, 55P03): dù commit nằm ở bộ lọc {@code Idempotency-Key} ({@code POST}) hay ở service
+ * {@code @Transactional} thường ({@code PUT}), phản hồi là 503 {@code MEP-API-BUSY} và không dòng nào được ghi. Khóa được giữ từ một
+ * kết nối khác; {@code lock_timeout} đặt 1 giây cho nhanh.
+ * <p>
  * Mọi IT dùng chung một database: mỗi test dùng tenant ngẫu nhiên của riêng mình.
  */
 @MepIntegrationTest
 @AutoConfigureMockMvc
+@TestPropertySource(properties = "mep.db.lock-timeout=1s")
+@Import({ChangeFeedProbeService.class, ChangeFeedProbeController.class})
 class UpdatesApiIT {
 
     private static final String UPDATES = "/api/updates";
@@ -57,6 +78,9 @@ class UpdatesApiIT {
 
     @Autowired
     TransactionTemplate tx;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @DynamicPropertySource
     static void localIssuer(DynamicPropertyRegistry registry) {
@@ -206,7 +230,10 @@ class UpdatesApiIT {
         mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.changes", empty()));
     }
 
-    /** Hỏi với phiên bản ở tương lai (ví dụ giao diện giữ phiên bản của database đã khôi phục) thì {@code reset}. */
+    /**
+     * Hỏi với phiên bản ở tương lai (máy chủ chưa từng cấp giá trị đó) thì {@code reset}. Chỉ phát hiện được khi {@code since}
+     * vẫn lớn hơn phiên bản hiện tại; khôi phục database về bản cũ mà seq đã đuổi kịp {@code since} thì chưa phát hiện (ADR 0017).
+     */
     @Test
     void futureSinceIsReset() throws Exception {
         UUID tenant = UUID.randomUUID();
@@ -217,6 +244,114 @@ class UpdatesApiIT {
                 .andExpect(jsonPath("$.reset").value(true))
                 .andExpect(jsonPath("$.changes", empty()))
                 .andExpect(jsonPath("$.version", instanceOf(String.class)));
+    }
+
+    /** Mẫu {@code ^[0-9]{1,18}$}: số 0 đứng đầu và đúng 18 chữ số đều hợp lệ (vừa {@code long}). */
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "007", "000000000000000000", "000000000000000042", "999999999999999999"})
+    void leadingZerosAndEighteenDigitsAreAccepted(String since) throws Exception {
+        mvc.perform(get(UPDATES).param("since", since).header(HttpHeaders.AUTHORIZATION, bearer(UUID.randomUUID())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version", instanceOf(String.class)))
+                .andExpect(jsonPath("$.changes", empty()));
+    }
+
+    /** Số 0 đứng đầu chỉ là cách viết: {@code since=000<V>} là cùng một phiên bản với {@code since=<V>}. */
+    @Test
+    void sinceWithLeadingZerosIsTheSameNumber() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        notify(tenant, VOUCHER, Ids.newId());
+        String version = JsonPath.read(
+                mvc.perform(get(UPDATES).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(),
+                "$.version");
+        UUID later = Ids.newId();
+        notify(tenant, VOUCHER, later);
+
+        mvc.perform(get(UPDATES).param("since", "000" + version).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reset").value(false))
+                .andExpect(jsonPath("$.changes.length()").value(1))
+                .andExpect(jsonPath("$.changes[0].ids", contains(later.toString())));
+    }
+
+    /**
+     * {@code POST} trong transaction bao request của bộ lọc {@code Idempotency-Key}: khóa change feed của tenant đang bị giữ nên
+     * trigger quá {@code lock_timeout} ngay lúc bộ lọc commit. Phải ra 503 {@code MEP-API-BUSY}, không ghi dòng nào và không lưu
+     * khóa; sau khi hết nghẽn gửi lại <b>cùng khóa</b> thì xử lý bình thường.
+     */
+    @Test
+    void commitTimeoutOnChangeFeedLockInPostIsBusy() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID entity = Ids.newId();
+        String key = newIdempotencyKey();
+        String uri = ChangeFeedProbeController.BASE_PATH + "?id=" + entity;
+
+        try (Connection ignored = holdFeedLock(tenant)) {
+            mvc.perform(postJson(uri, "{}", key).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.code").value("MEP-API-BUSY"))
+                    .andExpect(jsonPath("$.traceId", matchesPattern("^[0-9a-f]{32}$")))
+                    .andExpect(content().string(not(containsString("advisory"))));
+        }
+        assertThat(feedRows(tenant, entity)).isZero();
+
+        mvc.perform(postJson(uri, "{}", key).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
+                .andExpect(status().isOk());
+        assertThat(feedRows(tenant, entity)).isEqualTo(1);
+    }
+
+    /** Như trên nhưng {@code PUT} qua service {@code @Transactional} thường: commit nằm ở service, lỗi đi qua advice của MVC. */
+    @Test
+    void commitTimeoutOnChangeFeedLockInPlainServiceTransactionIsBusy() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID entity = Ids.newId();
+        String uri = ChangeFeedProbeController.BASE_PATH + "?id=" + entity;
+
+        try (Connection ignored = holdFeedLock(tenant)) {
+            mvc.perform(put(uri).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.code").value("MEP-API-BUSY"))
+                    .andExpect(jsonPath("$.traceId", matchesPattern("^[0-9a-f]{32}$")))
+                    .andExpect(content().string(not(containsString("advisory"))));
+        }
+        assertThat(feedRows(tenant, entity)).isZero();
+
+        mvc.perform(put(uri).header(HttpHeaders.AUTHORIZATION, bearer(tenant))).andExpect(status().isOk());
+        assertThat(feedRows(tenant, entity)).isEqualTo(1);
+    }
+
+    /**
+     * Giữ khóa advisory theo tenant của change feed từ một kết nối khác (khóa mức phiên, nhả khi đóng kết nối): mọi transaction
+     * của tenant đó có báo thay đổi sẽ chờ ở trigger lúc commit.
+     */
+    private static Connection holdFeedLock(UUID tenant) throws SQLException {
+        Connection connection =
+                MepPostgres.jdbcAs(MepPostgres.APP).getDataSource().getConnection();
+        try (PreparedStatement statement =
+                connection.prepareStatement("select pg_advisory_lock(hashtextextended(cast(? as text), 0))")) {
+            statement.setString(1, "mep:change_feed:" + tenant);
+            statement.execute();
+        } catch (SQLException | RuntimeException failure) {
+            connection.close();
+            throw failure;
+        }
+        return connection;
+    }
+
+    /** Số dòng change feed của đối tượng, đọc dưới RLS của {@code tenant}. */
+    private long feedRows(UUID tenant, UUID entity) {
+        Long count = TenantFixtures.asTenant(
+                tenant,
+                () -> tx.execute(status -> jdbc.sql("select count(*) from plt.change_feed where entity_id = :id")
+                        .param("id", entity)
+                        .query(Long.class)
+                        .single()));
+        return count == null ? 0 : count;
     }
 
     private void notify(UUID tenant, String topic, UUID entity) {

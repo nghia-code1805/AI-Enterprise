@@ -5,16 +5,13 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.mep.platform.internal.outbox.OutboxStore;
 import vn.mep.platform.kernel.Ids;
@@ -35,9 +32,6 @@ import vn.mep.platform.kernel.TenantContext;
  */
 @Component
 public class ChangeFeedStore {
-
-    /** {@code id} của dòng duy nhất trong {@code plt.change_feed_purge}. */
-    private static final UUID PURGE_MARKER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -103,31 +97,33 @@ public class ChangeFeedStore {
     }
 
     /**
-     * Mốc dọn và phiên bản hiện tại của tenant, đọc trong <b>một câu lệnh</b> (một snapshot). Phiên bản hiện tại là
-     * {@code max(seq của tenant)}, không thấp hơn mốc dọn: tenant im lặng (mọi dòng đã dọn) vẫn có phiên bản để trả cho giao
-     * diện, và phiên bản đó không bao giờ nhỏ hơn mốc nên lần hỏi kế tiếp không bị {@code reset} lần nữa.
+     * Mốc dọn <b>của tenant hiện tại</b> ({@code plt.change_feed_horizon}, vắng là 0) và phiên bản hiện tại của tenant, đọc
+     * trong <b>một câu lệnh</b> (một snapshot). Phiên bản hiện tại là {@code max(seq của tenant)}, không thấp hơn mốc dọn:
+     * tenant im lặng (mọi dòng đã dọn) vẫn có phiên bản để trả cho giao diện, và phiên bản đó không bao giờ nhỏ hơn mốc nên
+     * lần hỏi kế tiếp không bị {@code reset} lần nữa.
      */
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
     public ChangeFeedPosition position() {
         return jdbc.sql("""
-                        select p.purged_through,
-                               greatest(p.purged_through, coalesce(
-                                   (select max(f.seq) from plt.change_feed f where f.tenant_id = :tenantId), 0)) as current_version
-                        from plt.change_feed_purge p
-                        where p.id = :markerId
+                        select h.purged_through,
+                               greatest(h.purged_through, coalesce(f.max_seq, 0)) as current_version
+                        from (select coalesce(max(z.purged_through), 0) as purged_through
+                              from plt.change_feed_horizon z where z.tenant_id = :tenantId) h,
+                             (select max(c.seq) as max_seq
+                              from plt.change_feed c where c.tenant_id = :tenantId) f
                         """)
                 .param("tenantId", TenantContext.requireTenantId())
-                .param("markerId", PURGE_MARKER_ID)
                 .query((rs, rowNum) ->
                         new ChangeFeedPosition(rs.getLong("purged_through"), rs.getLong("current_version")))
                 .single();
     }
 
     /**
-     * Xóa dòng của <b>mọi tenant</b> đã quá hạn lưu và đẩy mốc dọn (hàm {@code plt.purge_change_feed}, {@code SECURITY
-     * DEFINER}, ADR 0016), trả số dòng đã xóa. Chạy được khi không có tenant; tự mở transaction nếu chưa có.
+     * Xóa dòng của <b>mọi tenant</b> đã quá hạn lưu và, trong cùng câu lệnh, nâng mốc dọn của từng tenant có dòng bị xóa lên
+     * {@code seq} lớn nhất đã xóa của tenant đó (hàm {@code plt.purge_change_feed}, {@code SECURITY DEFINER}, ADR 0016), trả
+     * số dòng đã xóa. Chạy được khi không có tenant; tự mở transaction nếu chưa có.
      *
-     * @param before dòng có {@code changed_at < before} được dọn (cùng mọi dòng có {@code seq} nhỏ hơn hoặc bằng chúng)
+     * @param before dòng có {@code changed_at < before} được dọn
      */
     @Transactional(propagation = Propagation.REQUIRED)
     public long purge(Instant before) {
@@ -139,15 +135,13 @@ public class ChangeFeedStore {
 
     /**
      * Ghi nhận cặp {@code (tenant, topic, entityId)} cho transaction hiện tại và cho biết đây có phải lần đầu không. Tập đã
-     * ghi nằm trong một {@link TransactionSynchronization} đăng ký vào chính transaction: danh sách đồng bộ là của riêng từng
+     * ghi nằm trong một {@link RecordedChanges} đăng ký vào chính transaction: danh sách đồng bộ là của riêng từng
      * transaction (transaction bị tạm dừng giữ danh sách của nó, transaction mới bắt đầu với danh sách rỗng) và biến mất khi
      * transaction kết thúc, nên không có gì phải dọn và không rò sang transaction khác trên cùng luồng.
      */
     private static boolean firstTimeInTransaction(UUID tenantId, String topic, UUID entityId) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            // Không có đồng bộ hóa giao dịch (quản lý giao dịch cấu hình không đồng bộ): ghi thừa một dòng vô hại vì
-            // người đọc
-            // gộp id trùng; chỉ mất việc gộp sớm.
+            // Không có đồng bộ hóa giao dịch: ghi thừa một dòng là vô hại vì người đọc gộp id trùng.
             return true;
         }
         RecordedChanges recorded = TransactionSynchronizationManager.getSynchronizations().stream()
@@ -159,19 +153,11 @@ public class ChangeFeedStore {
             recorded = new RecordedChanges();
             TransactionSynchronizationManager.registerSynchronization(recorded);
         }
-        return recorded.keys.add(new ChangeKey(tenantId, topic, entityId));
+        return recorded.firstTime(tenantId, topic, entityId);
     }
 
     /** Cột là {@code timestamptz} (micro giây): cắt về micro giây để giá trị đọc lại bằng giá trị đã đặt. */
     private static OffsetDateTime utc(Instant instant) {
         return OffsetDateTime.ofInstant(instant.truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC);
-    }
-
-    private record ChangeKey(UUID tenantId, String topic, UUID entityId) {}
-
-    /** Các thay đổi đã ghi của một transaction; không làm gì khi transaction kết thúc (danh sách đồng bộ tự bỏ). */
-    private static final class RecordedChanges implements TransactionSynchronization {
-
-        private final Set<ChangeKey> keys = new HashSet<>();
     }
 }

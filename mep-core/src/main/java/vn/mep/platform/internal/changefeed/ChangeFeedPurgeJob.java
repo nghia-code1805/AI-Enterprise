@@ -9,12 +9,13 @@ import org.springframework.stereotype.Component;
 import vn.mep.platform.internal.job.JobRunner;
 
 /**
- * Dọn {@code plt.change_feed} quá hạn lưu (ADR 0007, ADR 0017): xóa dòng có {@code changed_at} cũ hơn
- * {@code mep.change-feed.retention} (mặc định 24 giờ) tính từ bean {@code Clock}, của mọi tenant, qua hàm
- * {@code SECURITY DEFINER} {@code plt.purge_change_feed} (ADR 0016), đồng thời đẩy mốc dọn để người đọc có phiên bản cũ hơn
- * mốc biết phải tải lại. Chạy theo {@code mep.jobs.change-feed-purge.cron}, mỗi lần một bản worker nhờ ShedLock, và ghi
- * {@code plt.job_run} qua {@link JobRunner} (số đã xóa là số đã xử lý). Một lần gọi hàm là xong: hàm xóa một lượt theo
- * phiên bản, không theo lô.
+ * Dọn {@code plt.change_feed} quá hạn lưu (ADR 0007, ADR 0017): gọi hàm {@code SECURITY DEFINER} {@code plt.purge_change_feed}
+ * (ADR 0016) với {@code now - mep.change-feed.retention} (mặc định 24 giờ, tính từ bean {@code Clock}). Hàm xóa <b>mọi dòng của mọi
+ * tenant có {@code changed_at} nhỏ hơn mốc đó</b> và, trong cùng câu lệnh, nâng mốc dọn <b>của từng tenant có dòng bị xóa</b>
+ * ({@code plt.change_feed_horizon}) lên {@code seq} lớn nhất đã xóa của tenant đó; tenant không có dòng bị xóa thì mốc đứng
+ * yên nên người dùng của họ không bị tải lại oan. Chạy theo {@code mep.jobs.change-feed-purge.cron}, mỗi lần một bản worker
+ * nhờ ShedLock, và ghi {@code plt.job_run} qua {@link JobRunner} (số dòng đã xóa là số đã xử lý). Một lần gọi hàm là xong,
+ * không chia lô (chi phí cần đo ở M8, xem ADR 0017).
  * <p>
  * Lớp không {@code final} và {@link #run()} là phương thức công khai: {@code @SchedulerLock} bọc bean bằng proxy lớp.
  */

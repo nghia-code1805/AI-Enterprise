@@ -27,7 +27,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.NestedTransactionNotSupportedException;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.changefeed.ChangeFeedStore;
 import vn.mep.platform.internal.changefeed.UpdatesResult;
@@ -48,9 +50,9 @@ import vn.mep.testsupport.TenantFixtures;
  * phiên bản {@code seq} do trigger cấp lúc commit nên tăng đúng thứ tự commit trong một tenant, và {@code UpdatesService} trả lời
  * "từ phiên bản X có gì mới" cho đúng tenant, có {@code reset}/{@code hasMore}.
  * <p>
- * Mọi IT dùng chung một database và mốc dọn {@code plt.change_feed_purge.purged_through} là <b>toàn cục</b>, nên mỗi test dùng
- * tenant ngẫu nhiên của riêng mình, chỉ khẳng định về dòng của mình và tính kỳ vọng theo giá trị đã đọc; không khẳng định số dòng
- * toàn bảng. Test dọn đặt {@code changed_at} ở năm 2001 (xa quá khứ) để chỉ dọn dòng của chính nó.
+ * Mọi IT dùng chung một database và hàm dọn xóa dòng của <b>mọi</b> tenant, nên mỗi test dùng tenant ngẫu nhiên của riêng mình
+ * (mốc dọn cũng theo tenant), chỉ khẳng định về dòng và mốc của mình và tính kỳ vọng theo giá trị đã đọc; không khẳng định số
+ * dòng toàn bảng. Test dọn đặt {@code changed_at} ở năm 2001 (xa quá khứ) để chỉ dọn dòng của chính nó.
  */
 @MepIntegrationTest
 class ChangeFeedIT {
@@ -58,6 +60,12 @@ class ChangeFeedIT {
     private static final String VOUCHER = "tst.sample_voucher";
     private static final String ORDER = "tst.sample_order";
     private static final Duration WAIT = Duration.ofSeconds(15);
+
+    /** {@code changed_at} xa quá khứ của các dòng test dọn (không trùng dòng nào của test khác, đồng hồ test ở năm 2026). */
+    private static final Instant FAR_PAST = Instant.parse("2001-03-01T00:00:00Z");
+
+    /** Mốc hạn lưu truyền cho hàm dọn: chỉ dòng {@link #FAR_PAST} cũ hơn nó. */
+    private static final Instant PURGE_BEFORE = Instant.parse("2002-01-01T00:00:00Z");
 
     @Autowired
     PlatformApi platformApi;
@@ -364,80 +372,292 @@ class ChangeFeedIT {
     }
 
     /**
-     * Tenant im lặng (không có thay đổi nào từ lúc người dùng có phiên bản) bị dọn đẩy mốc vượt phiên bản của người dùng: lần
-     * hỏi đầu tiên sau đó báo {@code reset}, và với {@code version} vừa nhận thì lần sau không {@code reset} nữa (phiên bản
-     * trả về không bao giờ nhỏ hơn mốc dọn).
+     * Mốc dọn theo tenant: dọn dòng cũ của tenant bận không đụng tới tenant im lặng. Người dùng của tenant im lặng giữ phiên bản
+     * cũ (nhỏ hơn mốc của tenant bận) vẫn hỏi bình thường: không {@code reset}, không thay đổi, và vẫn nhận thay đổi mới. Với mốc
+     * dùng chung mọi tenant thì họ bị tải lại cả màn hình ở mỗi lần dọn.
      */
     @Test
-    void quietTenantIsResetOnlyOnce() {
+    void purgeOfAnotherTenantDoesNotResetQuietTenant() {
         UUID quiet = UUID.randomUUID();
         UUID busy = UUID.randomUUID();
+        UUID oldRow = Ids.newId();
         notify(quiet, VOUCHER, Ids.newId());
         long known = pollAs(quiet, null).version();
-        notifyAt(busy, VOUCHER, Ids.newId(), Instant.parse("2001-02-03T04:05:06Z")); // phiên bản lớn hơn known
-        store.purge(Instant.parse("2002-01-01T00:00:00Z"));
+        notifyAt(busy, VOUCHER, oldRow, FAR_PAST); // phiên bản lớn hơn known
+        long busySeq = seqOf(busy, oldRow);
+        assertThat(busySeq).isGreaterThan(known);
 
-        UpdatesResult first = pollAs(quiet, known);
+        long deleted = store.purge(PURGE_BEFORE);
+
+        assertThat(deleted).isGreaterThanOrEqualTo(1);
+        assertThat(horizonOf(busy)).isEqualTo(busySeq);
+        assertThat(horizonOf(quiet))
+                .as("tenant im lặng không có dòng bị dọn nên không có mốc")
+                .isZero();
+        UpdatesResult result = pollAs(quiet, known);
+        assertThat(result.reset()).isFalse();
+        assertThat(result.hasMore()).isFalse();
+        assertThat(result.changes()).isEmpty();
+        assertThat(result.version()).isEqualTo(known);
+
+        UUID later = Ids.newId();
+        notify(quiet, VOUCHER, later);
+        UpdatesResult afterChange = pollAs(quiet, known);
+        assertThat(afterChange.reset()).isFalse();
+        assertThat(afterChange.changes()).containsExactly(entry(VOUCHER, List.of(later)));
+    }
+
+    /**
+     * Tenant có dòng bị dọn: người dùng giữ phiên bản cũ hơn mốc của tenant bị {@code reset} đúng một lần; với {@code version}
+     * vừa nhận (không nhỏ hơn mốc) lần sau không {@code reset} nữa và dòng chảy bình thường tiếp tục.
+     */
+    @Test
+    void purgedTenantIsResetOnceThenNot() {
+        UUID tenant = UUID.randomUUID();
+        UUID oldRow = Ids.newId();
+        notify(tenant, VOUCHER, Ids.newId());
+        long known = pollAs(tenant, null).version();
+        notifyAt(tenant, VOUCHER, oldRow, FAR_PAST);
+        long oldSeq = seqOf(tenant, oldRow);
+
+        store.purge(PURGE_BEFORE);
+
+        UpdatesResult first = pollAs(tenant, known);
         assertThat(first.reset()).isTrue();
         assertThat(first.changes()).isEmpty();
         assertThat(first.hasMore()).isFalse();
-        assertThat(first.version()).isGreaterThan(known);
+        assertThat(first.version()).isEqualTo(oldSeq);
 
-        UpdatesResult second = pollAs(quiet, first.version());
+        UpdatesResult second = pollAs(tenant, first.version());
         assertThat(second.reset()).isFalse();
         assertThat(second.changes()).isEmpty();
         assertThat(second.version()).isEqualTo(first.version());
 
-        // Sau reset dòng chảy bình thường tiếp tục.
         UUID later = Ids.newId();
-        notify(quiet, VOUCHER, later);
-        UpdatesResult third = pollAs(quiet, second.version());
+        notify(tenant, VOUCHER, later);
+        UpdatesResult third = pollAs(tenant, second.version());
         assertThat(third.reset()).isFalse();
         assertThat(third.changes()).containsExactly(entry(VOUCHER, List.of(later)));
     }
 
     @Test
-    void purgeDeletesOldRowsOfEveryTenantAndAdvancesHorizon() {
+    void purgeDeletesOldRowsOfEveryTenantAndAdvancesEachHorizon() {
         UUID tenantA = UUID.randomUUID();
         UUID tenantB = UUID.randomUUID();
         UUID tenantC = UUID.randomUUID();
         UUID oldA = Ids.newId();
+        UUID recentA = Ids.newId();
         UUID oldB = Ids.newId();
         UUID recentC = Ids.newId();
-        Instant longAgo = Instant.parse("2001-03-01T00:00:00Z");
-        notifyAt(tenantA, VOUCHER, oldA, longAgo);
-        notifyAt(tenantB, VOUCHER, oldB, longAgo);
-        notify(tenantC, VOUCHER, recentC); // changed_at theo đồng hồ test (2026), phiên bản lớn hơn hai dòng cũ
+        notifyAt(tenantA, VOUCHER, oldA, FAR_PAST);
+        notifyAt(tenantB, VOUCHER, oldB, FAR_PAST);
+        notify(
+                tenantA, VOUCHER,
+                recentA); // changed_at theo đồng hồ test (2026), phiên bản lớn hơn dòng cũ của chính tenant A
+        notify(tenantC, VOUCHER, recentC);
         long seqOldA = seqOf(tenantA, oldA);
         long seqOldB = seqOf(tenantB, oldB);
         long seqRecentC = seqOf(tenantC, recentC);
-        long horizonBefore = horizon();
 
-        long deleted = store.purge(Instant.parse("2002-01-01T00:00:00Z"));
+        long deleted = store.purge(PURGE_BEFORE);
 
         assertThat(deleted).isGreaterThanOrEqualTo(2);
         assertThat(rowCount(tenantA, oldA)).isZero();
         assertThat(rowCount(tenantB, oldB)).isZero();
+        assertThat(rowCount(tenantA, recentA))
+                .as("dòng mới của cùng tenant không bị dọn")
+                .isEqualTo(1);
         assertThat(rowCount(tenantC, recentC)).as("dòng mới không bị dọn").isEqualTo(1);
-        long horizonAfter = horizon();
-        assertThat(horizonAfter).isGreaterThanOrEqualTo(horizonBefore);
-        assertThat(horizonAfter).isBetween(Math.max(seqOldA, seqOldB), seqRecentC - 1);
-        // Người đọc còn giữ phiên bản cũ hơn mốc phải tải lại; người đọc ở ngay trước dòng còn lại vẫn thấy nó.
+        // Mốc của từng tenant là seq lớn nhất đã xóa của chính tenant đó; tenant không có dòng bị xóa không có mốc.
+        assertThat(horizonOf(tenantA)).isEqualTo(seqOldA);
+        assertThat(horizonOf(tenantB)).isEqualTo(seqOldB);
+        assertThat(horizonOf(tenantC)).isZero();
+        // Người đọc cũ hơn mốc phải tải lại; người đọc ở đúng mốc thấy các dòng còn lại.
         assertThat(pollAs(tenantA, seqOldA - 1).reset()).isTrue();
-        UpdatesResult survivor = pollAs(tenantC, seqRecentC - 1);
-        assertThat(survivor.reset()).isFalse();
-        assertThat(survivor.changes()).containsExactly(entry(VOUCHER, List.of(recentC)));
+        UpdatesResult atHorizon = pollAs(tenantA, seqOldA);
+        assertThat(atHorizon.reset()).isFalse();
+        assertThat(atHorizon.changes()).containsExactly(entry(VOUCHER, List.of(recentA)));
+        UpdatesResult untouched = pollAs(tenantC, seqRecentC - 1);
+        assertThat(untouched.reset()).isFalse();
+        assertThat(untouched.changes()).containsExactly(entry(VOUCHER, List.of(recentC)));
     }
 
     @Test
     void purgeWithNothingOldChangesNothing() {
-        notify(UUID.randomUUID(), VOUCHER, Ids.newId());
-        long horizonBefore = horizon();
+        UUID tenant = UUID.randomUUID();
+        notify(tenant, VOUCHER, Ids.newId());
 
         long deleted = store.purge(Instant.parse("1990-01-01T00:00:00Z"));
 
         assertThat(deleted).isZero();
-        assertThat(horizon()).isEqualTo(horizonBefore);
+        assertThat(horizonOf(tenant)).isZero();
+    }
+
+    /**
+     * Mốc không bao giờ lùi: hai lần dọn liên tiếp nâng mốc theo dòng mới xóa; lần dọn không còn dòng quá hạn của tenant giữ
+     * nguyên mốc; và lần dọn chỉ xóa dòng có seq nhỏ hơn mốc đang có (mốc đã bị nâng sẵn) cũng giữ mốc cao.
+     */
+    @Test
+    void horizonNeverMovesBackwards() {
+        UUID tenant = UUID.randomUUID();
+        UUID first = Ids.newId();
+        UUID second = Ids.newId();
+        UUID third = Ids.newId();
+        notifyAt(tenant, VOUCHER, first, FAR_PAST);
+        long firstSeq = seqOf(tenant, first);
+        store.purge(PURGE_BEFORE);
+        assertThat(horizonOf(tenant)).isEqualTo(firstSeq);
+
+        notifyAt(tenant, VOUCHER, second, FAR_PAST);
+        long secondSeq = seqOf(tenant, second);
+        store.purge(PURGE_BEFORE);
+        assertThat(horizonOf(tenant)).isEqualTo(secondSeq).isGreaterThan(firstSeq);
+
+        // Không có dòng nào quá hạn của tenant: mốc đứng yên.
+        store.purge(PURGE_BEFORE);
+        assertThat(horizonOf(tenant)).isEqualTo(secondSeq);
+
+        // Mốc đã cao hơn mọi dòng sắp xóa: giữ mốc cao (greatest), không hạ về seq của dòng vừa xóa.
+        notifyAt(tenant, VOUCHER, third, FAR_PAST);
+        long thirdSeq = seqOf(tenant, third);
+        long raised = thirdSeq + 1_000_000L;
+        MepPostgres.jdbcAsSuperuser()
+                .update("update plt.change_feed_horizon set purged_through = ? where tenant_id = ?", raised, tenant);
+        store.purge(PURGE_BEFORE);
+        assertThat(rowCount(tenant, third)).isZero();
+        assertThat(horizonOf(tenant)).isEqualTo(raised);
+    }
+
+    /**
+     * Dòng chưa hết hạn nhưng có seq nhỏ hơn mốc: một giao dịch báo thay đổi trước (nên {@code changed_at} xa quá khứ) mà commit
+     * sau một giao dịch khác báo muộn hơn. Hàm dọn xóa dòng hết hạn và nâng mốc lên seq của nó, dòng chưa hết hạn nằm lại. Người
+     * đọc ở phiên bản cũ hơn mốc bị {@code reset} (thừa nhưng an toàn), người đọc ở mốc không sót gì.
+     */
+    @Test
+    void unexpiredRowBelowHorizonStaysAndReadersAtHorizonMissNothing() {
+        UUID tenant = UUID.randomUUID();
+        UUID late = Ids.newId(); // báo trước (changed_at xa quá khứ) nhưng commit sau
+        UUID early = Ids.newId(); // báo sau (changed_at hiện tại) nhưng commit trước
+        TransactionTemplate requiresNew = new TransactionTemplate(tx.getTransactionManager());
+        requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        long since = pollAs(tenant, null).version();
+
+        TenantFixtures.runAsTenant(
+                tenant,
+                () -> tx.executeWithoutResult(outer -> {
+                    Instant now = clock.instant();
+                    clock.setInstant(FAR_PAST);
+                    platformApi.notifyChange(VOUCHER, late);
+                    clock.setInstant(now);
+                    requiresNew.executeWithoutResult(inner -> platformApi.notifyChange(VOUCHER, early));
+                }));
+        long earlySeq = seqOf(tenant, early);
+        long lateSeq = seqOf(tenant, late);
+        assertThat(lateSeq)
+                .as("giao dịch ngoài commit sau nên có phiên bản lớn hơn")
+                .isGreaterThan(earlySeq);
+
+        store.purge(PURGE_BEFORE);
+
+        assertThat(rowCount(tenant, late)).isZero();
+        assertThat(rowCount(tenant, early)).as("dòng chưa hết hạn nằm lại").isEqualTo(1);
+        assertThat(horizonOf(tenant)).isEqualTo(lateSeq);
+        assertThat(pollAs(tenant, since).reset()).isTrue();
+        UpdatesResult atHorizon = pollAs(tenant, lateSeq);
+        assertThat(atHorizon.reset()).isFalse();
+        assertThat(atHorizon.changes()).isEmpty();
+    }
+
+    /** Mỗi tenant chỉ thấy mốc của chính mình (RLS trên {@code plt.change_feed_horizon}). */
+    @Test
+    void horizonIsIsolatedPerTenant() {
+        UUID tenantA = UUID.randomUUID();
+        UUID tenantB = UUID.randomUUID();
+        UUID tenantC = UUID.randomUUID();
+        notifyAt(tenantA, VOUCHER, Ids.newId(), FAR_PAST);
+        notifyAt(tenantB, VOUCHER, Ids.newId(), FAR_PAST);
+        notify(tenantC, VOUCHER, Ids.newId());
+
+        store.purge(PURGE_BEFORE);
+
+        assertThat(visibleHorizonTenants(tenantA)).containsExactly(tenantA);
+        assertThat(visibleHorizonTenants(tenantB)).containsExactly(tenantB);
+        assertThat(visibleHorizonTenants(tenantC)).isEmpty();
+        assertThat(inTenant(
+                        tenantB,
+                        () -> jdbc.sql("select count(*) from plt.change_feed_horizon where tenant_id = :id")
+                                .param("id", tenantA)
+                                .query(Long.class)
+                                .single()))
+                .as("tenant B không thấy mốc của tenant A dù hỏi đích danh")
+                .isZero();
+    }
+
+    /**
+     * Canh một giả định của việc gộp trùng: không có đường nào tới savepoint. {@code JpaTransactionManager} với
+     * {@code HibernateJpaDialect} không hỗ trợ {@code Propagation.NESTED}, nên rollback về savepoint (xóa dòng đã insert mà tập
+     * "đã báo" vẫn nhớ) không xảy ra. Nếu test này đỏ vì nền đã đổi thì {@code RecordedChanges} (đã xử lý savepoint, có
+     * {@code RecordedChangesTest}) phải được kiểm lại với transaction manager mới.
+     */
+    @Test
+    void nestedTransactionsAreNotSupported() {
+        UUID tenant = UUID.randomUUID();
+        AbstractPlatformTransactionManager manager = (AbstractPlatformTransactionManager) tx.getTransactionManager();
+        boolean before = manager.isNestedTransactionAllowed();
+        manager.setNestedTransactionAllowed(true); // dù bật cờ, dialect JPA cũng không có savepoint
+        try {
+            TransactionTemplate nested = new TransactionTemplate(manager);
+            nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+
+            Throwable thrown = catchThrowable(() -> TenantFixtures.runAsTenant(
+                    tenant, () -> tx.executeWithoutResult(outer -> nested.executeWithoutResult(inner -> {}))));
+
+            assertThat(thrown).isInstanceOf(NestedTransactionNotSupportedException.class);
+        } finally {
+            manager.setNestedTransactionAllowed(before);
+        }
+    }
+
+    /**
+     * Dòng không gán được {@code seq} lúc commit (ở đây: biến phiên {@code app.tenant_id} bị đổi sang tenant khác sau khi insert nên
+     * RLS ẩn dòng khỏi câu {@code update} của trigger) phải làm hỏng commit. Nếu không, dòng commit với {@code seq = null}: người
+     * đọc không bao giờ thấy và hàm dọn không bao giờ xóa, tức là thay đổi mất trong im lặng.
+     */
+    @Test
+    void rowThatCannotBeNumberedFailsTheCommit() {
+        UUID tenant = UUID.randomUUID();
+        UUID entity = Ids.newId();
+
+        Throwable thrown = catchThrowable(() -> TenantFixtures.runAsTenant(
+                tenant,
+                () -> tx.executeWithoutResult(status -> {
+                    platformApi.notifyChange(VOUCHER, entity);
+                    jdbc.sql("select set_config('app.tenant_id', :other, true)")
+                            .param("other", UUID.randomUUID().toString())
+                            .query(String.class)
+                            .single();
+                })));
+
+        assertThat(thrown).isNotNull();
+        assertThat(SqlStates.of(thrown)).as("raise exception của trigger").isEqualTo("P0001");
+        assertThat(rowCount(tenant, entity))
+                .as("commit hỏng nên không có dòng nào")
+                .isZero();
+    }
+
+    /**
+     * Thứ tự {@code seq} = thứ tự commit chỉ đúng khi sequence không giữ trước khối giá trị cho từng phiên ({@code cache 1}) và
+     * không quay vòng: canh để không ai "tối ưu" sequence mà phá lời hứa "không sót thay đổi".
+     */
+    @Test
+    void sequenceHasNoCacheAndDoesNotCycle() {
+        var sequence = jdbc.sql(
+                        "select seqcache, seqcycle from pg_sequence where seqrelid = 'plt.change_feed_seq'::regclass")
+                .query((rs, rowNum) -> java.util.Map.entry(rs.getLong("seqcache"), rs.getBoolean("seqcycle")))
+                .single();
+
+        assertThat(sequence.getKey()).isEqualTo(1L);
+        assertThat(sequence.getValue()).isFalse();
     }
 
     /**
@@ -452,9 +672,10 @@ class ChangeFeedIT {
                 "delete from plt.change_feed",
                 "update plt.change_feed set topic = 'abc.def'",
                 "update plt.change_feed set entity_id = gen_random_uuid()",
-                "update plt.change_feed_purge set purged_through = 0",
-                "delete from plt.change_feed_purge",
-                "insert into plt.change_feed_purge (id, purged_through, purged_at) values (gen_random_uuid(), 0, now())")) {
+                "update plt.change_feed_horizon set purged_through = 0",
+                "delete from plt.change_feed_horizon",
+                "insert into plt.change_feed_horizon (id, tenant_id, purged_through, purged_at)"
+                        + " values (gen_random_uuid(), gen_random_uuid(), 1, now())")) {
             assertThatThrownBy(() -> app.update(statement))
                     .as(statement)
                     .satisfies(denied -> assertThat(SqlStates.of(denied)).isEqualTo("42501"));
@@ -565,11 +786,24 @@ class ChangeFeedIT {
         return seq;
     }
 
-    private long horizon() {
-        Long value = jdbc.sql("select purged_through from plt.change_feed_purge")
-                .query(Long.class)
-                .single();
-        return value;
+    /** Mốc dọn của tenant (0 khi tenant chưa từng có dòng bị dọn), đọc dưới RLS của chính tenant. */
+    private long horizonOf(UUID tenant) {
+        Long value = inTenant(
+                tenant,
+                () -> jdbc.sql("select coalesce(max(purged_through), 0) from plt.change_feed_horizon")
+                        .query(Long.class)
+                        .single());
+        return value == null ? 0 : value;
+    }
+
+    /** Các tenant có dòng mốc mà phiên của {@code tenant} thấy được. */
+    private List<UUID> visibleHorizonTenants(UUID tenant) {
+        List<UUID> visible = inTenant(
+                tenant,
+                () -> jdbc.sql("select tenant_id from plt.change_feed_horizon")
+                        .query(UUID.class)
+                        .list());
+        return visible == null ? List.of() : visible;
     }
 
     private static void await(CountDownLatch latch) {
