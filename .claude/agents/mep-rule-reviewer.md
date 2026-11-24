@@ -17,7 +17,7 @@ Mặc định: toàn bộ thay đổi chưa commit — `git status --short`, `gi
 
 **B. Dữ liệu và multi-tenant** — bảng nghiệp vụ có `tenant_id` + RLS + policy; tenant lấy từ JWT, không từ request; phạm vi đơn vị lọc cùng tenant; không khóa ngoại/join chéo schema; module chỉ đọc/ghi schema của mình.
 
-**C. Tiền và số lượng** — `BigDecimal` (VND scale 0; đơn giá, số lượng scale 4), không `double`/`float`, không `new BigDecimal(double)`, `divide` có RoundingMode, so sánh bằng `compareTo`; `numeric` trong SQL.
+**C. Tiền và số lượng** — `BigDecimal` (VND scale 0; đơn giá, số lượng scale 4), không `double`/`float`, không `new BigDecimal(double)`, làm tròn chỉ qua `Amounts` (`vnd`, `lineAmount`, `vndPercentOf`, `divide`; HALF_UP, một lần ở cuối phép tính, ADR 0015) — `setScale`/`divide`/`round` có `RoundingMode` hay `MathContext` ngoài `Amounts` là vi phạm (`ROUNDING_ONLY_IN_AMOUNTS`), so sánh bằng `compareTo`; `numeric` trong SQL.
 
 **D. Chứng từ** — đúng vòng đời; số cấp khi duyệt với khóa dòng; chặn người lập tự duyệt; đã duyệt/ghi sổ không sửa/xóa, chỉ đảo; nhật ký thay đổi; nhãn lưu trữ, mã băm khi ghi sổ.
 

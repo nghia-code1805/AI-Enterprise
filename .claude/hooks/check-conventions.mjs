@@ -113,7 +113,7 @@ function checkJava(rel, src) {
     if (args !== null && args.trim() && topLevelCommas(args) === 0) unsafeDivide.push(lineOf(m.index));
   }
   if (unsafeDivide.length) {
-    warns.push(`${rel} dòng ${unsafeDivide.join(', ')}: divide(x) một đối số ném ArithmeticException khi chia không hết — truyền scale và RoundingMode (chế độ làm tròn chưa chốt: xem .claude/CLAUDE.md).`);
+    warns.push(`${rel} dòng ${unsafeDivide.join(', ')}: divide(x) một đối số ném ArithmeticException khi chia không hết — dùng Amounts.divide/vnd/lineAmount (HALF_UP, ADR 0015); setScale/divide có RoundingMode hay MathContext ngoài Amounts bị ROUNDING_ONLY_IN_AMOUNTS chặn trong build.`);
   }
 
   // 3. Tham số pháp lý viết cứng (ADR 0006).
