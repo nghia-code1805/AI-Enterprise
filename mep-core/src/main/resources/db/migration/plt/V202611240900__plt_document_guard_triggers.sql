@@ -62,7 +62,11 @@ begin
     for v_head_id in select distinct h from unnest(v_head_ids) as h where h is not null loop
         -- Đọc theo quyền và tenant của người gọi (không security definer): đầu của tenant khác không thấy được, và khóa ngoại
         -- ghép (tenant_id, <đầu>_id) đã buộc dòng cùng tenant với đầu.
-        execute format('select status from %s where id = $1', v_head_table) into v_status using v_head_id;
+        -- for share: khóa dòng đầu xung đột với update ghi sổ đầu (for no key update) nhưng không xung đột với khóa của khóa
+        -- ngoại (for key share) hay với một for share khác. Nhờ vậy ở READ COMMITTED, đổi dòng khi đầu đang được ghi sổ ở
+        -- transaction khác thì chờ transaction đó xong rồi đọc lại trạng thái đã commit (POSTED -> MEP02), còn ghi sổ đầu thì
+        -- chờ các thay đổi dòng đang dở; không còn khe hở dòng lọt vào đầu vừa ghi sổ.
+        execute format('select status from %s where id = $1 for share', v_head_table) into v_status using v_head_id;
         if v_status is not distinct from 'POSTED' then
             raise exception using
                 errcode = 'MEP02',
@@ -80,4 +84,4 @@ end;
 $$;
 
 comment on function plt.forbid_line_change_when_header_posted() is
-    'Trigger before insert or update or delete for each row của bảng dòng, tham số: tg_argv[0] = bảng đầu có schema (''sal.sales_order''), tg_argv[1] = cột của bảng dòng trỏ về id của đầu (''sales_order_id''). Đầu chứng từ của dòng (cũ và/hoặc mới) đang POSTED thì báo lỗi MEP02. Đọc đầu bằng select status from <bảng đầu> where id = ... theo quyền và tenant của người gọi, không khóa dòng đầu: bước ghi sổ phải khóa đầu (select for update) nếu cần chặn cả dòng đang thêm song song. Đầu phải có cột id và status';
+    'Trigger before insert or update or delete for each row của bảng dòng, tham số: tg_argv[0] = bảng đầu có schema (''sal.sales_order''), tg_argv[1] = cột của bảng dòng trỏ về id của đầu (''sales_order_id''). Đầu chứng từ của dòng (cũ và/hoặc mới) đang POSTED thì báo lỗi MEP02. Đọc đầu bằng select status from <bảng đầu> where id = ... for share theo quyền và tenant của người gọi: khóa share trên dòng đầu giữ tới hết transaction, xung đột với update ghi sổ đầu nên thay đổi dòng chờ ghi sổ đang dở của cùng đầu (rồi đọc lại trạng thái đã commit, POSTED thì MEP02) và ghi sổ đầu chờ thay đổi dòng đang dở; hai thay đổi dòng của cùng đầu không chặn nhau. Cẩn thận khi hai transaction cùng thay đổi dòng rồi cùng sửa đầu: cả hai giữ share, mỗi bên chờ bên kia nên PostgreSQL báo deadlock, vì vậy luồng ghi chứng từ nên khóa đầu trước (select for update) rồi mới đụng dòng. Đầu phải có cột id và status, người gọi có quyền update trên bảng đầu';

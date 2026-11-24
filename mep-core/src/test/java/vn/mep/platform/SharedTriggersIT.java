@@ -9,9 +9,16 @@ import static vn.mep.testsupport.TenantFixtures.runAsTenant;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -326,6 +333,95 @@ class SharedTriggersIT {
         });
     }
 
+    /**
+     * Khe hở đã đóng: dòng đổi trong lúc đầu đang được ghi sổ ở transaction khác không được lọt qua. Kết nối 1 ghi sổ đầu
+     * (APPROVED sang POSTED) chưa commit; kết nối 2 sửa một dòng của đầu đó và phải bị chặn chờ (trigger lấy {@code for share}
+     * trên dòng đầu, xung đột với update ghi sổ); kết nối 1 commit thì kết nối 2 đọc lại trạng thái đã commit và bị MEP02.
+     * Không dùng giờ chờ cố định làm đồng bộ: chờ tới khi PostgreSQL báo kết nối 2 đang chờ khóa, có hạn chót.
+     */
+    @Test
+    void lineChangeWaitsForConcurrentPostingAndIsRejected() throws Exception {
+        UUID document = UUID.randomUUID();
+        UUID line = UUID.randomUUID();
+        inTenantA(() -> insertDocument(document, "APPROVED"));
+        inTenantA(() -> insertLine(line, document, 1));
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try (Connection posting = openAppTransaction();
+                Connection lineChange = openAppTransaction();
+                Connection monitor = openAppMonitor()) {
+            try {
+                executeUpdate(posting, "update tst.sample_document set status = 'POSTED' where id = ?", document);
+
+                CompletableFuture<Integer> lineChangePid = new CompletableFuture<>();
+                Future<Integer> blockedUpdate = executor.submit(() -> {
+                    lineChangePid.complete(backendPid(lineChange));
+                    return executeUpdate(
+                            lineChange, "update tst.sample_document_line set quantity = 5 where id = ?", line);
+                });
+                awaitLockWait(monitor, lineChangePid.get(10, TimeUnit.SECONDS), blockedUpdate);
+                assertThat(blockedUpdate.isDone())
+                        .as("sửa dòng phải còn chờ ghi sổ đầu")
+                        .isFalse();
+
+                posting.commit();
+
+                Throwable thrown = catchThrowable(() -> blockedUpdate.get(10, TimeUnit.SECONDS));
+                assertThat(thrown).isInstanceOf(ExecutionException.class);
+                assertThat(SqlStates.of(thrown)).isEqualTo("MEP02");
+            } finally {
+                posting.rollback();
+                lineChange.rollback();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(inTenantA(() -> statusOf(document))).isEqualTo("POSTED");
+        assertThat(inTenantA(() -> quantityOf(line))).isEqualTo(1L);
+    }
+
+    /**
+     * Chiều ngược lại của cùng khóa: ghi sổ đầu chờ thay đổi dòng đang dở. Kết nối 1 sửa dòng (giữ {@code for share} trên đầu)
+     * chưa commit; kết nối 2 ghi sổ đầu và phải chờ; kết nối 1 commit thì việc ghi sổ chạy tiếp, dòng giữ thay đổi đã commit.
+     */
+    @Test
+    void postingWaitsForInFlightLineChange() throws Exception {
+        UUID document = UUID.randomUUID();
+        UUID line = UUID.randomUUID();
+        inTenantA(() -> insertDocument(document, "APPROVED"));
+        inTenantA(() -> insertLine(line, document, 1));
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try (Connection lineChange = openAppTransaction();
+                Connection posting = openAppTransaction();
+                Connection monitor = openAppMonitor()) {
+            try {
+                executeUpdate(lineChange, "update tst.sample_document_line set quantity = 5 where id = ?", line);
+
+                CompletableFuture<Integer> postingPid = new CompletableFuture<>();
+                Future<Integer> blockedPosting = executor.submit(() -> {
+                    postingPid.complete(backendPid(posting));
+                    return executeUpdate(
+                            posting, "update tst.sample_document set status = 'POSTED' where id = ?", document);
+                });
+                awaitLockWait(monitor, postingPid.get(10, TimeUnit.SECONDS), blockedPosting);
+                assertThat(blockedPosting.isDone())
+                        .as("ghi sổ đầu phải còn chờ sửa dòng")
+                        .isFalse();
+
+                lineChange.commit();
+
+                assertThat(blockedPosting.get(10, TimeUnit.SECONDS)).isEqualTo(1);
+                posting.commit();
+            } finally {
+                lineChange.rollback();
+                posting.rollback();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(inTenantA(() -> statusOf(document))).isEqualTo("POSTED");
+        assertThat(inTenantA(() -> quantityOf(line))).isEqualTo(5L);
+    }
+
     /** {@code TRUNCATE} không đi qua trigger từng dòng nên bảng chỉ thêm cần trigger riêng; chủ bảng cũng bị chặn. */
     @Test
     void appendOnlyTableCannotBeTruncatedEvenByOwner() throws SQLException {
@@ -336,6 +432,69 @@ class SharedTriggersIT {
             assertThat(SqlStates.of(thrown)).isEqualTo("MEP03");
             assertThat(thrown.getMessage()).contains("tst.sample_log");
         });
+    }
+
+    /**
+     * Kết nối {@code mep_app} riêng, tắt autocommit, đã đặt tenant A và {@code lock_timeout} 10 giây cho transaction đang mở
+     * (lỡ sai thì test lỗi chứ không treo).
+     */
+    private static Connection openAppTransaction() throws SQLException {
+        Connection connection = DriverManager.getConnection(MepPostgres.jdbcUrl(), MepPostgres.APP, MepPostgres.APP);
+        connection.setAutoCommit(false);
+        try (PreparedStatement statement = connection.prepareStatement(
+                "select set_config('app.tenant_id', ?, true), set_config('lock_timeout', '10s', true)")) {
+            statement.setString(1, TENANT_A.toString());
+            statement.execute();
+        }
+        return connection;
+    }
+
+    /** Kết nối {@code mep_app} autocommit chỉ để xem {@code pg_stat_activity} của các kết nối cùng role. */
+    private static Connection openAppMonitor() throws SQLException {
+        return DriverManager.getConnection(MepPostgres.jdbcUrl(), MepPostgres.APP, MepPostgres.APP);
+    }
+
+    private static int executeUpdate(Connection connection, String sql, UUID id) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, id);
+            return statement.executeUpdate();
+        }
+    }
+
+    private static int backendPid(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+                var rs = statement.executeQuery("select pg_backend_pid()")) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    /**
+     * Chờ (hỏi lại, có hạn chót 10 giây) tới khi backend {@code pid} đang chờ một khóa theo {@code pg_stat_activity}. Nếu
+     * việc đang chạy ở backend đó đã xong mà chưa từng chờ thì báo lỗi ngay: nghĩa là khóa không có tác dụng.
+     */
+    private static void awaitLockWait(Connection monitor, int pid, Future<?> work) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!isWaitingForLock(monitor, pid)) {
+            assertThat(work.isDone())
+                    .as("kết nối %d đã chạy xong mà không chờ khóa nào", pid)
+                    .isFalse();
+            assertThat(System.nanoTime())
+                    .as("hết hạn chờ kết nối %d vào trạng thái chờ khóa", pid)
+                    .isLessThan(deadline);
+            Thread.sleep(20);
+        }
+    }
+
+    private static boolean isWaitingForLock(Connection monitor, int pid) throws SQLException {
+        try (PreparedStatement statement = monitor.prepareStatement(
+                "select count(*) from pg_stat_activity where pid = ? and wait_event_type = 'Lock'")) {
+            statement.setInt(1, pid);
+            try (var rs = statement.executeQuery()) {
+                rs.next();
+                return rs.getInt(1) == 1;
+            }
+        }
     }
 
     /** Việc chạy trên một {@link Statement} của kết nối {@code mep_owner}; được phép ném {@link SQLException}. */

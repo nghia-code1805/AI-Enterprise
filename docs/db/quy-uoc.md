@@ -127,7 +127,12 @@ Năm hàm ở schema `plt` (migration `V202611221320__plt_shared_trigger_functio
 
 - `forbid_delete_unless_draft`, `forbid_change_when_posted` và `forbid_status_regression` đọc cột `id` và `status` của dòng cũ (`status` là chữ `DRAFT`, `POSTED`…), nên bảng dùng chúng phải có đúng hai cột đó, và **`status` phải `not null`** (như mọi cột trạng thái, kèm `check`). `plt.append_only()` không đòi cột nào. `plt.forbid_line_change_when_header_posted()` đòi bảng đầu có `id` và `status`, còn bảng dòng có cột trỏ về đầu (tham số thứ hai).
 - `forbid_status_regression` và `forbid_change_when_posted` bổ sung nhau, không thay nhau: hàm sau chặn sửa **mọi cột** của dòng đã `POSTED` (`MEP02`), hàm trước chặn **đổi trạng thái lùi** từ `APPROVED` (`MEP04`) mà vẫn cho sửa nội dung khi giữ nguyên trạng thái. Trigger `before` chạy theo thứ tự tên trigger, nên đặt tên `…_forbid_change_when_posted` (xếp trước) và `…_forbid_status_regression`: dòng `POSTED` ra `MEP02` trước.
-- Hàm chặn dòng đọc đầu bằng `select status from <đầu> where id = …` theo quyền và tenant của người gọi, **không khóa dòng đầu**: bước ghi sổ chứng từ phải khóa đầu (`select … for update`) nếu cần chặn cả dòng đang được thêm song song ở transaction khác.
+- Hàm chặn dòng đọc đầu bằng `select status from <đầu> where id = … for share` theo quyền và tenant của người gọi (người gọi cần quyền `update` trên bảng đầu, như `mep_app`). Khóa `share` trên dòng đầu giữ tới hết transaction, xung đột với `update` ghi sổ đầu nhưng không xung đột với khóa của khóa ngoại hay với một `for share` khác. Hệ quả cho việc chờ khóa:
+  - sửa dòng trong lúc đầu đang được ghi sổ ở transaction khác thì **chờ** transaction đó xong, rồi đọc lại trạng thái đã commit (`POSTED` thì `MEP02`), nên không còn khe hở dòng lọt vào đầu vừa ghi sổ;
+  - ghi sổ đầu thì chờ các thay đổi dòng đang dở của đầu đó;
+  - hai thay đổi dòng của cùng một đầu không chặn nhau;
+  - chờ quá `lock_timeout` thì lỗi `55P03` (ra 503 `MEP-API-BUSY`), không chờ mãi;
+  - cẩn thận **deadlock**: hai transaction cùng sửa dòng của một đầu rồi cùng `update` đầu (ví dụ cập nhật tổng) thì mỗi bên giữ `share` và chờ bên kia; luồng ghi chứng từ nên khóa đầu trước (`select … for update`), rồi mới đụng dòng và sửa đầu.
 - Các hàm so sánh bằng `is distinct from`, nên nếu bảng lỡ để `status` NULL thì hành vi vẫn xác định: dòng NULL không phải nháp (xóa bị `MEP01` chặn) và không phải `POSTED` (sửa được, để sửa lại dữ liệu hỏng). `SharedTriggersIT` kiểm cả hai trường hợp.
 - Trigger gắn vào bảng nào thì viết trong migration của schema sở hữu bảng đó; không tạo hàm riêng mỗi schema:
 
