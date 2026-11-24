@@ -31,6 +31,8 @@ mep:
     idempotency-purge:
       cron: "0 */15 * * * *" # mỗi 15 phút
       batch-size: 1000 # bản ghi xóa mỗi lô; một lần chạy tối đa 100 lô
+      lock-at-least-for: PT30S # giữ khóa ShedLock tối thiểu bấy lâu sau khi xong (chống bản worker khác chạy lại ngay); test đặt PT0S
     job-run-purge:
       cron: "0 0 3 * * *" # 03:00 hằng ngày
       retention: 90d # giữ lịch sử chạy job bao lâu
+      lock-at-least-for: PT30S

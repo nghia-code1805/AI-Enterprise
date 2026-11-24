@@ -55,7 +55,9 @@ class SchemaLintIT {
             "plt.flyway_schema_history",
             "Bảng lịch sử do Flyway tự tạo",
             "plt.shedlock",
-            "ShedLock cần khóa chính name (tên job) và đọc ghi bảng theo tên cột cố định, không theo id uuid");
+            "ShedLock cần khóa chính name (tên job), đọc ghi bảng theo tên cột cố định không theo id uuid, và hai cột"
+                    + " thời điểm kiểu timestamp ghi bằng timezone('utc', CURRENT_TIMESTAMP) (không phải timestamptz, để so sánh không"
+                    + " đổi theo múi giờ của phiên)");
 
     @Test
     void everyMigratedTableFollowsTheConventions() {

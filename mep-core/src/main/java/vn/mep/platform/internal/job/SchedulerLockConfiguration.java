@@ -17,10 +17,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * bản cùng giữ khóa (ngoại lệ có chủ ý của quy tắc "giờ lấy từ bean Clock"). {@code lockAtMostFor} mặc định 10 phút: bản
  * worker chết giữa chừng thì sau chừng đó bản khác chạy được job; job nào chạy lâu hơn khai {@code lockAtMostFor} riêng.
  * <p>
- * Lưu ý: ShedLock ghi {@code timezone('utc', CURRENT_TIMESTAMP)} (kiểu {@code timestamp} không múi giờ) vào cột
- * {@code timestamptz}, nên PostgreSQL đổi theo múi giờ của phiên; driver JDBC đặt múi giờ phiên bằng múi giờ mặc định
- * của JVM. Mọi bản worker phải cùng múi giờ JVM (cùng image, đặt {@code -Duser.timezone=UTC} cho chắc), nếu không khóa
- * lệch nhau theo độ chênh múi giờ.
+ * Hai cột {@code lock_until}, {@code locked_at} của {@code plt.shedlock} là {@code timestamp} (không múi giờ) và ShedLock
+ * ghi vào đó {@code timezone('utc', CURRENT_TIMESTAMP)}, tức giờ UTC: mọi phép so sánh là {@code timestamp} với
+ * {@code timestamp} nên không phụ thuộc múi giờ của phiên (driver JDBC đặt bằng múi giờ mặc định của JVM) và các bản
+ * worker không cần cùng múi giờ JVM. Đổi hai cột sang {@code timestamptz} sẽ làm giá trị ghi bị hiểu theo múi giờ phiên
+ * lúc ghi và so theo múi giờ phiên lúc đọc, lệch hàng giờ khi hai bản worker khác múi giờ ({@code WorkerProfileIT} giữ
+ * điều này).
  */
 @Configuration(proxyBeanMethods = false)
 @Profile("worker")

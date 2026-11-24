@@ -20,6 +20,10 @@ import vn.mep.testsupport.sample.JobProbeService;
  *       theo lịch giữa các test; test gọi thẳng {@code run()} của job;</li>
  *   <li>{@code spring.flyway.enabled=true}: {@code application-worker.yml} tắt Flyway, nhưng test có thể chạy một mình trên
  *       database còn trống;</li>
+ *   <li>{@code mep.jobs.<tên>.lock-at-least-for=PT0S} cho hai job: ShedLock mặc định giữ khóa tối thiểu 30 giây sau khi job
+ *       xong (chống bản worker khác chạy lại ngay), nên không gọi được {@code run()} lần hai trong cùng một lượt test;
+ *       đặt {@code PT0S} thì gọi thoải mái, còn khóa vẫn là khóa thật ({@code WorkerProfileIT} kiểm nó vẫn chặn khi có
+ *       bản khác đang giữ);</li>
  *   <li>nạp sẵn {@link JobProbeService} (service mẫu có {@code @PreAuthorize}).</li>
  * </ul>
  * <b>Mọi IT dùng annotation này phải giữ y nguyên cấu hình context</b> (không thêm {@code @Import},
@@ -34,6 +38,12 @@ import vn.mep.testsupport.sample.JobProbeService;
 @Inherited
 @MepIntegrationTest
 @ActiveProfiles({"api", "worker"})
-@TestPropertySource(properties = {"mep.worker.scheduling.enabled=false", "spring.flyway.enabled=true"})
+@TestPropertySource(
+        properties = {
+            "mep.worker.scheduling.enabled=false",
+            "spring.flyway.enabled=true",
+            "mep.jobs.idempotency-purge.lock-at-least-for=PT0S",
+            "mep.jobs.job-run-purge.lock-at-least-for=PT0S"
+        })
 @Import(JobProbeService.class)
 public @interface MepWorkerIntegrationTest {}

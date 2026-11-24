@@ -27,6 +27,9 @@ public class IdempotencyPurgeJob {
 
     static final String NAME = "idempotency-purge";
 
+    /** Giữ khóa tối thiểu bấy lâu sau khi chạy xong (mặc định 30 giây); test đặt {@code PT0S} để gọi {@code run()} nhiều lần. */
+    static final String LOCK_AT_LEAST_FOR = "${mep.jobs.idempotency-purge.lock-at-least-for:PT30S}";
+
     private static final int MAX_BATCHES = 100;
 
     private final JobRunner runner;
@@ -46,7 +49,7 @@ public class IdempotencyPurgeJob {
     }
 
     @Scheduled(cron = "${mep.jobs.idempotency-purge.cron}")
-    @SchedulerLock(name = NAME, lockAtLeastFor = "PT30S")
+    @SchedulerLock(name = NAME, lockAtLeastFor = LOCK_AT_LEAST_FOR)
     public void run() {
         runner.run(NAME, Set.of(), () -> {
             long total = 0;

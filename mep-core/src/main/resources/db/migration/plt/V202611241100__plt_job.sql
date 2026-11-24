@@ -1,11 +1,11 @@
 -- Khung job của worker (ADR 0017): khóa chạy job giữa nhiều bản core-worker (ShedLock) và nhật ký mỗi lần chạy job.
 -- Quy ước: docs/adr/0005-schema-va-flyway-theo-module.md và docs/db/quy-uoc.md. Luôn ghi rõ schema.
 
--- global: khóa job theo lịch dùng chung mọi tenant; ShedLock đọc ghi bảng này theo tên cột cố định nên khóa chính là name, không phải id uuid (SchemaLintIT miễn bảng này)
+-- global: khóa job theo lịch dùng chung mọi tenant; ShedLock đọc ghi bảng này theo tên cột cố định nên khóa chính là name, không phải id uuid, và hai cột thời điểm là timestamp (UTC) chứ không phải timestamptz, đúng DDL PostgreSQL của ShedLock (SchemaLintIT miễn bảng này)
 create table plt.shedlock (
     name       varchar(64)  primary key,  -- tên job, khớp @SchedulerLock(name = ...)
-    lock_until timestamptz  not null,     -- giữ khóa đến lúc này (giờ database, ShedLock usingDbTime)
-    locked_at  timestamptz  not null,
+    lock_until timestamp    not null,     -- giữ khóa đến lúc này, giờ UTC (ShedLock usingDbTime ghi timezone('utc', CURRENT_TIMESTAMP))
+    locked_at  timestamp    not null,     -- giờ UTC như trên
     locked_by  varchar(255) not null      -- tên máy chạy job
 );
 
@@ -27,8 +27,8 @@ create index job_run_job_name_started_idx on plt.job_run (job_name, started_at d
 
 comment on table plt.shedlock is 'global: khóa job theo lịch giữa nhiều bản core-worker (ShedLock, giờ database); mỗi job một dòng, hết hạn tự nhả (ADR 0017)';
 comment on column plt.shedlock.name is 'Tên job, khớp tên trong @SchedulerLock';
-comment on column plt.shedlock.lock_until is 'Giữ khóa đến thời điểm này; quá thì bản worker khác chạy được job';
-comment on column plt.shedlock.locked_at is 'Thời điểm lấy khóa lần gần nhất';
+comment on column plt.shedlock.lock_until is 'Giữ khóa đến thời điểm này, giờ UTC dạng timestamp không múi giờ (ShedLock ghi timezone(''utc'', CURRENT_TIMESTAMP)); quá thì bản worker khác chạy được job. Cố ý không phải timestamptz: so sánh timestamp với timestamp không đổi theo múi giờ của phiên, nên máy worker nào cũng như nhau';
+comment on column plt.shedlock.locked_at is 'Thời điểm lấy khóa lần gần nhất, giờ UTC dạng timestamp không múi giờ';
 comment on column plt.shedlock.locked_by is 'Tên máy đang giữ khóa';
 
 comment on table plt.job_run is 'global: nhật ký mỗi lần chạy job của worker (RUNNING rồi SUCCEEDED hoặc FAILED), giữ theo mep.jobs.job-run-purge.retention rồi job job-run-purge dọn (ADR 0017)';
