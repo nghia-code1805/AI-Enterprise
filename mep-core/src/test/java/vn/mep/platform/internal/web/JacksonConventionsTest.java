@@ -15,6 +15,7 @@ import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.platform.internal.json.PlatformJson;
 
 /**
  * Kiểm quy ước JSON của lõi ({@link JacksonConfiguration}) trên {@link JsonMapper} do Spring Boot dựng, tức là
@@ -109,5 +110,22 @@ class JacksonConventionsTest {
     void integersStayJsonNumbers() {
         withMapper(
                 mapper -> assertThat(mapper.writeValueAsString(new Counter(5))).isEqualTo("{\"count\":5}"));
+    }
+
+    /**
+     * {@code PlatformJson} (payload sự kiện) và mapper của web dùng chung một hàm cấu hình số và ngày: cùng một giá trị
+     * ra cùng một chuỗi. Chỉ khác ở độ khoan dung khi đọc và thứ tự khóa (xem {@code PlatformJsonTest}).
+     */
+    @Test
+    void webMapperAndPlatformJsonShareNumberAndDateConventions() {
+        PlatformJson platformJson = new PlatformJson();
+        withMapper(mapper -> {
+            Money money = new Money(new BigDecimal("1E+3"));
+            Dated dated = new Dated(Instant.parse("2026-11-23T03:04:05Z"), LocalDate.of(2026, 11, 23));
+
+            assertThat(platformJson.write(money)).isEqualTo(mapper.writeValueAsString(money));
+            assertThat(platformJson.write(dated)).isEqualTo(mapper.writeValueAsString(dated));
+            assertThat(platformJson.read("{\"x\":1.1}", Map.class).get("x")).isInstanceOf(BigDecimal.class);
+        });
     }
 }

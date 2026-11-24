@@ -1,18 +1,17 @@
 package vn.mep.platform.internal.web;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import java.math.BigDecimal;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.cfg.DateTimeFeature;
+import vn.mep.platform.internal.json.JsonConventions;
 
 /**
  * Quy ước JSON của mọi API trong lõi (ADR 0014), đặt bằng code chứ không bằng {@code spring.jackson.*} trong yml:
  * test dựng đúng customizer này nên kiểm được cấu hình thật, và không ai tắt nhầm một quy ước bằng biến môi trường.
- * Spring MVC dùng chung {@code JsonMapper} mà Spring Boot dựng từ customizer này.
+ * Spring MVC dùng chung {@code JsonMapper} mà Spring Boot dựng từ customizer này. Phần số và ngày nằm ở
+ * {@link JsonConventions} để mapper của payload sự kiện ({@code PlatformJson}) dùng cùng một quy ước; chỉ việc từ chối field
+ * lạ là riêng của web (payload sự kiện đọc khoan dung).
  * <ul>
  *   <li><b>{@code BigDecimal} ghi thành chuỗi dạng thường</b> ({@code "1000"}, {@code "0.10"}), không bao giờ ở ký
  *       pháp khoa học. Số JSON bị JavaScript đọc thành {@code double} và mất chính xác từ khoảng 2^53, không chấp
@@ -31,15 +30,9 @@ class JacksonConfiguration {
 
     @Bean
     JsonMapperBuilderCustomizer mepJsonConventions() {
-        return builder -> builder
+        // Số và ngày dùng chung với mapper của payload sự kiện (PlatformJson) qua một hàm, để hai nơi không lệch nhau.
+        return builder -> JsonConventions.applyNumberAndDateConventions(builder)
                 // Spring Boot mặc định tắt cờ này; MEP bật để body sai tên field báo lỗi thay vì mất dữ liệu.
-                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-                // BigDecimal là chuỗi ở mọi nơi (đọc vẫn nhận cả số); cờ bên dưới làm chuỗi ở dạng thường.
-                .withConfigOverride(
-                        BigDecimal.class,
-                        override -> override.setFormat(JsonFormat.Value.forShape(JsonFormat.Shape.STRING)))
-                .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN)
-                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS);
+                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
 }

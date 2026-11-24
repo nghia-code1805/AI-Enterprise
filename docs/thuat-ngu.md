@@ -14,6 +14,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý | `LegalParam` | `plt.legal_param` | platform |
 | Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |
+| Ghi nhận handler đã xử lý một sự kiện (mỗi cặp sự kiện–handler đúng một dòng) | `OutboxHandled` | `plt.outbox_handled` | platform |
 | Khóa chống gửi trùng (phản hồi đã lưu theo header Idempotency-Key) | `IdempotencyRecord` (cột `idempotency_key`) | `plt.idempotency_record` | platform |
 | Lần chạy job (nhật ký mỗi lần job của worker chạy) | `JobRun` | `plt.job_run` | platform |
 | Lô nhập dữ liệu | `ImportBatch` | `plt.import_batch` | platform |
