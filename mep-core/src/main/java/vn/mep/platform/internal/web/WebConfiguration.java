@@ -11,7 +11,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Đăng ký hạ tầng web dùng chung cho cả hai profile api và worker (worker vẫn có web server cho actuator): filter
- * {@code traceId} và hai resolver nhận tham số phân trang của controller.
+ * {@code traceId}, filter nguồn của nhật ký thay đổi và hai resolver nhận tham số phân trang của controller.
  */
 @Configuration(proxyBeanMethods = false)
 class WebConfiguration implements WebMvcConfigurer {
@@ -32,6 +32,19 @@ class WebConfiguration implements WebMvcConfigurer {
         FilterRegistrationBean<TraceIdFilter> registration = new FilterRegistrationBean<>(new TraceIdFilter());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ERROR);
+        return registration;
+    }
+
+    /**
+     * {@link AuditOriginFilter} đứng ngay sau {@link TraceIdFilter} và trước chuỗi bảo mật: mọi thay đổi thực thể trong
+     * request (kể cả do filter bảo mật hay {@code Idempotency-Key} gây ra) đều có "từ đâu" ghi vào nhật ký thay đổi. Chỉ lần
+     * dispatch {@code REQUEST}: lần chuyển {@code ERROR} sang {@code /error} không ghi thay đổi nào.
+     */
+    @Bean
+    FilterRegistrationBean<AuditOriginFilter> auditOriginFilter() {
+        FilterRegistrationBean<AuditOriginFilter> registration = new FilterRegistrationBean<>(new AuditOriginFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.setDispatcherTypes(DispatcherType.REQUEST);
         return registration;
     }
 }

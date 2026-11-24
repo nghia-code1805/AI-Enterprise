@@ -1,0 +1,122 @@
+package vn.mep.platform.internal.audit;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.hibernate.MappingException;
+import org.hibernate.boot.Metadata;
+import org.hibernate.boot.spi.BootstrapContext;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.event.service.spi.EventListenerRegistry;
+import org.hibernate.event.spi.EventType;
+import org.hibernate.integrator.spi.Integrator;
+import org.hibernate.jpa.boot.spi.IntegratorProvider;
+import org.hibernate.jpa.boot.spi.JpaSettings;
+import org.hibernate.mapping.PersistentClass;
+import org.hibernate.mapping.Table;
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import vn.mep.platform.internal.json.PlatformJson;
+import vn.mep.platform.kernel.AuditTrail;
+import vn.mep.platform.kernel.TenantEntity;
+
+/**
+ * Gắn hai listener của Hibernate vào {@code EntityManagerFactory} (ADR 0017): {@link AuditEventListener} (nhật ký thay đổi
+ * của thực thể {@link AuditTrail}) và {@link TenantConsistencyListener} (chặn đổi tenant giữa transaction). Đi qua
+ * {@link HibernatePropertiesCustomizer} đặt {@link IntegratorProvider}: Spring Boot không có chỗ khai listener, và listener cần
+ * bean {@link Clock} và {@link PlatformJson} (nên không dựng bằng tên lớp được).
+ * <p>
+ * Cả hai listener chạy với <b>mọi</b> thực thể của ứng dụng; vì vậy {@link AuditEventListener} tra tên thực thể trong bảng dựng
+ * một lần lúc khởi động (chỉ lớp {@link AuditTrail}) và bỏ qua phần còn lại ngay, còn {@link TenantConsistencyListener} chỉ
+ * kiểm {@link TenantEntity}. Gắn {@link AuditTrail} lên lớp không phải {@link TenantEntity}, hoặc lên lớp {@code @Table} thiếu
+ * {@code schema}, làm lõi từ chối khởi động thay vì lỗi ở lần ghi đầu tiên.
+ */
+@Configuration(proxyBeanMethods = false)
+class AuditHibernateConfiguration {
+
+    @Bean
+    HibernatePropertiesCustomizer auditHibernatePropertiesCustomizer(Clock clock, PlatformJson json) {
+        Integrator auditIntegrator = new AuditIntegrator(clock, json);
+        return properties -> {
+            // Cộng thêm vào bộ tích hợp đã có (nếu có), không ghi đè.
+            List<Integrator> integrators = new ArrayList<>();
+            if (properties.get(JpaSettings.INTEGRATOR_PROVIDER) instanceof IntegratorProvider existing) {
+                integrators.addAll(existing.getIntegrators());
+            }
+            integrators.add(auditIntegrator);
+            IntegratorProvider provider = () -> List.copyOf(integrators);
+            properties.put(JpaSettings.INTEGRATOR_PROVIDER, provider);
+        };
+    }
+
+    /** Đăng ký listener khi {@code SessionFactory} dựng xong, lúc đã biết danh sách thực thể ({@link Metadata}). */
+    static final class AuditIntegrator implements Integrator {
+
+        /** Độ rộng cột {@code plt.audit_log.entity_type}. */
+        private static final int MAX_ENTITY_TYPE_LENGTH = 100;
+
+        private final Clock clock;
+        private final PlatformJson json;
+
+        AuditIntegrator(Clock clock, PlatformJson json) {
+            this.clock = clock;
+            this.json = json;
+        }
+
+        @Override
+        public void integrate(
+                Metadata metadata, BootstrapContext bootstrapContext, SessionFactoryImplementor sessionFactory) {
+            EventListenerRegistry registry = sessionFactory.getEventListenerRegistry();
+            TenantConsistencyListener consistency = new TenantConsistencyListener();
+            registry.appendListeners(EventType.PRE_INSERT, consistency);
+            registry.appendListeners(EventType.PRE_UPDATE, consistency);
+            registry.appendListeners(EventType.PRE_DELETE, consistency);
+            registry.appendListeners(EventType.POST_LOAD, consistency);
+
+            AuditEventListener audit =
+                    new AuditEventListener(new AuditWriter(), clock, json, auditedEntityTypes(metadata));
+            registry.appendListeners(EventType.POST_INSERT, audit);
+            registry.appendListeners(EventType.POST_UPDATE, audit);
+            registry.appendListeners(EventType.POST_DELETE, audit);
+        }
+
+        /** Tên thực thể Hibernate → {@code <schema>.<bảng>} của mọi lớp gắn {@link AuditTrail}. */
+        static Map<String, String> auditedEntityTypes(Metadata metadata) {
+            Map<String, String> types = new HashMap<>();
+            for (PersistentClass entity : metadata.getEntityBindings()) {
+                Class<?> mapped;
+                try {
+                    mapped = entity.getMappedClass();
+                } catch (MappingException e) {
+                    continue; // thực thể không có lớp Java (dạng map): không thể gắn annotation
+                }
+                if (!mapped.isAnnotationPresent(AuditTrail.class)) {
+                    continue;
+                }
+                if (!TenantEntity.class.isAssignableFrom(mapped)) {
+                    throw new IllegalStateException("Lớp " + mapped.getName() + " gắn @AuditTrail nhưng không kế thừa"
+                            + " TenantEntity: nhật ký thay đổi cần tenant_id.");
+                }
+                types.put(entity.getEntityName(), entityType(mapped, entity.getRootTable()));
+            }
+            return types;
+        }
+
+        private static String entityType(Class<?> mapped, Table table) {
+            String schema = table.getSchema();
+            if (schema == null || schema.isBlank()) {
+                throw new IllegalStateException("Lớp " + mapped.getName() + " gắn @AuditTrail nhưng @Table không khai"
+                        + " schema: entity_type của nhật ký là <schema>.<bảng>.");
+            }
+            String entityType = schema + "." + table.getName();
+            if (entityType.length() > MAX_ENTITY_TYPE_LENGTH) {
+                throw new IllegalStateException("Tên bảng " + entityType + " của " + mapped.getName() + " dài quá "
+                        + MAX_ENTITY_TYPE_LENGTH + " ký tự (độ rộng cột plt.audit_log.entity_type).");
+            }
+            return entityType;
+        }
+    }
+}

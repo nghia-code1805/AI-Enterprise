@@ -11,6 +11,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import vn.mep.platform.internal.audit.AuditOrigin;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.security.SystemActor;
 import vn.mep.platform.internal.web.TraceIds;
@@ -25,6 +26,8 @@ import vn.mep.platform.kernel.TenantContext;
  * worker và đòi đúng quyền mà job hay handler <b>khai báo</b> (tham số {@code permissions}): không có quyền thì
  * {@code AccessDeniedException}, không có đường tắt cho worker. Người dùng của transaction là
  * {@link TenantContext#SYSTEM_USER_ID}; {@code CurrentUser.current()} vẫn rỗng (principal không phải người dùng).
+ * <p>
+ * Cùng lúc đặt {@code AuditOrigin} (nguồn của nhật ký thay đổi) là tên đoạn việc, và trả về như trước khi xong.
  * <p>
  * Cả ba được trả về <b>đúng như trước</b> khi đoạn việc xong, kể cả khi nó ném lỗi và khi các phạm vi lồng nhau:
  * {@code SecurityContext} cũ được đặt lại nguyên đối tượng, {@code traceId} cũ (hoặc không có) được khôi phục. Luồng của
@@ -100,7 +103,9 @@ public class WorkerScope {
             MDC.put(TraceIds.MDC_KEY, TraceIds.newTraceId());
         }
         try {
-            return action.get();
+            // "Từ đâu" của nhật ký thay đổi: tên job hay handler (job:<tên>, outbox:<handler>), không có địa chỉ máy
+            // gọi.
+            return AuditOrigin.callWith(new AuditOrigin(actorName, null), action);
         } finally {
             if (previousTraceId == null) {
                 MDC.remove(TraceIds.MDC_KEY);

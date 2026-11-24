@@ -23,6 +23,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import vn.mep.platform.internal.audit.AuditOrigin;
 import vn.mep.platform.internal.security.SystemActor;
 import vn.mep.platform.internal.web.TraceIds;
 import vn.mep.platform.kernel.CurrentUser;
@@ -129,6 +130,38 @@ class WorkerScopeTest {
 
         assertThat(inside.traceId()).isEqualTo("0123456789abcdef0123456789abcdef");
         assertThat(MDC.get(TraceIds.MDC_KEY)).isEqualTo("0123456789abcdef0123456789abcdef");
+    }
+
+    @Test
+    void auditOriginInsideTheScopeIsTheActorNameWithoutAnAddress() {
+        assertThat(AuditOrigin.current()).isEmpty();
+
+        Optional<AuditOrigin> inTenant = scope.callInTenant(TENANT_A, "job:x", PERMISSIONS, AuditOrigin::current);
+        Optional<AuditOrigin> global = scope.callGlobal("outbox:handler", Set.of(), AuditOrigin::current);
+
+        assertThat(inTenant).contains(new AuditOrigin("job:x", null));
+        assertThat(global).contains(new AuditOrigin("outbox:handler", null));
+        assertThat(AuditOrigin.current()).isEmpty();
+    }
+
+    @Test
+    void auditOriginIsRestoredAfterTheScopeEvenWhenItsActionThrowsAndWhenNested() {
+        AuditOrigin outer = new AuditOrigin("HTTP GET /api/x", "10.0.0.1");
+
+        List<Optional<AuditOrigin>> seen = AuditOrigin.callWith(outer, () -> {
+            List<Optional<AuditOrigin>> origins = new ArrayList<>();
+            Throwable thrown = catchThrowable(() -> scope.callGlobal("job:y", Set.of(), () -> {
+                origins.add(AuditOrigin.current());
+                throw new IllegalStateException("hỏng");
+            }));
+            assertThat(thrown).isInstanceOf(IllegalStateException.class);
+            origins.add(AuditOrigin.current());
+            return origins;
+        });
+
+        assertThat(seen.get(0)).contains(new AuditOrigin("job:y", null));
+        assertThat(seen.get(1)).contains(outer);
+        assertThat(AuditOrigin.current()).isEmpty();
     }
 
     @Test
