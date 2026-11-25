@@ -1,12 +1,17 @@
 package vn.mep.testsupport.sample;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.boot.test.context.TestComponent;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
@@ -14,19 +19,55 @@ import vn.mep.platform.kernel.ETags;
 
 /**
  * Service mẫu cho khung chứng từ: mỗi bước vòng đời là một phương thức {@code @Transactional} nạp chứng từ rồi gọi
- * {@link DocumentLifecycle} (module nghiệp vụ thật cũng làm đúng như vậy, thêm {@code @PreAuthorize} và ghi outbox qua
- * {@code PlatformApi.publish}); không kiểm quyền ở đây vì chỉ phục vụ test. Nạp trong cấu hình dùng chung của test tích hợp.
+ * {@link DocumentLifecycle}, đúng như module nghiệp vụ thật. Có hai nhóm phương thức:
+ * <ul>
+ *   <li><b>luồng nghiệp vụ</b> ({@link #create(String, BigDecimal)}, {@link #changeAmount}, {@link #submit},
+ *       {@link #approve(UUID, long)}, {@link #post}, {@link #get}): có {@code @PreAuthorize} theo mã quyền
+ *       {@code tst.voucher:*}, báo thay đổi cho change feed ({@code PlatformApi.notifyChange}) và, khi duyệt đủ cấp, ghi sự kiện
+ *       {@code tst.SampleVoucherApproved} vào outbox ({@code PlatformApi.publish}) trong cùng transaction. Cổng M5
+ *       ({@code DocumentFlowGateIT}) đi hết luồng này qua HTTP và worker;</li>
+ *   <li><b>thao tác trần</b> ({@code create} bốn tham số, {@code approve(UUID)}, {@code returnToDraft}, {@code markPosted},
+ *       {@code editLine}, {@code addLine}, {@code delete}): không kiểm quyền, không outbox, để {@code DocumentLifecycleIT} dựng
+ *       trạng thái và kiểm riêng từng quy tắc của khung chứng từ.</li>
+ * </ul>
+ * Nạp trong cấu hình dùng chung của test tích hợp.
  */
 @TestComponent
 @Service
 public class SampleVoucherService {
 
+    /** Loại sự kiện ghi vào outbox khi chứng từ mẫu được duyệt đủ cấp. */
+    public static final String EVENT_TYPE = "tst.SampleVoucherApproved";
+
+    /** Loại đối tượng của sự kiện outbox và topic của change feed. */
+    public static final String AGGREGATE_TYPE = "tst.sample_voucher";
+
+    /** Đơn vị lập chứng từ của luồng nghiệp vụ (id giả; chưa có {@code md.org_unit} ở M5). */
+    public static final UUID ORG_UNIT = UUID.fromString("0193a000-0000-7000-8000-0000000000c1");
+
     private final SampleVoucherRepository repository;
     private final DocumentLifecycle lifecycle;
+    private final PlatformApi platform;
+    private final Clock clock;
 
-    public SampleVoucherService(SampleVoucherRepository repository, DocumentLifecycle lifecycle) {
+    /** Công tắc "ném lỗi sau khi ghi sự kiện" của {@link #approve(UUID, long)}, để thử rollback cả sự kiện lẫn change feed. */
+    private final AtomicBoolean failAfterPublish = new AtomicBoolean();
+
+    public SampleVoucherService(
+            SampleVoucherRepository repository, DocumentLifecycle lifecycle, PlatformApi platform, Clock clock) {
         this.repository = repository;
         this.lifecycle = lifecycle;
+        this.platform = platform;
+        this.clock = clock;
+    }
+
+    /**
+     * Bật hoặc tắt việc {@link #approve(UUID, long)} ném {@link IllegalStateException} ngay sau khi ghi sự kiện outbox và
+     * change feed: lỗi đó (500) phải rollback cả chứng từ, sự kiện lẫn thay đổi. Bean dùng chung cả lượt chạy nên test bật phải
+     * tắt lại ở {@code finally} và ở {@code @AfterEach}.
+     */
+    public void failAfterPublish(boolean enabled) {
+        failAfterPublish.set(enabled);
     }
 
     /** Tạo chứng từ nháp của tenant hiện tại (tenant lấy từ {@code TenantContext}); {@code saveAndFlush} để có {@code version}. */
@@ -35,16 +76,105 @@ public class SampleVoucherService {
         return repository.saveAndFlush(new SampleVoucher(orgUnitId, docDate, code, amount));
     }
 
+    /**
+     * Tạo chứng từ nháp của tenant hiện tại, ngày chứng từ là hôm nay theo bean {@code Clock}, đơn vị là {@link #ORG_UNIT};
+     * báo change feed. {@code saveAndFlush} để {@code POST} trả được {@code version} (ADR 0014).
+     */
+    @PreAuthorize("hasAuthority('tst.voucher:create')")
+    @Transactional
+    public SampleVoucher create(String code, BigDecimal amount) {
+        SampleVoucher voucher =
+                repository.saveAndFlush(new SampleVoucher(ORG_UNIT, LocalDate.now(clock), code, amount));
+        platform.notifyChange(AGGREGATE_TYPE, voucher.requireId());
+        return voucher;
+    }
+
+    @PreAuthorize("hasAuthority('tst.voucher:read')")
     @Transactional(readOnly = true)
     public SampleVoucher get(UUID id) {
         return find(id);
     }
 
+    /**
+     * Đổi số tiền nếu chứng từ vẫn ở phiên bản {@code expectedVersion}; chỉ chứng từ nháp sửa được ({@code requireDraft}:
+     * chứng từ khác ra {@code DOCUMENT_INVALID_STATE}).
+     *
+     * @throws BusinessException {@code NOT_FOUND}, {@code CONFLICT} khi phiên bản đã đổi, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('tst.voucher:edit')")
     @Transactional
-    public DocumentStatus submit(UUID id) {
-        return lifecycle.submit(find(id));
+    public SampleVoucher changeAmount(UUID id, long expectedVersion, BigDecimal amount) {
+        SampleVoucher voucher = find(id);
+        ETags.requireVersion(voucher, expectedVersion);
+        voucher.changeAmount(amount);
+        SampleVoucher saved = repository.saveAndFlush(voucher);
+        platform.notifyChange(AGGREGATE_TYPE, id);
+        return saved;
     }
 
+    /**
+     * Gửi duyệt chứng từ nháp. {@code flush} để {@code version} mới có ngay khi {@code POST} dựng phản hồi (transaction bao
+     * request của {@code Idempotency-Key} chỉ commit sau đó, ADR 0014), rồi báo change feed.
+     */
+    @PreAuthorize("hasAuthority('tst.voucher:create')")
+    @Transactional
+    public DocumentStatus submit(UUID id) {
+        SampleVoucher voucher = find(id);
+        DocumentStatus status = lifecycle.submit(voucher);
+        repository.flush();
+        platform.notifyChange(AGGREGATE_TYPE, id);
+        return status;
+    }
+
+    /**
+     * Duyệt chứng từ đang chờ nếu nó vẫn ở phiên bản {@code expectedVersion}. Luồng duyệt một cấp nên duyệt xong là
+     * {@code APPROVED}: chứng từ được cấp số, rồi trong cùng transaction ghi sự kiện {@code tst.SampleVoucherApproved} vào
+     * outbox và báo change feed. {@code saveAndFlush} đứng <b>trước</b> khi ghi sự kiện: hai người duyệt đồng thời cùng
+     * {@code If-Match}, người đến sau chờ khóa dòng ở câu {@code UPDATE ... WHERE version = ?} rồi nhận {@code CONFLICT}
+     * (409) mà chưa kịp ghi sự kiện nào.
+     *
+     * @throws BusinessException {@code NOT_FOUND}, {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE},
+     *     {@code SELF_APPROVAL}
+     */
+    @PreAuthorize("hasAuthority('tst.voucher:approve')")
+    @Transactional
+    public SampleVoucher approve(UUID id, long expectedVersion) {
+        SampleVoucher voucher = find(id);
+        ETags.requireVersion(voucher, expectedVersion);
+        DocumentStatus status = lifecycle.approve(voucher);
+        SampleVoucher saved = repository.saveAndFlush(voucher);
+        platform.notifyChange(AGGREGATE_TYPE, id);
+        if (status == DocumentStatus.APPROVED) {
+            platform.publish(
+                    EVENT_TYPE,
+                    AGGREGATE_TYPE,
+                    id,
+                    new SampleVoucherApproved(id, Objects.requireNonNull(saved.getDocNo()), saved.getAmount()));
+        }
+        if (failAfterPublish.get()) {
+            throw new IllegalStateException("Lỗi có chủ ý sau khi ghi sự kiện, để thử rollback.");
+        }
+        return saved;
+    }
+
+    /**
+     * Ghi sổ chứng từ đã duyệt ({@code markPosted}: mã băm nội dung) rồi báo change feed. Handler outbox của worker gọi hàm này
+     * dưới danh tính hệ thống; chạy lại với chứng từ đã ghi sổ là không làm gì (handler phải chịu được chạy lại, ADR 0017).
+     */
+    @PreAuthorize("hasAuthority('tst.voucher:post')")
+    @Transactional
+    public DocumentStatus post(UUID id) {
+        SampleVoucher voucher = find(id);
+        if (voucher.getStatus() == DocumentStatus.POSTED) {
+            return DocumentStatus.POSTED;
+        }
+        DocumentStatus status = lifecycle.markPosted(voucher);
+        repository.flush();
+        platform.notifyChange(AGGREGATE_TYPE, id);
+        return status;
+    }
+
+    /** Duyệt không kiểm phiên bản và không ghi outbox: dành cho test chỉ kiểm khung chứng từ ({@code DocumentLifecycleIT}). */
     @Transactional
     public DocumentStatus approve(UUID id) {
         return lifecycle.approve(find(id));

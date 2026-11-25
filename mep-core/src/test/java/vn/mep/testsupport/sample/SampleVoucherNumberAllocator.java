@@ -2,6 +2,7 @@ package vn.mep.testsupport.sample;
 
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.boot.test.context.TestComponent;
 import vn.mep.platform.internal.document.DocumentNumberAllocator;
@@ -10,8 +11,11 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 
 /**
  * Bộ cấp số mẫu của test, thay cho bộ cấp số thật của GĐ 0 ({@code plt.doc_sequence}): chỉ cấp số cho loại
- * {@link SampleVoucher#DOCUMENT_TYPE}, dạng {@code SV-<năm>-<số tăng dần>}; loại khác thì {@code NUMBERING_UNAVAILABLE} như bộ
- * cấp số mặc định. Bộ đếm nằm trong bộ nhớ và dùng chung cả lượt chạy nên số không trùng giữa các test (mà không cần bảng).
+ * {@link SampleVoucher#DOCUMENT_TYPE}, dạng {@code SV-<năm>-<6 chữ số>}; loại khác thì {@code NUMBERING_UNAVAILABLE} như bộ
+ * cấp số mặc định. Mỗi bộ ba (tenant, loại, năm) có một bộ đếm riêng bắt đầu từ 1, nên số đầu tiên của một tenant mới trong
+ * một năm là {@code SV-<năm>-000001} (như bộ cấp số thật sẽ cấp) và hai tenant không dẫm lên nhau. An toàn đa luồng: hai lần duyệt
+ * đồng thời của cùng một tenant nhận hai số khác nhau. Bộ đếm nằm trong bộ nhớ và dùng chung cả lượt chạy (mỗi test dùng
+ * tenant riêng nên số không trùng giữa các test), không cần bảng.
  * <p>
  * Nạp trong cấu hình dùng chung của mọi test tích hợp ({@code MepTestDatabaseConfiguration}) để context Spring không tách đôi.
  * <p>
@@ -25,7 +29,10 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 @TestComponent
 public class SampleVoucherNumberAllocator implements DocumentNumberAllocator {
 
-    private final AtomicLong sequence = new AtomicLong();
+    /** Khóa của một bộ đếm: tenant, loại chứng từ, năm của ngày chứng từ. */
+    private record Counter(UUID tenantId, String documentType, int year) {}
+
+    private final ConcurrentHashMap<Counter, AtomicLong> counters = new ConcurrentHashMap<>();
 
     @Override
     public String allocate(UUID tenantId, String documentType, LocalDate docDate) {
@@ -34,6 +41,9 @@ public class SampleVoucherNumberAllocator implements DocumentNumberAllocator {
                     DocumentErrorCode.NUMBERING_UNAVAILABLE,
                     "Loại chứng từ " + documentType + " chưa có quy tắc đánh số trong cấu hình thử nghiệm.");
         }
-        return "SV-" + docDate.getYear() + "-" + String.format("%06d", sequence.incrementAndGet());
+        long next = counters.computeIfAbsent(
+                        new Counter(tenantId, documentType, docDate.getYear()), key -> new AtomicLong())
+                .incrementAndGet();
+        return "SV-" + docDate.getYear() + "-" + String.format("%06d", next);
     }
 }

@@ -6,6 +6,7 @@ import java.lang.annotation.Inherited;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -16,6 +17,7 @@ import vn.mep.testsupport.sample.OutboxProbe;
 import vn.mep.testsupport.sample.OutboxProbeHandler;
 import vn.mep.testsupport.sample.OutboxSwallowHandler;
 import vn.mep.testsupport.sample.RollbackProbeService;
+import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
 
 /**
  * Như {@link MepIntegrationTest} nhưng chạy cả bean của profile {@code worker} (khung job, {@code WorkerScope},
@@ -32,7 +34,10 @@ import vn.mep.testsupport.sample.RollbackProbeService;
  *       bản khác đang giữ);</li>
  *   <li>nạp sẵn {@link JobProbeService} (service mẫu có {@code @PreAuthorize}) và các handler outbox mẫu ({@link OutboxProbe},
  *       {@link OutboxProbeHandler}, {@link OutboxPairHandlerA}, {@link OutboxPairHandlerB}, {@link OutboxSwallowHandler} cùng {@link RollbackProbeService}; mỗi handler chỉ phản ứng với loại sự kiện
- *       {@code tst.Outbox…Happened} của riêng nó).</li>
+ *       {@code tst.Outbox…Happened} của riêng nó), cùng {@link SampleVoucherApprovedHandler} (ghi sổ chứng từ mẫu khi nhận
+ *       {@code tst.SampleVoucherApproved}, cổng M5 {@code DocumentFlowGateIT});</li>
+ *   <li>{@code @AutoConfigureMockMvc}: cho test đi qua HTTP rồi chạy worker trên cùng context (cổng M5); khai ở đây để mọi
+ *       lớp dùng annotation này vẫn chung một context.</li>
  * </ul>
  * <b>Mọi IT dùng annotation này phải giữ y nguyên cấu hình context</b> (không thêm {@code @Import},
  * {@code @TestPropertySource} hay {@code @MockitoBean} riêng): context Spring được dùng chung giữa các lớp chỉ khi cấu hình
@@ -45,6 +50,7 @@ import vn.mep.testsupport.sample.RollbackProbeService;
 @Documented
 @Inherited
 @MepIntegrationTest
+@AutoConfigureMockMvc
 @ActiveProfiles({"api", "worker"})
 @TestPropertySource(
         properties = {
@@ -62,6 +68,7 @@ import vn.mep.testsupport.sample.RollbackProbeService;
     OutboxPairHandlerA.class,
     OutboxPairHandlerB.class,
     OutboxSwallowHandler.class,
-    RollbackProbeService.class
+    RollbackProbeService.class,
+    SampleVoucherApprovedHandler.class
 })
 public @interface MepWorkerIntegrationTest {}

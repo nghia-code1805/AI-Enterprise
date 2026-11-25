@@ -42,6 +42,7 @@ import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.PermissionGrant;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.Concurrency.Outcome;
@@ -541,8 +542,13 @@ class DocumentLifecycleIT {
 
     // ---- ngữ cảnh chạy ----
 
+    /**
+     * Người dùng của test: có quyền gửi duyệt ({@code tst.voucher:create}, mà {@code SampleVoucherService.submit} đòi) và chỉ
+     * quyền đó; các thao tác trần của service mẫu (duyệt, ghi sổ, sửa dòng) không kiểm quyền.
+     */
     private static MepAuthenticationToken tokenOf(UUID tenant, UUID user) {
-        return new MepAuthenticationToken(new CurrentUser(user, tenant, "tester", "tester", Set.of()));
+        Set<PermissionGrant> grants = Set.of(new PermissionGrant("tst.voucher:create", null));
+        return new MepAuthenticationToken(new CurrentUser(user, tenant, "tester", "tester", grants));
     }
 
     /**
