@@ -3,6 +3,7 @@ package vn.mep;
 import static org.assertj.core.api.Assertions.assertThat;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_DO_NOT_USE_REPOSITORIES;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_ONLY_IN_API_PROFILE;
+import static vn.mep.MepArchitectureRules.DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE;
 import static vn.mep.MepArchitectureRules.DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE;
 import static vn.mep.MepArchitectureRules.EVERY_PACKAGE_NULL_MARKED;
 import static vn.mep.MepArchitectureRules.NO_ASYNC_REQUEST_HANDLING;
@@ -122,6 +123,7 @@ import org.junit.jupiter.api.TestFactory;
 import vn.mep.platform.internal.document.fixture.DocumentLifecycleFixture;
 import vn.mep.platform.internal.security.fixture.SecurityEntryPointFixture;
 import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.DocumentEntity;
 
 /**
  * Chặn build khi code của lõi vi phạm quy tắc kỹ thuật bắt buộc của dự án ({@link MepArchitectureRules}):
@@ -826,6 +828,34 @@ class ArchitectureRulesTest {
     @Test
     void readingDocumentStateIsAccepted() {
         assertThat(violates(DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE, ArchFixtures.ServiceReadingDocumentState.class))
+                .isFalse();
+    }
+
+    @Test
+    void documentSubclassOverridingRequireDraftIsRejected() {
+        assertThat(violates(
+                        DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE,
+                        ArchFixtures.DocumentOverridingRequireDraft.class))
+                .isTrue();
+    }
+
+    @Test
+    void documentSubclassOverloadingMarkApprovedIsRejected() {
+        assertThat(violates(
+                        DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE,
+                        ArchFixtures.DocumentOverloadingMarkApproved.class))
+                .isTrue();
+    }
+
+    @Test
+    void documentSubclassWithoutLifecycleMethodsIsAccepted() {
+        assertThat(violates(DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE, ArchFixtures.FixtureDocument.class))
+                .isFalse();
+    }
+
+    @Test
+    void documentEntityItselfMayDeclareLifecycleMethods() {
+        assertThat(violates(DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE, DocumentEntity.class))
                 .isFalse();
     }
 

@@ -25,7 +25,8 @@ create table tst.sample_voucher (
 -- Đích của khóa ngoại ghép (tenant_id, id) từ bảng dòng; cũng là index bắt đầu bằng tenant_id nên không cần index theo tenant riêng.
 alter table tst.sample_voucher add constraint sample_voucher_tenant_id_uq unique (tenant_id, id);
 
--- Số chứng từ duy nhất trong tenant (định dạng số không chứa năm nên chỉ cần tenant + số).
+-- Số chứng từ duy nhất trong tenant: số mẫu có dạng SV-<năm>-<số tăng dần> nhưng bộ đếm của bộ cấp số mẫu chạy chung mọi năm,
+-- nên chỉ cần (tenant, số) duy nhất, không cần thêm năm vào khóa. Bộ cấp số thật của GĐ 0 theo (tenant, loại, năm) sẽ tự quyết định khóa của nó.
 create unique index sample_voucher_doc_no_uq on tst.sample_voucher (tenant_id, doc_no) where doc_no is not null;
 
 -- Cách ly tenant bằng Row-Level Security (ADR 0004, ADR 0011). FORCE để chủ bảng (mep_owner) cũng chịu policy;

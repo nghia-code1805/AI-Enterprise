@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.mep.platform.internal.json.PlatformJson;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.kernel.BusinessException;
@@ -254,25 +256,79 @@ class DefaultDocumentLifecycleTest {
         assertThat(allocator.calls).isEmpty();
     }
 
-    @Test
-    void documentMustBeSavedBeforeItChangesState() {
-        TestDocument unsaved = new TestDocument(DOC_DATE, RetentionClass.R10);
+    /** Bốn thao tác của khung, mỗi thao tác kèm chứng từ ở trạng thái nguồn hợp lệ của nó. */
+    private record Operation(
+            String name,
+            Supplier<TestDocument> documentInSourceState,
+            BiFunction<DefaultDocumentLifecycle, TestDocument, DocumentStatus> run) {}
 
-        assertThatIllegalStateException()
-                .isThrownBy(() -> inTenant(() -> lifecycle().submit(unsaved)))
-                .withMessageContaining("chưa được lưu");
-        assertThat(unsaved.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+    private List<Operation> operations() {
+        return List.of(
+                new Operation("submit", this::savedDraft, (lifecycle, document) -> lifecycle.submit(document)),
+                new Operation("approve", this::pending, (lifecycle, document) -> lifecycle.approve(document)),
+                new Operation(
+                        "returnToDraft", this::pending, (lifecycle, document) -> lifecycle.returnToDraft(document)),
+                new Operation("markPosted", this::approved, (lifecycle, document) -> lifecycle.markPosted(document)));
     }
 
     @Test
-    void documentOfAnotherTenantIsRejected() {
-        TestDocument document = savedDraft();
-        ReflectionTestUtils.setField(document, "tenantId", OTHER_TENANT);
+    void documentMustBeSavedBeforeItChangesState() {
+        for (Operation operation : operations()) {
+            TestDocument unsaved = unsavedLike(operation.documentInSourceState().get());
 
-        assertThatIllegalStateException()
-                .isThrownBy(() -> inTenant(() -> lifecycle().submit(document)))
-                .withMessageContaining("chéo tenant");
-        assertThat(document.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+            assertThatIllegalStateException()
+                    .as(operation.name())
+                    .isThrownBy(() -> asUser(APPROVER, () -> operation.run().apply(lifecycle(), unsaved)))
+                    .withMessageContaining("chưa được lưu");
+        }
+    }
+
+    @Test
+    void documentOfAnotherTenantIsRejectedByEveryOperation() {
+        for (Operation operation : operations()) {
+            TestDocument document = operation.documentInSourceState().get();
+            ReflectionTestUtils.setField(document, "tenantId", OTHER_TENANT);
+            DocumentStatus before = document.getStatus();
+
+            assertThatIllegalStateException()
+                    .as(operation.name())
+                    .isThrownBy(() -> asUser(APPROVER, () -> operation.run().apply(lifecycle(), document)))
+                    .withMessageContaining("chéo tenant");
+            assertThat(document.getStatus()).as(operation.name()).isEqualTo(before);
+        }
+        assertThat(allocator.calls).isEmpty();
+    }
+
+    /**
+     * Transaction chỉ đọc không flush: đổi trạng thái chỉ đổi bộ nhớ còn database giữ nguyên mà không báo lỗi, nên cả bốn thao
+     * tác từ chối ngay, chứng từ không đổi, chưa cấp số.
+     */
+    @Test
+    void readOnlyTransactionIsRejectedByEveryOperation() {
+        TransactionSynchronizationManager.setCurrentTransactionReadOnly(true);
+        try {
+            for (Operation operation : operations()) {
+                TestDocument document = operation.documentInSourceState().get();
+                DocumentStatus before = document.getStatus();
+
+                assertThatIllegalStateException()
+                        .as(operation.name())
+                        .isThrownBy(() -> asUser(APPROVER, () -> operation.run().apply(lifecycle(), document)))
+                        .withMessageContaining("chỉ đọc");
+                assertThat(document.getStatus()).as(operation.name()).isEqualTo(before);
+            }
+        } finally {
+            TransactionSynchronizationManager.setCurrentTransactionReadOnly(false);
+        }
+        assertThat(allocator.calls).isEmpty();
+    }
+
+    /** Cùng trạng thái, cùng tenant nhưng chưa có id và người lập: như thực thể vừa `new` chưa lưu. */
+    private static TestDocument unsavedLike(TestDocument saved) {
+        ReflectionTestUtils.setField(saved, "id", null);
+        ReflectionTestUtils.setField(saved, "createdBy", null);
+        ReflectionTestUtils.setField(saved, "tenantId", null);
+        return saved;
     }
 
     @Test

@@ -7,6 +7,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.AccessTarget;
@@ -170,6 +171,10 @@ public final class MepArchitectureRules {
     /** Bốn hàm chuyển trạng thái của {@link DocumentEntity}, chỉ khung chứng từ được gọi. */
     private static final Set<String> DOCUMENT_TRANSITION_METHODS =
             Set.of("markSubmitted", "markApproved", "markReturnedToDraft", "markPosted");
+
+    /** Bốn hàm chuyển trạng thái cùng {@code requireDraft}: tên mà lớp con của {@code DocumentEntity} không được khai lại. */
+    private static final Set<String> DOCUMENT_BASE_METHODS =
+            Set.of("markSubmitted", "markApproved", "markReturnedToDraft", "markPosted", "requireDraft");
 
     /** Annotation gắn vào tham số controller để nhận giá trị từ request. */
     private static final Set<String> REQUEST_BINDING_ANNOTATIONS = Stream.of(
@@ -365,6 +370,23 @@ public final class MepArchitectureRules {
                             + " tự duyệt, cấp số khi duyệt và mã băm lúc ghi sổ (mục 12.2, ADR 0017)")
             .allowEmptyShould(true);
 
+    /**
+     * Lớp con của {@code DocumentEntity} không khai phương thức tên {@code markSubmitted}, {@code markApproved},
+     * {@code markReturnedToDraft}, {@code markPosted} hay {@code requireDraft} (ghi đè hay nạp chồng). Các hàm này không
+     * {@code final} vì proxy lười của Hibernate không chặn được hàm {@code final}; một hàm trùng tên ở lớp con vẫn lách qua
+     * kiểm tra trạng thái của lớp nền (ví dụ ghi đè {@code requireDraft} thành hàm rỗng thì sửa được chứng từ đã duyệt), nên
+     * quy tắc này chặn ngay lúc build.
+     */
+    public static final ArchRule DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE = noMethods()
+            .that()
+            .areDeclaredInClassesThat(
+                    assignableTo(DocumentEntity.class).and(DescribedPredicate.not(equivalentTo(DocumentEntity.class))))
+            .should()
+            .haveNameMatching(String.join("|", DOCUMENT_BASE_METHODS))
+            .because("lớp con khai hàm trùng tên mark…/requireDraft lách qua kiểm tra trạng thái của DocumentEntity"
+                    + " (mục 12.2, ADR 0017)")
+            .allowEmptyShould(true);
+
     /** Mọi gói đều khai báo không-null mặc định. */
     public static final ArchRule EVERY_PACKAGE_NULL_MARKED = classes()
             .should(resideInNullMarkedPackage())
@@ -422,6 +444,7 @@ public final class MepArchitectureRules {
             TENANT_NOT_FROM_REQUEST,
             TENANT_SCOPE_ONLY_IN_ENTRY_POINTS,
             DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE,
+            DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE,
             EVERY_PACKAGE_NULL_MARKED,
             NO_ASYNC_REQUEST_HANDLING,
             NO_SPRING_DATA_PAGING_IN_CONTROLLERS);

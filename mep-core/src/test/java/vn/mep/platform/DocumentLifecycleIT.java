@@ -36,6 +36,7 @@ import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.json.PlatformJson;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
+import vn.mep.platform.internal.web.ApiProblems;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
@@ -278,7 +279,9 @@ class DocumentLifecycleIT {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.code").value("MEP-PLT-DOCUMENT-INVALID-STATE"))
                 .andExpect(jsonPath("$.title").value(DocumentErrorCode.DOCUMENT_INVALID_STATE.title()))
-                .andExpect(jsonPath("$.detail").value(containsString("lập chứng từ đảo")))
+                // Đúng câu cố định của ánh xạ MEP01 (không phải thông điệp của requireDraft): bằng chứng lỗi đi qua
+                // trigger.
+                .andExpect(jsonPath("$.detail").value(ApiProblems.DOCUMENT_GUARD_DETAIL))
                 .andExpect(jsonPath("$.traceId").value(matchesPattern("^[0-9a-f]{32}$")))
                 .andExpect(jsonPath("$.errors").isEmpty())
                 // Thân lỗi không lộ tên bảng, id dòng hay mã lỗi của trigger (`instance` là đường dẫn client đã gửi nên

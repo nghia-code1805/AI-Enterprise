@@ -1048,6 +1048,47 @@ public final class ArchFixtures {
         }
     }
 
+    /** Vi phạm: lớp con ghi đè {@code requireDraft} thành hàm rỗng nên sửa được chứng từ đã duyệt. */
+    public static class DocumentOverridingRequireDraft extends DocumentEntity {
+        public DocumentOverridingRequireDraft() {
+            super(UUID.randomUUID(), LocalDate.of(2026, 3, 15), RetentionClass.R10);
+        }
+
+        @Override
+        protected void requireDraft() {}
+
+        @Override
+        public String documentType() {
+            return "FIXTURE_OVERRIDE";
+        }
+
+        @Override
+        public Object contentForHash() {
+            return Map.of();
+        }
+    }
+
+    /** Vi phạm: lớp con nạp chồng {@code markApproved} (không tham số) tự đổi trạng thái, bỏ qua {@code DocumentLifecycle}. */
+    public static class DocumentOverloadingMarkApproved extends DocumentEntity {
+        public DocumentOverloadingMarkApproved() {
+            super(UUID.randomUUID(), LocalDate.of(2026, 3, 15), RetentionClass.R10);
+        }
+
+        public void markApproved() {
+            markApproved("TU-SO", null);
+        }
+
+        @Override
+        public String documentType() {
+            return "FIXTURE_OVERLOAD";
+        }
+
+        @Override
+        public Object contentForHash() {
+            return Map.of();
+        }
+    }
+
     /**
      * Vi phạm: service tự duyệt chứng từ bằng {@code markApproved} qua kiểu con của {@code DocumentEntity}, bỏ qua kiểm tra
      * người lập, cấp số và luồng duyệt của {@code DocumentLifecycle}.

@@ -6,6 +6,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CurrentUser;
@@ -16,9 +17,12 @@ import vn.mep.platform.kernel.TenantContext;
 
 /**
  * Cài đặt {@link DocumentLifecycle} (mục 12.2, ADR 0017). Mọi hàm chạy trong transaction của người gọi
- * ({@code Propagation.MANDATORY}): không có transaction thì {@code IllegalTransactionStateException}.
+ * ({@code Propagation.MANDATORY}): không có transaction thì {@code IllegalTransactionStateException}; transaction chỉ đọc
+ * ({@code readOnly = true}) thì {@code IllegalStateException}, vì Hibernate không flush trong transaction chỉ đọc nên chứng
+ * từ đổi trong bộ nhớ mà database không đổi, không báo lỗi.
  * <p>
- * Các quy tắc, theo thứ tự kiểm:
+ * Cả bốn hàm đều kiểm chứng từ đã lưu và thuộc tenant của phiên ({@code IllegalStateException} khi sai: lỗi lập trình) trước
+ * khi làm gì khác. Các quy tắc còn lại, theo thứ tự kiểm:
  * <ol>
  *   <li><b>Trạng thái nguồn</b>: sai thì {@code DOCUMENT_INVALID_STATE} (409), chứng từ không đổi;</li>
  *   <li><b>Tách nhiệm</b> (mục 10.3): người duyệt trùng {@code createdBy} thì {@code SELF_APPROVAL} (403), kiểm trước khi hỏi
@@ -54,8 +58,9 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     @Override
     public DocumentStatus submit(DocumentEntity document) {
-        requireStatus(document, DocumentStatus.DRAFT, "gửi duyệt");
+        requireWritableTransaction();
         DocumentRef ref = refOf(document);
+        requireStatus(document, DocumentStatus.DRAFT, "gửi duyệt");
         if (flow().onSubmit(ref) == ApprovalOutcome.PENDING) {
             document.markSubmitted();
         } else {
@@ -67,9 +72,10 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     @Override
     public DocumentStatus approve(DocumentEntity document) {
+        requireWritableTransaction();
+        DocumentRef ref = refOf(document);
         requireStatus(document, DocumentStatus.PENDING_APPROVAL, "duyệt");
         CurrentUser approver = CurrentUser.require();
-        DocumentRef ref = refOf(document);
         // Mục 10.3: người lập không tự duyệt. Chặn trước khi hỏi luồng duyệt để không ghi bước duyệt của người không có
         // quyền.
         if (approver.userId().equals(ref.createdBy())) {
@@ -86,6 +92,8 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     @Override
     public DocumentStatus returnToDraft(DocumentEntity document) {
+        requireWritableTransaction();
+        refOf(document);
         requireStatus(document, DocumentStatus.PENDING_APPROVAL, "trả về nháp");
         document.markReturnedToDraft();
         return document.getStatus();
@@ -93,6 +101,8 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     @Override
     public DocumentStatus markPosted(DocumentEntity document) {
+        requireWritableTransaction();
+        refOf(document);
         requireStatus(document, DocumentStatus.APPROVED, "ghi sổ");
         document.markPosted(hasher.sha256Hex(document.contentForHash()));
         return document.getStatus();
@@ -104,6 +114,20 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
         LocalDate retentionUntil =
                 document.getRetentionClass().retentionUntil(ref.docDate()).orElse(null);
         document.markApproved(docNo, retentionUntil);
+    }
+
+    /**
+     * Transaction chỉ đọc không flush: đổi trạng thái ở đây chỉ đổi bộ nhớ, database giữ nguyên mà không có lỗi nào.
+     *
+     * @throws IllegalStateException khi transaction hiện tại là {@code readOnly}
+     */
+    private static void requireWritableTransaction() {
+        if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            throw new IllegalStateException(
+                    "Không chuyển trạng thái chứng từ trong transaction chỉ đọc: Hibernate không ghi"
+                            + " thay đổi nên chứng từ đổi trong bộ nhớ mà database không đổi. Gọi từ phương thức @Transactional"
+                            + " không đặt readOnly.");
+        }
     }
 
     private static void requireStatus(DocumentEntity document, DocumentStatus expected, String action) {

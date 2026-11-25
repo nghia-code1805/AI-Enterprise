@@ -115,11 +115,14 @@ public class ApiProblems {
     private static final Set<String> DOCUMENT_GUARD_SQL_STATES = Set.of("MEP01", "MEP02", "MEP04");
 
     /**
-     * Câu {@code detail} cố định của {@code DOCUMENT_INVALID_STATE} khi database chặn: thông điệp của trigger có tên bảng và id
+     * Câu {@code detail} cố định của {@code DOCUMENT_INVALID_STATE} khi database chặn (công khai để test so bằng đúng câu này,
+     * chứng minh lỗi đi qua ánh xạ SQLState chứ không phải {@code requireDraft}): thông điệp của trigger có tên bảng và id
      * dòng nên chỉ ghi log, không đưa vào thân lỗi.
      */
-    private static final String DOCUMENT_GUARD_DETAIL =
-            "Chứng từ đã duyệt hoặc đã ghi sổ nên không sửa, không xóa và không lùi trạng thái được. Muốn hủy hoặc điều chỉnh, hãy lập chứng từ đảo.";
+    public static final String DOCUMENT_GUARD_DETAIL =
+            "Chứng từ không còn ở trạng thái Nháp nên không sửa, không xóa và"
+                    + " không lùi trạng thái được. Hãy tải lại chứng từ: đang chờ duyệt thì trả về Nháp rồi mới sửa hoặc xóa;"
+                    + " đã duyệt hoặc đã ghi sổ thì muốn hủy hoặc điều chỉnh phải lập chứng từ đảo.";
 
     /** Tiền tố SQLState của lớp 08 (connection_exception): mất hoặc không mở được kết nối. */
     private static final String CONNECTION_EXCEPTION_CLASS = "08";

@@ -14,6 +14,13 @@ import vn.mep.platform.kernel.DocumentErrorCode;
  * cấp số mặc định. Bộ đếm nằm trong bộ nhớ và dùng chung cả lượt chạy nên số không trùng giữa các test (mà không cần bảng).
  * <p>
  * Nạp trong cấu hình dùng chung của mọi test tích hợp ({@code MepTestDatabaseConfiguration}) để context Spring không tách đôi.
+ * <p>
+ * <b>Phải xóa khi GĐ 0 thêm bộ cấp số thật của {@code platform}.</b> {@code DefaultDocumentLifecycle} lấy bộ cấp số bằng
+ * {@code ObjectProvider.getIfAvailable}, mà có hai bean {@link DocumentNumberAllocator} thì ném
+ * {@code NoUniqueBeanDefinitionException} ở mọi test tích hợp có duyệt chứng từ. Cách gỡ: xóa lớp này và dòng
+ * {@code @Import} của nó ở {@code MepTestDatabaseConfiguration}, rồi cấu hình đánh số cho loại {@link SampleVoucher#DOCUMENT_TYPE}
+ * bằng dữ liệu của {@code plt.doc_sequence} trong test (giữ bộ test {@code DocumentLifecycleIT} chạy trên bộ cấp số thật). Nếu
+ * cần giữ bản này song song thì đánh dấu {@code @Primary}, nhưng đó là lối tạm: nó che bộ cấp số thật khỏi các test.
  */
 @TestComponent
 public class SampleVoucherNumberAllocator implements DocumentNumberAllocator {

@@ -27,8 +27,13 @@ import org.jspecify.annotations.Nullable;
  * <b>Cách dùng cho một loại chứng từ:</b>
  * <ol>
  *   <li>kế thừa lớp này, thêm cột nghiệp vụ; mọi hàm <b>sửa</b> dữ liệu nghiệp vụ gọi {@link #requireDraft()} trước khi đổi
- *       (chứng từ không còn là nháp thì {@code DOCUMENT_INVALID_STATE}); database còn chặn lớp thứ hai bằng trigger
- *       ({@code docs/db/quy-uoc.md}, hàm trigger dùng chung);</li>
+ *       (chứng từ không còn là nháp thì {@code DOCUMENT_INVALID_STATE}). Đây là chốt chặn <b>duy nhất</b> cho nội dung của
+ *       chứng từ chờ duyệt và đã duyệt: trigger của database ({@code docs/db/quy-uoc.md}, hàm trigger dùng chung) chỉ chặn sửa
+ *       chứng từ <b>đã ghi sổ</b> (và dòng của nó), xóa chứng từ không phải nháp và lùi trạng thái đã duyệt. Lớp con không khai
+ *       phương thức tên {@code markSubmitted}, {@code markApproved}, {@code markReturnedToDraft}, {@code markPosted} hay
+ *       {@code requireDraft}, ghi đè hay nạp chồng đều không (quy tắc kiến trúc
+ *       {@code DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE} chặn trong build: hàm trùng tên lách qua kiểm tra trạng thái
+ *       của lớp nền; các hàm này không {@code final} vì proxy lười của Hibernate không chặn được hàm {@code final});</li>
  *   <li>khai báo {@link #documentType()} (mã loại, ví dụ {@code SALES_ORDER}) và {@link #contentForHash()} (nội dung cần băm:
  *       cột nghiệp vụ và các dòng);</li>
  *   <li>dòng chứng từ là thực thể riêng kế thừa {@link TenantEntity}, <b>sở hữu</b> khóa ngoại về chứng từ ({@code @ManyToOne});
@@ -118,6 +123,12 @@ public abstract class DocumentEntity extends TenantEntity {
      * dòng ổn định (ví dụ theo số dòng). Tuần tự hóa bằng JSON chuẩn tắc của lõi (khóa sắp theo chữ cái, {@code BigDecimal}
      * là chuỗi, ngày ISO-8601), nên thứ tự khai báo field không ảnh hưởng mã băm. Nên gồm số chứng từ ({@link #getDocNo()})
      * vì số nằm trong nội dung chứng từ đã ghi sổ; không gồm {@code id}, {@code version} hay thời điểm tạo/sửa.
+     * <p>
+     * Mọi giá trị phải bằng giá trị <b>đã lưu</b> ở cột: số tiền, số lượng, đơn giá chuẩn hóa scale bằng {@link Amounts} ngay ở
+     * hàm khởi tạo và hàm sửa (không để {@code new BigDecimal("2.5")} nằm trong bộ nhớ khi cột {@code numeric(19,4)} sẽ đọc ra
+     * {@code 2.5000}, vì scale là một phần của chuỗi JSON nên hai mã băm khác nhau). Mã băm tính trên thực thể trong bộ nhớ lúc
+     * {@code markPosted}, nên service {@code flush} (hoặc {@code saveAndFlush}) mọi thay đổi trước khi gọi {@code markPosted}
+     * và không đổi nội dung sau đó (chứng từ đã ghi sổ không sửa được).
      */
     public abstract Object contentForHash();
 

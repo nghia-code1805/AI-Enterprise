@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
@@ -62,7 +63,7 @@ public class SampleVoucher extends DocumentEntity {
     public SampleVoucher(UUID orgUnitId, LocalDate docDate, String code, BigDecimal amount) {
         super(orgUnitId, docDate, RetentionClass.R10);
         this.code = Objects.requireNonNull(code, "code");
-        this.amount = Objects.requireNonNull(amount, "amount");
+        this.amount = Amounts.vnd(Objects.requireNonNull(amount, "amount"));
     }
 
     @Override
@@ -71,7 +72,8 @@ public class SampleVoucher extends DocumentEntity {
     }
 
     /**
-     * Nội dung băm lúc ghi sổ: cột nghiệp vụ, số chứng từ và các dòng theo số dòng. {@code Map} nên thứ tự khóa không ảnh
+     * Nội dung băm lúc ghi sổ: cột nghiệp vụ, số chứng từ và các dòng theo số dòng. Mọi số tiền, số lượng, đơn giá đã qua
+     * {@code Amounts} ở hàm khởi tạo và hàm sửa nên bằng giá trị lưu ở cột ({@code numeric} cùng scale). {@code Map} nên thứ tự khóa không ảnh
      * hưởng mã băm (JSON chuẩn tắc sắp khóa theo chữ cái).
      */
     @Override
@@ -106,7 +108,7 @@ public class SampleVoucher extends DocumentEntity {
 
     public void changeAmount(BigDecimal newAmount) {
         requireDraft();
-        this.amount = Objects.requireNonNull(newAmount, "newAmount");
+        this.amount = Amounts.vnd(Objects.requireNonNull(newAmount, "newAmount"));
     }
 
     /** Đổi ngày chứng từ (chỉ khi còn nháp). */

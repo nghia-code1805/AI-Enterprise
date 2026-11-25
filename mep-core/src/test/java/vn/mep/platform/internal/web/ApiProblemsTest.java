@@ -196,7 +196,7 @@ class ApiProblemsTest {
                     .containsEntry("errors", List.of());
             assertThat(problem.getDetail())
                     .as("câu cố định, không chép thông điệp của trigger")
-                    .contains("lập chứng từ đảo")
+                    .isEqualTo(ApiProblems.DOCUMENT_GUARD_DETAIL)
                     .doesNotContain("tst.")
                     .doesNotContain("sample_voucher")
                     .doesNotContain("id=")
