@@ -18,7 +18,7 @@ create table plt.job_run (
     finished_at     timestamptz,                -- null khi đang chạy
     status          text         not null check (status in ('RUNNING', 'SUCCEEDED', 'FAILED')),
     processed_count bigint,                     -- số dòng/việc đã xử lý, null khi chưa xong hoặc thất bại
-    error_message   text,                       -- tên lớp và thông điệp lỗi (cắt 2000 ký tự) khi FAILED
+    error_message   text,                       -- khi FAILED: tên lớp và thông điệp lỗi, hoặc chỉ tên lớp và SQLState nếu có lỗi SQL (cắt 2000 ký tự)
     trace_id        varchar(32)                 -- traceId trong log của lần chạy này
 );
 
@@ -38,5 +38,5 @@ comment on column plt.job_run.started_at is 'Thời điểm bắt đầu lần c
 comment on column plt.job_run.finished_at is 'Thời điểm kết thúc; null khi đang chạy (hoặc worker chết giữa chừng)';
 comment on column plt.job_run.status is 'RUNNING | SUCCEEDED | FAILED';
 comment on column plt.job_run.processed_count is 'Số dòng hay việc job đã xử lý khi thành công';
-comment on column plt.job_run.error_message is 'Tên lớp và thông điệp của lỗi làm lần chạy FAILED, cắt 2000 ký tự';
+comment on column plt.job_run.error_message is 'Lỗi làm lần chạy FAILED, cắt 2000 ký tự: tên lớp và thông điệp; riêng lỗi có SQLException trong chuỗi nguyên nhân thì chỉ tên lớp và SQLState, vì thông điệp SQL có thể mang giá trị dòng của một tenant mà bảng này chung, không có RLS (chi tiết ở log ERROR của worker)';
 comment on column plt.job_run.trace_id is 'traceId (32 hex) của lần chạy, để tìm dòng log tương ứng';

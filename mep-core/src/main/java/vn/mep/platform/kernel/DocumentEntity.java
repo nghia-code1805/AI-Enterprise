@@ -48,7 +48,9 @@ import org.jspecify.annotations.Nullable;
  * dòng con mà gốc đứng yên thì {@code If-Match} cũ vẫn khớp và hai người sửa dòng ghi đè nhau mà không có 409), và xếp hàng
  * các lần sửa dòng của cùng chứng từ trên một khóa dòng ở gốc: nếu không, hai lần sửa dòng đồng thời cùng giữ khóa {@code share}
  * mà trigger chặn dòng lấy trên gốc rồi cùng chờ nhau để tăng {@code version}, và PostgreSQL báo deadlock ({@code 40P01}, ra
- * 503) thay vì để người đến sau nhận {@code ETags.requireVersion} → 409.
+ * 503) thay vì để người đến sau nhận {@code ETags.requireVersion} → 409. Vì lần nạp này đã tăng {@code version} của gốc một
+ * lần, service so {@code ETags.requireVersion(chứng từ, ifMatchVersion + 1)}, không phải {@code ifMatchVersion}; so không
+ * cộng thì mọi lần sửa dòng đều ra 409.
  * <p>
  * Lớp có hàm khởi tạo không đối số dành cho Hibernate; giá trị tạm trong đó bị Hibernate ghi đè khi nạp.
  */
