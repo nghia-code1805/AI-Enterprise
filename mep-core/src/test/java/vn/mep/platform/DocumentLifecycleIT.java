@@ -21,7 +21,6 @@ import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -39,15 +38,14 @@ import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.web.ApiProblems;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
-import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
-import vn.mep.platform.kernel.PermissionGrant;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.Concurrency.Outcome;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.SqlStates;
+import vn.mep.testsupport.TestPrincipals;
 import vn.mep.testsupport.sample.SampleVoucher;
 import vn.mep.testsupport.sample.SampleVoucherController;
 import vn.mep.testsupport.sample.SampleVoucherRepository;
@@ -547,8 +545,7 @@ class DocumentLifecycleIT {
      * quyền đó; các thao tác trần của service mẫu (duyệt, ghi sổ, sửa dòng) không kiểm quyền.
      */
     private static MepAuthenticationToken tokenOf(UUID tenant, UUID user) {
-        Set<PermissionGrant> grants = Set.of(new PermissionGrant("tst.voucher:create", null));
-        return new MepAuthenticationToken(new CurrentUser(user, tenant, "tester", "tester", grants));
+        return TestPrincipals.user(tenant, user, "tst.voucher:create");
     }
 
     /**

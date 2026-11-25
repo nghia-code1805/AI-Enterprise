@@ -11,9 +11,12 @@ import net.ttddyy.dsproxy.QueryCountHolder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.SqlCounter;
+import vn.mep.testsupport.TestPrincipals;
 import vn.mep.testsupport.sample.SampleVoucher;
 import vn.mep.testsupport.sample.SampleVoucherService;
 import vn.mep.testsupport.security.WithMepUser;
@@ -48,17 +51,29 @@ class MethodSecurityOrderIT {
         SqlCounter.assertTotalCount(0);
     }
 
-    /** Đối chứng: cùng lời gọi nhưng đủ quyền thì transaction mở và có câu lệnh, nên số 0 ở trên là do thứ tự, không do bộ đếm. */
+    /**
+     * Đối chứng: cùng lời gọi nhưng đủ quyền thì transaction mở và có câu lệnh, nên số 0 ở trên là do thứ tự, không do bộ đếm.
+     * Dùng tenant ngẫu nhiên của riêng test (không dùng tenant A dùng chung với các IT khác trên cùng database), nên principal
+     * dựng tại chỗ thay vì {@code @WithMepUser} (annotation chỉ nhận hằng).
+     */
     @Test
-    @WithMepUser(permissions = "tst.voucher:create")
     void grantedCallStartsTransactionAndTouchesDatabase() {
-        SqlCounter.reset();
+        UUID tenant = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(TestPrincipals.user(tenant, user, "tst.voucher:create"));
+        SecurityContextHolder.setContext(context);
+        try {
+            SqlCounter.reset();
 
-        SampleVoucher voucher =
-                TenantContext.callAs(TENANT_A, USER_A, () -> service.create(uniqueCode(), new BigDecimal("1000")));
+            SampleVoucher voucher =
+                    TenantContext.callAs(tenant, user, () -> service.create(uniqueCode(), new BigDecimal("1000")));
 
-        assertThat(voucher.getId()).isNotNull();
-        assertThat(QueryCountHolder.getGrandTotal().getTotal()).isGreaterThanOrEqualTo(2);
+            assertThat(voucher.getId()).isNotNull();
+            assertThat(QueryCountHolder.getGrandTotal().getTotal()).isGreaterThanOrEqualTo(2);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     private static String uniqueCode() {

@@ -13,6 +13,7 @@ import static vn.mep.testsupport.web.ApiRequests.newIdempotencyKey;
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -20,9 +21,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,12 +39,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.json.PlatformJson;
 import vn.mep.platform.internal.outbox.OutboxProcessor;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
-import vn.mep.platform.kernel.CurrentUser;
-import vn.mep.platform.kernel.PermissionGrant;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.Concurrency.Outcome;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
+import vn.mep.testsupport.TestPrincipals;
 import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
 import vn.mep.testsupport.sample.SampleVoucherController;
 import vn.mep.testsupport.sample.SampleVoucherService;
@@ -62,7 +64,8 @@ import vn.mep.testsupport.sample.SampleVoucherService;
  * <p>
  * Mọi IT dùng chung một database và {@code processBatch} lấy sự kiện đến hạn của mọi tenant, nên mỗi test dùng tenant ngẫu nhiên
  * của riêng mình và chỉ khẳng định về chứng từ, sự kiện của chính nó (không về số dòng toàn bảng). Đồng hồ là
- * {@code MutableClock} đặt lại về 15/01/2026 trước mỗi test, nên số chứng từ đầu tiên của tenant là {@code SV-2026-000001}.
+ * {@code MutableClock} (đặt lại về một mốc cố định trước mỗi test); năm của số chứng từ và hạn lưu lấy từ chính bean {@code Clock}
+ * này, không viết cứng, nên số chứng từ đầu tiên của tenant là {@code SV-<năm>-000001}.
  */
 @MepWorkerIntegrationTest
 class DocumentFlowGateIT {
@@ -71,6 +74,7 @@ class DocumentFlowGateIT {
     private static final String UPDATES = "/api/updates";
     private static final String TOPIC = SampleVoucherService.AGGREGATE_TYPE;
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
+    private static final String REPLAYED = "Idempotent-Replayed";
 
     private static final String CREATE = "tst.voucher:create";
     private static final String EDIT = "tst.voucher:edit";
@@ -95,10 +99,14 @@ class DocumentFlowGateIT {
     @Autowired
     PlatformJson json;
 
-    /** Cờ ném lỗi nằm ở bean dùng chung của context: dù test nào bật cũng không được rò sang test khác. */
+    @Autowired
+    Clock clock;
+
+    /** Cờ ném lỗi và hàng rào nằm ở bean dùng chung của context: dù test nào bật cũng không được rò sang test khác. */
     @AfterEach
-    void switchOffFailureFlag() {
+    void resetServiceTestHooks() {
         service.failAfterPublish(false);
+        service.pauseApprovalsAfterVersionCheck(null);
     }
 
     // ---- luồng đầy đủ ----
@@ -128,17 +136,21 @@ class DocumentFlowGateIT {
                 .andReturn();
         assertThat(eventsOf(tenant, id)).as("chưa duyệt thì chưa có sự kiện").isEmpty();
 
-        mvc.perform(approveRequest(approver, id, etagOf(submitted)))
+        String firstNumber = documentNumber(1);
+        String approveKey = newIdempotencyKey();
+        MvcResult approved = mvc.perform(approveRequest(approver, id, etagOf(submitted), approveKey))
                 .andExpect(status().isOk())
                 .andExpect(header().string(ETAG, "\"2\""))
+                .andExpect(header().doesNotExist(REPLAYED))
                 .andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.docNo").value("SV-2026-000001"));
+                .andExpect(jsonPath("$.docNo").value(firstNumber))
+                .andReturn();
 
         // Chứng từ: có số, hạn lưu 31/12 của (năm chứng từ + 10), chưa có mã băm.
         assertThat(voucherRow(tenant, id)).satisfies(row -> {
             assertThat(row.status()).isEqualTo("APPROVED");
-            assertThat(row.docNo()).isEqualTo("SV-2026-000001");
-            assertThat(row.retentionUntil()).isEqualTo(LocalDate.of(2036, 12, 31));
+            assertThat(row.docNo()).isEqualTo(firstNumber);
+            assertThat(row.retentionUntil()).isEqualTo(retentionUntilOfToday());
             assertThat(row.contentHash()).isNull();
         });
         // Outbox: đúng một sự kiện PENDING của chứng từ này, nội dung mang số chứng từ và số tiền (chuỗi).
@@ -148,9 +160,24 @@ class DocumentFlowGateIT {
             assertThat(event.aggregateType()).isEqualTo(TOPIC);
             assertThat(readMap(event.payload()))
                     .containsEntry("voucherId", id.toString())
-                    .containsEntry("docNo", "SV-2026-000001")
+                    .containsEntry("docNo", firstNumber)
                     .containsEntry("amount", "5000");
         });
+
+        // Gửi lại đúng yêu cầu duyệt (cùng Idempotency-Key, cùng nội dung, cùng If-Match cũ): bộ lọc phát lại phản hồi
+        // đã lưu
+        // chứ không chạy lại. Chạy lại thì If-Match cũ đã lệch phiên bản (409), nên 200 + Idempotent-Replayed là bằng
+        // chứng
+        // yêu cầu không tới service; và vẫn chỉ một sự kiện, một số chứng từ.
+        MvcResult replayed = mvc.perform(approveRequest(approver, id, etagOf(submitted), approveKey))
+                .andExpect(status().isOk())
+                .andExpect(header().string(REPLAYED, "true"))
+                .andExpect(header().string(ETAG, "\"2\""))
+                .andReturn();
+        assertThat(replayed.getResponse().getContentAsString())
+                .isEqualTo(approved.getResponse().getContentAsString());
+        assertThat(eventsOf(tenant, id)).as("phát lại không ghi thêm sự kiện").hasSize(1);
+        assertThat(voucherRow(tenant, id).docNo()).isEqualTo(firstNumber);
         // Change feed của người lập đã thấy chứng từ (tạo, gửi duyệt, duyệt cùng một id, gộp một lần).
         Updates afterApproval = updates(creator, versionBefore);
         assertThat(afterApproval.ids()).containsExactly(id.toString());
@@ -163,7 +190,7 @@ class DocumentFlowGateIT {
         assertThat(voucherRow(tenant, id)).satisfies(row -> {
             assertThat(row.status()).isEqualTo("POSTED");
             assertThat(row.contentHash()).matches("[0-9a-f]{64}");
-            assertThat(row.docNo()).isEqualTo("SV-2026-000001");
+            assertThat(row.docNo()).isEqualTo(documentNumber(1));
         });
         mvc.perform(get(VOUCHERS + "/" + id).with(authentication(creator)))
                 .andExpect(status().isOk())
@@ -191,7 +218,7 @@ class DocumentFlowGateIT {
         });
         assertThat(statusChange(audit, "APPROVED")).satisfies(row -> {
             assertThat(oldOf(row, "status")).isEqualTo("PENDING_APPROVAL");
-            assertThat(newOf(row, "docNo")).isEqualTo("SV-2026-000001");
+            assertThat(newOf(row, "docNo")).isEqualTo(documentNumber(1));
             assertThat(row.actorKind()).isEqualTo("USER");
             assertThat(row.actorId()).isEqualTo(userIdOf(approver));
             assertThat(row.source()).isEqualTo("HTTP POST " + VOUCHERS + "/" + id + "/approve");
@@ -252,6 +279,7 @@ class DocumentFlowGateIT {
         assertThat(eventsOf(tenant, voucher.id()))
                 .singleElement()
                 .satisfies(event -> assertThat(event.status()).isEqualTo("PENDING"));
+        drainUntilDone(tenant, voucher.id());
     }
 
     @Test
@@ -262,13 +290,30 @@ class DocumentFlowGateIT {
         Pending voucher = pendingVoucher(creator);
         AtomicInteger next = new AtomicInteger();
 
-        // Hai người duyệt cùng If-Match (cùng ETag đã đọc), mỗi người một Idempotency-Key, gửi cùng lúc.
-        List<Outcome<MvcResult>> outcomes = Concurrency.runTogether(
-                2,
-                TIMEOUT,
-                () -> mvc.perform(approveRequest(approvers.get(next.getAndIncrement()), voucher.id(), voucher.etag()))
-                        .andReturn());
+        // Hai người duyệt cùng If-Match (cùng ETag đã đọc), mỗi người một Idempotency-Key, gửi cùng lúc. Hàng rào ở
+        // service
+        // giữ cả hai sau bước kiểm If-Match và trước câu UPDATE: cả hai đều đã qua bước kiểm ETag (cùng thấy phiên bản
+        // cũ), nên
+        // người thua chắc chắn bị chặn bởi khóa lạc quan của câu UPDATE ... WHERE version = ? chứ không bởi bước kiểm
+        // ETag
+        // (nơi nó dừng nếu nạp chứng từ sau khi người kia commit): đường nào xảy ra không còn tùy thời điểm.
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        service.pauseApprovalsAfterVersionCheck(barrier);
+        List<Outcome<MvcResult>> outcomes;
+        try {
+            outcomes = Concurrency.runTogether(
+                    2,
+                    TIMEOUT,
+                    () -> mvc.perform(
+                                    approveRequest(approvers.get(next.getAndIncrement()), voucher.id(), voucher.etag()))
+                            .andReturn());
+        } finally {
+            service.pauseApprovalsAfterVersionCheck(null);
+        }
 
+        assertThat(barrier.isBroken())
+                .as("cả hai request tới được hàng rào (không bên nào hỏng hay quá hạn trước khi bên kia tới)")
+                .isFalse();
         assertThat(outcomes).allSatisfy(outcome -> assertThat(outcome.error()).isNull());
         List<MvcResult> results = outcomes.stream()
                 .map(outcome -> Objects.requireNonNull(outcome.value()))
@@ -286,13 +331,14 @@ class DocumentFlowGateIT {
                 .satisfies(event -> assertThat(event.status()).isEqualTo("PENDING"));
         assertThat(voucherRow(tenant, voucher.id())).satisfies(row -> {
             assertThat(row.status()).isEqualTo("APPROVED");
-            assertThat(row.docNo()).matches("SV-2026-\\d{6}");
+            assertThat(row.docNo()).matches(documentNumberPattern());
             assertThat(row.version()).isEqualTo(Long.parseLong(voucher.etag().replace("\"", "")) + 1);
         });
         // Ghi nhận ở nhật ký: đúng một lần chuyển sang APPROVED.
         assertThat(auditRows(tenant, voucher.id()))
                 .filteredOn(row -> isStatusChangeTo(row, "APPROVED"))
                 .hasSize(1);
+        drainUntilDone(tenant, voucher.id());
     }
 
     @Test
@@ -319,13 +365,14 @@ class DocumentFlowGateIT {
                 .map(voucher -> voucherRow(tenant, voucher.id()).docNo())
                 .collect(Collectors.toSet());
         // Tenant mới nên bộ cấp số mẫu cấp 1 và 2, mỗi chứng từ một số; không số nào trùng, không số nào bỏ trống.
-        assertThat(numbers).containsExactlyInAnyOrder("SV-2026-000001", "SV-2026-000002");
+        assertThat(numbers).containsExactlyInAnyOrder(documentNumber(1), documentNumber(2));
         for (Pending voucher : vouchers) {
             assertThat(eventsOf(tenant, voucher.id())).hasSize(1);
         }
         assertThat(updates(creator, versionBefore).ids())
                 .containsExactlyInAnyOrder(
                         vouchers.get(0).id().toString(), vouchers.get(1).id().toString());
+        drainUntilDone(tenant, vouchers.get(0).id(), vouchers.get(1).id());
     }
 
     // ---- quy tắc của khung chứng từ qua HTTP ----
@@ -351,6 +398,7 @@ class DocumentFlowGateIT {
         mvc.perform(approveRequest(approver, voucher.id(), voucher.etag()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
+        drainUntilDone(tenant, voucher.id());
     }
 
     @Test
@@ -376,6 +424,7 @@ class DocumentFlowGateIT {
             assertThat(row.status()).isEqualTo("APPROVED");
             assertThat(row.amount()).isEqualTo("5000");
         });
+        drainUntilDone(tenant, voucher.id());
     }
 
     @Test
@@ -415,7 +464,12 @@ class DocumentFlowGateIT {
     }
 
     private static MockHttpServletRequestBuilder approveRequest(MepAuthenticationToken by, UUID id, String etag) {
-        return postJson(VOUCHERS + "/" + id + "/approve", "{}")
+        return approveRequest(by, id, etag, newIdempotencyKey());
+    }
+
+    private static MockHttpServletRequestBuilder approveRequest(
+            MepAuthenticationToken by, UUID id, String etag, String idempotencyKey) {
+        return postJson(VOUCHERS + "/" + id + "/approve", "{}", idempotencyKey)
                 .header(IF_MATCH, etag)
                 .with(authentication(by));
     }
@@ -454,17 +508,34 @@ class DocumentFlowGateIT {
         return JsonPath.read(result.getResponse().getContentAsString(), "$.code");
     }
 
-    /** Người dùng đăng nhập của {@code tenant} với đúng các mã quyền cho trước (mỗi quyền áp cho toàn tenant). */
+    /** Người dùng mới (id ngẫu nhiên) của {@code tenant} với đúng các mã quyền cho trước (mỗi quyền áp cho toàn tenant). */
     private static MepAuthenticationToken user(UUID tenant, String... permissions) {
-        UUID userId = UUID.randomUUID();
-        Set<PermissionGrant> grants = Set.of(permissions).stream()
-                .map(permission -> new PermissionGrant(permission, null))
-                .collect(Collectors.toUnmodifiableSet());
-        return new MepAuthenticationToken(new CurrentUser(userId, tenant, "user-" + userId, "user", grants));
+        return TestPrincipals.newUser(tenant, permissions);
     }
 
     private static UUID userIdOf(MepAuthenticationToken token) {
-        return ((CurrentUser) token.getPrincipal()).userId();
+        return TestPrincipals.userIdOf(token);
+    }
+
+    // ---- số chứng từ và hạn lưu theo đồng hồ của context ----
+
+    /** Năm của ngày chứng từ: chứng từ mẫu lấy ngày hôm nay theo bean {@code Clock} của context. */
+    private int documentYear() {
+        return LocalDate.now(clock).getYear();
+    }
+
+    /** Số chứng từ thứ {@code sequence} của một tenant mới trong năm hiện tại của đồng hồ: {@code SV-<năm>-<6 chữ số>}. */
+    private String documentNumber(int sequence) {
+        return String.format("SV-%d-%06d", documentYear(), sequence);
+    }
+
+    private String documentNumberPattern() {
+        return "SV-" + documentYear() + "-\\d{6}";
+    }
+
+    /** Hạn lưu của chứng từ lập hôm nay (nhóm R10): 31/12 của (năm chứng từ + 10). */
+    private LocalDate retentionUntilOfToday() {
+        return LocalDate.of(documentYear() + 10, 12, 31);
     }
 
     // ---- change feed ----
@@ -495,15 +566,17 @@ class DocumentFlowGateIT {
      * Chạy {@code processBatch} tới khi sự kiện của chứng từ thành {@code DONE}. Một lượt xử lý tối đa một lô sự kiện đến hạn của
      * mọi tenant (có thể còn sự kiện của IT khác cùng database), nên lặp có giới hạn thay vì tin một lượt là đủ.
      */
-    private void drainUntilDone(UUID tenant, UUID id) {
+    private void drainUntilDone(UUID tenant, UUID... ids) {
         for (int round = 0; round < 10; round++) {
             processor.processBatch();
-            if (eventsOf(tenant, id).stream().allMatch(event -> event.status().equals("DONE"))) {
+            if (Stream.of(ids)
+                    .allMatch(id -> eventsOf(tenant, id).stream()
+                            .allMatch(event -> event.status().equals("DONE")))) {
                 return;
             }
         }
-        throw new AssertionError(
-                "Sự kiện của chứng từ " + id + " chưa DONE sau 10 lượt xử lý: " + eventsOf(tenant, id));
+        throw new AssertionError("Sự kiện của các chứng từ " + List.of(ids) + " chưa DONE sau 10 lượt xử lý: "
+                + Stream.of(ids).map(id -> eventsOf(tenant, id)).toList());
     }
 
     // ---- đọc database (dưới RLS của tenant) ----

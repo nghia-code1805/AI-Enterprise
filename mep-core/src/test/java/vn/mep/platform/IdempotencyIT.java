@@ -24,7 +24,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,14 +41,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.web.idempotency.IdempotencyRecord;
 import vn.mep.platform.internal.web.idempotency.IdempotencyRecordRepository;
-import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.ETags;
-import vn.mep.platform.kernel.PermissionGrant;
 import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.Concurrency.Outcome;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.SqlCounter;
+import vn.mep.testsupport.TestPrincipals;
 import vn.mep.testsupport.sample.SampleDocument;
 import vn.mep.testsupport.sample.SampleDocumentController;
 import vn.mep.testsupport.sample.SampleDocumentRepository;
@@ -439,10 +437,7 @@ class IdempotencyIT {
     }
 
     private static MepAuthenticationToken token(UUID userId, UUID tenantId, Set<String> permissions) {
-        Set<PermissionGrant> grants = permissions.stream()
-                .map(permission -> new PermissionGrant(permission, null))
-                .collect(Collectors.toUnmodifiableSet());
-        return new MepAuthenticationToken(new CurrentUser(userId, tenantId, "user-" + userId, "user", grants));
+        return TestPrincipals.user(tenantId, userId, permissions);
     }
 
     private UUID draftDocument(UUID tenantId) {

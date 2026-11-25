@@ -5,7 +5,13 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -45,6 +51,9 @@ public class SampleVoucherService {
     /** Đơn vị lập chứng từ của luồng nghiệp vụ (id giả; chưa có {@code md.org_unit} ở M5). */
     public static final UUID ORG_UNIT = UUID.fromString("0193a000-0000-7000-8000-0000000000c1");
 
+    /** Thời gian tối đa chờ ở hàng rào của {@link #pauseApprovalsAfterVersionCheck}. */
+    public static final long BARRIER_TIMEOUT_SECONDS = 10;
+
     private final SampleVoucherRepository repository;
     private final DocumentLifecycle lifecycle;
     private final PlatformApi platform;
@@ -52,6 +61,9 @@ public class SampleVoucherService {
 
     /** Công tắc "ném lỗi sau khi ghi sự kiện" của {@link #approve(UUID, long)}, để thử rollback cả sự kiện lẫn change feed. */
     private final AtomicBoolean failAfterPublish = new AtomicBoolean();
+
+    /** Hàng rào đặt sau bước kiểm {@code If-Match} của {@link #approve(UUID, long)} (xem {@link #pauseApprovalsAfterVersionCheck}). */
+    private final AtomicReference<@Nullable CyclicBarrier> afterVersionCheck = new AtomicReference<>();
 
     public SampleVoucherService(
             SampleVoucherRepository repository, DocumentLifecycle lifecycle, PlatformApi platform, Clock clock) {
@@ -68,6 +80,34 @@ public class SampleVoucherService {
      */
     public void failAfterPublish(boolean enabled) {
         failAfterPublish.set(enabled);
+    }
+
+    /**
+     * Đặt (hoặc gỡ, khi {@code null}) một hàng rào chặn mọi lần {@link #approve(UUID, long)} <b>sau</b> khi qua bước kiểm
+     * {@code ETags.requireVersion} và <b>trước</b> khi duyệt và {@code saveAndFlush}: hai người duyệt cùng {@code If-Match}
+     * đều phải qua bước kiểm phiên bản (cùng thấy phiên bản cũ) rồi mới cùng đi tiếp, nên người thua chắc chắn bị chặn ở khóa
+     * lạc quan của câu {@code UPDATE ... WHERE version = ?} chứ không ở bước kiểm {@code ETag} (nơi nó dừng nếu nạp chứng từ
+     * sau khi người kia đã commit). Chờ hàng rào có hạn ({@value #BARRIER_TIMEOUT_SECONDS} giây): một bên không tới được (lỗi
+     * sớm) thì bên kia nhận lỗi rõ ràng thay vì treo. Bean dùng chung cả lượt chạy nên test đặt phải gỡ ở {@code finally} và
+     * ở {@code @AfterEach}.
+     */
+    public void pauseApprovalsAfterVersionCheck(@Nullable CyclicBarrier barrier) {
+        afterVersionCheck.set(barrier);
+    }
+
+    private void awaitAfterVersionCheck() {
+        CyclicBarrier barrier = afterVersionCheck.get();
+        if (barrier == null) {
+            return;
+        }
+        try {
+            barrier.await(BARRIER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Bị ngắt khi chờ hàng rào của test.", e);
+        } catch (BrokenBarrierException | TimeoutException e) {
+            throw new IllegalStateException("Hàng rào của test hỏng hoặc quá hạn: bên kia không tới được.", e);
+        }
     }
 
     /** Tạo chứng từ nháp của tenant hiện tại (tenant lấy từ {@code TenantContext}); {@code saveAndFlush} để có {@code version}. */
@@ -141,6 +181,7 @@ public class SampleVoucherService {
     public SampleVoucher approve(UUID id, long expectedVersion) {
         SampleVoucher voucher = find(id);
         ETags.requireVersion(voucher, expectedVersion);
+        awaitAfterVersionCheck();
         DocumentStatus status = lifecycle.approve(voucher);
         SampleVoucher saved = repository.saveAndFlush(voucher);
         platform.notifyChange(AGGREGATE_TYPE, id);
