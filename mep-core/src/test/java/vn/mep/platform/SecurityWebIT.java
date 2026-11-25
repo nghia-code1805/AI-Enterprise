@@ -151,6 +151,29 @@ class SecurityWebIT {
     }
 
     /**
+     * Token của client dịch vụ ({@code azp} khai ở {@code mep.security.service-clients}, không có {@code tenant_id}) đi hết
+     * chuỗi bảo mật thật: bộ giải mã tải JWKS, bộ kiểm claim, bộ chuyển claim rồi tới endpoint thăm dò. Được nhận (200, không
+     * phải 401) nhưng không có phạm vi tenant: {@code TenantContextFilter} chỉ đặt tenant cho {@code CurrentUser} (ADR 0013),
+     * nên cả tenant lẫn người dùng của request đều {@code null}; đây là lý do truy cập bảng có RLS bằng token này thấy 0 dòng.
+     * Tenant client gửi lên qua query và header cũng không đổi được điều đó.
+     */
+    @Test
+    void serviceTokenPassesTheRealChainWithoutTenant() throws Exception {
+        String token = LocalJwtIssuer.sign(validClaims()
+                .claim("tenant_id", null)
+                .claim("azp", "mep-integration")
+                .build());
+
+        mvc.perform(get(PROBE)
+                        .param("tenantId", TENANT_B.toString())
+                        .header("X-Tenant-Id", TENANT_B.toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantId").doesNotExist())
+                .andExpect(jsonPath("$.userId").doesNotExist());
+    }
+
+    /**
      * Mọi lý do từ chối token đi qua chuỗi bảo mật thật (decoder tải JWKS, bộ kiểm claim, bộ chuyển claim) đều trả 401
      * {@code invalid_token}, và header {@code WWW-Authenticate} chỉ gồm ASCII in được (RFC 6750, mục 3): Tomcat thay
      * ký tự ngoài Latin-1 bằng dấu cách nên mô tả tiếng Việt làm hỏng header. {@code description} ghim đúng lý do, để

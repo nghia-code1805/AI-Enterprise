@@ -37,6 +37,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.web.idempotency.IdempotencyRecord;
@@ -378,6 +379,49 @@ class IdempotencyIT {
         Instant updatedAt = afterFirst.getUpdatedAt();
         assertThat(updatedAt).isNotNull();
         assertThat(afterReplay.getUpdatedAt()).isEqualTo(updatedAt);
+    }
+
+    /**
+     * Transaction bao request của bộ lọc không để lại gì trên luồng, dù request xong theo cách nào (hoãn từ M4: ADR 0014).
+     * MockMvc chạy request ngay trên luồng của test nên có thể nhìn thấy: nếu bộ lọc quên gỡ tài nguyên đã gắn
+     * ({@code EntityManagerHolder}, {@code ConnectionHolder}) hoặc quên tắt đồng bộ hóa transaction, kết nối và phiên Hibernate
+     * dính vào luồng và request kế tiếp trên luồng đó (luồng của máy chủ tái dùng) chạy nhầm trong transaction của request
+     * trước, có thể là của tenant khác. Kiểm sau bốn kiểu kết thúc: thành công, phát lại, từ chối ở service (403), lỗi lúc flush
+     * trước commit (409).
+     */
+    @Test
+    void requestLeavesNoTransactionStateOnTheThread() throws Exception {
+        String code = uniqueCode();
+        String key = newIdempotencyKey();
+        assertNoTransactionState("trước request nào");
+
+        mvc.perform(create(code, key)).andExpect(status().isCreated());
+        assertNoTransactionState("sau POST thành công");
+
+        mvc.perform(create(code, key)).andExpect(status().isCreated()).andExpect(header().string(REPLAYED, "true"));
+        assertNoTransactionState("sau POST phát lại");
+
+        MepAuthenticationToken withoutCreate = token(USER_A, TENANT_A, Set.of("tst.sample:read"));
+        mvc.perform(create(uniqueCode(), newIdempotencyKey()).with(authentication(withoutCreate)))
+                .andExpect(status().isForbidden());
+        assertNoTransactionState("sau POST bị từ chối quyền (403)");
+
+        mvc.perform(create("IK-TOO-LONG-" + UUID.randomUUID(), newIdempotencyKey()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEP-API-DATA-INTEGRITY"));
+        assertNoTransactionState("sau POST lỗi lúc flush (409)");
+    }
+
+    private static void assertNoTransactionState(String when) {
+        assertThat(TransactionSynchronizationManager.getResourceMap())
+                .as("tài nguyên còn gắn vào luồng " + when)
+                .isEmpty();
+        assertThat(TransactionSynchronizationManager.isSynchronizationActive())
+                .as("đồng bộ hóa transaction còn bật " + when)
+                .isFalse();
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive())
+                .as("transaction thật còn mở " + when)
+                .isFalse();
     }
 
     private static MockHttpServletRequestBuilder create(String code, String key) {

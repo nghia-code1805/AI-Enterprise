@@ -129,6 +129,9 @@ class KeycloakIT {
                 .andExpect(jsonPath("$.name").value(MepKeycloak.INTEGRATION_CLIENT))
                 .andExpect(jsonPath("$.tenantId").doesNotExist())
                 .andExpect(jsonPath("$.userId").doesNotExist())
+                // Quyền của client dịch vụ khai ở mep.security.service-clients (application.yml), không đến từ
+                // Keycloak.
+                .andExpect(jsonPath("$.permissions", hasItem("integration.callback:write")))
                 .andExpect(jsonPath("$.grants", empty()));
     }
 
