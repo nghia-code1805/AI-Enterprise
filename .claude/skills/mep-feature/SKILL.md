@@ -40,7 +40,7 @@ Viết bản thiết kế ngắn gồm:
 - Module làm chủ dữ liệu (mỗi loại dữ liệu đúng một module làm chủ — nguyên tắc 1).
 - Bảng mới/đổi (schema, cột chính, `tenant_id`, `org_unit_id`, RLS), migration cần tạo.
 - Thay đổi `XxxApi`, record mới trong `events`, phụ thuộc mới (`allowedDependencies`).
-- Luồng transaction: khóa dòng ở đâu, outbox ghi lúc nào, việc gì chạy ở worker.
+- Luồng transaction: khóa dòng ở đâu, `PlatformApi.publish` (outbox) và `PlatformApi.notifyChange` (change feed) gọi lúc nào, `OutboxHandler` nào chạy ở worker và khai quyền gì, có job `@Scheduled` không (`JobRunner` chỉ `platform` dùng được, xem `rules/java-backend.md`).
 - Quyền (`chức-năng:hành-động`), luồng duyệt, cặp tách nhiệm.
 - Danh sách test sẽ viết (bước 5).
 - Có cần ADR không: đổi chiều phụ thuộc, đảo phụ thuộc với accounting, chốt một điểm chưa chốt, lệch đặc tả → skill `mep-adr`.
@@ -55,9 +55,14 @@ Skill `mep-migration`. Bảng chứng từ dùng khung `--document`.
 
 ## Bước 4 — Code
 
-Thứ tự: entity + repository trong `internal` → service (`@Transactional`, `@PreAuthorize`) → cài đặt `XxxApi` → record sự kiện → controller `@Profile("api")` → job `@Profile("worker")`.
+Thứ tự: entity + repository trong `internal` → service (`@Transactional`, `@PreAuthorize`) → cài đặt `XxxApi` → record sự kiện → controller `@Profile("api")` → `OutboxHandler` và job `@Profile("worker")`.
 
-- Chứng từ (vòng đời, cấp số, duyệt, đảo, nhật ký): skill `mep-document`.
+- Chứng từ (vòng đời, cấp số, duyệt, đảo, nhật ký): skill `mep-document`; thực thể kế thừa `DocumentEntity`, đổi trạng thái chỉ qua `DocumentLifecycle`, không tự gọi `mark…`.
+- Cơ chế dùng chung của `platform` ([ADR 0017](../../../docs/adr/0017-co-che-nghiep-vu-dung-chung.md); cách viết ở `rules/java-backend.md`, mục "Cơ chế dùng chung"):
+  - sự kiện: service gọi `PlatformApi.publish(eventType, aggregateType, aggregateId, payload)` cùng transaction với chứng từ; bên nhận cài `OutboxHandler<P>` (khai `permissions()`, chịu chạy lại, không giả định thứ tự);
+  - giao diện: `PlatformApi.notifyChange(topic, entityId)` ở mọi chỗ ghi;
+  - nhật ký thay đổi: `@AuditTrail` trên thực thể, chỉ bắt thay đổi qua JPA;
+  - job: lớp `@Profile("worker")` với `@Scheduled` + `@SchedulerLock` + `JobRunner.run`, theo từng tenant qua `WorkerScope.callInTenant`; làm tròn tiền qua `Amounts`.
 - Sự kiện hạch toán và posting rule: skill `mep-posting`.
 - Thêm phương thức API, phụ thuộc giữa module, đảo phụ thuộc: skill `mep-module-boundary`.
 - Endpoint REST: theo mục "Web/API" của `.claude/rules/java-backend.md` (ném `BusinessException` với mã lỗi, `PageQuery` cho danh sách, `If-Match` cho sửa, `saveAndFlush` khi `POST` trả `version`, không handler bất đồng bộ); mã lỗi riêng của module thêm cùng một dòng ở `docs/api/ma-loi.md`; đổi API thì cập nhật `docs/api/openapi.json` (lệnh ở `CLAUDE.md`).
@@ -67,7 +72,9 @@ Thứ tự: entity + repository trong `internal` → service (`@Transactional`, 
 | Thay đổi | Test bắt buộc |
 |---|---|
 | Bảng có `tenant_id` | Cách ly tenant trên PostgreSQL thật |
-| Chứng từ | Vòng đời; tự lập tự duyệt bị chặn; cấp số khi duyệt, không trùng khi đồng thời; đã ghi sổ không sửa/xóa |
+| Chứng từ | Vòng đời; tự lập tự duyệt bị chặn; cấp số khi duyệt, không trùng khi đồng thời; đã ghi sổ không sửa/xóa (mẫu: `DocumentFlowGateIT`, `DocumentLifecycleIT`) |
+| Outbox, change feed, nhật ký | Ghi cùng transaction và mất theo khi rollback; handler chạy lại không nhân đôi kết quả (`@MepWorkerIntegrationTest`, `OutboxProcessor.processBatch()`); `AuditLogIT` cho mẫu `@AuditTrail` |
+| Job của worker | `run()` gọi thẳng trong `@MepWorkerIntegrationTest` (`JobRunnerIT`); ghi `plt.job_run`; quyền khai ở job vẫn qua `@PreAuthorize` của service |
 | Sự kiện hạch toán | Bút toán đúng mục 6, Nợ = Có; kỳ khóa/thiếu quy tắc → trạng thái lỗi; xử lý lại không ghi trùng |
 | Tham số pháp lý | Tra theo ngày; ca chuyển giao hai mức |
 | Quyền | Thiếu quyền bị từ chối ở service |

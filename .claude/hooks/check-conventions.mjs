@@ -250,8 +250,10 @@ function checkMigration(rel, src) {
   const lineOf = (index) => src.slice(0, index).split('\n').length;
 
   // Mọi đối tượng phải ghi rõ schema, và chỉ là schema của chính thư mục này.
+  // `truncate` chỉ tính là câu lệnh khi đứng đầu câu (lookbehind): trigger `before truncate on plt.x … for each statement`
+  // của bảng chỉ thêm và `grant/revoke … truncate on …` không phải câu lệnh truncate.
   const targets = [
-    /\b(create\s+(?:unlogged\s+)?table(?:\s+if\s+not\s+exists)?|alter\s+table(?:\s+if\s+exists)?(?:\s+only)?|drop\s+table(?:\s+if\s+exists)?|create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view(?:\s+if\s+not\s+exists)?|create\s+sequence(?:\s+if\s+not\s+exists)?|create\s+type|create\s+(?:or\s+replace\s+)?(?:function|procedure)|insert\s+into|delete\s+from|truncate(?:\s+table)?|references|comment\s+on\s+(?:table|column|view|function))\s+("?[\w$]+"?(?:\."?[\w$]+"?)*)/gi,
+    /\b(create\s+(?:unlogged\s+)?table(?:\s+if\s+not\s+exists)?|alter\s+table(?:\s+if\s+exists)?(?:\s+only)?|drop\s+table(?:\s+if\s+exists)?|create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view(?:\s+if\s+not\s+exists)?|create\s+sequence(?:\s+if\s+not\s+exists)?|create\s+type|create\s+(?:or\s+replace\s+)?(?:function|procedure)|insert\s+into|delete\s+from|(?<=(?:^|;)\s*)truncate(?:\s+table)?|references|comment\s+on\s+(?:table|column|view|function))\s+("?[\w$]+"?(?:\."?[\w$]+"?)*)/gi,
     /\b(create\s+(?:unique\s+)?index(?:\s+concurrently)?(?:\s+if\s+not\s+exists)?\s+"?\w+"?\s+on(?:\s+only)?)\s+("?[\w$]+"?(?:\."?[\w$]+"?)*)/gi,
     /\b(create\s+policy\s+"?\w+"?\s+on)\s+("?[\w$]+"?(?:\."?[\w$]+"?)*)/gi,
     /\b(create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+"?\w+"?[^;]*?\bon)\s+("?[\w$]+"?(?:\."?[\w$]+"?)*)/gi,
@@ -313,10 +315,11 @@ function checkMigration(rel, src) {
   if (breaking.length) {
     warns.push(`${rel}: thay đổi phá vỡ ở ${breaking.join(', ')} — đổi cấu trúc theo hai bước (thêm trước, xóa ở lần phát hành sau) để rolling deploy 2 bản core-api không lỗi.`);
   }
-  if (/\bset\s+(?:local\s+)?search_path\b/i.test(clean)) {
+  // `set search_path = pg_catalog, pg_temp` là mệnh đề bắt buộc của hàm SECURITY DEFINER (ADR 0016), không phải đổi search_path của migration.
+  if (/\bset\s+(?:local\s+)?search_path\b(?!\s*(?:=|to)\s*pg_catalog\s*,\s*pg_temp\b)/i.test(clean)) {
     warns.push(`${rel}: có set search_path — migration phải ghi rõ schema, không dựa vào search_path.`);
   }
-  if (folder === 'acc' && /\b(?:delete\s+from|truncate)\b/i.test(clean)) {
+  if (folder === 'acc' && /(?:\bdelete\s+from|(?<=(?:^|;)\s*)truncate)\b/i.test(clean)) {
     warns.push(`${rel}: xóa dữ liệu trong schema acc — dữ liệu kế toán không xóa cứng (mục 12), chỉ lập chứng từ đảo.`);
   }
   if (/'(?:611|631)\d*'/.test(src)) {

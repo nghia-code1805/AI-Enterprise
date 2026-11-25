@@ -2,7 +2,7 @@
 
 - **Trạng thái:** Đã chấp nhận
 - **Ngày:** 2026-11-24
-- **Liên quan:** [kế hoạch M5](../superpowers/plans/2026-11-24-base-m5-co-che-dung-chung.md) (task 1; bảng quyết định của [kế hoạch base](../superpowers/specs/2026-11-22-base-be-fe-design.md) ghi 0015 cho quyết định về frontend, nhưng ADR đánh số theo thứ tự viết nên số 0015 thuộc ADR này), [mục 9.4](../spec/09-kien-truc.md) (tiền và số lượng dùng `BigDecimal`), [mục 1](../spec/01-tom-tat-gia-dinh.md) (VND làm tròn 0 chữ số thập phân), [ADR 0006](0006-tham-so-phap-ly-co-ngay-hieu-luc.md), [ADR 0009](0009-rao-chan-chat-luong-tu-dong.md), [ADR 0012](0012-nhan-dung-chung-trong-platform.md)
+- **Liên quan:** [kế hoạch M5](../superpowers/plans/2026-11-24-base-m5-co-che-dung-chung.md) (task 1), [mục 9.4](../spec/09-kien-truc.md) (tiền và số lượng dùng `BigDecimal`), [mục 1](../spec/01-tom-tat-gia-dinh.md) (VND làm tròn 0 chữ số thập phân), [ADR 0006](0006-tham-so-phap-ly-co-ngay-hieu-luc.md), [ADR 0009](0009-rao-chan-chat-luong-tu-dong.md), [ADR 0012](0012-nhan-dung-chung-trong-platform.md)
 
 ## Bối cảnh
 
@@ -36,6 +36,8 @@ Không chốt sớm thì ba lỗi có thật sẽ xảy ra:
 - `divide(dividend, divisor, scale)`: số chia bằng 0 thì `ArithmeticException`.
 
 Tham số `null` ném `NullPointerException` kèm tên tham số. Cần một cách làm tròn chưa có thì thêm vào `Amounts`, không tự gọi `RoundingMode` ở module.
+
+**Phạm vi:** `Amounts` chỉ có ở `mep-core`. `mep-integration` (gateway) chỉ phụ thuộc `mep-contracts`, còn `mep-contracts` là Java thuần không phụ thuộc `mep-core`, nên cả hai không dùng được `Amounts`. `ArchitectureRulesTest` chặn rải `RoundingMode` trong code của `mep-core` và `mep-contracts`; code của gateway chưa được kiểm. DTO dùng chung chỉ truyền số đã làm tròn (dạng chuỗi); gateway cần tính tiền thì xin làm ở lõi hoặc ghi ADR riêng, không tự gọi `RoundingMode`.
 
 **Quy tắc ArchUnit `ROUNDING_ONLY_IN_AMOUNTS` chặn trong build** ([ADR 0009](0009-rao-chan-chat-luong-tu-dong.md)): ngoài `Amounts`, không lớp nào được gọi hay tham chiếu method hoặc constructor của `BigDecimal` có tham số `RoundingMode` hoặc `MathContext` (`setScale(int, RoundingMode)`, `divide(BigDecimal, int, RoundingMode)`, `divide(BigDecimal, RoundingMode)`, `divide(BigDecimal, MathContext)`, `round(MathContext)`, cũng như `multiply`, `add`, `sqrt`, constructor có `MathContext`), hay dạng cũ làm tròn bằng hằng số nguyên (`setScale(int, int)`, `divide(BigDecimal, int[, int])`). `setScale(int)` không kèm chế độ làm tròn vẫn được dùng: nó ném lỗi khi phải bỏ chữ số khác 0, không tự làm tròn. `NO_DIVIDE_WITHOUT_SCALE` (cấm `divide` thiếu scale hoặc `RoundingMode`) vẫn giữ.
 

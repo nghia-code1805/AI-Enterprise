@@ -17,7 +17,7 @@ Nguồn: mục 1 (nguyên tắc 5), 9.4 (quy tắc kỹ thuật), 10 (phân quy�
 | xóa `DRAFT` | người lập | được phép — chỉ nháp mới xóa được (trigger chặn ở DB cho mọi trạng thái khác) |
 | `DRAFT → PENDING_APPROVAL` | người lập | xác định luồng duyệt từ `plt.approval_flow` theo loại chứng từ + điều kiện (giá trị, vượt hạn mức) |
 | duyệt từng bước | người duyệt của bước | **chặn cứng nếu người duyệt = người lập**; ghi `plt.approval_step` (người, thời điểm, quyết định, ý kiến) |
-| bước cuối → `APPROVED` | người duyệt cuối | **cấp số chứng từ** (tenant + loại + năm, `SELECT … FOR UPDATE` trên `plt.doc_sequence`); ghi sự kiện vào `plt.outbox_event` **cùng transaction** |
+| bước cuối → `APPROVED` | người duyệt cuối | **cấp số chứng từ** (tenant + loại + năm, `SELECT … FOR UPDATE` trên `plt.doc_sequence`); service nghiệp vụ gọi `PlatformApi.publish` với sự kiện của mình **cùng transaction** (khung chứng từ không tự ghi outbox) |
 | `APPROVED → POSTED` | hệ thống | xem "Điểm chưa chốt" bên dưới |
 | từ chối | người duyệt | về `DRAFT` kèm ý kiến; không cấp số |
 | sửa/hủy chứng từ đã duyệt/ghi sổ | — | **không sửa, không xóa**: lập chứng từ đảo (`reversal_of_id` trỏ chứng từ gốc), chứng từ đảo cũng đi hết vòng duyệt |
@@ -37,7 +37,9 @@ Nguồn: mục 1 (nguyên tắc 5), 9.4 (quy tắc kỹ thuật), 10 (phân quy�
 ## Điểm chưa chốt — hỏi hoặc đề xuất ADR khi gặp
 
 - **Ai đặt `POSTED` cho chứng từ nghiệp vụ:** accounting không được gọi ngược sửa dữ liệu nghiệp vụ, còn module nghiệp vụ không được phụ thuộc accounting. Cần chọn cơ chế (ví dụ đảo phụ thuộc: module nghiệp vụ khai báo interface "đánh dấu đã ghi sổ" ở API của mình, accounting gọi qua đó; hoặc trạng thái ghi sổ chỉ nằm ở phía kế toán) và ghi ADR.
-- Định dạng số chứng từ (tiền tố theo loại, có năm hay không) — quyết định khi làm `plt.doc_sequence` ở GĐ 0.
+- Định dạng số chứng từ (tiền tố theo loại, có năm hay không) — quyết định khi làm `plt.doc_sequence` ở GĐ 0. Hiện chỉ test có bộ cấp số (`SampleVoucherNumberAllocator`, ở `vn.mep.testsupport.sample`): gỡ nó khi `platform` có bộ cấp số thật, vì hai bean làm `DocumentLifecycle` ném `NoUniqueBeanDefinitionException`.
+- **Tách nhiệm khi người duyệt đã sửa hoặc trình chứng từ:** khung mới chặn người duyệt trùng `createdBy`; người duyệt trả chứng từ về nháp, sửa rồi tự trình và tự duyệt vẫn lọt. Làm cùng luồng duyệt thật ở GĐ 0 (điểm chưa chốt ở `.claude/CLAUDE.md`, chi tiết ở ADR 0017, mục "Khung chứng từ").
+- **Duyệt nhiều cấp:** bước duyệt trung gian không đổi `version` của gốc nên `ETag` đứng yên; xử lý khi có bảng luồng duyệt (GĐ 0).
 
 ## Test bắt buộc
 
@@ -47,3 +49,4 @@ Nguồn: mục 1 (nguyên tắc 5), 9.4 (quy tắc kỹ thuật), 10 (phân quy�
 - Xóa chứng từ không phải nháp → trigger chặn; sửa chứng từ đã duyệt → bị từ chối; chứng từ đảo tham chiếu đúng gốc.
 - Duyệt xong có đúng một dòng outbox trong cùng transaction (rollback thì không có).
 - Nhật ký thay đổi ghi đủ ai, lúc nào, giá trị cũ/mới.
+- Mẫu để chép: `DocumentLifecycleIT` (vòng đời, tenant, transaction chỉ đọc), `SharedTriggersIT` (`MEP01`, `MEP02`, `MEP04`, bảo vệ dòng) và cổng `DocumentFlowGateIT` (tạo → duyệt → outbox → worker ghi sổ → change feed → nhật ký, kể cả hai người duyệt đồng thời); cổng này gắn `@MepWorkerIntegrationTest` vì cần worker (`rules/testing.md`).

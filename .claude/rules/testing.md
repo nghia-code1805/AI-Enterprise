@@ -18,6 +18,7 @@ Agent `mep-test-engineer` làm theo các quy ước này.
 | Tích hợp DB | RLS, khóa dòng, cấp số, trigger, migration, truy vấn native | Gắn `@MepIntegrationTest` (`vn.mep.testsupport`), tên lớp `*IT`: một PostgreSQL 17 Testcontainers dùng chung cả lượt chạy, cùng script role `infra/db/init` như dev; ứng dụng kết nối bằng `mep_app` (chịu RLS), Flyway chạy bằng `mep_owner`; không có Docker thì tự bỏ qua. Công cụ đi kèm: `TenantFixtures`, `MutableClock`, `SqlCounter`, `Concurrency` (xem dưới) |
 | Kiến trúc — ranh giới module | Phụ thuộc giữa module | `ModularityTests` — chỉ sửa danh sách module khi có ADR thêm module |
 | Kiến trúc — quy tắc code | Tiền, `Clock`, `@Profile`, tenant từ request, field injection, handler bất đồng bộ (`NO_ASYNC_REQUEST_HANDLING`), `Pageable`/`Sort` của Spring Data ở controller (`NO_SPRING_DATA_PAGING_IN_CONTROLLERS`), chuyển trạng thái chứng từ (`DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE`), lớp con của `DocumentEntity` khai lại `mark…`/`requireDraft` (`DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE`), `@NullMarked` | `ArchitectureRulesTest` chạy các hằng trong `MepArchitectureRules` trên code thật và trên mẫu ở `archfixtures` (mỗi quy tắc một mẫu vi phạm, một mẫu hợp lệ); thêm quy tắc xem `rules/java-backend.md` |
+| Tích hợp có worker | Job, `WorkerScope`, outbox (`OutboxProcessor`), luồng chứng từ đi hết api → outbox → worker | Gắn `@MepWorkerIntegrationTest` thay cho `@MepIntegrationTest` (xem dưới): `JobRunnerIT`, `WorkerMethodSecurityIT`, `OutboxProcessorIT`, `DocumentFlowGateIT`. Test chỉ chạy profile `worker` (không `api`) như `WorkerProfileIT` khai riêng |
 | Quy ước schema | Mọi bảng đã migrate: RLS đủ bộ, policy chuẩn, khóa chính `id uuid`, comment, kiểu số/thời điểm, khóa ngoại | `SchemaLintIT` (`*IT`, cần Docker): `SchemaLinter` đọc catalog PostgreSQL, đủ luật ở `docs/db/quy-uoc.md`. Bảng mới vi phạm thì sửa migration, không nới luật |
 | Bảo mật và quyền | Xác thực JWT, tenant theo token, quyền ở service, đường truy cập của web | Test web dựng bằng `@WithMepUser` (không cần token) hoặc token ký tay của `LocalJwtIssuer`; đường thật với Keycloak ở `KeycloakIT` (xem dưới). Tên `*IT` vì dùng PostgreSQL |
 | Lỗi API và quy ước REST | Mọi lỗi thành `ProblemDetail` đúng mã `MEP-…`, `traceId`, không lộ nguyên nhân; phân trang, `ETag`/`If-Match`, `Idempotency-Key` | `ApiErrorHandlingIT` (lỗi qua chuỗi filter và Spring MVC thật, dùng `ErrorProbeController`), `PaginationIT`, `ConditionalUpdateIT`, `IdempotencyIT`; unit `JacksonConventionsTest`, `ApiProblemsTest`, `ErrorCodeCatalogTest` (mã trong `CommonErrorCode` và `DocumentErrorCode` khớp bảng của `docs/api/ma-loi.md` hai chiều, không trùng giữa hai enum). Endpoint thăm dò chỉ có ở test (`vn.mep.testsupport.web`, `vn.mep.testsupport.sample`), nạp bằng `@Import` |
@@ -31,9 +32,23 @@ Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ 
 - `MutableClock`: bean `Clock` `@Primary` của test, đặt (`setInstant`) hoặc tiến (`advance`) được; mỗi test tự đặt lại thời điểm ở đầu test.
 - `SqlCounter`: đếm câu SQL theo loại để bắt N+1 (`reset()` rồi `assertSelectCount(n)`…). Gọi `reset()` **sau khi** transaction đã mở, vì câu `set_config` đặt biến phiên lúc bắt đầu transaction cũng được đếm là một SELECT.
 - `Concurrency.runTogether(parties, timeout, task)`: chạy một việc trên nhiều luồng bắt đầu cùng lúc, cho test khóa dòng, khóa lạc quan, cấp số đồng thời. `TenantContext` và transaction không tự truyền sang luồng làm việc: task tự mở lại phạm vi tenant và transaction.
-- `SqlStates.of(thrown)`: lấy SQLState từ chuỗi nguyên nhân của lỗi (như `MEP01`–`MEP03` của trigger dùng chung, `42501` của RLS), thay vì so khớp kiểu ngoại lệ bọc ngoài.
+- `SqlStates.of(thrown)`: lấy SQLState từ chuỗi nguyên nhân của lỗi (như `MEP01`–`MEP04` của trigger dùng chung, `42501` của RLS), thay vì so khớp kiểu ngoại lệ bọc ngoài.
 - `MepPostgres.jdbcAs(MepPostgres.OWNER)` mở kết nối bằng role khác (`OWNER`, `APP`, `READONLY`) tới cùng container, cho test kiểm quyền và `SchemaLintIT`. Bảng mẫu của test nằm ở schema `tst` (`src/test/resources/db/testmigration`, `vn.mep.testsupport.sample`), không có trong JAR chạy thật.
 - `MepTestStateReset`: gắn sẵn trong `@MepIntegrationTest`, đặt `MutableClock` và `SqlCounter` về ban đầu trước mỗi test, vì context Spring và PostgreSQL dùng chung cả lượt chạy. Test không tự dọn hai thứ này.
+
+### Test có worker: `@MepWorkerIntegrationTest` (`vn.mep.testsupport`)
+
+Meta-annotation gồm `@MepIntegrationTest`, `@AutoConfigureMockMvc`, `@ActiveProfiles({"api", "worker"})` và các thuộc tính:
+
+- `mep.worker.scheduling.enabled=false`: không bật `@EnableScheduling`, nên không job hay poller nào tự chạy giữa các test. Test gọi thẳng `run()` của job và **`OutboxProcessor.processBatch()`** thay vì chờ poller (poller chạy theo giờ thật, test chờ nó thì chậm và không ổn định).
+- `spring.flyway.enabled=true`: `application-worker.yml` tắt Flyway (chỉ profile `api` migrate), nên context `api,worker` của test bật lại.
+- `mep.jobs.<tên>.lock-at-least-for=PT0S` cho bốn job: ShedLock mặc định giữ khóa tối thiểu 30 giây sau khi job xong, nên không gọi `run()` lần hai trong một lượt test được; `PT0S` mà khóa vẫn là khóa thật (`WorkerProfileIT` kiểm nó vẫn chặn khi có bản khác đang giữ).
+- **Một context Spring dùng chung (quy tắc R1):** context chỉ được dùng chung giữa các lớp test khi cấu hình giống hệt, mà mỗi context giữ một pool Hikari 10 kết nối. Vì vậy lớp test dùng annotation này **không thêm `@Import`, `@TestPropertySource`, `@MockitoBean` hay `@DynamicPropertySource` riêng**: mỗi thứ đó tách ra một context mới (token ký tay của `LocalJwtIssuer` cũng vậy, vì cần `issuer-uri` qua `@DynamicPropertySource`; dùng `TestPrincipals` thay). Bean mẫu chỉ dành cho worker (`JobProbeService`, các handler outbox mẫu, `SampleVoucherApprovedHandler`…) thêm vào `@Import` của **chính annotation này**, không `@Import` riêng từng lớp.
+- Test cần cấu hình khác thì chấp nhận một context riêng và nói rõ lý do ở Javadoc của lớp.
+
+`MepPostgres` dựng container PostgreSQL với `max_connections=400` (mặc định 100 không đủ khi nhiều context cùng giữ pool; `SchemaLintIT`, chạy sau cùng, từng báo "remaining connection slots are reserved"). Thêm context mới là thêm 10 kết nối: đừng nâng con số này mà không hỏi vì sao thêm context.
+
+`TestPrincipals` (`vn.mep.testsupport`): dựng `MepAuthenticationToken` cho request MockMvc (`.with(authentication(TestPrincipals.user(tenant, userId, "mã.quyền:hành động")))`) hoặc gắn vào `SecurityContext`, không qua JWT và không qua `PermissionResolver`; `newUser(tenant, …)` cho người dùng id ngẫu nhiên, `userIdOf(token)`. Một nơi dùng chung thay cho các bản chép ở từng IT, và không đụng cấu hình context.
 
 ### Công cụ bảo mật (`mep-core/src/test/java/vn/mep/testsupport/security`)
 
@@ -50,10 +65,12 @@ Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ 
 ## Test bắt buộc theo loại thay đổi
 
 - Bảng có `tenant_id`: phiên tenant B không đọc, không ghi được dữ liệu tenant A (cả truy vấn viết tay).
-- Chứng từ: đi đúng vòng đời; người lập không tự duyệt được; số chứng từ chỉ cấp khi duyệt, không trùng khi hai người duyệt đồng thời; đã ghi sổ thì không sửa/xóa, chỉ đảo.
+- Chứng từ: đi đúng vòng đời; người lập không tự duyệt được; số chứng từ chỉ cấp khi duyệt, không trùng khi hai người duyệt đồng thời; đã ghi sổ thì không sửa/xóa, chỉ đảo; không lùi trạng thái đã duyệt (`MEP04`) và không sửa dòng khi đầu đã ghi sổ (`SharedTriggersIT`, `DocumentLifecycleIT`, cổng `DocumentFlowGateIT`).
 - Sự kiện hạch toán: bút toán đúng tài khoản theo mục 6, tổng Nợ = tổng Có; kỳ đã khóa hoặc thiếu quy tắc → sự kiện chuyển trạng thái lỗi; một sự kiện xử lý hai lần không sinh hai bút toán.
 - Tham số pháp lý: tra theo ngày, ca chuyển giao giữa hai mức.
 - Quyền: thiếu quyền → bị từ chối ở tầng service.
+- Outbox: sự kiện chỉ ghi khi transaction của chứng từ commit (rollback thì không có); handler lỗi không làm handler khác của cùng sự kiện chạy lại; xử lý hai lần không nhân đôi kết quả (`OutboxStoreIT`, `OutboxProcessorIT`).
+- Change feed và nhật ký thay đổi: ghi cùng transaction và mất theo khi rollback, mỗi thay đổi đúng một dòng nhật ký, không rò dòng chờ ghi sang transaction kế tiếp, đổi tenant giữa transaction bị chặn (`ChangeFeedIT`, `UpdatesApiIT`, `AuditLogIT`, `TenantConsistencyIT`). Nhật ký chỉ bắt thay đổi qua JPA: thực thể có `@AuditTrail` mà test sửa bằng SQL thuần thì không có dòng nào, đó là giới hạn đã biết chứ không phải lỗi.
 
 ## Quy ước
 

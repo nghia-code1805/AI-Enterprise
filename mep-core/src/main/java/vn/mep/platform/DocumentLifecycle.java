@@ -13,6 +13,11 @@ import vn.mep.platform.kernel.DocumentStatus;
  * được ghi hoặc cùng mất. Chứng từ truyền vào phải là thực thể đã lưu (có {@code id}) và đang được quản lý trong
  * transaction đó; hàm đổi trạng thái của chính đối tượng này, {@code version} tăng khi flush.
  * <p>
+ * <b>Từ chối transaction chỉ đọc</b> ({@code @Transactional(readOnly = true)} hoặc transaction đã đặt {@code readOnly}):
+ * ném {@code IllegalStateException} (lỗi lập trình, không phải lỗi nghiệp vụ). Hibernate không flush trong transaction
+ * chỉ đọc, nên nếu không chặn thì trạng thái chỉ đổi trong bộ nhớ còn database không đổi, và không có lỗi nào báo. Cả bốn
+ * hàm còn kiểm chứng từ đã lưu và thuộc tenant của phiên ({@code TenantContext}); sai thì cũng {@code IllegalStateException}.
+ * <p>
  * <b>Không tự ghi outbox:</b> module nghiệp vụ gọi {@link PlatformApi#publish} với sự kiện của mình (ví dụ
  * {@code sal.SalesOrderApproved}) trong cùng transaction, dựa vào trạng thái hàm này trả về. Ai gọi {@link #markPosted} cho
  * chứng từ nghiệp vụ vẫn là điểm chưa chốt của GĐ 1 (accounting không được sửa dữ liệu nghiệp vụ).
