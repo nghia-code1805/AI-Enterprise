@@ -1,6 +1,16 @@
 # Cấu hình chung cho cả hai vai trò của mep-core (profile api | worker).
 # Thông tin kết nối lấy từ biến môi trường; giá trị mặc định chỉ dành cho máy dev (docker-compose.yml).
 # Ứng dụng kết nối bằng mep_app (chỉ DML, chịu RLS); Flyway kết nối bằng mep_owner (chủ schema, chạy migration) — ADR 0011.
+# Chạy sau reverse proxy / load balancer (M6): Tomcat dùng RemoteIpValve (strategy native) để lấy địa chỉ client thật và scheme/host
+# công khai từ X-Forwarded-For/-Proto/-Host/-Port, nhưng CHỈ khi kết nối đến từ proxy tin cậy (server.tomcat.remoteip.internal-proxies);
+# header đến từ nơi khác bị bỏ, nên client không tự đặt được client_ip của nhật ký thay đổi hay resource của metadata RFC 9728.
+# Danh sách proxy tin cậy đặt bằng MEP_TRUSTED_PROXIES (regex Java khớp toàn bộ địa chỉ, ví dụ 10\.0\.0\.5|10\.0\.1\..*): do TrustedProxiesEnvironmentPostProcessor chuyển thành
+# server.tomcat.remoteip.internal-proxies (không khai ở đây: xem lớp đó). Ở môi trường thật nên đặt đúng địa chỉ proxy: mặc định của Tomcat tin cả loopback và các dải
+# địa chỉ riêng (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, IPv6 riêng), nên client nằm trong mạng riêng và nối thẳng
+# vào lõi (không qua proxy) vẫn giả được header.
+server:
+  forward-headers-strategy: native
+
 spring:
   application:
     name: mep-core
@@ -108,6 +118,14 @@ mep:
     # Xác thực bằng JWT của Keycloak; quyền nghiệp vụ nạp ở lõi (ADR 0013, mục 10.1).
     audience: mep-core # token phải có audience này; token của client khác (ví dụ admin-cli) bị từ chối
     cors-allowed-origins: ${MEP_WEB_ORIGIN:http://localhost:4200} # origin của giao diện, cách nhau bằng dấu phẩy
+    # Client (azp) được cấp token người dùng, tức token có tenant_id; cách nhau bằng dấu phẩy, không bao giờ rỗng (rỗng thì lõi không
+    # khởi động). Token có tenant_id mà azp không nằm đây (hay không có azp) bị 401, nên client khác của realm không thành người
+    # dùng của lõi. Không áp cho token dịch vụ (không tenant_id, xem service-clients). Profile dev thêm mep-dev-cli.
+    user-clients: mep-web
+    # Nơi lấy khóa kiểm chữ ký, tùy chọn: để trống thì dùng {issuer-uri}/protocol/openid-connect/certs. Đặt MEP_OIDC_JWK_SET_URI khi lõi
+    # gọi Keycloak bằng địa chỉ khác issuer công khai (ví dụ compose: http://keycloak:8080/realms/mep/protocol/openid-connect/certs).
+    # Chỉ đổi nơi lấy khóa: iss của token vẫn phải bằng issuer-uri. Biến đặt rỗng tính là không đặt.
+    jwk-set-uri: ${MEP_OIDC_JWK_SET_URI:}
     permission-cache-ttl: 60s # thời gian giữ quyền đã nạp của một người dùng trước khi nạp lại
     # Token không có tenant_id chỉ được nhận khi azp là client dịch vụ khai ở đây (azp → quyền của client).
     # Không có tenant nên truy cập bảng có RLS thấy 0 dòng; quyền ở đây chỉ mở các endpoint gateway được phép gọi.

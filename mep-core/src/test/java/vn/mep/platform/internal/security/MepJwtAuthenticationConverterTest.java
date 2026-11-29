@@ -58,7 +58,21 @@ class MepJwtAuthenticationConverterTest {
                     List.of(),
                     Duration.ofSeconds(60),
                     Map.of(),
-                    Map.of("mep-integration", List.of("integration.callback:write"))));
+                    Map.of("mep-integration", List.of("integration.callback:write")),
+                    List.of("mep-web", "mep-dev-cli"),
+                    null));
+
+    /** Cấu hình production: chỉ {@code mep-web} được cấp token người dùng. */
+    private final MepJwtAuthenticationConverter productionConverter = new MepJwtAuthenticationConverter(
+            resolver,
+            new MepSecurityProperties(
+                    "mep-core",
+                    List.of(),
+                    Duration.ofSeconds(60),
+                    Map.of(),
+                    Map.of("mep-integration", List.of("integration.callback:write")),
+                    List.of("mep-web"),
+                    null));
 
     @Test
     void userTokenBecomesCurrentUserWithResolvedGrants() {
@@ -95,6 +109,7 @@ class MepJwtAuthenticationConverterTest {
                 .header("alg", "RS256")
                 .subject(USER.toString())
                 .claim("tenant_id", TENANT.toString())
+                .claim("azp", "mep-dev-cli")
                 .build();
 
         CurrentUser user = (CurrentUser) converter.convert(jwt).getPrincipal();
@@ -207,6 +222,88 @@ class MepJwtAuthenticationConverterTest {
         Jwt jwt = serviceToken("mep-web").build();
 
         assertThatExceptionOfType(InvalidBearerTokenException.class).isThrownBy(() -> converter.convert(jwt));
+    }
+
+    @Test
+    void userTokenFromClientOutsideAllowlistIsRejected() {
+        Jwt jwt = userToken().build(); // azp = mep-dev-cli, cấu hình production chỉ cho mep-web
+
+        assertThatExceptionOfType(InvalidBearerTokenException.class)
+                .isThrownBy(() -> productionConverter.convert(jwt))
+                .satisfies(e -> assertThat(e.getError().getErrorCode()).isEqualTo("invalid_token"));
+        assertThat(resolverCalls).hasValue(0);
+    }
+
+    @Test
+    void userTokenFromAllowedClientPasses() {
+        Jwt jwt = userToken().claim("azp", "mep-web").build();
+
+        MepAuthenticationToken authentication = productionConverter.convert(jwt);
+
+        assertThat(authentication.getPrincipal()).isInstanceOf(CurrentUser.class);
+        assertThat(resolverCalls).hasValue(1);
+    }
+
+    @Test
+    void userTokenWithoutAuthorizedPartyIsRejectedBecauseAllowlistIsNeverEmpty() {
+        Jwt jwt = Jwt.withTokenValue("token-gia")
+                .header("alg", "RS256")
+                .subject(USER.toString())
+                .claim("tenant_id", TENANT.toString())
+                .claim("preferred_username", "sales.a")
+                .build();
+
+        assertThatExceptionOfType(InvalidBearerTokenException.class).isThrownBy(() -> converter.convert(jwt));
+        assertThat(resolverCalls).hasValue(0);
+    }
+
+    @Test
+    void userTokenWithNonStringAuthorizedPartyIsRejected() {
+        Jwt jwt = userToken().claim("azp", List.of("mep-web")).build();
+
+        assertThatExceptionOfType(InvalidBearerTokenException.class).isThrownBy(() -> converter.convert(jwt));
+    }
+
+    @Test
+    void allowlistMatchesExactlyNotByPrefixOrCase() {
+        for (String azp : List.of("mep-web-evil", "MEP-WEB", "mep-web ", "mep")) {
+            Jwt jwt = userToken().claim("azp", azp).build();
+
+            assertThatExceptionOfType(InvalidBearerTokenException.class)
+                    .as(azp)
+                    .isThrownBy(() -> productionConverter.convert(jwt));
+        }
+    }
+
+    @Test
+    void serviceTokenIsNotSubjectToTheUserClientAllowlist() {
+        // mep-integration không có trong user-clients nhưng token không có tenant_id nên đi đường client dịch vụ.
+        MepAuthenticationToken authentication =
+                productionConverter.convert(serviceToken("mep-integration").build());
+
+        assertThat(authentication.getPrincipal()).isInstanceOf(ServiceClient.class);
+    }
+
+    @Test
+    void integrationClientTokenCarryingATenantIsAUserTokenAndRejected() {
+        // Client dịch vụ không được mạo danh người dùng của một tenant: có tenant_id thì chịu allowlist người dùng.
+        Jwt jwt = serviceToken("mep-integration")
+                .claim("tenant_id", TENANT.toString())
+                .build();
+
+        assertThatExceptionOfType(InvalidBearerTokenException.class).isThrownBy(() -> productionConverter.convert(jwt));
+    }
+
+    @Test
+    void clientRejectionDoesNotRepeatTheAuthorizedPartyInDescription() {
+        Jwt jwt = userToken().claim("azp", "gia-tri-bi-mat-3").build();
+
+        assertThatExceptionOfType(InvalidBearerTokenException.class)
+                .isThrownBy(() -> productionConverter.convert(jwt))
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("gia-tri-bi-mat-3"))
+                .satisfies(e -> assertThat(e.getError().getDescription())
+                        .matches(Rfc6750Syntax.ERROR_DESCRIPTION)
+                        .contains("client"));
     }
 
     /**

@@ -206,6 +206,13 @@ class SecurityWebIT {
                         "no tenant_id and unknown client",
                         b -> b.claim("tenant_id", null).claim("azp", "admin-cli"),
                         "service client"),
+                // Allowlist client người dùng (M6): token có tenant_id mà azp là client khác của realm, hoặc không có
+                // azp.
+                rejection(
+                        "user token from a client outside user-clients",
+                        b -> b.claim("azp", "admin-cli"),
+                        "allowed to issue user"),
+                rejection("user token without azp", b -> b.claim("azp", null), "allowed to issue user"),
                 rejection("audience is not mep-core", b -> b.audience("account"), "audience"),
                 // Token ràng buộc khóa DPoP (cnf.jkt) mà gửi như Bearer: lõi không kiểm khóa người gửi nên không nhận.
                 rejection(

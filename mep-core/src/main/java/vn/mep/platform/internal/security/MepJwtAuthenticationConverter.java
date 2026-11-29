@@ -19,8 +19,10 @@ import vn.mep.platform.kernel.TenantContext;
  * Đổi JWT đã kiểm chứng (chữ ký, issuer, audience, hạn) thành {@link MepAuthenticationToken}.
  * <p>
  * Tenant và người dùng chỉ đến từ claim {@code tenant_id} và {@code sub} (ADR 0013), cả hai phải đúng dạng UUID.
- * Token không có {@code tenant_id} chỉ được nhận khi {@code azp} là client dịch vụ đã khai ở
- * {@code mep.security.service-clients}; khi đó principal là {@link ServiceClient}, không có tenant. Mọi trường hợp
+ * Token có {@code tenant_id} (token người dùng) chỉ được nhận khi {@code azp} nằm trong
+ * {@code mep.security.user-clients}. Token không có {@code tenant_id} chỉ được nhận khi {@code azp} là client dịch vụ đã khai ở
+ * {@code mep.security.service-clients}; khi đó principal là {@link ServiceClient}, không có tenant, và không chịu danh sách
+ * client người dùng. Mọi trường hợp
  * còn lại ném {@link InvalidBearerTokenException}: filter của resource server trả 401 {@code invalid_token}, thay vì
  * 500 hay chạy tiếp thiếu tenant. Mô tả lỗi và log không chép giá trị claim.
  * <p>
@@ -38,6 +40,7 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
     private static final String INVALID_TENANT = "Token has a missing or invalid tenant_id claim";
     private static final String INVALID_SUBJECT = "Token has a missing or invalid sub claim";
     private static final String RESERVED_SUBJECT = "Token has a reserved sub claim";
+    private static final String UNKNOWN_USER_CLIENT = "Token is not from a client allowed to issue user tokens";
     private static final String UNKNOWN_CLIENT = "Token has no tenant_id and is not from a known service client";
 
     /**
@@ -49,10 +52,12 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
 
     private final PermissionResolver permissionResolver;
     private final Map<String, List<String>> serviceClients;
+    private final Set<String> userClients;
 
     MepJwtAuthenticationConverter(PermissionResolver permissionResolver, MepSecurityProperties properties) {
         this.permissionResolver = permissionResolver;
         this.serviceClients = properties.serviceClients();
+        this.userClients = Set.copyOf(properties.userClients());
     }
 
     @Override
@@ -76,6 +81,17 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
         if (userId.equals(TenantContext.SYSTEM_USER_ID)) {
             // Người dùng hệ thống là danh tính của job và migration; token của người thật không được mang UUID đó.
             throw reject("claim sub trùng người dùng hệ thống", RESERVED_SUBJECT);
+        }
+        // Chỉ client giao diện (mep-web, và mep-dev-cli ở dev) được cấp token người dùng: một client khác của realm (kể
+        // cả
+        // client dịch vụ) mà mapper gắn được tenant_id cũng không thành người dùng của lõi. Thiếu azp hoặc azp không
+        // phải
+        // chuỗi cũng bị từ chối. Không ghi giá trị azp vào log hay mô tả lỗi: nó do realm cấp nhưng vẫn là dữ liệu
+        // ngoài.
+        if (!(jwt.getClaims().get("azp") instanceof String clientId) || !userClients.contains(clientId)) {
+            throw reject(
+                    "token có tenant_id nhưng azp thiếu hoặc không nằm trong mep.security.user-clients",
+                    UNKNOWN_USER_CLIENT);
         }
         String username = textClaim(jwt, "preferred_username");
         if (username == null) {

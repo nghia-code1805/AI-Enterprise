@@ -5,6 +5,8 @@
 # GĐ 0 thay bằng bảng plt (permission, role, role_permission, user_role) và bỏ file này. Mỗi quyền áp cho toàn tenant.
 mep:
   security:
+    # Dev thêm mep-dev-cli (client lấy token bằng mật khẩu, chỉ dev/test) vào danh sách client người dùng của application.yml.
+    user-clients: mep-web,mep-dev-cli
     static-grants:
       # admin.a: quản trị người dùng và xem actuator
       0193a000-0000-7000-8000-0000000000a0:

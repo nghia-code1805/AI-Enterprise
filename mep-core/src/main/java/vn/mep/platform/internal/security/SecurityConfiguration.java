@@ -144,6 +144,15 @@ class SecurityConfiguration {
     }
 
     /**
+     * URL lấy khóa kiểm chữ ký: {@code mep.security.jwk-set-uri} nếu khai, không thì {@code {issuer}/protocol/openid-connect/certs}.
+     * Chỉ đổi nơi lấy khóa; {@code iss} của token vẫn phải bằng {@code issuer-uri} ({@link MepJwtValidators}).
+     */
+    static String jwkSetUri(String issuerUri, MepSecurityProperties properties) {
+        String declared = properties.jwkSetUri();
+        return declared != null ? declared : issuerUri + JWKS_PATH;
+    }
+
+    /**
      * Decoder kiểm chữ ký bằng JWKS của Keycloak. Khóa chỉ được tải ở lần giải mã đầu tiên (rồi cache), nên khởi động
      * lõi không gọi Keycloak và không phụ thuộc Keycloak đang chạy.
      */
@@ -153,7 +162,7 @@ class SecurityConfiguration {
             MepSecurityProperties properties,
             Clock clock) {
         NimbusJwtDecoder decoder =
-                NimbusJwtDecoder.withJwkSetUri(issuerUri + JWKS_PATH).build();
+                NimbusJwtDecoder.withJwkSetUri(jwkSetUri(issuerUri, properties)).build();
         decoder.setJwtValidator(MepJwtValidators.of(issuerUri, properties.audience(), clock));
         return decoder;
     }

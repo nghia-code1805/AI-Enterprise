@@ -18,6 +18,9 @@ import org.springframework.test.context.ContextConfiguration;
  * {@link vn.mep.testsupport.security.LocalJwtIssuer} (issuer và kết nối database do {@link MepWebServerContextInitializer} đặt sớm: web server khởi động trước khi
  * {@code DynamicPropertyRegistrar} kịp chạy).
  * <p>
+ * Danh sách proxy tin cậy ({@code server.tomcat.remoteip.internal-proxies}) thu hẹp về loopback {@code 127.0.0.1} để test
+ * phân biệt được proxy tin cậy với không tin cậy ({@code 127.0.0.2}) trên cùng một context.
+ * <p>
  * <b>Mọi test dùng annotation này giữ y nguyên cấu hình context</b> (không thêm {@code @Import}, {@code @TestPropertySource},
  * {@code @MockitoBean} hay {@code @DynamicPropertySource} riêng) để chia sẻ một context: mỗi context giữ một pool kết nối.
  * Cần bean thăm dò mới thì thêm vào {@link MepWebServerTestConfiguration}.
@@ -29,7 +32,16 @@ import org.springframework.test.context.ContextConfiguration;
 @MepWorkerIntegrationTest
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"management.server.port=0"})
+        properties = {
+            "management.server.port=0",
+            MepIntegrationTest.USER_CLIENTS_PROPERTY,
+            // Proxy tin cậy của RemoteIpValve chỉ là loopback 127.0.0.1 (và IPv6 loopback), không phải mặc định của
+            // Tomcat (cả
+            // các dải riêng): ForwardedHeadersIT nối từ 127.0.0.2 để có một nguồn không tin cậy mà vẫn chung một
+            // context.
+            // Dùng [.] thay cho \. vì thuộc tính nội tuyến đọc qua java.util.Properties, nuốt dấu gạch chéo ngược.
+            "server.tomcat.remoteip.internal-proxies=127[.]0[.]0[.]1|0:0:0:0:0:0:0:1|::1"
+        })
 @Import(MepWebServerTestConfiguration.class)
 @ContextConfiguration(initializers = MepWebServerContextInitializer.class)
 public @interface MepWebServerIntegrationTest {}

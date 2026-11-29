@@ -91,15 +91,64 @@ class MepSecurityPropertiesTest {
     @Test
     void rejectsBlankAudienceNamingTheKey() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MepSecurityProperties(" ", List.of(), Duration.ofSeconds(60), Map.of(), Map.of()))
+                .isThrownBy(() -> new MepSecurityProperties(
+                        " ", List.of(), Duration.ofSeconds(60), Map.of(), Map.of(), List.of("mep-web"), null))
                 .withMessageContaining("mep.security.audience");
     }
 
     @Test
     void rejectsNonPositivePermissionCacheTtlNamingTheKey() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MepSecurityProperties("mep-core", List.of(), Duration.ZERO, Map.of(), Map.of()))
+                .isThrownBy(() -> new MepSecurityProperties(
+                        "mep-core", List.of(), Duration.ZERO, Map.of(), Map.of(), List.of("mep-web"), null))
                 .withMessageContaining("mep.security.permission-cache-ttl");
+    }
+
+    @Test
+    void productionDefaultAllowsOnlyTheWebClientForUsersAndLeavesJwkSetUriUnset() throws IOException {
+        MepSecurityProperties properties = bind(Map.of());
+
+        assertThat(properties.userClients()).containsExactly("mep-web");
+        assertThat(properties.jwkSetUri()).isNull();
+    }
+
+    @Test
+    void profileDevAddsTheDevCliClientToTheAllowlist() throws IOException {
+        MepSecurityProperties properties = bind(Map.of(), "application-dev.yml");
+
+        assertThat(properties.userClients()).containsExactly("mep-web", "mep-dev-cli");
+    }
+
+    @Test
+    void jwkSetUriComesFromEnvironmentVariableAndEmptyMeansUnset() throws IOException {
+        assertThat(bind(Map.of("MEP_OIDC_JWK_SET_URI", "http://keycloak:8080/realms/mep/protocol/openid-connect/certs"))
+                        .jwkSetUri())
+                .isEqualTo("http://keycloak:8080/realms/mep/protocol/openid-connect/certs");
+        // Compose hay đặt biến rỗng (${MEP_OIDC_JWK_SET_URI:-}): rỗng là "không khai", quay về URL suy từ issuer.
+        assertThat(bind(Map.of("MEP_OIDC_JWK_SET_URI", "")).jwkSetUri()).isNull();
+    }
+
+    @Test
+    void rejectsEmptyUserClientsNamingTheKey() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MepSecurityProperties(
+                        "mep-core", List.of(), Duration.ofSeconds(60), Map.of(), Map.of(), List.of(), null))
+                .withMessageContaining("mep.security.user-clients");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MepSecurityProperties(
+                        "mep-core", List.of(), Duration.ofSeconds(60), Map.of(), Map.of(), List.of(" "), null))
+                .withMessageContaining("mep.security.user-clients");
+    }
+
+    @Test
+    void rejectsJwkSetUriThatIsNotAnAbsoluteHttpUrl() {
+        for (String bad : List.of("keycloak/certs", "ftp://keycloak/certs", "file:///etc/passwd", "http://")) {
+            assertThatIllegalArgumentException()
+                    .as(bad)
+                    .isThrownBy(() -> new MepSecurityProperties(
+                            "mep-core", List.of(), Duration.ofSeconds(60), Map.of(), Map.of(), List.of("mep-web"), bad))
+                    .withMessageContaining("mep.security.jwk-set-uri");
+        }
     }
 
     /**

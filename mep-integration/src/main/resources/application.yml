@@ -12,13 +12,16 @@ spring:
             provider: mep-core
             client-id: mep-integration
             # Secret mặc định chỉ dành cho dev/test, khớp realm dev của Keycloak (infra/keycloak); môi trường thật
-            # đặt MEP_GATEWAY_CLIENT_SECRET từ kho bí mật, không dùng giá trị này.
+            # đặt MEP_GATEWAY_CLIENT_SECRET từ kho bí mật, không dùng giá trị này. Gateway từ chối khởi động nếu secret còn là
+            # giá trị này (hoặc trống) mà profile dev không bật (GatewayStartupGuard): chạy ở máy dev thì thêm --spring.profiles.active=dev.
             client-secret: ${MEP_GATEWAY_CLIENT_SECRET:mep-integration-dev-secret}
             authorization-grant-type: client_credentials
             # Keycloak mặc định xác thực client confidential bằng HTTP Basic (client_secret_basic).
             client-authentication-method: client_secret_basic
         provider:
           mep-core:
+            # Suy từ issuer; MEP_OIDC_TOKEN_URI (tùy chọn) thay thế cả địa chỉ khi gateway gọi Keycloak bằng địa chỉ khác issuer công
+            # khai (compose: http://keycloak:8080/realms/mep/protocol/openid-connect/token), xem OidcTokenUriEnvironmentPostProcessor.
             token-uri: ${MEP_OIDC_ISSUER:http://localhost:8280/realms/mep}/protocol/openid-connect/token
   # Timeout rõ ràng cho mọi lần gọi qua RestClient của Boot: cả lời gọi lõi lẫn lần xin token Keycloak (dùng chung cặp số
   # này, xem CoreApiClientConfiguration); bên kia chậm thì thất bại sớm, việc thử lại do nơi gọi quyết định. Từ Spring Boot 4

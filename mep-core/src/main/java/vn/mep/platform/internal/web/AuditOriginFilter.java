@@ -15,8 +15,10 @@ import vn.mep.platform.internal.audit.AuditOrigin;
  * {@code request.getRemoteAddr()}. Đứng ngay sau {@link TraceIdFilter} (xem {@code WebConfiguration}), nên mọi dòng
  * {@code plt.audit_log} ghi trong request có cùng {@code source}, {@code client_ip} và {@code trace_id}.
  * <p>
- * {@code getRemoteAddr()} chỉ là địa chỉ của kết nối TCP; địa chỉ thật sau proxy (header {@code X-Forwarded-For}) làm ở M6.
- * Giá trị không phải địa chỉ IP hợp lệ thì bỏ ({@link #sanitizeClientIp}) thay vì làm câu insert nhật ký lỗi và hỏng cả
+ * {@code getRemoteAddr()} là địa chỉ của kết nối TCP; sau proxy tin cậy (server.forward-headers-strategy=native,
+ * server.tomcat.remoteip.internal-proxies) {@code RemoteIpValve} của Tomcat đã thay nó bằng địa chỉ client thật từ
+ * {@code X-Forwarded-For}, còn header từ nguồn không tin cậy bị bỏ (M6, ForwardedHeadersIT). Filter này vì thế không bao giờ tự đọc
+ * {@code X-Forwarded-For}: đọc ở đây thì client giả được. Giá trị không phải địa chỉ IP hợp lệ thì bỏ ({@link #sanitizeClientIp}) thay vì làm câu insert nhật ký lỗi và hỏng cả
  * request: sau khi có proxy, giá trị này có thể do client gửi.
  * <p>
  * Phạm vi gắn với luồng của request và được trả về như trước trong {@code finally}, kể cả khi xử lý ném lỗi, để luồng của

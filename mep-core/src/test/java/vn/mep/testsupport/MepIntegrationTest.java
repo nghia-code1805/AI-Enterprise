@@ -20,8 +20,16 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Inherited
-@SpringBootTest
+@SpringBootTest(properties = MepIntegrationTest.USER_CLIENTS_PROPERTY)
 @Testcontainers(disabledWithoutDocker = true)
 @Import(MepTestDatabaseConfiguration.class)
 @ExtendWith(MepTestStateReset.class)
-public @interface MepIntegrationTest {}
+public @interface MepIntegrationTest {
+
+    /**
+     * Client được cấp token người dùng trong test: {@code mep-web} (mặc định production) và {@code mep-dev-cli} (token ký tay của
+     * {@code LocalJwtIssuer} và token Keycloak của người dùng mẫu). Khai ở đây thay cho việc nới mặc định production; {@code
+     * MepWebServerIntegrationTest} lặp lại giá trị này vì có {@code @SpringBootTest} riêng thay thế cái ở đây.
+     */
+    String USER_CLIENTS_PROPERTY = "mep.security.user-clients=mep-web,mep-dev-cli";
+}

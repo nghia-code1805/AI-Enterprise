@@ -21,7 +21,9 @@ class StaticPermissionResolverTest {
             List.of(),
             Duration.ofSeconds(60),
             Map.of(CONFIGURED_USER, List.of("sales.order:read", "sales.order:create")),
-            Map.of()));
+            Map.of(),
+            List.of("mep-web"),
+            null));
 
     @Test
     void configuredUserGetsEachPermissionOnWholeTenant() {
