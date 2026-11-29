@@ -13,9 +13,17 @@ spring:
     hikari:
       # Mỗi POST của người dùng giữ một kết nối suốt request, kể cả lúc chờ advisory lock (transaction bao request của
       # Idempotency-Key, ADR 0014): nhiều lần gửi trùng cùng lúc có thể cạn pool. Khai tường minh để không phụ thuộc mặc định.
-      maximum-pool-size: 10
+      # Cỡ pool chỉnh theo từng môi trường: tổng kết nối của mọi bản chạy (api, worker) phải nằm dưới max_connections của database.
+      maximum-pool-size: ${MEP_DB_POOL_SIZE:10}
+      minimum-idle: ${MEP_DB_POOL_MIN_IDLE:${MEP_DB_POOL_SIZE:10}} # mặc định bằng cỡ pool: pool cố định, không co giãn
       # Chờ kết nối quá 5 giây thì thôi, client nhận 503 MEP-API-BUSY (ApiProblems) thay vì treo tới 30 giây rồi 500.
       connection-timeout: 5000 # mili giây (Hikari nhận số, không nhận "5s")
+      # Giá trị mặc định của phiên, chạy mỗi lần Hikari mở kết nối mới: câu lệnh ngoài transaction (plt.claim_outbox_events,
+      # plt.outbox_stats, lấy và nhả khóa ShedLock) chạy autocommit nên không có timeout nào của transaction. Chỉ đặt ở đây,
+      # không đặt trong JDBC URL: spring.flyway.url dùng lại URL này và migration không được bị cắt ở 30 giây. Trong
+      # transaction, set_config(..., true) của TenantSessionJpaDialect (mep.db.statement-timeout, lock-timeout) đè lên rồi
+      # trả lại giá trị phiên khi hết transaction, nên job dài của worker vẫn chạy được. Đơn vị theo cú pháp PostgreSQL (ms, s, min, h).
+      connection-init-sql: set statement_timeout = '${mep.db.session-statement-timeout}'; set lock_timeout = '${mep.db.session-lock-timeout}'
   security:
     oauth2:
       resourceserver:
@@ -58,6 +66,10 @@ mep:
     # Đặt cho mọi transaction bằng set_config(..., true) cùng app.tenant_id (ADR 0004). Profile worker nới ra ở application-worker.yml.
     lock-timeout: 5s # chờ khóa dòng tối đa; quá thì lỗi thay vì chờ mãi
     statement-timeout: 30s # một câu lệnh chạy tối đa
+    # Giá trị mặc định của phiên (connection-init-sql của Hikari, mục spring.datasource.hikari), áp cho câu lệnh chạy ngoài
+    # transaction. Cả api lẫn worker dùng chung: câu ngoài transaction của worker (claim, stats, ShedLock) đều ngắn.
+    session-statement-timeout: 30s
+    session-lock-timeout: 5s
     idle-in-transaction-timeout: 60s # transaction đã mở mà không gửi lệnh nào quá thời gian này thì PostgreSQL hủy phiên, khỏi giữ khóa và kết nối mãi
 
   # Outbox (ADR 0002, ADR 0017): poller của worker lấy sự kiện đến hạn, mỗi cặp (sự kiện, handler) chạy một transaction theo tenant.

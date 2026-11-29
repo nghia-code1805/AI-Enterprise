@@ -336,6 +336,9 @@ class ConditionalUpdateIT {
     private void awaitSessionsWaitingForLock(int expected) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (System.nanoTime() < deadline) {
+            // pg_stat_activity chỉ chụp một lần cho cả transaction đang chạy (của lock holder). Không xóa ảnh chụp thì
+            // mọi lần hỏi sau thấy y nguyên lần đầu, lúc hai PUT chưa kịp kẹt, và vòng chờ không bao giờ thấy chúng.
+            jdbc.sql("select pg_stat_clear_snapshot()").query().listOfRows();
             Integer waiting = jdbc.sql("select count(*)::int from pg_stat_activity"
                             + " where datname = current_database() and wait_event_type = 'Lock'")
                     .query(Integer.class)

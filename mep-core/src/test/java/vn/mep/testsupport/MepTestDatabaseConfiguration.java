@@ -36,12 +36,21 @@ public class MepTestDatabaseConfiguration {
     /** Thư mục migration của test (schema {@code tst}); không nằm trong JAR chạy thật. */
     static final String TEST_MIGRATION_LOCATION = "classpath:db/testmigration";
 
+    /** Cỡ pool Hikari của mỗi context test; {@code ConnectionPoolIT} ghim con số này. */
+    public static final int TEST_POOL_SIZE = 5;
+
     @Bean
     DynamicPropertyRegistrar mepDatabaseProperties() {
         return registry -> {
             registry.add("spring.datasource.url", MepPostgres::jdbcUrl);
             registry.add("spring.datasource.username", () -> MepPostgres.APP);
             registry.add("spring.datasource.password", () -> MepPostgres.APP);
+            // Pool nhỏ: mỗi context Spring được cache giữ một pool, nhiều context cùng sống trong một lượt chạy.
+            // Test đa luồng cần hơn 5 kết nối cùng lúc thì chỉnh test, không nới pool.
+            registry.add("spring.datasource.hikari.maximum-pool-size", () -> TEST_POOL_SIZE);
+            registry.add("spring.datasource.hikari.minimum-idle", () -> 1);
+            // Kết nối bị mượn quá 60 giây mà chưa trả: Hikari ghi "Apparent connection leak detected" kèm stack trace.
+            registry.add("spring.datasource.hikari.leak-detection-threshold", () -> 60_000);
             registry.add("spring.flyway.user", () -> MepPostgres.OWNER);
             registry.add("spring.flyway.password", () -> MepPostgres.OWNER);
         };

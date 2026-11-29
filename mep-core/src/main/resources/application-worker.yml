@@ -17,6 +17,9 @@ spring:
 
 mep:
   db:
+    # Các khóa dưới nới giới hạn của TRANSACTION (set_config(..., true)). Giá trị mặc định của phiên (session-statement-timeout
+    # 30s, session-lock-timeout 5s, application.yml) giữ nguyên cho worker: câu ngoài transaction (claim, stats, ShedLock) đều
+    # ngắn, còn job dài chạy trong transaction nên timeout của transaction đè lên phiên.
     lock-timeout: 10s # job tính toán giữ khóa lâu hơn request người dùng
     statement-timeout: 5m # job dài (MRP, giá thành, tính lương) cần câu lệnh chạy lâu
     idle-in-transaction-timeout: 10m # job tính trong ứng dụng giữa hai câu lệnh (tổng hợp MRP, đối chiếu) nên nghỉ giữa transaction lâu hơn request

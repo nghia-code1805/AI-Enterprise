@@ -34,8 +34,8 @@ public final class MepPostgres {
     private static final String INIT_DIR = "infra/db/init";
     private static final String CONTAINER_INIT_DIR = "/docker-entrypoint-initdb.d/";
 
-    /** Đủ cho nhiều context Spring cùng sống trong một lượt chạy (mỗi context một pool 10 kết nối). */
-    private static final int MAX_CONNECTIONS = 400;
+    /** Đủ cho nhiều context Spring cùng sống trong một lượt chạy (mỗi context một pool tối đa 5 kết nối). */
+    private static final int MAX_CONNECTIONS = 200;
 
     private static final PostgreSQLContainer CONTAINER = start();
 
@@ -66,8 +66,9 @@ public final class MepPostgres {
     private static PostgreSQLContainer start() {
         PostgreSQLContainer container = new PostgreSQLContainer(IMAGE);
         // Mặc định max_connections=100 (97 cho role thường). Mỗi context Spring được cache giữ một pool Hikari
-        // 10 kết nối (minimumIdle = maximumPoolSize); mười context đã làm SchemaLintIT và SchemaMigrationIT, chạy sau
-        // cùng, báo "remaining connection slots are reserved". Giữ fsync=off như lệnh mặc định của Testcontainers.
+        // tối đa 5 kết nối (MepTestDatabaseConfiguration); trước M6 pool là 10 kết nối cố định và mười context đã làm
+        // SchemaLintIT và SchemaMigrationIT, chạy sau cùng, báo "remaining connection slots are reserved". Giữ
+        // fsync=off như lệnh mặc định của Testcontainers.
         container.withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=" + MAX_CONNECTIONS);
         for (Path script : initScripts()) {
             container.withCopyFileToContainer(

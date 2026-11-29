@@ -76,8 +76,9 @@ class TransactionSessionSettingsIT {
         assertThat(after.backendPid())
                 .as("phải là connection vừa chạy transaction, nếu không test không chứng minh việc dùng lại connection")
                 .isEqualTo(transactionBackend);
-        assertThat(after.statementTimeout()).isEqualTo("0");
-        assertThat(after.lockTimeout()).isEqualTo("0");
+        // Hết transaction thì trở về giá trị của phiên (connection-init-sql của Hikari, M6), không còn là 0.
+        assertThat(after.statementTimeout()).isEqualTo("30s");
+        assertThat(after.lockTimeout()).isEqualTo("5s");
         assertThat(after.idleInTransactionTimeout()).isEqualTo("0");
         assertThat(after.tenant()).isEmpty();
     }
