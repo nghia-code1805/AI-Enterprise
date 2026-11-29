@@ -33,6 +33,7 @@ class OutboxPollerSchedulingTest {
                     .getPropertySources()
                     .addFirst(new MapPropertySource("test", Map.of("mep.outbox.poll-interval", "3s")));
             context.registerBean(OutboxProcessor.class, () -> mock(OutboxProcessor.class));
+            context.registerBean(OutboxMetrics.class, () -> mock(OutboxMetrics.class));
             context.register(SchedulingOn.class, OutboxPoller.class);
             context.refresh();
 

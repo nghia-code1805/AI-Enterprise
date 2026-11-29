@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletInputStream;
@@ -117,7 +118,7 @@ class IdempotencyFilterTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class))
                 .run(context -> jsonMapper = context.getBean(JsonMapper.class));
-        problems = new ApiProblems(jsonMapper);
+        problems = new ApiProblems(jsonMapper, new SimpleMeterRegistry());
     }
 
     @BeforeEach

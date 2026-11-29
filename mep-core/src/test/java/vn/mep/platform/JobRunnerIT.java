@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -49,6 +50,9 @@ class JobRunnerIT {
     JdbcClient jdbc;
 
     @Autowired
+    MeterRegistry meters;
+
+    @Autowired
     TransactionTemplate tx;
 
     @Test
@@ -91,6 +95,40 @@ class JobRunnerIT {
                 .startsWith("java.lang.IllegalStateException: ")
                 .contains("không kết nối được ngân hàng");
         assertThat(row.traceId()).matches("[0-9a-f]{32}");
+    }
+
+    /**
+     * Mỗi lần chạy tăng {@code mep.job.runs} đúng nhãn {@code result} và ghi một mẫu vào Timer {@code mep.job.duration};
+     * nhãn chỉ có tên job (hữu hạn), không có tenant hay người dùng.
+     */
+    @Test
+    void successfulAndFailedRunsAreCountedPerJobAndResult() {
+        String job = uniqueJobName();
+
+        runner.run(job, Set.of(), () -> 1L);
+        runner.run(job, Set.of(), () -> {
+            throw new IllegalStateException("lỗi giả");
+        });
+        runner.run(job, Set.of(), () -> 2L);
+
+        assertThat(meters.get("mep.job.runs")
+                        .tag("job", job)
+                        .tag("result", "success")
+                        .counter()
+                        .count())
+                .isEqualTo(2.0);
+        assertThat(meters.get("mep.job.runs")
+                        .tag("job", job)
+                        .tag("result", "failure")
+                        .counter()
+                        .count())
+                .isEqualTo(1.0);
+        var timer = meters.get("mep.job.duration").tag("job", job).timer();
+        assertThat(timer.count()).isEqualTo(3L);
+        assertThat(meters.get("mep.job.runs").tag("job", job).counters())
+                .allSatisfy(counter -> assertThat(counter.getId().getTags())
+                        .extracting(tag -> tag.getKey())
+                        .containsExactlyInAnyOrder("job", "result"));
     }
 
     @Test

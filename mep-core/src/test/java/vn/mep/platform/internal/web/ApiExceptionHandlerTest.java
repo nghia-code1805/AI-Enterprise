@@ -3,6 +3,7 @@ package vn.mep.platform.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.ServletException;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ApiExceptionHandlerTest {
 
     private final ApiExceptionHandler handler =
-            new ApiExceptionHandler(new ApiProblems(JsonMapper.builder().build()));
+            new ApiExceptionHandler(new ApiProblems(JsonMapper.builder().build(), new SimpleMeterRegistry()));
 
     @Test
     void accessDeniedIsRethrownForTheSecurityChain() {

@@ -506,6 +506,83 @@ public final class ArchFixtures {
         void run() {}
     }
 
+    // ---- SCHEDULED_CRON_HAS_ZONE ----
+
+    /** Vi phạm: cron không khai zone nên theo múi giờ của JVM, lệch giờ nghiệp vụ khi máy chủ chạy UTC. */
+    @Component
+    @Profile("worker")
+    public static class CronJobWithoutZone {
+        @Scheduled(cron = "0 0 3 * * *")
+        void run() {}
+    }
+
+    /** Vi phạm: {@code zone} khai nhưng rỗng thì Spring vẫn dùng múi giờ của JVM. */
+    @Component
+    @Profile("worker")
+    public static class CronJobWithBlankZone {
+        @Scheduled(cron = "0 0 3 * * *", zone = "")
+        void run() {}
+    }
+
+    /** Hợp lệ: cron kèm zone. */
+    @Component
+    @Profile("worker")
+    public static class CronJobWithZone {
+        @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Ho_Chi_Minh")
+        void run() {}
+    }
+
+    /** Hợp lệ: lịch theo khoảng cách (không cron) không cần zone. */
+    @Component
+    @Profile("worker")
+    public static class FixedDelayJobWithoutZone {
+        @Scheduled(fixedDelay = 1000)
+        void run() {}
+    }
+
+    /**
+     * Vi phạm: hai {@code @Scheduled} trên một phương thức được gói thành {@code @Schedules}; lịch cron thứ hai thiếu zone
+     * (lịch đầu có zone nên không che được lịch sau).
+     */
+    @Component
+    @Profile("worker")
+    public static class RepeatedCronJobSecondWithoutZone {
+        @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Ho_Chi_Minh")
+        @Scheduled(cron = "0 30 3 * * *")
+        void run() {}
+    }
+
+    /** Vi phạm: khai {@code @Schedules} tường minh, một lịch cron thiếu zone. */
+    @Component
+    @Profile("worker")
+    public static class ExplicitSchedulesCronWithoutZone {
+        @Schedules({@Scheduled(fixedDelay = 1000), @Scheduled(cron = "0 0 3 * * *")})
+        void run() {}
+    }
+
+    /** Hợp lệ: job nhiều lịch cron, mỗi lịch đều có zone. */
+    @Component
+    @Profile("worker")
+    public static class RepeatedCronJobWithZone {
+        @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Ho_Chi_Minh")
+        @Scheduled(cron = "0 30 3 * * *", zone = "Asia/Ho_Chi_Minh")
+        void run() {}
+    }
+
+    /** Meta-annotation gói {@code @Scheduled(cron)} mà không có zone. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.METHOD)
+    @Scheduled(cron = "0 0 3 * * *")
+    public @interface NightlyWithoutZone {}
+
+    /** Vi phạm: lịch cron thiếu zone đi vào qua một meta-annotation. */
+    @Component
+    @Profile("worker")
+    public static class ComposedCronJobWithoutZone {
+        @NightlyWithoutZone
+        void run() {}
+    }
+
     // ---- CONTROLLERS_DO_NOT_USE_REPOSITORIES ----
 
     /** Repository mẫu cho controller phụ thuộc vào. */

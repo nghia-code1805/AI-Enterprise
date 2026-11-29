@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.web;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
@@ -51,6 +52,11 @@ import vn.mep.platform.kernel.FieldViolation;
  * {@code ProblemAccessDeniedHandler} cho 403). Filter nào cần trả lỗi thì ghi bằng {@link #write}, không ném ngoại
  * lệ: ngoại lệ thoát khỏi filter không qua advice nào, container chuyển nó sang {@code /error} và thành 500.
  * <p>
+ * Mỗi thân lỗi dựng ra tăng bộ đếm {@value #METRIC_ERRORS}{@code {code, status}} ({@code mep_api_errors_total} ở
+ * Prometheus) <b>một lần, ở {@code of(code, status, …)}</b>: mọi đường dựng thân lỗi (advice, {@code /error}, filter, entry
+ * point bảo mật) đều đi qua hàm đó nên không đếm rải rác. {@code code} là mã {@code MEP-…} (tập hữu hạn), {@code status}
+ * là status thật của phản hồi; không có đường dẫn, tenant hay người dùng trong nhãn.
+ * <p>
  * Thân lỗi có {@code type} = {@code urn:mep:problem:<code>}, {@code title} của mã, {@code status}, {@code detail} tiếng
  * Việt, {@code instance} = đường dẫn request (không kèm query; ở lần chuyển {@code /error} là đường dẫn gốc), cùng ba
  * member mở rộng {@code code}, {@code traceId} và {@code errors} (luôn có, rỗng khi không có lỗi theo field). Không bao
@@ -95,6 +101,9 @@ public class ApiProblems {
 
     private static final Logger log = LoggerFactory.getLogger(ApiProblems.class);
 
+    /** Tên Micrometer của bộ đếm lỗi API ({@code mep_api_errors_total} ở Prometheus). */
+    public static final String METRIC_ERRORS = "mep.api.errors";
+
     private static final String TYPE_PREFIX = "urn:mep:problem:";
 
     /** Message của {@code errors[]} khi Bean Validation không trả câu nào (không xảy ra với ràng buộc chuẩn). */
@@ -128,9 +137,11 @@ public class ApiProblems {
     private static final String CONNECTION_EXCEPTION_CLASS = "08";
 
     private final JsonMapper jsonMapper;
+    private final MeterRegistry meters;
 
-    public ApiProblems(JsonMapper jsonMapper) {
+    public ApiProblems(JsonMapper jsonMapper, MeterRegistry meters) {
         this.jsonMapper = jsonMapper;
+        this.meters = meters;
     }
 
     /** Thân lỗi với status của chính mã lỗi ({@link ErrorCode#httpStatus()}). */
@@ -145,6 +156,8 @@ public class ApiProblems {
      */
     public ProblemDetail of(
             ErrorCode code, int status, String detail, List<FieldViolation> violations, HttpServletRequest request) {
+        meters.counter(METRIC_ERRORS, "code", code.code(), "status", String.valueOf(status))
+                .increment();
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status), detail);
         problem.setType(URI.create(TYPE_PREFIX + code.code()));
         problem.setTitle(code.title());

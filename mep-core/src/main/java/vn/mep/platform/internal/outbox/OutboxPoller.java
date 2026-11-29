@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  * Quét outbox định kỳ ({@code mep.outbox.poll-interval}, mặc định 3 giây, tính từ lúc lần quét trước xong) và gọi
  * {@link OutboxProcessor#processBatch()} (ADR 0017). <b>Không dùng ShedLock</b>: nhiều bản worker cùng quét được vì mỗi
  * sự kiện chỉ một bản khóa được dòng ({@code for update skip locked}); khóa theo lịch sẽ chỉ để một bản làm và bỏ phí
- * các bản còn lại. Lỗi của một lần quét (database mất kết nối…) được log rồi quét tiếp lần sau.
+ * các bản còn lại. Lỗi của một lần quét (database mất kết nối…) được log, đếm vào {@code mep.outbox.scan.errors} rồi quét tiếp lần sau.
  */
 @Component
 @Profile("worker")
@@ -19,9 +19,11 @@ public class OutboxPoller {
     private static final Logger log = LoggerFactory.getLogger(OutboxPoller.class);
 
     private final OutboxProcessor processor;
+    private final OutboxMetrics metrics;
 
-    OutboxPoller(OutboxProcessor processor) {
+    OutboxPoller(OutboxProcessor processor, OutboxMetrics metrics) {
         this.processor = processor;
+        this.metrics = metrics;
     }
 
     @Scheduled(fixedDelayString = "${mep.outbox.poll-interval}")
@@ -32,6 +34,7 @@ public class OutboxPoller {
                 log.debug("Outbox: đã xử lý {} sự kiện trong lần quét này", attempted);
             }
         } catch (RuntimeException e) {
+            metrics.recordScanError();
             log.error("Lần quét outbox thất bại, sẽ quét lại sau", e);
         }
     }

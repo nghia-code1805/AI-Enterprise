@@ -1,5 +1,7 @@
 package vn.mep.platform.internal.job;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.lang.management.ManagementFactory;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -29,6 +31,11 @@ import vn.mep.platform.internal.web.TraceIds;
  * được ném tiếp, vì tiến trình không còn đáng tin. Nếu không ghi nổi dòng {@code RUNNING} (database lỗi) thì lần chạy
  * bị bỏ qua và log {@code ERROR}: không chạy việc mà không để lại dấu vết.
  * <p>
+ * Số liệu cho Prometheus (nhãn {@code job} là tên job, tập hữu hạn; không bao giờ có tenant hay người dùng):
+ * {@value #METRIC_RUNS}{@code {job, result=success|failure}} đếm lần chạy xong (lần bị bỏ qua vì không ghi được
+ * {@code job_run} không được đếm, đã có log {@code ERROR}), {@value #METRIC_DURATION}{@code {job}} là thời gian chạy
+ * của phần việc, ghi cho cả lần thành công lẫn thất bại. Chuỗi của một job chỉ xuất hiện từ lần chạy đầu tiên của nó.
+ * <p>
  * Gọi {@link #run} trong một transaction đang chạy là lỗi lập trình và ném {@code IllegalStateException} (xem
  * {@link WorkerScope}); job là việc đứng ngoài transaction, tự mở transaction (một tenant một transaction) bên trong
  * phần việc. {@code error_message} không bao giờ chứa thông điệp của lỗi SQL (xem {@link #describe}).
@@ -40,17 +47,25 @@ public class JobRunner {
     /** Độ dài tối đa của {@code error_message} (ADR 0017). */
     static final int ERROR_MESSAGE_MAX_LENGTH = 2000;
 
+    /** Tên Micrometer của bộ đếm lần chạy ({@code mep_job_runs_total} ở Prometheus). */
+    public static final String METRIC_RUNS = "mep.job.runs";
+
+    /** Tên Micrometer của Timer thời gian chạy ({@code mep_job_duration_seconds_*} ở Prometheus). */
+    public static final String METRIC_DURATION = "mep.job.duration";
+
     private static final Logger log = LoggerFactory.getLogger(JobRunner.class);
 
     private final WorkerScope scope;
     private final JobRunStore store;
     private final Clock clock;
+    private final MeterRegistry meters;
     private final String instanceId;
 
-    public JobRunner(WorkerScope scope, JobRunStore store, Clock clock) {
+    public JobRunner(WorkerScope scope, JobRunStore store, Clock clock, MeterRegistry meters) {
         this.scope = scope;
         this.store = store;
         this.clock = clock;
+        this.meters = meters;
         this.instanceId = instanceId();
     }
 
@@ -76,10 +91,12 @@ public class JobRunner {
         }
         log.info("Job {} bắt đầu (lần chạy {})", jobName, runId);
 
+        Timer.Sample sample = Timer.start(meters);
         long processed;
         try {
             processed = work.get();
         } catch (Throwable failure) {
+            record(jobName, sample, "failure");
             log.error("Job {} thất bại (lần chạy {})", jobName, runId, failure);
             recordFailure(jobName, runId, failure);
             if (failure instanceof VirtualMachineError fatal) {
@@ -88,12 +105,22 @@ public class JobRunner {
             return;
         }
 
+        record(jobName, sample, "success");
         try {
             store.succeed(runId, clock.instant(), processed);
             log.info("Job {} xong, đã xử lý {} (lần chạy {})", jobName, processed, runId);
         } catch (RuntimeException e) {
             log.error("Job {} xong nhưng không ghi được kết quả vào plt.job_run (lần chạy {})", jobName, runId, e);
         }
+    }
+
+    /** Đếm một lần chạy và ghi thời gian của nó; nhãn chỉ gồm tên job và kết quả. */
+    private void record(String jobName, Timer.Sample sample, String result) {
+        meters.counter(METRIC_RUNS, "job", jobName, "result", result).increment();
+        sample.stop(Timer.builder(METRIC_DURATION)
+                .description("Thời gian chạy phần việc của job")
+                .tag("job", jobName)
+                .register(meters));
     }
 
     private void recordFailure(String jobName, UUID runId, Throwable failure) {

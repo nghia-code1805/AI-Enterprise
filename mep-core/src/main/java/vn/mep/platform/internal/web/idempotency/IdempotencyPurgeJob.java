@@ -48,7 +48,7 @@ public class IdempotencyPurgeJob {
         this.batchSize = batchSize;
     }
 
-    @Scheduled(cron = "${mep.jobs.idempotency-purge.cron}")
+    @Scheduled(cron = "${mep.jobs.idempotency-purge.cron}", zone = "${mep.jobs.zone:Asia/Ho_Chi_Minh}")
     @SchedulerLock(name = NAME, lockAtLeastFor = LOCK_AT_LEAST_FOR)
     public void run() {
         runner.run(NAME, Set.of(), () -> {

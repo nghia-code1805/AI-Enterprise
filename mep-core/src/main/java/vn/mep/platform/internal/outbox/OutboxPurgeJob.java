@@ -41,7 +41,7 @@ public class OutboxPurgeJob {
         this.properties = properties;
     }
 
-    @Scheduled(cron = "${mep.jobs.outbox-purge.cron}")
+    @Scheduled(cron = "${mep.jobs.outbox-purge.cron}", zone = "${mep.jobs.zone:Asia/Ho_Chi_Minh}")
     @SchedulerLock(name = NAME, lockAtLeastFor = LOCK_AT_LEAST_FOR)
     public void run() {
         runner.run(NAME, Set.of(), () -> {

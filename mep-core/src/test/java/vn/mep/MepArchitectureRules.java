@@ -44,7 +44,9 @@ import java.time.OffsetTime;
 import java.time.Year;
 import java.time.YearMonth;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -289,6 +291,19 @@ public final class MepArchitectureRules {
                             + " (mục 9.2; ADR 0002)")
             .allowEmptyShould(true);
 
+    /**
+     * Mọi lịch {@code @Scheduled} có {@code cron} phải khai {@code zone} không rỗng. Không khai thì Spring dùng múi giờ
+     * của JVM: worker chạy trong container UTC sẽ chạy job "02:30 hằng ngày" lúc 09:30 giờ Việt Nam, giữa giờ làm việc.
+     * Lịch theo khoảng cách ({@code fixedDelay}, {@code fixedRate}) không có múi giờ nên không bị kiểm. Duyệt cả lịch nằm
+     * trong {@code @Schedules} (hai {@code @Scheduled} trên một phương thức được gói thành {@code @Schedules}, mỗi lịch
+     * phải đủ {@code zone}) và lịch đi vào qua meta-annotation.
+     */
+    public static final ArchRule SCHEDULED_CRON_HAS_ZONE = classes()
+            .should(haveZoneOnEveryCronSchedule())
+            .because("cron không có zone chạy theo múi giờ của JVM; ngày nghiệp vụ của MEP là Asia/Ho_Chi_Minh nên khai"
+                    + " zone = \"${mep.jobs.zone:Asia/Ho_Chi_Minh}\" để job chạy đúng giờ ở mọi máy chủ (M6, ADR 0017)")
+            .allowEmptyShould(true);
+
     /** Controller đi qua service, không gọi thẳng repository hay API truy vấn dữ liệu mức thấp. */
     public static final ArchRule CONTROLLERS_DO_NOT_USE_REPOSITORIES = noClasses()
             .that()
@@ -439,6 +454,7 @@ public final class MepArchitectureRules {
             NO_SYSTEM_CLOCK,
             CONTROLLERS_ONLY_IN_API_PROFILE,
             SCHEDULED_ONLY_IN_WORKER_PROFILE,
+            SCHEDULED_CRON_HAS_ZONE,
             CONTROLLERS_DO_NOT_USE_REPOSITORIES,
             NO_FIELD_INJECTION,
             TENANT_NOT_FROM_REQUEST,
@@ -448,6 +464,58 @@ public final class MepArchitectureRules {
             EVERY_PACKAGE_NULL_MARKED,
             NO_ASYNC_REQUEST_HANDLING,
             NO_SPRING_DATA_PAGING_IN_CONTROLLERS);
+
+    /** Lớp không có lịch {@code @Scheduled} nào mang {@code cron} mà thiếu {@code zone}, xem {@link #SCHEDULED_CRON_HAS_ZONE}. */
+    private static ArchCondition<JavaClass> haveZoneOnEveryCronSchedule() {
+        return new ArchCondition<>("khai zone cho mọi lịch @Scheduled có cron") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaMethod method : javaClass.getMethods()) {
+                    List<JavaAnnotation<?>> schedules = new ArrayList<>();
+                    Set<String> visited = new HashSet<>();
+                    for (JavaAnnotation<?> annotation : method.getAnnotations()) {
+                        collectSchedules(annotation, schedules, visited);
+                    }
+                    for (JavaAnnotation<?> schedule : schedules) {
+                        if (!stringValue(schedule, "cron").isBlank()
+                                && stringValue(schedule, "zone").isBlank()) {
+                            events.add(SimpleConditionEvent.violated(
+                                    method,
+                                    method.getFullName() + " có @Scheduled(cron = \"" + stringValue(schedule, "cron")
+                                            + "\") nhưng không khai zone"));
+                        }
+                    }
+                }
+            }
+        };
+    }
+
+    /**
+     * Gom mọi {@code @Scheduled} mà {@code annotation} đem lại: chính nó, từng phần tử của {@code @Schedules}, hoặc nằm
+     * trong meta-annotation (đi sâu, bỏ qua annotation của {@code java.lang.annotation} và kiểu đã đi qua).
+     */
+    private static void collectSchedules(
+            JavaAnnotation<?> annotation, List<JavaAnnotation<?>> found, Set<String> visited) {
+        String type = annotation.getRawType().getName();
+        if (type.equals(Scheduled.class.getName())) {
+            found.add(annotation);
+        } else if (type.equals(Schedules.class.getName())) {
+            annotation.get("value").ifPresent(value -> {
+                for (Object element : (Object[]) value) {
+                    collectSchedules((JavaAnnotation<?>) element, found, visited);
+                }
+            });
+        } else if (!type.startsWith("java.lang.annotation.") && visited.add(type)) {
+            for (JavaAnnotation<?> meta : annotation.getRawType().getAnnotations()) {
+                collectSchedules(meta, found, visited);
+            }
+        }
+    }
+
+    /** Giá trị chuỗi của một thuộc tính annotation; rỗng khi không khai (mặc định của {@code @Scheduled} là chuỗi rỗng). */
+    private static String stringValue(JavaAnnotation<?> annotation, String property) {
+        return annotation.get(property).map(Object::toString).orElse("");
+    }
 
     /** Lớp không có phương thức nào (kể cả thừa hưởng) nhận tham số {@code Pageable} hoặc {@code Sort} của Spring Data. */
     private static ArchCondition<JavaClass> haveNoSpringDataPagingParameter() {

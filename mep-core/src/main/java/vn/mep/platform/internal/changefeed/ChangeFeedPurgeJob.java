@@ -40,7 +40,7 @@ public class ChangeFeedPurgeJob {
         this.properties = properties;
     }
 
-    @Scheduled(cron = "${mep.jobs.change-feed-purge.cron}")
+    @Scheduled(cron = "${mep.jobs.change-feed-purge.cron}", zone = "${mep.jobs.zone:Asia/Ho_Chi_Minh}")
     @SchedulerLock(name = NAME, lockAtLeastFor = LOCK_AT_LEAST_FOR)
     public void run() {
         runner.run(NAME, Set.of(), () -> store.purge(clock.instant().minus(properties.retention())));

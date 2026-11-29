@@ -2,6 +2,7 @@ package vn.mep.platform.internal.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.ServletException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -76,13 +77,41 @@ class ApiProblemsTest {
                 .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class))
                 .withUserConfiguration(JacksonConfiguration.class)
                 .run(context -> jsonMapper = context.getBean(JsonMapper.class));
-        problems = new ApiProblems(jsonMapper);
+        problems = new ApiProblems(jsonMapper, new SimpleMeterRegistry());
         validatorFactory = Validation.buildDefaultValidatorFactory();
     }
 
     @AfterAll
     static void closeValidatorFactory() {
         validatorFactory.close();
+    }
+
+    /**
+     * Một thân lỗi dựng ra tăng {@code mep.api.errors} đúng một lần, nhãn là mã và status thật (mã dự phòng giữ status
+     * của phản hồi), dù đi đường {@code of} hay {@code fromException}.
+     */
+    @Test
+    void everyProblemIsCountedOnceByCodeAndStatus() {
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        ApiProblems counting = new ApiProblems(jsonMapper, meters);
+
+        counting.withDefaultDetail(CommonErrorCode.NOT_FOUND, request());
+        counting.fromException(new OptimisticLockingFailureException("bí mật"), request());
+        counting.of(CommonErrorCode.REQUEST_REJECTED, 409, "Từ chối", List.of(), request());
+        counting.of(CommonErrorCode.REQUEST_REJECTED, 409, "Từ chối", List.of(), request());
+
+        assertThat(count(meters, "MEP-API-NOT-FOUND", "404")).isEqualTo(1.0);
+        assertThat(count(meters, "MEP-API-CONFLICT", "409")).isEqualTo(1.0);
+        assertThat(count(meters, "MEP-API-REQUEST-REJECTED", "409")).isEqualTo(2.0);
+        assertThat(meters.find(ApiProblems.METRIC_ERRORS).counters()).hasSize(3);
+    }
+
+    private static double count(SimpleMeterRegistry meters, String code, String status) {
+        return meters.get(ApiProblems.METRIC_ERRORS)
+                .tag("code", code)
+                .tag("status", status)
+                .counter()
+                .count();
     }
 
     @ParameterizedTest(name = "{0} -> {1}")

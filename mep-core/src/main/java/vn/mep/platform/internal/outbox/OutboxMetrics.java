@@ -27,6 +27,9 @@ import org.springframework.stereotype.Component;
  *   <li>{@code mep.outbox.handler.runs{handler, result=success|failure}}: số lần chạy của từng handler. Cả hai chuỗi của
  *       mọi handler đã đăng ký được tạo ngay lúc khởi động (giá trị 0), nên {@code rate()} và cảnh báo thấy chuỗi từ đầu
  *       thay vì chỉ sau lần chạy đầu tiên.</li>
+ *   <li>{@code mep.outbox.scan.errors} ({@value #METRIC_SCAN_ERRORS}): số lần quét thất bại (database mất kết nối…), bộ
+ *       đếm tạo ngay lúc khởi động (giá trị 0). Nhìn một mình thì hàng đợi vẫn trông bình thường khi poller liên tục lỗi
+ *       (các gauge giữ giá trị của lần quét thành công cuối), nên cảnh báo cần cả bộ đếm này.</li>
  * </ul>
  * Mỗi bản worker báo số liệu toàn cục như nhau (hàng đợi dùng chung), nên khi tổng hợp nhiều bản dùng {@code max}, không
  * dùng {@code sum}.
@@ -35,9 +38,13 @@ import org.springframework.stereotype.Component;
 @Profile("worker")
 class OutboxMetrics {
 
+    /** Tên Micrometer của bộ đếm lần quét lỗi ({@code mep_outbox_scan_errors_total} ở Prometheus). */
+    static final String METRIC_SCAN_ERRORS = "mep.outbox.scan.errors";
+
     private final MeterRegistry registry;
     private final Clock clock;
     private final Timer lag;
+    private final Counter scanErrors;
     private final AtomicLong pending = new AtomicLong();
     private final AtomicLong failed = new AtomicLong();
 
@@ -62,6 +69,9 @@ class OutboxMetrics {
         this.lag = Timer.builder("mep.outbox.lag")
                 .description("Từ lúc sự kiện outbox được ghi tới lúc DONE")
                 .register(registry);
+        this.scanErrors = Counter.builder(METRIC_SCAN_ERRORS)
+                .description("Số lần quét outbox thất bại")
+                .register(registry);
         for (String handler : handlers.handlerNames()) {
             runs(handler, true);
             runs(handler, false);
@@ -81,6 +91,11 @@ class OutboxMetrics {
         return oldest == null
                 ? 0
                 : Math.max(0, Duration.between(oldest, clock.instant()).toSeconds());
+    }
+
+    /** Một lần quét outbox ném lỗi (đã được log); poller vẫn quét lại ở lần sau. */
+    void recordScanError() {
+        scanErrors.increment();
     }
 
     /** Một sự kiện vừa {@code DONE}: ghi độ trễ từ lúc được ghi. */

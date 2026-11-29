@@ -14,6 +14,7 @@ import static vn.mep.MepArchitectureRules.NO_FLOATING_POINT;
 import static vn.mep.MepArchitectureRules.NO_SPRING_DATA_PAGING_IN_CONTROLLERS;
 import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
 import static vn.mep.MepArchitectureRules.ROUNDING_ONLY_IN_AMOUNTS;
+import static vn.mep.MepArchitectureRules.SCHEDULED_CRON_HAS_ZONE;
 import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
 import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
 import static vn.mep.MepArchitectureRules.TENANT_SCOPE_ONLY_IN_ENTRY_POINTS;
@@ -484,6 +485,54 @@ class ArchitectureRulesTest {
     void repeatedScheduledAnnotationInWorkerProfileIsAccepted() {
         assertThat(violates(SCHEDULED_ONLY_IN_WORKER_PROFILE, ArchFixtures.RepeatedScheduleJobInWorker.class))
                 .isFalse();
+    }
+
+    @Test
+    void cronWithoutZoneIsRejected() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.CronJobWithoutZone.class))
+                .isTrue();
+    }
+
+    @Test
+    void cronWithBlankZoneIsRejected() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.CronJobWithBlankZone.class))
+                .isTrue();
+    }
+
+    @Test
+    void cronWithZoneIsAccepted() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.CronJobWithZone.class))
+                .isFalse();
+    }
+
+    @Test
+    void fixedDelayScheduleDoesNotNeedZone() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.FixedDelayJobWithoutZone.class))
+                .isFalse();
+    }
+
+    @Test
+    void repeatedScheduleWithOneCronMissingZoneIsRejected() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.RepeatedCronJobSecondWithoutZone.class))
+                .isTrue();
+    }
+
+    @Test
+    void explicitSchedulesWithCronMissingZoneIsRejected() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.ExplicitSchedulesCronWithoutZone.class))
+                .isTrue();
+    }
+
+    @Test
+    void repeatedScheduleWithZoneOnEveryCronIsAccepted() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.RepeatedCronJobWithZone.class))
+                .isFalse();
+    }
+
+    @Test
+    void cronWithoutZoneThroughMetaAnnotationIsRejected() {
+        assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.ComposedCronJobWithoutZone.class))
+                .isTrue();
     }
 
     @Test

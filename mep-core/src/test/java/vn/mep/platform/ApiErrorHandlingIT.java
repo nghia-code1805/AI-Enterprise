@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import com.jayway.jsonpath.JsonPath;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -52,6 +54,9 @@ class ApiErrorHandlingIT {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MeterRegistry meters;
 
     @Test
     void validationErrorListsFieldsInVietnamese() throws Exception {
@@ -246,6 +251,42 @@ class ApiErrorHandlingIT {
                         CommonErrorCode.CONFLICT,
                         "/api/test/errors/from-filter")
                 .andExpect(jsonPath("$.traceId").value(originalTraceId));
+    }
+
+    /**
+     * Mỗi thân lỗi dựng ra tăng {@code mep.api.errors{code,status}} đúng một lần, ở một điểm duy nhất ({@code ApiProblems}):
+     * lỗi từ Spring MVC (404, 400) và cả lỗi dựng ở chuỗi bảo mật (401 không qua controller). Nhãn chỉ có mã và status,
+     * không có đường dẫn, tenant hay người dùng.
+     */
+    @Test
+    void everyProblemBodyIsCountedByCodeAndStatus() throws Exception {
+        double notFound = errors(CommonErrorCode.NOT_FOUND);
+        double validation = errors(CommonErrorCode.VALIDATION);
+        double unauthenticated = errors(CommonErrorCode.UNAUTHENTICATED);
+
+        mvc.perform(get(PROBE + "/business")).andExpect(status().isNotFound());
+        mvc.perform(postJson(VALIDATED, "{\"name\":\" \",\"amount\":\"1\"}")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/me").with(SecurityMockMvcRequestPostProcessors.anonymous()))
+                .andExpect(status().isUnauthorized());
+
+        assertThat(errors(CommonErrorCode.NOT_FOUND)).isEqualTo(notFound + 1);
+        assertThat(errors(CommonErrorCode.VALIDATION)).isEqualTo(validation + 1);
+        assertThat(errors(CommonErrorCode.UNAUTHENTICATED)).isEqualTo(unauthenticated + 1);
+        assertThat(meters.get("mep.api.errors")
+                        .tag("code", "MEP-API-NOT-FOUND")
+                        .counter()
+                        .getId()
+                        .getTags())
+                .extracting(tag -> tag.getKey())
+                .containsExactlyInAnyOrder("code", "status");
+    }
+
+    private double errors(CommonErrorCode code) {
+        var counter = meters.find("mep.api.errors")
+                .tag("code", code.code())
+                .tag("status", String.valueOf(code.httpStatus()))
+                .counter();
+        return counter == null ? 0.0 : counter.count();
     }
 
     /** Khẳng định chung cho mọi thân lỗi: status, kiểu nội dung và các member bắt buộc của ADR 0014. */

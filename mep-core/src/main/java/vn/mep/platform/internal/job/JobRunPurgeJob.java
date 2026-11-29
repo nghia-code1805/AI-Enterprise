@@ -45,7 +45,7 @@ public class JobRunPurgeJob {
         this.retention = retention;
     }
 
-    @Scheduled(cron = "${mep.jobs.job-run-purge.cron}")
+    @Scheduled(cron = "${mep.jobs.job-run-purge.cron}", zone = "${mep.jobs.zone:Asia/Ho_Chi_Minh}")
     @SchedulerLock(name = NAME, lockAtLeastFor = LOCK_AT_LEAST_FOR)
     public void run() {
         runner.run(NAME, Set.of(), () -> {

@@ -28,9 +28,11 @@ mep:
     scheduling:
       enabled: true # false thì không bật @EnableScheduling: không job nào tự chạy theo lịch (test dùng để gọi thẳng run() của job)
 
-  # Job theo lịch của worker (ADR 0017). Cron theo múi giờ mặc định của JVM; mỗi lần chạy một bản worker nhờ ShedLock
-  # (plt.shedlock, giữ tối thiểu 30 giây, tối đa 10 phút) và để lại một dòng plt.job_run.
+  # Job theo lịch của worker (ADR 0017). Cron theo múi giờ nghiệp vụ `zone` (không theo múi giờ của JVM: container thường
+  # chạy UTC); mỗi lần chạy một bản worker nhờ ShedLock (plt.shedlock, giữ tối thiểu 30 giây, tối đa 10 phút) và để lại một
+  # dòng plt.job_run.
   jobs:
+    zone: Asia/Ho_Chi_Minh # múi giờ của mọi cron bên dưới; quy tắc ArchUnit SCHEDULED_CRON_HAS_ZONE bắt buộc job khai zone
     idempotency-purge:
       cron: "0 */15 * * * *" # mỗi 15 phút
       batch-size: 1000 # bản ghi xóa mỗi lô; một lần chạy tối đa 100 lô
