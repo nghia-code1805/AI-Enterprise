@@ -13,7 +13,7 @@ spring:
         size: 4 # mặc định của Spring Boot là 1 luồng: một job chạy lâu sẽ chặn mọi job khác và poller outbox
       shutdown:
         await-termination: true # tắt worker thì chờ job đang chạy xong (tối đa như dưới) thay vì cắt ngang giữa transaction
-        await-termination-period: 30s
+        await-termination-period: 30s # nối tiếp sau spring.lifecycle.timeout-per-shutdown-phase (application.yml, cùng 30s): xem ghi chú ở đó
 
 mep:
   db:
@@ -47,3 +47,11 @@ mep:
       cron: "0 0 3 * * *" # 03:00 hằng ngày
       retention: 90d # giữ lịch sử chạy job bao lâu
       lock-at-least-for: PT30S
+
+# Cổng quản lý riêng cho số liệu Prometheus, health và probe (xem application-api.yml): không mở ra ngoài mạng nội bộ.
+management:
+  server:
+    port: ${MEP_WORKER_MANAGEMENT_PORT:8183}
+  metrics:
+    tags:
+      role: worker

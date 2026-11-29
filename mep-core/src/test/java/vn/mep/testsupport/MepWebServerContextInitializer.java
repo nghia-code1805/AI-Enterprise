@@ -18,11 +18,18 @@ import vn.mep.testsupport.security.LocalJwtIssuer;
 public final class MepWebServerContextInitializer
         implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
+    /** {@code sub} của người dùng có quyền {@code platform.actuator:read} trong context chạy máy chủ web thật. */
+    public static final String ACTUATOR_READER = "0193a000-0000-7000-8000-0000000000e0";
+
     @Override
     public void initialize(ConfigurableApplicationContext context) {
         Map<String, Supplier<Object>> suppliers = new LinkedHashMap<>();
         MepTestDatabaseConfiguration.databaseProperties(suppliers::put);
         suppliers.put("spring.security.oauth2.resourceserver.jwt.issuer-uri", LocalJwtIssuer::issuer);
+        // Một người dùng cố định có quyền xem actuator (ManagementPortIT kiểm /actuator/prometheus trên cổng ứng dụng:
+        // 200 có quyền,
+        // 403 thiếu quyền). Context của annotation này không có profile dev nên không có quyền cấu hình sẵn nào khác.
+        suppliers.put("mep.security.static-grants." + ACTUATOR_READER + "[0]", () -> "platform.actuator:read");
         Map<String, Object> properties = new LinkedHashMap<>();
         suppliers.forEach((key, supplier) -> properties.put(key, supplier.get()));
         context.getEnvironment()

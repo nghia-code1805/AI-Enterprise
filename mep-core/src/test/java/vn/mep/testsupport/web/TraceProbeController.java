@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -52,6 +53,15 @@ public class TraceProbeController {
     @GetMapping("/fail")
     public void fail(@RequestParam("marker") String marker) {
         service.fail(marker);
+    }
+
+    /**
+     * Endpoint có biến đường dẫn, để {@code ManagementPortIT} kiểm nhãn {@code uri} của {@code http_server_requests} là mẫu
+     * ({@code /echo/{id}}) chứ không phải giá trị id thật (mỗi id một chuỗi thời gian, và id nghiệp vụ lọt vào kho số liệu).
+     */
+    @GetMapping("/echo/{id}")
+    public String echo(@PathVariable("id") String id) {
+        return "ok";
     }
 
     /** Ghi log rồi {@code sendError(400)}: lỗi không có thân, container chuyển sang {@code /error} (lần dispatch ERROR). */

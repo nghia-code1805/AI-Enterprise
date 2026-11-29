@@ -10,17 +10,27 @@
 # vào lõi (không qua proxy) vẫn giả được header.
 server:
   forward-headers-strategy: native
+  # Tắt êm (M6): ngừng nhận kết nối mới rồi chờ request đang chạy xong (tối đa spring.lifecycle.timeout-per-shutdown-phase) thay vì cắt ngang.
+  # Áp cả cổng quản lý. Khi bắt đầu tắt, readiness (/actuator/health/readiness) chuyển sang không nhận request để load balancer thôi gửi tới.
+  shutdown: graceful
 
 spring:
   application:
     name: mep-core
   profiles:
     default: api
+  lifecycle:
+    # Mỗi pha tắt chờ tối đa bấy lâu: pha máy chủ web chờ request đang chạy (api), pha dừng scheduler chờ job đang chạy (worker, GracefulShutdownIT
+    # giữ cả hai). Worker chờ thêm await-termination-period (application-worker.yml) ở bước hủy scheduler nên một job treo có thể giữ tắt
+    # tới 2 × 30 giây: terminationGracePeriod của orchestrator đặt trên 60 giây.
+    timeout-per-shutdown-phase: 30s
   datasource:
     url: ${MEP_DB_URL:jdbc:postgresql://localhost:55432/mep}
     username: ${MEP_DB_USER:mep_app}
     password: ${MEP_DB_PASSWORD:mep_app}
     hikari:
+      # Tên cố định: nhãn pool của hikaricp_* trong Prometheus (pool chỉ đọc của báo cáo là mep-reporting), bảng điều khiển lọc theo nhãn này.
+      pool-name: mep-app
       # Mỗi POST của người dùng giữ một kết nối suốt request, kể cả lúc chờ advisory lock (transaction bao request của
       # Idempotency-Key, ADR 0014): nhiều lần gửi trùng cùng lúc có thể cạn pool. Khai tường minh để không phụ thuộc mặc định.
       # Cỡ pool chỉnh theo từng môi trường: tổng kết nối của mọi bản chạy (api, worker) phải nằm dưới max_connections của database.
@@ -181,6 +191,11 @@ management:
     export:
       otlp:
         enabled: false # log ra console (JSON), không đẩy OTLP
+  metrics:
+    tags:
+      # Nhãn chung của mọi số liệu (Prometheus phân biệt ba target): application ở đây, role ở application-api.yml / application-worker.yml.
+      # Chỉ nhãn tĩnh; không bao giờ tenantId hay userId (số lượng chuỗi thời gian không giới hạn, và lộ danh tính vào kho số liệu).
+      application: mep-core
   endpoints:
     web:
       exposure:
@@ -189,3 +204,15 @@ management:
     health:
       probes:
         enabled: true
+      # Hai nhóm cho probe của hạ tầng, gọi trên cổng quản lý (không cần token): liveness chỉ trả lời "tiến trình còn sống" (không
+      # chạm database, để database trục trặc không làm orchestrator khởi động lại tiến trình), readiness trả lời "nhận request
+      # được chưa" nên gồm pool chính của ứng dụng (bean dataSource, thành phần db/dataSource). Pool chỉ đọc của báo cáo
+      # (reportingDataSource, có thể là bản sao đọc riêng) cố ý KHÔNG nằm ở đây: nó hỏng thì api/worker vẫn ghi và đọc nghiệp vụ được,
+      # không được bị rút khỏi load balancer. /actuator/health (tổng hợp, không dùng cho probe) vẫn gồm cả hai pool để người vận hành
+      # thấy bản sao hỏng. show-components cho thấy tên và trạng thái thành phần (không có chi tiết).
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db/dataSource
+          show-components: always

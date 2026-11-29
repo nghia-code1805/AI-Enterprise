@@ -6,3 +6,13 @@ server:
 spring:
   flyway:
     enabled: true
+
+# Số liệu Prometheus, health và probe chạy ở một cổng quản lý riêng, không cùng cổng ứng dụng (M6): cổng này chỉ phục vụ
+# /actuator/health/**, /actuator/info và /actuator/prometheus, không cần token, và KHÔNG được mở ra internet hay load balancer của
+# người dùng (chỉ mạng nội bộ của hạ tầng: Prometheus và probe). Cổng ứng dụng giữ nguyên luật cũ (SecurityConfiguration).
+management:
+  server:
+    port: ${MEP_API_MANAGEMENT_PORT:8182}
+  metrics:
+    tags:
+      role: api

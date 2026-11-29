@@ -2,6 +2,8 @@
 spring:
   application:
     name: mep-integration
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   security:
     oauth2:
       client:
@@ -37,6 +39,7 @@ mep:
 
 server:
   port: ${MEP_GATEWAY_PORT:8190}
+  shutdown: graceful # tắt êm (M6): chờ request đang chạy xong (tối đa spring.lifecycle.timeout-per-shutdown-phase) rồi mới tắt
 
 # Log ra console dưới dạng JSON một dòng theo ECS (M6, ADR 0019), cùng định dạng với lõi để một công cụ gom log đọc được cả hai
 # (service.name phân biệt mep-core và mep-integration). traceId trong log của gateway do tracer ghi (Boot mặc định, khóa traceId):
@@ -76,6 +79,15 @@ management:
     export:
       otlp:
         enabled: false # log ra console (JSON), không đẩy OTLP
+  # Số liệu, health và probe chạy ở cổng quản lý riêng (M6), không cùng cổng ứng dụng: cổng này chỉ phục vụ /actuator/health/**, /actuator/info
+  # và /actuator/prometheus không cần token, nên KHÔNG được mở ra ngoài mạng nội bộ (Prometheus và probe của hạ tầng).
+  server:
+    port: ${MEP_GATEWAY_MANAGEMENT_PORT:8191}
+  metrics:
+    tags:
+      # Nhãn chung của mọi số liệu, để Prometheus phân biệt ba target (lõi: api, worker). Chỉ nhãn tĩnh, không tenantId/userId.
+      application: mep-integration
+      role: gateway
   endpoints:
     web:
       exposure:
@@ -84,3 +96,11 @@ management:
     health:
       probes:
         enabled: true
+      # Sẵn sàng của gateway chỉ là trạng thái tiến trình: gateway chưa có database, và lõi chậm hay hỏng không được rút gateway khỏi
+      # load balancer (lời gọi lõi thất bại sớm nhờ timeout, nơi gọi thử lại). liveness chỉ trả lời "tiến trình còn sống".
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+          show-components: always

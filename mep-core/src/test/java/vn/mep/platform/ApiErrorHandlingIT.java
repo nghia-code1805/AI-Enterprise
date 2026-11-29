@@ -377,7 +377,9 @@ class ApiErrorHandlingIT {
                         .getId()
                         .getTags())
                 .extracting(tag -> tag.getKey())
-                .containsExactlyInAnyOrder("code", "status");
+                // Hai nhãn tĩnh chung của mọi số liệu (management.metrics.tags, M6) cộng nhãn riêng của bộ đếm; không
+                // bao giờ tenantId, userId.
+                .containsExactlyInAnyOrder("code", "status", "application", "role");
     }
 
     private double errors(CommonErrorCode code) {

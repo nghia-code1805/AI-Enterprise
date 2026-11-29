@@ -21,7 +21,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Documented
 @Inherited
 @SpringBootTest(
-        properties = {MepIntegrationTest.USER_CLIENTS_PROPERTY, MepIntegrationTest.QUIET_SQL_ERROR_LOG_PROPERTY})
+        properties = {
+            MepIntegrationTest.USER_CLIENTS_PROPERTY,
+            MepIntegrationTest.QUIET_SQL_ERROR_LOG_PROPERTY,
+            MepIntegrationTest.NO_MANAGEMENT_PORT_PROPERTY
+        })
 @Testcontainers(disabledWithoutDocker = true)
 @Import(MepTestDatabaseConfiguration.class)
 @ExtendWith(MepTestStateReset.class)
@@ -43,4 +47,13 @@ public @interface MepIntegrationTest {
      * không còn áp dụng. {@code MepWebServerIntegrationTest} lặp lại giá trị vì có {@code @SpringBootTest} riêng.
      */
     String QUIET_SQL_ERROR_LOG_PROPERTY = "logging.level.org.hibernate.orm.jdbc.error=ERROR";
+
+    /**
+     * Bỏ cổng quản lý riêng ({@code management.server.port} của {@code application-api.yml}/{@code application-worker.yml}, M6) cho test
+     * MockMvc: không có máy chủ thật thì cổng riêng làm actuator biến khỏi cổng ứng dụng (mọi {@code /actuator/**} thành 404), trong khi các
+     * test này kiểm luật bảo mật của actuator trên cổng ứng dụng như trước. Giá trị rỗng là "không đặt". Cổng quản lý thật do
+     * {@code MepWebServerIntegrationTest} (cổng ngẫu nhiên) và {@code ManagementPortIT} kiểm; annotation đó lặp lại các thuộc tính vì có
+     * {@code @SpringBootTest} riêng.
+     */
+    String NO_MANAGEMENT_PORT_PROPERTY = "management.server.port=";
 }

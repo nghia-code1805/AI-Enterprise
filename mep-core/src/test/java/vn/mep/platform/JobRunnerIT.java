@@ -128,7 +128,9 @@ class JobRunnerIT {
         assertThat(meters.get("mep.job.runs").tag("job", job).counters())
                 .allSatisfy(counter -> assertThat(counter.getId().getTags())
                         .extracting(tag -> tag.getKey())
-                        .containsExactlyInAnyOrder("job", "result"));
+                        // application và role: nhãn tĩnh chung (management.metrics.tags, M6); không tenantId, userId,
+                        // actor.
+                        .containsExactlyInAnyOrder("job", "result", "application", "role"));
     }
 
     /**

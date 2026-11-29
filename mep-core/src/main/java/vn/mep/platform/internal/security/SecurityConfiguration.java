@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -24,6 +25,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.session.DisableEncodeUrlFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -41,6 +43,11 @@ import vn.mep.platform.internal.web.idempotency.IdempotencyFilter;
  *   <li>{@code /api/**}: cần đăng nhập, quyền chi tiết kiểm ở tầng service bằng {@code @PreAuthorize};</li>
  *   <li>mọi đường dẫn khác: từ chối (đóng mặc định).</li>
  * </ol>
+ * Cổng quản lý riêng (M6, {@link ManagementPortRules}) đứng trước danh sách này: ở cổng đó chỉ {@code GET}/{@code HEAD} tới
+ * {@code /actuator/health/**}, {@code /actuator/info}, {@code /actuator/prometheus} được phục vụ, không cần token; mọi thứ khác là 404. Cổng ứng dụng
+ * áp danh sách bên trên như cũ (actuator chỉ được phục vụ ở cổng quản lý nên ở cổng ứng dụng, qua luật bảo mật, nó vẫn đòi quyền
+ * rồi nhận 404).
+ * <p>
  * Ngoại lệ có chủ ý, công khai và nằm ngoài danh sách trên: {@code GET /.well-known/oauth-protected-resource} và mọi
  * đường dẫn con của nó (metadata tài nguyên được bảo vệ, RFC 9728; mục 3.1 cho metadata của tài nguyên con nằm ở
  * đường dẫn con, và filter của Spring khớp cả {@code /**}, kể cả đường dẫn không tồn tại). Filter của resource server
@@ -89,9 +96,11 @@ class SecurityConfiguration {
             MepSecurityProperties properties,
             ApiProblems problems,
             IdempotencyFilter idempotencyFilter,
+            Environment environment,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri)
             throws Exception {
         MepJwtAuthenticationConverter converter = new MepJwtAuthenticationConverter(permissionResolver, properties);
+        ManagementPortRules managementPort = new ManagementPortRules(environment);
         // Từ chối có thân ProblemDetail tiếng Việt, vẫn giữ WWW-Authenticate của resource server (xem Javadoc của lớp).
         // Cùng một cặp gắn ở exceptionHandling (lỗi thoát khỏi controller, kiểm quyền) và oauth2ResourceServer (token
         // bị từ chối ở BearerTokenAuthenticationFilter): hai nơi này không tự dùng chung nhau.
@@ -115,6 +124,13 @@ class SecurityConfiguration {
                         // không cho qua thì mọi lỗi bị che thành 401/403. Truy cập trực tiếp /error vẫn bị từ chối.
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
+                        // Cổng quản lý (M6, ManagementPortRules): ba nhóm đường dẫn mở không cần token, mọi thứ khác ở
+                        // đó đóng.
+                        // Đứng trước mọi luật bên dưới; không có cổng riêng thì hai matcher này không bao giờ khớp.
+                        .requestMatchers(managementPort.servedEndpoints())
+                        .permitAll()
+                        .requestMatchers(managementPort.onPort())
+                        .denyAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**")
@@ -135,6 +151,9 @@ class SecurityConfiguration {
                         // gọi); lõi chưa có cấu hình URL công khai cố định, và đặt cứng thì sai khi đổi tên miền.
                         .protectedResourceMetadata(metadata -> metadata.protectedResourceMetadataCustomizer(builder ->
                                 builder.authorizationServer(issuerUri).tlsClientCertificateBoundAccessTokens(false))))
+                // Cổng quản lý: 404 cho mọi thứ ngoài ba nhóm đường dẫn của nó, trước mọi filter khác (kể cả filter
+                // metadata RFC 9728).
+                .addFilterBefore(managementPort.notFoundFilter(), DisableEncodeUrlFilter.class)
                 // Thứ tự filter: Bearer → TenantContextFilter → IdempotencyFilter.
                 // TenantContextFilter cần người dùng đã xác thực; IdempotencyFilter cần TenantContext để
                 // transaction bao request mang đúng tenant (RLS).
