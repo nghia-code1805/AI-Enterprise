@@ -86,6 +86,12 @@ public class ErrorProbeController {
         throw new ClientAbortException(new IOException("Broken pipe"));
     }
 
+    /** Như {@link #clientAbort} nhưng ở {@code POST} (có {@code Idempotency-Key}): kiểm ngắt kết nối không để lại bản ghi phát lại. */
+    @PostMapping("/client-abort")
+    public void clientAbortOnPost() throws ClientAbortException {
+        throw new ClientAbortException(new IOException("Broken pipe"));
+    }
+
     @GetMapping("/typed")
     public int typed(@RequestParam int count) {
         return count;

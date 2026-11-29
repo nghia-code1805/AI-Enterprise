@@ -11,7 +11,9 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.ServletException;
 import java.io.EOFException;
 import java.io.IOException;
+import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.stream.Stream;
 import org.apache.catalina.connector.ClientAbortException;
@@ -29,7 +31,10 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -131,13 +136,14 @@ class ApiExceptionHandlerTest {
     // ---- Client ngắt kết nối giữa chừng (M6): không phải lỗi hệ thống ----
 
     /**
-     * Client đóng kết nối khi đang nhận phản hồi: {@code DisconnectedClientHelper} của Spring nhận ra ({@code ClientAbortException}
-     * của Tomcat, {@code EOFException}, "Broken pipe"…, kể cả bọc trong {@code ServletException}). Không có người nhận nên không
-     * ghi thân lỗi, không {@code ERROR}/{@code WARN}, không stack, và không tính vào {@code mep.api.errors}.
+     * Client đóng kết nối khi đang nhận phản hồi: {@code ClientAbortException} của Tomcat hoặc
+     * {@code AsyncRequestNotUsableException} của Spring trong chuỗi nguyên nhân. Không ghi thân lỗi, không {@code ERROR}/
+     * {@code WARN}, không stack, không tính vào {@code mep.api.errors}; status đặt 500 (không phải 2xx) để
+     * {@code IdempotencyFilter} rollback và không lưu bản ghi phát lại rỗng.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("disconnects")
-    void clientDisconnectWritesNothingAndLogsBelowWarnWithoutStack(String description, Exception disconnect)
+    void clientDisconnectWritesNoBodyLogsBelowWarnWithoutStackAndIsNotA2xx(String description, Exception disconnect)
             throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -145,8 +151,8 @@ class ApiExceptionHandlerTest {
 
         assertThat(result).isNull();
         assertThat(response.getContentAsByteArray()).isEmpty();
-        assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getContentType()).isNull();
+        assertThat(response.getStatus()).as("không được là 2xx").isEqualTo(500);
         assertThat(logs.list).as("log của lần ngắt kết nối").isNotEmpty();
         assertThat(logs.list).allSatisfy(event -> {
             assertThat(event.getLevel().isGreaterOrEqual(Level.WARN))
@@ -164,9 +170,7 @@ class ApiExceptionHandlerTest {
     static Stream<Arguments> disconnects() {
         return Stream.of(
                 Arguments.of("ClientAbortException", new ClientAbortException(new IOException("Broken pipe"))),
-                Arguments.of("EOFException", new EOFException("client đã đóng")),
-                Arguments.of("IOException Broken pipe", new IOException("Broken pipe")),
-                Arguments.of("IOException Connection reset by peer", new IOException("Connection reset by peer")),
+                Arguments.of("AsyncRequestNotUsableException", new AsyncRequestNotUsableException("không ghi được")),
                 Arguments.of(
                         "ClientAbortException bọc trong ServletException",
                         new ServletException(
@@ -174,9 +178,9 @@ class ApiExceptionHandlerTest {
                                 new ClientAbortException(new IOException("Broken pipe")))));
     }
 
-    /** Phản hồi đã gửi một phần rồi client mới đi: vẫn không ghi gì thêm và không log lỗi (kiểm ngắt kết nối trước kiểm committed). */
+    /** Phản hồi đã gửi một phần rồi client mới đi: không ghi gì thêm, không đổi được status, không log lỗi. */
     @Test
-    void clientDisconnectOnACommittedResponseDoesNotWarn() throws Exception {
+    void clientDisconnectOnACommittedResponseDoesNotWarnNorChangeTheStatus() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         response.getOutputStream().write("đã gửi".getBytes(StandardCharsets.UTF_8));
         response.flushBuffer();
@@ -186,9 +190,73 @@ class ApiExceptionHandlerTest {
 
         assertThat(result).isNull();
         assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("đã gửi");
+        assertThat(response.getStatus()).isEqualTo(200);
         assertThat(logs.list)
                 .noneSatisfy(event -> assertThat(event.getLevel().isGreaterOrEqual(Level.WARN))
                         .isTrue());
+    }
+
+    /**
+     * Lỗi nói chuyện với database có dấu hiệu "đứt kết nối" ở đáy chuỗi ({@code EOFException}, "Connection reset by peer")
+     * không phải client ngắt kết nối: vẫn là 503 {@code MEP-API-BUSY} kèm {@code WARN}, và được tính vào
+     * {@code mep.api.errors}.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("databaseSideFailures")
+    void databaseSideConnectionFailuresStayBusyEvenWithDisconnectLikeCauses(String description, Exception failure)
+            throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertThat(ApiExceptionHandler.isClientDisconnect(failure)).isFalse();
+        ResponseEntity<ProblemDetail> result = handler.handleOther(failure, request(), response);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getStatusCode().value()).isEqualTo(503);
+        assertThat(result.getBody().getProperties()).containsEntry("code", "MEP-API-BUSY");
+        assertThat(logs.list).anySatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.WARN));
+        assertThat(logs.list).noneSatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+        assertThat(meters.counter(ApiProblems.METRIC_ERRORS, "code", "MEP-API-BUSY", "status", "503")
+                        .count())
+                .isEqualTo(1.0);
+    }
+
+    static Stream<Arguments> databaseSideFailures() {
+        return Stream.of(
+                Arguments.of(
+                        "TransactionSystemException ← SQLException(08006) ← EOFException",
+                        new TransactionSystemException(
+                                "bí mật", new SQLException("bí mật", "08006", new EOFException("kết nối đã đóng")))),
+                Arguments.of(
+                        "CannotCreateTransactionException ← SQLException(08006) ← EOFException",
+                        new CannotCreateTransactionException(
+                                "bí mật", new SQLException("bí mật", "08006", new EOFException("kết nối đã đóng")))),
+                Arguments.of(
+                        "TransactionSystemException ← SQLException(08006) ← SocketException(Connection reset by peer)",
+                        new TransactionSystemException(
+                                "bí mật",
+                                new SQLException("bí mật", "08006", new SocketException("Connection reset by peer")))),
+                // Điều kiện loại trừ thắng cả khi có ClientAbortException trong cùng chuỗi.
+                Arguments.of(
+                        "TransactionSystemException ← SQLException(08006) ← ClientAbortException",
+                        new TransactionSystemException(
+                                "bí mật", new SQLException("bí mật", "08006", new ClientAbortException("đã đóng")))));
+    }
+
+    /** Chữ "Broken pipe" ở đáy chuỗi mà không có ClientAbortException hay AsyncRequestNotUsableException thì chỉ là lỗi thường. */
+    @Test
+    void brokenPipeMessageAloneIsNotAClientDisconnect() throws Exception {
+        IllegalStateException failure = new IllegalStateException("bí mật", new IOException("Broken pipe"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertThat(ApiExceptionHandler.isClientDisconnect(failure)).isFalse();
+        assertThat(ApiExceptionHandler.isClientDisconnect(new EOFException("hết dữ liệu")))
+                .isFalse();
+        ResponseEntity<?> result = handler.handleOther(failure, request(), response);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getStatusCode().value()).isEqualTo(500);
+        assertThat(logs.list).anySatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+        assertThat(meters.find(ApiProblems.METRIC_ERRORS).counters()).hasSize(1);
     }
 
     /** Lỗi khác vẫn là lỗi: IOException không phải ngắt kết nối ra 500, log {@code ERROR} kèm {@code traceId} và stack. */

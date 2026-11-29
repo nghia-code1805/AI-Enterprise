@@ -85,6 +85,12 @@ import vn.mep.platform.kernel.FieldViolation;
  *   <tr><td>{@link ConstraintViolationException}</td><td>{@code VALIDATION}, {@code errors[]} theo property path</td></tr>
  *   <tr><td>không ngoại lệ nào trong chuỗi khớp</td><td>{@code INTERNAL} 500, ghi log {@code ERROR} kèm {@code traceId} và stack</td></tr>
  * </table>
+ * Client ngắt kết nối giữa chừng không có dòng trong bảng này: {@code ApiExceptionHandler#isClientDisconnect} (chuỗi có
+ * {@code ClientAbortException} hoặc {@code AsyncRequestNotUsableException}, và <b>không có</b> {@code TransactionException},
+ * {@link SQLException}, {@code PersistenceException} hay {@code DataAccessException}) xử lý trước khi tới đây: không thân lỗi,
+ * log {@code DEBUG}, không tăng {@value #METRIC_ERRORS}. Chuỗi có lỗi database thì không bao giờ là ngắt kết nối và đi qua bảng
+ * (như 503 {@code BUSY} của lớp SQLState {@code 08}).
+ * <p>
  * Bảng áp cho <b>cả chuỗi nguyên nhân</b>, đi từ ngoại lệ ngoài cùng vào trong ({@code getCause()}, có chặn vòng lặp):
  * ngoại lệ đầu tiên khớp một dòng bất kỳ thì thắng, nên lớp bọc ngoài không che lỗi bên trong ({@link ServletException}
  * mà container bọc lỗi chưa xử lý, {@code TransactionSystemException} bọc {@link ConstraintViolationException} của Bean

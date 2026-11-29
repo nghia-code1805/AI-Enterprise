@@ -1,17 +1,23 @@
 package vn.mep.platform.internal.web;
 
+import jakarta.persistence.PersistenceException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.apache.catalina.connector.ClientAbortException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
@@ -21,6 +27,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.validation.Errors;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
@@ -40,11 +47,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import org.springframework.web.util.DisconnectedClientHelper;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.PropertyBindingException;
@@ -109,6 +116,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      * lỗi: chỉ một nơi tạo thân 401/403, header {@code WWW-Authenticate} của resource server được giữ cả với lỗi từ
      * service, và người gọi chưa đăng nhập nhận 401 chứ không phải 403.
      * <p>
+     * Client ngắt kết nối giữa chừng ({@link #isClientDisconnect}) không phải lỗi hệ thống: không dựng thân lỗi (kết nối đã
+     * chết), log {@code DEBUG} không stack, không tính vào {@code mep.api.errors}; trả {@code null} để Spring coi như đã xử
+     * lý, sau khi đặt status 500 (khi phản hồi chưa gửi) để {@code IdempotencyFilter} rollback và không lưu bản ghi phát
+     * lại rỗng. Lỗi phía database có trong chuỗi nguyên nhân luôn thắng và đi qua ánh xạ thường (503 {@code BUSY}…).
+     * <p>
      * Phản hồi đã gửi đi một phần (như đang xuất dữ liệu) thì không còn ghi được thân lỗi: ghi log kèm {@code traceId}
      * và stack rồi trả {@code null} để Spring coi như đã xử lý.
      */
@@ -120,13 +132,19 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (cause instanceof AccessDeniedException || cause instanceof AuthenticationException) {
             throw ex;
         }
-        if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+        if (isClientDisconnect(ex)) {
             // Client đã đóng kết nối: không ai nhận thân lỗi, ghi vào kết nối chết chỉ thêm ngoại lệ. Không phải lỗi hệ
             // thống.
             log.debug(
                     "Client đã ngắt kết nối, bỏ qua phản hồi, traceId={}: {}",
                     TraceIds.current(request),
                     ex.toString());
+            if (!response.isCommitted()) {
+                // Status không phải 2xx để IdempotencyFilter rollback và không lưu bản ghi phát lại nào (mọi phương
+                // thức);
+                // setStatus chỉ đổi status trong bộ nhớ, không ghi gì ra kết nối.
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            }
             return null;
         }
         if (response.isCommitted()) {
@@ -137,6 +155,32 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(problem.getStatus())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
+    }
+
+    /**
+     * Client ngắt kết nối khi đang nhận phản hồi: trong chuỗi nguyên nhân có {@code ClientAbortException} của Tomcat hoặc
+     * {@link AsyncRequestNotUsableException} của Spring (phía ghi phản hồi), <b>và không có</b> {@link TransactionException},
+     * {@link SQLException}, {@link PersistenceException} hay {@link DataAccessException}: lỗi nói chuyện với database
+     * (mất kết nối, hết pool…) luôn đi qua ánh xạ thường của {@link ApiProblems} dù chuỗi có {@code EOFException} hay thông
+     * điệp "Broken pipe" ở đáy. Cố ý không dùng {@code DisconnectedClientHelper.isClientDisconnectedException}: nó nhận mọi
+     * {@code EOFException} và mọi nguyên nhân gốc có chữ "broken pipe"/"connection reset by peer", nên nuốt cả lỗi
+     * database và lỗi hạ tầng khác (log DEBUG, phản hồi rỗng) thay vì 503 {@code MEP-API-BUSY}.
+     */
+    static boolean isClientDisconnect(Throwable ex) {
+        boolean abort = false;
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable current = ex; current != null && visited.add(current); current = current.getCause()) {
+            if (current instanceof TransactionException
+                    || current instanceof SQLException
+                    || current instanceof PersistenceException
+                    || current instanceof DataAccessException) {
+                return false;
+            }
+            if (current instanceof ClientAbortException || current instanceof AsyncRequestNotUsableException) {
+                abort = true;
+            }
+        }
+        return abort;
     }
 
     /**

@@ -2,13 +2,11 @@ package vn.mep.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.Appender;
-import java.util.ArrayList;
-import java.util.Iterator;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.util.ContextInitializer;
 import java.util.List;
+import java.util.Properties;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>không profile {@code dev} (production): JSON một dòng, MDC thành trường;</li>
  *   <li>profile {@code dev}: văn bản thường, {@code traceId} nằm trong mẫu tương quan, không có JSON.</li>
  * </ul>
- * Cấu hình log của JVM là trạng thái toàn cục: test trả lại các appender và mức log ban đầu của logger gốc khi xong.
+ * Cấu hình log của JVM là trạng thái toàn cục: test dựng lại cấu hình mặc định của logback khi xong (xem {@code restoreLoggingState}).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class LoggingFormatTest {
@@ -42,28 +40,54 @@ class LoggingFormatTest {
     private static final String USER_ID = "0193a000-0000-7000-8000-0000000000a1";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private final Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-    private final List<Appender<ILoggingEvent>> originalAppenders = new ArrayList<>();
-    private Level originalLevel = Level.INFO;
+    /** Thuộc tính hệ thống mà {@code LoggingSystemProperties} của Spring Boot đặt từ cấu hình log. */
+    private static final Pattern BOOT_LOGGING_PROPERTY = Pattern.compile(
+            "PID|LOGGED_APPLICATION_NAME|(CONSOLE|FILE)_LOG_.*|LOG_(FILE|PATH|LEVEL_PATTERN|DATEFORMAT_PATTERN"
+                    + "|CORRELATION_PATTERN|EXCEPTION_CONVERSION_WORD)|LOG_FILE_.*|ROLLING_FILE_NAME_PATTERN");
+
+    private final Properties originalSystemProperties = new Properties();
     private ConfigurableApplicationContext context;
 
     @BeforeEach
-    void rememberLoggingState() {
-        originalLevel = root.getLevel();
-        for (Iterator<Appender<ILoggingEvent>> it = root.iteratorForAppenders(); it.hasNext(); ) {
-            originalAppenders.add(it.next());
-        }
+    void startFromACleanLoggingState() throws Exception {
+        // Một context Spring khác còn mở trong cùng JVM (cache của test context) làm Boot coi hệ thống log "đã khởi
+        // tạo" và bỏ qua
+        // lần dựng lại cấu hình: không reset thì test dev có thể đọc cấu hình JSON của context kia (hoặc ngược lại) mà
+        // vẫn xanh vô nghĩa.
+        resetLogback();
+        // Test khác trong cùng JVM khởi động Spring Boot cũng để lại các thuộc tính hệ thống của hệ thống log (như
+        // CONSOLE_LOG_STRUCTURED_FORMAT=ecs); Boot không gỡ chúng khi định dạng bị đặt thành chuỗi rỗng, nên bắt đầu từ
+        // trạng thái sạch.
+        System.getProperties()
+                .keySet()
+                .removeIf(key -> key instanceof String name
+                        && BOOT_LOGGING_PROPERTY.matcher(name).matches());
+        originalSystemProperties.putAll(System.getProperties());
     }
 
+    /**
+     * Trả cấu hình log của JVM về mặc định của logback. Spring Boot dựng lại logback khi khởi động (reset bối cảnh, dừng appender
+     * cũ, tạo appender mới theo {@code application.yml}) nên không thể "gắn lại" appender cũ: chúng đã bị dừng và các test sau
+     * trong cùng JVM (như test đọc {@code CapturedOutput}) sẽ không thấy dòng nào. Reset rồi chạy tự cấu hình mặc định của
+     * logback (không có {@code logback.xml} nên là console mặc định) cho mọi thứ còn lại một cấu hình đã khởi động, không phụ
+     * thuộc thứ tự chạy test. Cũng trả lại các thuộc tính hệ thống mà Boot đặt ({@code CONSOLE_LOG_STRUCTURED_FORMAT}…).
+     */
     @AfterEach
-    void restoreLoggingState() {
+    void restoreLoggingState() throws Exception {
         MDC.clear();
         if (context != null) {
             context.close();
         }
-        root.detachAndStopAllAppenders();
-        originalAppenders.forEach(root::addAppender);
-        root.setLevel(originalLevel);
+        resetLogback();
+        Properties current = System.getProperties();
+        current.keySet().removeIf(key -> !originalSystemProperties.containsKey(key));
+        originalSystemProperties.forEach(current::put);
+    }
+
+    private static void resetLogback() throws Exception {
+        LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
+        loggerContext.reset();
+        new ContextInitializer(loggerContext).autoConfig();
     }
 
     @Test

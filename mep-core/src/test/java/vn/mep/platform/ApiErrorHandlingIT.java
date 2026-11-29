@@ -11,12 +11,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static vn.mep.testsupport.TenantFixtures.TENANT_A;
+import static vn.mep.testsupport.TenantFixtures.USER_A;
+import static vn.mep.testsupport.TenantFixtures.asTenant;
+import static vn.mep.testsupport.web.ApiRequests.newIdempotencyKey;
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import com.jayway.jsonpath.JsonPath;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,11 +35,16 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.web.ApiProblems;
+import vn.mep.platform.internal.web.TraceIds;
+import vn.mep.platform.internal.web.idempotency.IdempotencyRecord;
+import vn.mep.platform.internal.web.idempotency.IdempotencyRecordRepository;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.security.WithMepUser;
@@ -58,6 +71,12 @@ class ApiErrorHandlingIT {
 
     @Autowired
     MeterRegistry meters;
+
+    @Autowired
+    IdempotencyRecordRepository records;
+
+    @Autowired
+    TransactionTemplate tx;
 
     @Test
     void validationErrorListsFieldsInVietnamese() throws Exception {
@@ -193,26 +212,76 @@ class ApiErrorHandlingIT {
     }
 
     /**
-     * Client ngắt kết nối giữa chừng: không có ai nhận thân lỗi nên không ghi gì, không {@code ERROR} ở log và không tính vào
-     * {@code mep.api.errors} (đó không phải lỗi của API). Một lỗi thật ngay sau đó vẫn {@code ERROR} kèm {@code traceId}.
+     * Client ngắt kết nối giữa chừng: không có ai nhận thân lỗi nên không ghi gì, không {@code ERROR}/{@code WARN} ở log của
+     * request đó và không tính vào {@code mep.api.errors} (đó không phải lỗi của API); status là 500 (không phải 2xx) để
+     * {@code IdempotencyFilter} không lưu gì. Kiểm theo {@code traceId} của chính request (context dùng chung, console còn
+     * dòng của test khác). Một lỗi thật ngay sau đó vẫn {@code ERROR} kèm {@code traceId} và tăng bộ đếm.
      */
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     void clientDisconnectIsNotAnErrorAndWritesNoBody(CapturedOutput output) throws Exception {
+        String abortTraceId = newTraceId();
         double before = errorCount();
 
-        byte[] body = mvc.perform(get(PROBE + "/client-abort"))
+        MockHttpServletResponse response = mvc.perform(
+                        get(PROBE + "/client-abort").requestAttr(TraceIds.REQUEST_ATTRIBUTE, abortTraceId))
                 .andReturn()
-                .getResponse()
-                .getContentAsByteArray();
+                .getResponse();
 
-        assertThat(body).isEmpty();
+        assertThat(response.getContentAsByteArray()).isEmpty();
+        assertThat(response.getStatus()).as("không được là 2xx").isEqualTo(500);
         assertThat(errorCount()).isEqualTo(before);
-        assertThat(output.getOut() + output.getErr()).doesNotContain("ERROR").doesNotContain("ClientAbortException");
+        assertThat(linesOf(output, abortTraceId))
+                .allSatisfy(line ->
+                        assertThat(line).doesNotContain("\"level\":\"ERROR\"").doesNotContain("\"level\":\"WARN\""));
 
-        mvc.perform(get(PROBE + "/unexpected")).andExpect(status().isInternalServerError());
+        String errorTraceId = newTraceId();
+        mvc.perform(get(PROBE + "/unexpected").requestAttr(TraceIds.REQUEST_ATTRIBUTE, errorTraceId))
+                .andExpect(status().isInternalServerError());
         assertThat(errorCount()).isEqualTo(before + 1);
-        assertThat(output.getOut() + output.getErr()).contains("ERROR").contains("IllegalStateException");
+        assertThat(linesOf(output, errorTraceId))
+                .anySatisfy(
+                        line -> assertThat(line).contains("\"level\":\"ERROR\"").contains("IllegalStateException"));
+    }
+
+    /**
+     * Cùng ngắt kết nối nhưng ở {@code POST} có {@code Idempotency-Key}: phản hồi không phải 2xx nên bộ lọc rollback và
+     * <b>không lưu bản ghi phát lại</b> ({@code plt.idempotency_record}); gửi lại cùng khóa chạy lại từ đầu chứ không phát lại
+     * một phản hồi rỗng.
+     */
+    @Test
+    void clientDisconnectOnPostStoresNoIdempotencyRecord() throws Exception {
+        String key = newIdempotencyKey();
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            MockHttpServletResponse response = mvc.perform(postJson(PROBE + "/client-abort", "{}", key))
+                    .andReturn()
+                    .getResponse();
+
+            assertThat(response.getStatus()).isEqualTo(500);
+            assertThat(response.getContentAsByteArray()).isEmpty();
+            assertThat(response.getHeader("Idempotent-Replayed")).isNull();
+            assertThat(storedRecord(key))
+                    .as("bản ghi khóa sau lần gửi %d", attempt + 1)
+                    .isEmpty();
+        }
+    }
+
+    private Optional<IdempotencyRecord> storedRecord(String key) {
+        return Objects.requireNonNull(
+                asTenant(TENANT_A, () -> tx.execute(status -> records.findByUserIdAndIdempotencyKey(USER_A, key))));
+    }
+
+    /** Dòng console (JSON) của request mang {@code traceId}. */
+    private static List<String> linesOf(CapturedOutput output, String traceId) {
+        return (output.getOut() + output.getErr())
+                .lines()
+                .filter(line -> line.contains(traceId))
+                .toList();
+    }
+
+    private static String newTraceId() {
+        return UUID.randomUUID().toString().replace("-", "");
     }
 
     private double errorCount() {
