@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
 import vn.mep.testsupport.web.MdcRecordingFilter;
 import vn.mep.testsupport.web.TraceProbeController;
+import vn.mep.testsupport.web.TraceProbeGuard;
 import vn.mep.testsupport.web.TraceProbeService;
 
 /**
@@ -19,7 +20,7 @@ import vn.mep.testsupport.web.TraceProbeService;
  * Mọi test dùng annotation đó chung một context nên cấu hình này không được rẽ nhánh theo từng test.
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({TraceProbeController.class, TraceProbeService.class})
+@Import({TraceProbeController.class, TraceProbeService.class, TraceProbeGuard.class})
 public class MepWebServerTestConfiguration {
 
     @Bean

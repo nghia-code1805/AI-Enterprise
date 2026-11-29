@@ -37,17 +37,25 @@ server:
 
 management:
   # Tracing (M6, ADR 0019): chỉ lan truyền traceparent (W3C) và gắn traceId vào log/ProblemDetail/nhật ký; không có collector
-  # trong compose. Xuất span ra ngoài là tùy chọn: đặt MEP_OTLP_ENDPOINT (ví dụ http://collector:4318/v1/traces).
+  # trong compose. Xuất span ra ngoài là tùy chọn, mặc định tắt:
+  # đặt MEP_OTLP_ENABLED=true và MEP_OTLP_ENDPOINT là URL http(s) (ví dụ http://collector:4318/v1/traces).
   tracing:
+    propagation:
+      type: w3c # chỉ nhận và phát traceparent của W3C; header B3 của client bị bỏ qua (mặc định của Boot nhận cả B3)
+    export:
+      otlp:
+        # Công tắc xuất span: chỉ bật khi MEP_OTLP_ENABLED=true; khi đó MEP_OTLP_ENDPOINT phải là URL http(s), rỗng thì ứng dụng không
+        # khởi động được (TracingConfigurationTest giữ cả hai điều). Không dùng chính khóa endpoint làm công tắc: Spring Boot dựng
+        # bộ xuất với mọi giá trị khác "false" kể cả chuỗi rỗng, nên mẫu compose `MEP_OTLP_ENDPOINT: ${MEP_OTLP_ENDPOINT:-}` sẽ làm
+        # cả ba tiến trình không khởi động được.
+        enabled: ${MEP_OTLP_ENABLED:false}
     sampling:
       probability: ${MEP_TRACING_SAMPLING:0.1} # tỷ lệ span được lấy mẫu để xuất; traceId vẫn lan truyền và vào log kể cả khi không được lấy mẫu
   opentelemetry:
     tracing:
       export:
         otlp:
-          # Không đặt MEP_OTLP_ENDPOINT thì giá trị là "false": Spring Boot chỉ dựng bộ xuất span khi khóa này có giá trị khác
-          # "false", còn chuỗi rỗng làm ứng dụng không khởi động được (TracingConfigurationTest giữ cả hai điều).
-          endpoint: ${MEP_OTLP_ENDPOINT:false}
+          endpoint: ${MEP_OTLP_ENDPOINT:} # chỉ được dùng khi management.tracing.export.otlp.enabled=true
   otlp:
     metrics:
       export:

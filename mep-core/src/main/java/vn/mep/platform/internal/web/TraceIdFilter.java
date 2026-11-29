@@ -25,8 +25,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * {@code ApiErrorController} vì thế khớp dòng log của lỗi gốc. MDC được trả về trạng thái trước filter trong
  * {@code finally}, kể cả khi xử lý ném lỗi, để luồng của container không mang {@code traceId} sang request sau.
  * <p>
- * Không khai báo bean: {@code WebConfiguration} đăng ký filter bằng {@code FilterRegistrationBean}, đứng đầu chuỗi
- * filter, cho kiểu dispatch {@code REQUEST} và {@code ERROR}, ở cả hai profile api và worker.
+ * Không khai báo bean: {@code WebConfiguration} đăng ký filter bằng {@code FilterRegistrationBean}, đứng ngay sau
+ * observation filter của Spring Boot (không phải đứng đầu chuỗi filter: observation filter đứng trước nó), cho kiểu
+ * dispatch {@code REQUEST} và {@code ERROR}, ở cả hai profile api và worker.
  */
 final class TraceIdFilter extends OncePerRequestFilter {
 

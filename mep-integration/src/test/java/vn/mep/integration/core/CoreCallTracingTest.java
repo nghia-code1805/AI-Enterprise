@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -15,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
@@ -64,6 +66,9 @@ class CoreCallTracingTest {
     @Autowired
     private OAuth2AuthorizedClientService authorizedClients;
 
+    @Autowired
+    private ObjectProvider<SpanExporter> spanExporters;
+
     @BeforeEach
     void resetState() {
         CORE_TRACEPARENTS.clear();
@@ -88,6 +93,12 @@ class CoreCallTracingTest {
         coreApiClient.me();
 
         assertThat(CORE_TRACEPARENTS).singleElement().asString().matches(TRACEPARENT);
+    }
+
+    /** Cấu hình mặc định không xuất span ra đâu cả (không có collector): không bộ xuất nào được dựng. */
+    @Test
+    void noSpanExporterIsBuiltByDefault() {
+        assertThat(spanExporters.stream()).isEmpty();
     }
 
     private static void handleToken(HttpExchange exchange) throws IOException {

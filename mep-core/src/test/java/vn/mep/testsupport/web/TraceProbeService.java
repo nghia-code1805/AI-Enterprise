@@ -31,15 +31,18 @@ public class TraceProbeService {
 
     private final SampleAuditedRepository repository;
     private final PlatformApi platform;
+    private final TraceProbeGuard guard;
 
-    public TraceProbeService(SampleAuditedRepository repository, PlatformApi platform) {
+    public TraceProbeService(SampleAuditedRepository repository, PlatformApi platform, TraceProbeGuard guard) {
         this.repository = repository;
         this.platform = platform;
+        this.guard = guard;
     }
 
     /** Ghi thực thể, sự kiện và một dòng log mang {@code marker}; trả id đã ghi và {@code traceId} trong MDC lúc đó. */
     @Transactional
     public Written write(String marker) {
+        guard.check(); // @PreAuthorize chạy trước các lần ghi: tracer mở rồi đóng một observation
         SampleAudited entity = repository.saveAndFlush(new SampleAudited("trace-" + marker, BigDecimal.ONE));
         UUID entityId = entity.requireId();
         UUID eventId = platform.publish(EVENT_TYPE, "tst.sample_audited", entityId, new Payload(entityId));

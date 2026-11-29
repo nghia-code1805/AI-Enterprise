@@ -47,11 +47,13 @@ public class OutboxProbe {
 
     private final List<Call> calls = new CopyOnWriteArrayList<>();
     private final Map<String, AtomicInteger> failuresLeft = new ConcurrentHashMap<>();
+    private final Map<UUID, String> traceAfterAuthorization = new ConcurrentHashMap<>();
 
     /** Xóa sổ ghi và mọi công tắc lỗi; gọi ở đầu mỗi test. */
     public void reset() {
         calls.clear();
         failuresLeft.clear();
+        traceAfterAuthorization.clear();
     }
 
     /** {@code handler} ném lỗi ở {@code times} lần gọi kế tiếp (sau đó chạy bình thường). */
@@ -69,6 +71,16 @@ public class OutboxProbe {
     /** Mọi lần gọi cho {@code eventId} (mọi handler), theo thứ tự ghi. */
     public List<Call> callsOf(UUID eventId) {
         return calls.stream().filter(call -> call.eventId().equals(eventId)).toList();
+    }
+
+    /** Ghi MDC {@code traceId} thấy được SAU khi handler đã đi qua một {@code @PreAuthorize} (nơi tracer mở và đóng một observation). */
+    void recordTraceAfterAuthorization(UUID eventId, @Nullable String traceId) {
+        traceAfterAuthorization.put(eventId, traceId == null ? "" : traceId);
+    }
+
+    /** MDC {@code traceId} sau {@code @PreAuthorize} của handler {@link OutboxProbeHandler} cho {@code eventId}; {@code null} nếu chưa ghi, chuỗi rỗng nếu MDC trống. */
+    public @Nullable String traceAfterAuthorization(UUID eventId) {
+        return traceAfterAuthorization.get(eventId);
     }
 
     void record(Call call) {

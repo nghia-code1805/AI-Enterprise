@@ -13,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -192,6 +193,23 @@ class TraceIdPropagationIT {
                 Arguments.of("không có dấu gạch", "khong-phai-traceparent"));
     }
 
+    /** Chỉ nhận W3C: header B3 của client bị bỏ qua, id mới được sinh (không lấy id của B3). */
+    @Test
+    void b3HeadersAreIgnored() throws Exception {
+        String b3TraceId = randomTraceId();
+        Written multi = write(
+                null,
+                Map.of(
+                        "X-B3-TraceId", b3TraceId,
+                        "X-B3-SpanId", SPAN_ID,
+                        "X-B3-Sampled", "1"));
+        Written single = write(null, Map.of("b3", b3TraceId + "-" + SPAN_ID + "-1"));
+
+        assertThat(multi.mdcTraceId()).matches(TRACE_ID_PATTERN).isNotEqualTo(b3TraceId);
+        assertThat(single.mdcTraceId()).matches(TRACE_ID_PATTERN).isNotEqualTo(b3TraceId);
+        assertThat(auditTraceId(multi.entityId())).isEqualTo(multi.mdcTraceId());
+    }
+
     // (d) 401 của chuỗi bảo mật và lần chuyển /error
 
     @Test
@@ -272,6 +290,10 @@ class TraceIdPropagationIT {
 
     /** {@code POST} probe ghi thực thể, sự kiện và log; trả id đã ghi cùng {@code traceId} service thấy trong MDC. */
     private Written write(@Nullable String traceparent) throws Exception {
+        return write(traceparent, Map.of());
+    }
+
+    private Written write(@Nullable String traceparent, Map<String, String> extraHeaders) throws Exception {
         String marker = marker();
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url(PROBE + "?marker=" + marker)))
                 .header("Authorization", "Bearer " + token())
@@ -281,6 +303,7 @@ class TraceIdPropagationIT {
         if (traceparent != null) {
             request.header("traceparent", traceparent);
         }
+        extraHeaders.forEach(request::header);
         HttpResponse<String> response = send(request.build());
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         return new Written(

@@ -60,6 +60,14 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-opentelemetry</artifactId>
         </dependency>
+        <!--
+            Khai tường minh (starter chỉ kéo vào scope runtime) vì TracingMdcConfiguration dùng Slf4JEventListener của cầu OTel
+            để tracer không ghi MDC traceId. Phiên bản do Spring Boot quản lý.
+        -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>

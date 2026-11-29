@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -65,6 +67,9 @@ class OutboxProcessorIT {
 
     @Autowired
     OutboxProcessor processor;
+
+    @Autowired
+    ObservationRegistry observationRegistry;
 
     @Autowired
     OutboxPurgeJob purgeJob;
@@ -164,6 +169,32 @@ class OutboxProcessorIT {
         // Không rò ngữ cảnh worker sang luồng gọi.
         assertThat(TenantContext.currentTenantId()).isEmpty();
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    /**
+     * Tracer không được ghi đè MDC {@code traceId} của handler (ADR 0019): sau một {@code @PreAuthorize} trong handler (tracer
+     * mở rồi đóng một observation) MDC vẫn phải là {@code trace_id} của sự kiện, cả khi {@code processBatch()} chạy trong một
+     * observation đang mở như lúc Spring Boot chạy {@code OutboxPoller.poll} theo {@code @Scheduled}. Chỉ code của MEP được ghi
+     * MDC {@code traceId}; tracer ghi sang khóa khác (xem {@code TracingMdcConfiguration}).
+     */
+    @Test
+    void traceIdOfTheEventSurvivesAuthorizationChecksInsideTheHandler() {
+        String bareTrace = "0123456789abcdef0123456789abcdef";
+        UUID bareEvent = publish(UUID.randomUUID(), bareTrace, OutboxProbeHandler.EVENT_TYPE, payload());
+        processor.processBatch();
+        assertThat(probe.callsOf(OutboxProbeHandler.NAME, bareEvent))
+                .singleElement()
+                .satisfies(call -> assertThat(call.traceId()).isEqualTo(bareTrace));
+        assertThat(probe.traceAfterAuthorization(bareEvent)).isEqualTo(bareTrace);
+
+        String polledTrace = "fedcba9876543210fedcba9876543210";
+        UUID polledEvent = publish(UUID.randomUUID(), polledTrace, OutboxProbeHandler.EVENT_TYPE, payload());
+        Observation.createNotStarted("test.poll", observationRegistry).observe(processor::processBatch);
+        assertThat(probe.callsOf(OutboxProbeHandler.NAME, polledEvent))
+                .singleElement()
+                .satisfies(call -> assertThat(call.traceId()).isEqualTo(polledTrace));
+        assertThat(probe.traceAfterAuthorization(polledEvent)).isEqualTo(polledTrace);
+        assertThat(MDC.get(TraceIds.MDC_KEY)).isNull();
     }
 
     @Test
