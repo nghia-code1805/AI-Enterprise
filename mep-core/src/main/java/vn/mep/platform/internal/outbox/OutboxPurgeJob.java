@@ -36,6 +36,7 @@ public class OutboxPurgeJob {
 
     OutboxPurgeJob(JobRunner runner, OutboxStore store, Clock clock, OutboxProperties properties) {
         this.runner = runner;
+        runner.register(NAME);
         this.store = store;
         this.clock = clock;
         this.properties = properties;

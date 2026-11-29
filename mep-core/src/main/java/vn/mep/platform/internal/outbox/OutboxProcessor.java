@@ -105,10 +105,12 @@ public class OutboxProcessor {
      *         hay đặt {@code FAILED}); sự kiện bị bỏ qua vì worker khác đang giữ không tính
      */
     public int processBatch() {
+        boolean scanFailed = false;
         List<OutboxCandidate> candidates;
         try {
             candidates = store.claim(clock.instant(), properties.batchSize());
         } catch (RuntimeException e) {
+            scanFailed = true;
             // Không liệt kê được (database lỗi): bỏ qua lần quét này nhưng vẫn làm mới số liệu, để gauge không đứng
             // yên.
             log.error("Outbox: không liệt kê được sự kiện đến hạn, bỏ qua lần quét này", e);
@@ -138,7 +140,13 @@ public class OutboxProcessor {
                 }
             }
         }
-        refreshBacklog();
+        if (!refreshBacklog()) {
+            scanFailed = true;
+        }
+        if (scanFailed) {
+            // Một lần quét hỏng đếm đúng một lần, dù hỏng ở liệt kê, ở làm mới số liệu hay cả hai (database sập).
+            metrics.recordScanError();
+        }
         return attempted;
     }
 
@@ -354,12 +362,18 @@ public class OutboxProcessor {
         return record.createdAt().isPresent();
     }
 
-    /** Làm mới gauge tồn đọng; lỗi ở đây không được làm hỏng lần quét đã xử lý xong. */
-    private void refreshBacklog() {
+    /**
+     * Làm mới gauge tồn đọng; lỗi ở đây không được làm hỏng lần quét đã xử lý xong.
+     *
+     * @return {@code false} khi không làm mới được (gauge đang đứng yên ở giá trị cũ)
+     */
+    private boolean refreshBacklog() {
         try {
             metrics.updateBacklog(store.stats(clock.instant()));
+            return true;
         } catch (RuntimeException e) {
             log.warn("Outbox: không làm mới số liệu tồn đọng", e);
+            return false;
         }
     }
 

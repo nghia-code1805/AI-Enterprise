@@ -35,6 +35,7 @@ public class ChangeFeedPurgeJob {
 
     ChangeFeedPurgeJob(JobRunner runner, ChangeFeedStore store, Clock clock, ChangeFeedProperties properties) {
         this.runner = runner;
+        runner.register(NAME);
         this.store = store;
         this.clock = clock;
         this.properties = properties;

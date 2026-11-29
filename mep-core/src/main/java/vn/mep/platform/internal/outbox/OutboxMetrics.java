@@ -27,7 +27,8 @@ import org.springframework.stereotype.Component;
  *   <li>{@code mep.outbox.handler.runs{handler, result=success|failure}}: số lần chạy của từng handler. Cả hai chuỗi của
  *       mọi handler đã đăng ký được tạo ngay lúc khởi động (giá trị 0), nên {@code rate()} và cảnh báo thấy chuỗi từ đầu
  *       thay vì chỉ sau lần chạy đầu tiên.</li>
- *   <li>{@code mep.outbox.scan.errors} ({@value #METRIC_SCAN_ERRORS}): số lần quét thất bại (database mất kết nối…), bộ
+ *   <li>{@code mep.outbox.scan.errors} ({@value #METRIC_SCAN_ERRORS}): số lần quét thất bại: không liệt kê được sự kiện đến hạn, không làm mới được
+ *       số liệu tồn đọng, hoặc lỗi thoát khỏi {@code processBatch} (một lần quét hỏng chỉ đếm một lần); bộ
  *       đếm tạo ngay lúc khởi động (giá trị 0). Nhìn một mình thì hàng đợi vẫn trông bình thường khi poller liên tục lỗi
  *       (các gauge giữ giá trị của lần quét thành công cuối), nên cảnh báo cần cả bộ đếm này.</li>
  * </ul>

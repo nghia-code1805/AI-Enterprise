@@ -34,8 +34,8 @@ public class OutboxPoller {
                 log.debug("Outbox: đã xử lý {} sự kiện trong lần quét này", attempted);
             }
         } catch (RuntimeException e) {
-            metrics.recordScanError();
             log.error("Lần quét outbox thất bại, sẽ quét lại sau", e);
+            metrics.recordScanError();
         }
     }
 }

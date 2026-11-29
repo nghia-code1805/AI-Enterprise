@@ -43,6 +43,7 @@ public class IdempotencyPurgeJob {
             Clock clock,
             @Value("${mep.jobs.idempotency-purge.batch-size}") int batchSize) {
         this.runner = runner;
+        runner.register(NAME);
         this.store = store;
         this.clock = clock;
         this.batchSize = batchSize;

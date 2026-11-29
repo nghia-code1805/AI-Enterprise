@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.job;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.lang.management.ManagementFactory;
@@ -9,6 +10,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -34,7 +36,8 @@ import vn.mep.platform.internal.web.TraceIds;
  * Số liệu cho Prometheus (nhãn {@code job} là tên job, tập hữu hạn; không bao giờ có tenant hay người dùng):
  * {@value #METRIC_RUNS}{@code {job, result=success|failure}} đếm lần chạy xong (lần bị bỏ qua vì không ghi được
  * {@code job_run} không được đếm, đã có log {@code ERROR}), {@value #METRIC_DURATION}{@code {job}} là thời gian chạy
- * của phần việc, ghi cho cả lần thành công lẫn thất bại. Chuỗi của một job chỉ xuất hiện từ lần chạy đầu tiên của nó.
+ * của phần việc, ghi cho cả lần thành công lẫn thất bại. Chuỗi của job có từ lúc worker khởi động nếu job gọi {@link #register} ở constructor (bốn job dọn đều gọi), nếu không
+ * thì từ lần chạy đầu.
  * <p>
  * Gọi {@link #run} trong một transaction đang chạy là lỗi lập trình và ném {@code IllegalStateException} (xem
  * {@link WorkerScope}); job là việc đứng ngoài transaction, tự mở transaction (một tenant một transaction) bên trong
@@ -70,6 +73,17 @@ public class JobRunner {
     }
 
     /**
+     * Đăng ký sẵn chuỗi số liệu của một job (cả hai kết quả {@code success}/{@code failure} và Timer, giá trị 0) để chuỗi có
+     * từ lúc worker khởi động: {@code increase()} bỏ qua chuỗi chưa tồn tại chuyển thành 1, nên lần thất bại đầu tiên của job
+     * sẽ vô hình nếu chuỗi {@code failure} chỉ xuất hiện lúc đó. Job gọi hàm này ở constructor với tên của mình; gọi lại vô hại.
+     */
+    public void register(String jobName) {
+        resultCounter(jobName, "success");
+        resultCounter(jobName, "failure");
+        durationTimer(jobName);
+    }
+
+    /**
      * @param jobName     tên job, ví dụ {@code idempotency-purge}; actor là {@code job:<tên>}
      * @param permissions quyền job khai báo cho {@code @PreAuthorize} ở service nó gọi
      * @param work        phần việc; trả số dòng hay việc đã xử lý
@@ -91,21 +105,25 @@ public class JobRunner {
         }
         log.info("Job {} bắt đầu (lần chạy {})", jobName, runId);
 
-        Timer.Sample sample = Timer.start(meters);
+        // Job không đăng ký ở constructor (như job của test) vẫn có đủ chuỗi từ lần chạy đầu.
+        quietly(jobName, () -> register(jobName));
+        long started = System.nanoTime();
         long processed;
         try {
             processed = work.get();
         } catch (Throwable failure) {
-            record(jobName, sample, "failure");
+            // Log và job_run trước, số liệu sau: lỗi của registry số liệu không được che lỗi của job hay để job_run ở
+            // RUNNING.
             log.error("Job {} thất bại (lần chạy {})", jobName, runId, failure);
             recordFailure(jobName, runId, failure);
+            quietly(jobName, () -> record(jobName, started, "failure"));
             if (failure instanceof VirtualMachineError fatal) {
                 throw fatal;
             }
             return;
         }
 
-        record(jobName, sample, "success");
+        quietly(jobName, () -> record(jobName, started, "success"));
         try {
             store.succeed(runId, clock.instant(), processed);
             log.info("Job {} xong, đã xử lý {} (lần chạy {})", jobName, processed, runId);
@@ -115,12 +133,33 @@ public class JobRunner {
     }
 
     /** Đếm một lần chạy và ghi thời gian của nó; nhãn chỉ gồm tên job và kết quả. */
-    private void record(String jobName, Timer.Sample sample, String result) {
-        meters.counter(METRIC_RUNS, "job", jobName, "result", result).increment();
-        sample.stop(Timer.builder(METRIC_DURATION)
+    private void record(String jobName, long startedNanos, String result) {
+        resultCounter(jobName, result).increment();
+        durationTimer(jobName).record(System.nanoTime() - startedNanos, TimeUnit.NANOSECONDS);
+    }
+
+    private Counter resultCounter(String jobName, String result) {
+        return Counter.builder(METRIC_RUNS)
+                .description("Số lần chạy job theo kết quả")
+                .tag("job", jobName)
+                .tag("result", result)
+                .register(meters);
+    }
+
+    private Timer durationTimer(String jobName) {
+        return Timer.builder(METRIC_DURATION)
                 .description("Thời gian chạy phần việc của job")
                 .tag("job", jobName)
-                .register(meters));
+                .register(meters);
+    }
+
+    /** Chạy phần số liệu; lỗi của registry chỉ log {@code WARN}, không ảnh hưởng job hay {@code plt.job_run}. */
+    private static void quietly(String jobName, Runnable metric) {
+        try {
+            metric.run();
+        } catch (RuntimeException e) {
+            log.warn("Job {}: không ghi được số liệu", jobName, e);
+        }
     }
 
     private void recordFailure(String jobName, UUID runId, Throwable failure) {

@@ -40,6 +40,7 @@ public class JobRunPurgeJob {
             Clock clock,
             @Value("${mep.jobs.job-run-purge.retention}") Duration retention) {
         this.runner = runner;
+        runner.register(NAME);
         this.store = store;
         this.clock = clock;
         this.retention = retention;

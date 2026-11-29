@@ -174,6 +174,60 @@ class OutboxProcessorTest {
         assertThat(errors()).hasSize(1);
     }
 
+    /**
+     * {@code processBatch} nuốt lỗi liệt kê (để gauge vẫn được làm mới) nên lỗi không bao giờ tới {@code catch} của poller:
+     * chính bộ xử lý phải đếm, nếu không {@code mep.outbox.scan.errors} đứng ở 0 đúng lúc database sập. Lần quét sau vẫn chạy.
+     */
+    @Test
+    void failedClaimIsCountedOnceAndTheNextScanStillRuns() {
+        when(store.claim(any(), anyInt()))
+                .thenThrow(new DataAccessResourceFailureException("mất kết nối"))
+                .thenReturn(List.of());
+        when(store.stats(any())).thenReturn(new OutboxStats(0, 0, null));
+
+        processor.processBatch();
+        assertThat(scanErrors()).isEqualTo(1.0);
+
+        processor.processBatch();
+        assertThat(scanErrors()).as("lần quét thành công không đếm thêm").isEqualTo(1.0);
+        verify(store, org.mockito.Mockito.times(2)).claim(any(), anyInt());
+    }
+
+    /** Gauge đứng yên vì {@code stats} lỗi cũng là một lần quét hỏng, đếm vào cùng bộ đếm. */
+    @Test
+    void failedStatsRefreshIsCountedOnce() {
+        when(store.claim(any(), anyInt())).thenReturn(List.of());
+        when(store.stats(any())).thenThrow(new DataAccessResourceFailureException("mất kết nối"));
+
+        processor.processBatch();
+
+        assertThat(scanErrors()).isEqualTo(1.0);
+    }
+
+    /** Database sập thì cả liệt kê lẫn làm mới số liệu đều lỗi, nhưng đó vẫn là một lần quét hỏng. */
+    @Test
+    void scanWhereClaimAndStatsBothFailIsCountedOnce() {
+        when(store.claim(any(), anyInt())).thenThrow(new DataAccessResourceFailureException("mất kết nối"));
+        when(store.stats(any())).thenThrow(new DataAccessResourceFailureException("mất kết nối"));
+
+        processor.processBatch();
+
+        assertThat(scanErrors()).isEqualTo(1.0);
+    }
+
+    @Test
+    void healthyScanIsNotCountedAsAnError() {
+        when(store.claim(any(), anyInt())).thenReturn(List.of());
+
+        processor.processBatch();
+
+        assertThat(scanErrors()).isZero();
+    }
+
+    private double scanErrors() {
+        return meters.get(OutboxMetrics.METRIC_SCAN_ERRORS).counter().count();
+    }
+
     // --- traceId ---
 
     @Test

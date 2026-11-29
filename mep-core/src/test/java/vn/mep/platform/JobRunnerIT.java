@@ -131,6 +131,72 @@ class JobRunnerIT {
                         .containsExactlyInAnyOrder("job", "result"));
     }
 
+    /**
+     * {@code increase()} của Prometheus bỏ qua chuỗi mới xuất hiện ở giá trị 1: nếu {@code failure} chỉ xuất hiện lúc job hỏng
+     * lần đầu thì lần hỏng đó vô hình. Đăng ký sẵn cho cả hai kết quả ở 0, và lần chạy của job chưa đăng ký cũng tự có đủ.
+     */
+    @Test
+    void registerCreatesBothResultSeriesAtZeroAndRunsMoveOnlyTheirOwn() {
+        String job = uniqueJobName();
+
+        runner.register(job);
+
+        assertThat(resultCount(job, "success")).isZero();
+        assertThat(resultCount(job, "failure")).isZero();
+        assertThat(meters.get("mep.job.duration").tag("job", job).timer().count())
+                .isZero();
+
+        runner.run(job, Set.of(), () -> 1L);
+        assertThat(resultCount(job, "success")).isEqualTo(1.0);
+        assertThat(resultCount(job, "failure")).isZero();
+
+        runner.run(job, Set.of(), () -> {
+            throw new IllegalStateException("lỗi giả");
+        });
+        assertThat(resultCount(job, "success")).isEqualTo(1.0);
+        assertThat(resultCount(job, "failure")).isEqualTo(1.0);
+    }
+
+    @Test
+    void jobThatNeverRegisteredStillGetsBothSeriesOnItsFirstRun() {
+        String job = uniqueJobName();
+
+        runner.run(job, Set.of(), () -> 1L);
+
+        assertThat(resultCount(job, "success")).isEqualTo(1.0);
+        assertThat(resultCount(job, "failure")).isZero();
+    }
+
+    /** Bốn job dọn đăng ký chuỗi ở constructor: có ở 0 từ lúc worker khởi động, trước khi job nào chạy. */
+    @Test
+    void purgeJobsRegisterTheirSeriesAtStartup() {
+        for (String job : List.of("idempotency-purge", "outbox-purge", "change-feed-purge", "job-run-purge")) {
+            assertThat(meters.find("mep.job.runs")
+                            .tag("job", job)
+                            .tag("result", "failure")
+                            .counter())
+                    .as("chuỗi failure của %s", job)
+                    .isNotNull();
+            assertThat(meters.find("mep.job.runs")
+                            .tag("job", job)
+                            .tag("result", "success")
+                            .counter())
+                    .as("chuỗi success của %s", job)
+                    .isNotNull();
+            assertThat(meters.find("mep.job.duration").tag("job", job).timer())
+                    .as("Timer của %s", job)
+                    .isNotNull();
+        }
+    }
+
+    private double resultCount(String job, String result) {
+        return meters.get("mep.job.runs")
+                .tag("job", job)
+                .tag("result", result)
+                .counter()
+                .count();
+    }
+
     @Test
     void longErrorMessageIsTruncatedTo2000Characters() {
         String job = uniqueJobName();
