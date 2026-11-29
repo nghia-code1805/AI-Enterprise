@@ -72,6 +72,17 @@ mep:
     session-lock-timeout: 5s
     idle-in-transaction-timeout: 60s # transaction đã mở mà không gửi lệnh nào quá thời gian này thì PostgreSQL hủy phiên, khỏi giữ khóa và kết nối mãi
 
+  # Pool chỉ đọc cho module reporting (vn.mep.platform.internal.persistence.ReportingDataSourceConfiguration): bean
+  # reportingDataSource/reportingJdbcClient, không @Primary. Mặc định trỏ cùng database với role mep_readonly; môi trường thật
+  # trỏ sang bản sao đọc bằng MEP_REPORTING_DB_*. Giá trị phiên (statement_timeout, lock_timeout) dùng lại connection-init-sql
+  # của spring.datasource.hikari. Role phải qua DatabaseRoleGuard (không superuser, không BYPASSRLS).
+  reporting:
+    datasource:
+      url: ${MEP_REPORTING_DB_URL:${spring.datasource.url}}
+      username: ${MEP_REPORTING_DB_USER:mep_readonly}
+      password: ${MEP_REPORTING_DB_PASSWORD:mep_readonly}
+      maximum-pool-size: 5 # báo cáo ít kết nối; pool tạo lười, không giữ kết nối nhàn rỗi (minimum-idle 0)
+
   # Outbox (ADR 0002, ADR 0017): poller của worker lấy sự kiện đến hạn, mỗi cặp (sự kiện, handler) chạy một transaction theo tenant.
   outbox:
     poll-interval: 3s # nghỉ giữa hai lần quét (tính từ lúc lần quét trước xong)
