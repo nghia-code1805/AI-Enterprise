@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import vn.mep.platform.internal.audit.AuditOrigin;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.security.SystemActor;
+import vn.mep.platform.internal.web.LogContext;
 import vn.mep.platform.internal.web.TraceIds;
 import vn.mep.platform.kernel.TenantContext;
 
@@ -26,6 +27,11 @@ import vn.mep.platform.kernel.TenantContext;
  * worker và đòi đúng quyền mà job hay handler <b>khai báo</b> (tham số {@code permissions}): không có quyền thì
  * {@code AccessDeniedException}, không có đường tắt cho worker. Người dùng của transaction là
  * {@link TenantContext#SYSTEM_USER_ID}; {@code CurrentUser.current()} vẫn rỗng (principal không phải người dùng).
+ * <p>
+ * Cùng lúc đặt MDC của log ({@link LogContext}): {@code actor} = {@code actorName}, {@code tenantId} khi có tenant (gỡ ở
+ * {@link #callGlobal}), và <b>không</b> có {@code userId}: worker không có người dùng thật nên không giả {@code SYSTEM_USER_ID}
+ * thành người dùng trong log; lọc việc của hệ thống bằng {@code actor}. Log của {@code JobRunner} ghi tên job ở nội dung dòng,
+ * còn {@code actor} là trường cấu trúc của mọi dòng log trong đoạn việc (không chỉ dòng của {@code JobRunner}).
  * <p>
  * Cùng lúc đặt {@code AuditOrigin} (nguồn của nhật ký thay đổi) là tên đoạn việc, và trả về như trước khi xong.
  * <p>
@@ -58,7 +64,10 @@ public class WorkerScope {
         Objects.requireNonNull(tenantId, "tenantId");
         requireNoTransaction("callInTenant");
         return withIdentity(
-                actorName, permissions, () -> TenantContext.callAs(tenantId, TenantContext.SYSTEM_USER_ID, action));
+                tenantId,
+                actorName,
+                permissions,
+                () -> TenantContext.callAs(tenantId, TenantContext.SYSTEM_USER_ID, action));
     }
 
     /**
@@ -72,7 +81,7 @@ public class WorkerScope {
     public <T extends @Nullable Object> T callGlobal(String actorName, Set<String> permissions, Supplier<T> action) {
         Objects.requireNonNull(action, "action");
         requireNoTransaction("callGlobal");
-        return withIdentity(actorName, permissions, () -> TenantContext.callWithoutTenant(action));
+        return withIdentity(null, actorName, permissions, () -> TenantContext.callWithoutTenant(action));
     }
 
     /**
@@ -89,7 +98,7 @@ public class WorkerScope {
     }
 
     private static <T extends @Nullable Object> T withIdentity(
-            String actorName, Set<String> permissions, Supplier<T> action) {
+            @Nullable UUID tenantId, String actorName, Set<String> permissions, Supplier<T> action) {
         Objects.requireNonNull(action, "action");
         MepAuthenticationToken authentication = new MepAuthenticationToken(new SystemActor(actorName, permissions));
 
@@ -102,7 +111,9 @@ public class WorkerScope {
         if (previousTraceId == null) {
             MDC.put(TraceIds.MDC_KEY, TraceIds.newTraceId());
         }
-        try {
+        // MDC của log (LogContext): tenantId (nếu có) và actor là tên đoạn việc; không có userId vì worker không có
+        // người dùng thật.
+        try (LogContext.Scope ignored = LogContext.open(tenantId, null, actorName)) {
             // "Từ đâu" của nhật ký thay đổi: tên job hay handler (job:<tên>, outbox:<handler>), không có địa chỉ máy
             // gọi.
             return AuditOrigin.callWith(new AuditOrigin(actorName, null), action);

@@ -3,10 +3,25 @@ package vn.mep.platform.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.ServletException;
+import java.io.EOFException;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.stream.Stream;
+import org.apache.catalina.connector.ClientAbortException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -25,8 +40,28 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class ApiExceptionHandlerTest {
 
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final ApiExceptionHandler handler =
-            new ApiExceptionHandler(new ApiProblems(JsonMapper.builder().build(), new SimpleMeterRegistry()));
+            new ApiExceptionHandler(new ApiProblems(JsonMapper.builder().build(), meters));
+
+    private final Logger rootLogger = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    private Level previousRootLevel = Level.INFO;
+
+    @BeforeEach
+    void captureLogs() {
+        previousRootLevel = rootLogger.getLevel();
+        rootLogger.setLevel(Level.DEBUG);
+        logs.start();
+        rootLogger.addAppender(logs);
+    }
+
+    @AfterEach
+    void releaseLogs() {
+        rootLogger.detachAppender(logs);
+        logs.stop();
+        rootLogger.setLevel(previousRootLevel);
+    }
 
     @Test
     void accessDeniedIsRethrownForTheSecurityChain() {
@@ -91,6 +126,87 @@ class ApiExceptionHandlerTest {
 
         assertThat(result).isNull();
         assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("đã gửi");
+    }
+
+    // ---- Client ngắt kết nối giữa chừng (M6): không phải lỗi hệ thống ----
+
+    /**
+     * Client đóng kết nối khi đang nhận phản hồi: {@code DisconnectedClientHelper} của Spring nhận ra ({@code ClientAbortException}
+     * của Tomcat, {@code EOFException}, "Broken pipe"…, kể cả bọc trong {@code ServletException}). Không có người nhận nên không
+     * ghi thân lỗi, không {@code ERROR}/{@code WARN}, không stack, và không tính vào {@code mep.api.errors}.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("disconnects")
+    void clientDisconnectWritesNothingAndLogsBelowWarnWithoutStack(String description, Exception disconnect)
+            throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        ResponseEntity<?> result = handler.handleOther(disconnect, request(), response);
+
+        assertThat(result).isNull();
+        assertThat(response.getContentAsByteArray()).isEmpty();
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentType()).isNull();
+        assertThat(logs.list).as("log của lần ngắt kết nối").isNotEmpty();
+        assertThat(logs.list).allSatisfy(event -> {
+            assertThat(event.getLevel().isGreaterOrEqual(Level.WARN))
+                    .as("mức %s: %s", event.getLevel(), event.getFormattedMessage())
+                    .isFalse();
+            assertThat(event.getThrowableProxy()).as("không stack").isNull();
+        });
+        assertThat(logs.list)
+                .anySatisfy(
+                        event -> assertThat(event.getFormattedMessage()).contains("0123456789abcdef0123456789abcdef"));
+        // Không phải lỗi API: không một thân lỗi nào được dựng nên bộ đếm không có chuỗi nào.
+        assertThat(meters.find(ApiProblems.METRIC_ERRORS).counters()).isEmpty();
+    }
+
+    static Stream<Arguments> disconnects() {
+        return Stream.of(
+                Arguments.of("ClientAbortException", new ClientAbortException(new IOException("Broken pipe"))),
+                Arguments.of("EOFException", new EOFException("client đã đóng")),
+                Arguments.of("IOException Broken pipe", new IOException("Broken pipe")),
+                Arguments.of("IOException Connection reset by peer", new IOException("Connection reset by peer")),
+                Arguments.of(
+                        "ClientAbortException bọc trong ServletException",
+                        new ServletException(
+                                "Request processing failed",
+                                new ClientAbortException(new IOException("Broken pipe")))));
+    }
+
+    /** Phản hồi đã gửi một phần rồi client mới đi: vẫn không ghi gì thêm và không log lỗi (kiểm ngắt kết nối trước kiểm committed). */
+    @Test
+    void clientDisconnectOnACommittedResponseDoesNotWarn() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.getOutputStream().write("đã gửi".getBytes(StandardCharsets.UTF_8));
+        response.flushBuffer();
+
+        ResponseEntity<?> result =
+                handler.handleOther(new ClientAbortException(new IOException("Broken pipe")), request(), response);
+
+        assertThat(result).isNull();
+        assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("đã gửi");
+        assertThat(logs.list)
+                .noneSatisfy(event -> assertThat(event.getLevel().isGreaterOrEqual(Level.WARN))
+                        .isTrue());
+    }
+
+    /** Lỗi khác vẫn là lỗi: IOException không phải ngắt kết nối ra 500, log {@code ERROR} kèm {@code traceId} và stack. */
+    @Test
+    void otherIoFailureStaysAnErrorWithTraceIdAndStack() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        ResponseEntity<?> result = handler.handleOther(new IOException("Hết dung lượng đĩa"), request(), response);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getStatusCode().value()).isEqualTo(500);
+        List<ILoggingEvent> errors = logs.list.stream()
+                .filter(event -> event.getLevel() == Level.ERROR)
+                .toList();
+        assertThat(errors).hasSize(1);
+        assertThat(errors.getFirst().getFormattedMessage()).contains("traceId=0123456789abcdef0123456789abcdef");
+        assertThat(errors.getFirst().getThrowableProxy()).isNotNull();
+        assertThat(meters.find(ApiProblems.METRIC_ERRORS).counters()).hasSize(1);
     }
 
     private static MockHttpServletRequest request() {

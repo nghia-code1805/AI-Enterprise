@@ -8,6 +8,7 @@ import java.io.IOException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import vn.mep.platform.internal.web.LogContext;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.TenantContext;
 
@@ -18,6 +19,10 @@ import vn.mep.platform.kernel.TenantContext;
  * <p>
  * Chạy ngay sau {@code BearerTokenAuthenticationFilter}: bọc cả kiểm quyền, controller và service. Principal là
  * {@link ServiceClient} hoặc chưa xác thực thì đi tiếp không đặt tenant, nên truy cập bảng có RLS thấy 0 dòng.
+ * Cùng lúc đặt MDC {@code tenantId} và {@code userId} cho log ({@link LogContext}, M6): chỉ UUID, mọi dòng log từ chuỗi bảo mật
+ * (sau bước xác thực) đến service mang hai giá trị này, và MDC trở lại giá trị cũ khi request xong. Token bị từ chối hay không
+ * xác thực thì không có hai khóa đó.
+ * <p>
  * Không khai báo bean: Spring Boot tự đăng ký mọi {@code Filter} bean vào servlet container, khiến filter chạy hai
  * lần; {@link SecurityConfiguration} dựng trực tiếp và gắn vào chuỗi bảo mật.
  */
@@ -31,7 +36,9 @@ final class TenantContextFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        try {
+        // MDC mở trước TenantContext, đóng bằng try-with-resources (trả giá trị cũ, kể cả khi lỗi): luồng được dùng
+        // lại.
+        try (LogContext.Scope ignored = LogContext.open(user.tenantId(), user.userId(), null)) {
             TenantContext.runAs(user.tenantId(), user.userId(), () -> proceed(chain, request, response));
         } catch (ChainFailure failure) {
             failure.rethrow();

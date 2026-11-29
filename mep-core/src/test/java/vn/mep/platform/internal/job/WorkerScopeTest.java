@@ -7,6 +7,7 @@ import static vn.mep.testsupport.TenantFixtures.TENANT_B;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -43,7 +44,7 @@ class WorkerScopeTest {
     @AfterEach
     void cleanThreadState() {
         SecurityContextHolder.clearContext();
-        MDC.remove(TraceIds.MDC_KEY);
+        MDC.clear();
     }
 
     @Test
@@ -257,6 +258,86 @@ class WorkerScopeTest {
             assertThat(thrown).isInstanceOf(IllegalStateException.class);
             assertThat(TenantContext.currentTenantId()).contains(TENANT_B);
         });
+    }
+
+    // ---- MDC cho log (M6, ADR 0019): tenantId và actor; worker không có người dùng nên không giả userId ----
+
+    @Test
+    void callInTenantPutsTenantIdAndActorInMdcButNoUserId() {
+        Map<String, String> inside = scope.callInTenant(TENANT_A, "job:x", PERMISSIONS, WorkerScopeTest::mdc);
+
+        assertThat(inside)
+                .containsEntry("tenantId", TENANT_A.toString())
+                .containsEntry("actor", "job:x")
+                .containsKey("traceId")
+                .doesNotContainKey("userId");
+        assertThat(inside.get("traceId")).matches("[0-9a-f]{32}");
+        assertThat(mdc()).isEmpty();
+    }
+
+    @Test
+    void callGlobalPutsActorButNoTenantIdOrUserId() {
+        Map<String, String> inside = scope.callGlobal("outbox:handler", Set.of(), WorkerScopeTest::mdc);
+
+        assertThat(inside).containsEntry("actor", "outbox:handler").doesNotContainKeys("tenantId", "userId");
+        assertThat(MDC.get("actor")).isNull();
+    }
+
+    @Test
+    void mdcIsRestoredToThePreviousValuesAfterTheScopeEvenWhenActionThrows() {
+        MDC.put("tenantId", "truoc-tenant");
+        MDC.put("userId", "truoc-user");
+        MDC.put("actor", "truoc-actor");
+
+        scope.callInTenant(TENANT_A, "job:x", PERMISSIONS, WorkerScopeTest::mdc);
+        assertThat(mdc())
+                .containsEntry("tenantId", "truoc-tenant")
+                .containsEntry("userId", "truoc-user")
+                .containsEntry("actor", "truoc-actor");
+
+        Throwable thrown = catchThrowable(() -> scope.callGlobal("job:y", Set.of(), () -> {
+            throw new IllegalStateException("hỏng");
+        }));
+        assertThat(thrown).isInstanceOf(IllegalStateException.class);
+        assertThat(mdc())
+                .containsEntry("tenantId", "truoc-tenant")
+                .containsEntry("userId", "truoc-user")
+                .containsEntry("actor", "truoc-actor");
+    }
+
+    @Test
+    void nestedScopesShowTheInnerTenantAndActorThenTheOuterOnesAgain() {
+        List<Map<String, String>> seen = new ArrayList<>();
+
+        scope.callInTenant(TENANT_A, "job:outer", Set.of(), () -> {
+            seen.add(mdc());
+            scope.callInTenant(TENANT_B, "outbox:inner", Set.of(), () -> seen.add(mdc()));
+            seen.add(mdc());
+            scope.callGlobal("job:global", Set.of(), () -> seen.add(mdc()));
+            seen.add(mdc());
+            return null;
+        });
+
+        assertThat(seen.get(0)).containsEntry("tenantId", TENANT_A.toString()).containsEntry("actor", "job:outer");
+        assertThat(seen.get(1)).containsEntry("tenantId", TENANT_B.toString()).containsEntry("actor", "outbox:inner");
+        assertThat(seen.get(2)).containsEntry("tenantId", TENANT_A.toString()).containsEntry("actor", "job:outer");
+        assertThat(seen.get(3)).doesNotContainKey("tenantId").containsEntry("actor", "job:global");
+        assertThat(seen.get(4)).containsEntry("tenantId", TENANT_A.toString()).containsEntry("actor", "job:outer");
+        assertThat(mdc()).isEmpty();
+    }
+
+    @Test
+    void aUserIdLeftInMdcIsNotShownAsTheWorkerUser() {
+        MDC.put("userId", UUID.randomUUID().toString());
+
+        Map<String, String> inside = scope.callInTenant(TENANT_A, "job:x", PERMISSIONS, WorkerScopeTest::mdc);
+
+        assertThat(inside).doesNotContainKey("userId");
+    }
+
+    private static Map<String, String> mdc() {
+        Map<String, String> copy = MDC.getCopyOfContextMap();
+        return copy == null ? Map.of() : copy;
     }
 
     /**

@@ -5,7 +5,9 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.io.IOException;
 import java.math.BigDecimal;
+import org.apache.catalina.connector.ClientAbortException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Profile;
@@ -76,6 +78,12 @@ public class ErrorProbeController {
     @GetMapping("/unexpected")
     public void unexpected() {
         throw new IllegalStateException("bí mật nội bộ password=xyz");
+    }
+
+    /** Client đóng kết nối giữa chừng (Tomcat ném {@code ClientAbortException} khi ghi phản hồi): không phải lỗi hệ thống. */
+    @GetMapping("/client-abort")
+    public void clientAbort() throws ClientAbortException {
+        throw new ClientAbortException(new IOException("Broken pipe"));
     }
 
     @GetMapping("/typed")

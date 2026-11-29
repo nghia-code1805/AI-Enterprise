@@ -20,7 +20,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Inherited
-@SpringBootTest(properties = MepIntegrationTest.USER_CLIENTS_PROPERTY)
+@SpringBootTest(
+        properties = {MepIntegrationTest.USER_CLIENTS_PROPERTY, MepIntegrationTest.QUIET_SQL_ERROR_LOG_PROPERTY})
 @Testcontainers(disabledWithoutDocker = true)
 @Import(MepTestDatabaseConfiguration.class)
 @ExtendWith(MepTestStateReset.class)
@@ -32,4 +33,14 @@ public @interface MepIntegrationTest {
      * MepWebServerIntegrationTest} lặp lại giá trị này vì có {@code @SpringBootTest} riêng thay thế cái ở đây.
      */
     String USER_CLIENTS_PROPERTY = "mep.security.user-clients=mep-web,mep-dev-cli";
+
+    /**
+     * Hạ nhiễu log của test: logger {@code org.hibernate.orm.jdbc.error} ghi {@code HHH000247} và thông điệp SQL ở mức {@code WARN}
+     * mỗi khi một câu lệnh lỗi, kể cả lỗi mà test cố ý gây ra (trigger chặn chứng từ, ràng buộc, giá trị quá dài) và đã khẳng định
+     * ở chính test đó. Chỉ logger này lên {@code ERROR}: mọi WARN/ERROR khác (của ứng dụng, {@code ApiProblems}, Spring, Hikari) giữ
+     * nguyên, và một câu SQL lỗi không lường trước vẫn làm test đỏ bằng ngoại lệ của nó. Dùng thuộc tính này, không dùng
+     * {@code logback-test.xml}: file đó thay cả cấu hình log mặc định của Spring Boot nên console JSON ({@code StructuredLoggingIT})
+     * không còn áp dụng. {@code MepWebServerIntegrationTest} lặp lại giá trị vì có {@code @SpringBootTest} riêng.
+     */
+    String QUIET_SQL_ERROR_LOG_PROPERTY = "logging.level.org.hibernate.orm.jdbc.error=ERROR";
 }

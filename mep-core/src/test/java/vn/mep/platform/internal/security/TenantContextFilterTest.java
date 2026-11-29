@@ -8,11 +8,13 @@ import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -37,6 +39,7 @@ class TenantContextFilterTest {
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+        MDC.clear();
     }
 
     @Test
@@ -108,6 +111,101 @@ class TenantContextFilterTest {
                 }))
                 .isSameAs(failure);
         assertThat(TenantContext.currentTenantId()).isEmpty();
+    }
+
+    // ---- MDC cho log (M6, ADR 0019): tenantId, userId (UUID dạng chuỗi), gỡ về giá trị trước đó ----
+
+    @Test
+    void userRequestHasTenantIdAndUserIdInMdcWhileHandledAndNotAfterwards() throws Exception {
+        authenticate(new MepAuthenticationToken(new CurrentUser(USER, TENANT, "sales.a", "sales.a", Set.of())));
+        List<Map<String, String>> seen = new ArrayList<>();
+
+        filter.doFilter(request, response, (req, res) -> seen.add(contextOrEmpty()));
+
+        assertThat(seen).hasSize(1);
+        assertThat(seen.getFirst())
+                .containsEntry("tenantId", TENANT.toString())
+                .containsEntry("userId", USER.toString())
+                .doesNotContainKey("actor");
+        assertThat(MDC.get("tenantId")).isNull();
+        assertThat(MDC.get("userId")).isNull();
+    }
+
+    @Test
+    void mdcOnlyCarriesUuidsNeverNamesOrEmails() throws Exception {
+        authenticate(new MepAuthenticationToken(new CurrentUser(USER, TENANT, "sales.a", "Nguyễn Văn A", Set.of())));
+        List<Map<String, String>> seen = new ArrayList<>();
+
+        filter.doFilter(request, response, (req, res) -> seen.add(contextOrEmpty()));
+
+        assertThat(seen.getFirst().values())
+                .allSatisfy(value -> assertThat(value).matches("[0-9a-f-]{36}"));
+    }
+
+    @Test
+    void serviceClientAndAnonymousRequestsHaveNoTenantOrUserInMdc() throws Exception {
+        List<Map<String, String>> seen = new ArrayList<>();
+        authenticate(new MepAuthenticationToken(new ServiceClient("mep-integration", Set.of())));
+        filter.doFilter(request, response, (req, res) -> seen.add(contextOrEmpty()));
+        SecurityContextHolder.clearContext();
+        filter.doFilter(
+                new MockHttpServletRequest("GET", "/api/test"), response, (req, res) -> seen.add(contextOrEmpty()));
+
+        assertThat(seen).hasSize(2);
+        assertThat(seen).allSatisfy(map -> assertThat(map).doesNotContainKeys("tenantId", "userId"));
+    }
+
+    @Test
+    void previousMdcValuesAreRestoredAfterNormalCompletion() throws Exception {
+        MDC.put("tenantId", "truoc-tenant");
+        MDC.put("userId", "truoc-user");
+        authenticate(new MepAuthenticationToken(new CurrentUser(USER, TENANT, "sales.a", "sales.a", Set.of())));
+
+        filter.doFilter(request, response, (req, res) -> {});
+
+        assertThat(MDC.get("tenantId")).isEqualTo("truoc-tenant");
+        assertThat(MDC.get("userId")).isEqualTo("truoc-user");
+    }
+
+    @Test
+    void mdcIsRestoredEvenWhenChainFails() {
+        MDC.put("tenantId", "truoc-tenant");
+        authenticate(new MepAuthenticationToken(new CurrentUser(USER, TENANT, "sales.a", "sales.a", Set.of())));
+
+        assertThatThrownBy(() -> filter.doFilter(request, response, (req, res) -> {
+                    throw new IllegalStateException("loi");
+                }))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(MDC.get("tenantId")).isEqualTo("truoc-tenant");
+        assertThat(MDC.get("userId")).isNull();
+
+        assertThatThrownBy(() -> filter.doFilter(request, response, throwing(new IOException("vao ra"))))
+                .isInstanceOf(IOException.class);
+        assertThat(MDC.get("tenantId")).isEqualTo("truoc-tenant");
+        assertThat(MDC.get("userId")).isNull();
+
+        assertThatThrownBy(() -> filter.doFilter(request, response, throwing(new ServletException("servlet"))))
+                .isInstanceOf(ServletException.class);
+        assertThat(MDC.get("tenantId")).isEqualTo("truoc-tenant");
+        assertThat(MDC.get("userId")).isNull();
+    }
+
+    @Test
+    void mdcDoesNotLeakToTheNextRequestOnTheSameThread() throws Exception {
+        authenticate(new MepAuthenticationToken(new CurrentUser(USER, TENANT, "sales.a", "sales.a", Set.of())));
+        filter.doFilter(request, response, (req, res) -> {});
+        SecurityContextHolder.clearContext();
+        List<Map<String, String>> next = new ArrayList<>();
+
+        filter.doFilter(
+                new MockHttpServletRequest("GET", "/api/test"), response, (req, res) -> next.add(contextOrEmpty()));
+
+        assertThat(next.getFirst()).doesNotContainKeys("tenantId", "userId");
+    }
+
+    private static Map<String, String> contextOrEmpty() {
+        Map<String, String> copy = MDC.getCopyOfContextMap();
+        return copy == null ? Map.of() : copy;
     }
 
     private static void authenticate(MepAuthenticationToken authentication) {

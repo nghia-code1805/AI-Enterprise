@@ -38,6 +38,15 @@ mep:
 server:
   port: ${MEP_GATEWAY_PORT:8190}
 
+# Log ra console dưới dạng JSON một dòng theo ECS (M6, ADR 0019), cùng định dạng với lõi để một công cụ gom log đọc được cả hai
+# (service.name phân biệt mep-core và mep-integration). traceId trong log của gateway do tracer ghi (Boot mặc định, khóa traceId):
+# gateway chưa có TraceIdFilter, nên đó là trace-id của span đang chạy và khớp traceparent mà nó nhận từ bên gọi. Gateway chưa có
+# người dùng hay tenant nên chưa có tenantId/userId. Profile dev (application-dev.yml) trở lại văn bản thường.
+logging:
+  structured:
+    format:
+      console: ecs
+
 management:
   # Tracing (M6, ADR 0019): chỉ lan truyền traceparent (W3C) và gắn traceId vào log/ProblemDetail/nhật ký; không có collector
   # trong compose. Xuất span ra ngoài là tùy chọn, mặc định tắt:

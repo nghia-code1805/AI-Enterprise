@@ -143,6 +143,15 @@ springdoc:
   override-with-generic-response: false # không tự thêm phản hồi 4xx/5xx chung của @ControllerAdvice; lỗi ghi ở docs/api/ma-loi.md
   writer-with-order-by-keys: true # sắp xếp khóa JSON để bản sinh ra ổn định, diff gọn
 
+# Log ra console dưới dạng JSON một dòng theo ECS (M6, ADR 0019): mọi khóa MDC thành trường cấp cao nhất, nên dòng log có traceId, và khi
+# có người dùng thì tenantId, userId (UUID, LogContext), còn đoạn việc của worker có actor (job:<tên>, outbox:<handler>) và không có
+# userId. Stack trace là một chuỗi trong error.stack_trace, một sự kiện luôn một dòng. Profile dev trở lại văn bản thường
+# (application-dev.yml). Không đặt logging.pattern.* ở đây: JSON không dùng mẫu.
+logging:
+  structured:
+    format:
+      console: ecs
+
 management:
   # Tracing (M6, ADR 0019): chỉ lan truyền traceparent (W3C) và gắn traceId vào log/ProblemDetail/nhật ký; không có collector
   # trong compose. Xuất span ra ngoài là tùy chọn, mặc định tắt:

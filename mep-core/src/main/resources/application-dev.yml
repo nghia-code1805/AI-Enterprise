@@ -45,6 +45,16 @@ springdoc:
   api-docs:
     enabled: true
 
+# Log (M6, ADR 0019): môi trường thật ra console JSON (logging.structured.format.console ở application.yml); máy dev đọc bằng mắt
+# nên trở lại văn bản thường. Chuỗi rỗng gỡ định dạng cấu trúc của application.yml (Spring Boot coi như chưa đặt; LoggingFormatTest
+# kiểm trên cấu hình thật). Mẫu tương quan in traceId của MEP (và spanId của tracer, rỗng khi chưa có span) trước tên logger.
+logging:
+  structured:
+    format:
+      console: ""
+  pattern:
+    correlation: "[%X{traceId:-},%X{spanId:-}] "
+
 management:
   tracing:
     sampling:

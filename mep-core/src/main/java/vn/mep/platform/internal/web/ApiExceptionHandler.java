@@ -44,6 +44,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.util.DisconnectedClientHelper;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.PropertyBindingException;
@@ -118,6 +119,15 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         Throwable cause = ApiProblems.unwrapServletException(ex);
         if (cause instanceof AccessDeniedException || cause instanceof AuthenticationException) {
             throw ex;
+        }
+        if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+            // Client đã đóng kết nối: không ai nhận thân lỗi, ghi vào kết nối chết chỉ thêm ngoại lệ. Không phải lỗi hệ
+            // thống.
+            log.debug(
+                    "Client đã ngắt kết nối, bỏ qua phản hồi, traceId={}: {}",
+                    TraceIds.current(request),
+                    ex.toString());
+            return null;
         }
         if (response.isCommitted()) {
             log.warn("Phản hồi đã gửi đi, không ghi được thân lỗi, traceId={}", TraceIds.current(request), ex);

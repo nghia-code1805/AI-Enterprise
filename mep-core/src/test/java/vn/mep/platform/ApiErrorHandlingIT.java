@@ -31,6 +31,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import vn.mep.platform.internal.web.ApiProblems;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.security.WithMepUser;
@@ -189,6 +190,35 @@ class ApiErrorHandlingIT {
                 .contains("ERROR")
                 .contains(traceId)
                 .contains("IllegalStateException");
+    }
+
+    /**
+     * Client ngắt kết nối giữa chừng: không có ai nhận thân lỗi nên không ghi gì, không {@code ERROR} ở log và không tính vào
+     * {@code mep.api.errors} (đó không phải lỗi của API). Một lỗi thật ngay sau đó vẫn {@code ERROR} kèm {@code traceId}.
+     */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void clientDisconnectIsNotAnErrorAndWritesNoBody(CapturedOutput output) throws Exception {
+        double before = errorCount();
+
+        byte[] body = mvc.perform(get(PROBE + "/client-abort"))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        assertThat(body).isEmpty();
+        assertThat(errorCount()).isEqualTo(before);
+        assertThat(output.getOut() + output.getErr()).doesNotContain("ERROR").doesNotContain("ClientAbortException");
+
+        mvc.perform(get(PROBE + "/unexpected")).andExpect(status().isInternalServerError());
+        assertThat(errorCount()).isEqualTo(before + 1);
+        assertThat(output.getOut() + output.getErr()).contains("ERROR").contains("IllegalStateException");
+    }
+
+    private double errorCount() {
+        return meters.find(ApiProblems.METRIC_ERRORS).counters().stream()
+                .mapToDouble(counter -> counter.count())
+                .sum();
     }
 
     @Test

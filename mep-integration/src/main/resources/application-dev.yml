@@ -1,0 +1,9 @@
+# Chỉ nạp khi bật profile dev (ví dụ --spring.profiles.active=dev); không dùng cho môi trường thật.
+# Log ở máy dev đọc bằng mắt nên trở lại văn bản thường (application.yml ra JSON theo ECS, M6, ADR 0019); chuỗi rỗng gỡ định dạng
+# cấu trúc. traceId (và spanId) do tracer ghi vào MDC của gateway, in ở mẫu tương quan.
+logging:
+  structured:
+    format:
+      console: ""
+  pattern:
+    correlation: "[%X{traceId:-},%X{spanId:-}] "
