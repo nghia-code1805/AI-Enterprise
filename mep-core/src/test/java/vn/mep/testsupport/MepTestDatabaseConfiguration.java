@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
 import net.ttddyy.dsproxy.support.ProxyDataSource;
 import net.ttddyy.dsproxy.support.ProxyDataSourceBuilder;
@@ -41,19 +43,26 @@ public class MepTestDatabaseConfiguration {
 
     @Bean
     DynamicPropertyRegistrar mepDatabaseProperties() {
-        return registry -> {
-            registry.add("spring.datasource.url", MepPostgres::jdbcUrl);
-            registry.add("spring.datasource.username", () -> MepPostgres.APP);
-            registry.add("spring.datasource.password", () -> MepPostgres.APP);
-            // Pool nhỏ: mỗi context Spring được cache giữ một pool, nhiều context cùng sống trong một lượt chạy.
-            // Test đa luồng cần hơn 5 kết nối cùng lúc thì chỉnh test, không nới pool.
-            registry.add("spring.datasource.hikari.maximum-pool-size", () -> TEST_POOL_SIZE);
-            registry.add("spring.datasource.hikari.minimum-idle", () -> 1);
-            // Kết nối bị mượn quá 60 giây mà chưa trả: Hikari ghi "Apparent connection leak detected" kèm stack trace.
-            registry.add("spring.datasource.hikari.leak-detection-threshold", () -> 60_000);
-            registry.add("spring.flyway.user", () -> MepPostgres.OWNER);
-            registry.add("spring.flyway.password", () -> MepPostgres.OWNER);
-        };
+        return registry -> databaseProperties(registry::add);
+    }
+
+    /**
+     * Thuộc tính kết nối database của test, giá trị tính lười ({@link Supplier}). Dùng cho {@link DynamicPropertyRegistrar}
+     * ở trên và cho {@link MepWebServerContextInitializer}: context chạy máy chủ web thật dựng filter ngay ở {@code onRefresh},
+     * trước khi {@code DynamicPropertyRegistrar} kịp đặt thuộc tính, nên cần bộ khởi tạo đặt sớm hơn.
+     */
+    static void databaseProperties(BiConsumer<String, Supplier<Object>> sink) {
+        sink.accept("spring.datasource.url", MepPostgres::jdbcUrl);
+        sink.accept("spring.datasource.username", () -> MepPostgres.APP);
+        sink.accept("spring.datasource.password", () -> MepPostgres.APP);
+        // Pool nhỏ: mỗi context Spring được cache giữ một pool, nhiều context cùng sống trong một lượt chạy.
+        // Test đa luồng cần hơn 5 kết nối cùng lúc thì chỉnh test, không nới pool.
+        sink.accept("spring.datasource.hikari.maximum-pool-size", () -> TEST_POOL_SIZE);
+        sink.accept("spring.datasource.hikari.minimum-idle", () -> 1);
+        // Kết nối bị mượn quá 60 giây mà chưa trả: Hikari ghi "Apparent connection leak detected" kèm stack trace.
+        sink.accept("spring.datasource.hikari.leak-detection-threshold", () -> 60_000);
+        sink.accept("spring.flyway.user", () -> MepPostgres.OWNER);
+        sink.accept("spring.flyway.password", () -> MepPostgres.OWNER);
     }
 
     /**

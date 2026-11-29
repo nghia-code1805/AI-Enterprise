@@ -1,8 +1,12 @@
 package vn.mep.platform.internal.web;
 
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.HexFormat;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 
 /**
@@ -11,7 +15,10 @@ import org.slf4j.MDC;
  * (sống qua lần chuyển {@code /error} của container) và MDC key {@value #MDC_KEY} (cho mọi dòng log của luồng đang xử
  * lý request). {@link TraceIdFilter} đặt cả hai ở đầu request.
  * <p>
- * M6 bật tracing thì nguồn của giá trị chuyển sang tracer; dạng 32 hex và hai tên trên giữ nguyên.
+ * Có tracing (M6, ADR 0019) thì nguồn của giá trị là span đang chạy của tracer ({@link #fromTracer}): request mang
+ * {@code traceparent} hợp lệ thì dùng đúng trace-id của nó, không thì tracer sinh trace-id mới; span không được lấy mẫu
+ * vẫn có trace-id hợp lệ nên id vẫn lan truyền và vào log. Không có tracer hay không có span thì {@link #newTraceId()} như
+ * trước. Dạng 32 hex và hai tên trên không đổi.
  */
 public final class TraceIds {
 
@@ -20,6 +27,9 @@ public final class TraceIds {
 
     /** Tên request attribute giữ {@code traceId} của request. */
     public static final String REQUEST_ATTRIBUTE = "vn.mep.traceId";
+
+    /** Dạng trace-id của W3C: 32 hex thường. */
+    private static final Pattern TRACE_ID_FORMAT = Pattern.compile("[0-9a-f]{32}");
 
     private static final HexFormat HEX = HexFormat.of();
 
@@ -38,6 +48,30 @@ public final class TraceIds {
             low = random.nextLong();
         } while (high == 0 && low == 0);
         return HEX.toHexDigits(high) + HEX.toHexDigits(low);
+    }
+
+    /**
+     * {@code traceId} của span đang chạy trên luồng này, hoặc {@code null} nếu không có tracer, không có span hay id không
+     * đúng dạng 32 hex thường khác toàn số 0 (tracer no-op trả chuỗi rỗng). Gọi sau khi observation filter của Spring Boot đã
+     * mở span của request.
+     */
+    public static @Nullable String fromTracer(@Nullable Tracer tracer) {
+        if (tracer == null) {
+            return null;
+        }
+        Span span = tracer.currentSpan();
+        if (span == null) {
+            return null;
+        }
+        String traceId = span.context().traceId();
+        return isValid(traceId) ? traceId : null;
+    }
+
+    /** {@code true} nếu {@code traceId} là 32 hex thường và không toàn số 0. */
+    static boolean isValid(@Nullable String traceId) {
+        return traceId != null
+                && TRACE_ID_FORMAT.matcher(traceId).matches()
+                && !traceId.chars().allMatch(c -> c == '0');
     }
 
     /**

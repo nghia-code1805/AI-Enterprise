@@ -1,16 +1,24 @@
 package vn.mep.platform.internal.web;
 
+import io.micrometer.tracing.Tracer;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Đặt {@code traceId} cho cả request (ADR 0014): request attribute {@value TraceIds#REQUEST_ATTRIBUTE} và MDC key
  * {@value TraceIds#MDC_KEY}, nên mọi dòng log trong lúc xử lý và thân lỗi {@code ProblemDetail} mang cùng một giá trị.
+ * <p>
+ * Nguồn của {@code traceId} (M6, ADR 0019): span đang chạy của {@link Tracer} (xem {@link TraceIds#fromTracer}), nên request
+ * mang {@code traceparent} hợp lệ dùng đúng trace-id đó và log của lõi nối được với bên gọi; không có tracer hay span thì
+ * sinh ngẫu nhiên. Filter phải đứng <b>sau</b> observation filter của Spring Boot (nơi mở span, {@code HIGHEST_PRECEDENCE + 1}):
+ * đứng trước thì chưa có span để lấy, MDC bị đặt trước rồi tracer ghi đè bằng id của nó. Chuỗi bảo mật đứng sau cả hai
+ * nên lỗi 401/403 mang cùng id.
  * <p>
  * Chạy cả ở lần chuyển ERROR: container chuyển lỗi sang {@code /error} sau khi lần xử lý đầu đã xong và MDC đã được
  * gỡ, nên filter dùng lại {@code traceId} còn nằm trong request attribute thay vì sinh mới; thân lỗi của
@@ -22,12 +30,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 final class TraceIdFilter extends OncePerRequestFilter {
 
+    private final @Nullable Tracer tracer;
+
+    /** {@code tracer} là {@code null} khi không có tracing: filter sinh {@code traceId} ngẫu nhiên. */
+    TraceIdFilter(@Nullable Tracer tracer) {
+        this.tracer = tracer;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String traceId = request.getAttribute(TraceIds.REQUEST_ATTRIBUTE) instanceof String existing
                 ? existing
-                : TraceIds.newTraceId();
+                : newOrFromSpan();
         request.setAttribute(TraceIds.REQUEST_ATTRIBUTE, traceId);
         String previous = MDC.get(TraceIds.MDC_KEY);
         MDC.put(TraceIds.MDC_KEY, traceId);
@@ -40,6 +55,11 @@ final class TraceIdFilter extends OncePerRequestFilter {
                 MDC.put(TraceIds.MDC_KEY, previous);
             }
         }
+    }
+
+    private String newOrFromSpan() {
+        String fromSpan = TraceIds.fromTracer(tracer);
+        return fromSpan != null ? fromSpan : TraceIds.newTraceId();
     }
 
     /** Lần chuyển ERROR cũng cần {@code traceId} trong MDC: lỗi ghi log ở {@code /error} phải mang đúng giá trị gốc. */

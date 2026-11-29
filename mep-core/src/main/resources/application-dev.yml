@@ -42,3 +42,8 @@ mep:
 springdoc:
   api-docs:
     enabled: true
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0 # dev lấy mẫu mọi request để xem hết span khi nối collector

@@ -126,6 +126,26 @@ springdoc:
   writer-with-order-by-keys: true # sắp xếp khóa JSON để bản sinh ra ổn định, diff gọn
 
 management:
+  # Tracing (M6, ADR 0019): chỉ lan truyền traceparent (W3C) và gắn traceId vào log/ProblemDetail/nhật ký; không có collector
+  # trong compose. Xuất span ra ngoài là tùy chọn: đặt MEP_OTLP_ENDPOINT (ví dụ http://collector:4318/v1/traces).
+  tracing:
+    sampling:
+      probability: ${MEP_TRACING_SAMPLING:0.1} # tỷ lệ span được lấy mẫu để xuất; traceId vẫn lan truyền và vào log kể cả khi không được lấy mẫu
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # Không đặt MEP_OTLP_ENDPOINT thì giá trị là "false": Spring Boot chỉ dựng bộ xuất span khi khóa này có giá trị khác
+          # "false", còn chuỗi rỗng làm ứng dụng không khởi động được (TracingConfigurationTest giữ cả hai điều).
+          endpoint: ${MEP_OTLP_ENDPOINT:false}
+  otlp:
+    metrics:
+      export:
+        enabled: false # số liệu đi qua Prometheus (kéo), không đẩy OTLP: không có thì bộ xuất đẩy tới localhost:4318 mỗi phút
+  logging:
+    export:
+      otlp:
+        enabled: false # log ra console (JSON), không đẩy OTLP
   endpoints:
     web:
       exposure:
