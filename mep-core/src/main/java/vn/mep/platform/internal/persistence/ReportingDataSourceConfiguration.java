@@ -46,7 +46,8 @@ class ReportingDataSourceConfiguration {
     HikariDataSource reportingDataSource(
             ReportingDataSourceProperties properties,
             @Value("${spring.datasource.hikari.connection-init-sql:}") String connectionInitSql) {
-        // Dựng bằng setter chứ không bằng HikariConfig: HikariDataSource(config) mở pool ngay, còn ở đây pool chỉ mở khi có kết nối đầu tiên.
+        // Dựng bằng setter chứ không bằng HikariConfig: HikariDataSource(config) mở pool ngay, còn ở đây pool chỉ mở
+        // khi có kết nối đầu tiên.
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setPoolName("mep-reporting");
         dataSource.setJdbcUrl(properties.url());

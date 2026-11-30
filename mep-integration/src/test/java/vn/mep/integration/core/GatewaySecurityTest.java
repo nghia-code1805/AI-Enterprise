@@ -29,6 +29,12 @@ class GatewaySecurityTest {
     @Autowired
     private ApplicationContext context;
 
+    /** Guard secret dev có mặt trong context thật (không bị cắt bởi khởi tạo lười hay quét bean). */
+    @Test
+    void startupGuardBeanIsPresent() {
+        assertThat(context.getBeanNamesForType(GatewayStartupGuard.class)).hasSize(1);
+    }
+
     /** Không có người dùng mặc định với mật khẩu sinh ngẫu nhiên (Spring Boot ghi nó ra log lúc khởi động). */
     @Test
     void noDefaultUserIsGenerated() {

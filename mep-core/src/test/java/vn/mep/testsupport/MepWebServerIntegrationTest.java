@@ -37,9 +37,8 @@ import org.springframework.test.context.ContextConfiguration;
             MepIntegrationTest.USER_CLIENTS_PROPERTY,
             MepIntegrationTest.QUIET_SQL_ERROR_LOG_PROPERTY,
             // Proxy tin cậy của RemoteIpValve chỉ là loopback 127.0.0.1 (và IPv6 loopback), không phải mặc định của
-            // Tomcat (cả
-            // các dải riêng): ForwardedHeadersIT nối từ 127.0.0.2 để có một nguồn không tin cậy mà vẫn chung một
-            // context.
+            // Tomcat (cả các dải riêng): ForwardedHeadersIT nối từ 127.0.0.2 để có một nguồn không tin cậy mà vẫn
+            // chung một context.
             // Dùng [.] thay cho \. vì thuộc tính nội tuyến đọc qua java.util.Properties, nuốt dấu gạch chéo ngược.
             "server.tomcat.remoteip.internal-proxies=127[.]0[.]0[.]1|0:0:0:0:0:0:0:1|::1"
         })

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.PropertySource;
@@ -31,6 +32,17 @@ class GatewayStartupGuardTest {
                             .contains("MEP_GATEWAY_CLIENT_SECRET")
                             .contains("dev");
                 });
+    }
+
+    /** Khởi tạo lười toàn cục (spring.main.lazy-initialization) không được làm guard biến mất: nó phải vẫn chạy và từ chối. */
+    @Test
+    void guardStillRunsWhenGlobalLazyInitializationIsOn() {
+        // ApplicationContextRunner không đi qua SpringApplication nên tự gắn bộ xử lý mà
+        // spring.main.lazy-initialization gắn.
+        runner.withInitializer(context ->
+                        context.addBeanFactoryPostProcessor(new LazyInitializationBeanFactoryPostProcessor()))
+                .withPropertyValues(SECRET_KEY + "=" + GatewayStartupGuard.DEV_CLIENT_SECRET)
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

@@ -78,7 +78,7 @@ groups:
           summary: "Tỉ lệ lỗi 5xx của {{ $labels.application }}/{{ $labels.role }} trên 1%"
           description: >-
             {{ $value | humanizePercentage }} số request của {{ $labels.application }}/{{ $labels.role }} trả 5xx trong 10 phút qua.
-            Xem bảng "Lỗi theo mã" của dashboard MEP - Tổng quan để biết mã MEP-... nào, rồi log ERROR theo traceId.
+            Xem bảng "Lỗi API theo mã" của dashboard MEP - Tổng quan để biết mã MEP-... nào, rồi log ERROR theo traceId.
 
       - alert: HikariPoolSaturated
         expr: hikaricp_connections_active / hikaricp_connections_max >= 0.9

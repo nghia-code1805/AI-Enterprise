@@ -13,7 +13,7 @@ spring:
         size: 4 # mặc định của Spring Boot là 1 luồng: một job chạy lâu sẽ chặn mọi job khác và poller outbox
       shutdown:
         await-termination: true # tắt worker thì chờ job đang chạy xong (tối đa như dưới) thay vì cắt ngang giữa transaction
-        await-termination-period: 30s # thời gian tối đa chờ job đang chạy lúc tắt (đây là bước chờ duy nhất của worker; pha lifecycle không chờ job, xem application.yml)
+        await-termination-period: 30s # thời gian tối đa chờ job đang chạy lúc tắt (đây là bước chờ job duy nhất của worker; pha lifecycle không chờ job, xem application.yml)
 
 mep:
   db:

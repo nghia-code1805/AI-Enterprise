@@ -39,7 +39,7 @@
         </dependency>
         <!--
             Tracing (M6, ADR 0019): cầu nối Micrometer Tracing sang OpenTelemetry và bộ xuất OTLP; phiên bản do Spring Boot
-            quản lý. Dùng để lan truyền traceparent và gắn traceId vào log; xuất span chỉ khi đặt MEP_OTLP_ENDPOINT.
+            quản lý. Dùng để lan truyền traceparent và gắn traceId vào log; xuất span chỉ khi đặt cả MEP_OTLP_ENABLED=true và MEP_OTLP_ENDPOINT.
         -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

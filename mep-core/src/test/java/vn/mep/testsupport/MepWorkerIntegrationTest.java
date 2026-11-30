@@ -41,7 +41,7 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
  * </ul>
  * <b>Mọi IT dùng annotation này phải giữ y nguyên cấu hình context</b> (không thêm {@code @Import},
  * {@code @TestPropertySource} hay {@code @MockitoBean} riêng): context Spring được dùng chung giữa các lớp chỉ khi cấu hình
- * giống hệt, mà mỗi context giữ một pool 10 kết nối nên máy yếu không chịu nổi nhiều context. Cần bean mẫu mới thì thêm
+ * giống hệt, mà mỗi context giữ một pool 5 kết nối nên máy yếu không chịu nổi nhiều context. Cần bean mẫu mới thì thêm
  * vào {@code @Import} ở đây. Test chỉ chạy profile {@code worker} (không {@code api}) khai riêng, như
  * {@code WorkerProfileIT}.
  */

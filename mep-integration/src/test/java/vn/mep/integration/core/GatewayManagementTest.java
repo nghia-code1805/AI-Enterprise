@@ -75,8 +75,8 @@ class GatewayManagementTest {
 
     @Test
     void applicationPortKeepsItsRulesAndDoesNotServeActuator() throws Exception {
-        // Luật bảo mật cũ của cổng ứng dụng: prometheus và info đóng (403), health qua được bước bảo mật nhưng không có
-        // endpoint (404).
+        // Luật bảo mật của cổng ứng dụng: gateway không có endpoint actuator ở cổng này và chuỗi bảo mật từ chối mọi
+        // đường dẫn (kể cả health) bằng 403; health chỉ có ở cổng quản lý.
         assertThat(get(appPort, "/actuator/prometheus", Map.of()).statusCode()).isEqualTo(403);
         assertThat(get(appPort, "/actuator/info", Map.of()).statusCode()).isEqualTo(403);
         assertThat(get(appPort, "/anything", Map.of()).statusCode()).isEqualTo(403);

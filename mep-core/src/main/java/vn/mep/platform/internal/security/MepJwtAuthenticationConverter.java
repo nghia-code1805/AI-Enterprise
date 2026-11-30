@@ -82,12 +82,10 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
             // Người dùng hệ thống là danh tính của job và migration; token của người thật không được mang UUID đó.
             throw reject("claim sub trùng người dùng hệ thống", RESERVED_SUBJECT);
         }
-        // Chỉ client giao diện (mep-web, và mep-dev-cli ở dev) được cấp token người dùng: một client khác của realm (kể
-        // cả
-        // client dịch vụ) mà mapper gắn được tenant_id cũng không thành người dùng của lõi. Thiếu azp hoặc azp không
-        // phải
-        // chuỗi cũng bị từ chối. Không ghi giá trị azp vào log hay mô tả lỗi: nó do realm cấp nhưng vẫn là dữ liệu
-        // ngoài.
+        // Chỉ client giao diện (mep-web, và mep-dev-cli ở dev) được cấp token người dùng: một client khác của realm
+        // (kể cả client dịch vụ) mà mapper gắn được tenant_id cũng không thành người dùng của lõi. Thiếu azp hoặc azp
+        // không phải chuỗi cũng bị từ chối. Không ghi giá trị azp vào log hay mô tả lỗi: nó do realm cấp nhưng vẫn là
+        // dữ liệu ngoài.
         if (!(jwt.getClaims().get("azp") instanceof String clientId) || !userClients.contains(clientId)) {
             throw reject(
                     "token có tenant_id nhưng azp thiếu hoặc không nằm trong mep.security.user-clients",

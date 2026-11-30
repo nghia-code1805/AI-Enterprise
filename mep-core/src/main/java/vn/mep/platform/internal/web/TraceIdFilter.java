@@ -17,8 +17,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Nguồn của {@code traceId} (M6, ADR 0019): span đang chạy của {@link Tracer} (xem {@link TraceIds#fromTracer}), nên request
  * mang {@code traceparent} hợp lệ dùng đúng trace-id đó và log của lõi nối được với bên gọi; không có tracer hay span thì
  * sinh ngẫu nhiên. Filter phải đứng <b>sau</b> observation filter của Spring Boot (nơi mở span, {@code HIGHEST_PRECEDENCE + 1}):
- * đứng trước thì chưa có span để lấy, MDC bị đặt trước rồi tracer ghi đè bằng id của nó. Chuỗi bảo mật đứng sau cả hai
- * nên lỗi 401/403 mang cùng id.
+ * đứng trước thì lúc đó chưa có span nên không lấy được trace-id, filter phải sinh id ngẫu nhiên và {@code traceId} không
+ * khớp {@code traceparent} của bên gọi (tracer chỉ ghi {@code otelTraceId}/{@code spanId} vào MDC, không đụng
+ * {@code traceId}). Chuỗi bảo mật đứng sau cả hai nên lỗi 401/403 mang cùng id.
  * <p>
  * Chạy cả ở lần chuyển ERROR: container chuyển lỗi sang {@code /error} sau khi lần xử lý đầu đã xong và MDC đã được
  * gỡ, nên filter dùng lại {@code traceId} còn nằm trong request attribute thay vì sinh mới; thân lỗi của

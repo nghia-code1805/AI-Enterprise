@@ -60,8 +60,8 @@ management:
     export:
       otlp:
         # Công tắc xuất span: chỉ bật khi MEP_OTLP_ENABLED=true; khi đó MEP_OTLP_ENDPOINT phải là URL http(s), rỗng thì ứng dụng không
-        # khởi động được (TracingConfigurationTest giữ cả hai điều). Không dùng chính khóa endpoint làm công tắc: Spring Boot dựng
-        # bộ xuất với mọi giá trị khác "false" kể cả chuỗi rỗng, nên mẫu compose `MEP_OTLP_ENDPOINT: ${MEP_OTLP_ENDPOINT:-}` sẽ làm
+        # khởi động được (lõi có TracingConfigurationTest giữ cả hai điều; gateway dùng cùng cấu hình nhưng chưa có test riêng).
+        # Không dùng chính khóa endpoint làm công tắc: Spring Boot dựng bộ xuất với mọi giá trị khác "false" kể cả chuỗi rỗng, nên mẫu compose `MEP_OTLP_ENDPOINT: ${MEP_OTLP_ENDPOINT:-}` sẽ làm
         # cả ba tiến trình không khởi động được.
         enabled: ${MEP_OTLP_ENABLED:false}
     sampling:

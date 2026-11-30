@@ -59,8 +59,7 @@ class PerfApplicationIT {
         createIsolatedDatabase();
         SpringApplication application = PerfApplication.builder().build();
         // Không có LoggingApplicationListener: khi context này đóng nó gọi cleanUp() của hệ thống log của cả JVM, làm
-        // các IT chạy sau
-        // mất cấu hình log (như GracefulShutdownIT).
+        // các IT chạy sau mất cấu hình log (như GracefulShutdownIT).
         application.setListeners(application.getListeners().stream()
                 .filter(listener -> !(listener instanceof LoggingApplicationListener))
                 .toList());
