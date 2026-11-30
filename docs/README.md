@@ -44,6 +44,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0015](adr/0015-lam-tron-half-up.md) | Làm tròn `HALF_UP` một lần ở cuối phép tính, VND scale 0, đơn giá và số lượng scale 4; chỉ `Amounts` làm tròn (ArchUnit chặn) |
 | [0016](adr/0016-ham-security-definer-da-tenant.md) | Role `mep_cross_tenant` (`NOLOGIN BYPASSRLS`) làm chủ hàm `SECURITY DEFINER` đa tenant, quy tắc viết hàm, ba luật lint, `DatabaseRoleGuard` từ chối thành viên role bỏ qua RLS, thu `CONNECT`/`TEMPORARY` của PUBLIC |
 | [0017](adr/0017-co-che-nghiep-vu-dung-chung.md) | Cơ chế nghiệp vụ dùng chung của `platform` (M5): job của worker (ShedLock, `plt.job_run`, một tenant một transaction), `SystemActor` cho `@PreAuthorize` ở worker, bảng chỉ thêm không có `version`/`updated_*`, outbox (`PlatformApi.publish` cùng transaction, xử lý theo cặp sự kiện–handler, mapper JSON khoan dung), change feed (`PlatformApi.notifyChange`, `seq` cấp lúc commit theo tenant, `GET /api/updates` có `reset`/`hasMore`, dọn sau 24 giờ), nhật ký thay đổi (`@AuditTrail` ghi `plt.audit_log` cùng transaction), chặn đổi tenant giữa transaction, khung chứng từ (`DocumentEntity` + `DocumentLifecycle`: cấp số khi duyệt, chặn tự duyệt, hạn lưu trữ, mã băm) |
+| [0019](adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md) | Vận hành, quan sát và cổng quản lý (M6; số 0018 để dành cho ADR frontend của M7): cổng quản lý riêng không token (luật khớp theo cổng cục bộ, thất bại theo hướng đóng), tracing chỉ lan truyền và gắn log (xuất span cần `MEP_OTLP_ENABLED` + `MEP_OTLP_ENDPOINT`), `traceId` do code MEP đặt, ứng dụng đo tải dựng từ classpath test, `forward-headers-strategy=native` với `MEP_TRUSTED_PROXIES`, timeout phiên ở Hikari `connection-init-sql`, log JSON ECS, cron có `zone`, metric và cảnh báo, kết quả đo k6 và quyết định giữ luồng ảo tắt ([hướng dẫn vận hành](ops/trien-khai.md)) |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
@@ -57,6 +58,10 @@ Hợp đồng REST của lõi ([ADR 0014](adr/0014-quy-uoc-rest-api.md)):
 
 - [api/ma-loi.md](api/ma-loi.md): dạng thân lỗi `ProblemDetail`, bảng mã lỗi `MEP-…` (khi nào xảy ra, giao diện nên làm gì) và quy tắc đặt mã cho module. `ErrorCodeCatalogTest` giữ bảng này khớp với hai enum `CommonErrorCode` (nhóm `API`) và `DocumentErrorCode` (nhóm `PLT`, khung chứng từ).
 - [api/openapi.json](api/openapi.json): tài liệu OpenAPI do build sinh ra (springdoc); `OpenApiDocumentIT` làm hỏng build khi API đổi mà file chưa cập nhật. Giao diện sinh client TypeScript từ file này. Lệnh cập nhật ở `CLAUDE.md`, mục Lệnh.
+
+## Vận hành (`ops/`)
+
+[ops/trien-khai.md](ops/trien-khai.md): triển khai thật của lõi và gateway: biến môi trường theo vai trò, cổng, danh sách bắt buộc ở production, thứ tự khởi động, tắt êm, đọc dashboard và việc đầu tiên khi từng cảnh báo kêu ([ADR 0019](adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md)). Ảnh Docker và compose để thử: [infra/docker/README.md](../infra/docker/README.md); quan sát: [infra/observability/README.md](../infra/observability/README.md); đo tải: [perf/k6/README.md](../perf/k6/README.md).
 
 ## Giai đoạn (`phases/`)
 

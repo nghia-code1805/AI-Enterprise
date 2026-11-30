@@ -1,0 +1,112 @@
+# Triển khai và vận hành lõi và gateway
+
+Dành cho người đưa MEP lên môi trường thật. Lý do của từng quyết định ở [ADR 0019](../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md); ảnh Docker, compose và kiểm khói ở [infra/docker/README.md](../../infra/docker/README.md); Prometheus, Grafana, cảnh báo ở [infra/observability/README.md](../../infra/observability/README.md); đo tải ở [perf/k6/README.md](../../perf/k6/README.md). Tài liệu này không chép lại các file đó.
+
+> Cấu hình của `docker-compose.yml` (profile `app`, `observability`, `dev`) và `smoke.sh` chỉ để **thử ở máy dev và trong CI**: nó dùng profile `dev`, người dùng mẫu, bí mật dev và cổng publish ở `127.0.0.1`. Đừng dùng nó làm mẫu triển khai thật. Ứng dụng đo tải (`PerfApplication`) chỉ có ở classpath test, không có trong JAR hay ảnh, và không bao giờ chạy trên database thật.
+
+## Ba tiến trình và cổng
+
+| Tiến trình | Profile | Cổng ứng dụng | Cổng quản lý | Ghi chú |
+|---|---|---|---|---|
+| core-api | `api` (mặc định) | `MEP_API_PORT` 8180 | `MEP_API_MANAGEMENT_PORT` 8182 | REST; **duy nhất chạy Flyway**; chạy hai bản sau load balancer |
+| core-worker | `worker` | `MEP_WORKER_PORT` 8181 | `MEP_WORKER_MANAGEMENT_PORT` 8183 | outbox, job; `spring.flyway.enabled=false`; ít nhất một bản, nếu không bảng `plt.idempotency_record` và các bảng dọn phình dần và sự kiện outbox không được xử lý |
+| integration-gateway | (không) | `MEP_GATEWAY_PORT` 8190 | `MEP_GATEWAY_MANAGEMENT_PORT` 8191 | không ghi sổ sách; chưa có database |
+
+Lõi chỉ có một JAR/ảnh (`mep-core`), vai trò chọn bằng `SPRING_PROFILES_ACTIVE=api` hoặc `worker`.
+
+### Cổng quản lý: không được route ra ngoài
+
+Cổng quản lý (8182, 8183, 8191) phục vụ `/actuator/health/**`, `/actuator/info` và `/actuator/prometheus` **không cần token** và bind mọi giao diện. Vì vậy:
+
+- Chỉ Prometheus và probe của hạ tầng (kubelet, load balancer nội bộ, health check của orchestrator) được tới nó, qua mạng nội bộ. **Không đưa vào cấu hình load balancer công cộng, ingress hay port-forward ra internet.**
+- Cổng ứng dụng không phục vụ actuator (`/actuator/*` là 404 ở lõi, 403 ở gateway): đừng cấu hình probe hay scrape vào cổng ứng dụng, và đừng dựa vào quyền `platform.actuator:read` để mở actuator ở cổng đó.
+- Đặt `MEP_*_MANAGEMENT_PORT` là một số khác cổng ứng dụng. Để trống hay trùng cổng ứng dụng thì luật mở cổng quản lý không khớp (đóng): ứng dụng vẫn an toàn nhưng không còn health/metric cho hạ tầng; đó là cấu hình sai, không phải cách tắt.
+- Số liệu không mang `tenantId`/`userId`, nhưng vẫn lộ cấu trúc API và tải: giữ trong mạng nội bộ.
+
+## Biến môi trường theo vai trò
+
+Giá trị mặc định ở `application*.yml` chỉ hợp với máy dev (khớp `docker-compose.yml`). **Bắt buộc** nghĩa là không có giá trị mặc định dùng được ở production.
+
+| Nhóm | Biến | core-api | core-worker | gateway | Ghi chú |
+|---|---|---|---|---|---|
+| Profile | `SPRING_PROFILES_ACTIVE` | `api` | `worker` | (trống) | **Không** thêm `dev` ở production |
+| Database | `MEP_DB_URL` | bắt buộc | bắt buộc | | PostgreSQL 17 |
+| | `MEP_DB_USER`, `MEP_DB_PASSWORD` | bắt buộc (`mep_app`) | bắt buộc (`mep_app`) | | Role chỉ DML, chịu RLS; lõi từ chối khởi động nếu role là superuser hay `BYPASSRLS` ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md), [ADR 0016](../adr/0016-ham-security-definer-da-tenant.md)). Mật khẩu từ kho bí mật |
+| | `MEP_DB_MIGRATION_USER`, `MEP_DB_MIGRATION_PASSWORD` | bắt buộc (`mep_owner`) | | | Chỉ Flyway của api; worker không có |
+| | `MEP_REPORTING_DB_URL`, `MEP_REPORTING_DB_USER`, `MEP_REPORTING_DB_PASSWORD` | tùy chọn | tùy chọn | | Pool chỉ đọc (`mep-reporting`, tối đa 5); mặc định trỏ cùng database với `mep_readonly`. Trỏ sang bản sao đọc khi có |
+| Pool | `MEP_DB_POOL_SIZE` (mặc định 10), `MEP_DB_POOL_MIN_IDLE` (mặc định bằng cỡ pool) | có | có | | Tổng kết nối của mọi bản chạy (cả pool đọc, tối đa 5 mỗi bản) phải nằm dưới `max_connections` của database. Mỗi `POST` của người dùng giữ một kết nối suốt request |
+| OIDC | `MEP_OIDC_ISSUER` | bắt buộc | bắt buộc | bắt buộc | Issuer công khai của realm `mep`; khớp từng ký tự với `iss` của token |
+| | `MEP_OIDC_JWK_SET_URI` | tùy chọn | tùy chọn | | Khi lõi gọi Keycloak bằng địa chỉ nội bộ khác issuer công khai |
+| | `MEP_OIDC_TOKEN_URI` | | | tùy chọn | Như trên, cho gateway lấy token |
+| | `MEP_GATEWAY_CLIENT_SECRET` | | | bắt buộc | Từ kho bí mật. Gateway **không khởi động** nếu rỗng hoặc còn là secret dev mà không có profile `dev` |
+| | `mep.security.user-clients` (khóa cấu hình, không phải biến) | có | có | | Client được cấp token người dùng; mặc định `mep-web`. Đặt bằng `MEP_SECURITY_USER_CLIENTS` hoặc file cấu hình; rỗng thì không khởi động |
+| Web | `MEP_WEB_ORIGIN` | có | | | Origin của giao diện (CORS), cách nhau bằng dấu phẩy |
+| | `MEP_CORE_URL` | | | có | Địa chỉ lõi mà gateway gọi |
+| Proxy | `MEP_TRUSTED_PROXIES` | **bắt buộc ở production** | | | Regex Java khớp toàn bộ địa chỉ của proxy tin cậy (ví dụ `10\.0\.0\.5\|10\.0\.1\..*`). Chưa đặt thì Tomcat tin cả dải mạng riêng (xem checklist) |
+| Cổng | `MEP_API_PORT`, `MEP_API_MANAGEMENT_PORT` | có | | | |
+| | `MEP_WORKER_PORT`, `MEP_WORKER_MANAGEMENT_PORT` | | có | | |
+| | `MEP_GATEWAY_PORT`, `MEP_GATEWAY_MANAGEMENT_PORT` | | | có | |
+| Tracing | `MEP_OTLP_ENABLED` (mặc định `false`) | có | có | có | `true` mới xuất span ra ngoài |
+| | `MEP_OTLP_ENDPOINT` | khi bật xuất | khi bật xuất | khi bật xuất | URL http(s), ví dụ `http://collector:4318/v1/traces`; bật mà thiếu thì không khởi động. **Hai biến, không phải một** |
+| | `MEP_TRACING_SAMPLING` (mặc định 0.1) | có | có | có | Tỷ lệ lấy mẫu span để xuất; `traceId` vẫn lan truyền và vào log dù không được lấy mẫu |
+| Log | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | không đặt | không đặt | không đặt | Mặc định đã là JSON ECS; chỉ đặt `ecs` khi chạy với profile `dev` mà vẫn muốn JSON |
+| Khác | `SPRING_THREADS_VIRTUAL_ENABLED` | không đặt (tắt) | không đặt | không đặt | Giữ tắt theo số đo ([ADR 0019](../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md)) |
+| Ảnh | `JAVA_TOOL_OPTIONS`, `TZ` | đặt sẵn trong ảnh (`-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`, `Asia/Ho_Chi_Minh`) | | | Cron của job theo `mep.jobs.zone`, không theo `TZ` |
+
+Số liệu và log đều không có `tenantId` hay `userId` trong **nhãn** metric; `tenantId`, `userId` (api) hay `actor` + `tenantId` (worker) chỉ xuất hiện trong dòng log.
+
+## Danh sách bắt buộc trước khi mở cho người dùng thật
+
+- [ ] **HTTPS** ở load balancer hay ingress; lõi chỉ nhận HTTP sau proxy. Keycloak chạy `start` với HTTPS và hostname (compose dùng `start-dev`, chỉ dev).
+- [ ] **Realm Keycloak của production không có người dùng mẫu** (`admin.a`, `sales.a`, … mật khẩu trùng tên) **và không có client `mep-dev-cli`** (lấy token bằng mật khẩu). `infra/keycloak/realm-mep.json` là realm dev; dựng realm production riêng từ nó (bỏ người dùng mẫu, đổi secret `mep-integration`, đặt redirect URI của giao diện thật).
+- [ ] **`mep.security.user-clients`** chỉ liệt kê client cấp token người dùng thật (mặc định `mep-web`). Không thêm `mep-dev-cli`; không chạy profile `dev` ở production (nó nạp `static-grants` và thêm `mep-dev-cli`).
+- [ ] **Bí mật từ kho bí mật** của nền tảng (mật khẩu `mep_app`, `mep_owner`, `mep_readonly`, `MEP_GATEWAY_CLIENT_SECRET`, `GRAFANA_ADMIN_PASSWORD`). Không dùng mật khẩu trùng tên role của dev. Gateway tự từ chối secret dev, nhưng đừng dựa vào đó.
+- [ ] **`MEP_TRUSTED_PROXIES`** đặt đúng địa chỉ proxy thật. Chưa đặt thì mặc định của Tomcat tin cả loopback và mọi dải riêng (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, IPv6 riêng), gồm cả mạng nội bộ của cluster: bất kỳ client nào trong dải đó nối thẳng vào lõi giả được `X-Forwarded-For`, nên `client_ip` của nhật ký thay đổi và `resource` của metadata RFC 9728 giả được. Gateway chưa có valve này.
+- [ ] **Cổng quản lý không route ra ngoài** (mục trên); probe và Prometheus đi qua mạng nội bộ.
+- [ ] **Tracing:** quyết định có xuất span không. Có thì đặt cả `MEP_OTLP_ENABLED=true` và `MEP_OTLP_ENDPOINT`, chọn `MEP_TRACING_SAMPLING` (0.1 là mặc định); lưu ý client gửi `traceparent` có cờ `01` ép lấy mẫu khi đang xuất. Không có backend thì để tắt: `traceId` vẫn có ở log, `ProblemDetail` và `plt.audit_log`.
+- [ ] **DataSource đọc cho báo cáo:** trỏ `MEP_REPORTING_DB_*` sang bản sao đọc (production có PITR + một bản sao chỉ đọc, mục 9.2 đặc tả) với role `mep_readonly`. Role vẫn phải không superuser và không `BYPASSRLS`. Role mới phải được `grant connect on database mep` riêng (PUBLIC không còn `CONNECT`).
+- [ ] **Role database:** chạy `infra/db/init/*.sql` (role `mep_owner`, `mep_app`, `mep_readonly`, `mep_cross_tenant`; thu `CONNECT`/`TEMPORARY` của PUBLIC) trước migration đầu tiên; thiếu `mep_cross_tenant` thì migration dừng với thông báo nói rõ.
+- [ ] **`max_connections`** của database lớn hơn tổng pool của mọi bản (api 10 + đọc 5, worker 10 + đọc 5, trừ khi đổi) cộng dư địa cho Flyway, công cụ báo cáo và Keycloak.
+- [ ] **Ít nhất một bản core-worker chạy** và có cảnh báo cho nó (`TargetDown`).
+- [ ] **Thời gian chờ tắt của nền tảng lớn hơn 30 giây** cho cả ba tiến trình (xem "Tắt êm").
+- [ ] **Alertmanager hoặc kênh nhận cảnh báo:** repo chỉ có luật và dashboard (xem "Cảnh báo"); định tuyến thông báo do hạ tầng triển khai.
+
+## Thứ tự khởi động
+
+1. PostgreSQL (role đã tạo), Keycloak.
+2. **core-api trước:** chỉ api chạy Flyway (có advisory lock nên hai bản api khởi động cùng lúc vẫn an toàn). Chờ readiness của api là `UP`.
+3. **core-worker sau khi api migrate xong:** cả hai profile chạy Hibernate với `ddl-auto: validate`, còn worker tắt Flyway (`application-worker.yml`), nên worker lên trước trên database mới sẽ báo thiếu bảng hoặc cột. Khi nâng phiên bản có migration mới, đưa api lên trước (hoặc cả hai cùng lúc nhưng worker chờ api sẵn sàng); worker bản cũ vẫn chạy với schema mới khi migration chỉ thêm.
+4. integration-gateway: chờ lõi sẵn sàng (nó gọi lõi bằng token dịch vụ; khởi động không gọi Keycloak).
+
+Probe: liveness `GET /actuator/health/liveness` (chỉ trạng thái tiến trình, không chạm database), readiness `GET /actuator/health/readiness` (lõi gồm `db/dataSource` của pool chính; pool đọc cố ý không thuộc readiness; readiness của gateway chỉ là trạng thái tiến trình), cả hai ở cổng quản lý. Ảnh có `HEALTHCHECK` gọi readiness.
+
+## Tắt êm
+
+`server.shutdown: graceful`: khi nhận SIGTERM, readiness chuyển sang không nhận request để load balancer thôi gửi tới, rồi tiến trình chờ request đang chạy xong tối đa 30 giây (`spring.lifecycle.timeout-per-shutdown-phase`); cổng quản lý cũng tắt êm. Worker thêm `await-termination` tối đa 30 giây cho job đang chạy, rồi đóng pool. Vì vậy `terminationGracePeriodSeconds` (Kubernetes) hay `stop_grace_period` (compose) phải **lớn hơn 30 giây** cho **cả ba** tiến trình, nên 45–60 giây; mặc định 10 giây của Docker sẽ SIGKILL giữa chừng. (Compose dev chỉ đặt 45 giây cho worker; nó là cấu hình thử, không phải mẫu.) `java` là PID 1 trong ảnh nên nhận tín hiệu trực tiếp. Job bị cắt giữa chừng không để lại dữ liệu nửa vời vì mỗi tenant một transaction, nhưng dòng `plt.job_run` có thể kẹt ở `RUNNING`.
+
+## Đọc dashboard
+
+Mở Grafana (thư mục `MEP`), chọn `application`, `role`, `instance` ở đầu trang; muốn nhìn cả dịch vụ thì bỏ lọc `instance`. Chi tiết panel ở [infra/observability/README.md](../../infra/observability/README.md).
+
+- **`MEP - Tổng quan`:** `up` của ba target (0 là tiến trình hay cổng quản lý không với tới); request/giây và p95 theo `uri` (nội suy giữa các mốc 25 ms … 10 s, nên p95 chính xác ở độ phân giải mốc; mốc 300 ms là mục tiêu của M6); tỉ lệ 5xx; **lỗi API theo mã** `MEP-…` (`mep_api_errors_total`, chỉ có sau lỗi đầu tiên) để biết lỗi nào nhiều; JVM (heap, GC, luồng, CPU); Hikari đang dùng/tối đa và đang chờ theo pool `mep-app` và `mep-reporting`.
+- **`MEP - Outbox và job`:** sự kiện outbox theo trạng thái (`pending`, `failed`, `done`), tuổi của sự kiện chờ cũ nhất, lần quét lỗi, độ trễ xử lý (`mep_outbox_lag_seconds`: chỉ có tổng, số lượng và lớn nhất, không có p95), kết quả handler, job theo kết quả và thời lượng (tên job nền ở nhãn `exported_job`, không phải `job`).
+- Mỗi bản worker báo cùng số liệu toàn cục của outbox (hàng đợi dùng chung): gộp nhiều bản bằng `max`, không `sum`. `increase()`/`rate()` ra rỗng hay `NaN` ngay sau khi khởi động: đợi vài chu kỳ 15 giây.
+- Một cảnh báo hiện ở Prometheus (`/alerts`) và ở Grafana (Alerting); không có Alertmanager nên **không có thông báo tự động** cho tới khi hạ tầng nối kênh thông báo.
+
+## Cảnh báo: việc đầu tiên
+
+Bảy luật ở `infra/observability/prometheus/alerts.yml`; điều kiện và ngưỡng đầy đủ ở bảng trong [infra/observability/README.md](../../infra/observability/README.md). Dưới đây là việc làm đầu tiên.
+
+| Cảnh báo | Việc đầu tiên |
+|---|---|
+| `OutboxOldestPendingTooOld` (warning) | Sự kiện chờ quá 5 phút. Kiểm tra core-worker còn chạy không (`TargetDown`, `up{role="worker"}`), log `ERROR` của handler theo `traceId` của sự kiện, và `plt.outbox_event` (cột `attempts`, `available_at`: sự kiện đang chờ thử lại sau lỗi cũng tính). Worker bị kẹt thì khởi động lại bản đó |
+| `OutboxFailedEvents` (critical) | Có sự kiện đã hết `mep.outbox.max-attempts` (10 lần) và chuyển `FAILED`: **không tự chạy lại và chưa có công cụ đặt lại** (làm ở GĐ 1, trước handler kế toán đầu tiên; điểm chưa chốt ở `.claude/CLAUDE.md`). Tìm nguyên nhân trong log worker theo `traceId`, sửa lỗi gốc; chứng từ liên quan sẽ chưa sang `POSTED`. Đặt lại sự kiện bằng tay chỉ khi hiểu rõ handler chạy lại được (handler đã phải chịu chạy lại) và qua người có quyền sửa dữ liệu hệ thống |
+| `OutboxScanFailing` (critical) | Poller outbox quét lỗi, thường vì worker không với tới database (`mep_outbox_scan_errors_total` tăng). Các gauge hàng đợi giữ giá trị lần quét thành công cuối nên nhìn riêng chúng vẫn "bình thường". Xem log `ERROR` của worker, kiểm tra database và kết nối (`hikaricp_connections_*` của pool `mep-app` ở worker) |
+| `JobFailing` (warning) | Một job nền thất bại trong giờ qua; tên job ở `exported_job`. Xem `plt.job_run` (dòng `FAILED`; `error_message` chỉ có tên lớp và SQLState, không có thông điệp SQL) rồi log `ERROR` theo `traceId`. Giới hạn: lần bị bỏ qua vì không ghi được `plt.job_run` (mất database) không được đếm, chỉ có log `ERROR` |
+| `TargetDown` / readiness | `up == 0` quá 2 phút: tiến trình dừng hoặc cổng quản lý không với tới. Kiểm tra tiến trình (OOM kill, `ExitOnOutOfMemoryError`), `GET /actuator/health/readiness` trên cổng quản lý, rồi mạng giữa Prometheus và cổng quản lý. Scrape vẫn thành công khi readiness là 503 nên `TargetDown` **không** phủ trường hợp database mất mà tiến trình còn sống: probe của hạ tầng (`HEALTHCHECK`, readiness) lo việc đó, hoặc thêm blackbox exporter. Gateway không chạy cạnh stack này (ví dụ chạy ngoài compose) thì `TargetDown` của `mep-gateway` kêu đúng nghĩa |
+| `ApiHighErrorRate` (critical) | 5xx quá 1% trong 10 phút. Xem panel "Lỗi API theo mã" để biết mã `MEP-…` nào (`MEP-API-INTERNAL`, `MEP-API-BUSY` 503 khi database chậm hay hết kết nối…), rồi log `ERROR` theo `traceId` trong `ProblemDetail` của một request lỗi. 503 `MEP-API-BUSY` thì xem `HikariPoolSaturated` và database |
+| `HikariPoolSaturated` (warning) | Pool dùng từ 90% trong 5 phút, request sắp chờ kết nối (`hikaricp_connections_pending`; chờ quá 5 giây là 503). Tìm truy vấn chậm hoặc transaction giữ kết nối lâu (`pg_stat_activity`); nhớ mỗi `POST` giữ một kết nối suốt request kể cả lúc chờ advisory lock. Tăng `MEP_DB_POOL_SIZE` chỉ khi `max_connections` còn chỗ |
+
+## Hiệu năng đã đo
+
+Số đo của cổng k6 (500 người dùng hỏi `/api/updates` mỗi 15 giây cùng 5 chứng từ/giây, 10 phút) và các giới hạn của nó ở [ADR 0019](../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md): p95 `updates` dưới 7 ms, lỗi 0, trên một máy. Đó là tải nhẹ so với phần cứng, không phải bảo đảm cho tải lớn hơn; đo lại bằng [perf/k6/README.md](../../perf/k6/README.md) trên môi trường của bạn trước khi dựa vào.
