@@ -1,0 +1,6 @@
+# Ngữ cảnh dựng Docker chỉ cần hai JAR đã đóng gói (mep-core/Dockerfile và mep-integration/Dockerfile COPY chúng):
+# loại hết, rồi mở lại đúng hai tệp đó. Giữ ngữ cảnh nhỏ (không kéo .git, tài liệu, mã nguồn, target khác) và không đưa
+# bí mật cục bộ (.env, .claude/settings.local.json) vào lớp ảnh. Thêm tệp vào ảnh thì phải mở lại ở đây.
+**
+!mep-core/target/mep-core-*.jar
+!mep-integration/target/mep-integration-*.jar

@@ -1,6 +1,12 @@
 # Môi trường dev: một PostgreSQL chính và một Keycloak (xác thực, ADR 0013).
 # Production dùng dịch vụ managed có PITR + 1 bản sao chỉ đọc (docs/spec/09-kien-truc.md, mục 9.2).
 # Mở ra cổng 55432 (không phải 5432/5433) để không đụng PostgreSQL cài sẵn hay dự án khác trên máy dev.
+# Mọi cổng publish ra máy chủ bind 127.0.0.1 (không mở ra LAN): Keycloak dev có tài khoản admin/admin, cổng quản lý của ứng dụng
+# (health, Prometheus) không có token. Muốn máy khác trong LAN vào được thì tự đổi, và chỉ khi hiểu rõ hệ quả.
+#
+# `docker compose up -d` (không profile) chỉ chạy postgres và keycloak như trước: lõi và gateway chạy bằng IDE hoặc java -jar.
+# `docker compose --profile app up -d` chạy thêm ba ảnh ứng dụng (core-api, core-worker, integration-gateway), CHỈ để thử đường Docker
+# (infra/docker/README.md, infra/docker/smoke.sh): cấu hình của ba dịch vụ đó là cấu hình DEV (profile dev, bí mật dev), không dùng cho môi trường thật.
 name: mep
 
 services:
@@ -11,7 +17,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-mep}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mep}
     ports:
-      - "${POSTGRES_PORT:-55432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011), role + database keycloak (ADR 0013) và role mep_cross_tenant (ADR 0016).
@@ -34,20 +40,121 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: keycloak
+      # Mật khẩu role keycloak do infra/db/init/02-keycloak.sql đặt (trùng tên role): CHỈ dành cho máy dev.
       KC_DB_PASSWORD: keycloak
       # Tài khoản quản trị realm master: CHỈ dành cho máy dev.
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HEALTH_ENABLED: "true"
+      # URL công khai của Keycloak: `iss` của mọi token luôn là {KC_HOSTNAME}/realms/mep, dù client gọi bằng địa chỉ nào (localhost từ
+      # máy chủ, keycloak:8080 từ container). Lõi và gateway đặt MEP_OIDC_ISSUER đúng giá trị này; khi ứng dụng chạy trong compose
+      # thì khóa kiểm chữ ký lấy qua mạng compose (MEP_OIDC_JWK_SET_URI/MEP_OIDC_TOKEN_URI trỏ keycloak:8080, xem profile app).
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8280}
+      # Các đường nội bộ (jwks_uri, token_endpoint trong discovery) theo địa chỉ mà người gọi dùng, còn `iss` vẫn cố định.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports:
-      - "${KEYCLOAK_PORT:-8280}:8080"
+      - "127.0.0.1:${KEYCLOAK_PORT:-8280}:8080"
     volumes:
       # Realm `mep` dạng code (người dùng mẫu, client, mapper tenant_id). Keycloak chỉ import khi realm chưa có:
       # sửa realm-mep.json xong phải xóa realm `mep` trong Keycloak (hoặc làm mới volume) rồi khởi động lại mới thấy đổi.
       # Database `keycloak` do infra/db/init/02-keycloak.sql tạo, cũng chỉ khi volume pgdata còn trống.
       - ./infra/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # Ảnh Keycloak không có curl: đọc /health/ready của giao diện quản lý (cổng 9000 trong container, KC_HEALTH_ENABLED) bằng bash.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
     depends_on:
       postgres:
+        condition: service_healthy
+
+  # ---- Profile app: ba ảnh ứng dụng, chỉ để thử đường Docker (dựng ảnh: infra/docker/README.md) ----------------------------------
+
+  core-api:
+    profiles: [app]
+    image: ${MEP_CORE_IMAGE:-mep-core:dev}
+    build:
+      context: .
+      dockerfile: mep-core/Dockerfile
+    # Giới hạn bộ nhớ của container (MaxRAMPercentage=75 trong ảnh: heap tối đa 75% giới hạn này).
+    mem_limit: 512m
+    environment:
+      # api + dev: dev nạp quyền của người dùng mẫu (application-dev.yml) và client mep-dev-cli; CHỈ dành cho thử ở máy dev.
+      SPRING_PROFILES_ACTIVE: api,dev
+      # Profile dev đổi log về văn bản thường; ép lại JSON (ECS) như môi trường thật để đường Docker thử đúng định dạng thật.
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      MEP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-mep}
+      # Role và mật khẩu dev của infra/db/init/01-roles.sql (CHỈ dev): ứng dụng mep_app, Flyway mep_owner.
+      MEP_DB_USER: mep_app
+      MEP_DB_PASSWORD: mep_app
+      MEP_DB_MIGRATION_USER: mep_owner
+      MEP_DB_MIGRATION_PASSWORD: mep_owner
+      # `iss` công khai (khớp token do client ngoài lấy ở localhost) nhưng khóa kiểm chữ ký lấy qua mạng compose.
+      MEP_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8280}/realms/mep
+      MEP_OIDC_JWK_SET_URI: http://keycloak:8080/realms/mep/protocol/openid-connect/certs
+    ports:
+      - "127.0.0.1:${MEP_API_PORT:-8180}:8180"
+      # Cổng quản lý không có token: chỉ loopback, không bao giờ 0.0.0.0 hay mạng ngoài.
+      - "127.0.0.1:${MEP_API_MANAGEMENT_PORT:-8182}:8182"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  core-worker:
+    profiles: [app]
+    image: ${MEP_CORE_IMAGE:-mep-core:dev}
+    build:
+      context: .
+      dockerfile: mep-core/Dockerfile
+    mem_limit: 448m
+    # Tắt êm chờ job đang chạy tối đa 30 giây (application-worker.yml): chừa dư để Docker không SIGKILL giữa chừng.
+    stop_grace_period: 45s
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      MEP_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-mep}
+      MEP_DB_USER: mep_app
+      MEP_DB_PASSWORD: mep_app
+      MEP_DB_POOL_SIZE: "5"
+      MEP_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8280}/realms/mep
+      MEP_OIDC_JWK_SET_URI: http://keycloak:8080/realms/mep/protocol/openid-connect/certs
+    ports:
+      - "127.0.0.1:${MEP_WORKER_PORT:-8181}:8181"
+      - "127.0.0.1:${MEP_WORKER_MANAGEMENT_PORT:-8183}:8183"
+    depends_on:
+      # Chỉ core-api chạy Flyway (profile worker tắt nó, Hibernate ddl-auto=validate): worker lên sau khi api đã migrate xong.
+      core-api:
+        condition: service_healthy
+
+  integration-gateway:
+    profiles: [app]
+    image: ${MEP_INTEGRATION_IMAGE:-mep-integration:dev}
+    build:
+      context: .
+      dockerfile: mep-integration/Dockerfile
+    mem_limit: 320m
+    environment:
+      # Gateway từ chối khởi động khi client-secret còn là giá trị dev mà profile dev không bật (GatewayStartupGuard). Ở đây profile dev
+      # bật để dùng secret dev của realm: CHỈ dành cho thử ở máy dev; môi trường thật đặt MEP_GATEWAY_CLIENT_SECRET từ kho bí mật.
+      SPRING_PROFILES_ACTIVE: dev
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      MEP_CORE_URL: http://core-api:8180
+      MEP_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8280}/realms/mep
+      MEP_OIDC_TOKEN_URI: http://keycloak:8080/realms/mep/protocol/openid-connect/token
+    ports:
+      - "127.0.0.1:${MEP_GATEWAY_PORT:-8190}:8190"
+      - "127.0.0.1:${MEP_GATEWAY_MANAGEMENT_PORT:-8191}:8191"
+    depends_on:
+      core-api:
         condition: service_healthy
 
 volumes:

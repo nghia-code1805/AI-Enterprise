@@ -78,3 +78,22 @@ jobs:
           name: failsafe-reports
           path: '**/target/failsafe-reports'
           if-no-files-found: ignore
+
+  # Đường Docker (M6): dựng JAR, dựng hai ảnh (mep-core, mep-integration), chạy docker compose --profile app ở project riêng, kiểm
+  # health, đăng nhập Keycloak thật và gọi /api/me (infra/docker/smoke.sh, tự dọn dẹp). Không chạy test Maven (đã ở hai job trên);
+  # chỉ chạy khi job kiểm tra tĩnh đã qua. Runner ubuntu có sẵn Docker và curl.
+  docker-build:
+    needs: static-and-unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Dựng ảnh và kiểm khói
+        run: bash infra/docker/smoke.sh

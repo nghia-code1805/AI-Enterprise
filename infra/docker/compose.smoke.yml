@@ -1,0 +1,7 @@
+# Lớp phủ chỉ dùng cho infra/docker/smoke.sh (ghép với docker-compose.yml): không dùng ở nơi khác.
+services:
+  core-api:
+    environment:
+      # Mức DEBUG riêng cho gói security: dòng "Từ chối token: audience không chứa …" là dòng log nằm trong một request (có traceId)
+      # mà smoke tạo được bằng một token sai audience, vì ở mức INFO một request thành công không để lại dòng log nào.
+      LOGGING_LEVEL_VN_MEP_PLATFORM_INTERNAL_SECURITY: DEBUG
