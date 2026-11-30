@@ -44,6 +44,10 @@
              đi qua skipUTs thì -DskipTests vẫn bỏ qua cả unit lẫn IT như quen thuộc (dev-up, CI), còn -DskipUTs chỉ bỏ qua unit. -->
         <skipTests>false</skipTests>
         <skipUTs>${skipTests}</skipUTs>
+        <!-- spring-boot:run và spring-boot:test-run bỏ qua mặc định: chạy `-pl mep-core -am` (ứng dụng đo tải, perf/k6/README.md) cũng chạy goal
+             ở mep-parent và mep-contracts, nơi không có lớp main và goal báo "Unable to find a suitable main class". Hai module chạy được
+             (mep-core, mep-integration) đặt lại false ở pom của mình. -->
+        <spring-boot.run.skip>true</spring-boot.run.skip>
     </properties>
 
     <dependencyManagement>

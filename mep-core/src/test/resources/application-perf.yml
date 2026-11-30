@@ -1,0 +1,79 @@
+# Chỉ nạp khi bật profile perf của ứng dụng đo tải (vn.mep.testsupport.perf.PerfApplication, M6), luôn đứng CUỐI danh sách profile:
+#   ./mvnw -pl mep-core -am spring-boot:test-run -Dspring-boot.run.profiles=api,worker,dev,perf
+# File nằm ở src/test/resources nên không có trong JAR và ảnh Docker. Chạy cùng profile dev (quyền của người dùng mẫu, client mep-dev-cli,
+# log văn bản). Kết nối database, issuer Keycloak và cỡ pool lấy từ biến môi trường như lõi thật (MEP_DB_URL, MEP_DB_USER,
+# MEP_DB_PASSWORD, MEP_DB_MIGRATION_USER, MEP_DB_MIGRATION_PASSWORD, MEP_OIDC_ISSUER, MEP_DB_POOL_SIZE; mặc định khớp docker-compose.yml).
+#
+# api và worker chạy trong MỘT JVM, nên hai file application-api.yml và application-worker.yml cùng áp, file đứng sau thắng
+# (worker thắng api). Phần dưới đặt lại những khóa mà hai file đó đặt khác nhau, theo kiểu "một tiến trình duy nhất".
+server:
+  port: ${MEP_API_PORT:8180} # worker đặt 8181; ở đây là cổng của api (k6 gọi cổng này)
+
+management:
+  server:
+    # Một cổng quản lý duy nhất cho cả JVM (health, probe, /actuator/prometheus; không cần token): cổng của api, đúng target mep-core-api của
+    # infra/observability/prometheus/prometheus.yml. Số liệu của worker (outbox, job) cũng ra ở cổng này, dưới nhãn role="api".
+    port: ${MEP_API_MANAGEMENT_PORT:8182}
+  metrics:
+    tags:
+      role: api # worker đặt role=worker; bảng điều khiển lọc số liệu HTTP theo role="api" nên giữ nhãn của api
+  tracing:
+    sampling:
+      # Đo tải không lấy mẫu span (traceId vẫn sinh, vào log và ProblemDetail): span không xuất đi đâu, lấy mẫu chỉ tốn CPU. Dev đặt 1.0.
+      probability: ${MEP_TRACING_SAMPLING:0.0}
+
+spring:
+  flyway:
+    enabled: true # worker tắt Flyway; ứng dụng đo tải cần migrate (cả migration test, schema tst) vì chạy trên database trống
+  # Luồng ảo KHÔNG đặt ở đây: bật bằng biến môi trường SPRING_THREADS_VIRTUAL_ENABLED=true (mặc định của lõi là tắt, application.yml không đặt
+  # spring.threads.virtual.enabled), để cùng một lệnh chạy đo được cả hai chế độ.
+
+mep:
+  worker:
+    scheduling:
+      enabled: true # poller outbox và các job dọn chạy theo lịch (mặc định của worker; ghi lại cho rõ)
+  db:
+    # Worker nới giới hạn của transaction cho job dài (lock 10s, statement 5m, idle 10m). Ứng dụng đo tải đo request của người dùng nên
+    # dùng giới hạn của api (application.yml): lỗi chờ khóa và câu lệnh quá lâu phải hiện ra như ở môi trường thật.
+    lock-timeout: 5s
+    statement-timeout: 30s
+    idle-in-transaction-timeout: 60s
+  reporting:
+    datasource:
+      maximum-pool-size: ${MEP_REPORTING_DB_POOL_SIZE:5} # pool đọc của báo cáo; chọn cỡ khi đo (Task 11)
+  security:
+    # Ghi lại cho rõ: perf luôn đi cùng dev (đã có mep-dev-cli), nhưng tự đủ nếu ai đó quên dev.
+    user-clients: mep-web,mep-dev-cli
+    # Quyền tst.voucher:* của chứng từ mẫu cho bốn người dùng đo tải, thêm vào quyền sẵn của profile dev. Danh sách của một khóa ở profile
+    # sau THAY danh sách của profile trước (không gộp), nên mỗi người liệt kê đủ cả quyền của dev lẫn quyền mới. Người lập và người duyệt
+    # khác nhau cùng tenant (người lập không tự duyệt được): tenant A sales.a lập, salesmgr.a duyệt; tenant B sales.b lập, admin.b duyệt.
+    # Cả người lập lẫn người duyệt cần tst.voucher:read vì controller đọc lại chứng từ để trả ETag.
+    static-grants:
+      # sales.a (tenant A): lập, sửa, gửi duyệt
+      0193a000-0000-7000-8000-0000000000a1:
+        - sales.quote:create
+        - sales.order:read
+        - sales.order:create
+        - tst.voucher:create
+        - tst.voucher:edit
+        - tst.voucher:read
+      # salesmgr.a (tenant A): duyệt
+      0193a000-0000-7000-8000-0000000000a2:
+        - sales.order:read
+        - sales.order:approve
+        - tst.voucher:read
+        - tst.voucher:approve
+      # admin.b (tenant B): duyệt
+      0193a000-0000-7000-8000-0000000000b0:
+        - platform.user:manage
+        - platform.actuator:read
+        - tst.voucher:read
+        - tst.voucher:approve
+      # sales.b (tenant B): lập, sửa, gửi duyệt
+      0193a000-0000-7000-8000-0000000000b1:
+        - sales.quote:create
+        - sales.order:read
+        - sales.order:create
+        - tst.voucher:create
+        - tst.voucher:edit
+        - tst.voucher:read

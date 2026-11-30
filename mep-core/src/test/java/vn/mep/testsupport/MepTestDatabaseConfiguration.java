@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 import net.ttddyy.dsproxy.support.ProxyDataSource;
 import net.ttddyy.dsproxy.support.ProxyDataSourceBuilder;
 import org.flywaydb.core.api.Location;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -99,13 +100,19 @@ public class MepTestDatabaseConfiguration {
     /** Nối thư mục migration của test vào danh sách {@code spring.flyway.locations} sẵn có, không thay thế. */
     @Bean
     FlywayConfigurationCustomizer testMigrationLocation() {
-        return configuration -> {
-            List<String> locations = new ArrayList<>();
-            for (Location location : configuration.getLocations()) {
-                locations.add(location.getDescriptor());
-            }
-            locations.add(TEST_MIGRATION_LOCATION);
-            configuration.locations(locations.toArray(String[]::new));
-        };
+        return MepTestDatabaseConfiguration::addTestMigrationLocation;
+    }
+
+    /**
+     * Thêm thư mục migration của test vào cấu hình Flyway, giữ nguyên các thư mục sẵn có. Dùng chung với ứng dụng đo tải
+     * ({@code vn.mep.testsupport.perf.PerfConfiguration}), cũng cần schema {@code tst} nhưng không kéo cả cấu hình test này.
+     */
+    public static void addTestMigrationLocation(FluentConfiguration configuration) {
+        List<String> locations = new ArrayList<>();
+        for (Location location : configuration.getLocations()) {
+            locations.add(location.getDescriptor());
+        }
+        locations.add(TEST_MIGRATION_LOCATION);
+        configuration.locations(locations.toArray(String[]::new));
     }
 }

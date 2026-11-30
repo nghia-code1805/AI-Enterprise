@@ -14,6 +14,11 @@
     <name>MEP Core</name>
     <description>Lõi modular monolith: 1 JAR, 2 profile (api | worker), 11 module nghiệp vụ và nền tảng</description>
 
+    <properties>
+        <!-- Module chạy được: bật lại spring-boot:run / test-run (pom gốc tắt mặc định cho mep-parent và mep-contracts). -->
+        <spring-boot.run.skip>false</spring-boot.run.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>vn.mep</groupId>
