@@ -1,0 +1,92 @@
+# Luật cảnh báo của MEP (M6). Mọi tên metric và giá trị nhãn ở đây được ObservabilityAssetsIT đối chiếu với thân thật của
+# /actuator/prometheus: đổi tên metric ở code mà không sửa file này thì build đỏ.
+#
+# Nhãn `job` của scrape job (mep-core-api, mep-core-worker, mep-gateway) trùng nhãn `job` của mep_job_* (tên job nền): số liệu mep_job_*
+# mang tên job nền ở `exported_job`. Luật nào về job nền phải dùng `exported_job`, không dùng `job`.
+#
+# Outbox: mỗi bản worker báo cùng một số liệu toàn cục (hàng đợi dùng chung), nên khi gộp nhiều bản dùng max, không dùng sum.
+groups:
+  - name: mep-outbox
+    rules:
+      - alert: OutboxOldestPendingTooOld
+        expr: max by (application) (mep_outbox_pending_oldest_age_seconds) > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sự kiện outbox chờ quá 5 phút chưa được xử lý"
+          description: >-
+            Sự kiện PENDING cũ nhất của outbox ({{ $labels.application }}) đã chờ {{ $value | humanizeDuration }}, quá 5 phút liên tục.
+            Có việc kẹt: kiểm tra core-worker còn chạy không (TargetDown), log của handler lỗi và bảng plt.outbox_event.
+
+      - alert: OutboxFailedEvents
+        expr: mep_outbox_events{status="failed"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Có sự kiện outbox hết số lần thử (FAILED)"
+          description: >-
+            {{ $value }} sự kiện outbox ở trạng thái FAILED (instance {{ $labels.instance }}). Chúng không tự chạy lại và chờ người xử lý:
+            tìm nguyên nhân trong log của worker (theo traceId của sự kiện) rồi đặt lại sự kiện.
+
+      - alert: OutboxScanFailing
+        expr: increase(mep_outbox_scan_errors_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Poller outbox quét lỗi"
+          description: >-
+            Poller outbox của {{ $labels.instance }} có lần quét thất bại trong 5 phút qua (thường do database không với tới được hoặc
+            lỗi truy vấn). Hàng đợi có thể trông bình thường vì các gauge giữ giá trị của lần quét thành công cuối. Xem log ERROR của worker.
+
+  - name: mep-jobs
+    rules:
+      - alert: JobFailing
+        expr: increase(mep_job_runs_total{result="failure"}[1h]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Job {{ $labels.exported_job }} có lần chạy thất bại trong 1 giờ qua"
+          description: >-
+            Job {{ $labels.exported_job }} (instance {{ $labels.instance }}) thất bại {{ $value | printf "%.0f" }} lần trong 1 giờ qua.
+            Xem plt.job_run (dòng FAILED có error_message) và log ERROR của worker theo traceId.
+
+  - name: mep-availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Không scrape được {{ $labels.job }}"
+          description: >-
+            Prometheus không đọc được cổng quản lý của {{ $labels.job }} ({{ $labels.instance }}) trong 2 phút: tiến trình đã dừng hoặc cổng
+            quản lý không với tới được. Kiểm tra tiến trình và /actuator/health/readiness trên cổng quản lý.
+
+      - alert: ApiHighErrorRate
+        expr: >-
+          sum by (application, role) (rate(http_server_requests_seconds_count{status=~"5.."}[10m]))
+          / sum by (application, role) (rate(http_server_requests_seconds_count[10m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tỉ lệ lỗi 5xx của {{ $labels.application }}/{{ $labels.role }} trên 1%"
+          description: >-
+            {{ $value | humanizePercentage }} số request của {{ $labels.application }}/{{ $labels.role }} trả 5xx trong 10 phút qua.
+            Xem bảng "Lỗi theo mã" của dashboard MEP - Tổng quan để biết mã MEP-... nào, rồi log ERROR theo traceId.
+
+      - alert: HikariPoolSaturated
+        expr: hikaricp_connections_active / hikaricp_connections_max >= 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pool kết nối {{ $labels.pool }} của {{ $labels.application }}/{{ $labels.role }} dùng từ 90% trở lên"
+          description: >-
+            Pool {{ $labels.pool }} ({{ $labels.instance }}) dùng {{ $value | humanizePercentage }} số kết nối tối đa suốt 5 phút:
+            request sắp phải chờ kết nối (xem hikaricp_connections_pending). Tìm truy vấn chậm hoặc transaction giữ kết nối lâu.

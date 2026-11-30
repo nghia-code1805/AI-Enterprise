@@ -1,0 +1,14 @@
+# Nạp dashboard từ thư mục (compose mount infra/observability/grafana/dashboards vào /var/lib/grafana/dashboards).
+# File JSON là nguồn thật: sửa trên giao diện không ghi ngược lại file (allowUiUpdates: false), muốn đổi thì sửa file.
+apiVersion: 1
+
+providers:
+  - name: MEP
+    orgId: 1
+    folder: MEP
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

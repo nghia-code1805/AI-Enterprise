@@ -7,6 +7,7 @@
 # `docker compose up -d` (không profile) chỉ chạy postgres và keycloak như trước: lõi và gateway chạy bằng IDE hoặc java -jar.
 # `docker compose --profile app up -d` chạy thêm ba ảnh ứng dụng (core-api, core-worker, integration-gateway), CHỈ để thử đường Docker
 # (infra/docker/README.md, infra/docker/smoke.sh): cấu hình của ba dịch vụ đó là cấu hình DEV (profile dev, bí mật dev), không dùng cho môi trường thật.
+# `docker compose --profile observability up -d` chạy thêm Prometheus và Grafana (infra/observability/README.md); ghép được với profile app.
 name: mep
 
 services:
@@ -156,6 +157,45 @@ services:
     depends_on:
       core-api:
         condition: service_healthy
+
+  # ---- Profile observability: Prometheus + Grafana (infra/observability/README.md) ------------------------------------------------
+
+  prometheus:
+    profiles: [observability]
+    # Tag cố định, không dùng latest.
+    image: prom/prometheus:v3.5.0
+    command:
+      # prometheus.yml: ba ứng dụng chạy NGOÀI compose (host.docker.internal). Khi chạy bằng --profile app đặt
+      # PROMETHEUS_CONFIG=prometheus.compose.yml (scrape theo tên service).
+      - --config.file=/etc/prometheus/${PROMETHEUS_CONFIG:-prometheus.yml}
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./infra/observability/prometheus:/etc/prometheus:ro
+    extra_hosts:
+      # Linux không có sẵn tên này (Docker Desktop có): trỏ về máy chủ để scrape cổng quản lý của ứng dụng chạy ngoài compose.
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Chỉ loopback: giao diện Prometheus không có xác thực.
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.3.0
+    environment:
+      # Tài khoản quản trị: CHỈ dành cho máy dev. Môi trường thật đặt mật khẩu từ kho bí mật, không dùng mặc định này.
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   pgdata:

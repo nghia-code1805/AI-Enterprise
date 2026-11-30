@@ -1,0 +1,726 @@
+{
+  "id": null,
+  "uid": "mep-overview",
+  "title": "MEP - Tổng quan",
+  "description": "HTTP, lỗi API theo mã, JVM và pool kết nối của lõi (api, worker) và gateway. Nguồn: /actuator/prometheus ở cổng quản lý.",
+  "tags": [
+    "mep"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "15s",
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "application",
+        "label": "Ứng dụng",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mep-prometheus"
+        },
+        "query": {
+          "query": "label_values(jvm_memory_used_bytes, application)",
+          "refId": "var-application"
+        },
+        "definition": "label_values(jvm_memory_used_bytes, application)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "role",
+        "label": "Vai trò",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mep-prometheus"
+        },
+        "query": {
+          "query": "label_values(jvm_memory_used_bytes{application=~\"$application\"}, role)",
+          "refId": "var-role"
+        },
+        "definition": "label_values(jvm_memory_used_bytes{application=~\"$application\"}, role)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mep-prometheus"
+        },
+        "query": {
+          "query": "label_values(jvm_memory_used_bytes{application=~\"$application\",role=~\"$role\"}, instance)",
+          "refId": "var-instance"
+        },
+        "definition": "label_values(jvm_memory_used_bytes{application=~\"$application\",role=~\"$role\"}, instance)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Target đang chạy (up)",
+      "description": "1 = Prometheus đọc được cổng quản lý, 0 = không (tiến trình dừng hoặc cổng không với tới). Cảnh báo TargetDown.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "up",
+          "legendFormat": "{{job}} {{instance}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Request mỗi giây theo uri",
+      "description": "uri là mẫu đường dẫn (/api/documents/{id}), không phải id thật.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "sum by (application, uri) (rate(http_server_requests_seconds_count{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{application}} {{uri}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "p95 thời gian trả lời theo uri",
+      "description": "Tính từ bucket http_server_requests_seconds_bucket (mốc 25 ms đến 10 s, có mốc 300 ms). Giá trị là nội suy giữa hai mốc.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, application, uri) (rate(http_server_requests_seconds_bucket{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}[$__rate_interval])))",
+          "legendFormat": "{{application}} {{uri}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Tỉ lệ lỗi 5xx",
+      "description": "Cảnh báo ApiHighErrorRate: trên 1% trong 10 phút.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "sum by (application, role) (rate(http_server_requests_seconds_count{application=~\"$application\",role=~\"$role\",instance=~\"$instance\",status=~\"5..\"}[$__rate_interval])) / sum by (application, role) (rate(http_server_requests_seconds_count{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{application}}/{{role}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Lỗi API theo mã (mep_api_errors_total)",
+      "description": "Mỗi thân lỗi ProblemDetail dựng ra tăng bộ đếm theo mã MEP-... Client ngắt kết nối không được đếm.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "sum by (code, status) (rate(mep_api_errors_total{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{code}} ({{status}})",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "JVM heap đang dùng",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "sum by (application, role, instance) (jvm_memory_used_bytes{application=~\"$application\",role=~\"$role\",instance=~\"$instance\",area=\"heap\"})",
+          "legendFormat": "{{application}}/{{role}} đang dùng",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "sum by (application, role, instance) (jvm_memory_committed_bytes{application=~\"$application\",role=~\"$role\",instance=~\"$instance\",area=\"heap\"})",
+          "legendFormat": "{{application}}/{{role}} đã cấp phát",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "GC: thời gian dừng (giây dừng mỗi giây)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 20,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "sum by (application, role, instance) (rate(jvm_gc_pause_seconds_sum{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{application}}/{{role}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Số luồng JVM",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 20,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "jvm_threads_live_threads{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}",
+          "legendFormat": "{{application}}/{{role}} đang sống",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "jvm_threads_peak_threads{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}",
+          "legendFormat": "{{application}}/{{role}} đỉnh",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Hikari: kết nối đang dùng và tối đa",
+      "description": "Cảnh báo HikariPoolSaturated: dùng từ 90% tối đa trong 5 phút.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "hikaricp_connections_active{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}",
+          "legendFormat": "{{application}}/{{role}} {{pool}} đang dùng",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "hikaricp_connections_max{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}",
+          "legendFormat": "{{application}}/{{role}} {{pool}} tối đa",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Hikari: yêu cầu kết nối đang chờ",
+      "description": "Lớn hơn 0 kéo dài nghĩa là request phải chờ kết nối.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "hikaricp_connections_pending{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}",
+          "legendFormat": "{{application}}/{{role}} {{pool}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "CPU của tiến trình",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mep-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mep-prometheus"
+          },
+          "expr": "process_cpu_usage{application=~\"$application\",role=~\"$role\",instance=~\"$instance\"}",
+          "legendFormat": "{{application}}/{{role}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

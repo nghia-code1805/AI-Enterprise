@@ -1,0 +1,36 @@
+# Prometheus cho MEP khi ba ảnh ứng dụng chạy trong compose (`docker compose --profile app --profile observability up -d` với
+# PROMETHEUS_CONFIG=prometheus.compose.yml): scrape cổng quản lý của chúng qua tên service trên mạng compose. Giống prometheus.yml ở mọi
+# điểm khác (nhãn, `exported_job`, không honor_labels, không Alertmanager); đọc ghi chú ở đó.
+#
+# Cổng quản lý (không cần token, chỉ phục vụ /actuator/health/**, /actuator/info, /actuator/prometheus): lõi api 8182, lõi worker 8183,
+# gateway 8191. KHÔNG scrape cổng ứng dụng 8180/8181/8190: ở đó /actuator/prometheus cần token hoặc không có.
+#
+# Nhãn `application` (mep-core, mep-integration) và `role` (api, worker, gateway) do chính ứng dụng gắn vào mọi số liệu
+# (management.metrics.tags), nên KHÔNG đặt lại ở đây. `job` ở dưới là tên scrape job; số liệu mep_job_* cũng mang nhãn `job` (tên job
+# nền), nên Prometheus đổi nhãn của số liệu thành `exported_job` (mặc định, khi không có honor_labels). KHÔNG bật honor_labels:
+# luật cảnh báo và dashboard dùng `exported_job` (README.md, mục "Nhãn job"; ObservabilityAssetsIT giữ điều này).
+global:
+  scrape_interval: 15s # khớp chu kỳ hỏi 15 giây của giao diện (ADR 0007)
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+# Không có Alertmanager: cảnh báo hiện ở giao diện Prometheus (/alerts) và Grafana. Định tuyến thông báo (email, chat, trực) thuộc hạ tầng
+# triển khai thật, ngoài phạm vi M6.
+
+scrape_configs:
+  - job_name: mep-core-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["core-api:8182"]
+
+  - job_name: mep-core-worker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["core-worker:8183"]
+
+  - job_name: mep-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["integration-gateway:8191"]

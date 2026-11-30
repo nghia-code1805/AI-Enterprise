@@ -1,0 +1,14 @@
+# Nguồn dữ liệu Prometheus cho Grafana (provisioning). uid cố định: dashboard tham chiếu đúng uid này, và ObservabilityAssetsIT giữ
+# hai nơi khớp nhau. Tên service `prometheus` là của docker compose (profile observability).
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: mep-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s # bằng scrape_interval, để $__rate_interval tính đúng

@@ -197,6 +197,12 @@ management:
       # Nhãn chung của mọi số liệu (Prometheus phân biệt ba target): application ở đây, role ở application-api.yml / application-worker.yml.
       # Chỉ nhãn tĩnh; không bao giờ tenantId hay userId (số lượng chuỗi thời gian không giới hạn, và lộ danh tính vào kho số liệu).
       application: mep-core
+    distribution:
+      # Bucket cho http.server.requests (nhãn le của http_server_requests_seconds_bucket): bảng điều khiển tính p95 theo uri bằng
+      # histogram_quantile. Dùng mốc SLO (10 bucket) thay cho percentiles-histogram (hàng chục bucket) để số chuỗi thời gian
+      # = số bucket x số mẫu uri x status x method còn vừa với Prometheus dev. Có mốc 300ms vì mục tiêu p95 của M6 là dưới 300 ms.
+      slo:
+        http.server.requests: 25ms,50ms,100ms,200ms,300ms,500ms,1s,2500ms,5s,10s
   endpoints:
     web:
       exposure:
