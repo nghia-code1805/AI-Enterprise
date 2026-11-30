@@ -31,7 +31,7 @@ Tất cả cổng publish bind `127.0.0.1` (không `0.0.0.0`). Biến ở cột 
 
 ## Cổng quản lý: không xác thực, không mở ra ngoài
 
-Health, probe và `/actuator/prometheus` chỉ có ở cổng quản lý (8182/8183/8191), **không cần token**. Trên cổng ứng dụng `/actuator/*` là 404 (lõi) hoặc 403 (gateway). Vì thế:
+Health, probe và `/actuator/prometheus` chỉ có ở cổng quản lý (8182/8183/8191), **không cần token**. Ở cổng ứng dụng của lõi `/actuator/health/**` là 404, đường actuator khác là 401 khi chưa có token (404 khi có token và quyền); gateway trả 403 cho mọi đường. Vì thế:
 
 - compose chỉ publish cổng quản lý ở `127.0.0.1`; smoke kiểm điều đó. Prometheus (Task 9) và probe của hạ tầng đi qua mạng compose hoặc loopback, không qua cổng ứng dụng.
 - Triển khai thật: không route cổng quản lý ra load balancer công cộng hay internet; chỉ mạng nội bộ của hạ tầng.
@@ -53,7 +53,15 @@ Health, probe và `/actuator/prometheus` chỉ có ở cổng quản lý (8182/8
 
 Không bí mật nào nằm trong ảnh. Môi trường thật: `MEP_GATEWAY_CLIENT_SECRET`, mật khẩu database, v.v. lấy từ kho bí mật của nền tảng triển khai, không đặt trong compose này.
 
-Giới hạn bộ nhớ trong compose (`mem_limit`): core-api 512m, core-worker 448m, gateway 320m (heap tối đa 75% giới hạn). Số đo thật ở `.superpowers/sdd/2026-11-25-base-m6-van-hanh-chiu-tai/task-8-report.md`.
+Giới hạn bộ nhớ trong compose (`mem_limit`): core-api 512m, core-worker 448m, gateway 320m (heap tối đa 75% giới hạn). Số đo lúc rỗi, sau vài request và chưa có tải:
+
+| Dịch vụ | Dùng thực | Giới hạn | Tỉ lệ |
+|---|---|---|---|
+| core-api | 363,8 MiB | 512m | 71% |
+| core-worker | 323,2 MiB | 448m | 72% |
+| integration-gateway | 182,6 MiB | 320m | 57% |
+
+**Các giới hạn này chỉ dành cho dev, không phải mẫu cho production.** `MaxRAMPercentage=75` ở giới hạn 512m chỉ chừa 128 MB ngoài heap, trong khi phần ngoài heap (metaspace, mã đã biên dịch, ngăn xếp luồng, bộ đệm trực tiếp) đo được khoảng 150 MB: khi heap nở sát trần, cgroup có thể giết tiến trình (exit 137) trước khi `ExitOnOutOfMemoryError` kịp tác dụng. Production phải chừa ít nhất khoảng 200 MB ngoài heap (nâng giới hạn container) hoặc hạ `MaxRAMPercentage` xuống 60–65, rồi đo lại dưới tải thật.
 
 ## Keycloak: `iss` công khai và đường nội bộ
 

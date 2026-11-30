@@ -19,7 +19,7 @@ Lõi chỉ có một JAR/ảnh (`mep-core`), vai trò chọn bằng `SPRING_PROF
 Cổng quản lý (8182, 8183, 8191) phục vụ `/actuator/health/**`, `/actuator/info` và `/actuator/prometheus` **không cần token** và bind mọi giao diện. Vì vậy:
 
 - Chỉ Prometheus và probe của hạ tầng (kubelet, load balancer nội bộ, health check của orchestrator) được tới nó, qua mạng nội bộ. **Không đưa vào cấu hình load balancer công cộng, ingress hay port-forward ra internet.**
-- Cổng ứng dụng không phục vụ actuator (`/actuator/*` là 404 ở lõi, 403 ở gateway): đừng cấu hình probe hay scrape vào cổng ứng dụng, và đừng dựa vào quyền `platform.actuator:read` để mở actuator ở cổng đó.
+- Cổng ứng dụng không phục vụ actuator (ở lõi `/actuator/health/**` là 404, mọi đường actuator khác là 401 khi chưa có token, 403 khi có token nhưng thiếu quyền và 404 khi có quyền (không bao giờ ra số liệu); gateway trả 403 cho mọi đường): đừng cấu hình probe hay scrape vào cổng ứng dụng, và đừng dựa vào quyền `platform.actuator:read` để mở actuator ở cổng đó.
 - Đặt `MEP_*_MANAGEMENT_PORT` là một số khác cổng ứng dụng. Để trống hay trùng cổng ứng dụng thì luật mở cổng quản lý không khớp (đóng): ứng dụng vẫn an toàn nhưng không còn health/metric cho hạ tầng; đó là cấu hình sai, không phải cách tắt.
 - Số liệu không mang `tenantId`/`userId`, nhưng vẫn lộ cấu trúc API và tải: giữ trong mạng nội bộ.
 
@@ -51,7 +51,7 @@ Giá trị mặc định ở `application*.yml` chỉ hợp với máy dev (kh�
 | | `MEP_TRACING_SAMPLING` (mặc định 0.1) | có | có | có | Tỷ lệ lấy mẫu span để xuất; `traceId` vẫn lan truyền và vào log dù không được lấy mẫu |
 | Log | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | không đặt | không đặt | không đặt | Mặc định đã là JSON ECS; chỉ đặt `ecs` khi chạy với profile `dev` mà vẫn muốn JSON |
 | Khác | `SPRING_THREADS_VIRTUAL_ENABLED` | không đặt (tắt) | không đặt | không đặt | Giữ tắt theo số đo ([ADR 0019](../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md)) |
-| Ảnh | `JAVA_TOOL_OPTIONS`, `TZ` | đặt sẵn trong ảnh (`-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`, `Asia/Ho_Chi_Minh`) | | | Cron của job theo `mep.jobs.zone`, không theo `TZ` |
+| Ảnh | `JAVA_TOOL_OPTIONS`, `TZ` | đặt sẵn trong ảnh (`-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`, `Asia/Ho_Chi_Minh`) | | | Cron của job theo `mep.jobs.zone`, không theo `TZ`. Giới hạn `mem_limit` của compose chỉ dành cho dev: `MaxRAMPercentage=75` chỉ chừa 128 MB ngoài heap ở 512m trong khi phần ngoài heap đo khoảng 150 MB, nên production phải chừa ít nhất khoảng 200 MB ngoài heap hoặc hạ `MaxRAMPercentage` xuống 60–65 (số đo ở [infra/docker/README.md](../../infra/docker/README.md)) |
 
 Số liệu và log đều không có `tenantId` hay `userId` trong **nhãn** metric; `tenantId`, `userId` (api) hay `actor` + `tenantId` (worker) chỉ xuất hiện trong dòng log.
 
