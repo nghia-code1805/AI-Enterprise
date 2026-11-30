@@ -69,7 +69,7 @@ Quyền `tst.voucher:*` cấp sẵn cho bốn người dùng mẫu ở `applicat
 | A | `sales.a` | `salesmgr.a` |
 | B | `sales.b` | `admin.b` |
 
-Quyền `platform.actuator:read` không cần cho đo tải: actuator chạy ở cổng quản lý riêng, không dùng token.
+Quyền `platform.actuator:read` không cần cho đo tải: actuator chạy ở cổng quản lý riêng, không dùng token, nên `application-perf.yml` không cấp nó (cũng không cấp `platform.user:manage` cho `admin.b`).
 
 ### Đừng dùng database dev
 
@@ -107,6 +107,7 @@ k6 in phần `THRESHOLDS` đầu tiên: `✓` là đạt, `✗` là vượt ngư
 | Ngưỡng | Nghĩa |
 |---|---|
 | `http_req_failed rate<0.001` | Dưới 0,1 % request lỗi (HTTP 4xx/5xx hay lỗi mạng), gồm cả request lấy token |
+| `dropped_iterations count==0` | (`voucher-flow`, `all`) Không vòng chứng từ nào bị bỏ vì hết VU: bỏ vòng nghĩa là tải thật thấp hơn `RATE`, mọi ngưỡng độ trễ đo bài nhẹ hơn dự định. Tăng `MAX_VUS` nếu vượt |
 | `http_req_duration{name:updates} p(95)<300` | p95 của `/api/updates` dưới 300 ms |
 | `http_req_duration{name:voucher_create\|voucher_submit\|voucher_approve} p(95)<300` | p95 từng bước của luồng chứng từ dưới 300 ms |
 | `checks rate>0.999` | Các kiểm tra nội dung (mã 200/201, có `ETag`, có `version`, chứng từ `APPROVED` có số) gần như luôn đạt |
@@ -117,7 +118,7 @@ Request lấy token gắn nhãn `name:token`, tách khỏi số liệu của API
 
 - **Người dùng chia đều tenant:** VU thứ i thuộc tenant `TENANTS[i mod số tenant]` rồi lần lượt qua người dùng mẫu của tenant đó (tenant A có 5, tenant B có 2).
 - **Lệch pha:** vòng đầu của mỗi VU nghỉ ngẫu nhiên 0–15 giây trước khi hỏi, để 500 VU không đồng loạt gõ cửa cùng giây; sau đó mỗi vòng là một lần hỏi rồi `sleep(15)`. Nếu `hasMore=true` k6 hỏi tiếp ngay (như giao diện); `reset=true` chỉ cần nhận `version` mới.
-- **Token (`lib/auth.js`):** đăng nhập mật khẩu 500 lần ở Keycloak là điểm nghẽn riêng, nên `setup()` chỉ đăng nhập một lần cho 7 người dùng mẫu (4 người khi chỉ chạy `voucher-flow`) rồi k6 sao token và refresh token cho mọi VU. Token sống 300 giây; mỗi VU tự làm mới khi còn dưới 60 giây **cộng độ lệch ngẫu nhiên 0–120 giây riêng của nó** (bằng refresh token, rẻ hơn đăng nhập mật khẩu; hỏng thì đăng nhập mật khẩu), nên cả 500 VU làm mới rải đều trong hai phút chứ không dồn một lúc.
+- **Token (`lib/auth.js`):** đăng nhập mật khẩu 500 lần cùng lúc là điểm nghẽn riêng ở Keycloak, nên `setup()` chỉ đăng nhập một lần cho 7 người dùng mẫu (4 người khi chỉ chạy `voucher-flow`) và k6 sao **access token** (sống 300 giây) cho mọi VU. Realm dev xoay refresh token (`revokeRefreshToken=true`, `refreshTokenMaxReuse=0`): mỗi refresh token chỉ dùng một lần, nên các VU **không** dùng chung refresh token (chỉ một VU làm mới được, còn lại nhận 400). Mỗi VU làm mới khi token còn dưới 60 giây **cộng độ lệch ngẫu nhiên 0–120 giây riêng của nó**, tức tại 120–240 giây kể từ lúc cấp. Lần làm mới đầu của VU là đăng nhập mật khẩu (VU chưa có refresh token riêng), rải ~500 lần trong hai phút (chừng 4 lần mỗi giây); lần đó cho VU refresh token riêng, từ đó các lần làm mới dùng refresh token của VU (rẻ hơn: không băm mật khẩu). Kỳ vọng với 500 VU: sau đợt đăng nhập đầu, mỗi VU gọi Keycloak một lần mỗi 120–240 giây (trung bình 180 giây), tức chừng 2,8 lần mỗi giây, khoảng 170 lần mỗi phút. Request token gắn `name:token` và **vẫn tính** vào `http_req_failed` toàn cục (token lỗi dẫn tới 401 ở API: lỗi thật của bài đo); khi ngưỡng đó vượt, xem `http_req_failed{name:token}` để biết lỗi từ Keycloak hay từ lõi.
 - **Chứng từ:** mỗi lần lặp lập (`POST`), gửi duyệt (`POST`), rồi duyệt (`POST` kèm `If-Match` là `ETag` của lần gửi duyệt). Mọi `POST` mang `Idempotency-Key` duy nhất theo lần chạy, lần lặp và bước. Bộ cấp số của ứng dụng đo tải (`PerfNumberAllocator`) ghép thời điểm khởi động vào số chứng từ nên chạy lại ứng dụng trên cùng database không bị trùng số.
 
 ## Dọn dữ liệu đo

@@ -23,7 +23,11 @@ import vn.mep.platform.kernel.DocumentErrorCode;
  * {@code ObjectProvider.getIfAvailable}, mà có hai bean {@link DocumentNumberAllocator} thì ném
  * {@code NoUniqueBeanDefinitionException} ở mọi test tích hợp có duyệt chứng từ. Cách gỡ: xóa lớp này và dòng
  * {@code @Import} của nó ở {@code MepTestDatabaseConfiguration}, rồi cấu hình đánh số cho loại {@link SampleVoucher#DOCUMENT_TYPE}
- * bằng dữ liệu của {@code plt.doc_sequence} trong test (giữ bộ test {@code DocumentLifecycleIT} chạy trên bộ cấp số thật). Nếu
+ * bằng dữ liệu của {@code plt.doc_sequence} trong test (giữ bộ test {@code DocumentLifecycleIT} chạy trên bộ cấp số thật). Ứng dụng đo tải
+ * ({@code vn.mep.testsupport.perf}, M6) có bản sao riêng {@code PerfNumberAllocator} (đăng ký ở {@code PerfConfiguration}, số có thêm thời điểm khởi động
+ * để chạy lại trên cùng database không trùng): cũng phải gỡ ở bước đó, xóa lớp và bean {@code perfNumberAllocator}, rồi để ứng dụng đo tải dùng bộ cấp
+ * số thật (cấu hình đánh số của loại {@code SAMPLE_VOUCHER} cho hai tenant mẫu qua dữ liệu {@code plt.doc_sequence}); nếu không, {@code NoUniqueBeanDefinitionException}
+ * ở ứng dụng đo tải. Nếu
  * cần giữ bản này song song thì đánh dấu {@code @Primary}, nhưng đó là lối tạm: nó che bộ cấp số thật khỏi các test.
  */
 @TestComponent

@@ -26,6 +26,9 @@ export const voucherThresholds = {
   'http_req_duration{name:voucher_submit}': [`p(95)<${P95_MS}`],
   'http_req_duration{name:voucher_approve}': [`p(95)<${P95_MS}`],
   checks: ['rate>0.999'],
+  // constant-arrival-rate bỏ vòng lặp khi hết VU (maxVUs) để giữ tốc độ: lúc đó lõi chậm tới mức tải thật thấp hơn RATE đã khai và mọi
+  // ngưỡng độ trễ ở trên đo một bài tải nhẹ hơn dự định. Cổng yêu cầu không bỏ vòng nào (count==0): tăng MAX_VUS nếu k6 báo bỏ vòng.
+  dropped_iterations: ['count==0'],
 };
 
 export const voucherScenario = {

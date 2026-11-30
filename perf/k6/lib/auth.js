@@ -1,14 +1,18 @@
 // Lấy và làm mới token người dùng cho k6 (client mep-dev-cli của realm mep, chỉ dev/test).
 //
-// Vấn đề: 500 người dùng ảo cùng đăng nhập bằng mật khẩu sẽ đè Keycloak (băm mật khẩu tốn CPU) và k6 không có bộ nhớ chung giữa
-// các VU. Cách làm:
-//   1. setup() chạy một lần, đăng nhập bằng mật khẩu một nhóm nhỏ người dùng mẫu (7 người của hai tenant) và trả về token + refresh
-//      token. k6 sao dữ liệu đó cho mọi VU: không VU nào đăng nhập lúc khởi động.
-//   2. Mỗi VU giữ bản sao riêng trong bộ nhớ module. Token sống khoảng 300 giây; VU làm mới khi còn dưới 60 giây CỘNG một độ lệch ngẫu
-//      nhiên 0-120 giây của riêng nó (nên các VU làm mới rải đều trong khoảng 2 phút chứ không đồng loạt), bằng refresh token
-//      (rẻ hơn đăng nhập mật khẩu nhiều: không băm). Refresh token do setup() cấp dùng chung được cho nhiều VU vì realm dev không xoay
-//      refresh token; nếu làm mới thất bại thì VU đăng nhập lại bằng mật khẩu.
-//   3. Mọi lần gọi Keycloak gắn nhãn name:token để tách khỏi số liệu của API.
+// Vấn đề: 500 người dùng ảo cùng đăng nhập bằng mật khẩu lúc khởi động sẽ đè Keycloak (băm mật khẩu tốn CPU) và k6 không có bộ nhớ
+// chung giữa các VU. Realm dev đặt revokeRefreshToken=true và refreshTokenMaxReuse=0: mỗi refresh token chỉ dùng MỘT lần (làm mới xong
+// thì token cũ bị thu hồi, phản hồi mang refresh token mới). Vì vậy KHÔNG được cho nhiều VU dùng chung một refresh token: chỉ VU đầu tiên
+// làm mới được, các VU còn lại nhận 400 invalid_grant (đều tính vào http_req_failed). Cách làm:
+//   1. setup() chạy một lần, đăng nhập bằng mật khẩu một nhóm nhỏ người dùng mẫu (7 người của hai tenant) và trả về ACCESS token (sống
+//      300 giây). k6 sao dữ liệu đó cho mọi VU: không VU nào đăng nhập lúc khởi động. Refresh token của setup() không được dùng.
+//   2. Mỗi VU giữ bản sao riêng trong bộ nhớ module và làm mới khi token còn dưới 60 giây CỘNG một độ lệch ngẫu nhiên 0-120 giây của riêng
+//      nó, tức tại 120-240 giây kể từ lúc cấp. Lần làm mới ĐẦU của VU là đăng nhập mật khẩu (VU chưa có refresh token của riêng nó), nên
+//      ~500 lần đăng nhập mật khẩu rải trong hai phút (chừng 4 lần mỗi giây). Lần đó cho VU refresh token RIÊNG; từ đó mọi lần làm mới
+//      dùng refresh token của VU (rẻ hơn đăng nhập mật khẩu: không băm), nhận refresh token mới rồi thay vào. Làm mới hỏng thì VU
+//      đăng nhập mật khẩu lại.
+//   3. Mọi lần gọi Keycloak gắn nhãn name:token để tách khỏi số liệu của API. Lỗi token vẫn tính vào http_req_failed toàn cục (cố ý: token
+//      lỗi dẫn tới 401 ở API, nên đó là lỗi thật của bài đo).
 import http from 'k6/http';
 import { check } from 'k6';
 import { KEYCLOAK_URL, REALM, CLIENT_ID } from './config.js';
@@ -91,9 +95,12 @@ export function tokenFor(username, seed) {
     if (initial === undefined) {
       throw new Error(`setup() không cấp token cho ${username}`);
     }
-    // Độ lệch của setup() là một con số chung cho mọi VU; mỗi VU bốc lại độ lệch riêng ngay từ lần dùng đầu.
+    // Độ lệch của setup() là một con số chung cho mọi VU; mỗi VU bốc lại độ lệch riêng ngay từ lần dùng đầu. Bỏ refresh token của setup():
+    // nó dùng một lần, chia cho nhiều VU thì chỉ một VU làm mới được (xem chú thích đầu file); lần làm mới đầu là đăng nhập mật khẩu.
     entry = {
-      ...initial,
+      accessToken: initial.accessToken,
+      refreshToken: undefined,
+      expiresAt: initial.expiresAt,
       refreshAt: initial.expiresAt - (MIN_SECONDS_LEFT + Math.random() * MAX_REFRESH_JITTER_SECONDS) * 1000,
     };
     cache[username] = entry;

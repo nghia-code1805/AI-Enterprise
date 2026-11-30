@@ -63,10 +63,8 @@ mep:
         - sales.order:approve
         - tst.voucher:read
         - tst.voucher:approve
-      # admin.b (tenant B): duyệt
+      # admin.b (tenant B): duyệt (không giữ platform.user:manage và platform.actuator:read của dev: luồng không cần)
       0193a000-0000-7000-8000-0000000000b0:
-        - platform.user:manage
-        - platform.actuator:read
         - tst.voucher:read
         - tst.voucher:approve
       # sales.b (tenant B): lập, sửa, gửi duyệt
