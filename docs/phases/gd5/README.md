@@ -11,6 +11,7 @@ Bảo trì thiết bị, lập lịch chi tiết (APS), kho nâng cao, BI, ứng
 ## Việc chính
 
 - [ ] Báo cáo & phân tích: DataSource trỏ bản sao chỉ đọc, view/materialized view trong schema `bi`, cache 15 giây
+- [ ] Pool đọc của `reporting` (việc hoãn từ M6, [ADR 0019](../../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md)): guard role mở kết nối lúc khởi động nên bản sao không với tới thì tiến trình không khởi động được; đổi thành guard mềm (bắt `DataAccessResourceFailureException`, ghi WARN, kiểm role ở lần mượn kết nối đầu), thêm timeout kết nối riêng, leak detection, thông điệp guard nêu tên pool
 - [ ] Bảo trì thiết bị (CMMS), lập lịch chi tiết (APS), kho nâng cao (WMS), quản lý vòng đời sản phẩm (PLM)
 - [ ] Ứng dụng di động / shopfloor-edge cho xưởng
 - [ ] Tích hợp máy chấm công, ngân hàng, thiết bị xưởng qua integration-gateway

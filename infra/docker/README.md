@@ -70,7 +70,7 @@ Healthcheck của Keycloak đọc `/health/ready` ở cổng quản lý 9000 c�
 
 ## Tắt êm
 
-`java` là PID 1 (ENTRYPOINT dạng exec) nên nhận SIGTERM trực tiếp. Api chờ request đang chạy tối đa 30 giây; worker chờ job đang chạy tối đa 30 giây (`await-termination-period`). Thời gian chờ của nền tảng (`stop_grace_period` của compose, `terminationGracePeriodSeconds` của Kubernetes) phải **lớn hơn 30 giây** (compose đặt 45 giây cho worker; mặc định 10 giây của Docker sẽ SIGKILL giữa chừng). Khi bắt đầu tắt, readiness chuyển sang không nhận request trước.
+`java` là PID 1 (ENTRYPOINT dạng exec) nên nhận SIGTERM trực tiếp. Api chờ request đang chạy tối đa 30 giây; worker chờ job đang chạy tối đa 30 giây (`await-termination-period`). Thời gian chờ của nền tảng (`stop_grace_period` của compose, `terminationGracePeriodSeconds` của Kubernetes) phải **lớn hơn 30 giây** (compose đặt 45 giây cho cả ba dịch vụ; mặc định 10 giây của Docker sẽ SIGKILL giữa chừng). Khi bắt đầu tắt, readiness chuyển sang không nhận request trước.
 
 ## `MEP_TRUSTED_PROXIES`: chạy sau reverse proxy
 

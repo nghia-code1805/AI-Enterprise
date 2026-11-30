@@ -88,6 +88,8 @@ services:
       dockerfile: mep-core/Dockerfile
     # Giới hạn bộ nhớ của container (MaxRAMPercentage=75 trong ảnh: heap tối đa 75% giới hạn này).
     mem_limit: 512m
+    # Tắt êm chờ request đang chạy tối đa 30 giây (spring.lifecycle.timeout-per-shutdown-phase): chừa dư để Docker không SIGKILL giữa chừng.
+    stop_grace_period: 45s
     environment:
       # api + dev: dev nạp quyền của người dùng mẫu (application-dev.yml) và client mep-dev-cli; CHỈ dành cho thử ở máy dev.
       SPRING_PROFILES_ACTIVE: api,dev
@@ -143,6 +145,8 @@ services:
       context: .
       dockerfile: mep-integration/Dockerfile
     mem_limit: 320m
+    # Như core-api: tắt êm chờ request tối đa 30 giây.
+    stop_grace_period: 45s
     environment:
       # Gateway từ chối khởi động khi client-secret còn là giá trị dev mà profile dev không bật (GatewayStartupGuard). Ở đây profile dev
       # bật để dùng secret dev của realm: CHỈ dành cho thử ở máy dev; môi trường thật đặt MEP_GATEWAY_CLIENT_SECRET từ kho bí mật.

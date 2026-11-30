@@ -214,8 +214,9 @@ management:
       # Hai nhóm cho probe của hạ tầng, gọi trên cổng quản lý (không cần token): liveness chỉ trả lời "tiến trình còn sống" (không
       # chạm database, để database trục trặc không làm orchestrator khởi động lại tiến trình), readiness trả lời "nhận request
       # được chưa" nên gồm pool chính của ứng dụng (bean dataSource, thành phần db/dataSource). Pool chỉ đọc của báo cáo
-      # (reportingDataSource, có thể là bản sao đọc riêng) cố ý KHÔNG nằm ở đây: nó hỏng thì api/worker vẫn ghi và đọc nghiệp vụ được,
-      # không được bị rút khỏi load balancer. /actuator/health (tổng hợp, không dùng cho probe) vẫn gồm cả hai pool để người vận hành
+      # (reportingDataSource, có thể là bản sao đọc riêng) cố ý KHÔNG nằm ở đây: khi tiến trình đang chạy, nó hỏng thì api/worker vẫn ghi và
+      # đọc nghiệp vụ được, không được bị rút khỏi load balancer. Giới hạn: guard role của pool đọc mở một kết nối lúc khởi động, nên bản
+      # sao không với tới thì tiến trình không khởi động được (cố ý, để role sai không lọt). /actuator/health (tổng hợp, không dùng cho probe) vẫn gồm cả hai pool để người vận hành
       # thấy bản sao hỏng. show-components cho thấy tên và trạng thái thành phần (không có chi tiết).
       group:
         liveness:

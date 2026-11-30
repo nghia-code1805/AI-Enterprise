@@ -28,8 +28,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * <p>
  * <b>Bảo vệ role.</b> Pool đọc đi qua {@link DatabaseRoleGuard} như pool chính: cấu hình tài khoản là superuser,
  * {@code BYPASSRLS} hoặc thành viên của role như vậy thì ứng dụng từ chối khởi động. Guard mở một kết nối lúc khởi động
- * nên cấu hình sai bị phát hiện ngay; ngoài việc đó pool tạo lười và {@code minimum-idle} là 0 nên không giữ kết nối khi
- * chưa dùng.
+ * nên cấu hình sai bị phát hiện ngay, và bản sao không với tới thì tiến trình cũng không khởi động được (cố ý, để role sai
+ * không lọt; chỉ khi tiến trình đang chạy thì bản sao hỏng mới không ảnh hưởng readiness); ngoài việc đó pool tạo lười và
+ * {@code minimum-idle} là 0 nên không giữ kết nối khi chưa dùng.
  * <p>
  * Gắn cho cả profile {@code api} lẫn {@code worker}. Giá trị phiên ({@code statement_timeout}, {@code lock_timeout}) lấy từ
  * cùng {@code spring.datasource.hikari.connection-init-sql} của pool chính.
@@ -45,9 +46,7 @@ class ReportingDataSourceConfiguration {
     HikariDataSource reportingDataSource(
             ReportingDataSourceProperties properties,
             @Value("${spring.datasource.hikari.connection-init-sql:}") String connectionInitSql) {
-        // Dựng bằng setter chứ không bằng HikariConfig: HikariDataSource(config) mở pool ngay, còn ở đây pool chỉ mở
-        // khi
-        // có kết nối đầu tiên.
+        // Dựng bằng setter chứ không bằng HikariConfig: HikariDataSource(config) mở pool ngay, còn ở đây pool chỉ mở khi có kết nối đầu tiên.
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setPoolName("mep-reporting");
         dataSource.setJdbcUrl(properties.url());
