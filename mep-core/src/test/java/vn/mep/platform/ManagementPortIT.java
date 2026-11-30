@@ -87,7 +87,7 @@ class ManagementPortIT {
                 .contains("http_server_requests_seconds_count")
                 .contains("mep_outbox_events");
         // Nhãn tĩnh phân biệt target; tên hai pool ổn định cho bảng điều khiển (Task 9).
-        assertThat(body).contains("application=\"mep-core\"").contains("role=\"");
+        assertThat(body).contains("application=\"mep-core\"").contains("role=\"worker\"");
         assertThat(body).contains("pool=\"mep-app\"").contains("pool=\"mep-reporting\"");
         // Nhãn uri là mẫu đường dẫn, không phải id thật.
         assertThat(body).contains("uri=\"" + TraceProbeController.BASE_PATH + "/echo/{id}\"");
@@ -209,17 +209,21 @@ class ManagementPortIT {
                                 appPort,
                                 "/actuator/prometheus",
                                 null,
-                                Map.of("X-Forwarded-Port", String.valueOf(managementPort)))
+                                Map.of("X-Forwarded-Proto", "http", "X-Forwarded-Port", String.valueOf(managementPort)))
                         .statusCode())
                 .isEqualTo(401);
-        assertThat(send(managementPort, "/api/me", null, Map.of("X-Forwarded-Port", String.valueOf(appPort)))
+        assertThat(send(
+                                managementPort,
+                                "/api/me",
+                                null,
+                                Map.of("X-Forwarded-Proto", "http", "X-Forwarded-Port", String.valueOf(appPort)))
                         .statusCode())
                 .isEqualTo(404);
         assertThat(send(
                                 managementPort,
                                 "/actuator/prometheus",
                                 null,
-                                Map.of("X-Forwarded-Port", String.valueOf(appPort)))
+                                Map.of("X-Forwarded-Proto", "http", "X-Forwarded-Port", String.valueOf(appPort)))
                         .statusCode())
                 .isEqualTo(200);
     }

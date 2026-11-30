@@ -52,8 +52,8 @@ import vn.mep.testsupport.security.LocalJwtIssuer;
  *   <li><b>Request:</b> một request đồng bộ đang chạy ({@code /api/test/slow}, chờ chốt) vẫn hoàn tất 200 sau khi việc tắt đã bắt đầu, còn kết
  *       nối mới bị từ chối (máy chủ đã đóng cổng nhận);</li>
  *   <li><b>Job của worker:</b> một việc {@code @Scheduled} đang chạy được chờ xong (không bị ngắt) rồi context mới đóng xong
- *       ({@code spring.lifecycle.timeout-per-shutdown-phase} ở pha dừng, rồi {@code spring.task.scheduling.shutdown.await-termination} ở
- *       bước hủy scheduler, {@code application-worker.yml}); trong lúc job chưa xong,
+ *       (chờ ở bước hủy scheduler: {@code spring.task.scheduling.shutdown.await-termination-period}, {@code application-worker.yml};
+ *       pha dừng của lifecycle không chờ job vì {@code await-termination=true} khiến {@code stop(callback)} gọi callback ngay); trong lúc job chưa xong,
  *       {@code close()} chưa trả về.</li>
  * </ul>
  * Đồng bộ bằng chốt ({@link CountDownLatch}) chứ không bằng thời gian ngủ: request và job chỉ ra khi test thả chốt; "việc tắt đã bắt
@@ -161,6 +161,12 @@ class GracefulShutdownIT {
                 "--spring.flyway.enabled=false",
                 "--spring.jpa.hibernate.ddl-auto=none",
                 "--mep.security.user-clients=mep-web,mep-dev-cli",
+                // "-" là Scheduled.CRON_DISABLED: bốn job dọn không chạy, nên không đụng database dùng chung và không
+                // giữ dòng ShedLock.
+                "--mep.jobs.idempotency-purge.cron=-",
+                "--mep.jobs.change-feed-purge.cron=-",
+                "--mep.jobs.outbox-purge.cron=-",
+                "--mep.jobs.job-run-purge.cron=-",
                 "--spring.main.banner-mode=off");
     }
 

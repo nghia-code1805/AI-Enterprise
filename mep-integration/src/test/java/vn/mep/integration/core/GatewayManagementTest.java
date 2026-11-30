@@ -85,10 +85,16 @@ class GatewayManagementTest {
 
     @Test
     void forwardedPortHeaderCannotSwapTheRulesOfThePorts() throws Exception {
-        assertThat(get(appPort, "/actuator/prometheus", Map.of("X-Forwarded-Port", String.valueOf(managementPort)))
+        assertThat(get(
+                                appPort,
+                                "/actuator/prometheus",
+                                Map.of("X-Forwarded-Proto", "http", "X-Forwarded-Port", String.valueOf(managementPort)))
                         .statusCode())
                 .isEqualTo(403);
-        assertThat(get(managementPort, "/anything", Map.of("X-Forwarded-Port", String.valueOf(appPort)))
+        assertThat(get(
+                                managementPort,
+                                "/anything",
+                                Map.of("X-Forwarded-Proto", "http", "X-Forwarded-Port", String.valueOf(appPort)))
                         .statusCode())
                 .isEqualTo(404);
     }

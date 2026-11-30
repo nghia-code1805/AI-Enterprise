@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.jspecify.annotations.Nullable;
+import org.springframework.boot.actuate.autoconfigure.web.server.ManagementPortType;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -34,14 +35,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <li>{@link #servedEndpoints()} và {@link #onPort()} cho {@code authorizeHttpRequests}: ba nhóm đường dẫn trên được mở không cần
  *       token, mọi thứ khác trên cổng này {@code denyAll} (lớp thứ hai phòng khi bộ lọc trên bị gỡ).</li>
  * </ol>
- * Số cổng quản lý đọc lười từ thuộc tính {@code local.management.port} (Spring Boot đặt khi máy chủ quản lý khởi động; cổng ngẫu nhiên
- * cũng có). Không có cổng riêng (test MockMvc, hoặc {@code management.server.port} trùng cổng ứng dụng) thì thuộc tính không có và
- * không request nào khớp: luật cổng ứng dụng giữ nguyên. Trước khi máy chủ quản lý khởi động xong, request tới cổng đó không khớp và
- * rơi vào luật mặc định (cần token), tức đóng chứ không mở.
+ * <b>Chỉ khớp khi máy chủ quản lý thật sự là một máy chủ riêng, và luôn thất bại theo hướng đóng.</b> Cấu hình phải là
+ * {@code ManagementPortType.DIFFERENT} (tức {@code management.server.port} có giá trị, khác cổng ứng dụng hoặc là {@code 0}), và số cổng
+ * thật đọc lười từ {@code local.management.port} (Spring Boot đặt khi máy chủ quản lý khởi động; cổng ngẫu nhiên cũng có) phải khác
+ * {@code local.server.port}. Ở chế độ cùng cổng ({@code SAME}: không khai, khai rỗng như compose {@code ${VAR:-}}, hoặc bằng cổng ứng dụng)
+ * Spring Boot đặt {@code local.management.port} thành <em>bí danh</em> của {@code local.server.port}; nếu chỉ so theo số cổng thì mọi request
+ * ở cổng ứng dụng bị coi là request cổng quản lý (đóng {@code /api/**}, mở prometheus không token), nên chế độ đó không bao giờ khớp và
+ * luật của cổng ứng dụng giữ nguyên. Cũng không khớp ở {@code DISABLED}, ở test MockMvc (không có máy chủ thật nên không có
+ * {@code local.*}), và trước khi máy chủ quản lý khởi động xong: request rơi vào luật mặc định (cần token), tức đóng chứ không mở.
  */
 final class ManagementPortRules {
 
     private static final String PORT_PROPERTY = "local.management.port";
+    private static final String SERVER_PORT_PROPERTY = "local.server.port";
 
     private static final RequestMatcher SERVED_PATHS = new OrRequestMatcher(
             PathPatternRequestMatcher.pathPattern("/actuator/health"),
@@ -51,8 +57,12 @@ final class ManagementPortRules {
 
     private final Environment environment;
 
+    /** Cấu hình có máy chủ quản lý riêng (cổng khác cổng ứng dụng, hoặc ngẫu nhiên); tính một lần vì cấu hình không đổi sau khi khởi động; cổng thật thì đọc mỗi lần (không nhớ lại) để luôn theo cổng đang dùng. */
+    private final boolean separateServerConfigured;
+
     ManagementPortRules(Environment environment) {
         this.environment = environment;
+        this.separateServerConfigured = ManagementPortType.get(environment) == ManagementPortType.DIFFERENT;
     }
 
     /** Request đến bằng kết nối vào cổng quản lý. */
@@ -86,8 +96,20 @@ final class ManagementPortRules {
         };
     }
 
+    /**
+     * Cổng thật của máy chủ quản lý, hoặc {@code null} khi không có máy chủ quản lý riêng: cấu hình không phải {@code DIFFERENT}, máy chủ
+     * chưa khởi động xong, hoặc hai cổng thật trùng nhau (thất bại theo hướng đóng: luật của cổng ứng dụng áp dụng).
+     */
     private @Nullable Integer managementPort() {
-        return environment.getProperty(PORT_PROPERTY, Integer.class);
+        if (!separateServerConfigured) {
+            return null;
+        }
+        Integer management = environment.getProperty(PORT_PROPERTY, Integer.class);
+        Integer server = environment.getProperty(SERVER_PORT_PROPERTY, Integer.class);
+        if (management == null || server == null || management.equals(server)) {
+            return null;
+        }
+        return management;
     }
 
     private static boolean isReadMethod(HttpServletRequest request) {
