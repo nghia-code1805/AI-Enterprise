@@ -43,13 +43,13 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'; $env:Path = "$env:JAVA_H
 # 3. Chạy PostgreSQL + Keycloak dev (cổng 55432 và 8280) và core-api
 docker compose up -d
 java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar
-# → http://localhost:8180/actuator/health
+# → http://localhost:8182/actuator/health/readiness (cổng quản lý, không cần token; cổng ứng dụng 8180 không có actuator)
 # Muốn đăng nhập thử bằng người dùng mẫu (sales.a…) thì thêm --spring.profiles.active=api,dev;
 # lấy token và gọi /api/me: xem bảng Lệnh trong CLAUDE.md
 
-# core-worker (cổng 8181) và gateway (cổng 8190)
+# core-worker (cổng 8181, quản lý 8183) và gateway (cổng 8190, quản lý 8191; ở máy dev cần profile dev vì secret dev)
 java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=worker
-java -jar mep-integration/target/mep-integration-0.1.0-SNAPSHOT.jar
+java -jar mep-integration/target/mep-integration-0.1.0-SNAPSHOT.jar --spring.profiles.active=dev
 ```
 
 Trên Linux/macOS dùng `./mvnw` và `export JAVA_HOME=…`.
