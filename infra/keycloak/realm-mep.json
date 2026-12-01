@@ -23,7 +23,7 @@
     {
       "clientId": "mep-web",
       "name": "MEP web",
-      "description": "Giao diện web (Angular): đăng nhập bằng authorization code + PKCE S256, không dùng direct grant.",
+      "description": "Giao diện web (Angular): đăng nhập bằng authorization code + PKCE S256, không dùng direct grant, không xin offline_access. 4200 là ng serve, 4300 là bản build production của e2e.",
       "protocol": "openid-connect",
       "enabled": true,
       "publicClient": true,
@@ -32,14 +32,31 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "http://localhost:4200/*"
+        "http://localhost:4200/*",
+        "http://localhost:4300/*"
       ],
       "webOrigins": [
-        "http://localhost:4200"
+        "http://localhost:4200",
+        "http://localhost:4300"
       ],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:4300/*"
       },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "organization",
+        "microprofile-jwt"
+      ],
       "protocolMappers": [
         {
           "name": "mep-core-audience",
