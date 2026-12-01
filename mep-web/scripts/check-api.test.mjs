@@ -22,7 +22,9 @@ const write = (root, relative, content) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
 };
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: webRoot, encoding: 'utf8' });
+const runScript = (scriptPath, ...args) =>
+  spawnSync(process.execPath, [scriptPath, ...args], { cwd: webRoot, encoding: 'utf8' });
+const run = (...args) => runScript(script, ...args);
 
 after(() => {
   for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
@@ -61,6 +63,8 @@ describe('check-api.mjs', () => {
   it('cây đã commit khớp bản sinh lại thì thoát 0', () => {
     const result = run();
     assert.equal(result.status, 0, result.stdout + result.stderr);
+    // Phải thật sự so sánh: in dòng xác nhận (thoát 0 im lặng là dấu hiệu `main` không chạy).
+    assert.match(result.stdout, /khớp bản sinh lại/);
   });
 
   it('sửa một byte ở bản sao thì thoát 1 và nêu tên file', () => {
@@ -81,5 +85,38 @@ describe('check-api.mjs', () => {
     const result = run('--committed', copy);
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stderr, /index\.ts/);
+  });
+
+  // Chạy qua đường dẫn symlink/junction (thư mục checkout là symlink, workspace CI tự dựng...): argv[1] khác
+  // realpath của module, không được làm `main` bị bỏ qua và thoát 0 mà không so gì (fail-open).
+  describe('chạy qua đường dẫn symlink', () => {
+    const linkedScript = () => {
+      const link = path.join(tempDir(), 'scripts-link');
+      try {
+        fs.symlinkSync(path.join(webRoot, 'scripts'), link, 'junction');
+      } catch (error) {
+        return { skip: `không tạo được symlink/junction: ${error.code}` };
+      }
+      return { script: path.join(link, 'check-api.mjs') };
+    };
+
+    it('ca khớp vẫn so sánh và in dòng xác nhận', (t) => {
+      const linked = linkedScript();
+      if (linked.skip) return t.skip(linked.skip);
+      const result = runScript(linked.script);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.match(result.stdout, /khớp bản sinh lại/);
+    });
+
+    it('ca lệch vẫn thoát 1', (t) => {
+      const linked = linkedScript();
+      if (linked.skip) return t.skip(linked.skip);
+      const copy = tempDir();
+      fs.cpSync(generatedDir, copy, { recursive: true });
+      fs.appendFileSync(path.join(copy, 'types.gen.ts'), ' ');
+      const result = runScript(linked.script, '--committed', copy);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stderr, /types.gen.ts/);
+    });
   });
 });

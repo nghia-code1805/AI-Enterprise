@@ -115,15 +115,17 @@ export class ApiClient {
   }
 }
 
-/** Thay `{tên}` bằng giá trị đã `encodeURIComponent`; thiếu giá trị là lỗi. */
+/** Thay `{tên}` bằng giá trị đã `encodeURIComponent`; thiếu, rỗng, `.` hoặc `..` là lỗi (không gửi request). */
 function expandPath(template: string, path: object | undefined): string {
   const values = (path ?? {}) as Record<string, unknown>;
   return template.replace(/\{([^}]+)\}/g, (_placeholder, name: string) => {
     const value = values[name];
-    if (value === undefined || value === null) {
-      throw new Error(`Thiếu tham số đường dẫn {${name}} cho ${template}.`);
+    const text = value === undefined || value === null ? '' : String(value);
+    // `.` và `..` không bị `encodeURIComponent` đổi nên sẽ thành đoạn đi lên thư mục (`/api/things/..`).
+    if (text === '' || text === '.' || text === '..') {
+      throw new Error(`Thiếu hoặc sai tham số đường dẫn {${name}} cho ${template}.`);
     }
-    return encodeURIComponent(String(value));
+    return encodeURIComponent(text);
   });
 }
 

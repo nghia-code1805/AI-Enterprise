@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const defaultCommitted = path.join(webRoot, 'src', 'app', 'api', 'generated');
@@ -79,6 +79,8 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// `import.meta.main` (Node 24.2+) đúng cả khi chạy qua symlink; so `argv[1]` với `import.meta.url` thì bỏ qua `main`
+// im lặng khi hai đường dẫn khác realpath (thoát 0 mà không so gì).
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }

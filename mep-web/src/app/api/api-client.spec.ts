@@ -67,6 +67,16 @@ describe('ApiClient', () => {
     http.expectNone(() => true);
   });
 
+  it.each(['', '.', '..'])('từ chối giá trị đường dẫn %j (đi lên thư mục hoặc rỗng), không gửi request', (id) => {
+    let error: unknown;
+    client
+      .get<ThingData, ThingResponses>({ url: '/api/things/{id}', path: { id } })
+      .subscribe({ error: (e: unknown) => (error = e) });
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain('{id}');
+    http.expectNone(() => true);
+  });
+
   it('bỏ query undefined và null; mảng thành nhiều tham số', () => {
     client
       .get<ThingData, ThingResponses>({
