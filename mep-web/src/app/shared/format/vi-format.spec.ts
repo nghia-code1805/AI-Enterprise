@@ -88,6 +88,11 @@ describe('vi-format', () => {
       expect(formatViDate('2026-11-30T17:30Z', 'datetime')).toBe('01/12/2026 00:30');
     });
 
+    it('cắt giây lẻ xuống 3 chữ số, không làm tròn lên', () => {
+      expect(formatViDate('2026-11-30T16:59:59.9999999Z', 'datetime')).toBe('30/11/2026 23:59');
+      expect(formatViDate('2026-11-30T16:59:59.9999999999+00:00', 'datetime')).toBe('30/11/2026 23:59');
+    });
+
     it('ngày không kèm giờ (LocalDate) giữ nguyên ngày, không dịch múi giờ', () => {
       expect(formatViDate('2026-12-01', 'date')).toBe('01/12/2026');
       expect(formatViDate('2026-12-01', 'datetime')).toBe('01/12/2026 00:00');
@@ -102,6 +107,14 @@ describe('vi-format', () => {
       expect(() => formatViDate('2026-11-30T17:30:00')).toThrow(/không phải ngày giờ ISO-8601/);
       expect(() => formatViDate('2026-13-45')).toThrow(/không phải ngày giờ ISO-8601/);
       expect(() => formatViDate('2026-02-30')).toThrow(/không phải ngày giờ ISO-8601/);
+    });
+
+    it('ném lỗi khi thời điểm có ngày hoặc giờ không có thật, không cuộn sang tháng sau', () => {
+      expect(() => formatViDate('2026-02-30T00:00:00Z')).toThrow(/không phải ngày giờ ISO-8601/);
+      expect(() => formatViDate('2026-13-01T00:00:00Z')).toThrow(/không phải ngày giờ ISO-8601/);
+      expect(() => formatViDate('2026-11-30T24:00:00Z')).toThrow(/không phải ngày giờ ISO-8601/);
+      expect(() => formatViDate('2026-11-30T25:00:00Z')).toThrow(/không phải ngày giờ ISO-8601/);
+      expect(() => formatViDate('2026-11-30T10:61:00Z')).toThrow(/không phải ngày giờ ISO-8601/);
     });
   });
 });

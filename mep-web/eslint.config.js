@@ -89,6 +89,26 @@ module.exports = defineConfig([
     },
   },
   {
+    // Chỉ shared/decimal được dùng decimal.js (làm tròn HALF_UP một chỗ, ADR 0015); nơi khác dùng hàm của nó.
+    files: ['src/app/**/*.ts'],
+    ignores: ['src/app/shared/decimal/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'decimal.js',
+              message:
+                'Chỉ shared/decimal được import decimal.js; dùng hàm của shared/decimal (sum, multiply, roundHalfUp, compare…).',
+            },
+          ],
+          patterns: [{ regex: '^decimal\.js/', message: 'Chỉ shared/decimal được import decimal.js.' }],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},

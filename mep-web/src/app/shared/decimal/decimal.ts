@@ -9,11 +9,18 @@ import Decimal from 'decimal.js';
 export type DecimalString = string;
 
 /**
- * Bản sao riêng của decimal.js, để không đụng cấu hình toàn cục: 40 chữ số có nghĩa (đủ cho tích hai số 20 chữ số
- * mà không mất chữ số), làm tròn `HALF_UP` khớp ADR 0015 (nửa thì làm tròn ra xa số không, như `RoundingMode.HALF_UP`
- * của Java), không dùng ký pháp khoa học trong phạm vi 10^±40.
+ * Bản sao riêng của decimal.js, để không đụng cấu hình toàn cục: 40 chữ số có nghĩa (`sum` và `multiply` tính ở bản
+ * rộng và ném lỗi nếu kết quả vượt 40 chữ số, nên không phép nào âm thầm mất chữ số), làm tròn `HALF_UP` khớp
+ * ADR 0015 (nửa thì làm tròn ra xa số không, như `RoundingMode.HALF_UP` của Java), không dùng ký pháp khoa học
+ * trong phạm vi 10^±40.
  */
 const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP, toExpNeg: -40, toExpPos: 40 });
+
+/** Số chữ số có nghĩa tối đa của kết quả `sum` và `multiply`: vượt thì ném lỗi, không làm tròn thầm lặng. */
+const MAX_SIGNIFICANT_DIGITS = 40;
+
+/** Bản rộng chỉ để tính `sum`/`multiply` đủ chính xác rồi kiểm số chữ số có nghĩa của kết quả. */
+const Wide = Decimal.clone({ precision: 500, rounding: Decimal.ROUND_HALF_UP, toExpNeg: -500, toExpPos: 500 });
 
 /** Chuỗi decimal chuẩn của lõi: dấu `-` tùy chọn, chữ số, phần lẻ tùy chọn; không `+`, khoảng trắng, `1e3`, `1.`, `.5`. */
 const DECIMAL_PATTERN = /^-?\d+(\.\d+)?$/;
@@ -43,14 +50,34 @@ export function dec(value: DecimalString): Decimal {
   return new D(value);
 }
 
-/** Tổng chính xác (không làm tròn); danh sách rỗng là `'0'`. */
-export function sum(values: readonly DecimalString[]): DecimalString {
-  return plain(values.reduce((total, value) => total.plus(dec(value)), new D(0)));
+/** Đọc chuỗi hợp lệ thành số của bản rộng (tính không mất chữ số). */
+function wide(value: DecimalString): Decimal {
+  if (!isValidDecimal(value)) throw invalid(value);
+  return new Wide(value);
 }
 
-/** Tích chính xác (không làm tròn); làm tròn là việc của chỗ gọi, một lần ở cuối (ADR 0015). */
+/** Kết quả tính chính xác; ném lỗi khi có quá 40 chữ số có nghĩa (tính cả chữ số 0 cuối của số nguyên). */
+function exactResult(result: Decimal): DecimalString {
+  if (result.sd(true) > MAX_SIGNIFICANT_DIGITS) {
+    throw new Error(`Kết quả có quá ${String(MAX_SIGNIFICANT_DIGITS)} chữ số có nghĩa, không thể tính chính xác.`);
+  }
+  return plain(result);
+}
+
+/**
+ * Tổng chính xác (không làm tròn); danh sách rỗng là `'0'`. Ném lỗi khi tổng có quá 40 chữ số có nghĩa
+ * (không bao giờ âm thầm mất chữ số).
+ */
+export function sum(values: readonly DecimalString[]): DecimalString {
+  return exactResult(values.reduce((total, value) => total.plus(wide(value)), new Wide(0)));
+}
+
+/**
+ * Tích chính xác (không làm tròn); làm tròn là việc của chỗ gọi, một lần ở cuối (ADR 0015). Ném lỗi khi tích có
+ * quá 40 chữ số có nghĩa (không bao giờ âm thầm mất chữ số).
+ */
 export function multiply(a: DecimalString, b: DecimalString): DecimalString {
-  return plain(dec(a).times(dec(b)));
+  return exactResult(wide(a).times(wide(b)));
 }
 
 /**
@@ -69,8 +96,11 @@ export function compare(a: DecimalString, b: DecimalString): -1 | 0 | 1 {
   return dec(a).comparedTo(dec(b)) as -1 | 0 | 1;
 }
 
-/** Số vi-VN: nhóm nghìn bằng dấu chấm đúng ba chữ số, dấu phẩy thập phân. */
-const VI_INPUT_PATTERN = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/;
+/**
+ * Số vi-VN: nhóm nghìn bằng dấu chấm đúng ba chữ số, dấu phẩy thập phân. Nhóm đầu không bắt đầu bằng 0: `0.125`
+ * (gõ kiểu en-US) không được đọc thành `125`.
+ */
+const VI_INPUT_PATTERN = /^(-?)([1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,(\d+))?$/;
 
 /**
  * Đọc số người dùng gõ theo kiểu vi-VN (`1.250.000,5`) thành chuỗi decimal (`'1250000.5'`); `null` khi không đọc được.

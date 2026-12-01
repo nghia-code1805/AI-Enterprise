@@ -84,6 +84,11 @@ describe('decimal', () => {
       expect(sum(['1.50', '2.5'])).toBe('4');
     });
 
+    it('ném lỗi thay vì làm tròn thầm lặng khi tổng vượt 40 chữ số có nghĩa', () => {
+      expect(() => sum(['1'.repeat(40), '0.1'])).toThrow(/quá 40 chữ số/);
+      expect(sum(['1'.repeat(39), '0.1'])).toBe(`${'1'.repeat(39)}.1`);
+    });
+
     it('danh sách rỗng là "0"', () => {
       expect(sum([])).toBe('0');
     });
@@ -103,6 +108,11 @@ describe('decimal', () => {
 
     it('không trả "-0"', () => {
       expect(multiply('-1', '0')).toBe('0');
+    });
+
+    it('chính xác với tích 31 chữ số, ném lỗi thay vì làm tròn thầm lặng khi vượt 40 chữ số có nghĩa', () => {
+      expect(multiply('12345678901234567890', '12345678901')).toBe('152415787529492467651425088890');
+      expect(() => multiply('1234567890123456789012345', '1234567890123456789012345')).toThrow(/quá 40 chữ số/);
     });
   });
 
@@ -134,11 +144,22 @@ describe('decimal', () => {
       expect(parseViDecimalInput('0')).toBe('0');
     });
 
+    it('đọc đúng số có phần nguyên 0 và dấu âm', () => {
+      expect(parseViDecimalInput('0,125')).toBe('0.125');
+      expect(parseViDecimalInput('-0,125')).toBe('-0.125');
+      expect(parseViDecimalInput('-1.250')).toBe('-1250');
+      expect(parseViDecimalInput('1.250')).toBe('1250');
+    });
+
     it('giữ chính xác số vượt 2^53', () => {
       expect(parseViDecimalInput('12.345.678.901.234.567.890')).toBe('12345678901234567890');
     });
 
     it.each([
+      '0.125',
+      '0.500',
+      '00.123',
+      '-0.125',
       '1,2,3',
       'abc',
       '',

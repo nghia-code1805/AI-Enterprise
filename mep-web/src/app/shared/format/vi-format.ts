@@ -76,15 +76,32 @@ export function formatViDate(value: string, mode: 'date' | 'datetime' = 'date'):
 
   const zone = INSTANT.exec(value)?.[1];
   if (zone === undefined) throw invalidDate(value);
-  // Date.parse chỉ chắc chắn nhận độ lệch có dấu hai chấm (`+07:00`), không phải `+0700`.
-  const normalized = /^[+-]\d{4}$/.test(zone) ? `${value.slice(0, -2)}:${value.slice(-2)}` : value;
-  const instant = new Date(normalized);
+  // Phần ngày giờ viết theo múi giờ của chuỗi phải có thật: Date cuộn `2026-02-30` sang 2 tháng 3 nên đọc cùng phần
+  // đó như UTC rồi so lại, như nhánh ngày không kèm giờ.
+  const local = value.slice(0, 16);
+  const localAsUtc = new Date(`${local}:00Z`);
+  if (Number.isNaN(localAsUtc.getTime()) || formatWall(localAsUtc, 'datetime') !== reorder(local)) {
+    throw invalidDate(value);
+  }
+  // Date.parse chỉ chắc chắn nhận độ lệch có dấu hai chấm (`+07:00`, không phải `+0700`) và phần giây lẻ tối đa
+  // 3 chữ số (Safari, Firefox có thể trả Invalid Date với nhiều hơn): cắt bớt, không làm tròn.
+  const withColon = /^[+-]\d{4}$/.test(zone) ? `${value.slice(0, -2)}:${value.slice(-2)}` : value;
+  const instant = new Date(withColon.replace(/(\.\d{3})\d+/, '$1'));
   if (Number.isNaN(instant.getTime())) throw invalidDate(value);
   return formatWall(new Date(instant.getTime() + VN_OFFSET_MS), mode);
+}
+
+/** `yyyy-MM-ddTHH:mm` thành `dd/MM/yyyy HH:mm` (chỉ để so sánh với kết quả định dạng lại). */
+function reorder(local: string): string {
+  return `${local.slice(8, 10)}/${local.slice(5, 7)}/${local.slice(0, 4)} ${local.slice(11, 16)}`;
+}
+
+function formatTime(wall: Date): string {
+  return `${pad(wall.getUTCHours())}:${pad(wall.getUTCMinutes())}`;
 }
 
 /** Đọc các trường UTC của `wall` (đã cộng độ lệch +0700), nên không phụ thuộc múi giờ của máy. */
 function formatWall(wall: Date, mode: 'date' | 'datetime'): string {
   const date = `${pad(wall.getUTCDate())}/${pad(wall.getUTCMonth() + 1)}/${pad(wall.getUTCFullYear(), 4)}`;
-  return mode === 'date' ? date : `${date} ${pad(wall.getUTCHours())}:${pad(wall.getUTCMinutes())}`;
+  return mode === 'date' ? date : `${date} ${formatTime(wall)}`;
 }
