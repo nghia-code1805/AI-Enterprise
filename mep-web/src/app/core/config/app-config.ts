@@ -127,8 +127,32 @@ export function parseAppConfig(raw: unknown): AppConfig {
 }
 
 /**
- * Tải `/config.json` (không dùng cache của trình duyệt). Mọi lỗi (mạng, mã HTTP khác 2xx, không phải JSON, sai nội
- * dung) thành `Error` tiếng Việt cố định; không đưa thân phản hồi hay thông điệp gốc vào lỗi.
+ * Đọc `/config.local.json` (tùy chọn, chỉ dành cho máy dev: file không được commit). Bất kỳ sự cố nào (404, lỗi mạng,
+ * thân không phải JSON object, kể cả máy chủ SPA trả `index.html` mã 200) đều bỏ qua âm thầm: không ném, không log
+ * nội dung. Chỉ lấy đúng trường `primeLicenseKey`; `apiBaseUrl`, `oidc` và mọi trường khác bị bỏ để một file đặt nhầm
+ * hay bị tráo ở máy chủ tĩnh không đổi được nơi gửi token hay cấu hình đăng nhập.
+ */
+async function loadLocalOverrides(fetchFn: typeof fetch): Promise<{ primeLicenseKey?: unknown }> {
+  try {
+    const response = await fetchFn('/config.local.json', {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      return {};
+    }
+    const raw: unknown = await response.json();
+    return isRecord(raw) && 'primeLicenseKey' in raw ? { primeLicenseKey: raw['primeLicenseKey'] } : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Tải `/config.json` (không dùng cache của trình duyệt) rồi `/config.local.json` tùy chọn (chỉ khóa PrimeUI, khóa
+ * cục bộ thắng khóa của `config.json`). Mọi lỗi của `config.json` (mạng, mã HTTP khác 2xx, không phải JSON, sai nội
+ * dung) thành `Error` tiếng Việt cố định; không đưa thân phản hồi hay thông điệp gốc vào lỗi. File cục bộ chỉ gây lỗi
+ * khi nó có `primeLicenseKey` sai kiểu.
  */
 export async function loadAppConfig(fetchFn: typeof fetch = fetch): Promise<AppConfig> {
   let response: Response;
@@ -146,5 +170,8 @@ export async function loadAppConfig(fetchFn: typeof fetch = fetch): Promise<AppC
   } catch {
     throw new Error('Cấu hình chạy (config.json) không phải JSON hợp lệ.');
   }
-  return parseAppConfig(raw);
+  if (!isRecord(raw)) {
+    return parseAppConfig(raw);
+  }
+  return parseAppConfig({ ...raw, ...(await loadLocalOverrides(fetchFn)) });
 }

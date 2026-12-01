@@ -10,3 +10,17 @@ Frontend Angular của MEP; build riêng bằng npm, phát hành dạng file tĩ
 - Ẩn/khóa thao tác theo quyền `chức năng:hành động` (ví dụ `sales.order:approve`) và phạm vi dữ liệu do backend cấp; backend vẫn là nơi kiểm tra cuối cùng.
 - Chứng từ hiển thị theo vòng đời Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ; chứng từ đã ghi sổ không có nút sửa/xóa, chỉ có "lập chứng từ đảo".
 - Giao diện tiếng Việt.
+
+## Khóa PrimeNG cục bộ
+
+PrimeNG 22 theo giấy phép PrimeUI và cần khóa (Community hoặc Commercial). Không có khóa thì ứng dụng vẫn chạy nhưng PrimeNG ghi cảnh báo `[PrimeUI]` ở console và hiện biểu ngữ "Invalid PrimeUI License" ở góc màn hình.
+
+- **Máy dev:** tạo `public/config.local.json` (file này bị `.gitignore` và `.prettierignore`, không bao giờ commit):
+
+  ```json
+  { "primeLicenseKey": "<khóa của bạn>" }
+  ```
+
+  Lúc khởi động giao diện đọc thêm `/config.local.json` (tùy chọn: không có file, 404 hay trả về trang HTML đều bỏ qua). File này **chỉ** được đặt `primeLicenseKey`; `apiBaseUrl`, `oidc` và mọi trường khác trong đó bị bỏ qua. Khóa trong file cục bộ thắng khóa trong `config.json`.
+- **Production và các môi trường triển khai:** không dùng `config.local.json`; đặt `primeLicenseKey` vào `config.json` của môi trường (cấu hình chạy theo môi trường, không build lại).
+- Đừng sửa `public/config.json` đã commit để đặt khóa: file được theo dõi nên dễ bị commit nhầm.

@@ -157,7 +157,7 @@ describe('loadAppConfig', () => {
   it('gọi /config.json với cache no-store và trả cấu hình đã kiểm', async () => {
     const fetchFn = fetchReturning(JSON.stringify(VALID));
     await expect(loadAppConfig(fetchFn)).resolves.toEqual(VALID);
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn).toHaveBeenCalledTimes(2); // config.json rồi config.local.json (tùy chọn)
     const [url, init] = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/config.json');
     expect(init.cache).toBe('no-store');
@@ -191,6 +191,140 @@ describe('loadAppConfig', () => {
     await expect(
       loadAppConfig(fetchReturning(JSON.stringify(withOidc({ scope: 'openid offline_access' })))),
     ).rejects.toThrowError(/offline_access/);
+  });
+});
+
+/** Máy chủ giả theo đường dẫn; đường dẫn không khai thì 404. Ghi lại các đường dẫn đã gọi. */
+function routedFetch(routes: Record<string, () => Response | Promise<Response>>) {
+  const calls: { url: string; init: RequestInit | undefined }[] = [];
+  const fn = vi.fn((url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    const route = routes[url];
+    return Promise.resolve(route === undefined ? new Response('không có', { status: 404 }) : route());
+  }) as unknown as typeof fetch;
+  return { fn, calls };
+}
+
+const MAIN = (): Response => new Response(JSON.stringify(VALID), { status: 200 });
+const LOCAL_KEY = 'khoa-cuc-bo-gia-de-kiem-tra';
+
+describe('loadAppConfig: /config.local.json (ghi đè cục bộ, tùy chọn)', () => {
+  it('đọc /config.json trước rồi /config.local.json, cả hai no-store', async () => {
+    const { fn, calls } = routedFetch({ '/config.json': MAIN });
+    await loadAppConfig(fn);
+    expect(calls.map((call) => call.url)).toEqual(['/config.json', '/config.local.json']);
+    expect(calls.every((call) => call.init?.cache === 'no-store')).toBe(true);
+  });
+
+  it('không có file cục bộ (404): bỏ qua, cấu hình như cũ và không có khóa', async () => {
+    const { fn } = routedFetch({ '/config.json': MAIN });
+    const config = await loadAppConfig(fn);
+    expect(config).toEqual(VALID);
+    expect(Object.keys(config)).not.toContain('primeLicenseKey');
+  });
+
+  it('máy chủ SPA trả index.html mã 200 cho file cục bộ: bỏ qua, không ném, không log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { fn } = routedFetch({
+      '/config.json': MAIN,
+      '/config.local.json': () => new Response('<!doctype html><html></html>', { status: 200 }),
+    });
+    await expect(loadAppConfig(fn)).resolves.toEqual(VALID);
+    expect(log).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['lỗi mạng', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['mã 500', () => new Response('lỗi', { status: 500 })],
+    ['JSON là mảng', () => new Response('[1,2]', { status: 200 })],
+    ['JSON là null', () => new Response('null', { status: 200 })],
+    ['JSON là chuỗi', () => new Response('"x"', { status: 200 })],
+  ])('file cục bộ gặp %s: bỏ qua', async (_name, local) => {
+    const { fn } = routedFetch({ '/config.json': MAIN, '/config.local.json': local });
+    await expect(loadAppConfig(fn)).resolves.toEqual(VALID);
+  });
+
+  it('file cục bộ là JSON object có primeLicenseKey: khóa được hợp vào cấu hình', async () => {
+    const { fn } = routedFetch({
+      '/config.json': MAIN,
+      '/config.local.json': () => new Response(JSON.stringify({ primeLicenseKey: LOCAL_KEY }), { status: 200 }),
+    });
+    await expect(loadAppConfig(fn)).resolves.toEqual({ ...VALID, primeLicenseKey: LOCAL_KEY });
+  });
+
+  it('khóa cục bộ thắng khóa trong config.json', async () => {
+    const { fn } = routedFetch({
+      '/config.json': () => new Response(JSON.stringify({ ...VALID, primeLicenseKey: 'khoa-cua-moi-truong' })),
+      '/config.local.json': () => new Response(JSON.stringify({ primeLicenseKey: LOCAL_KEY })),
+    });
+    expect((await loadAppConfig(fn)).primeLicenseKey).toBe(LOCAL_KEY);
+  });
+
+  it('file cục bộ không có khóa thì khóa của config.json được giữ', async () => {
+    const { fn } = routedFetch({
+      '/config.json': () => new Response(JSON.stringify({ ...VALID, primeLicenseKey: 'khoa-cua-moi-truong' })),
+      '/config.local.json': () => new Response('{}'),
+    });
+    expect((await loadAppConfig(fn)).primeLicenseKey).toBe('khoa-cua-moi-truong');
+  });
+
+  it.each([
+    ['số', 123],
+    ['chuỗi rỗng', ''],
+    ['có khoảng trắng', ' khoa '],
+    ['null', null],
+  ])('khóa cục bộ sai kiểu (%s): lỗi tiếng Việt, không lộ giá trị', async (_name, value) => {
+    const { fn } = routedFetch({
+      '/config.json': MAIN,
+      '/config.local.json': () => new Response(JSON.stringify({ primeLicenseKey: value })),
+    });
+    const error = await errorOf(loadAppConfig(fn));
+    expect(error?.message).toMatch(/primeLicenseKey/);
+    expect(error?.message).not.toContain('khoa');
+  });
+
+  it('chỉ nhận primeLicenseKey: apiBaseUrl, oidc và trường lạ trong file cục bộ bị bỏ qua', async () => {
+    const { fn } = routedFetch({
+      '/config.json': MAIN,
+      '/config.local.json': () =>
+        new Response(
+          JSON.stringify({
+            apiBaseUrl: 'https://evil.example',
+            oidc: { authority: 'https://evil.example/realms/x', clientId: 'x', scope: 'openid' },
+            primeLicenseKey: LOCAL_KEY,
+            extra: true,
+          }),
+        ),
+    });
+    const config = await loadAppConfig(fn);
+    expect(config.apiBaseUrl).toBe(VALID.apiBaseUrl);
+    expect(config.oidc).toEqual(VALID.oidc);
+    expect(Object.keys(config).sort()).toEqual(['apiBaseUrl', 'oidc', 'primeLicenseKey']);
+  });
+
+  it('lần đọc thứ hai không làm hỏng lần đầu: config.json sai vẫn báo lỗi của config.json, không gọi file cục bộ', async () => {
+    const { fn, calls } = routedFetch({
+      '/config.json': () => new Response('hỏng'),
+      '/config.local.json': () => new Response(JSON.stringify({ primeLicenseKey: LOCAL_KEY })),
+    });
+    const error = await errorOf(loadAppConfig(fn));
+    expect(error?.message).toMatch(/không phải JSON hợp lệ/);
+    expect(calls.map((call) => call.url)).toEqual(['/config.json']);
+  });
+
+  it('config.json hợp lệ + file cục bộ ném đồng bộ khi gọi fetch: vẫn trả cấu hình', async () => {
+    let count = 0;
+    const fn = vi.fn(() => {
+      count += 1;
+      if (count === 1) {
+        return Promise.resolve(MAIN());
+      }
+      throw new Error('boom');
+    }) as unknown as typeof fetch;
+    await expect(loadAppConfig(fn)).resolves.toEqual(VALID);
   });
 });
 

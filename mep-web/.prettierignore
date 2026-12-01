@@ -7,3 +7,4 @@ package-lock.json
 /e2e/.out
 /playwright-report
 /test-results
+public/config.local.json

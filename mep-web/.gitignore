@@ -47,3 +47,6 @@ Thumbs.db
 /e2e/.out/
 /playwright-report/
 /test-results/
+
+# Cấu hình chạy cục bộ của máy dev (khóa PrimeUI): không commit
+/public/config.local.json
