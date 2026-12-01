@@ -1,0 +1,124 @@
+import { InjectionToken, Provider } from '@angular/core';
+import { API_BASE_URL } from '@api/api-base-url';
+
+/** Cấu hình chạy của giao diện, đọc từ `/config.json` lúc khởi động (mỗi môi trường một file, không build lại). */
+export interface AppConfig {
+  /** Gốc của lõi, ví dụ `http://localhost:8180` (tuyệt đối, không có `/` cuối). */
+  apiBaseUrl: string;
+  oidc: {
+    /** Issuer của realm Keycloak, ví dụ `http://localhost:8280/realms/mep` (tuyệt đối, không có `/` cuối). */
+    authority: string;
+    /** Client công khai của giao diện (`mep-web`). */
+    clientId: string;
+    /** Các scope cách nhau dấu cách; phải có `openid`, không bao giờ có `offline_access`. */
+    scope: string;
+  };
+}
+
+export const APP_CONFIG = new InjectionToken<AppConfig>('APP_CONFIG');
+
+/** Cấp `APP_CONFIG` và `API_BASE_URL` (cho `ApiClient` và interceptor) từ cùng một cấu hình đã kiểm. */
+export function provideAppConfig(config: AppConfig): Provider[] {
+  return [
+    { provide: APP_CONFIG, useValue: config },
+    { provide: API_BASE_URL, useValue: config.apiBaseUrl },
+  ];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** URL tuyệt đối http(s), không `/` cuối, không userinfo, query hay fragment; trả `null` nếu đạt, lý do nếu không. */
+function urlProblem(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'phải là URL tuyệt đối (http hoặc https)';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return 'phải dùng http hoặc https';
+  }
+  if (value.endsWith('/')) {
+    return 'không được có dấu "/" ở cuối';
+  }
+  if (url.username !== '' || url.password !== '' || value.includes('@')) {
+    return 'không được chứa tên người dùng hay mật khẩu';
+  }
+  if (url.search !== '' || url.hash !== '' || value.includes('?') || value.includes('#')) {
+    return 'không được có query hay fragment';
+  }
+  return null;
+}
+
+function requireString(source: Record<string, unknown>, key: string, label: string): string {
+  const value = source[key];
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`Cấu hình chạy sai: thiếu hoặc rỗng ${label}.`);
+  }
+  return value;
+}
+
+function requireUrl(source: Record<string, unknown>, key: string, label: string): string {
+  const value = requireString(source, key, label);
+  const problem = urlProblem(value);
+  if (problem !== null) {
+    throw new Error(`Cấu hình chạy sai: ${label} ${problem}.`);
+  }
+  return value;
+}
+
+/** Kiểm `scope` của OIDC: có `openid`, không có `offline_access` (ADR 0018, quyết định 3). */
+export function assertValidScope(scope: string): void {
+  const scopes = scope.split(/\s+/).filter((item) => item !== '');
+  if (!scopes.includes('openid')) {
+    throw new Error('Cấu hình chạy sai: oidc.scope phải có "openid".');
+  }
+  if (scopes.includes('offline_access')) {
+    throw new Error('Cấu hình chạy sai: oidc.scope không được có "offline_access".');
+  }
+}
+
+/**
+ * Kiểm một giá trị lấy từ JSON và dựng `AppConfig` mới chỉ với các khóa đã biết (khóa lạ bị bỏ, để một
+ * `config.json` bị sửa không đưa được tùy chọn nào xuống thư viện OIDC). Sai thì ném `Error` tiếng Việt.
+ */
+export function parseAppConfig(raw: unknown): AppConfig {
+  if (!isRecord(raw)) {
+    throw new Error('Cấu hình chạy sai: nội dung phải là một đối tượng JSON.');
+  }
+  const apiBaseUrl = requireUrl(raw, 'apiBaseUrl', 'apiBaseUrl');
+  const oidc = raw['oidc'];
+  if (!isRecord(oidc)) {
+    throw new Error('Cấu hình chạy sai: thiếu phần oidc.');
+  }
+  const authority = requireUrl(oidc, 'authority', 'oidc.authority');
+  const clientId = requireString(oidc, 'clientId', 'oidc.clientId');
+  const scope = requireString(oidc, 'scope', 'oidc.scope');
+  assertValidScope(scope);
+  return { apiBaseUrl, oidc: { authority, clientId, scope } };
+}
+
+/**
+ * Tải `/config.json` (không dùng cache của trình duyệt). Mọi lỗi (mạng, mã HTTP khác 2xx, không phải JSON, sai nội
+ * dung) thành `Error` tiếng Việt cố định; không đưa thân phản hồi hay thông điệp gốc vào lỗi.
+ */
+export async function loadAppConfig(fetchFn: typeof fetch = fetch): Promise<AppConfig> {
+  let response: Response;
+  try {
+    response = await fetchFn('/config.json', { cache: 'no-store', headers: { Accept: 'application/json' } });
+  } catch {
+    throw new Error('Không tải được cấu hình chạy (config.json): lỗi kết nối.');
+  }
+  if (!response.ok) {
+    throw new Error(`Không tải được cấu hình chạy (config.json): máy chủ trả mã ${response.status}.`);
+  }
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    throw new Error('Cấu hình chạy (config.json) không phải JSON hợp lệ.');
+  }
+  return parseAppConfig(raw);
+}

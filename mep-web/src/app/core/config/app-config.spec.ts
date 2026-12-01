@@ -1,0 +1,143 @@
+import { TestBed } from '@angular/core/testing';
+import { API_BASE_URL } from '@api/api-base-url';
+import { APP_CONFIG, AppConfig, loadAppConfig, parseAppConfig, provideAppConfig } from './app-config';
+
+const VALID: AppConfig = {
+  apiBaseUrl: 'http://localhost:8180',
+  oidc: { authority: 'http://localhost:8280/realms/mep', clientId: 'mep-web', scope: 'openid profile email' },
+};
+
+/** Bản sao có sửa một vài khóa của `oidc`, để mỗi ca chỉ làm hỏng đúng một chỗ. */
+function withOidc(patch: Record<string, unknown>): unknown {
+  return { ...VALID, oidc: { ...VALID.oidc, ...patch } };
+}
+
+function fetchReturning(body: string, init: ResponseInit = { status: 200 }): typeof fetch {
+  return vi.fn(() => Promise.resolve(new Response(body, init))) as unknown as typeof fetch;
+}
+
+async function errorOf(promise: Promise<unknown>): Promise<Error | null> {
+  return promise.then(
+    () => null,
+    (error: unknown) => error as Error,
+  );
+}
+
+describe('parseAppConfig', () => {
+  it('nhận cấu hình hợp lệ', () => {
+    expect(parseAppConfig(VALID)).toEqual(VALID);
+  });
+
+  it.each([
+    ['null', null],
+    ['chuỗi', 'x'],
+    ['mảng', []],
+    ['thiếu apiBaseUrl', { oidc: VALID.oidc }],
+    ['thiếu oidc', { apiBaseUrl: VALID.apiBaseUrl }],
+    ['oidc không phải đối tượng', { apiBaseUrl: VALID.apiBaseUrl, oidc: 'x' }],
+    ['thiếu authority', withOidc({ authority: undefined })],
+    ['thiếu clientId', withOidc({ clientId: undefined })],
+    ['clientId rỗng', withOidc({ clientId: '' })],
+    ['thiếu scope', withOidc({ scope: undefined })],
+    ['apiBaseUrl không phải chuỗi', { ...VALID, apiBaseUrl: 8180 }],
+  ])('từ chối %s', (_name, raw) => {
+    expect(() => parseAppConfig(raw)).toThrowError(/cấu hình/i);
+  });
+
+  it.each([
+    ['URL tương đối', 'localhost:8180'],
+    ['đường dẫn tương đối', '/core'],
+    ['không phải http(s)', 'ftp://localhost:8180'],
+    ['javascript:', 'javascript:alert(1)'],
+    ['dấu / ở cuối', 'http://localhost:8180/'],
+    ['có query', 'http://localhost:8180?x=1'],
+    ['có fragment', 'http://localhost:8180#x'],
+    ['có userinfo', 'http://user:pw@localhost:8180'],
+  ])('apiBaseUrl: từ chối %s', (_name, value) => {
+    expect(() => parseAppConfig({ ...VALID, apiBaseUrl: value })).toThrowError(/apiBaseUrl/);
+  });
+
+  it.each([
+    ['URL tương đối', '/realms/mep'],
+    ['dấu / ở cuối', 'http://localhost:8280/realms/mep/'],
+    ['không phải http(s)', 'file:///etc/passwd'],
+    ['có userinfo', 'http://a@localhost:8280/realms/mep'],
+  ])('oidc.authority: từ chối %s', (_name, value) => {
+    expect(() => parseAppConfig(withOidc({ authority: value }))).toThrowError(/authority/);
+  });
+
+  it('apiBaseUrl có tên miền hoặc cổng thì hợp lệ', () => {
+    expect(parseAppConfig({ ...VALID, apiBaseUrl: 'https://erp.example.vn' }).apiBaseUrl).toBe(
+      'https://erp.example.vn',
+    );
+    expect(parseAppConfig({ ...VALID, apiBaseUrl: 'https://erp.example.vn:8443' }).apiBaseUrl).toBe(
+      'https://erp.example.vn:8443',
+    );
+  });
+
+  it('scope phải có openid', () => {
+    expect(() => parseAppConfig(withOidc({ scope: 'profile email' }))).toThrowError(/openid/);
+  });
+
+  it.each(['openid offline_access', 'openid profile offline_access email', 'offline_access openid'])(
+    'scope "%s" có offline_access bị từ chối',
+    (scope) => {
+      expect(() => parseAppConfig(withOidc({ scope }))).toThrowError(/offline_access/);
+    },
+  );
+
+  it('chỉ giữ ba khóa đã biết của oidc (khóa lạ bị bỏ, không lọt xuống thư viện)', () => {
+    const parsed = parseAppConfig(withOidc({ logLevel: 1, secureRoutes: ['*'] }));
+    expect(Object.keys(parsed.oidc).sort()).toEqual(['authority', 'clientId', 'scope']);
+    expect(Object.keys(parsed).sort()).toEqual(['apiBaseUrl', 'oidc']);
+  });
+});
+
+describe('loadAppConfig', () => {
+  it('gọi /config.json với cache no-store và trả cấu hình đã kiểm', async () => {
+    const fetchFn = fetchReturning(JSON.stringify(VALID));
+    await expect(loadAppConfig(fetchFn)).resolves.toEqual(VALID);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const [url, init] = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/config.json');
+    expect(init.cache).toBe('no-store');
+  });
+
+  it('lỗi mạng: Error tiếng Việt, không lộ thông điệp gốc', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.reject(new TypeError('Failed to fetch http://secret')),
+    ) as unknown as typeof fetch;
+    const error = await errorOf(loadAppConfig(fetchFn));
+    expect(error).toBeInstanceOf(Error);
+    expect(error?.message).toMatch(/Không tải được cấu hình/);
+    expect(error?.message).not.toContain('secret');
+  });
+
+  it.each([404, 500, 503])('mã HTTP %i: Error tiếng Việt có mã trạng thái, không kèm thân phản hồi', async (status) => {
+    const fetchFn = fetchReturning('<html>máy chủ nội bộ: mật khẩu</html>', { status });
+    const error = await errorOf(loadAppConfig(fetchFn));
+    expect(error?.message).toMatch(/Không tải được cấu hình/);
+    expect(error?.message).toContain(String(status));
+    expect(error?.message).not.toContain('mật khẩu');
+  });
+
+  it('JSON sai cú pháp (ví dụ trả về trang HTML mã 200): Error tiếng Việt', async () => {
+    const error = await errorOf(loadAppConfig(fetchReturning('<!doctype html><html></html>')));
+    expect(error?.message).toMatch(/không phải JSON hợp lệ/);
+  });
+
+  it('JSON hợp lệ nhưng sai nội dung: Error tiếng Việt', async () => {
+    await expect(loadAppConfig(fetchReturning(JSON.stringify({ apiBaseUrl: 'x' })))).rejects.toThrowError(/cấu hình/i);
+    await expect(
+      loadAppConfig(fetchReturning(JSON.stringify(withOidc({ scope: 'openid offline_access' })))),
+    ).rejects.toThrowError(/offline_access/);
+  });
+});
+
+describe('provideAppConfig', () => {
+  it('cấp APP_CONFIG và API_BASE_URL từ cùng một cấu hình', () => {
+    TestBed.configureTestingModule({ providers: [provideAppConfig(VALID)] });
+    expect(TestBed.inject(APP_CONFIG)).toEqual(VALID);
+    expect(TestBed.inject(API_BASE_URL)).toBe(VALID.apiBaseUrl);
+  });
+});
