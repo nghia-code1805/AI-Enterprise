@@ -1,1 +1,9 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Thứ tự CSS layer. `primeui` là layer PrimeNG ghi style thành phần vào (cssLayer.name ở provideMepUi). CSS không
+ * thuộc layer nào luôn thắng CSS trong layer, nên style của ứng dụng (chưa gói vào layer) thắng PrimeNG mà không cần
+ * `!important`. Khai báo ở đầu file để vị trí của layer cố định trước mọi layer khác về sau.
+ */
+@layer primeui;
+
+/* Biểu tượng PrimeNG (`pi pi-*`): dùng cho nút, hộp thoại, bảng. */
+@import 'primeicons/primeicons.css';

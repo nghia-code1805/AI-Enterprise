@@ -13,6 +13,12 @@ export interface AppConfig {
     /** Các scope cách nhau dấu cách; phải có `openid`, không bao giờ có `offline_access`. */
     scope: string;
   };
+  /**
+   * Khóa giấy phép PrimeUI (PrimeNG 22), tùy chọn. Không có thì PrimeNG vẫn chạy nhưng cảnh báo ở console và hiện
+   * biểu ngữ "Invalid PrimeUI License". `public/config.json` mặc định không có trường này: người vận hành điền ở
+   * từng môi trường. Không bao giờ ghi khóa vào mã nguồn hay log.
+   */
+  primeLicenseKey?: string;
 }
 
 export const APP_CONFIG = new InjectionToken<AppConfig>('APP_CONFIG');
@@ -105,7 +111,19 @@ export function parseAppConfig(raw: unknown): AppConfig {
   const clientId = requireString(oidc, 'clientId', 'oidc.clientId');
   const scope = requireString(oidc, 'scope', 'oidc.scope');
   assertValidScope(scope);
-  return { apiBaseUrl, oidc: { authority, clientId, scope } };
+  const config: AppConfig = { apiBaseUrl, oidc: { authority, clientId, scope } };
+  if (raw['primeLicenseKey'] !== undefined) {
+    // Thông điệp chỉ nêu tên trường, không bao giờ chép giá trị (khóa giấy phép không được lọt vào log hay màn hình lỗi).
+    const key = raw['primeLicenseKey'];
+    if (typeof key !== 'string' || key.trim() === '') {
+      throw new Error('Cấu hình chạy sai: primeLicenseKey nếu có phải là chuỗi không rỗng.');
+    }
+    if (key !== key.trim()) {
+      throw new Error('Cấu hình chạy sai: primeLicenseKey không được có khoảng trắng ở đầu hoặc cuối.');
+    }
+    config.primeLicenseKey = key;
+  }
+  return config;
 }
 
 /**

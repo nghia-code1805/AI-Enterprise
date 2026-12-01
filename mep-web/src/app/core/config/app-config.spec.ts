@@ -121,6 +121,38 @@ describe('parseAppConfig', () => {
   });
 });
 
+describe('parseAppConfig: primeLicenseKey (tùy chọn)', () => {
+  it('không có khóa thì kết quả không có trường primeLicenseKey', () => {
+    expect(Object.keys(parseAppConfig(VALID))).not.toContain('primeLicenseKey');
+  });
+
+  it('khóa là chuỗi không rỗng thì được giữ nguyên', () => {
+    expect(parseAppConfig({ ...VALID, primeLicenseKey: 'abc.DEF_123-xyz' }).primeLicenseKey).toBe('abc.DEF_123-xyz');
+  });
+
+  it.each([
+    ['rỗng', ''],
+    ['chỉ khoảng trắng', '   '],
+    ['khoảng trắng đầu', ' abc'],
+    ['khoảng trắng cuối', 'abc\n'],
+    ['số', 123],
+    ['null', null],
+    ['đối tượng', { key: 'x' }],
+  ])('từ chối khóa %s bằng Error tiếng Việt không lộ giá trị', (_name, value) => {
+    let thrown: Error | null = null;
+    try {
+      parseAppConfig({ ...VALID, primeLicenseKey: value });
+    } catch (error) {
+      thrown = error as Error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown?.message).toMatch(/primeLicenseKey/);
+    if (typeof value === 'string' && value.trim() !== '') {
+      expect(thrown?.message).not.toContain(value.trim());
+    }
+  });
+});
+
 describe('loadAppConfig', () => {
   it('gọi /config.json với cache no-store và trả cấu hình đã kiểm', async () => {
     const fetchFn = fetchReturning(JSON.stringify(VALID));
