@@ -97,3 +97,26 @@ jobs:
 
       - name: Dựng ảnh và kiểm khói
         run: bash infra/docker/smoke.sh
+
+  # Frontend mep-web (M7): định dạng, lint, unit test (Vitest) và build production, gom trong `npm run verify`.
+  # Độc lập với các job Maven nên chạy song song. Phiên bản Node lấy từ mep-web/.nvmrc.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mep-web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: mep-web/.nvmrc
+          cache: npm
+          cache-dependency-path: mep-web/package-lock.json
+
+      - name: Cài gói theo package-lock.json
+        run: npm ci
+
+      - name: Kiểm tra định dạng, lint, test và build
+        run: npm run verify

@@ -1,8 +1,6 @@
 version: 2
 
-# Chưa có mep-web và Dockerfile nên mới khai báo maven và github-actions:
-#   - ecosystem `npm` thêm ở M7 (khi khởi tạo mep-web);
-#   - ecosystem `docker` thêm ở M6 (khi có Dockerfile).
+# Khai báo maven, npm (mep-web, từ M7) và github-actions. Ecosystem `docker` thêm ở M6 (khi có Dockerfile).
 updates:
   - package-ecosystem: maven
     directory: /
@@ -33,6 +31,62 @@ updates:
       - dependency-name: 'org.springframework.modulith:*'
         update-types:
           - version-update:semver-minor
+          - version-update:semver-major
+
+  # Frontend (M7). Nhánh major của các gói gắn với Angular nâng có kế hoạch (như Spring Boot ở trên), chỉ nhận minor/patch.
+  - package-ecosystem: npm
+    directory: /mep-web
+    schedule:
+      interval: weekly
+    groups:
+      angular:
+        patterns:
+          - '@angular/*'
+          - '@angular-devkit/*'
+          - '@schematics/angular'
+          - 'angular-eslint'
+          - 'typescript'
+      primeng:
+        patterns:
+          - 'primeng'
+          - '@primeuix/*'
+          - 'primeicons'
+      ngrx:
+        patterns:
+          - '@ngrx/*'
+      testing:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+          - 'jsdom'
+          - '@playwright/test'
+      lint:
+        patterns:
+          - 'eslint'
+          - '@eslint*'
+          - 'typescript-eslint'
+          - 'prettier'
+      api-gen:
+        patterns:
+          - '@hey-api/*'
+    ignore:
+      - dependency-name: '@angular/*'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: 'primeng'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@ngrx/*'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: 'angular-auth-oidc-client'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: 'angular-eslint'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: 'typescript'
+        update-types:
           - version-update:semver-major
 
   - package-ecosystem: github-actions

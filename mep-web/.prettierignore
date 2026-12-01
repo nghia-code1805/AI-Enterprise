@@ -1,0 +1,9 @@
+dist
+.angular
+node_modules
+src/app/api/generated
+package-lock.json
+*.md
+/e2e/.out
+/playwright-report
+/test-results
