@@ -1,10 +1,26 @@
-import { computed, inject, Injectable, Signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { computed, inject, Injectable, InjectionToken, signal, Signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { firstValueFrom, Observable } from 'rxjs';
 
 /** Khóa `sessionStorage` giữ đường dẫn cần về sau khi đăng nhập xong (dùng một lần). */
 export const RETURN_URL_KEY = 'mep.returnUrl';
+/** Khóa `sessionStorage`: thời điểm (ISO) của lần tự động chuyển sang Keycloak gần nhất, chưa có đăng nhập thành công. */
+export const AUTO_LOGIN_AT_KEY = 'mep.autoLoginAt';
+/** Khóa `sessionStorage`: thời điểm (ISO) callback đăng nhập thất bại gần nhất. */
+export const LOGIN_FAILED_AT_KEY = 'mep.loginFailedAt';
+/** Hai lần tự động chuyển sang Keycloak, hay một callback thất bại rồi một lần chuyển, phải cách nhau ít nhất chừng này. */
+export const AUTO_LOGIN_WINDOW_MS = 30_000;
+
+/** Đồng hồ (mili giây từ epoch) tiêm được để test vòng chống lặp đăng nhập. */
+export const NOW_MS = new InjectionToken<() => number>('NOW_MS', {
+  providedIn: 'root',
+  factory: () => () => Date.now(),
+});
+
+/** Tham số do Keycloak thêm vào URL callback; không bao giờ được lưu vào `returnUrl`. */
+const AUTH_CALLBACK_PARAMS = ['code', 'state', 'session_state', 'iss', 'error', 'error_description'] as const;
 
 /**
  * Chỉ nhận đường dẫn nội bộ của ứng dụng (bắt đầu bằng đúng một `/`); mọi thứ khác về `'/'`. Chặn open redirect:
@@ -31,6 +47,30 @@ export function safeReturnUrl(value: unknown): string {
   }
 }
 
+/**
+ * `safeReturnUrl` rồi bỏ các tham số callback của Keycloak (`code`, `state`, `session_state`, `iss`, `error`,
+ * `error_description`) khỏi query: URL đang vào có thể chính là URL callback hỏng, và đưa `code`/`state` cũ vào
+ * `returnUrl` sẽ làm callback kế tiếp bị nhận nhầm. Route của ứng dụng vì thế không được dùng query `state` hay `code`.
+ */
+export function cleanReturnUrl(value: unknown): string {
+  const safe = safeReturnUrl(value);
+  const url = new URL(safe, 'http://return-url.invalid');
+  for (const name of AUTH_CALLBACK_PARAMS) {
+    url.searchParams.delete(name);
+  }
+  return safeReturnUrl(`${url.pathname}${url.search}${url.hash}`);
+}
+
+/** URL có dạng callback của Keycloak: `state` kèm `code` (thành công) hoặc `error` (từ chối, lỗi). */
+export function isAuthCallbackUrl(href: string): boolean {
+  try {
+    const params = new URL(href).searchParams;
+    return params.has('state') && (params.has('code') || params.has('error'));
+  } catch {
+    return false;
+  }
+}
+
 /** `sessionStorage` có thể ném lỗi (bị chặn, chế độ riêng tư, đầy): mọi thao tác bọc try/catch, lỗi thì bỏ qua. */
 function storageRead(key: string): string | null {
   try {
@@ -44,7 +84,7 @@ function storageWrite(key: string, value: string): void {
   try {
     sessionStorage.setItem(key, value);
   } catch {
-    // Không lưu được thì sau đăng nhập về "/" thay vì trang đang vào: chấp nhận được.
+    // Không lưu được thì sau đăng nhập về "/" thay vì trang đang vào; vòng chống lặp chỉ còn giữ trong bộ nhớ.
   }
 }
 
@@ -56,17 +96,44 @@ function storageRemove(key: string): void {
   }
 }
 
+/** Số mili giây từ epoch của một mốc ISO đã lưu, hoặc `null` nếu thiếu/hỏng. */
+function storedTime(key: string): number | null {
+  const raw = storageRead(key);
+  if (raw === null) {
+    return null;
+  }
+  const time = Date.parse(raw);
+  return Number.isFinite(time) ? time : null;
+}
+
 /**
  * Đăng nhập Keycloak (authorization code + PKCE) bằng `angular-auth-oidc-client`. Token do thư viện giữ ở
  * `sessionStorage` của tab; service này không đọc, không ghi và không log token (chỉ `accessToken()` đưa cho
  * interceptor).
+ *
+ * Service sở hữu mọi điều hướng sau callback (`triggerAuthorizationResultEvent: true` tắt việc thư viện tự về `/` hay
+ * `/unauthorized`). Callback thất bại (lệch đồng hồ, `iss` khác `authority`, CORS ở token endpoint…) đặt
+ * `loginError`; khi đó và trong {@link AUTO_LOGIN_WINDOW_MS} kể từ lần tự động chuyển sang Keycloak trước, `login()`
+ * không chuyển nữa, nếu không SSO sẽ đưa người dùng quay lại vô hạn.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly oidc = inject(OidcSecurityService);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
+  private readonly now = inject(NOW_MS);
+
+  private readonly loginErrorState = signal(false);
+  /** Trang này đã gọi `authorize()` và đang rời đi: các `login()` tiếp theo (nhiều guard cùng lượt) là không việc gì. */
+  private redirecting = false;
 
   readonly isAuthenticated: Signal<boolean> = computed(() => this.oidc.authenticated().isAuthenticated);
+
+  /**
+   * `true` khi đăng nhập vừa thất bại hoặc bị chặn vì nghi vòng lặp: giao diện hiện thông báo tĩnh tiếng Việt kèm
+   * nút gọi `retryLogin()`, không tự chuyển sang Keycloak.
+   */
+  readonly loginError: Signal<boolean> = this.loginErrorState.asReadonly();
 
   /** Access token hiện tại (chuỗi rỗng nếu chưa đăng nhập). Chỉ `authTokenInterceptor` dùng. */
   accessToken(): Observable<string> {
@@ -75,54 +142,119 @@ export class AuthService {
 
   /**
    * Chạy lúc khởi động: nếu URL là callback của Keycloak thì đổi `code` lấy token, rồi về `returnUrl` đã lưu lúc
-   * `login`. Không bao giờ từ chối (ứng dụng vẫn dựng, người dùng ở trạng thái chưa đăng nhập; guard sẽ gửi đi đăng
-   * nhập lại); lỗi chỉ ghi một dòng cố định, không kèm nội dung lỗi (URL callback có `code`).
+   * `login`. Không bao giờ từ chối (ứng dụng vẫn dựng); không đợi điều hướng. Lần nạp là callback mà không đăng nhập
+   * được thì đặt `loginError` và ghi mốc thất bại (theo tab), guard không được tự chuyển sang Keycloak nữa. Lỗi chỉ
+   * ghi một dòng cố định, không kèm nội dung lỗi (URL callback có `code`).
    */
   async init(): Promise<void> {
+    const callbackInUrl = isAuthCallbackUrl(this.document.location.href);
     let authenticated = false;
+    // Mặc định coi là lỗi: chỉ kết quả của checkAuth mới đổi được.
+    let reportedError = true;
     try {
       const result = await firstValueFrom(this.oidc.checkAuth());
       authenticated = result.isAuthenticated;
+      reportedError = !authenticated && !!result.errorMessage;
     } catch {
       console.error('Không xác nhận được phiên đăng nhập; cần đăng nhập lại.');
     }
     const stored = storageRead(RETURN_URL_KEY);
     storageRemove(RETURN_URL_KEY);
-    if (authenticated && stored !== null) {
-      const target = safeReturnUrl(stored);
-      if (target !== '/') {
-        await this.router.navigateByUrl(target);
+
+    if (authenticated) {
+      this.loginErrorState.set(false);
+      storageRemove(AUTO_LOGIN_AT_KEY);
+      storageRemove(LOGIN_FAILED_AT_KEY);
+      if (stored !== null) {
+        const target = cleanReturnUrl(stored);
+        if (target !== '/') {
+          void this.router.navigateByUrl(target, { replaceUrl: true }).catch(() => undefined);
+        }
+      }
+      return;
+    }
+
+    if (callbackInUrl || reportedError) {
+      this.loginErrorState.set(true);
+      storageWrite(LOGIN_FAILED_AT_KEY, new Date(this.now()).toISOString());
+      return;
+    }
+    // Nạp lại sau một callback thất bại gần đây: vẫn chưa cho tự chuyển sang Keycloak.
+    const failedAt = storedTime(LOGIN_FAILED_AT_KEY);
+    if (failedAt !== null) {
+      if (this.now() - failedAt < AUTO_LOGIN_WINDOW_MS) {
+        this.loginErrorState.set(true);
+      } else {
+        storageRemove(LOGIN_FAILED_AT_KEY);
       }
     }
   }
 
-  /** Chuyển sang trang đăng nhập của Keycloak; sau khi xong quay về `returnUrl` (chỉ đường dẫn nội bộ). */
-  login(returnUrl?: string): void {
-    const target = returnUrl === undefined ? '/' : safeReturnUrl(returnUrl);
+  /**
+   * Chuyển sang trang đăng nhập của Keycloak (lời gọi tự động: guard, interceptor); sau khi xong quay về `returnUrl`
+   * (chỉ đường dẫn nội bộ, đã bỏ tham số callback). Trả `false` và không chuyển khi `loginError` đang đặt hoặc lần
+   * tự động trước cách chưa tới {@link AUTO_LOGIN_WINDOW_MS} (nghi vòng lặp: đặt `loginError`).
+   */
+  login(returnUrl?: string): boolean {
+    if (this.redirecting) {
+      return true;
+    }
+    if (this.loginErrorState()) {
+      return false;
+    }
+    const last = storedTime(AUTO_LOGIN_AT_KEY);
+    if (last !== null && this.now() - last < AUTO_LOGIN_WINDOW_MS) {
+      this.loginErrorState.set(true);
+      return false;
+    }
+    this.startLogin(returnUrl);
+    return true;
+  }
+
+  /** Người dùng bấm "Đăng nhập lại": bỏ trạng thái lỗi và các mốc chống lặp rồi chuyển sang Keycloak. */
+  retryLogin(returnUrl?: string): void {
+    this.loginErrorState.set(false);
+    storageRemove(LOGIN_FAILED_AT_KEY);
+    this.redirecting = false;
+    this.startLogin(returnUrl);
+  }
+
+  private startLogin(returnUrl: string | undefined): void {
+    const target = returnUrl === undefined ? '/' : cleanReturnUrl(returnUrl);
     if (target === '/') {
       storageRemove(RETURN_URL_KEY);
     } else {
       storageWrite(RETURN_URL_KEY, target);
     }
+    storageWrite(AUTO_LOGIN_AT_KEY, new Date(this.now()).toISOString());
+    this.redirecting = true;
     this.oidc.authorize();
   }
 
   /**
    * Thu hồi refresh token và access token ở Keycloak, xóa token cục bộ rồi đăng xuất khỏi phiên SSO (chuyển hướng
    * tới `end_session_endpoint`, về `${origin}/`). Thư viện ném lỗi *trước khi* đăng xuất nếu thu hồi thất bại, nên ở
-   * đây rơi về `logoff()` (vẫn đăng xuất SSO), rồi cuối cùng `logoffLocal()`: người dùng luôn thoát được.
+   * đây rơi về `logoff()` (vẫn đăng xuất SSO). Cuối cùng luôn `logoffLocal()` (lặp lại được): kể cả khi `logoff()`
+   * chỉ trả `of(null)` vì máy chủ báo trạng thái đổi, không còn token cục bộ. Không bao giờ ném.
+   *
+   * Lưu ý: thu hồi ở Keycloak không vô hiệu hóa access token đã phát cho lõi (lõi kiểm JWT cục bộ), nó còn hiệu lực
+   * tới hết hạn (≤ 300 giây).
    */
   async logout(): Promise<void> {
     storageRemove(RETURN_URL_KEY);
+    storageRemove(AUTO_LOGIN_AT_KEY);
+    storageRemove(LOGIN_FAILED_AT_KEY);
+    this.loginErrorState.set(false);
     try {
       await firstValueFrom(this.oidc.logoffAndRevokeTokens());
-      return;
     } catch {
       console.error('Không thu hồi được token ở máy chủ đăng nhập; đăng xuất không thu hồi.');
-    }
-    try {
-      await firstValueFrom(this.oidc.logoff());
-    } catch {
+      try {
+        await firstValueFrom(this.oidc.logoff());
+      } catch {
+        // Đã có logoffLocal ở finally.
+      }
+    } finally {
       this.oidc.logoffLocal();
     }
   }

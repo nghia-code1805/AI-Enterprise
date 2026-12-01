@@ -3,7 +3,17 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { Observable, of, throwError } from 'rxjs';
-import { AuthService, RETURN_URL_KEY, safeReturnUrl } from './auth.service';
+import {
+  AUTO_LOGIN_AT_KEY,
+  AUTO_LOGIN_WINDOW_MS,
+  AuthService,
+  LOGIN_FAILED_AT_KEY,
+  NOW_MS,
+  RETURN_URL_KEY,
+  cleanReturnUrl,
+  isAuthCallbackUrl,
+  safeReturnUrl,
+} from './auth.service';
 
 interface FakeOidc {
   authenticated: ReturnType<typeof signal<{ isAuthenticated: boolean }>>;
@@ -62,19 +72,39 @@ describe('AuthService', () => {
   let service: AuthService;
   let navigate: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(() => {
-    sessionStorage.clear();
+  let nowMs = 1_800_000_000_000;
+
+  /** Dựng lại service như một lần nạp trang mới: `sessionStorage` giữ nguyên, bộ nhớ (TestBed) thì mới. */
+  function loadPage(): void {
+    TestBed.resetTestingModule();
     oidc = fakeOidc();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: OidcSecurityService, useValue: oidc }],
+      providers: [
+        provideRouter([]),
+        { provide: OidcSecurityService, useValue: oidc },
+        { provide: NOW_MS, useValue: () => nowMs },
+      ],
     });
     service = TestBed.inject(AuthService);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  }
+
+  /** Đặt URL của trang như Keycloak vừa chuyển về. */
+  function visit(url: string): void {
+    window.history.replaceState({}, '', url);
+  }
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    nowMs = 1_800_000_000_000;
+    visit('/');
+    loadPage();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     sessionStorage.clear();
+    visit('/');
   });
 
   it('isAuthenticated theo trạng thái của thư viện và cập nhật khi đổi', () => {
@@ -129,7 +159,7 @@ describe('AuthService', () => {
       sessionStorage.setItem(RETURN_URL_KEY, '/sales/orders');
       oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
       await service.init();
-      expect(navigate).toHaveBeenCalledExactlyOnceWith('/sales/orders');
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/sales/orders', { replaceUrl: true });
       expect(sessionStorage.getItem(RETURN_URL_KEY)).toBeNull();
 
       await service.init();
@@ -194,7 +224,8 @@ describe('AuthService', () => {
       await service.logout();
       expect(oidc.logoffAndRevokeTokens).toHaveBeenCalledTimes(1);
       expect(oidc.logoff).not.toHaveBeenCalled();
-      expect(oidc.logoffLocal).not.toHaveBeenCalled();
+      // luôn xóa cục bộ thêm một lần (lặp lại được), kể cả khi thư viện đã tự xóa
+      expect(oidc.logoffLocal).toHaveBeenCalledTimes(1);
       expect(sessionStorage.getItem(RETURN_URL_KEY)).toBeNull();
     });
 
@@ -203,7 +234,7 @@ describe('AuthService', () => {
       oidc.logoffAndRevokeTokens.mockReturnValue(throwError(() => new Error('revoke token failed')));
       await service.logout();
       expect(oidc.logoff).toHaveBeenCalledTimes(1);
-      expect(oidc.logoffLocal).not.toHaveBeenCalled();
+      expect(oidc.logoffLocal).toHaveBeenCalledTimes(1);
     });
 
     it('cả hai đều lỗi: xóa phiên cục bộ, không ném lỗi', async () => {
@@ -213,5 +244,238 @@ describe('AuthService', () => {
       await expect(service.logout()).resolves.toBeUndefined();
       expect(oidc.logoffLocal).toHaveBeenCalledTimes(1);
     });
+
+    it('logoff chỉ trả of(null) (máy chủ báo trạng thái đổi): vẫn xóa token cục bộ', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      oidc.logoffAndRevokeTokens.mockReturnValue(throwError(() => new Error('a')));
+      oidc.logoff.mockReturnValue(of(null));
+      await service.logout();
+      expect(oidc.logoffLocal).toHaveBeenCalledTimes(1);
+    });
+
+    it('xóa cả mốc chống lặp và trạng thái lỗi đăng nhập', async () => {
+      sessionStorage.setItem(AUTO_LOGIN_AT_KEY, new Date(nowMs).toISOString());
+      sessionStorage.setItem(LOGIN_FAILED_AT_KEY, new Date(nowMs).toISOString());
+      await service.logout();
+      expect(sessionStorage.getItem(AUTO_LOGIN_AT_KEY)).toBeNull();
+      expect(sessionStorage.getItem(LOGIN_FAILED_AT_KEY)).toBeNull();
+      expect(service.loginError()).toBe(false);
+    });
+  });
+
+  describe('init không chặn khởi động', () => {
+    it('không đợi điều hướng về returnUrl (initializer không treo khi điều hướng chậm) và dùng replaceUrl', async () => {
+      navigate.mockReturnValue(new Promise<boolean>(() => undefined));
+      sessionStorage.setItem(RETURN_URL_KEY, '/sales/orders');
+      oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
+      await expect(service.init()).resolves.toBeUndefined();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/sales/orders', { replaceUrl: true });
+    });
+
+    it('điều hướng bị từ chối thì không làm init lỗi', async () => {
+      navigate.mockRejectedValue(new Error('x'));
+      sessionStorage.setItem(RETURN_URL_KEY, '/sales/orders');
+      oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
+      await expect(service.init()).resolves.toBeUndefined();
+    });
+  });
+
+  describe('callback đăng nhập thất bại', () => {
+    const FAILED = { isAuthenticated: false, errorMessage: 'could not find matching config for state abc' };
+
+    it('callback thất bại: loginError, ghi mốc thất bại theo tab, không điều hướng', async () => {
+      visit('/?code=abc&state=xyz&session_state=s&iss=http%3A%2F%2Fkc');
+      sessionStorage.setItem(RETURN_URL_KEY, '/sales');
+      oidc.checkAuth.mockReturnValue(of(FAILED));
+      await service.init();
+      expect(service.loginError()).toBe(true);
+      expect(sessionStorage.getItem(LOGIN_FAILED_AT_KEY)).toBe(new Date(nowMs).toISOString());
+      expect(sessionStorage.getItem(RETURN_URL_KEY)).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('callback lỗi từ Keycloak (?error=…&state=…) cũng là callback thất bại', async () => {
+      visit('/?error=access_denied&state=xyz');
+      await service.init();
+      expect(service.loginError()).toBe(true);
+    });
+
+    it('checkAuth ném lỗi trên callback: loginError', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      visit('/?code=abc&state=xyz');
+      oidc.checkAuth.mockReturnValue(throwError(() => new Error('lệch đồng hồ')));
+      await service.init();
+      expect(service.loginError()).toBe(true);
+    });
+
+    it('guard không còn tự chuyển sang Keycloak sau callback thất bại (không có vòng lặp)', async () => {
+      visit('/?code=abc&state=xyz');
+      oidc.checkAuth.mockReturnValue(of(FAILED));
+      await service.init();
+
+      expect(service.login('/sales')).toBe(false);
+      expect(service.login('/sales')).toBe(false);
+      expect(oidc.authorize).not.toHaveBeenCalled();
+    });
+
+    it('vòng đầy đủ: login → Keycloak → callback hỏng → nạp lại trang: không có lần authorize thứ hai', async () => {
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+
+      // Keycloak đưa người dùng về với callback mà lõi không chấp nhận được.
+      nowMs += 3_000;
+      visit('/?code=abc&state=xyz');
+      loadPage();
+      oidc.checkAuth.mockReturnValue(of(FAILED));
+      await service.init();
+      expect(service.loginError()).toBe(true);
+      expect(service.login('/sales')).toBe(false);
+
+      // Người dùng nạp lại trang gốc ngay sau đó.
+      nowMs += 2_000;
+      visit('/');
+      loadPage();
+      await service.init();
+      expect(service.loginError()).toBe(true);
+      expect(service.login('/sales')).toBe(false);
+      expect(oidc.authorize).not.toHaveBeenCalled();
+    });
+
+    it('sau hơn 30 giây nạp lại (không phải callback) thì cho thử tự động lại', async () => {
+      visit('/?code=abc&state=xyz');
+      oidc.checkAuth.mockReturnValue(of(FAILED));
+      await service.init();
+
+      nowMs += AUTO_LOGIN_WINDOW_MS + 1;
+      visit('/');
+      loadPage();
+      await service.init();
+      expect(service.loginError()).toBe(false);
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('retryLogin (người dùng bấm) bỏ trạng thái lỗi và chuyển sang Keycloak', async () => {
+      visit('/?code=abc&state=xyz');
+      oidc.checkAuth.mockReturnValue(of(FAILED));
+      await service.init();
+
+      service.retryLogin('/sales');
+      expect(service.loginError()).toBe(false);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(RETURN_URL_KEY)).toBe('/sales');
+      expect(sessionStorage.getItem(LOGIN_FAILED_AT_KEY)).toBeNull();
+    });
+
+    it('chưa đăng nhập, không phải callback, chưa từng thất bại: không có loginError', async () => {
+      await service.init();
+      expect(service.loginError()).toBe(false);
+    });
+  });
+
+  describe('chống vòng lặp đăng nhập tự động', () => {
+    it('login lần hai ở trang mới trong 30 giây (vừa tự động chuyển đi mà chưa đăng nhập được) bị từ chối', () => {
+      expect(service.login('/sales')).toBe(true);
+      expect(sessionStorage.getItem(AUTO_LOGIN_AT_KEY)).toBe(new Date(nowMs).toISOString());
+
+      nowMs += 5_000;
+      loadPage();
+      expect(service.login('/sales')).toBe(false);
+      expect(service.loginError()).toBe(true);
+      expect(oidc.authorize).not.toHaveBeenCalled();
+    });
+
+    it('sau 30 giây thì cho login tự động lại', () => {
+      service.login('/sales');
+      nowMs += AUTO_LOGIN_WINDOW_MS;
+      loadPage();
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('đồng hồ lùi (mốc ở tương lai) vẫn coi là trong cửa sổ', () => {
+      service.login('/sales');
+      nowMs -= 10_000;
+      loadPage();
+      expect(service.login('/sales')).toBe(false);
+    });
+
+    it('nhiều guard gọi login cùng một lượt (cùng trang) chỉ chuyển đi một lần và không bị coi là vòng lặp', () => {
+      expect(service.login('/sales/orders')).toBe(true);
+      expect(service.login('/sales/orders')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+      expect(service.loginError()).toBe(false);
+    });
+
+    it('đăng nhập thành công xóa mốc: lần login sau (sau đăng xuất…) không bị chặn', async () => {
+      service.login('/sales');
+      nowMs += 4_000;
+      loadPage();
+      oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
+      await service.init();
+      expect(sessionStorage.getItem(AUTO_LOGIN_AT_KEY)).toBeNull();
+      expect(service.loginError()).toBe(false);
+
+      nowMs += 1_000;
+      loadPage();
+      expect(service.login('/sales')).toBe(true);
+    });
+
+    it('sessionStorage không ghi được: login vẫn chạy (chỉ mất mốc chống lặp qua trang)', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('đầy', 'QuotaExceededError');
+      });
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('returnUrl không mang tham số callback', () => {
+    it('login bỏ code, state, session_state, iss, error, error_description khỏi returnUrl trước khi lưu', () => {
+      service.login('/sales?code=abc&state=xyz&session_state=s&iss=i&error=e&error_description=d&page=2#top');
+      expect(sessionStorage.getItem(RETURN_URL_KEY)).toBe('/sales?page=2#top');
+    });
+
+    it('URL callback hỏng làm returnUrl: chỉ còn đường dẫn', () => {
+      service.login('/?code=abc&state=xyz');
+      expect(sessionStorage.getItem(RETURN_URL_KEY)).toBeNull();
+    });
+
+    it('returnUrl cũ chứa tham số callback đã nằm sẵn trong sessionStorage cũng được làm sạch khi dùng', async () => {
+      sessionStorage.setItem(RETURN_URL_KEY, '/sales?state=xyz&page=2');
+      oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
+      await service.init();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/sales?page=2', { replaceUrl: true });
+    });
+  });
+});
+
+describe('cleanReturnUrl', () => {
+  it.each([
+    ['/sales?code=1&state=2', '/sales'],
+    ['/sales?a=1&code=1&b=2', '/sales?a=1&b=2'],
+    ['/sales?session_state=s&iss=i', '/sales'],
+    ['/sales?error=x&error_description=y#f', '/sales#f'],
+    ['/sales?page=2', '/sales?page=2'],
+    ['/', '/'],
+  ])('%s thành %s', (input, expected) => {
+    expect(cleanReturnUrl(input)).toBe(expected);
+  });
+
+  it.each(['https://evil.test/?state=1', '//evil.test', 'javascript:alert(1)', 42])('vẫn từ chối %j', (value) => {
+    expect(cleanReturnUrl(value)).toBe('/');
+  });
+});
+
+describe('isAuthCallbackUrl', () => {
+  it.each([
+    ['http://localhost:4200/?code=a&state=b', true],
+    ['http://localhost:4200/?error=access_denied&state=b', true],
+    ['http://localhost:4200/?code=a', false],
+    ['http://localhost:4200/?state=b', false],
+    ['http://localhost:4200/sales?page=2', false],
+    ['không phải url', false],
+  ])('%s là %s', (href, expected) => {
+    expect(isAuthCallbackUrl(href)).toBe(expected);
   });
 });

@@ -75,6 +75,34 @@ describe('parseAppConfig', () => {
     );
   });
 
+  it.each(['http://localhost:8180/core', 'https://erp.example.vn/api', 'http://localhost:8180/a/b'])(
+    'apiBaseUrl: từ chối đường dẫn %s (isCoreApiUrl chỉ nhận /api/ ở gốc origin)',
+    (value) => {
+      expect(() => parseAppConfig({ ...VALID, apiBaseUrl: value })).toThrowError(/apiBaseUrl.*đường dẫn/);
+    },
+  );
+
+  it('oidc.authority vẫn được có đường dẫn (realm)', () => {
+    expect(parseAppConfig(VALID).oidc.authority).toBe('http://localhost:8280/realms/mep');
+  });
+
+  it.each([' http://localhost:8180', 'http://localhost:8180 ', '\thttp://localhost:8180'])(
+    'apiBaseUrl: từ chối khoảng trắng đầu/cuối %j',
+    (value) => {
+      expect(() => parseAppConfig({ ...VALID, apiBaseUrl: value })).toThrowError(/khoảng trắng/);
+    },
+  );
+
+  it.each([
+    ['authority', ' http://localhost:8280/realms/mep'],
+    ['clientId', ' mep-web'],
+    ['clientId', 'mep-web '],
+    ['scope', ' openid profile'],
+    ['scope', 'openid profile '],
+  ])('oidc.%s: từ chối khoảng trắng đầu/cuối %j', (key, value) => {
+    expect(() => parseAppConfig(withOidc({ [key]: value }))).toThrowError(/khoảng trắng/);
+  });
+
   it('scope phải có openid', () => {
     expect(() => parseAppConfig(withOidc({ scope: 'profile email' }))).toThrowError(/openid/);
   });

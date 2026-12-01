@@ -29,6 +29,9 @@ export function buildOidcConfig(config: AppConfig, origin: string = window.locat
     ignoreNonceAfterRefresh: true,
     // Không xin offline_access có chủ ý: tắt lời nhắc của thư viện (refresh token gắn phiên SSO của Keycloak).
     disableRefreshTokenOfflineAccessScopeWarning: true,
+    // AuthService sở hữu mọi điều hướng sau callback; mặc định thư viện tự về "/" (thành công) hay "/unauthorized"
+    // (thất bại) và đua với `init()`, và callback hỏng bền vững sẽ lặp vô hạn qua SSO của Keycloak.
+    triggerAuthorizationResultEvent: true,
     autoUserInfo: false,
     secureRoutes: [],
     logLevel: LogLevel.Error,

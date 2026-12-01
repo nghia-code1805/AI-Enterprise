@@ -57,6 +57,10 @@ function requireString(source: Record<string, unknown>, key: string, label: stri
   if (typeof value !== 'string' || value.trim() === '') {
     throw new Error(`Cấu hình chạy sai: thiếu hoặc rỗng ${label}.`);
   }
+  if (value !== value.trim()) {
+    // `new URL(' http://x')` âm thầm cắt khoảng trắng; `' mep-web'` thì thành clientId khác với realm.
+    throw new Error(`Cấu hình chạy sai: ${label} không được có khoảng trắng ở đầu hoặc cuối.`);
+  }
   return value;
 }
 
@@ -89,6 +93,10 @@ export function parseAppConfig(raw: unknown): AppConfig {
     throw new Error('Cấu hình chạy sai: nội dung phải là một đối tượng JSON.');
   }
   const apiBaseUrl = requireUrl(raw, 'apiBaseUrl', 'apiBaseUrl');
+  if (new URL(apiBaseUrl).pathname !== '/') {
+    // `isCoreApiUrl` chỉ so origin và `/api/` ở gốc: lõi đặt dưới tiền tố đường dẫn thì token không bao giờ được gắn.
+    throw new Error('Cấu hình chạy sai: apiBaseUrl chỉ gồm origin, không được có đường dẫn.');
+  }
   const oidc = raw['oidc'];
   if (!isRecord(oidc)) {
     throw new Error('Cấu hình chạy sai: thiếu phần oidc.');

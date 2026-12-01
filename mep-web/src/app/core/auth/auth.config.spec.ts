@@ -52,6 +52,10 @@ describe('buildOidcConfig', () => {
     expect(config.allowUnsafeReuseRefreshToken).not.toBe(true);
   });
 
+  it('AuthService sở hữu điều hướng sau callback: thư viện không tự về "/" hay "/unauthorized"', () => {
+    expect(config.triggerAuthorizationResultEvent).toBe(true);
+  });
+
   it('không tự gọi userinfo, không dùng secureRoutes của thư viện (interceptor riêng)', () => {
     expect(config.autoUserInfo).toBe(false);
     expect(config.secureRoutes).toEqual([]);

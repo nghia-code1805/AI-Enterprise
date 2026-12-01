@@ -1,7 +1,11 @@
-import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Route, Router, UrlSegment, UrlTree } from '@angular/router';
-import { provideRouter } from '@angular/router';
+import { API_BASE_URL } from '@api/api-base-url';
+import { Route, Router, UrlSegment, UrlTree, provideRouter } from '@angular/router';
+import { authGuard } from '../auth/auth.guard';
+import { AuthService } from '../auth/auth.service';
 import { requireModule, requirePermission } from './permission.guards';
 import { SessionStore } from './session.store';
 
@@ -36,10 +40,20 @@ function fakeStore(initial: Status, codes: string[]) {
 
 describe('permission guards', () => {
   let store: ReturnType<typeof fakeStore>;
+  const authenticated = signal(true);
+  const login = vi.fn();
 
   function setup(initial: Status, codes: string[]): void {
+    authenticated.set(true);
+    login.mockReset();
     store = fakeStore(initial, codes);
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: SessionStore, useValue: store }] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: SessionStore, useValue: store },
+        { provide: AuthService, useValue: { isAuthenticated: authenticated, login } },
+      ],
+    });
   }
 
   const route = {} as Route;
@@ -103,5 +117,98 @@ describe('permission guards', () => {
     const pending = run(requirePermission('sales.order:read'));
     store.release();
     expectDenied(await pending);
+  });
+
+  it('chưa đăng nhập: không gọi /api/me, chuyển sang Keycloak và không cho route khớp', async () => {
+    setup('idle', ['sales.order:read']);
+    authenticated.set(false);
+    await expect(run(requirePermission('sales.order:read'))).resolves.toBe(false);
+    await expect(run(requireModule('sales'))).resolves.toBe(false);
+    expect(store.ensureLoaded).not.toHaveBeenCalled();
+    expect(login).toHaveBeenCalled();
+  });
+});
+
+@Component({ selector: 'mep-test-stub', template: '' })
+class StubComponent {}
+
+describe('permission guards trên router thật (canMatch chạy trước canActivate của route cha)', () => {
+  const BASE = 'http://localhost:8180';
+  const authenticated = signal(false);
+  const login = vi.fn();
+  let router: Router;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    authenticated.set(false);
+    login.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: BASE },
+        { provide: AuthService, useValue: { isAuthenticated: authenticated, login } },
+        provideRouter([
+          {
+            // Giống Shell của Task 13: canActivate:[authGuard], con canMatch theo module, rồi khong-co-quyen và **.
+            path: '',
+            canActivate: [authGuard],
+            children: [
+              {
+                path: 'sales',
+                canMatch: [requireModule('sales')],
+                children: [{ path: 'orders', component: StubComponent }],
+              },
+              { path: 'khong-co-quyen', component: StubComponent },
+              { path: '**', component: StubComponent },
+            ],
+          },
+        ]),
+      ],
+    });
+    router = TestBed.inject(Router);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('chưa đăng nhập vào /sales/orders: login với đúng URL đích, không có request /api/me', async () => {
+    await router.navigateByUrl('/sales/orders?page=2');
+    expect(login).toHaveBeenCalled();
+    expect(login.mock.calls.every(([url]) => url === '/sales/orders?page=2')).toBe(true);
+    http.expectNone(`${BASE}/api/me`);
+    expect(router.url).not.toBe('/khong-co-quyen');
+  });
+
+  function me(permission: string) {
+    return {
+      kind: 'USER',
+      name: 'sales.a',
+      displayName: null,
+      userId: '0193a000-0000-7000-8000-0000000000a1',
+      tenantId: '0193a000-0000-7000-8000-00000000000a',
+      permissions: [permission],
+      grants: [{ permission, orgUnitId: null }],
+    };
+  }
+
+  it('đã đăng nhập có quyền: vào được, /api/me được gọi một lần, không login', async () => {
+    authenticated.set(true);
+    const navigation = router.navigateByUrl('/sales/orders');
+    const request = await vi.waitFor(() => http.expectOne(`${BASE}/api/me`));
+    request.flush(me('sales.order:read'));
+    await expect(navigation).resolves.toBe(true);
+    expect(router.url).toBe('/sales/orders');
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('đã đăng nhập nhưng thiếu quyền của module: về /khong-co-quyen', async () => {
+    authenticated.set(true);
+    const navigation = router.navigateByUrl('/sales/orders');
+    const request = await vi.waitFor(() => http.expectOne(`${BASE}/api/me`));
+    request.flush(me('hr.payroll:read'));
+    await navigation;
+    expect(router.url).toBe('/khong-co-quyen');
+    expect(login).not.toHaveBeenCalled();
   });
 });
