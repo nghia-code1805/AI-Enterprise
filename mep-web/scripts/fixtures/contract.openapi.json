@@ -1,0 +1,52 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Hợp đồng thử (chép tay)", "version": "1" },
+  "paths": {
+    "/api/things/{id}": {
+      "get": {
+        "operationId": "getThing",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Thing" } } }
+          },
+          "default": {
+            "description": "Lỗi",
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemDetail" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Thing": {
+        "type": "object",
+        "required": ["id", "amount", "note", "owner", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "amount": { "type": "string", "format": "decimal" },
+          "note": { "type": ["string", "null"] },
+          "owner": { "anyOf": [{ "$ref": "#/components/schemas/Owner" }, { "type": "null" }] },
+          "status": { "$ref": "#/components/schemas/ThingStatus" },
+          "label": { "type": "string" }
+        }
+      },
+      "Owner": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" } }
+      },
+      "ThingStatus": { "type": "string", "enum": ["DRAFT", "APPROVED"] },
+      "ProblemDetail": {
+        "type": "object",
+        "required": ["code", "status"],
+        "properties": { "code": { "type": "string" }, "status": { "type": "integer", "format": "int32" } }
+      }
+    }
+  }
+}

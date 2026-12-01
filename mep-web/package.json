@@ -16,7 +16,9 @@
     "lint": "ng lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "verify": "npm run format:check && npm run lint && npm run test && npm run build"
+    "verify": "npm run format:check && npm run lint && npm run check:api && npm run test && npm run build",
+    "gen:api": "openapi-ts",
+    "check:api": "node scripts/check-api.mjs"
   },
   "dependencies": {
     "@angular/common": "22.3.0",
@@ -34,6 +36,7 @@
     "@angular/compiler-cli": "22.3.0",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/js": "10.0.1",
+    "@hey-api/openapi-ts": "0.99.0",
     "angular-eslint": "22.8.0",
     "eslint": "10.16.0",
     "jsdom": "31.0.1",

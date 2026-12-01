@@ -1,0 +1,142 @@
+import { HttpClient, HttpContext, HttpParams, HttpResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { map, Observable, throwError } from 'rxjs';
+import { API_BASE_URL } from './api-base-url';
+
+/** Hình dạng chung của kiểu `XxxData` do generator sinh cho mỗi thao tác. */
+export interface OperationData {
+  url: string;
+  path?: object;
+  query?: object;
+  body?: unknown;
+}
+
+/** Thân phản hồi thành công: hợp các giá trị của `XxxResponses` (generator chỉ đưa mã 2xx vào đó). */
+export type SuccessBody<TResponses> = TResponses[keyof TResponses];
+
+export interface ApiOptions {
+  /** Dành cho interceptor (khóa `Idempotency-Key`, `SKIP_RETRY`…); đi qua nguyên vẹn tới `HttpClient`. */
+  context?: HttpContext;
+  /** Giá trị `If-Match` nguyên văn, thường là `ETag` của lần đọc trước (kể cả dấu nháy: `"3"`). */
+  ifMatch?: string;
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/**
+ * Lớp mỏng trên `HttpClient` cho kiểu sinh từ `docs/api/openapi.json`: ghép URL, thay `{tham-số}` đường dẫn,
+ * dựng query, đặt `If-Match`. Không thêm `Authorization` hay `Idempotency-Key` (việc của interceptor và chỗ gọi).
+ *
+ * Cách dùng: `client.get<MeData, MeResponses>({ url: '/api/me' })` với `MeData`/`MeResponses` từ `./generated`.
+ */
+@Injectable({ providedIn: 'root' })
+export class ApiClient {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = inject(API_BASE_URL).replace(/\/+$/, '');
+
+  get<TData extends OperationData, TResponses>(
+    data: Omit<TData, 'body'>,
+    options?: ApiOptions,
+  ): Observable<SuccessBody<TResponses>> {
+    return this.request<SuccessBody<TResponses>>('GET', data, undefined, options);
+  }
+
+  /** Như `get` nhưng trả thêm `ETag` nguyên dạng (`"3"`) để gửi lại ở `If-Match`; thiếu `ETag` là lỗi. */
+  getWithETag<TData extends OperationData, TResponses>(
+    data: Omit<TData, 'body'>,
+    options?: ApiOptions,
+  ): Observable<{ body: SuccessBody<TResponses>; etag: string }> {
+    return this.requestResponse<SuccessBody<TResponses>>('GET', data, undefined, options).pipe(
+      map((response) => {
+        const etag = response.headers.get('ETag');
+        if (etag === null) {
+          throw new Error(`Phản hồi của ${data.url} không có ETag.`);
+        }
+        return { body: response.body as SuccessBody<TResponses>, etag };
+      }),
+    );
+  }
+
+  post<TData extends OperationData, TResponses>(
+    data: TData,
+    options?: ApiOptions,
+  ): Observable<SuccessBody<TResponses>> {
+    return this.request<SuccessBody<TResponses>>('POST', data, data.body, options);
+  }
+
+  put<TData extends OperationData, TResponses>(data: TData, options?: ApiOptions): Observable<SuccessBody<TResponses>> {
+    return this.request<SuccessBody<TResponses>>('PUT', data, data.body, options);
+  }
+
+  patch<TData extends OperationData, TResponses>(
+    data: TData,
+    options?: ApiOptions,
+  ): Observable<SuccessBody<TResponses>> {
+    return this.request<SuccessBody<TResponses>>('PATCH', data, data.body, options);
+  }
+
+  delete<TData extends OperationData, TResponses>(
+    data: Omit<TData, 'body'>,
+    options?: ApiOptions,
+  ): Observable<SuccessBody<TResponses>> {
+    return this.request<SuccessBody<TResponses>>('DELETE', data, undefined, options);
+  }
+
+  private request<T>(
+    method: Method,
+    data: Omit<OperationData, 'body'>,
+    body: unknown,
+    options?: ApiOptions,
+  ): Observable<T> {
+    return this.requestResponse<T>(method, data, body, options).pipe(map((response) => response.body as T));
+  }
+
+  private requestResponse<T>(
+    method: Method,
+    data: Omit<OperationData, 'body'>,
+    body: unknown,
+    options?: ApiOptions,
+  ): Observable<HttpResponse<T>> {
+    let url: string;
+    try {
+      url = this.baseUrl + expandPath(data.url, data.path);
+    } catch (error) {
+      return throwError(() => error);
+    }
+    const headers = options?.ifMatch === undefined ? undefined : { 'If-Match': options.ifMatch };
+    return this.http.request<T>(method, url, {
+      body,
+      params: toParams(data.query),
+      headers,
+      context: options?.context,
+      observe: 'response',
+      responseType: 'json',
+    });
+  }
+}
+
+/** Thay `{tên}` bằng giá trị đã `encodeURIComponent`; thiếu giá trị là lỗi. */
+function expandPath(template: string, path: object | undefined): string {
+  const values = (path ?? {}) as Record<string, unknown>;
+  return template.replace(/\{([^}]+)\}/g, (_placeholder, name: string) => {
+    const value = values[name];
+    if (value === undefined || value === null) {
+      throw new Error(`Thiếu tham số đường dẫn {${name}} cho ${template}.`);
+    }
+    return encodeURIComponent(String(value));
+  });
+}
+
+/** Query: bỏ giá trị `undefined`/`null`, mảng thành nhiều tham số cùng tên, mọi giá trị ra chuỗi (không ép số). */
+function toParams(query: object | undefined): HttpParams {
+  let params = new HttpParams();
+  for (const [key, raw] of Object.entries(query ?? {})) {
+    const values: unknown[] = Array.isArray(raw) ? raw : [raw];
+    for (const value of values) {
+      if (value !== undefined && value !== null) {
+        params = params.append(key, String(value));
+      }
+    }
+  }
+  return params;
+}
