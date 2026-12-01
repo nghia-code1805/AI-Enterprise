@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { AutoComplete } from 'primeng/autocomplete';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideMepUi } from '../provide-mep-ui';
 import { quietPrimeLicense } from '../testing/quiet-prime-license';
@@ -38,6 +40,9 @@ interface Harness {
   settle(ms?: number): Promise<void>;
   options(): string[];
   overlayText(): string;
+  /** Cờ "đang tải" bên trong p-autocomplete (biểu tượng quay, ẩn nút xóa, chặn bấm mũi tên). */
+  primeLoading(): boolean;
+  overlay(): Element | null;
 }
 
 async function render(search?: (term: string) => Observable<LookupOption[]>): Promise<Harness> {
@@ -73,6 +78,9 @@ async function render(search?: (term: string) => Observable<LookupOption[]>): Pr
       Array.from(document.body.querySelectorAll('li[role="option"]:not(.p-autocomplete-empty-message)')).map((li) =>
         (li.textContent ?? '').replace(/\s+/g, ' ').trim(),
       ),
+    primeLoading: () =>
+      (fixture.debugElement.query(By.directive(AutoComplete)).componentInstance as AutoComplete).loading(),
+    overlay: () => document.body.querySelector('.p-autocomplete-overlay'),
     overlayText: () => (document.body.querySelector('.p-autocomplete-overlay')?.textContent ?? '').trim(),
   };
 }
@@ -270,6 +278,111 @@ describe('mep-lookup', () => {
       await h.settle(300);
       expect(document.body.querySelector('li[role="option"] img')).toBeNull();
       expect(h.options()[0]).toContain('<img src=x onerror=alert(1)>');
+    });
+  });
+
+  describe('hủy giữa chừng không để lại biểu tượng tải của PrimeNG', () => {
+    it('gõ "ab" rồi xóa còn "a" trước khi hết 300 ms: không gọi search, tắt biểu tượng tải, không mở overlay', async () => {
+      const search = vi.fn(() => of([A]));
+      const h = await render(search);
+      await h.type('ab');
+      await h.settle(100);
+      await h.type('a');
+      await h.settle(1000);
+      expect(search).not.toHaveBeenCalled();
+      expect(h.primeLoading()).toBe(false);
+      expect(h.overlay()).toBeNull();
+      expect(h.overlayText()).not.toContain('Không có kết quả');
+      expect(h.root.querySelector('.p-autocomplete-loader')).toBeNull();
+    });
+
+    it('đã tìm xong rồi xóa còn "a" khi một lần tìm khác đang bay: lần bay bị hủy, biểu tượng tải tắt', async () => {
+      const pending = new Subject<LookupOption[]>();
+      const search = vi.fn(() => pending);
+      const h = await render(search);
+      await h.type('abc');
+      await h.settle(300);
+      expect(search).toHaveBeenCalledTimes(1);
+      await h.type('a');
+      await h.settle(10);
+      expect(h.primeLoading()).toBe(false);
+      expect(h.root.textContent).not.toContain('Đang tìm…');
+      pending.next([A]); // kết quả của lần đã hủy không được hiện
+      await h.settle();
+      expect(h.options()).toEqual([]);
+      expect(h.overlay()).toBeNull();
+    });
+
+    it('xóa sạch ô trong lúc chờ: không gọi search, tắt biểu tượng tải', async () => {
+      const search = vi.fn(() => of([A]));
+      const h = await render(search);
+      await h.type('ab');
+      await h.type('');
+      await h.settle(1000);
+      expect(search).not.toHaveBeenCalled();
+      expect(h.primeLoading()).toBe(false);
+      expect(h.overlay()).toBeNull();
+    });
+
+    it('"a " (2 ký tự, 1 sau khi cắt) qua kiểm độ dài chưa cắt của PrimeNG: không gọi search, tắt biểu tượng tải, không hiện "Không có kết quả"', async () => {
+      const search = vi.fn(() => of([A]));
+      const h = await render(search);
+      await h.type('a ');
+      await h.settle(300);
+      expect(search).not.toHaveBeenCalled();
+      expect(h.primeLoading()).toBe(false);
+      expect(h.overlay()).toBeNull();
+      expect(h.overlayText()).not.toContain('Không có kết quả');
+    });
+
+    it('sau khi bị hủy, gõ lại đủ độ dài vẫn tìm bình thường', async () => {
+      const search = vi.fn(() => of([A]));
+      const h = await render(search);
+      await h.type('ab');
+      await h.type('a');
+      await h.settle(1000);
+      await h.type('abc');
+      await h.settle(300);
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(h.options()).toHaveLength(1);
+      expect(h.primeLoading()).toBe(false);
+    });
+  });
+
+  describe('danh sách chỉ mở khi có kết quả', () => {
+    it('đang tìm (chưa có kết quả) thì chưa mở danh sách; kết quả về thì mở', async () => {
+      const pending = new Subject<LookupOption[]>();
+      const h = await render(() => pending);
+      await h.type('ab');
+      expect(h.overlay()).toBeNull(); // trước debounce
+      await h.settle(300);
+      expect(h.overlay()).toBeNull(); // đang bay
+      pending.next([A]);
+      await h.settle();
+      expect(h.options()).toHaveLength(1);
+    });
+
+    it('gõ tiếp sau lần có kết quả rỗng: không mở lại "Không có kết quả" cho đến khi lần tìm mới về', async () => {
+      const second = new Subject<LookupOption[]>();
+      const h = await render((term) => (term === 'zz' ? of([]) : second));
+      await h.type('zz');
+      await h.settle(300);
+      expect(h.overlayText()).toContain('Không có kết quả');
+      await h.type('zzz');
+      await h.settle(300);
+      expect(h.overlayText()).not.toContain('Không có kết quả');
+    });
+
+    it('kết quả về khi ô đã mất focus thì không tự mở danh sách', async () => {
+      const pending = new Subject<LookupOption[]>();
+      const h = await render(() => pending);
+      await h.type('ab');
+      await h.settle(300);
+      h.input().dispatchEvent(new Event('blur'));
+      await h.settle();
+      pending.next([A]);
+      await h.settle();
+      expect(h.overlay()).toBeNull();
     });
   });
 

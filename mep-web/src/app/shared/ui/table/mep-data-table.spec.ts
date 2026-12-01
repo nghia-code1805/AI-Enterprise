@@ -206,6 +206,8 @@ describe('mep-data-table', () => {
     });
 
     it('đang tải mà chưa có dòng: hiện lớp phủ tải, không hiện "Không có dữ liệu" (chưa biết là rỗng)', async () => {
+      // PrimeNG chỉ dựng #emptymessage khi isEmpty() && !loading() (primeng-table: bodyContext, TableBody), nên dưới lớp phủ
+      // tải không có thông điệp rỗng; spec này ghi nhận hành vi đó chứ không phải một ẩn giấu của ta.
       const { host } = await render({ rows: [], totalItems: 0, loading: true });
       expect(host.querySelector('.p-datatable-mask')).not.toBeNull();
       expect(host.textContent).not.toContain('Không có dữ liệu');

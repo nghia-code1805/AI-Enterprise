@@ -8,6 +8,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -67,8 +68,12 @@ function isOption(value: unknown): value is LookupOption {
  *   truyền `resolve(id)` (tra một bản ghi theo id) để lấy nhãn; `resolve` lỗi hoặc trả `null` cũng để trống.
  * - Nhãn và mô tả hiện bằng nội suy (văn bản thuần).
  *
- * Giới hạn đã biết: người dùng xóa bớt ký tự xuống dưới `minLength` khi một lần tìm đang bay thì lần tìm bị hủy nhưng
- * biểu tượng "đang tải" bên trong ô của PrimeNG còn quay đến lần gõ kế tiếp.
+ * **Mở danh sách do thành phần điều khiển, không phải PrimeNG.** PrimeNG bật cờ "đang tải" ngay khi phát
+ * `completeMethod` (trước khi hết 300 ms) và một `effect` của nó mở danh sách (kể cả thông điệp rỗng) ngay ở lần phát hiện
+ * thay đổi kế tiếp với gợi ý cũ. Để không có danh sách "Không có kết quả" cho chuỗi quá ngắn hay chưa tìm xong:
+ * `showEmptyMessage` chỉ bật sau khi một lần tìm đã về (`settled`), gợi ý cũ bị xóa ngay khi gõ, và khi kết quả về
+ * (ô còn focus) thành phần bật lại cờ "đang tải" ngay trước khi đổi gợi ý để PrimeNG tự mở hoặc đóng danh sách đúng
+ * theo kết quả. Nhánh hủy và nhánh "ngắn sau khi cắt" chỉ tắt cờ, không gán gợi ý mới (gán sẽ mở danh sách).
  */
 @Component({
   selector: 'mep-lookup',
@@ -90,6 +95,7 @@ function isOption(value: unknown): value is LookupOption {
         [placeholder]="placeholder()"
         [inputId]="inputId()"
         [emptyMessage]="emptyMessage()"
+        [showEmptyMessage]="settled()"
         [fluid]="true"
         (completeMethod)="onComplete($event.query)"
         (onBlur)="touch()"
@@ -141,6 +147,10 @@ export class MepLookup implements ControlValueAccessor {
   protected readonly searching = signal(false);
   protected readonly failed = signal(false);
   protected readonly disabled = signal(false);
+
+  /** Đã có kết quả của lần tìm gần nhất: chỉ khi đó "Không có kết quả" mới được hiện. */
+  protected readonly settled = signal(false);
+  private readonly auto = viewChild(AutoComplete);
 
   private value: string | null = null;
   private known = new Map<string, LookupOption>();
@@ -224,6 +234,9 @@ export class MepLookup implements ControlValueAccessor {
   }
 
   protected onComplete(query: string): void {
+    // Gợi ý cũ không còn ứng với chuỗi đang gõ; đổi ngay (trước effect của PrimeNG) để danh sách không mở với gợi ý cũ.
+    this.settled.set(false);
+    this.suggestions.set([]);
     this.queries.next(query);
   }
 
@@ -258,12 +271,13 @@ export class MepLookup implements ControlValueAccessor {
   private run(term: string | null): Observable<never> {
     if (term === null) {
       this.searching.set(false);
+      this.auto()?.loading.set(false);
       return EMPTY;
     }
     if (term.length < this.minLength()) {
-      // Chuỗi chỉ toàn khoảng trắng hoặc ngắn sau khi cắt: PrimeNG đã bật biểu tượng tải, trả một mảng mới để tắt.
+      // Ngắn sau khi cắt ("a " qua được kiểm độ dài chưa cắt của PrimeNG): chỉ tắt cờ, không gán gợi ý (sẽ mở danh sách).
       this.searching.set(false);
-      this.suggestions.set([]);
+      this.auto()?.loading.set(false);
       return EMPTY;
     }
     this.searching.set(true);
@@ -283,8 +297,14 @@ export class MepLookup implements ControlValueAccessor {
         if (retained) {
           this.known.set(retained.id, retained);
         }
-        // Mảng mới mỗi lần: PrimeNG chỉ mở danh sách và tắt biểu tượng tải khi đầu vào đổi tham chiếu.
+        // Mảng mới mỗi lần: PrimeNG chỉ xử lý khi đầu vào đổi tham chiếu.
+        this.settled.set(true);
         this.suggestions.set([...result]);
+        // PrimeNG chỉ mở/đóng danh sách theo gợi ý khi cờ "đang tải" đang bật; ô đã mất focus thì không tự mở lại.
+        const auto = this.auto();
+        if (auto?.focused()) {
+          auto.loading.set(true);
+        }
         this.searching.set(false);
       }),
       ignoreElements(),
