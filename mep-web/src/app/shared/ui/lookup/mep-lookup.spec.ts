@@ -1,8 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { AutoComplete } from 'primeng/autocomplete';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideMepUi } from '../provide-mep-ui';
 import { quietPrimeLicense } from '../testing/quiet-prime-license';
@@ -40,8 +38,6 @@ interface Harness {
   settle(ms?: number): Promise<void>;
   options(): string[];
   overlayText(): string;
-  /** Cờ "đang tải" bên trong p-autocomplete (biểu tượng quay, ẩn nút xóa, chặn bấm mũi tên). */
-  primeLoading(): boolean;
   overlay(): Element | null;
 }
 
@@ -78,8 +74,6 @@ async function render(search?: (term: string) => Observable<LookupOption[]>): Pr
       Array.from(document.body.querySelectorAll('li[role="option"]:not(.p-autocomplete-empty-message)')).map((li) =>
         (li.textContent ?? '').replace(/\s+/g, ' ').trim(),
       ),
-    primeLoading: () =>
-      (fixture.debugElement.query(By.directive(AutoComplete)).componentInstance as AutoComplete).loading(),
     overlay: () => document.body.querySelector('.p-autocomplete-overlay'),
     overlayText: () => (document.body.querySelector('.p-autocomplete-overlay')?.textContent ?? '').trim(),
   };
@@ -290,7 +284,6 @@ describe('mep-lookup', () => {
       await h.type('a');
       await h.settle(1000);
       expect(search).not.toHaveBeenCalled();
-      expect(h.primeLoading()).toBe(false);
       expect(h.overlay()).toBeNull();
       expect(h.overlayText()).not.toContain('Không có kết quả');
       expect(h.root.querySelector('.p-autocomplete-loader')).toBeNull();
@@ -305,7 +298,6 @@ describe('mep-lookup', () => {
       expect(search).toHaveBeenCalledTimes(1);
       await h.type('a');
       await h.settle(10);
-      expect(h.primeLoading()).toBe(false);
       expect(h.root.textContent).not.toContain('Đang tìm…');
       pending.next([A]); // kết quả của lần đã hủy không được hiện
       await h.settle();
@@ -320,7 +312,6 @@ describe('mep-lookup', () => {
       await h.type('');
       await h.settle(1000);
       expect(search).not.toHaveBeenCalled();
-      expect(h.primeLoading()).toBe(false);
       expect(h.overlay()).toBeNull();
     });
 
@@ -330,7 +321,6 @@ describe('mep-lookup', () => {
       await h.type('a ');
       await h.settle(300);
       expect(search).not.toHaveBeenCalled();
-      expect(h.primeLoading()).toBe(false);
       expect(h.overlay()).toBeNull();
       expect(h.overlayText()).not.toContain('Không có kết quả');
     });
@@ -345,7 +335,6 @@ describe('mep-lookup', () => {
       await h.settle(300);
       expect(search).toHaveBeenCalledTimes(1);
       expect(h.options()).toHaveLength(1);
-      expect(h.primeLoading()).toBe(false);
     });
   });
 
@@ -362,7 +351,7 @@ describe('mep-lookup', () => {
       expect(h.options()).toHaveLength(1);
     });
 
-    it('gõ tiếp sau lần có kết quả rỗng: không mở lại "Không có kết quả" cho đến khi lần tìm mới về', async () => {
+    it('sau lần rỗng, gõ tiếp thì danh sách giữ nguyên tới khi lần tìm mới về rồi hiện kết quả mới', async () => {
       const second = new Subject<LookupOption[]>();
       const h = await render((term) => (term === 'zz' ? of([]) : second));
       await h.type('zz');
@@ -370,6 +359,11 @@ describe('mep-lookup', () => {
       expect(h.overlayText()).toContain('Không có kết quả');
       await h.type('zzz');
       await h.settle(300);
+      expect(h.input().value).toBe('zzz');
+      second.next([B]);
+      await h.settle(500);
+      expect(h.options()).toHaveLength(1);
+      expect(h.options()[0]).toContain('Công ty B');
       expect(h.overlayText()).not.toContain('Không có kết quả');
     });
 
@@ -383,6 +377,50 @@ describe('mep-lookup', () => {
       pending.next([A]);
       await h.settle();
       expect(h.overlay()).toBeNull();
+    });
+  });
+
+  describe('chữ đang gõ không bị xóa trong lúc tìm', () => {
+    it('gõ "ab", tìm xong: ô vẫn là "ab" (không bị forceSelection xóa khi danh sách ẩn rồi mở)', async () => {
+      const pending = new Subject<LookupOption[]>();
+      const h = await render(() => pending);
+      await h.type('ab');
+      await h.settle(300); // qua debounce; chạy hết setTimeout(0) của hide() trong PrimeNG
+      expect(h.input().value).toBe('ab');
+      pending.next([A]);
+      await h.settle(500);
+      expect(h.input().value).toBe('ab');
+      expect(h.options()).toHaveLength(1);
+    });
+
+    it('gõ "ab" khi tìm chưa về: ô vẫn là "ab" sau khi chạy hết mọi timer', async () => {
+      const pending = new Subject<LookupOption[]>();
+      const h = await render(() => pending);
+      await h.type('ab');
+      await h.settle(2000);
+      expect(h.input().value).toBe('ab');
+    });
+
+    it('đã chọn một giá trị, gõ tiếp đủ minLength: giá trị của form không bị đặt null giữa chừng', async () => {
+      const first = of([A]);
+      const later = new Subject<LookupOption[]>();
+      const h = await render((term) => (term === 'ab' ? first : later));
+      await h.type('ab');
+      await h.settle(300);
+      document.body.querySelector<HTMLElement>('li[role="option"]')?.click();
+      await h.settle();
+      expect(h.host.control.value).toBe('id-a');
+      const values: (string | null)[] = [];
+      h.host.control.valueChanges.subscribe((v) => values.push(v));
+      await h.type('abc');
+      await h.settle(2000);
+      expect(values).toEqual([]);
+      expect(h.host.control.value).toBe('id-a');
+      expect(h.input().value).toBe('abc');
+      later.next([B]);
+      await h.settle(500);
+      expect(values).toEqual([]);
+      expect(h.input().value).toBe('abc');
     });
   });
 

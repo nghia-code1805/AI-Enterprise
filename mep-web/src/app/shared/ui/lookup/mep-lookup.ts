@@ -68,12 +68,15 @@ function isOption(value: unknown): value is LookupOption {
  *   truyền `resolve(id)` (tra một bản ghi theo id) để lấy nhãn; `resolve` lỗi hoặc trả `null` cũng để trống.
  * - Nhãn và mô tả hiện bằng nội suy (văn bản thuần).
  *
- * **Mở danh sách do thành phần điều khiển, không phải PrimeNG.** PrimeNG bật cờ "đang tải" ngay khi phát
- * `completeMethod` (trước khi hết 300 ms) và một `effect` của nó mở danh sách (kể cả thông điệp rỗng) ngay ở lần phát hiện
- * thay đổi kế tiếp với gợi ý cũ. Để không có danh sách "Không có kết quả" cho chuỗi quá ngắn hay chưa tìm xong:
- * `showEmptyMessage` chỉ bật sau khi một lần tìm đã về (`settled`), gợi ý cũ bị xóa ngay khi gõ, và khi kết quả về
- * (ô còn focus) thành phần bật lại cờ "đang tải" ngay trước khi đổi gợi ý để PrimeNG tự mở hoặc đóng danh sách đúng
- * theo kết quả. Nhánh hủy và nhánh "ngắn sau khi cắt" chỉ tắt cờ, không gán gợi ý mới (gán sẽ mở danh sách).
+ * **Phụ thuộc vào hành vi bên trong của PrimeNG** (đã kiểm với primeng 22.1.6, ghim chính xác). `search()` của nó bật cờ
+ * `loading` rồi phát `completeMethod`; một `effect` trong constructor chạy `handleSuggestionsChange()` (đọc `loading()`
+ * nên bị theo dõi): thấy cờ bật thì mở hoặc **đóng** danh sách rồi tắt cờ. Đóng danh sách khi ô đang có chữ làm
+ * `updateInputWithForceSelection()` xóa ô và đặt giá trị `null` (`forceSelection`). Vì vậy `onComplete` tắt cờ ngay
+ * (effect không có gì để làm, chữ đang gõ và gợi ý cũ được giữ tới khi có kết quả mới), và chỉ khi kết quả về mà ô còn
+ * focus thì bật lại cờ ngay trước khi đổi gợi ý để PrimeNG tự mở danh sách hoặc thông điệp rỗng. Nhánh hủy và nhánh
+ * "ngắn sau khi cắt" cũng chỉ tắt cờ, không gán gợi ý mới. **Khi nâng PrimeNG phải kiểm lại** `search()`, effect trong
+ * constructor, `handleSuggestionsChange()` và `updateInputWithForceSelection()`: các spec "tìm xong thì mở", "mất
+ * focus" và "chữ đang gõ không bị xóa" sẽ đỏ nếu hành vi đổi.
  */
 @Component({
   selector: 'mep-lookup',
@@ -95,7 +98,6 @@ function isOption(value: unknown): value is LookupOption {
         [placeholder]="placeholder()"
         [inputId]="inputId()"
         [emptyMessage]="emptyMessage()"
-        [showEmptyMessage]="settled()"
         [fluid]="true"
         (completeMethod)="onComplete($event.query)"
         (onBlur)="touch()"
@@ -148,8 +150,6 @@ export class MepLookup implements ControlValueAccessor {
   protected readonly failed = signal(false);
   protected readonly disabled = signal(false);
 
-  /** Đã có kết quả của lần tìm gần nhất: chỉ khi đó "Không có kết quả" mới được hiện. */
-  protected readonly settled = signal(false);
   private readonly auto = viewChild(AutoComplete);
 
   private value: string | null = null;
@@ -234,9 +234,8 @@ export class MepLookup implements ControlValueAccessor {
   }
 
   protected onComplete(query: string): void {
-    // Gợi ý cũ không còn ứng với chuỗi đang gõ; đổi ngay (trước effect của PrimeNG) để danh sách không mở với gợi ý cũ.
-    this.settled.set(false);
-    this.suggestions.set([]);
+    // PrimeNG vừa bật cờ tải: tắt ngay để effect của nó không đi vào nhánh đóng danh sách (sẽ xóa chữ đang gõ).
+    this.auto()?.loading.set(false);
     this.queries.next(query);
   }
 
@@ -298,7 +297,6 @@ export class MepLookup implements ControlValueAccessor {
           this.known.set(retained.id, retained);
         }
         // Mảng mới mỗi lần: PrimeNG chỉ xử lý khi đầu vào đổi tham chiếu.
-        this.settled.set(true);
         this.suggestions.set([...result]);
         // PrimeNG chỉ mở/đóng danh sách theo gợi ý khi cờ "đang tải" đang bật; ô đã mất focus thì không tự mở lại.
         const auto = this.auto();
