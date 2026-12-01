@@ -1,22 +1,50 @@
 {
   "components" : {
     "schemas" : {
+      "FieldViolation" : {
+        "description" : "Một lỗi gắn với một field của dữ liệu gửi lên, để giao diện tô đúng ô nhập.",
+        "properties" : {
+          "field" : {
+            "description" : "Đường dẫn field trong dữ liệu gửi lên, ví dụ lines[0].quantity",
+            "type" : "string"
+          },
+          "message" : {
+            "description" : "Câu tiếng Việt hiển thị được cho người dùng",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "field",
+          "message"
+        ],
+        "type" : "object"
+      },
       "GrantResponse" : {
         "properties" : {
           "orgUnitId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "permission" : {
             "type" : "string"
           }
         },
+        "required" : [
+          "orgUnitId",
+          "permission"
+        ],
         "type" : "object"
       },
       "MeResponse" : {
         "properties" : {
           "displayName" : {
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "grants" : {
             "items" : {
@@ -38,13 +66,28 @@
           },
           "tenantId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "userId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
+        "required" : [
+          "displayName",
+          "grants",
+          "kind",
+          "name",
+          "permissions",
+          "tenantId",
+          "userId"
+        ],
         "type" : "object"
       },
       "PrincipalKind" : {
@@ -53,6 +96,62 @@
           "SERVICE"
         ],
         "type" : "string"
+      },
+      "ProblemDetail" : {
+        "description" : "Thân lỗi của mọi API (RFC 9457, application/problem+json): giao diện rẽ nhánh theo code, không theo detail. Cả tám member luôn có; errors rỗng khi không có lỗi theo field.",
+        "properties" : {
+          "code" : {
+            "description" : "Mã lỗi ổn định MEP-<NHÓM>-<TÊN>, danh mục ở docs/api/ma-loi.md",
+            "pattern" : "^MEP-[A-Z0-9]+(-[A-Z0-9]+)+$",
+            "type" : "string"
+          },
+          "detail" : {
+            "description" : "Câu tiếng Việt hiển thị được cho người dùng",
+            "type" : "string"
+          },
+          "errors" : {
+            "description" : "Lỗi theo từng field của dữ liệu gửi lên; mảng rỗng khi không có",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldViolation"
+            },
+            "type" : "array"
+          },
+          "instance" : {
+            "description" : "Đường dẫn của request gây lỗi, không kèm query",
+            "format" : "uri",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "Mã trạng thái HTTP của phản hồi",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "description" : "Tiêu đề ngắn của mã lỗi, không đổi giữa các lần gặp",
+            "type" : "string"
+          },
+          "traceId" : {
+            "description" : "Mã truy vết của request, 32 chữ số hex",
+            "pattern" : "^[0-9a-f]{32}$",
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "urn:mep:problem:<code>, định danh kiểu lỗi (RFC 9457)",
+            "format" : "uri",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "detail",
+          "errors",
+          "instance",
+          "status",
+          "title",
+          "traceId",
+          "type"
+        ],
+        "type" : "object"
       },
       "TopicChanges" : {
         "properties" : {
@@ -67,6 +166,10 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "ids",
+          "topic"
+        ],
         "type" : "object"
       },
       "UpdatesResponse" : {
@@ -87,6 +190,12 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "changes",
+          "hasMore",
+          "reset",
+          "version"
+        ],
         "type" : "object"
       }
     },
@@ -118,6 +227,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
           }
         },
         "tags" : [
@@ -151,6 +270,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
           }
         },
         "summary" : "Thay đổi kể từ một phiên bản",

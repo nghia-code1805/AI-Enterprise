@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -107,6 +109,87 @@ class OpenApiConventionsIT {
                         .path("$ref")
                         .asString())
                 .isEqualTo("#/components/schemas/PrincipalKind");
+    }
+
+    /** Phiên bản đặc tả ghim ở cấu hình ({@code springdoc.api-docs.version}), không phụ thuộc mặc định của springdoc. */
+    @Test
+    void documentIsOpenApi31() throws Exception {
+        assertThat(document().path("openapi").asString()).isEqualTo("3.1.0");
+    }
+
+    /**
+     * Mọi thuộc tính của record nằm trong {@code required} (Jackson ghi cả {@code null}, không có {@code NON_NULL}), và
+     * thành phần {@code @Nullable} thêm kiểu {@code "null"}. Tiền vẫn là chuỗi {@code decimal}, và việc đánh dấu nullable
+     * cho {@code discount} không được sửa lây {@code StringSchema} dùng chung của {@code amount}.
+     */
+    @Test
+    void recordComponentsAreRequiredAndNullableOnesAcceptNull() throws Exception {
+        JsonNode probe = document().path("components").path("schemas").path("MoneyProbe");
+        JsonNode properties = probe.path("properties");
+
+        List<String> required = new ArrayList<>();
+        probe.path("required").forEach(name -> required.add(name.asString()));
+        assertThat(required).containsExactlyInAnyOrder("amount", "at", "day", "count", "discount");
+
+        assertThat(properties.path("amount").path("type").asString()).isEqualTo("string");
+        assertThat(properties.path("amount").path("format").asString()).isEqualTo("decimal");
+        JsonNode discount = properties.path("discount");
+        assertThat(discount.path("type").toString()).isEqualTo("[\"string\",\"null\"]");
+        assertThat(discount.path("format").asString()).isEqualTo("decimal");
+    }
+
+    /** Schema {@code ProblemDetail} dùng chung (RFC 9457 cộng ba member của ADR 0014): cả tám member bắt buộc. */
+    @Test
+    void problemDetailSchemaIsShared() throws Exception {
+        JsonNode schemas = document().path("components").path("schemas");
+
+        JsonNode problem = schemas.path("ProblemDetail");
+        List<String> members = new ArrayList<>();
+        problem.path("properties").propertyNames().forEach(members::add);
+        assertThat(members)
+                .containsExactlyInAnyOrder(
+                        "type", "title", "status", "detail", "instance", "code", "traceId", "errors");
+        List<String> required = new ArrayList<>();
+        problem.path("required").forEach(name -> required.add(name.asString()));
+        assertThat(required).containsExactlyInAnyOrderElementsOf(members);
+        assertThat(problem.path("properties").path("code").path("pattern").asString())
+                .isEqualTo("^MEP-[A-Z0-9]+(-[A-Z0-9]+)+$");
+        assertThat(problem.path("properties").path("traceId").path("pattern").asString())
+                .isEqualTo("^[0-9a-f]{32}$");
+        assertThat(problem.path("properties")
+                        .path("errors")
+                        .path("items")
+                        .path("$ref")
+                        .asString())
+                .isEqualTo("#/components/schemas/FieldViolation");
+
+        JsonNode violation = schemas.path("FieldViolation");
+        List<String> violationRequired = new ArrayList<>();
+        violation.path("required").forEach(name -> violationRequired.add(name.asString()));
+        assertThat(violationRequired).containsExactlyInAnyOrder("field", "message");
+    }
+
+    /** Mọi API khai phản hồi {@code default} là {@code application/problem+json} kiểu {@code ProblemDetail}. */
+    @Test
+    void everyOperationDocumentsProblemJsonDefaultResponse() throws Exception {
+        JsonNode paths = document().path("paths");
+        int operations = 0;
+        for (String path : paths.propertyNames()) {
+            for (String method : paths.path(path).propertyNames()) {
+                operations++;
+                JsonNode fallback = paths.path(path)
+                        .path(method)
+                        .path("responses")
+                        .path("default")
+                        .path("content")
+                        .path("application/problem+json")
+                        .path("schema");
+                assertThat(fallback.path("$ref").asString())
+                        .as("%s %s", method, path)
+                        .isEqualTo("#/components/schemas/ProblemDetail");
+            }
+        }
+        assertThat(operations).isGreaterThanOrEqualTo(2);
     }
 
     private JsonNode probeProperties() throws Exception {

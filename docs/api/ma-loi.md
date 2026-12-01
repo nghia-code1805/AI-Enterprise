@@ -20,6 +20,8 @@ Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 945
 }
 ```
 
+Hình dạng này có trong `docs/api/openapi.json` ở schema `ProblemDetail` (và `FieldViolation` cho phần tử của `errors`): cả tám member đều bắt buộc, và mọi operation khai nó làm phản hồi `default` kiểu `application/problem+json`, nên client sinh từ tài liệu dùng một kiểu lỗi duy nhất.
+
 | Member | Ý nghĩa |
 |---|---|
 | `type` | `urn:mep:problem:<code>`; ổn định như `code`. |

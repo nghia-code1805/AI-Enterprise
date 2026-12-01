@@ -321,6 +321,32 @@ class ApiErrorHandlingIT {
         expectProblem(mvc.perform(get("/api/khong-ton-tai")), CommonErrorCode.NOT_FOUND, "/api/khong-ton-tai");
     }
 
+    /**
+     * Thân lỗi luôn có đủ tám member của schema {@code ProblemDetail} trong {@code openapi.json} (client sinh từ tài liệu
+     * khai cả tám là bắt buộc), kể cả {@code errors} là mảng rỗng khi không có lỗi theo field: một lỗi từ Spring MVC (404)
+     * và một lỗi dựng ở chuỗi bảo mật (401, không qua controller).
+     */
+    @Test
+    void problemBodiesCarryAllEightMembers() throws Exception {
+        String notFound = mvc.perform(get("/api/khong-ton-tai"))
+                .andExpect(status().isNotFound())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        String unauthenticated = mvc.perform(get("/api/me").with(SecurityMockMvcRequestPostProcessors.anonymous()))
+                .andExpect(status().isUnauthorized())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        for (String body : List.of(notFound, unauthenticated)) {
+            assertThat(JsonPath.<java.util.Map<String, Object>>read(body, "$").keySet())
+                    .containsExactlyInAnyOrder(
+                            "type", "title", "status", "detail", "instance", "code", "traceId", "errors");
+            assertThat(JsonPath.<List<Object>>read(body, "$.errors")).isEmpty();
+        }
+    }
+
     @Test
     void unsupportedMethodIsMethodNotAllowed() throws Exception {
         expectProblem(mvc.perform(delete("/api/me")), CommonErrorCode.METHOD_NOT_ALLOWED, "/api/me")

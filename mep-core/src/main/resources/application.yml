@@ -150,6 +150,7 @@ mep:
 springdoc:
   api-docs:
     enabled: false
+    version: openapi_3_1 # ghim OpenAPI 3.1 (mặc định của springdoc 3 cũng là 3.1): client TypeScript sinh từ docs/api/openapi.json, kiểu nullable dạng type: [..., "null"]
   default-produces-media-type: application/json # phản hồi thành công của API là JSON; mặc định của springdoc là mọi kiểu
   override-with-generic-response: false # không tự thêm phản hồi 4xx/5xx chung của @ControllerAdvice; lỗi ghi ở docs/api/ma-loi.md
   writer-with-order-by-keys: true # sắp xếp khóa JSON để bản sinh ra ổn định, diff gọn

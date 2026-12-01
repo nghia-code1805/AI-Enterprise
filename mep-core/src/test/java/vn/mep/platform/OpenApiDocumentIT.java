@@ -2,6 +2,8 @@ package vn.mep.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -35,6 +37,7 @@ import vn.mep.testsupport.MepIntegrationTest;
 class OpenApiDocumentIT {
 
     private static final String UPDATE_FLAG = "mep.openapi.update";
+    private static final int MAX_REPORTED_DIFFERENCES = 50;
     private static final String UPDATE_COMMAND =
             "./mvnw -B -pl mep-core -am verify -DskipUTs -Dit.test=OpenApiDocumentIT"
                     + " -Dmep.openapi.update=true -Dfailsafe.failIfNoSpecifiedTests=false -Dsurefire.failIfNoSpecifiedTests=false";
@@ -59,6 +62,12 @@ class OpenApiDocumentIT {
 
         Path committed = committedPath();
         if (Boolean.getBoolean(UPDATE_FLAG)) {
+            // Không bao giờ ghi lớp mẫu của test (/api/test/**) vào tài liệu đã commit.
+            assertThat(OpenApiDiff.nonCorePaths(generated))
+                    .as(
+                            "Từ chối ghi %s: bản sinh ra có đường dẫn của lớp mẫu test, tài liệu chỉ được có API của lõi",
+                            committed)
+                    .isEmpty();
             Files.createDirectories(committed.getParent());
             Files.writeString(committed, pretty, StandardCharsets.UTF_8);
             return;
@@ -68,13 +77,14 @@ class OpenApiDocumentIT {
                 .as("Chưa có %s. Sinh lần đầu bằng lệnh: %s", committed, UPDATE_COMMAND)
                 .isTrue();
         JsonNode expected = JSON.readTree(Files.readString(committed, StandardCharsets.UTF_8));
-        assertThat(generated.equals(expected))
+        List<String> differences = OpenApiDiff.differences(expected, generated, MAX_REPORTED_DIFFERENCES);
+        assertThat(differences)
                 .as(
                         "API đã đổi mà docs/api/openapi.json chưa được cập nhật. Bản build sinh ra nằm ở"
-                                + " mep-core/target/openapi/openapi.json (so sánh với %s). Nếu thay đổi là chủ ý, sinh lại"
-                                + " bản đã commit bằng lệnh: %s",
-                        committed, UPDATE_COMMAND)
-                .isTrue();
+                                + " mep-core/target/openapi/openapi.json (so sánh với %s). Chỗ khác nhau (JSON pointer, tối đa %d):"
+                                + " %s. Nếu thay đổi là chủ ý, sinh lại bản đã commit bằng lệnh: %s",
+                        committed, MAX_REPORTED_DIFFERENCES, differences, UPDATE_COMMAND)
+                .isEmpty();
     }
 
     /** Tài liệu chỉ có API thật của lõi: lớp mẫu của test ({@code /api/test/**}) không bao giờ lọt vào. */
@@ -85,6 +95,17 @@ class OpenApiDocumentIT {
 
         assertThat(paths).contains("/api/me");
         assertThat(paths).noneMatch(path -> path.startsWith("/api/test"));
+    }
+
+    /**
+     * Tài liệu công khai chỉ cho {@code GET}: {@code POST} tới cùng đường dẫn không token là 401 chứ không lọt vào controller
+     * hay rơi về 404/405 (đường công khai của lõi hẹp theo phương thức).
+     */
+    @Test
+    void postToApiDocsRequiresAuthentication() throws Exception {
+        mvc.perform(post("/v3/api-docs"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("MEP-API-UNAUTHENTICATED"));
     }
 
     private JsonNode generatedDocument() throws Exception {
