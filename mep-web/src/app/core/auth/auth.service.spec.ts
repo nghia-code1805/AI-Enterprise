@@ -9,6 +9,7 @@ import {
   AuthService,
   LOGIN_FAILED_AT_KEY,
   NOW_MS,
+  REDIRECT_WAIT_MS,
   RETURN_URL_KEY,
   cleanReturnUrl,
   isAuthCallbackUrl,
@@ -407,18 +408,112 @@ describe('AuthService', () => {
       expect(service.loginError()).toBe(false);
     });
 
-    it('đăng nhập thành công xóa mốc: lần login sau (sau đăng xuất…) không bị chặn', async () => {
+    it('callback thành công KHÔNG xóa mốc: lõi trả 401 bền vững rồi login tự động lần hai ngay sau đó bị từ chối', async () => {
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+
+      // Keycloak đưa về callback hợp lệ; trang mới đăng nhập được.
+      nowMs += 4_000;
+      loadPage();
+      oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
+      await service.init();
+      expect(sessionStorage.getItem(AUTO_LOGIN_AT_KEY)).toBe(new Date(nowMs - 4_000).toISOString());
+      expect(service.loginError()).toBe(false);
+
+      // Lõi trả 401 (thiếu audience, user-clients, tenant_id…), nơi gọi login() tự động lần hai.
+      nowMs += 1_000;
+      loadPage();
+      expect(service.login('/sales')).toBe(false);
+      expect(service.loginError()).toBe(true);
+      expect(oidc.authorize).not.toHaveBeenCalled();
+    });
+
+    it('sau 30 giây kể từ lần tự động trước (đã đăng nhập xong) thì cho login tự động lại', async () => {
       service.login('/sales');
       nowMs += 4_000;
       loadPage();
       oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
       await service.init();
+
+      nowMs += AUTO_LOGIN_WINDOW_MS;
+      loadPage();
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('đăng nhập lần đầu (chưa có mốc) đi qua', () => {
       expect(sessionStorage.getItem(AUTO_LOGIN_AT_KEY)).toBeNull();
-      expect(service.loginError()).toBe(false);
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('đăng xuất rồi đăng nhập lại ngay vẫn đi qua (logout xóa mốc)', async () => {
+      service.login('/sales');
+      nowMs += 4_000;
+      loadPage();
+      oidc.checkAuth.mockReturnValue(of({ isAuthenticated: true }));
+      await service.init();
+      await service.logout();
 
       nowMs += 1_000;
       loadPage();
       expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('retryLogin vượt được cửa sổ (người dùng chủ động) và ghi lại mốc mới', () => {
+      service.login('/sales');
+      nowMs += 2_000;
+      loadPage();
+      expect(service.login('/sales')).toBe(false);
+
+      service.retryLogin('/sales');
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(AUTO_LOGIN_AT_KEY)).toBe(new Date(nowMs).toISOString());
+      expect(service.loginError()).toBe(false);
+    });
+
+    it('mốc ở tương lai xa (đồng hồ máy chỉnh lùi quá 30 giây) là mốc cũ: bị bỏ, login đi qua', () => {
+      service.login('/sales');
+      nowMs -= AUTO_LOGIN_WINDOW_MS + 1;
+      loadPage();
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('cờ thất bại ở tương lai xa cũng là mốc cũ khi nạp lại trang', async () => {
+      visit('/?code=abc&state=xyz');
+      oidc.checkAuth.mockReturnValue(of({ isAuthenticated: false, errorMessage: 'x' }));
+      await service.init();
+
+      nowMs -= AUTO_LOGIN_WINDOW_MS + 1;
+      visit('/');
+      loadPage();
+      await service.init();
+      expect(service.loginError()).toBe(false);
+      expect(sessionStorage.getItem(LOGIN_FAILED_AT_KEY)).toBeNull();
+    });
+
+    it('authorize không đưa trang đi (lỗi âm thầm): sau 10 giây login không còn giả vờ thành công, rơi vào loginError', () => {
+      expect(service.login('/sales')).toBe(true);
+      nowMs += REDIRECT_WAIT_MS - 1;
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+
+      nowMs += 1;
+      expect(service.login('/sales')).toBe(false);
+      expect(service.loginError()).toBe(true);
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('authorize lỗi âm thầm rồi người dùng bấm thử lại: retryLogin gọi authorize lần nữa', () => {
+      service.login('/sales');
+      nowMs += REDIRECT_WAIT_MS + 1;
+      expect(service.login('/sales')).toBe(false);
+
+      service.retryLogin('/sales');
+      expect(oidc.authorize).toHaveBeenCalledTimes(2);
+      expect(service.loginError()).toBe(false);
     });
 
     it('sessionStorage không ghi được: login vẫn chạy (chỉ mất mốc chống lặp qua trang)', () => {

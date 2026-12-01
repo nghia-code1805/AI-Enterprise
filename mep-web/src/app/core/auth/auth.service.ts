@@ -13,6 +13,9 @@ export const LOGIN_FAILED_AT_KEY = 'mep.loginFailedAt';
 /** Hai lần tự động chuyển sang Keycloak, hay một callback thất bại rồi một lần chuyển, phải cách nhau ít nhất chừng này. */
 export const AUTO_LOGIN_WINDOW_MS = 30_000;
 
+/** Chờ chừng này sau `authorize()` mà trang vẫn còn thì coi như chuyển hướng không xảy ra (lỗi âm thầm). */
+export const REDIRECT_WAIT_MS = 10_000;
+
 /** Đồng hồ (mili giây từ epoch) tiêm được để test vòng chống lặp đăng nhập. */
 export const NOW_MS = new InjectionToken<() => number>('NOW_MS', {
   providedIn: 'root',
@@ -107,6 +110,24 @@ function storedTime(key: string): number | null {
 }
 
 /**
+ * Mốc `key` còn trong cửa sổ chống lặp tính từ `now` không. Mốc thiếu hoặc đã qua {@link AUTO_LOGIN_WINDOW_MS} là
+ * cũ. Mốc ở tương lai quá {@link AUTO_LOGIN_WINDOW_MS} (đồng hồ máy chỉnh lùi) cũng là cũ và bị xóa, để không chặn
+ * đăng nhập vô thời hạn; mốc ở tương lai gần vẫn tính là trong cửa sổ.
+ */
+function withinWindow(key: string, now: number): boolean {
+  const at = storedTime(key);
+  if (at === null) {
+    return false;
+  }
+  const elapsed = now - at;
+  if (elapsed < -AUTO_LOGIN_WINDOW_MS) {
+    storageRemove(key);
+    return false;
+  }
+  return elapsed < AUTO_LOGIN_WINDOW_MS;
+}
+
+/**
  * Đăng nhập Keycloak (authorization code + PKCE) bằng `angular-auth-oidc-client`. Token do thư viện giữ ở
  * `sessionStorage` của tab; service này không đọc, không ghi và không log token (chỉ `accessToken()` đưa cho
  * interceptor).
@@ -124,8 +145,12 @@ export class AuthService {
   private readonly now = inject(NOW_MS);
 
   private readonly loginErrorState = signal(false);
-  /** Trang này đã gọi `authorize()` và đang rời đi: các `login()` tiếp theo (nhiều guard cùng lượt) là không việc gì. */
-  private redirecting = false;
+  /**
+   * Thời điểm trang này gọi `authorize()` và đang rời đi: các `login()` tiếp theo (nhiều guard cùng lượt) là không việc
+   * gì. Hết {@link REDIRECT_WAIT_MS} mà trang vẫn còn thì `authorize()` đã lỗi âm thầm (không tải được well-known, CORS,
+   * Keycloak sập): bỏ cờ, để vòng chống lặp xử lý.
+   */
+  private redirectingSince: number | null = null;
 
   readonly isAuthenticated: Signal<boolean> = computed(() => this.oidc.authenticated().isAuthenticated);
 
@@ -163,7 +188,8 @@ export class AuthService {
 
     if (authenticated) {
       this.loginErrorState.set(false);
-      storageRemove(AUTO_LOGIN_AT_KEY);
+      // Không xóa AUTO_LOGIN_AT: đăng nhập xong mà lõi vẫn từ chối (401 bền vững) rồi gọi login() tự động thì phải bị
+      // chặn trong cửa sổ; mốc tự hết hạn sau AUTO_LOGIN_WINDOW_MS. Chỉ logout() và retryLogin() (người dùng chủ động) xóa.
       storageRemove(LOGIN_FAILED_AT_KEY);
       if (stored !== null) {
         const target = cleanReturnUrl(stored);
@@ -180,30 +206,34 @@ export class AuthService {
       return;
     }
     // Nạp lại sau một callback thất bại gần đây: vẫn chưa cho tự chuyển sang Keycloak.
-    const failedAt = storedTime(LOGIN_FAILED_AT_KEY);
-    if (failedAt !== null) {
-      if (this.now() - failedAt < AUTO_LOGIN_WINDOW_MS) {
-        this.loginErrorState.set(true);
-      } else {
-        storageRemove(LOGIN_FAILED_AT_KEY);
-      }
+    if (withinWindow(LOGIN_FAILED_AT_KEY, this.now())) {
+      this.loginErrorState.set(true);
+    } else {
+      storageRemove(LOGIN_FAILED_AT_KEY);
     }
   }
 
   /**
-   * Chuyển sang trang đăng nhập của Keycloak (lời gọi tự động: guard, interceptor); sau khi xong quay về `returnUrl`
-   * (chỉ đường dẫn nội bộ, đã bỏ tham số callback). Trả `false` và không chuyển khi `loginError` đang đặt hoặc lần
-   * tự động trước cách chưa tới {@link AUTO_LOGIN_WINDOW_MS} (nghi vòng lặp: đặt `loginError`).
+   * Chuyển sang trang đăng nhập của Keycloak — chỉ cho lời gọi **tự động** (guard, interceptor 401); sau khi xong quay
+   * về `returnUrl` (chỉ đường dẫn nội bộ, đã bỏ tham số callback). Trả `false` và không chuyển khi `loginError` đang
+   * đặt hoặc lần tự động trước cách chưa tới {@link AUTO_LOGIN_WINDOW_MS} (nghi vòng lặp: đặt `loginError`). Mốc của
+   * lần trước còn nguyên sau một callback thành công, nên một `login()` tự động ngay sau khi đăng nhập xong (lõi trả
+   * 401 bền vững) bị chặn thay vì lặp vô hạn; đăng nhập lần đầu (chưa có mốc) và đăng nhập sau `logout()` luôn qua.
+   *
+   * Nút "Đăng nhập"/"Đăng nhập lại" do người dùng bấm phải gọi {@link retryLogin}, không gọi hàm này.
    */
   login(returnUrl?: string): boolean {
-    if (this.redirecting) {
-      return true;
+    const now = this.now();
+    if (this.redirectingSince !== null) {
+      if (now - this.redirectingSince < REDIRECT_WAIT_MS) {
+        return true;
+      }
+      this.redirectingSince = null;
     }
     if (this.loginErrorState()) {
       return false;
     }
-    const last = storedTime(AUTO_LOGIN_AT_KEY);
-    if (last !== null && this.now() - last < AUTO_LOGIN_WINDOW_MS) {
+    if (withinWindow(AUTO_LOGIN_AT_KEY, now)) {
       this.loginErrorState.set(true);
       return false;
     }
@@ -211,11 +241,15 @@ export class AuthService {
     return true;
   }
 
-  /** Người dùng bấm "Đăng nhập lại": bỏ trạng thái lỗi và các mốc chống lặp rồi chuyển sang Keycloak. */
+  /**
+   * Dành cho hành động của người dùng (nút "Đăng nhập"/"Đăng nhập lại", gồm cả nút trên trang báo `loginError`): bỏ trạng
+   * thái lỗi và các mốc chống lặp rồi chuyển sang Keycloak, không bị cửa sổ 30 giây chặn.
+   */
   retryLogin(returnUrl?: string): void {
     this.loginErrorState.set(false);
     storageRemove(LOGIN_FAILED_AT_KEY);
-    this.redirecting = false;
+    storageRemove(AUTO_LOGIN_AT_KEY);
+    this.redirectingSince = null;
     this.startLogin(returnUrl);
   }
 
@@ -227,7 +261,7 @@ export class AuthService {
       storageWrite(RETURN_URL_KEY, target);
     }
     storageWrite(AUTO_LOGIN_AT_KEY, new Date(this.now()).toISOString());
-    this.redirecting = true;
+    this.redirectingSince = this.now();
     this.oidc.authorize();
   }
 

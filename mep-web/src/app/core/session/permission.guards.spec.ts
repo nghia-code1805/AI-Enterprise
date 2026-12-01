@@ -173,8 +173,10 @@ describe('permission guards trên router thật (canMatch chạy trước canAct
   afterEach(() => http.verify());
 
   it('chưa đăng nhập vào /sales/orders: login với đúng URL đích, không có request /api/me', async () => {
-    await router.navigateByUrl('/sales/orders?page=2');
-    expect(login).toHaveBeenCalled();
+    const navigation = router.navigateByUrl('/sales/orders?page=2');
+    await vi.waitFor(() => expect(login).toHaveBeenCalled());
+    http.expectNone(`${BASE}/api/me`);
+    await navigation;
     expect(login.mock.calls.every(([url]) => url === '/sales/orders?page=2')).toBe(true);
     http.expectNone(`${BASE}/api/me`);
     expect(router.url).not.toBe('/khong-co-quyen');
