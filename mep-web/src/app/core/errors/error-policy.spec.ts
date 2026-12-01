@@ -52,9 +52,30 @@ describe('policyKindFor', () => {
     [422, 'show-detail'],
     [503, 'busy-retry'],
     [500, 'show-detail'],
-    [502, 'show-detail'],
+    [502, 'busy-retry'],
+    [504, 'busy-retry'],
   ] as const)('mã lạ (module mới hơn giao diện) với status %i: rơi về %s', (status, kind) => {
     expect(policyKindFor(apiError(status, 'MEP-SAL-MOI-CHUA-BIET'))).toBe(kind);
+  });
+
+  it.each([
+    [502, 'busy-retry'],
+    [503, 'busy-retry'],
+    [504, 'busy-retry'],
+    [401, 'relogin'],
+    [403, 'forbidden'],
+    [404, 'not-found'],
+    [500, 'show-detail'],
+    [400, 'show-detail'],
+  ] as const)(
+    'MEP-WEB-UNEXPECTED (thân không phải problem+json, ví dụ HTML của proxy) với status %i: theo status trước, rơi về %s',
+    (status, kind) => {
+      expect(policyKindFor(apiError(status, 'MEP-WEB-UNEXPECTED'))).toBe(kind);
+    },
+  );
+
+  it('MEP-WEB-NETWORK vẫn là busy-retry', () => {
+    expect(policyKindFor(apiError(0, 'MEP-WEB-NETWORK'))).toBe('busy-retry');
   });
 
   it('mã lạ trùng tên thuộc tính của Object không bị coi là có trong bảng', () => {

@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { ErrorNotice, Notifier, NotifyAction } from '@shared/notify/notifier';
-import { ApiError, isApiError } from './api-error';
+import { ApiError, ErrorCodes, isApiError } from './api-error';
 import { isKnownErrorCode, policyKindFor } from './error-policy';
 
 export interface PresentOptions {
@@ -87,7 +87,13 @@ export class ErrorPresenter {
         return;
       case 'busy-retry':
       case 'retry-same-key':
-        this.notifier.error(notice('Hệ thống đang bận', serverDetail(error), retryAction()));
+        this.notifier.error(
+          notice(
+            error.code === ErrorCodes.NETWORK ? 'Không kết nối được tới hệ thống' : 'Hệ thống đang bận',
+            serverDetail(error),
+            retryAction(),
+          ),
+        );
         return;
       case 'programming-error':
         this.notifier.error(notice('Lỗi ứng dụng', PROGRAMMING_DETAIL));

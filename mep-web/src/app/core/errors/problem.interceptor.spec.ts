@@ -311,6 +311,25 @@ describe('problemInterceptor', () => {
       expect(auth.loginError()).toBe(true);
     });
 
+    it('đang điều hướng: login nhận URL đích của lần điều hướng, không phải URL cũ', async () => {
+      const router = TestBed.inject(Router);
+      const target = router.parseUrl('/purchasing/orders?page=3');
+      (router as unknown as { currentNavigation: () => unknown }).currentNavigation = () => ({ extractedUrl: target });
+      capture(http.get(URL));
+      controller.expectOne(URL).flush('x', { status: 401, statusText: 'x' });
+      await settle();
+      expect(login).toHaveBeenCalledExactlyOnceWith('/purchasing/orders?page=3');
+    });
+
+    it('không có điều hướng đang chạy: dùng URL hiện tại của router', async () => {
+      const router = TestBed.inject(Router);
+      (router as unknown as { currentNavigation: () => unknown }).currentNavigation = () => null;
+      capture(http.get(URL));
+      controller.expectOne(URL).flush('x', { status: 401, statusText: 'x' });
+      await settle();
+      expect(login).toHaveBeenCalledExactlyOnceWith('/sales/orders?page=2');
+    });
+
     it('403 và các lỗi khác không làm mới token, không đăng nhập', async () => {
       for (const [status, code] of [
         [403, 'MEP-API-FORBIDDEN'],

@@ -7,7 +7,7 @@ import { AuthService, NOW_MS, REDIRECT_WAIT_MS } from '../auth/auth.service';
  *
  * - {@link refresh}: làm mới token; nhiều 401 đồng thời dùng chung một lần làm mới (single-flight nằm ở
  *   `AuthService.refreshSession`).
- * - {@link requireLogin}: gọi `AuthService.login(URL hiện tại)` **một lần** cho cả loạt 401 đồng thời. Trong
+ * - {@link requireLogin}: gọi `AuthService.login(URL đích của lần điều hướng đang chạy, không thì URL hiện tại)` **một lần** cho cả loạt 401 đồng thời. Trong
  *   {@link REDIRECT_WAIT_MS} sau lần gọi trước thì không gọi nữa (trang đang rời đi); quá hạn mà trang vẫn còn thì cho
  *   gọi lại, và `AuthService` (cửa sổ 30 giây, `loginError`) quyết định có chuyển nữa hay không. Dùng `login()` tự
  *   động, không phải `retryLogin()` (dành cho cú bấm của người dùng).
@@ -29,6 +29,12 @@ export class UnauthorizedCoordinator {
       return;
     }
     this.lastLoginAt = now;
-    this.auth.login(this.router.url);
+    this.auth.login(this.currentTarget());
+  }
+
+  /** URL đích của lần điều hướng đang chạy nếu có (người dùng vừa bấm sang trang khác), không thì URL hiện tại. */
+  private currentTarget(): string {
+    const target = this.router.currentNavigation()?.extractedUrl;
+    return target === undefined ? this.router.url : this.router.serializeUrl(target);
   }
 }

@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { ErrorNotice, InfoNotice, Notifier } from '@shared/notify/notifier';
-import { ApiError } from './api-error';
+import { HttpErrorResponse } from '@angular/common/http';
+import { IdempotentCommand } from '../http/idempotency';
+import { ApiError, toApiError } from './api-error';
 import { ErrorPresenter } from './error-presenter';
 
 class FakeNotifier extends Notifier {
@@ -93,6 +95,45 @@ describe('ErrorPresenter', () => {
     presenter.present(apiError(400, 'MEP-API-VALIDATION', 'Dữ liệu gửi lên có 2 lỗi.'));
     expect(notifier.errors[0]?.detail).toBe('Dữ liệu gửi lên có 2 lỗi.');
     expect(notifier.errors[0]?.traceId).toBe(TRACE);
+  });
+
+  it('POST nhận HTML 504 của proxy: hiện nút Thử lại, bấm gửi lại CÙNG khóa (không execute, không khóa mới)', () => {
+    const sent: string[] = [];
+    let n = 0;
+    const command = new IdempotentCommand(
+      (key) => {
+        sent.push(key);
+        return of('ok');
+      },
+      { keyGenerator: () => `key-${(n += 1)}` },
+    );
+    command.execute().subscribe();
+    const gateway = toApiError(
+      new HttpErrorResponse({ status: 504, statusText: 'Gateway Timeout', error: '<html>504</html>' }),
+    );
+    presenter.present(gateway, { retry: () => command.retry().subscribe() });
+    const action = notifier.errors[0]?.actions?.[0];
+    expect(action?.label).toBe('Thử lại');
+    action?.run();
+    expect(sent).toEqual(['key-1', 'key-1']);
+  });
+
+  it.each([502, 503, 504])('HTML %i của proxy không có retry: vẫn báo lỗi, không nút', (status) => {
+    presenter.present(toApiError(new HttpErrorResponse({ status, statusText: 'x', error: '<html>x</html>' })));
+    expect(notifier.errors).toHaveLength(1);
+    expect(notifier.errors[0]?.actions ?? []).toEqual([]);
+    expect(notifier.errors[0]?.detail).not.toContain('<');
+  });
+
+  it('MEP-WEB-NETWORK: tiêu đề nói không kết nối được, không phải "đang bận"', () => {
+    presenter.present(apiError(0, 'MEP-WEB-NETWORK', 'Không kết nối được tới máy chủ.', null));
+    expect(notifier.errors[0]?.title).toMatch(/không kết nối/i);
+    expect(notifier.errors[0]?.title).not.toMatch(/bận/i);
+  });
+
+  it('MEP-API-BUSY: tiêu đề vẫn là hệ thống đang bận', () => {
+    presenter.present(apiError(503, 'MEP-API-BUSY'));
+    expect(notifier.errors[0]?.title).toMatch(/bận/i);
   });
 
   it('MEP-API-BUSY: có nút Thử lại gọi retry khi truyền retry', () => {

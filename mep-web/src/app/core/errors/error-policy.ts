@@ -1,4 +1,4 @@
-import { ApiError } from './api-error';
+import { ApiError, ErrorCodes } from './api-error';
 
 /**
  * Cách giao diện xử lý một lỗi (cột "Giao diện nên" của `docs/api/ma-loi.md`):
@@ -66,12 +66,16 @@ export function isKnownErrorCode(code: string): boolean {
 }
 
 /**
- * Cách xử lý của một lỗi: theo mã nếu có trong bảng; mã lạ (module mới hơn giao diện) rơi về theo status: 401
- * `relogin`, 403 `forbidden`, 404 `not-found`, 503 `busy-retry`, 4xx khác và 5xx khác `show-detail` (với 5xx lạ
- * `ErrorPresenter` dùng câu chung thay vì `detail`).
+ * Cách xử lý của một lỗi. Mã có trong bảng (trừ `MEP-WEB-UNEXPECTED`) theo bảng. `MEP-WEB-UNEXPECTED` (thân không
+ * phải `problem+json`: HTML của proxy/LB) và mã lạ (module mới hơn giao diện) xét **status trước**: 401 `relogin`,
+ * 403 `forbidden`, 404 `not-found`, 502/503/504 `busy-retry`, còn lại `show-detail` (5xx lạ: `ErrorPresenter` dùng
+ * câu chung thay vì `detail`).
+ *
+ * 502/503/504 phải là `busy-retry`: với `POST` ghi, cổng có thể trả 504 **sau khi** lõi đã commit; chỉ khi có nút
+ * "Thử lại" gọi `IdempotentCommand.retry()` (cùng khóa) người dùng mới không phải bấm lại nút gửi (khóa mới, ghi trùng).
  */
 export function policyKindFor(error: ApiError): ErrorPolicyKind {
-  if (isKnownErrorCode(error.code)) {
+  if (isKnownErrorCode(error.code) && error.code !== ErrorCodes.UNEXPECTED) {
     return ERROR_POLICY[error.code] as ErrorPolicyKind;
   }
   switch (error.status) {
@@ -81,7 +85,9 @@ export function policyKindFor(error: ApiError): ErrorPolicyKind {
       return 'forbidden';
     case 404:
       return 'not-found';
+    case 502:
     case 503:
+    case 504:
       return 'busy-retry';
     default:
       return 'show-detail';

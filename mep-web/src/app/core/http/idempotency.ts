@@ -1,5 +1,6 @@
 import { HttpContext, HttpContextToken } from '@angular/common/http';
-import { defer, Observable, retry, throwError, timer } from 'rxjs';
+import { computed, signal, Signal } from '@angular/core';
+import { defer, finalize, Observable, retry, throwError, timer } from 'rxjs';
 import { ApiError } from '../errors/api-error';
 
 /** Khóa `Idempotency-Key` của một `POST`; `null` là chưa đặt. Chỉ `idempotencyInterceptor` đọc. */
@@ -31,6 +32,18 @@ export function withIdempotencyKey(key: string, context: HttpContext = new HttpC
   return context.set(IDEMPOTENCY_KEY, key);
 }
 
+/**
+ * Lỗi lập trình giao diện: gọi `execute()`/`retry()` khi lần trước chưa xong (bấm đúp). Ném thay vì trả lại cùng
+ * observable: trả lại một observable lạnh khiến mỗi nơi đăng ký lại gửi thêm một `POST` (cùng khóa nên lõi dedup,
+ * nhưng vẫn là hai lần gửi và hai luồng kết quả), còn ném thì chặn từ gốc và nút gửi phải tắt theo `pending`.
+ */
+export class CommandPendingError extends Error {
+  constructor() {
+    super('Thao tác đang chạy: chờ xong rồi mới gọi execute()/retry() (tắt nút gửi khi pending() là true).');
+    this.name = 'CommandPendingError';
+  }
+}
+
 export interface IdempotentCommandOptions {
   /** Bộ sinh khóa; mặc định `crypto.randomUUID()`. Tiêm để test. */
   keyGenerator?: () => string;
@@ -49,6 +62,12 @@ export interface IdempotentCommandOptions {
  */
 export class IdempotentCommand<T> {
   private lastKey: string | null = null;
+  private readonly running = signal(0);
+  /**
+   * `true` từ lúc đăng ký nghe kết quả tới khi xong (thành công, lỗi hoặc hủy), kể cả các lần chờ gửi lại
+   * `IN-PROGRESS`. Giao diện dùng để tắt nút gửi.
+   */
+  readonly pending: Signal<boolean> = computed(() => this.running() > 0);
   private readonly keyGenerator: () => string;
   private readonly delayMs: number;
   private readonly maxRetries: number;
@@ -64,6 +83,7 @@ export class IdempotentCommand<T> {
 
   /** Lần gửi mới: khóa mới (sinh ngay lúc gọi, không phải lúc đăng ký nghe). */
   execute(): Observable<T> {
+    this.assertNotPending();
     const key = this.keyGenerator();
     assertValidIdempotencyKey(key);
     this.lastKey = key;
@@ -72,19 +92,31 @@ export class IdempotentCommand<T> {
 
   /** Gửi lại đúng khóa của `execute()` gần nhất; chưa từng `execute()` là lỗi lập trình. */
   retry(): Observable<T> {
+    this.assertNotPending();
     if (this.lastKey === null) {
       throw new IdempotencyKeyError('Chưa gọi execute() nên chưa có khóa để gửi lại.');
     }
     return this.dispatch(this.lastKey);
   }
 
+  private assertNotPending(): void {
+    if (this.pending()) {
+      throw new CommandPendingError();
+    }
+  }
+
   private dispatch(key: string): Observable<T> {
-    return defer(() => this.send(key)).pipe(
+    const attempt = defer(() => this.send(key)).pipe(
       retry({
         count: this.maxRetries,
         delay: (error: unknown) =>
           error instanceof ApiError && error.code === IN_PROGRESS ? timer(this.delayMs) : throwError(() => error),
       }),
     );
+    // Đếm theo lần đăng ký (không theo lần gửi lại bên trong `retry`), trừ lại khi xong, lỗi hoặc hủy.
+    return defer(() => {
+      this.running.update((count) => count + 1);
+      return attempt.pipe(finalize(() => this.running.update((count) => count - 1)));
+    });
   }
 }
