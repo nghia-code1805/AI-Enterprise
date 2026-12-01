@@ -3,6 +3,8 @@ const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const eslintComments = require('@eslint-community/eslint-plugin-eslint-comments');
+const mep = require('./eslint/mep-plugin');
 
 module.exports = defineConfig([
   {
@@ -42,6 +44,48 @@ module.exports = defineConfig([
           style: 'kebab-case',
         },
       ],
+    },
+  },
+  {
+    // Kiểm kiểu (typed lint): `"1000" + 1` là lỗi dù không có `Number()`. projectService tìm tsconfig.app.json
+    // và tsconfig.spec.json qua `references` của tsconfig.json nên spec cũng được kiểm.
+    files: ['src/**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: __dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/restrict-plus-operands': [
+        'error',
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNullish: false,
+          allowNumberAndString: false,
+          allowRegExp: false,
+          skipCompoundAssignments: false,
+        },
+      ],
+    },
+  },
+  {
+    // Tắt luật phải có lý do sau `--`, và không tắt toàn bộ luật.
+    files: ['src/**/*.ts'],
+    plugins: { '@eslint-community/eslint-comments': eslintComments },
+    rules: {
+      '@eslint-community/eslint-comments/require-description': ['error', { ignore: ['eslint-enable'] }],
+      '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
+    },
+  },
+  {
+    // Luật kiến trúc cục bộ (eslint/mep-plugin.js): ranh giới lớp và cấm ép số tiền/số lượng.
+    files: ['src/app/**/*.ts'],
+    plugins: { mep },
+    rules: {
+      'mep/layer-boundaries': 'error',
+      'mep/no-number-coercion': 'error',
     },
   },
   {
