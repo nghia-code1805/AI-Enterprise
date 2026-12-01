@@ -1,13 +1,30 @@
 import * as ui from './index';
+import type {
+  LookupOption,
+  MepBreadcrumbItem,
+  MepColumn,
+  MepColumnType,
+  MepLifecycleAction,
+  MepLifecycleCan,
+  MepMenuItem,
+  MepPageChange,
+  MepUiOptions,
+} from './index';
 
 describe('@ui (index.ts): API công khai của mep-ui', () => {
   it('chỉ xuất thành phần, hàm cấu hình và kiểu công khai; không lộ PrimeNG, preset hay MepNotifier', () => {
     expect(Object.keys(ui).sort()).toEqual(
       [
+        'MepApprovalHistory',
+        'MepBreadcrumb',
+        'MepDataTable',
         'MepDate',
         'MepDocumentStatus',
         'MepFieldError',
+        'MepLifecycleActions',
+        'MepLookup',
         'MepMoney',
+        'MepNavMenu',
         'MepNotifyHost',
         'MepQuantity',
         'provideMepUi',
@@ -23,8 +40,27 @@ describe('@ui (index.ts): API công khai của mep-ui', () => {
       ui.MepDocumentStatus,
       ui.MepFieldError,
       ui.MepNotifyHost,
+      ui.MepDataTable,
+      ui.MepLookup,
+      ui.MepLifecycleActions,
+      ui.MepApprovalHistory,
+      ui.MepNavMenu,
+      ui.MepBreadcrumb,
     ]) {
       expect(typeof component).toBe('function');
     }
+  });
+
+  it('kiểu công khai dùng được từ @ui và không lộ kiểu của PrimeNG (kiểm lúc biên dịch)', () => {
+    const column: MepColumn<{ id: string }> = { field: 'id', header: 'Mã', type: 'text', sortable: true };
+    const type: MepColumnType = 'money';
+    const page: MepPageChange = { page: 0, size: 20 };
+    const option: LookupOption = { id: 'a', label: 'A' };
+    const can: MepLifecycleCan = { edit: true };
+    const action: MepLifecycleAction = 'submit';
+    const menu: MepMenuItem = { label: 'x', routerLink: '/x', children: [{ label: 'y', routerLink: ['/y'] }] };
+    const crumb: MepBreadcrumbItem = { label: 'x' };
+    const options: MepUiOptions = {};
+    expect([column, type, page, option, can, action, menu, crumb, options]).toHaveLength(9);
   });
 });

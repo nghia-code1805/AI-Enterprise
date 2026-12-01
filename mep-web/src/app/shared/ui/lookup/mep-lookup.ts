@@ -1,0 +1,309 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  forwardRef,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { AutoComplete } from 'primeng/autocomplete';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  catchError,
+  debounce,
+  defaultIfEmpty,
+  defer,
+  filter,
+  ignoreElements,
+  map,
+  merge,
+  of,
+  switchMap,
+  take,
+  tap,
+  timer,
+} from 'rxjs';
+
+/** Một lựa chọn của ô tra cứu: `id` là giá trị của form, `label` là chữ hiện ra. */
+export interface LookupOption {
+  id: string;
+  label: string;
+  /** Dòng phụ nhỏ dưới nhãn trong danh sách gợi ý (mã số thuế, địa chỉ…). */
+  description?: string;
+}
+
+/** Chờ người dùng gõ xong rồi mới tìm (milli giây). */
+const DEBOUNCE_MS = 300;
+
+function isOption(value: unknown): value is LookupOption {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { id?: unknown }).id === 'string' &&
+    typeof (value as { label?: unknown }).label === 'string'
+  );
+}
+
+/**
+ * Ô tra cứu từ xa: `<mep-lookup [formControl]="form.controls.customerId" [search]="searchCustomers" />`. Là
+ * `ControlValueAccessor` giữ **`id`** của lựa chọn (chuỗi) chứ không giữ nhãn hay đối tượng; giá trị rỗng là `null`.
+ *
+ * - `search(term)` trả `Observable<LookupOption[]>` phát **một lần** rồi hoàn tất (như `HttpClient`); phát nhiều lần thì
+ *   chỉ lấy lần đầu, hoàn tất mà không phát gì thì coi như rỗng. Lỗi (kể cả ném đồng bộ) cho kết quả rỗng và thông điệp
+ *   "Không tải được kết quả", ghi một dòng log không chép nội dung lỗi; luồng không chết nên lần gõ sau vẫn tìm được.
+ * - Chờ 300 ms sau lần gõ cuối (`debounce` của rxjs); chuỗi (đã cắt khoảng trắng) ngắn hơn `minLength` (mặc định 2)
+ *   không gọi `search` và hủy lần tìm đang bay. Mỗi lần tìm mới hủy lần trước (`switchMap`) nên kết quả cũ về muộn không
+ *   đè kết quả mới.
+ * - `forceSelection` luôn bật: gõ chữ tự do rồi rời ô mà không chọn thì ô bị xóa và giá trị thành `null`.
+ * - **Hiển thị id đã có sẵn** (form nạp lại bản ghi, `writeValue(id)`): ô chỉ biết nhãn của các lựa chọn đã thấy trong
+ *   phiên tìm hiện tại. Với `id` lạ, ô để trống (giá trị của form vẫn giữ nguyên, không bị đặt lại) trừ khi màn hình
+ *   truyền `resolve(id)` (tra một bản ghi theo id) để lấy nhãn; `resolve` lỗi hoặc trả `null` cũng để trống.
+ * - Nhãn và mô tả hiện bằng nội suy (văn bản thuần).
+ *
+ * Giới hạn đã biết: người dùng xóa bớt ký tự xuống dưới `minLength` khi một lần tìm đang bay thì lần tìm bị hủy nhưng
+ * biểu tượng "đang tải" bên trong ô của PrimeNG còn quay đến lần gõ kế tiếp.
+ */
+@Component({
+  selector: 'mep-lookup',
+  imports: [AutoComplete, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => MepLookup), multi: true }],
+  template: `
+    <div class="mep-lookup" (input)="onNativeInput($event)">
+      <p-autocomplete
+        [ngModel]="selected()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="onModelChange($event)"
+        [suggestions]="suggestions()"
+        optionLabel="label"
+        [forceSelection]="true"
+        [delay]="0"
+        [minQueryLength]="minLength()"
+        [disabled]="disabled()"
+        [placeholder]="placeholder()"
+        [inputId]="inputId()"
+        [emptyMessage]="emptyMessage()"
+        [fluid]="true"
+        (completeMethod)="onComplete($event.query)"
+        (onBlur)="touch()"
+      >
+        <ng-template #item let-option>
+          <span class="mep-lookup-option">
+            <span>{{ option.label }}</span>
+            @if (option.description) {
+              <small class="mep-lookup-description">{{ option.description }}</small>
+            }
+          </span>
+        </ng-template>
+      </p-autocomplete>
+      <span class="mep-lookup-status" role="status" aria-live="polite">{{ searching() ? 'Đang tìm…' : '' }}</span>
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .mep-lookup-option {
+      display: flex;
+      flex-direction: column;
+    }
+    .mep-lookup-description,
+    .mep-lookup-status {
+      color: var(--p-text-muted-color, #64748b);
+    }
+    .mep-lookup-status {
+      display: block;
+      min-height: 1.25rem;
+      font-size: 0.875rem;
+    }
+  `,
+})
+export class MepLookup implements ControlValueAccessor {
+  /** Tìm theo chuỗi người dùng gõ; xem mô tả lớp về hợp đồng. */
+  readonly search = input.required<(term: string) => Observable<LookupOption[]>>();
+  /** Tra một lựa chọn theo `id` để hiện nhãn cho giá trị có sẵn (tùy chọn). */
+  readonly resolve = input<(id: string) => Observable<LookupOption | null>>();
+  /** Số ký tự tối thiểu (sau khi cắt khoảng trắng) mới tìm. */
+  readonly minLength = input(2);
+  readonly placeholder = input<string>();
+  /** `id` của ô nhập, để `<label for>` trỏ vào được. */
+  readonly inputId = input<string>();
+
+  protected readonly selected = signal<LookupOption | null>(null);
+  protected readonly suggestions = signal<LookupOption[]>([]);
+  protected readonly searching = signal(false);
+  protected readonly failed = signal(false);
+  protected readonly disabled = signal(false);
+
+  private value: string | null = null;
+  private known = new Map<string, LookupOption>();
+  private onChange: (value: string | null) => void = () => undefined;
+  private onTouched: () => void = () => undefined;
+
+  /** Chuỗi người gõ (PrimeNG chỉ phát khi đủ độ dài). */
+  private readonly queries = new Subject<string>();
+  /** Người dùng đã gõ ngắn hơn `minLength`: hủy lần tìm đang chờ hoặc đang bay. */
+  private readonly cancelled = new Subject<void>();
+  private readonly resolveRequests = new Subject<string | null>();
+
+  protected emptyMessage(): string {
+    return this.failed() ? 'Không tải được kết quả, hãy thử lại' : 'Không có kết quả';
+  }
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+
+    merge(this.queries.pipe(map((query) => query.trim())), this.cancelled.pipe(map((): null => null)))
+      .pipe(
+        // Hủy (null) có hiệu lực ngay; chuỗi thật chờ 300 ms im lặng, và chuỗi mới thay chuỗi đang chờ.
+        debounce((item) => (item === null ? of(0) : timer(DEBOUNCE_MS))),
+        switchMap((item) => this.run(item)),
+        takeUntilDestroyed(destroyRef),
+      )
+      .subscribe();
+
+    this.resolveRequests
+      .pipe(
+        switchMap((id) => this.resolveLabel(id)),
+        takeUntilDestroyed(destroyRef),
+      )
+      .subscribe((option) => {
+        this.known.set(option.id, option);
+        this.selected.set(option);
+      });
+
+    // `resolve` đến muộn hơn giá trị đầu tiên: tra lại giá trị chưa có nhãn.
+    effect(() => {
+      const resolve = this.resolve();
+      untracked(() => {
+        if (resolve && this.value !== null && this.selected() === null) {
+          this.resolveRequests.next(this.value);
+        }
+      });
+    });
+  }
+
+  writeValue(id: string | null | undefined): void {
+    this.value = id === null || id === undefined || id === '' ? null : id;
+    if (this.value === null) {
+      this.selected.set(null);
+      this.resolveRequests.next(null);
+      return;
+    }
+    const known = this.known.get(this.value);
+    if (known) {
+      this.selected.set(known);
+      this.resolveRequests.next(null);
+      return;
+    }
+    this.selected.set(null);
+    this.resolveRequests.next(this.value);
+  }
+
+  registerOnChange(fn: (value: string | null) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(isDisabled: boolean): void {
+    this.disabled.set(isDisabled);
+  }
+
+  protected touch(): void {
+    this.onTouched();
+  }
+
+  protected onComplete(query: string): void {
+    this.queries.next(query);
+  }
+
+  /** Gõ ngắn hơn `minLength`: PrimeNG không phát gì, nên tự hủy lần tìm cũ ở đây. */
+  protected onNativeInput(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.value.trim().length < this.minLength()) {
+      this.cancelled.next();
+    }
+  }
+
+  /** PrimeNG báo lựa chọn đổi: đối tượng là đã chọn, `null` là đã xóa (kể cả `forceSelection` xóa khi rời ô). */
+  protected onModelChange(model: unknown): void {
+    if (isOption(model)) {
+      this.known.set(model.id, model);
+      this.selected.set(model);
+      this.emit(model.id);
+    } else {
+      this.selected.set(null);
+      this.emit(null);
+    }
+  }
+
+  private emit(next: string | null): void {
+    if (next !== this.value) {
+      this.value = next;
+      this.onChange(next);
+    }
+  }
+
+  /** Một lần tìm; luôn kết thúc và không bao giờ ném lỗi ra luồng chính. */
+  private run(term: string | null): Observable<never> {
+    if (term === null) {
+      this.searching.set(false);
+      return EMPTY;
+    }
+    if (term.length < this.minLength()) {
+      // Chuỗi chỉ toàn khoảng trắng hoặc ngắn sau khi cắt: PrimeNG đã bật biểu tượng tải, trả một mảng mới để tắt.
+      this.searching.set(false);
+      this.suggestions.set([]);
+      return EMPTY;
+    }
+    this.searching.set(true);
+    this.failed.set(false);
+    return defer(() => this.search()(term)).pipe(
+      take(1),
+      defaultIfEmpty<LookupOption[], LookupOption[]>([]),
+      map((result) => (Array.isArray(result) ? result.filter(isOption) : [])),
+      catchError(() => {
+        console.error('mep-lookup: tìm kiếm thất bại, hiện kết quả rỗng.');
+        this.failed.set(true);
+        return of<LookupOption[]>([]);
+      }),
+      tap((result) => {
+        const retained = this.selected();
+        this.known = new Map(result.map((option) => [option.id, option]));
+        if (retained) {
+          this.known.set(retained.id, retained);
+        }
+        // Mảng mới mỗi lần: PrimeNG chỉ mở danh sách và tắt biểu tượng tải khi đầu vào đổi tham chiếu.
+        this.suggestions.set([...result]);
+        this.searching.set(false);
+      }),
+      ignoreElements(),
+    );
+  }
+
+  private resolveLabel(id: string | null): Observable<LookupOption> {
+    const resolve = this.resolve();
+    if (id === null || !resolve) {
+      return EMPTY;
+    }
+    return defer(() => resolve(id)).pipe(
+      take(1),
+      catchError(() => {
+        console.error('mep-lookup: không tra được nhãn của giá trị hiện có, để trống.');
+        return EMPTY;
+      }),
+      // Bỏ kết quả của id cũ nếu giá trị đã đổi trong lúc chờ.
+      filter((option): option is LookupOption => isOption(option) && option.id === id && this.value === id),
+    );
+  }
+}
