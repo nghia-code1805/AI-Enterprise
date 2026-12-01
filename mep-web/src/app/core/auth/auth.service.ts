@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, InjectionToken, signal, Signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { firstValueFrom, Observable } from 'rxjs';
+import { defer, firstValueFrom, Observable } from 'rxjs';
 
 /** Khóa `sessionStorage` giữ đường dẫn cần về sau khi đăng nhập xong (dùng một lần). */
 export const RETURN_URL_KEY = 'mep.returnUrl';
@@ -151,6 +151,8 @@ export class AuthService {
    * Keycloak sập): bỏ cờ, để vòng chống lặp xử lý.
    */
   private redirectingSince: number | null = null;
+  /** Lần làm mới đang chạy (single-flight của {@link refreshSession}). */
+  private refreshing: Promise<boolean> | null = null;
 
   readonly isAuthenticated: Signal<boolean> = computed(() => this.oidc.authenticated().isAuthenticated);
 
@@ -211,6 +213,26 @@ export class AuthService {
     } else {
       storageRemove(LOGIN_FAILED_AT_KEY);
     }
+  }
+
+  /**
+   * Làm mới token ngay (refresh token, `forceRefreshSession` của thư viện) cho interceptor 401. Nhiều lời gọi đồng
+   * thời dùng chung **một** lần làm mới (thư viện còn tự chờ nếu lần làm mới định kỳ đang chạy). Trả `true` khi sau
+   * đó vẫn còn đăng nhập; mọi lỗi (mạng, timeout, refresh token bị từ chối) là `false`, không ném và không đưa nội
+   * dung lỗi (có thể chứa token) ra log. Vòng làm mới định kỳ của thư viện dừng hẳn sau lỗi mạng, nên đây cũng là
+   * đường cứu khi token đã hết hạn mà không còn ai làm mới.
+   */
+  refreshSession(): Promise<boolean> {
+    if (this.refreshing === null) {
+      const attempt = firstValueFrom(defer(() => this.oidc.forceRefreshSession()))
+        .then((result) => result.isAuthenticated)
+        .catch(() => false)
+        .finally(() => {
+          this.refreshing = null;
+        });
+      this.refreshing = attempt;
+    }
+    return this.refreshing;
   }
 
   /**

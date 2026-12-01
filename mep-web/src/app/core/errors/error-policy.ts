@@ -1,0 +1,89 @@
+import { ApiError } from './api-error';
+
+/**
+ * Cách giao diện xử lý một lỗi (cột "Giao diện nên" của `docs/api/ma-loi.md`):
+ * - `field-errors`: tô đỏ ô theo `errors[]` (`applyFieldErrors`), hiện tóm tắt.
+ * - `conflict-reload`: hộp thoại "đã bị người khác sửa", tải lại bản ghi, không tự ghi đè.
+ * - `relogin`: chuyển sang đăng nhập (interceptor đã làm), sau đó quay về trang cũ.
+ * - `forbidden`: báo không có quyền, không đăng nhập lại.
+ * - `not-found`: báo không tìm thấy.
+ * - `retry-same-key`: chờ rồi gửi lại **cùng** `Idempotency-Key`.
+ * - `programming-error`: lỗi lập trình giao diện, câu chung kèm `traceId`; không hiện `detail` kỹ thuật.
+ * - `show-detail`: hiện `detail` của máy chủ (kèm `traceId`).
+ * - `busy-retry`: báo bận, cho bấm thử lại (ghi thì cùng khóa).
+ * - `document-state-reload`: tải lại chứng từ rồi hiện trạng thái hiện tại.
+ * - `self-approval`: người lập không được tự duyệt.
+ * - `numbering-unavailable`: chưa cấp được số chứng từ.
+ */
+export type ErrorPolicyKind =
+  | 'field-errors'
+  | 'conflict-reload'
+  | 'relogin'
+  | 'forbidden'
+  | 'not-found'
+  | 'retry-same-key'
+  | 'programming-error'
+  | 'show-detail'
+  | 'busy-retry'
+  | 'document-state-reload'
+  | 'self-approval'
+  | 'numbering-unavailable';
+
+/**
+ * Mã → cách xử lý. **Mỗi khóa là một dòng bắt đầu bằng `'MEP-…':`** để `npm run check:error-codes` so hai chiều với
+ * `docs/api/ma-loi.md` (thêm mã ở tài liệu thì thêm dòng ở đây, và ngược lại). Mã `MEP-WEB-*` chỉ của giao diện.
+ */
+export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
+  'MEP-API-VALIDATION': 'field-errors',
+  'MEP-API-MALFORMED-BODY': 'programming-error',
+  'MEP-API-INVALID-PARAMETER': 'programming-error',
+  'MEP-API-IDEMPOTENCY-KEY-INVALID': 'programming-error',
+  'MEP-API-REQUEST-REJECTED': 'show-detail',
+  'MEP-API-UNAUTHENTICATED': 'relogin',
+  'MEP-API-FORBIDDEN': 'forbidden',
+  'MEP-API-NOT-FOUND': 'not-found',
+  'MEP-API-METHOD-NOT-ALLOWED': 'programming-error',
+  'MEP-API-NOT-ACCEPTABLE': 'programming-error',
+  'MEP-API-CONFLICT': 'conflict-reload',
+  'MEP-API-DATA-INTEGRITY': 'show-detail',
+  'MEP-API-IDEMPOTENCY-IN-PROGRESS': 'retry-same-key',
+  'MEP-API-PAYLOAD-TOO-LARGE': 'show-detail',
+  'MEP-API-UNSUPPORTED-MEDIA-TYPE': 'programming-error',
+  'MEP-API-IDEMPOTENCY-KEY-REUSED': 'programming-error',
+  'MEP-API-PRECONDITION-REQUIRED': 'programming-error',
+  'MEP-API-INTERNAL': 'show-detail',
+  'MEP-API-BUSY': 'busy-retry',
+  'MEP-PLT-DOCUMENT-INVALID-STATE': 'document-state-reload',
+  'MEP-PLT-SELF-APPROVAL': 'self-approval',
+  'MEP-PLT-NUMBERING-UNAVAILABLE': 'numbering-unavailable',
+  'MEP-WEB-NETWORK': 'busy-retry',
+  'MEP-WEB-UNEXPECTED': 'show-detail',
+};
+
+/** Mã có trong bảng không (`Object.hasOwn`, để `constructor`, `__proto__` không lọt). */
+export function isKnownErrorCode(code: string): boolean {
+  return Object.hasOwn(ERROR_POLICY, code);
+}
+
+/**
+ * Cách xử lý của một lỗi: theo mã nếu có trong bảng; mã lạ (module mới hơn giao diện) rơi về theo status: 401
+ * `relogin`, 403 `forbidden`, 404 `not-found`, 503 `busy-retry`, 4xx khác và 5xx khác `show-detail` (với 5xx lạ
+ * `ErrorPresenter` dùng câu chung thay vì `detail`).
+ */
+export function policyKindFor(error: ApiError): ErrorPolicyKind {
+  if (isKnownErrorCode(error.code)) {
+    return ERROR_POLICY[error.code] as ErrorPolicyKind;
+  }
+  switch (error.status) {
+    case 401:
+      return 'relogin';
+    case 403:
+      return 'forbidden';
+    case 404:
+      return 'not-found';
+    case 503:
+      return 'busy-retry';
+    default:
+      return 'show-detail';
+  }
+}

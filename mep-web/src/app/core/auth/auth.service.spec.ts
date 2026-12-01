@@ -24,6 +24,7 @@ interface FakeOidc {
   logoff: ReturnType<typeof vi.fn>;
   logoffLocal: ReturnType<typeof vi.fn>;
   getAccessToken: ReturnType<typeof vi.fn>;
+  forceRefreshSession: ReturnType<typeof vi.fn>;
 }
 
 function fakeOidc(): FakeOidc {
@@ -35,6 +36,7 @@ function fakeOidc(): FakeOidc {
     logoff: vi.fn(() => of(null)),
     logoffLocal: vi.fn(),
     getAccessToken: vi.fn(() => of('tok')),
+    forceRefreshSession: vi.fn(() => of({ isAuthenticated: true })),
   };
 }
 
@@ -117,6 +119,50 @@ describe('AuthService', () => {
   it('accessToken lấy từ thư viện', async () => {
     const value = await new Promise<string>((resolve) => service.accessToken().subscribe(resolve));
     expect(value).toBe('tok');
+  });
+
+  describe('refreshSession', () => {
+    it('làm mới thành công (thư viện báo còn đăng nhập) thì trả true', async () => {
+      oidc.forceRefreshSession.mockReturnValue(of({ isAuthenticated: true }));
+      expect(await service.refreshSession()).toBe(true);
+      expect(oidc.forceRefreshSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('thư viện báo hết đăng nhập (refresh token bị từ chối) thì trả false', async () => {
+      oidc.forceRefreshSession.mockReturnValue(of({ isAuthenticated: false }));
+      expect(await service.refreshSession()).toBe(false);
+    });
+
+    it('lỗi (mạng, timeout) thì trả false, không ném và không lộ nội dung lỗi', async () => {
+      oidc.forceRefreshSession.mockReturnValue(throwError(() => new Error('refresh_token=SECRET')));
+      expect(await service.refreshSession()).toBe(false);
+    });
+
+    it('observable hoàn tất mà không phát giá trị cũng là false', async () => {
+      oidc.forceRefreshSession.mockReturnValue(new Observable<never>((subscriber) => subscriber.complete()));
+      expect(await service.refreshSession()).toBe(false);
+    });
+
+    it('nhiều lời gọi đồng thời dùng chung một lần làm mới; xong rồi gọi tiếp thì làm mới lại', async () => {
+      let resolve: (value: { isAuthenticated: boolean }) => void = () => undefined;
+      oidc.forceRefreshSession.mockReturnValue(
+        new Observable((subscriber) => {
+          resolve = (value) => {
+            subscriber.next(value);
+            subscriber.complete();
+          };
+        }),
+      );
+      const first = service.refreshSession();
+      const second = service.refreshSession();
+      expect(oidc.forceRefreshSession).toHaveBeenCalledTimes(1);
+      resolve({ isAuthenticated: true });
+      expect(await Promise.all([first, second])).toEqual([true, true]);
+
+      oidc.forceRefreshSession.mockReturnValue(of({ isAuthenticated: true }));
+      await service.refreshSession();
+      expect(oidc.forceRefreshSession).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('login', () => {

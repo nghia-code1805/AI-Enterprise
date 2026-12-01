@@ -16,9 +16,10 @@
     "lint": "ng lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "verify": "npm run format:check && npm run lint && npm run check:api && npm run test && npm run build",
+    "verify": "npm run format:check && npm run lint && npm run check:api && npm run check:error-codes && npm run test && npm run build",
     "gen:api": "openapi-ts",
-    "check:api": "node scripts/check-api.mjs"
+    "check:api": "node scripts/check-api.mjs",
+    "check:error-codes": "node scripts/check-error-codes.mjs"
   },
   "dependencies": {
     "@angular/common": "22.3.0",
