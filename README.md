@@ -24,7 +24,7 @@ Chi tiết: [docs/spec/09-kien-truc.md](docs/spec/09-kien-truc.md).
 │                             manufacturing, quality, hr, accounting, finance, reporting}
 ├── mep-integration/          integration-gateway
 ├── mep-contracts/            DTO dùng chung lõi ↔ gateway
-├── mep-web/                  frontend Angular (chưa khởi tạo)
+├── mep-web/                  frontend Angular 22 (npm, Node 24) — xem mep-web/README.md
 ├── docker-compose.yml        PostgreSQL và Keycloak cho dev
 └── Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx   đặc tả gốc
 ```
@@ -53,6 +53,8 @@ java -jar mep-integration/target/mep-integration-0.1.0-SNAPSHOT.jar --spring.pro
 ```
 
 Trên Linux/macOS dùng `./mvnw` và `export JAVA_HOME=…`.
+
+Giao diện (cần Node 24 theo `mep-web/.nvmrc`; lõi chạy `api,dev` và Keycloak như trên): trong `mep-web/` chạy `npm ci` rồi `npm start`, mở `http://localhost:4200`. Chi tiết: [mep-web/README.md](mep-web/README.md).
 
 ## Tài liệu
 

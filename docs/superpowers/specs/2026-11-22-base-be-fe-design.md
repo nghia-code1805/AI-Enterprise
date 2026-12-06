@@ -100,7 +100,7 @@ Chọn thêm (ghi trong ADR liên quan): JPA cho ghi, `JdbcClient` cho truy vấ
   - PrimeNG 22 **không phải mã nguồn mở** (giấy phép PrimeUI thương mại; Community miễn phí có điều kiện, cần khóa): người dùng quyết giữ PrimeNG và tự cấp khóa, đặt ở `config.json` lúc chạy, không bao giờ commit; phương án rút lui là Angular Material/CDK sau cùng ranh giới `shared/ui`.
 
 ### M8 · Tài liệu và đồng bộ (làm dần trong từng mốc, chốt ở cuối)
-- ADR 0009–0019 (số hiệu thực tế, xem bảng ở trên; 0018 là ADR frontend dự kiến, 0019 là ADR vận hành của M6); cập nhật bảng ADR trong `docs/README.md`.
+- ADR 0009–0019 (số hiệu thực tế, xem bảng ở trên; 0018 là ADR frontend của M7, 0019 là ADR vận hành của M6); cập nhật bảng ADR trong `docs/README.md`.
 - Đặc tả mục 9.2/9.3/10.5 thêm Keycloak — sửa cả `docs/spec` và file docx (skill `mep-spec-sync`).
 - `docs/phases/base/README.md` (checklist M1–M7, cổng, nhật ký); sửa checklist GĐ 0: các mục cơ chế ghi "cơ chế ở base", GĐ 0 giữ phần nghiệp vụ; hook `.claude/hooks/session-context.mjs` coi base là giai đoạn đang làm.
 - `CLAUDE.md` (lệnh FE, Keycloak, unit/IT, cách dùng kernel), `.claude/CLAUDE.md` (xóa các điểm đã chốt: khóa chính, biến phiên RLS, làm tròn, Angular/UI), `.claude/rules/java-backend.md`, `frontend.md`, `testing.md`, `mep-web/README.md`.
