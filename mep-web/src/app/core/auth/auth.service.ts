@@ -16,6 +16,9 @@ export const AUTO_LOGIN_WINDOW_MS = 30_000;
 /** Chờ chừng này sau `authorize()` mà trang vẫn còn thì coi như chuyển hướng không xảy ra (lỗi âm thầm). */
 export const REDIRECT_WAIT_MS = 10_000;
 
+/** Sau `logout()` mà trang chưa rời đi (hoặc `logoff` treo) chừng này thì coi là đăng xuất không xong: không kẹt "Đang đăng xuất". */
+export const LOGOUT_WAIT_MS = 10_000;
+
 /** Đồng hồ (mili giây từ epoch) tiêm được để test vòng chống lặp đăng nhập. */
 export const NOW_MS = new InjectionToken<() => number>('NOW_MS', {
   providedIn: 'root',
@@ -153,6 +156,8 @@ export class AuthService {
   private redirectingSince: number | null = null;
   private readonly redirectingState = signal(false);
   private readonly loggingOutState = signal(false);
+  private readonly logoutFailedState = signal(false);
+  private logoutTimer: ReturnType<typeof setTimeout> | null = null;
   /** Lần làm mới đang chạy (single-flight của {@link refreshSession}). */
   private refreshing: Promise<boolean> | null = null;
 
@@ -171,11 +176,15 @@ export class AuthService {
   readonly redirectingToLogin: Signal<boolean> = this.redirectingState.asReadonly();
 
   /**
-   * `true` từ lúc người dùng bấm đăng xuất; **không tự về `false`** vì trang đang rời đi (chuyển tới `end_session_endpoint`).
-   * Shell dùng để phân biệt đăng xuất chủ động với mất phiên giữa chừng (refresh token bị từ chối, hết SSO, đăng xuất ở
-   * tab khác): chỉ trường hợp sau mới hiện "Phiên đăng nhập đã kết thúc".
+   * `true` từ lúc người dùng bấm đăng xuất tới khi trang rời đi (chuyển tới `end_session_endpoint`). Shell dùng để phân
+   * biệt đăng xuất chủ động với mất phiên giữa chừng (refresh token bị từ chối, hết SSO, đăng xuất ở tab khác): chỉ
+   * trường hợp sau mới hiện "Phiên đăng nhập đã kết thúc". Về `false` khi đăng xuất lỗi, hoặc trang chưa rời đi sau
+   * {@link LOGOUT_WAIT_MS} (khi đó `logoutFailed` bật), để giao diện không kẹt.
    */
   readonly loggingOut: Signal<boolean> = this.loggingOutState.asReadonly();
+
+  /** `true` khi đăng xuất không xong (cả hai đường thu hồi lỗi, hoặc trang không chuyển sau {@link LOGOUT_WAIT_MS}). */
+  readonly logoutFailed: Signal<boolean> = this.logoutFailedState.asReadonly();
 
   /** Access token hiện tại (chuỗi rỗng nếu chưa đăng nhập). Chỉ `authTokenInterceptor` dùng. */
   accessToken(): Observable<string> {
@@ -315,7 +324,11 @@ export class AuthService {
    * tới hết hạn (≤ 300 giây).
    */
   async logout(): Promise<void> {
+    this.clearLogoutTimer();
+    this.logoutFailedState.set(false);
     this.loggingOutState.set(true);
+    this.logoutTimer = setTimeout(() => this.giveUpLogout(), LOGOUT_WAIT_MS);
+    let failed = false;
     storageRemove(RETURN_URL_KEY);
     storageRemove(AUTO_LOGIN_AT_KEY);
     storageRemove(LOGIN_FAILED_AT_KEY);
@@ -328,9 +341,27 @@ export class AuthService {
         await firstValueFrom(this.oidc.logoff());
       } catch {
         // Đã có logoffLocal ở finally.
+        failed = true;
       }
     } finally {
       this.oidc.logoffLocal();
     }
+    if (failed) {
+      this.giveUpLogout();
+    }
+  }
+
+  private clearLogoutTimer(): void {
+    if (this.logoutTimer !== null) {
+      clearTimeout(this.logoutTimer);
+      this.logoutTimer = null;
+    }
+  }
+
+  /** Đăng xuất không xong: thoát trạng thái "đang đăng xuất" để giao diện cho thử lại. */
+  private giveUpLogout(): void {
+    this.clearLogoutTimer();
+    this.loggingOutState.set(false);
+    this.logoutFailedState.set(true);
   }
 }

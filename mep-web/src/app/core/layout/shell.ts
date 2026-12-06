@@ -33,7 +33,14 @@ function shortTenant(id: string): string {
   imports: [RouterLink, RouterOutlet, MepNavMenu, MepBreadcrumb],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (sessionEnded()) {
+    @if (logoutFailed()) {
+      <main class="mep-standalone" data-testid="logout-failed">
+        <h1>Không đăng xuất được</h1>
+        <p>Chưa hoàn tất việc đăng xuất khỏi máy chủ đăng nhập. Hãy thử lại hoặc đăng nhập lại.</p>
+        <button type="button" class="mep-button" (click)="logout()">Thử đăng xuất lại</button>
+        <button type="button" class="mep-button" (click)="signInAgain()">Đăng nhập lại</button>
+      </main>
+    } @else if (sessionEnded()) {
       <main class="mep-standalone" data-testid="session-ended">
         <h1>Phiên đăng nhập đã kết thúc</h1>
         <p>
@@ -154,6 +161,9 @@ export class Shell {
     ),
     { initialValue: buildBreadcrumbs(this.router.routerState.snapshot.root) },
   );
+
+  /** Đăng xuất không xong (lỗi hoặc trang không chuyển): hiện lỗi thay vì kẹt "Đang đăng xuất". */
+  protected readonly logoutFailed = computed(() => this.auth.logoutFailed());
 
   /** Mất phiên giữa chừng (không phải do người dùng bấm đăng xuất): `AppBootstrap` đã xóa phiên nên trạng thái là `idle`. */
   protected readonly sessionEnded = computed(() => !this.auth.isAuthenticated() && !this.auth.loggingOut());

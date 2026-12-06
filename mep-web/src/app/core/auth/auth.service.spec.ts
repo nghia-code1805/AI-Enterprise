@@ -2,13 +2,14 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import {
   AUTO_LOGIN_AT_KEY,
   AUTO_LOGIN_WINDOW_MS,
   AuthService,
   LOGIN_FAILED_AT_KEY,
   NOW_MS,
+  LOGOUT_WAIT_MS,
   REDIRECT_WAIT_MS,
   RETURN_URL_KEY,
   cleanReturnUrl,
@@ -198,6 +199,61 @@ describe('AuthService', () => {
       });
       expect(() => service.login('/sales')).not.toThrow();
       expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('đăng xuất không kẹt', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('logoff từ chối (cả hai đường): loggingOut tắt, logoutFailed bật ngay khi xong', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      oidc.logoffAndRevokeTokens.mockReturnValue(throwError(() => new Error('a')));
+      oidc.logoff.mockReturnValue(throwError(() => new Error('b')) as Observable<unknown>);
+      await service.logout();
+      expect(service.loggingOut()).toBe(false);
+      expect(service.logoutFailed()).toBe(true);
+      expect(oidc.logoffLocal).toHaveBeenCalledTimes(1);
+    });
+
+    it('logoff treo quá LOGOUT_WAIT_MS: loggingOut tắt, logoutFailed bật', async () => {
+      vi.useFakeTimers();
+      oidc.logoffAndRevokeTokens.mockReturnValue(NEVER);
+      void service.logout();
+      await vi.advanceTimersByTimeAsync(LOGOUT_WAIT_MS - 1);
+      expect(service.loggingOut()).toBe(true);
+      expect(service.logoutFailed()).toBe(false);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(service.loggingOut()).toBe(false);
+      expect(service.logoutFailed()).toBe(true);
+    });
+
+    it('logoff thành công: vẫn đang đăng xuất (chờ trang chuyển) tới hết LOGOUT_WAIT_MS', async () => {
+      vi.useFakeTimers();
+      await service.logout();
+      expect(service.loggingOut()).toBe(true);
+      expect(service.logoutFailed()).toBe(false);
+      await vi.advanceTimersByTimeAsync(LOGOUT_WAIT_MS - 1);
+      expect(service.loggingOut()).toBe(true);
+      await vi.advanceTimersByTimeAsync(2); // trang không chuyển: không kẹt nữa
+      expect(service.loggingOut()).toBe(false);
+      expect(service.logoutFailed()).toBe(true);
+    });
+
+    it('thử lại: xóa logoutFailed, loggingOut bật lại và hạn mới tính từ lần thử', async () => {
+      vi.useFakeTimers();
+      oidc.logoffAndRevokeTokens.mockReturnValue(NEVER);
+      void service.logout();
+      await vi.advanceTimersByTimeAsync(LOGOUT_WAIT_MS + 1);
+      expect(service.logoutFailed()).toBe(true);
+      void service.logout();
+      expect(service.logoutFailed()).toBe(false);
+      expect(service.loggingOut()).toBe(true);
+      await vi.advanceTimersByTimeAsync(LOGOUT_WAIT_MS - 1);
+      expect(service.loggingOut()).toBe(true);
+    });
+
+    it('logoutFailed false khi mới dựng', () => {
+      expect(service.logoutFailed()).toBe(false);
     });
   });
 

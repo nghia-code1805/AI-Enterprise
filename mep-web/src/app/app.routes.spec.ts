@@ -100,6 +100,7 @@ describe('routes', () => {
               login,
               redirectingToLogin: redirecting,
               loggingOut: signal(false),
+              logoutFailed: signal(false),
               logout: vi.fn(),
               retryLogin: vi.fn(),
             },

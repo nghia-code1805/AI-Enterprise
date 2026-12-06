@@ -39,6 +39,7 @@ describe('App', () => {
             loginError: signal(false),
             redirectingToLogin: signal(false),
             loggingOut: signal(false),
+            logoutFailed: signal(false),
             logout: vi.fn(),
             login: vi.fn(),
           },

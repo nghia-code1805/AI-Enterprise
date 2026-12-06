@@ -27,6 +27,7 @@ describe('Shell', () => {
   const connectionLost = signal(false);
   const authenticated = signal(true);
   const loggingOut = signal(false);
+  const logoutFailed = signal(false);
   const logout = vi.fn(() => Promise.resolve());
   const retryLogin = vi.fn();
   const reloadSession = vi.fn(() => Promise.resolve());
@@ -41,6 +42,7 @@ describe('Shell', () => {
     connectionLost.set(false);
     authenticated.set(true);
     loggingOut.set(false);
+    logoutFailed.set(false);
     logout.mockClear();
     retryLogin.mockClear();
     reloadSession.mockClear();
@@ -71,7 +73,10 @@ describe('Shell', () => {
             canAnyInModule: (module: string) => allowed().includes(module),
           },
         },
-        { provide: AuthService, useValue: { logout, retryLogin, isAuthenticated: authenticated, loggingOut } },
+        {
+          provide: AuthService,
+          useValue: { logout, retryLogin, isAuthenticated: authenticated, loggingOut, logoutFailed },
+        },
         { provide: UpdatesService, useValue: { connectionLost } },
         { provide: AppBootstrap, useValue: { reloadSession } },
       ],
@@ -213,6 +218,28 @@ describe('Shell', () => {
       expect(text('session-ended')).toBeNull();
       expect(retryLogin).not.toHaveBeenCalled();
       expect(root().textContent).toContain('Đang đăng xuất');
+    });
+
+    it('đăng xuất không xong (logoutFailed): không kẹt "Đang đăng xuất", có "Thử đăng xuất lại" và "Đăng nhập lại"', async () => {
+      await harness.navigateByUrl('/sales');
+      loseSession();
+      logoutFailed.set(true);
+      harness.detectChanges();
+      expect(text('logout-failed')?.textContent).toContain('Không đăng xuất được');
+      expect(root().textContent).not.toContain('Đang đăng xuất');
+      const find = (label: string) =>
+        Array.from(root().querySelectorAll('button')).find((b) => b.textContent?.trim() === label);
+      find('Thử đăng xuất lại')?.click();
+      expect(logout).toHaveBeenCalledTimes(1);
+      find('Đăng nhập lại')?.click();
+      expect(retryLogin).toHaveBeenCalledExactlyOnceWith('/sales');
+    });
+
+    it('logoutFailed khi vẫn còn đăng nhập (logoff treo, chưa xóa token) cũng hiện panel lỗi, không phải menu', () => {
+      logoutFailed.set(true);
+      harness.detectChanges();
+      expect(text('logout-failed')).not.toBeNull();
+      expect(text('user-name')).toBeNull();
     });
 
     it('còn đăng nhập thì không có panel', () => {
