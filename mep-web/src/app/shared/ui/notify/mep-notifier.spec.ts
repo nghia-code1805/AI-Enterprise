@@ -62,6 +62,31 @@ describe('MepNotifier', () => {
       expect(data.actions).toEqual([]);
     });
 
+    it('hai lỗi giống hệt (cùng tiêu đề và nội dung, không nút) chỉ hiện một toast', () => {
+      notifier.error({ title: 'Mất kết nối', detail: 'Không kết nối được.', traceId: 'a'.repeat(32) });
+      notifier.error({ title: 'Mất kết nối', detail: 'Không kết nối được.', traceId: 'b'.repeat(32) });
+      expect(added).toHaveLength(1);
+    });
+
+    it('lỗi khác nội dung vẫn hiện; lỗi có nút hành động không bị gộp (nút mới phải tới tay người dùng)', () => {
+      const run = vi.fn();
+      notifier.error({ title: 'Lỗi', detail: 'a' });
+      notifier.error({ title: 'Lỗi', detail: 'b' });
+      notifier.error({ title: 'Bận', detail: 'c', actions: [{ label: 'Thử lại', run }] });
+      notifier.error({ title: 'Bận', detail: 'c', actions: [{ label: 'Thử lại', run }] });
+      expect(added.map((m) => m.detail)).toEqual(['a', 'b', 'c', 'c']);
+    });
+
+    it('đóng toast (hoặc xóa hết) thì lỗi giống hệt hiện lại được', () => {
+      notifier.error({ title: 'Lỗi', detail: 'x' });
+      (notifier as MepNotifier).toastClosed(added[0] as ToastMessageOptions);
+      notifier.error({ title: 'Lỗi', detail: 'x' });
+      expect(added).toHaveLength(2);
+      TestBed.inject(MessageService).clear();
+      notifier.error({ title: 'Lỗi', detail: 'x' });
+      expect(added).toHaveLength(3);
+    });
+
     it('giữ thông báo lỗi cho tới khi người dùng đóng (cần thời gian chép mã)', () => {
       notifier.error({ title: 'Lỗi', detail: 'x', traceId: 'a'.repeat(32) });
       expect(added[0]?.sticky).toBe(true);

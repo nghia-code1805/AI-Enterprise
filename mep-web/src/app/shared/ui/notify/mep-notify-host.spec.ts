@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MessageService } from 'primeng/api';
 import { Notifier } from '@shared/notify/notifier';
 import { MepNotifyHost } from './mep-notify-host';
 import { provideMepUi } from '../provide-mep-ui';
@@ -46,6 +47,43 @@ describe('mep-notify-host', () => {
     expect(root.querySelector('b')).toBeNull();
     expect(root.textContent).toContain('<b>Lỗi</b>');
     expect(root.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it.each([
+    ['error', 'pi-times-circle', 'Lỗi:'],
+    ['warn', 'pi-exclamation-triangle', 'Cảnh báo:'],
+    ['info', 'pi-info-circle', 'Thông tin:'],
+  ] as const)(
+    'toast %s có biểu tượng aria-hidden và nhãn ẩn "%s" (không chỉ dựa vào màu)',
+    async (severity, icon, label) => {
+      const fixture = TestBed.createComponent(MepNotifyHost);
+      await settle(fixture);
+      TestBed.inject(MessageService).add({ severity, summary: 'Tiêu đề', detail: 'Nội dung', sticky: true });
+      await settle(fixture);
+      const glyph = document.body.querySelector('.mep-toast-icon');
+      expect(glyph?.classList.contains(icon)).toBe(true);
+      expect(glyph?.getAttribute('aria-hidden')).toBe('true');
+      const hidden = document.body.querySelector('.mep-visually-hidden');
+      expect(hidden?.textContent?.trim()).toBe(label);
+    },
+  );
+
+  it('hai lỗi giống hệt chỉ hiện một toast; đóng toast rồi báo lại thì hiện lại', async () => {
+    const fixture = TestBed.createComponent(MepNotifyHost);
+    await settle(fixture);
+    const notifier = TestBed.inject(Notifier);
+    notifier.error({ title: 'Mất kết nối', detail: 'Kiểm tra mạng.' });
+    notifier.error({ title: 'Mất kết nối', detail: 'Kiểm tra mạng.' });
+    await settle(fixture);
+    expect(document.body.querySelectorAll('.mep-toast')).toHaveLength(1);
+    const close = document.body.querySelector<HTMLElement>('.p-toast-close-button');
+    expect(close).not.toBeNull();
+    close?.click();
+    await settle(fixture);
+    notifier.error({ title: 'Mất kết nối', detail: 'Kiểm tra mạng.' });
+    await settle(fixture);
+    expect(document.body.querySelectorAll('.mep-toast')).toHaveLength(1);
+    expect(document.body.textContent).toContain('Mất kết nối');
   });
 
   it('error có traceId thì hiện mã kèm nút "Chép mã" ghi đúng mã vào clipboard', async () => {
