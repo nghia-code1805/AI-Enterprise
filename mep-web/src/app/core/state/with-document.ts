@@ -237,7 +237,9 @@ export function withDocument<T extends { id: string; status: DocumentStatus }, C
 
       function reload(): void {
         const id = store._id();
-        if (id !== null) {
+        // Đang ghi thì không tải: lần GET bắt đầu sau lúc ghi không hủy được, đọc trước commit mà về sau phản hồi ghi
+        // sẽ làm `doc`/`etag` lùi và lần lưu kế tiếp bị 409 oan.
+        if (id !== null && !busy()) {
           loads({ id, silent: false });
         }
       }
@@ -290,15 +292,24 @@ export function withDocument<T extends { id: string; status: DocumentStatus }, C
         if (etag === null) {
           throw new Error('Chứng từ chưa có ETag để gửi If-Match.');
         }
+        sendSave(id, changes, etag);
+      }
+
+      /**
+       * Gửi một lần ghi với `If-Match` đã chốt. `etag` đọc đúng một lần lúc bấm: "Thử lại" gửi lại đúng giá trị đó,
+       * không đọc lại `etag` của kho (kho có thể đã nhận bản mới của người khác qua tải ngầm). Bản lệch thì lõi trả 409 và
+       * hộp thoại xung đột hiện ra; nếu lần đầu thực ra đã ghi mà phản hồi mất thì "Thử lại" cũng ra 409: an toàn.
+       */
+      function sendSave(id: string, changes: C, ifMatch: string): void {
         startMutation('saving');
         const retry = (): void => {
           if (!busy() && store._id() === id) {
-            save(changes);
+            sendSave(id, changes, ifMatch);
           }
         };
         mutate(
           'saving',
-          defer(() => config.save(id, changes, etag)),
+          defer(() => config.save(id, changes, ifMatch)),
           id,
           { retry },
         );
@@ -307,6 +318,9 @@ export function withDocument<T extends { id: string; status: DocumentStatus }, C
       return {
         /** Mở chứng từ `id`. Chứng từ khác với đang mở thì xóa `doc` cũ ngay. Lỗi hiện thông báo. */
         load(id: string): void {
+          if (store._id() === id && busy()) {
+            return; // đang ghi: giữ nguyên, xem chú thích ở `reload`
+          }
           if (store._id() !== id) {
             epoch++;
             lastCommand = null;

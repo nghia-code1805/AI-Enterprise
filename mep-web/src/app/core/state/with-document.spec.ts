@@ -369,6 +369,57 @@ describe('withDocument', () => {
       expect(store.etag()).toBe('"4"');
     });
 
+    it('Thử lại giữ If-Match của lần bấm dù kho đã nhận ETag mới giữa chừng; lệch thì 409 và không ghi đè', () => {
+      topic = 'vouchers';
+      notifier.confirmConflict = vi.fn(() => of('cancel' as const));
+      const store = create();
+      open(store);
+      store.save({ note: 'của A' });
+      const failure = problem(503, 'MEP-API-BUSY');
+      http.expectOne(`${BASE}/api/vouchers/v1`).flush(failure.body, failure.init);
+      const notice = notifier.error.mock.calls[0]?.[0] as { actions?: { label: string; run: () => void }[] };
+
+      // Người khác lưu (ETag "4"); tải ngầm của change feed mang bản đó về kho.
+      updates.listeners.get('vouchers')?.changed(['v1']);
+      http.expectOne(`${BASE}/api/vouchers/v1`).flush(voucher('DRAFT', 'v1', 'của B'), { headers: { ETag: '"4"' } });
+      expect(store.etag()).toBe('"4"');
+
+      notice.actions?.[0]?.run();
+      const retry = http.expectOne(`${BASE}/api/vouchers/v1`);
+      expect(retry.request.method).toBe('PUT');
+      expect(retry.request.headers.get('If-Match')).toBe('"3"');
+      const conflict = problem(409, 'MEP-API-CONFLICT');
+      retry.flush(conflict.body, conflict.init);
+      expect(store.conflict()).toBe(true);
+      expect(store.doc()?.note).toBe('của B');
+      expect(store.etag()).toBe('"4"');
+    });
+
+    it('đang lưu: load(cùng id) và reload() không gửi GET; xong thì ETag là của phản hồi ghi', () => {
+      const saves = new Subject<DocumentResult<Voucher>>();
+      saveFn = () => saves;
+      const store = create();
+      openWith(store);
+      loadCalls.length = 0;
+      store.save({ note: 'x' });
+      store.load('v1');
+      store.reload();
+      expect(loadCalls).toEqual([]);
+      saves.next(result(voucher('DRAFT', 'v1', 'x'), 4));
+      expect(store.etag()).toBe('"4"');
+      expect(loadCalls).toEqual([]);
+    });
+
+    it('đang chuyển trạng thái: load(cùng id) và reload() không gửi GET', () => {
+      const store = create();
+      openWith(store);
+      loadCalls.length = 0;
+      store.transition('submit');
+      store.load('v1');
+      store.reload();
+      expect(loadCalls).toEqual([]);
+    });
+
     it('lưu thành công xóa xung đột và lỗi cũ', () => {
       notifier.confirmConflict = vi.fn(() => of('cancel' as const));
       const store = create();
