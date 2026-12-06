@@ -99,6 +99,34 @@ tester.run('mep/layer-boundaries', plugin.rules['layer-boundaries'], {
     },
     // import ra ngoài src/app (không phải lớp nào) không xét
     ok('core/config.ts', "import { env } from '../../environments/environment';"),
+    // barrel của chính feature (`@features/<m>`, `../<m>`) là cùng module, không phải feature khác
+    ok('features/sales/order/order.ts', "import { a } from '@features/sales';", 'feature import barrel của chính nó'),
+    ok(
+      'features/sales/order/order.ts',
+      "import { a } from '../../sales';",
+      'feature import barrel của chính nó (tương đối)',
+    ),
+    ok('features/sales/index.ts', "export * from '@features/sales/order/order';"),
+    ok('app.routes.ts', "const m = () => import('@features/sales');", 'gốc import barrel feature'),
+    // đường dẫn kiểu Windows (dấu \\) vẫn được xếp đúng lớp
+    {
+      name: 'đường dẫn Windows: feature import cùng module',
+      filename: 'C:\\proj\\mep-web\\src\\app\\features\\sales\\order\\order.ts',
+      code: "import { a } from '@features/sales/other/x'; import { b } from '@core/x';",
+    },
+    // `import()` không phải literal: không biết đích nên luật không xét (điểm mù đã biết: `import(x)` hiếm; route lazy dùng chuỗi literal)
+    ok(
+      'features/sales/order/order.ts',
+      'const m = (name: string) => import(name);',
+      'import() với biểu thức không xét',
+    ),
+    ok(
+      'features/sales/order/order.ts',
+      'const m = (n: string) => import(`@features/${n}/x`);',
+      'import() template có biểu thức không xét',
+    ),
+    // import kiểu `import('x').T` hợp lệ
+    ok('features/sales/order/order.ts', "type T = import('@core/x').A;", 'TSImportType hợp lệ'),
     // gói npm thường ở mọi lớp
     ok('api/client.ts', "import { of } from 'rxjs'; import Decimal from 'decimal.js';"),
     ok('features/sales/order/order.ts', "import { signalStore } from '@ngrx/signals';"),
@@ -187,6 +215,38 @@ tester.run('mep/layer-boundaries', plugin.rules['layer-boundaries'], {
     bad('shared/format/money.ts', "import { a } from '@ui/shell';", 'layer', 'shared không import ui, kể cả shell'),
     bad('app.config.ts', "import { a } from './shared/ui/table/x';", 'deepUi', 'gốc: tương đối sâu vào ui'),
     bad('app.routes.ts', "const m = () => import('primeng/button');", 'primeng'),
+    // TSImportType
+    bad(
+      'features/sales/order/order.ts',
+      "type T = import('@features/accounting/x').A;",
+      'crossFeature',
+      'TSImportType sang feature khác',
+    ),
+    bad('core/x.ts', "type T = import('@features/sales/x').A;", 'layer', 'TSImportType sang lớp không được phép'),
+    bad(
+      'features/sales/order/order.ts',
+      "type T = import('primeng/button').Button;",
+      'primeng',
+      'TSImportType tới PrimeNG',
+    ),
+    // đường dẫn Windows
+    {
+      name: 'đường dẫn Windows: feature import feature khác',
+      filename: 'C:\\proj\\mep-web\\src\\app\\features\\sales\\order\\order.ts',
+      code: "import { a } from '@features/accounting/x';",
+      errors: [{ messageId: 'crossFeature' }],
+    },
+    {
+      name: 'đường dẫn Windows: api import core',
+      filename: 'C:\\proj\\mep-web\\src\\app\\api\\client.ts',
+      code: "import { a } from '@core/x';",
+      errors: [{ messageId: 'layer' }],
+    },
+    // thư mục lạ dưới src/app không được đặc quyền gốc
+    bad('weird/x.ts', "import { a } from '@core/x';", 'unknownLayer', 'file trong thư mục lạ'),
+    bad('weird/x.ts', 'export const a = 1;', 'unknownLayer', 'thư mục lạ, không có import'),
+    bad('core/x.ts', "import { a } from '../weird/x';", 'unknownLayer', 'import tới thư mục lạ'),
+    bad('app.config.ts', "import { a } from './weird/x';", 'unknownLayer', 'gốc import thư mục lạ'),
   ],
 });
 

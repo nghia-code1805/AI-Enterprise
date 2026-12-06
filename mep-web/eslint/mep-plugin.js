@@ -24,7 +24,7 @@ function appRelativePath(filename) {
 /**
  * Lớp của một đường dẫn so với `src/app/`.
  * @param {string} rel
- * @returns {{ layer: 'api' | 'shared' | 'ui' | 'core' | 'feature' | 'dev' | 'root', module?: string }}
+ * @returns {{ layer: 'api' | 'shared' | 'ui' | 'core' | 'feature' | 'dev' | 'root' | 'unknown', module?: string }}
  */
 function classify(rel) {
   const segments = rel.split('/').filter(Boolean);
@@ -38,10 +38,14 @@ function classify(rel) {
     case 'shared':
       return { layer: segments[1] === 'ui' ? 'ui' : 'shared' };
     case 'features':
-      return segments.length > 2 ? { layer: 'feature', module: segments[1] } : { layer: 'feature' };
+      // `features/<m>/…` và barrel `features/<m>` (không phần mở rộng) cùng thuộc module `m`; file ngay dưới `features/` thì không.
+      return segments.length > 2 || (segments.length === 2 && !/\.[a-z]+$/i.test(segments[1]))
+        ? { layer: 'feature', module: segments[1] }
+        : { layer: 'feature' };
     default:
-      // File ở gốc src/app (app.ts, app.config.ts, app.routes.ts…) và thư mục lạ coi như gốc ứng dụng.
-      return { layer: 'root' };
+      // Chỉ file nằm thẳng ở `src/app` (app.ts, app.config.ts, app.routes.ts…) là gốc ứng dụng; thư mục lạ không có
+      // đặc quyền gốc (gốc import được mọi lớp): phải thêm vào danh sách trên có chủ ý.
+      return segments.length <= 1 ? { layer: 'root' } : { layer: 'unknown', module: segments[0] };
   }
 }
 
@@ -130,6 +134,9 @@ function violation(sourceRel, specifier, typeOnly) {
   if (target.kind !== 'app') return null;
 
   const to = classify(target.rel);
+  // File nằm trong thư mục lạ do `Program` báo một lần; ở đây chỉ báo import tới thư mục lạ.
+  if (from.layer === 'unknown') return null;
+  if (to.layer === 'unknown') return { messageId: 'unknownLayer', data: { dir: to.module ?? '' } };
   const fromLabel = from.layer === 'feature' ? `features/${from.module ?? ''}` : LAYER_LABEL[from.layer];
   const toLabel = to.layer === 'feature' ? `features/${to.module ?? ''}` : LAYER_LABEL[to.layer];
   const layerViolation = {
@@ -172,6 +179,9 @@ const layerBoundaries = {
       layer:
         'Lớp "{{from}}" không được import lớp "{{to}}" ("{{spec}}"). Lớp này chỉ được import: {{allowed}}. ' +
         'Cách sửa: chuyển phần dùng chung xuống `shared` hoặc `api`, hoặc để `core`/gốc ứng dụng ghép hai bên.',
+      unknownLayer:
+        'Thư mục "src/app/{{dir}}" không thuộc lớp nào (api, core, shared, features, dev) nên không được import hay bị import. ' +
+        'Cách sửa: đặt code vào một lớp có sẵn; muốn thêm lớp mới thì sửa `classify` và ma trận ở eslint/mep-plugin.js kèm ADR 0018.',
       crossFeature:
         'Feature "{{from}}" không được import feature "{{to}}" ("{{spec}}"). ' +
         'Cách sửa: đưa phần dùng chung vào `shared` hoặc `core`; dữ liệu của module khác lấy qua API của lõi.',
@@ -198,6 +208,12 @@ const layerBoundaries = {
     };
 
     return {
+      Program: (/** @type {any} */ node) => {
+        const own = classify(sourceRel);
+        if (own.layer === 'unknown') {
+          context.report({ node, messageId: 'unknownLayer', data: { dir: own.module ?? '' } });
+        }
+      },
       ImportDeclaration: (/** @type {any} */ node) =>
         check(
           node.source,
