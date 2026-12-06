@@ -90,6 +90,14 @@ Chọn thêm (ghi trong ADR liên quan): JPA cho ghi, `JdbcClient` cho truy vấ
 - Shell: menu theo route + quyền, header (tenant, người dùng), breadcrumb, locale `vi`, bản dịch PrimeNG tiếng Việt, theme Aura chỉnh token; trang `/dev/showcase` (chỉ bản dev) trình bày `mep-ui`.
 - Hợp đồng: CI sinh lại client từ `openapi.json` mới và báo lỗi nếu lệch bản đã commit.
 - **Cổng:** lint, test, build (ngân sách bundle) xanh; Playwright chạy trên stack thật (compose: PostgreSQL + Keycloak + lõi): đăng nhập → shell hiện tên/tenant → `/api/me` → polling chạy, dừng khi ẩn tab.
+- **Lệch có chủ ý khi làm (ghi ở [ADR 0018](../../adr/0018-frontend-angular-mep-ui.md)):**
+  - Bộ sinh client chỉ sinh **kiểu** (`@hey-api/openapi-ts`, plugin `@hey-api/typescript`, không SDK); gọi lõi qua `ApiClient` viết tay trên `HttpClient`. "CI sinh lại client" là `npm run check:api` (sinh lại kiểu, so từng byte).
+  - Token nằm ở `sessionStorage` (mặc định của thư viện), không thuần bộ nhớ: lưu thuần bộ nhớ thì mất `code_verifier`/`state` khi chuyển hẳn sang Keycloak rồi quay về.
+  - `Idempotency-Key` không do interceptor sinh: khóa tạo ở chỗ gọi bằng `IdempotentCommand` (một khóa cho một lần bấm, `retry()` giữ khóa); interceptor chỉ gắn header và chặn `POST` thiếu khóa.
+  - PrimeNG bị cấm ở mọi nơi ngoài `shared/ui` (kể cả `core`), không chỉ ở feature. `mep-ui` có thêm cổng thứ hai `@ui/shell` cho gốc ứng dụng và `core` (barrel `@ui` ở gói đầu kéo cả PrimeNG vào, 0,9 → 1,5 MB); `core` chỉ `import type` từ `@ui`.
+  - `*mepCan` ở `shared/permissions` đọc token `PERMISSIONS` do `core` cấp (từ `/api/me`), vì `shared` không được import `core`.
+  - Header hiện mã tenant rút gọn (`0193a000…000a`, `title` là UUID đầy đủ) thay vì tên tenant: `/api/me` chưa có tên (bảng `plt.tenant` ở GĐ 0).
+  - PrimeNG 22 **không phải mã nguồn mở** (giấy phép PrimeUI thương mại; Community miễn phí có điều kiện, cần khóa): người dùng quyết giữ PrimeNG và tự cấp khóa, đặt ở `config.json` lúc chạy, không bao giờ commit; phương án rút lui là Angular Material/CDK sau cùng ranh giới `shared/ui`.
 
 ### M8 · Tài liệu và đồng bộ (làm dần trong từng mốc, chốt ở cuối)
 - ADR 0009–0019 (số hiệu thực tế, xem bảng ở trên; 0018 là ADR frontend dự kiến, 0019 là ADR vận hành của M6); cập nhật bảng ADR trong `docs/README.md`.

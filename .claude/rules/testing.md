@@ -27,6 +27,7 @@ Agent `mep-test-engineer` làm theo các quy ước này.
 | Pool, phiên database, DataSource đọc | Timeout phiên, leak, pool đọc | `SessionDefaultsIT` (`connection-init-sql`: mọi kết nối của pool có `statement_timeout`/`lock_timeout`; Flyway không bị cắt), `ReportingDataSourceIT`, `ReportingDataSourceGuardIT`, `ConnectionPoolIT` |
 | Đo tải | Ứng dụng đo tải dựng được và đi hết luồng chứng từ | `PerfApplicationIT` (ngoại lệ có chủ ý của "một context dùng chung": context riêng và database riêng `mep_perf_it`, profile `perf`); cấu hình `application-perf.yml` chỉ ở test. Kịch bản k6 ở `perf/k6/`, không chạy trong build |
 | Hợp đồng API | Đổi API mà quên cập nhật `docs/api/openapi.json`; tài liệu nói sai kiểu dữ liệu trên dây | `OpenApiDocumentIT` (bản build sinh ra phải khớp bản đã commit; cập nhật bằng `-Dmep.openapi.update=true`, lệnh ở `CLAUDE.md`) và `OpenApiConventionsIT` (`BigDecimal` là chuỗi, ngày giờ ISO-8601, mọi API khai cách gửi token). `OpenApiDocumentIT` dùng context mặc định, không `@Import` lớp mẫu nào |
+| Frontend (`mep-web`) | Code Angular, luật ESLint `mep`, script `check:*`, đường đăng nhập và polling trên trình duyệt thật | Vitest qua `ng test` (spec cạnh file), `node --test` cho `eslint/` và `scripts/` (`npm run test:tools`), Playwright trên stack thật bằng `bash e2e/stack.sh test` (project `mep-m7check`); cổng là `npm run verify` (job `web` của CI). Quy tắc ở [`rules/frontend.md`](frontend.md), mục Test |
 
 Không mock database cho test RLS, khóa dòng hay trigger: hành vi đó chỉ có ở PostgreSQL thật.
 

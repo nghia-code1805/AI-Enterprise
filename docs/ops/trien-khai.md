@@ -1,6 +1,6 @@
-# Triển khai và vận hành lõi và gateway
+# Triển khai và vận hành lõi, gateway và giao diện
 
-Dành cho người đưa MEP lên môi trường thật. Lý do của từng quyết định ở [ADR 0019](../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md); ảnh Docker, compose và kiểm khói ở [infra/docker/README.md](../../infra/docker/README.md); Prometheus, Grafana, cảnh báo ở [infra/observability/README.md](../../infra/observability/README.md); đo tải ở [perf/k6/README.md](../../perf/k6/README.md). Tài liệu này không chép lại các file đó.
+Dành cho người đưa MEP lên môi trường thật. Lý do của từng quyết định ở [ADR 0019](../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md) (giao diện: [ADR 0018](../adr/0018-frontend-angular-mep-ui.md)); ảnh Docker, compose và kiểm khói ở [infra/docker/README.md](../../infra/docker/README.md); Prometheus, Grafana, cảnh báo ở [infra/observability/README.md](../../infra/observability/README.md); đo tải ở [perf/k6/README.md](../../perf/k6/README.md). Tài liệu này không chép lại các file đó.
 
 > Cấu hình của `docker-compose.yml` (profile `app`, `observability`, `dev`) và `smoke.sh` chỉ để **thử ở máy dev và trong CI**: nó dùng profile `dev`, người dùng mẫu, bí mật dev và cổng publish ở `127.0.0.1`. Đừng dùng nó làm mẫu triển khai thật. Ứng dụng đo tải (`PerfApplication`) chỉ có ở classpath test, không có trong JAR hay ảnh, và không bao giờ chạy trên database thật.
 
@@ -69,6 +69,7 @@ Số liệu và log đều không có `tenantId` hay `userId` trong **nhãn** me
 - [ ] **`max_connections`** của database lớn hơn tổng pool của mọi bản (api 10 + đọc 5, worker 10 + đọc 5, trừ khi đổi) cộng dư địa cho Flyway, công cụ báo cáo và Keycloak.
 - [ ] **Ít nhất một bản core-worker chạy** và có cảnh báo cho nó (`TargetDown`).
 - [ ] **Thời gian chờ tắt của nền tảng lớn hơn 30 giây** cho cả ba tiến trình (xem "Tắt êm").
+- [ ] **Giao diện** (mục "Giao diện (`mep-web`)"): `config.json` của môi trường (có khóa PrimeUI, không lấy từ repo), cache đúng (`index.html`, `config.json` không cache), CSP như e2e, `MEP_WEB_ORIGIN` là origin thật, client `mep-web` của realm chỉ có URI của tên miền thật và không có `offline_access`.
 - [ ] **Alertmanager hoặc kênh nhận cảnh báo:** repo chỉ có luật và dashboard (xem "Cảnh báo"); định tuyến thông báo do hạ tầng triển khai.
 
 ## Thứ tự khởi động
@@ -83,6 +84,50 @@ Probe: liveness `GET /actuator/health/liveness` (chỉ trạng thái tiến trì
 ## Tắt êm
 
 `server.shutdown: graceful`: khi nhận SIGTERM, readiness chuyển sang không nhận request để load balancer thôi gửi tới, rồi tiến trình chờ request đang chạy xong tối đa 30 giây (`spring.lifecycle.timeout-per-shutdown-phase`); cổng quản lý cũng tắt êm. Worker thêm `await-termination` tối đa 30 giây cho job đang chạy, rồi đóng pool. Vì vậy `terminationGracePeriodSeconds` (Kubernetes) hay `stop_grace_period` (compose) phải **lớn hơn 30 giây** cho **cả ba** tiến trình, nên 45–60 giây; mặc định 10 giây của Docker sẽ SIGKILL giữa chừng. (Compose dev đặt 45 giây cho cả ba dịch vụ; nó là cấu hình thử, không phải mẫu.) `java` là PID 1 trong ảnh nên nhận tín hiệu trực tiếp. Job bị cắt giữa chừng không để lại dữ liệu nửa vời vì mỗi tenant một transaction, nhưng dòng `plt.job_run` có thể kẹt ở `RUNNING`.
+
+## Giao diện (`mep-web`)
+
+Giao diện là file tĩnh (`npm run build` trong `mep-web/`, ra `dist/mep-web/browser/`), phục vụ qua CDN hay máy chủ tĩnh, không có tiến trình riêng. Lý do của từng quyết định ở [ADR 0018](../adr/0018-frontend-angular-mep-ui.md); cách build và chạy ở [mep-web/README.md](../../mep-web/README.md).
+
+**Một bản build cho mọi môi trường.** Cấu hình đọc lúc chạy từ `/config.json` đặt cạnh `index.html`; mỗi môi trường tự đặt file này (không build lại, không lấy từ repo: `public/config.json` của repo là cấu hình máy dev):
+
+```json
+{
+  "apiBaseUrl": "https://api.vi-du.vn",
+  "oidc": { "authority": "https://id.vi-du.vn/realms/mep", "clientId": "mep-web", "scope": "openid profile email" },
+  "primeLicenseKey": "<khóa PrimeUI của môi trường>"
+}
+```
+
+- `apiBaseUrl` là origin công khai của core-api (qua load balancer), không đường dẫn, không `/` cuối. `oidc.authority` trùng từng ký tự với `MEP_OIDC_ISSUER` của lõi. `scope` phải có `openid` và không có `offline_access` (giao diện từ chối).
+- `primeLicenseKey`: khóa giấy phép PrimeUI (PrimeNG 22 không phải mã nguồn mở; điều kiện ở ADR 0018, mục "Giấy phép PrimeNG"). Khóa **không bao giờ nằm trong repo**; đặt bằng công cụ triển khai từ kho bí mật hay cấu hình môi trường. Khóa trong `config.json` công khai là bình thường (mã giao diện chạy ở trình duyệt). Thiếu khóa thì giao diện vẫn chạy nhưng hiện biểu ngữ "Invalid PrimeUI License". Ai cấp khóa cho production còn là điểm chưa chốt (`.claude/CLAUDE.md`).
+- Bản build không bao giờ chứa `config.local.json` (file khóa của máy dev; `check:dist` đỏ nếu lọt). Đừng chép `public/` của máy dev lên máy chủ.
+
+**Cache.**
+
+| File | `Cache-Control` | Vì sao |
+|---|---|---|
+| `index.html`, `config.json` | `no-cache` (hoặc `no-store`) | Trỏ tới tên file có băm của bản mới nhất; cấu hình đổi được mà không build lại. `main.ts` cũng tải `config.json` với `cache: 'no-store'` |
+| File có băm trong tên (`main-*.js`, `chunk-*.js`, `styles-*.css`, `media/*`) | `public, max-age=31536000, immutable` | Nội dung đổi thì tên đổi (`outputHashing: all`) |
+| File khác (`favicon.ico`) | thời gian ngắn | Không có băm |
+
+Đường dẫn không có phần mở rộng (route của SPA như `/sales`, `/khong-co-quyen`) trả về `index.html`; file có phần mở rộng không tồn tại trả 404 (không trả `index.html`, để lỗi tải chunk lộ ra).
+
+**Header bảo mật.** Phục vụ dưới đúng CSP mà e2e dùng (`mep-web/e2e/serve-dist.mjs`), thay `<lõi>` bằng origin của `apiBaseUrl` và `<Keycloak>` bằng origin của `oidc.authority`:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' <lõi> <Keycloak>; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' <Keycloak>
+X-Content-Type-Options: nosniff
+```
+
+Không thêm `script-src 'unsafe-inline'`: token nằm ở `sessionStorage`, CSP chặt là lớp chống XSS chính. `style-src 'unsafe-inline'` cần cho PrimeNG. Bản production đặt `inlineCritical: false` để chạy được dưới `script-src 'self'`; đừng bật lại. Bật HTTPS (bắt buộc: `crypto.randomUUID` sinh `Idempotency-Key` chỉ chạy trong ngữ cảnh an toàn).
+
+**Lõi và realm.**
+
+- `MEP_WEB_ORIGIN` của core-api là origin thật của giao diện (ví dụ `https://app.vi-du.vn`, nhiều origin cách nhau bằng dấu phẩy). CORS của lõi chỉ cho bốn header gửi lên (`Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`) và cho đọc `ETag`, `Location`, `Idempotent-Replayed`; proxy hay CDN đứng trước lõi không được bỏ các header này.
+- `mep.security.user-clients=mep-web` (mặc định): chỉ token của client `mep-web` là token người dùng.
+- Client `mep-web` của realm production: public, authorization code + PKCE `S256`, không direct grant; **Valid redirect URIs** và **Valid post logout redirect URIs** chỉ `https://<tên miền giao diện>/*`; **Web origins** chỉ `https://<tên miền giao diện>`; **không có `offline_access`** (bỏ khỏi optional client scope); giữ scope mặc định `basic` (thiếu nó access token mất `sub`), audience `mep-core`, mapper `tenant_id`. Bỏ hết `http://localhost:4200` và `http://localhost:4300` của realm dev. Giữ cấu hình token của realm dev: access token 300 giây, refresh token xoay vòng (`revokeRefreshToken`, dùng lại 0 lần).
+- Sau đăng xuất, access token đã phát vẫn được lõi nhận tới hết hạn (tối đa 300 giây; lõi kiểm JWT cục bộ).
 
 ## Đọc dashboard
 

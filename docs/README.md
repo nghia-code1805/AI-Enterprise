@@ -62,7 +62,7 @@ Hợp đồng REST của lõi ([ADR 0014](adr/0014-quy-uoc-rest-api.md)):
 
 ## Vận hành (`ops/`)
 
-[ops/trien-khai.md](ops/trien-khai.md): triển khai thật của lõi và gateway: biến môi trường theo vai trò, cổng, danh sách bắt buộc ở production, thứ tự khởi động, tắt êm, đọc dashboard và việc đầu tiên khi từng cảnh báo kêu ([ADR 0019](adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md)). Ảnh Docker và compose để thử: [infra/docker/README.md](../infra/docker/README.md); quan sát: [infra/observability/README.md](../infra/observability/README.md); đo tải: [perf/k6/README.md](../perf/k6/README.md).
+[ops/trien-khai.md](ops/trien-khai.md): triển khai thật của lõi, gateway và giao diện: biến môi trường theo vai trò, cổng, danh sách bắt buộc ở production, thứ tự khởi động, tắt êm, giao diện (`config.json`, cache, CSP, realm), đọc dashboard và việc đầu tiên khi từng cảnh báo kêu ([ADR 0019](adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md), [ADR 0018](adr/0018-frontend-angular-mep-ui.md)). Ảnh Docker và compose để thử: [infra/docker/README.md](../infra/docker/README.md); quan sát: [infra/observability/README.md](../infra/observability/README.md); đo tải: [perf/k6/README.md](../perf/k6/README.md).
 
 ## Giai đoạn (`phases/`)
 

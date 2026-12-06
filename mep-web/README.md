@@ -1,23 +1,113 @@
-# mep-web (chưa khởi tạo)
+# mep-web
 
-Frontend Angular của MEP; build riêng bằng npm, phát hành dạng file tĩnh qua CDN ([mục 9.2](../docs/spec/09-kien-truc.md)). Sẽ khởi tạo khi backend GĐ 0 ổn định.
+Giao diện web của MEP: một ứng dụng Angular, build riêng bằng npm, phát hành dạng file tĩnh qua CDN ([mục 9.2](../docs/spec/09-kien-truc.md)). Quyết định và lý do: [ADR 0018](../docs/adr/0018-frontend-angular-mep-ui.md). Quy tắc khi viết code: [`.claude/rules/frontend.md`](../.claude/rules/frontend.md).
 
-## Quy ước đã chốt trong đặc tả
+## Stack
 
-- Gọi REST của core-api; xác thực bằng JWT (OAuth2, sau có thể thay bằng Keycloak khi khách cần SSO).
-- Cập nhật dữ liệu bằng polling: `GET /api/updates?since=<version>` mỗi 15 giây; **ngừng hỏi khi tab bị ẩn**. Không dùng WebSocket/SSE ([ADR 0007](../docs/adr/0007-polling-15-giay.md)).
-- Hiển thị tiền VND không có số lẻ; đơn giá, số lượng tối đa 4 số lẻ. Không tính tiền bằng số thực ở frontend — số liệu chốt luôn do backend trả về.
-- Ẩn/khóa thao tác theo quyền `chức năng:hành động` (ví dụ `sales.order:approve`) và phạm vi dữ liệu do backend cấp; backend vẫn là nơi kiểm tra cuối cùng.
-- Chứng từ hiển thị theo vòng đời Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ; chứng từ đã ghi sổ không có nút sửa/xóa, chỉ có "lập chứng từ đảo".
-- Giao diện tiếng Việt.
+Angular 22.3 (standalone, zoneless, strict, SCSS), TypeScript 6.0, NgRx SignalStore, PrimeNG 22 (chỉ dùng qua `mep-ui`), `angular-auth-oidc-client` (Keycloak, code + PKCE), `decimal.js`, kiểu API sinh bằng `@hey-api/openapi-ts`. Test: Vitest (`ng test`, jsdom), `node --test` cho công cụ, Playwright cho e2e. Node 24 (`.nvmrc`, `engines`), npm 11; mọi gói ghim đúng bản (`.npmrc` `save-exact=true`, `engine-strict=true`).
+
+## Cấu trúc
+
+```text
+src/app/
+├── api/          kiểu sinh từ docs/api/openapi.json (generated/, không sửa tay) + ApiClient viết tay
+├── core/         cấu hình chạy, auth, chuỗi HTTP, lỗi, polling, phiên và quyền, state (withPagedList, withDocument), shell
+├── shared/       decimal (chỗ duy nhất tính tiền), định dạng vi-VN, *mepCan, kiểu chứng từ, hợp đồng Notifier
+│   └── ui/       mep-ui: lớp duy nhất import PrimeNG; cổng @ui (index.ts) và @ui/shell (shell.ts)
+├── features/     11 phân hệ, nạp lazy (features/<module>/)
+└── dev/          /dev/showcase, chỉ có ở bản dev
+```
+
+Ma trận import giữa các lớp do luật ESLint `mep/layer-boundaries` kiểm (bảng đầy đủ ở ADR 0018, quyết định 1): feature không import feature khác; PrimeNG chỉ trong `shared/ui`; feature dùng `@ui`, gốc ứng dụng và `core` dùng `@ui/shell` (với `@ui` chỉ `import type`).
+
+## Lệnh
+
+Chạy trong `mep-web/`. Máy dev ít RAM: mỗi lúc chỉ chạy một lệnh nặng (`ng build`, `ng test`, Maven, stack Docker).
+
+| Việc | Lệnh |
+|---|---|
+| Cài gói đúng theo `package-lock.json` | `npm ci` |
+| Chạy dev (`http://localhost:4200`, cần lõi và Keycloak, xem bên dưới) | `npm start` |
+| Toàn bộ kiểm tra như CI (định dạng, lint, `check:api`, `check:error-codes`, test, build production, `check:dist`) | `npm run verify` |
+| Định dạng code | `npm run format` |
+| Lint | `npm run lint` |
+| Test ứng dụng (Vitest) và công cụ (`node --test`) | `npm test` |
+| Chỉ một nhóm spec | `npx ng test --watch=false --include=src/app/core/updates/**/*.spec.ts` |
+| Build production (`dist/mep-web/browser`) | `npm run build` |
+| Sinh lại kiểu API sau khi `docs/api/openapi.json` đổi (commit cùng thay đổi API) | `npm run gen:api` |
+| e2e trên stack thật (project compose `mep-m7check`) | `npm run e2e:stack` (= `bash e2e/stack.sh test`) |
+
+## Chạy ở máy dev
+
+1. Ở gốc repo: `docker compose up -d` (PostgreSQL 55432, Keycloak 8280), rồi chạy lõi với người dùng mẫu: `java -jar mep-core/target/mep-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=api,dev` (cổng 8180). Quyền của người dùng mẫu chỉ có ở profile `dev` (`application-dev.yml`); thiếu `dev` thì đăng nhập được nhưng menu trống.
+2. Ở `mep-web/`: `npm ci` (lần đầu), rồi `npm start`.
+3. Mở `http://localhost:4200`, đăng nhập bằng người dùng mẫu (`sales.a`/`sales.a`, `admin.a`/`admin.a`…, danh sách ở `CLAUDE.md` gốc). Trang showcase các thành phần `mep-ui`: `http://localhost:4200/dev/showcase` (không cần đăng nhập, không có ở bản production).
+
+Realm `mep` đổi ở M7 (client `mep-web` có thêm origin 4300, `post.logout.redirect.uris` chỉ 4200/4300, scope mặc định tường minh, bỏ `offline_access`). Keycloak chỉ import realm khi chưa có: máy dev đã chạy Keycloak trước M7 phải xóa realm `mep` ở `http://localhost:8280` (quản trị `admin`/`admin`) rồi `docker compose restart keycloak`, để realm dev khớp file và test.
+
+## Cấu hình chạy (`config.json`)
+
+Lúc khởi động, `main.ts` tải `/config.json` trước khi dựng ứng dụng. Một bản build dùng cho mọi môi trường; mỗi môi trường đặt file này cạnh `index.html`:
+
+```json
+{
+  "apiBaseUrl": "http://localhost:8180",
+  "oidc": { "authority": "http://localhost:8280/realms/mep", "clientId": "mep-web", "scope": "openid profile email" },
+  "primeLicenseKey": "<tùy chọn, xem mục Khóa PrimeNG cục bộ>"
+}
+```
+
+- `apiBaseUrl` chỉ là origin của lõi (không đường dẫn, không `/` cuối); `authority` là issuer của realm, khớp `MEP_OIDC_ISSUER` của lõi.
+- `scope` phải có `openid` và không được có `offline_access` (cấu hình bị từ chối).
+- File sai hay không tải được thì trang hiện thông báo tĩnh "Không tải được cấu hình chạy…" và không khởi động.
+- `public/config.json` đã commit là cấu hình của máy dev. Đừng sửa nó để đặt khóa; dùng `public/config.local.json` (mục dưới).
+
+Cấu hình production (cache, CSP, realm thật): [docs/ops/trien-khai.md](../docs/ops/trien-khai.md), mục "Giao diện (`mep-web`)".
+
+## Đăng nhập
+
+- Client công khai `mep-web` của realm `mep`: authorization code + PKCE `S256`, không direct grant, không `offline_access`. Access token sống 300 giây; thư viện làm mới bằng refresh token xoay vòng 30 giây trước hạn.
+- Token nằm ở `sessionStorage` của tab (lý do và cái giá: ADR 0018, quyết định 3). Đóng tab là mất phiên; nhân đôi tab thì hai tab dùng chung refresh token và một tab có thể bị đăng xuất.
+- `Authorization` chỉ gắn cho request tới `<apiBaseUrl>/api/…`; không bao giờ gửi tới Keycloak hay host khác.
+- Lõi trả 401: làm mới token một lần (chung cho mọi 401 đồng thời), gửi lại request một lần; vẫn 401 thì chuyển sang Keycloak đăng nhập lại.
+- Đăng nhập lỗi, hoặc tự chuyển sang Keycloak hai lần trong 30 giây mà chưa đăng nhập được, thì về trang `/dang-nhap-loi` (nút "Thử đăng nhập lại"), không lặp vòng Keycloak.
+- Route của ứng dụng không dùng query `code`, `state`, `session_state`, `iss`, `error`, `error_description` (tham số callback của Keycloak).
+
+## Tiền và số
+
+- Tiền, số lượng, đơn giá là **chuỗi** trong JSON và trong code (`DecimalString`). Không `Number(…)`, `parseFloat`, `+x`: luật `mep/no-number-coercion` chặn những dạng tường minh (là dây báo, không phải bằng chứng; ADR 0018).
+- Chỉ `shared/decimal` import `decimal.js` và làm tròn (`HALF_UP`, như ADR 0015 của lõi). Hiển thị: pipe `vnd`, `quantity`, `unitPrice`, `viDate` hoặc thành phần `mep-money`/`mep-quantity`/`mep-date`; VND không số lẻ, số lượng và đơn giá tối đa 4 số lẻ, dấu chấm nhóm nghìn, dấu phẩy thập phân.
+- Số liệu chốt luôn do lõi trả về; giao diện chỉ tính để hiển thị tạm (`sum`, `multiply`).
+
+## Ghi dữ liệu, polling và lỗi
+
+- **`POST`**: luôn qua `IdempotentCommand` (`execute()` sinh `Idempotency-Key` mới cho mỗi lần bấm, `retry()` gửi lại đúng khóa). `POST` thiếu khóa bị chặn trước khi gửi. Chỉ `GET`/`HEAD` tự thử lại khi mất mạng hay 502/503/504.
+- **Sửa có `ETag`**: `withDocument` giữ `etag` của lần đọc và gửi `If-Match`; 409 `MEP-API-CONFLICT` hiện hộp thoại "Tải lại / Giữ bản đang sửa", không tự ghi đè.
+- **Polling**: một `UpdatesService` cho cả ứng dụng hỏi `GET /api/updates` mỗi 15 giây, ngừng khi tab ẩn, hỏi ngay khi hiện lại, lỗi thì giãn dần tới 5 phút (băng "Mất kết nối…" từ lần lỗi thứ 3). Store đăng ký bằng `UpdatesService.watch(topic, listener)`; `reset` thì tải lại toàn bộ.
+- **Lỗi**: rẽ nhánh theo `code` của `ProblemDetail` (`ERROR_POLICY` ở `core/errors/error-policy.ts`, theo cột "Giao diện nên" của [docs/api/ma-loi.md](../docs/api/ma-loi.md)), không theo `detail`. Thông báo luôn kèm `traceId` và nút chép. Lỗi theo field gắn vào form bằng `applyFieldErrors`. Thêm mã ở `ma-loi.md` thì thêm dòng ở `ERROR_POLICY` (`npm run check:error-codes`).
+
+## Kiểm thử
+
+- `npm test`: Vitest cho code ứng dụng (spec cạnh file, `*.spec.ts`), rồi `node --test` cho luật ESLint và script `scripts/check-*.mjs`.
+- `npm run verify` là cổng của CI (job `web`). Ba kiểm tra riêng của dự án: `check:api` (kiểu sinh khớp `openapi.json` từng byte), `check:error-codes` (`ERROR_POLICY` khớp `ma-loi.md` hai chiều), `check:dist` (bản production không có showcase hay `config.local.json`).
+- Ngân sách bundle ở `angular.json` (cấu hình `production`): gói đầu cảnh báo 910 kB, lỗi 1100 kB.
+
+## e2e
+
+`bash e2e/stack.sh test` (hay `npm run e2e:stack`) dựng project compose riêng `mep-m7check` (PostgreSQL, Keycloak, `core-api` từ ảnh Docker dựng bằng JAR; cổng gốc 19000: Keycloak 19280, api 19180), phục vụ bản build production ở `http://localhost:4300` bằng `e2e/serve-dist.mjs` với CSP thật, chạy Playwright rồi luôn dọn project đó. Không bao giờ chạm project `mep` (dữ liệu dev).
+
+- Điều kiện: JAR của lõi (ở gốc repo `./mvnw -B -pl mep-core -am package -DskipTests`, JDK 21), `npm run build`, Docker đang chạy, `npx playwright install chromium`.
+- `bash e2e/stack.sh up` chỉ dựng để chạy `npx playwright test` nhiều lần; xong thì `bash e2e/stack.sh down`.
+- Biến tùy chọn: `MEP_E2E_PORT_BASE` (đổi cổng gốc), `MEP_E2E_WAIT_SECONDS`, `MEP_E2E_KEEP_IMAGE`, `MEP_E2E_PRIME_LICENSE_KEY` (khóa PrimeUI, chỉ qua môi trường).
+- Log khi lỗi ở `e2e/.out/` (CI tải lên thành artifact). Stack dùng tới ~2,2 GiB RAM trong VM Docker.
 
 ## CSP và CSS quan trọng
 
-Bản production được phục vụ với `script-src 'self'` (e2e dùng đúng chính sách này, xem `e2e/serve-dist.mjs`). Vì vậy `angular.json` đặt `optimization.styles.inlineCritical: false` ở cấu hình `production`: mặc định, bộ tối ưu (beasties) chèn CSS quan trọng vào `index.html` kèm một script nội tuyến đổi `media="print"` của stylesheet chính thành `all`; CSP chặn script đó nên CSS chính không bao giờ được áp và console báo vi phạm. Đừng bật lại `inlineCritical` nếu chưa đổi CSP (ví dụ thêm băm sha256 của script). Task 15 chép mục này vào ADR 0018.
+Bản production được phục vụ với `script-src 'self'` (e2e dùng đúng chính sách này, xem `e2e/serve-dist.mjs`). Vì vậy `angular.json` đặt `optimization.styles.inlineCritical: false` ở cấu hình `production`: mặc định, bộ tối ưu (beasties) chèn CSS quan trọng vào `index.html` kèm một script nội tuyến đổi `media="print"` của stylesheet chính thành `all`; CSP chặn script đó nên CSS chính không bao giờ được áp và console báo vi phạm. Đừng bật lại `inlineCritical` nếu chưa đổi CSP (ví dụ thêm băm sha256 của script). Chính sách đầy đủ và lý do: [ADR 0018](../docs/adr/0018-frontend-angular-mep-ui.md), mục "CSP và CSS quan trọng".
 
 ## Khóa PrimeNG cục bộ
 
-PrimeNG 22 theo giấy phép PrimeUI và cần khóa (Community hoặc Commercial). Không có khóa thì ứng dụng vẫn chạy nhưng PrimeNG ghi cảnh báo `[PrimeUI]` ở console và hiện biểu ngữ "Invalid PrimeUI License" ở góc màn hình.
+PrimeNG 22 theo giấy phép PrimeUI và cần khóa (Community hoặc Commercial; điều kiện ở ADR 0018, mục "Giấy phép PrimeNG"). Không có khóa thì ứng dụng vẫn chạy nhưng PrimeNG ghi cảnh báo `[PrimeUI]` ở console và hiện biểu ngữ "Invalid PrimeUI License" ở góc màn hình.
 
 - **Máy dev:** tạo `public/config.local.json` (file này bị `.gitignore` và `.prettierignore`, không bao giờ commit):
 
@@ -28,3 +118,19 @@ PrimeNG 22 theo giấy phép PrimeUI và cần khóa (Community hoặc Commercia
   Lúc khởi động giao diện đọc thêm `/config.local.json` (tùy chọn: không có file, 404 hay trả về trang HTML đều bỏ qua). File này **chỉ** được đặt `primeLicenseKey`; `apiBaseUrl`, `oidc` và mọi trường khác trong đó bị bỏ qua. Khóa trong file cục bộ thắng khóa trong `config.json`.
 - **Production và các môi trường triển khai:** không dùng `config.local.json`; đặt `primeLicenseKey` vào `config.json` của môi trường (cấu hình chạy theo môi trường, không build lại).
 - Đừng sửa `public/config.json` đã commit để đặt khóa: file được theo dõi nên dễ bị commit nhầm.
+
+## Gỡ rối
+
+| Hiện tượng | Nguyên nhân thường gặp |
+|---|---|
+| `npm ci` báo `EBADENGINE` | Không phải Node 24: dùng bản trong `.nvmrc` |
+| Trình duyệt báo lỗi CORS khi gọi lõi | Lõi chưa chạy, hoặc `MEP_WEB_ORIGIN` của lõi khác `http://localhost:4200`; hoặc request mang header ngoài bốn header lõi cho phép (`Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`) |
+| Đăng nhập xong nhưng menu trống, mọi phân hệ về `/khong-co-quyen` | Lõi chạy thiếu profile `dev` (người dùng mẫu không có quyền), hoặc người dùng không có quyền của phân hệ đó |
+| Về `/dang-nhap-loi` | Callback đăng nhập lỗi hoặc bị chặn vì nghi vòng lặp (trang chỉ có thông báo tĩnh). Kiểm Keycloak đang chạy, đồng hồ máy, `oidc` của `config.json`, realm `mep` đúng bản trong repo (xóa realm rồi `docker compose restart keycloak`); chi tiết ở tab Network của trình duyệt |
+| Biểu ngữ đỏ "Invalid PrimeUI License" | Chưa có khóa: tạo `public/config.local.json` |
+| `POST` lỗi trước khi gửi ở host khác `localhost` qua HTTP | `crypto.randomUUID` cần HTTPS hoặc `localhost` |
+| `check:api` đỏ | `openapi.json` đổi mà chưa sinh lại: `npm run gen:api` rồi commit thư mục `src/app/api/generated` |
+| `check:error-codes` đỏ | `ma-loi.md` và `ERROR_POLICY` lệch nhau: thêm hay bỏ mã ở cả hai nơi |
+| `check:dist` đỏ | Bản production có showcase (thiếu `fileReplacements` của `dev-routes.ts`) hoặc `config.local.json` |
+| Build báo vượt ngân sách | Thường do `core` hay gốc ứng dụng import giá trị từ barrel `@ui` (kéo cả PrimeNG vào gói đầu): dùng `@ui/shell` |
+| `ng build`/`ng test` chết vì thiếu bộ nhớ | Đang chạy song song Maven hay stack Docker: chạy lần lượt |
