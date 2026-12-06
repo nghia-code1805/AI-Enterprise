@@ -33,6 +33,8 @@ const CONNECTION_LOST_AFTER = 3;
  *   {@link UpdatesService.MAX_FOLLOW_UPS} lần liền), ngược lại hẹn 15 giây; chỉ hẹn/hỏi tiếp khi tab hiện.
  * - Lỗi: 401 thì dừng hẳn (đăng nhập lại là việc của `problemInterceptor`/`AuthService`, ở đây không gọi thêm);
  *   lỗi khác thì tăng bộ đếm, hẹn sau `min(15 s × 2^lỗi, 300 s)`; từ lần lỗi thứ 3 liền `connectionLost` bật.
+ *   Thân 200 sai dạng (không có `version` chuỗi hay `changes` mảng) tính như lỗi và giữ `version` cũ. Hiện lại tab khi
+ *   đang giãn cách chỉ hẹn phần còn lại của giãn cách, không hỏi ngay.
  * - `stop()` hủy timer và request đang bay (phản hồi trễ không bao giờ tới listener), gỡ trình nghe
  *   `visibilitychange`. `resetVersion` quên mốc phiên bản: phải dùng khi đăng xuất hay đổi người dùng, nếu không
  *   người kế tiếp hỏi với mốc của người trước.
@@ -63,6 +65,8 @@ export class UpdatesService {
   private failures = 0;
   private followUps = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Thời điểm (ms) dự kiến hỏi lần kế khi đang giãn cách do lỗi; để tab hiện lại chờ đúng phần còn lại. */
+  private retryDueAt = 0;
   /** Request đang bay; so sánh danh tính để bỏ phản hồi của request đã bị `stop()` hủy. */
   private inFlight: Subscription | null = null;
   private readonly onVisibilityChange = (): void => this.handleVisibilityChange();
@@ -123,11 +127,23 @@ export class UpdatesService {
     if (!this.runningState()) {
       return;
     }
-    if (this.isVisible()) {
-      this.poll(false);
-    } else {
+    if (!this.isVisible()) {
       this.clearTimer();
+      return;
     }
+    if (this.failures > 0) {
+      // Đang giãn cách do lỗi: hiện lại tab không được vượt giãn cách. Request đang bay thì khi xong nó tự hẹn.
+      if (this.inFlight === null) {
+        const remaining = this.retryDueAt - Date.now();
+        if (remaining > 0) {
+          this.schedule(remaining);
+        } else {
+          this.poll(false);
+        }
+      }
+      return;
+    }
+    this.poll(false);
   }
 
   private clearTimer(): void {
@@ -170,7 +186,12 @@ export class UpdatesService {
           next: (response) => {
             if (this.inFlight === subscription) {
               this.inFlight = null;
-              this.onSuccess(response);
+              if (isUpdatesResponse(response)) {
+                this.onSuccess(response);
+              } else {
+                // Thân 200 sai dạng (proxy, lõi lỗi): như một lần lỗi, giữ `version` cũ, vòng không được chết.
+                this.onFailure(new Error('Thân phản hồi /api/updates sai dạng'));
+              }
             }
           },
           error: (error: unknown) => {
@@ -215,7 +236,9 @@ export class UpdatesService {
     if (this.failures >= CONNECTION_LOST_AFTER) {
       this.connectionLostState.set(true);
     }
-    this.schedule(Math.min(UpdatesService.INTERVAL_MS * 2 ** this.failures, UpdatesService.MAX_BACKOFF_MS));
+    const delay = Math.min(UpdatesService.INTERVAL_MS * 2 ** this.failures, UpdatesService.MAX_BACKOFF_MS);
+    this.retryDueAt = Date.now() + delay;
+    this.schedule(delay);
   }
 
   private dispatchChanges(changes: readonly { topic: string; ids: readonly string[] }[]): void {
@@ -258,6 +281,26 @@ export class UpdatesService {
       console.error(`Listener của chủ đề "${topic}" ném lỗi khi nhận cập nhật.`, error);
     }
   }
+}
+
+/** Thân 200 đúng hợp đồng: `version` là chuỗi không rỗng, `changes` là mảng các `{topic, ids}` hợp lệ. */
+function isUpdatesResponse(value: unknown): value is UpdatesResponses[200] {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { version, changes } = value as { version?: unknown; changes?: unknown };
+  return (
+    typeof version === 'string' &&
+    version !== '' &&
+    Array.isArray(changes) &&
+    changes.every((change: unknown) => {
+      if (typeof change !== 'object' || change === null) {
+        return false;
+      }
+      const { topic, ids } = change as { topic?: unknown; ids?: unknown };
+      return typeof topic === 'string' && Array.isArray(ids) && ids.every((id: unknown) => typeof id === 'string');
+    })
+  );
 }
 
 /** Status HTTP của lỗi (`ApiError` hoặc `HttpErrorResponse` đều có `status`); không có thì 0. */

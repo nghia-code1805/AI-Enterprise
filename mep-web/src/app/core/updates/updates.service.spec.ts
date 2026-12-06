@@ -65,10 +65,16 @@ describe('UpdatesService', () => {
   });
 
   afterEach(() => {
-    service.stop({ resetVersion: true });
-    http.verify();
-    delete (doc as unknown as Record<string, unknown>)['visibilityState'];
-    vi.useRealTimers();
+    // Dọn luôn chạy dù http.verify() ném: một test hỏng không kéo các test sau đỏ theo. Hook afterEach ném thì vitest bỏ
+    // các hook còn lại, trong đó có lần reset TestBed của Angular (đăng ký ở gốc): phải reset ở đây.
+    try {
+      service.stop({ resetVersion: true });
+      http.verify();
+    } finally {
+      delete (doc as unknown as Record<string, unknown>)['visibilityState'];
+      vi.useRealTimers();
+      TestBed.resetTestingModule();
+    }
   });
 
   function setVisibility(state: DocumentVisibilityState): void {
@@ -253,6 +259,87 @@ describe('UpdatesService', () => {
       none();
       await tick(1);
       expectPoll().flush(ok('9'));
+    });
+
+    it.each([
+      ['thân là object rỗng', {}],
+      ['thân null', null],
+      ['thiếu changes', { version: '9', hasMore: false, reset: false }],
+      ['version rỗng', { version: '', changes: [], hasMore: false, reset: false }],
+      ['version không phải chuỗi', { version: 9, changes: [], hasMore: false, reset: false }],
+      ['change sai dạng', { version: '9', changes: [{ topic: 1, ids: 'x' }], hasMore: false, reset: false }],
+    ])('200 sai dạng (%s) tính là lỗi: giãn cách, giữ version cũ, vòng không chết', async (_name, body) => {
+      const a = listener();
+      service.watch('t', a);
+      service.start();
+      expectPoll().flush(ok('7'));
+      await tick(15 * SEC);
+      expectPoll().flush(body);
+      expect(a.changed).not.toHaveBeenCalled();
+      expect(a.reset).not.toHaveBeenCalled();
+      expect(service.running()).toBe(true);
+      await tick(30 * SEC - 1);
+      none();
+      await tick(1);
+      const next = expectPoll();
+      expect(next.request.params.get('since')).toBe('7');
+      next.flush(ok('8'));
+      await tick(15 * SEC);
+      expect(expectPoll().request.params.get('since')).toBe('8');
+    });
+
+    it('hiện lại tab khi đang giãn cách không hỏi ngay mà chờ phần còn lại của giãn cách', async () => {
+      service.start();
+      fail(expectPoll(), 500);
+      await tick(10 * SEC);
+      setVisibility('hidden');
+      await tick(10 * SEC);
+      setVisibility('visible');
+      none();
+      await tick(10 * SEC - 1);
+      none();
+      await tick(1);
+      expectPoll().flush(ok('1'));
+    });
+
+    it('sau 3 lần lỗi, ẩn rồi hiện tab không tạo request ngay', async () => {
+      service.start();
+      fail(expectPoll(), 503);
+      await tick(30 * SEC);
+      fail(expectPoll(), 503);
+      await tick(60 * SEC);
+      fail(expectPoll(), 503);
+      setVisibility('hidden');
+      setVisibility('visible');
+      none();
+      await tick(120 * SEC - 1);
+      none();
+      await tick(1);
+      expectPoll().flush(ok('1'));
+    });
+
+    it('hiện lại tab khi giãn cách đã quá hạn (ẩn lâu) thì hỏi ngay', async () => {
+      service.start();
+      fail(expectPoll(), 500);
+      setVisibility('hidden');
+      await tick(60 * SEC);
+      setVisibility('visible');
+      expectPoll().flush(ok('1'));
+    });
+
+    it('hiện lại tab khi có request đang bay không hẹn thêm timer', async () => {
+      service.start();
+      fail(expectPoll(), 500);
+      await tick(30 * SEC);
+      const inFlight = expectPoll();
+      setVisibility('hidden');
+      setVisibility('visible');
+      none();
+      fail(inFlight, 500);
+      await tick(60 * SEC - 1);
+      none();
+      await tick(1);
+      expectPoll().flush(ok('1'));
     });
 
     it('lỗi mạng (status 0) cũng giãn cách và không dừng vòng', async () => {
