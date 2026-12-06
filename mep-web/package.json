@@ -20,7 +20,9 @@
     "gen:api": "openapi-ts",
     "check:api": "node scripts/check-api.mjs",
     "check:error-codes": "node scripts/check-error-codes.mjs",
-    "check:dist": "node scripts/check-dist.mjs"
+    "check:dist": "node scripts/check-dist.mjs",
+    "e2e": "playwright test",
+    "e2e:stack": "bash e2e/stack.sh test"
   },
   "dependencies": {
     "@angular/cdk": "22.3.0",
@@ -46,6 +48,8 @@
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/js": "10.0.1",
     "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
     "angular-eslint": "22.8.0",
     "eslint": "10.16.0",
     "jsdom": "31.0.1",

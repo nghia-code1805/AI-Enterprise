@@ -120,3 +120,55 @@ jobs:
 
       - name: Kiểm tra định dạng, lint, test và build
         run: npm run verify
+
+  # e2e của giao diện (M7, Task 14): bản build production của mep-web chạy ở http://localhost:4300 (máy chủ tĩnh có CSP chặt) trước
+  # stack thật (PostgreSQL + Keycloak + core-api từ ảnh dựng bằng JAR, project compose `mep-m7check`), Playwright điều khiển
+  # Chromium qua đăng nhập Keycloak thật. `e2e/stack.sh` tự dọn dẹp. Không nằm trong `npm run verify` (cần Docker và JAR).
+  web-e2e:
+    needs: [static-and-unit, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: mep-web/.nvmrc
+          cache: npm
+          cache-dependency-path: mep-web/package-lock.json
+
+      - name: Dựng JAR của lõi (Dockerfile dùng JAR dựng sẵn)
+        run: sh ./mvnw -B -ntp -pl mep-core -am package -DskipTests
+
+      - name: Cài gói theo package-lock.json
+        working-directory: mep-web
+        run: npm ci
+
+      - name: Cài Chromium cho Playwright
+        working-directory: mep-web
+        run: npx playwright install --with-deps chromium
+
+      - name: Dựng giao diện (production)
+        working-directory: mep-web
+        run: npm run build
+
+      - name: Chạy e2e trên stack thật
+        working-directory: mep-web
+        run: bash e2e/stack.sh test
+
+      - name: Lưu báo cáo Playwright và log stack
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e
+          path: |
+            mep-web/playwright-report
+            mep-web/test-results
+            mep-web/e2e/.out
+          if-no-files-found: ignore

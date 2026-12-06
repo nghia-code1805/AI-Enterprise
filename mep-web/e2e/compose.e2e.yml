@@ -1,0 +1,8 @@
+# Lớp phủ chỉ dùng cho mep-web/e2e/stack.sh (ghép với docker-compose.yml, profile app): không dùng ở nơi khác.
+# Bản build production của giao diện chạy ở http://localhost:4300 (e2e/serve-dist.mjs) nên lõi phải cho origin đó qua CORS và chỉ nhận
+# token người dùng của client mep-web (như môi trường thật; profile dev vốn còn thêm mep-dev-cli).
+services:
+  core-api:
+    environment:
+      MEP_WEB_ORIGIN: http://localhost:4300
+      MEP_SECURITY_USER_CLIENTS: mep-web
