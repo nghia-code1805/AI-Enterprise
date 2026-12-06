@@ -61,6 +61,7 @@ describe('routes', () => {
     const authenticated = signal(true);
     const loginError = signal(false);
     const allowed = signal<readonly string[]>([]);
+    const redirecting = signal(false);
     const login = vi.fn<(url?: string) => boolean>(() => true);
     let harness: RouterTestingHarness;
 
@@ -69,7 +70,11 @@ describe('routes', () => {
       loginError.set(false);
       allowed.set([]);
       login.mockClear();
-      login.mockImplementation(() => true);
+      redirecting.set(false);
+      login.mockImplementation(() => {
+        redirecting.set(true); // như AuthService thật: cờ bật khi đã chuyển sang Keycloak
+        return true;
+      });
       // PrimeNG 22 cảnh báo thiếu khóa giấy phép ở console (showcase dựng thành phần PrimeNG); test không kiểm điều đó.
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       TestBed.configureTestingModule({
@@ -89,7 +94,15 @@ describe('routes', () => {
           },
           {
             provide: AuthService,
-            useValue: { isAuthenticated: authenticated, loginError, login, logout: vi.fn(), retryLogin: vi.fn() },
+            useValue: {
+              isAuthenticated: authenticated,
+              loginError,
+              login,
+              redirectingToLogin: redirecting,
+              loggingOut: signal(false),
+              logout: vi.fn(),
+              retryLogin: vi.fn(),
+            },
           },
           { provide: UpdatesService, useValue: { connectionLost: signal(false) } },
           { provide: AppBootstrap, useValue: { reloadSession: vi.fn() } },
@@ -137,6 +150,9 @@ describe('routes', () => {
       expect(login).toHaveBeenCalledWith('/sales');
       expect(url()).not.toBe('/khong-co-quyen');
       expect(page().textContent).not.toContain('Không có quyền');
+      // Trong lúc chờ Keycloak, route bị chặn không được rơi vào `**` rồi nháy trang 404.
+      expect(page().textContent).not.toContain('Không tìm thấy trang');
+      expect(page().textContent).toContain('Đang chuyển tới trang đăng nhập');
     });
 
     it('chưa đăng nhập, login bị chặn (nghi vòng lặp): rơi vào trang lỗi đăng nhập chứ không để trắng', async () => {

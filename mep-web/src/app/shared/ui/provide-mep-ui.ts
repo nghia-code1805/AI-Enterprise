@@ -21,7 +21,7 @@ export interface MepUiOptions {
  * - PrimeNG: preset `MepPreset` (Aura), bản dịch tiếng Việt, không chế độ tối, tắt ripple, các style của PrimeNG nằm
  *   trong CSS layer `primeui` (khai báo thứ tự ở `styles.scss`, style của ứng dụng không thuộc layer nên luôn thắng);
  * - `MessageService`, `ConfirmationService` cho toast và hộp thoại;
- * - `Notifier` của `core` được cài bằng `MepNotifier`. Cần thêm `<mep-notify-host />` một lần trong shell.
+ * - `Notifier` của `core` được cài bằng `MepNotifier`. Cần thêm `<mep-notify-host />` đúng một lần ở gốc `App` (`app.html`).
  */
 export function provideMepUi(options: MepUiOptions = {}): EnvironmentProviders {
   const licenseKey = options.licenseKey?.trim();

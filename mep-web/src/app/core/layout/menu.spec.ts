@@ -4,13 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '@api/api-base-url';
 import type { MeResponse } from '@api/generated';
 import { SessionStore } from '../session/session.store';
-import type { AppModule } from './app-module';
+import type { MepModuleInfo } from './app-module';
 import { buildMenu } from './menu';
 
 const BASE = 'http://localhost:8180';
 const TENANT = '0193a000-0000-7000-8000-00000000000a';
 
-const MODULES: readonly AppModule[] = [
+const MODULES: readonly MepModuleInfo[] = [
   { code: 'accounting', label: 'Kế toán', icon: 'pi pi-calculator', phase: 1 },
   { code: 'sales', label: 'Bán hàng', icon: 'pi pi-shopping-cart', phase: 2 },
   { code: 'hr', label: 'Nhân sự', icon: 'pi pi-users', phase: 4 },

@@ -19,7 +19,9 @@ function shortTenant(id: string): string {
 /**
  * Khung của ứng dụng sau đăng nhập: header (tenant, người dùng, "Đăng xuất"), menu theo quyền, breadcrumb theo `data`
  * của route, băng "Mất kết nối" và vùng nội dung. Chỉ dựng khung khi phiên (`GET /api/me`) đã sẵn sàng; đang tải thì
- * báo đang tải, tải lỗi thì có nút "Tải lại" (không để trang trắng).
+ * báo đang tải, tải lỗi thì có nút "Tải lại" (không để trang trắng); cả hai trạng thái đó đều có "Đăng xuất" để đổi tài
+ * khoản khi `/api/me` hỏng. Mất đăng nhập giữa chừng (refresh token bị từ chối, hết SSO, đăng xuất ở tab khác) thì hiện
+ * "Phiên đăng nhập đã kết thúc" với nút "Đăng nhập lại" (không có request nào gây 401 để guard tự chuyển đi).
  *
  * `/api/me` chưa có tên tenant (bảng `plt.tenant` làm ở GĐ 0) nên header hiện mã rút gọn.
  *
@@ -31,41 +33,58 @@ function shortTenant(id: string): string {
   imports: [RouterLink, RouterOutlet, MepNavMenu, MepBreadcrumb],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @switch (session.status()) {
-      @case ('ready') {
-        <header class="mep-shell-header">
-          <a routerLink="/" class="mep-shell-brand">MEP</a>
-          <span class="mep-shell-spacer"></span>
-          @if (tenantShort(); as tenant) {
-            <span class="mep-shell-tenant" data-testid="tenant" [attr.title]="session.tenantId()">{{ tenant }}</span>
+    @if (sessionEnded()) {
+      <main class="mep-standalone" data-testid="session-ended">
+        <h1>Phiên đăng nhập đã kết thúc</h1>
+        <p>
+          Phiên làm việc không còn hiệu lực (hết hạn, bị thu hồi hoặc đã đăng xuất ở nơi khác). Hãy đăng nhập lại để
+          tiếp tục; trang đang xem được giữ nguyên.
+        </p>
+        <button type="button" class="mep-button" (click)="signInAgain()">Đăng nhập lại</button>
+      </main>
+    } @else if (signingOut()) {
+      <p class="mep-standalone" role="status" data-testid="signing-out">Đang đăng xuất…</p>
+    } @else {
+      @switch (session.status()) {
+        @case ('ready') {
+          <header class="mep-shell-header">
+            <a routerLink="/" class="mep-shell-brand">MEP</a>
+            <span class="mep-shell-spacer"></span>
+            @if (tenantShort(); as tenant) {
+              <span class="mep-shell-tenant" data-testid="tenant" [attr.title]="session.tenantId()">{{ tenant }}</span>
+            }
+            <span class="mep-shell-user" data-testid="user-name">{{ session.displayName() }}</span>
+            <button type="button" class="mep-button" data-testid="logout" (click)="logout()">Đăng xuất</button>
+          </header>
+          @if (updates.connectionLost()) {
+            <div class="mep-shell-banner" role="status" data-testid="connection-lost">
+              Mất kết nối tới máy chủ. Đang thử lại; dữ liệu trên màn hình có thể chưa mới nhất.
+            </div>
           }
-          <span class="mep-shell-user" data-testid="user-name">{{ session.displayName() }}</span>
-          <button type="button" class="mep-button" data-testid="logout" (click)="logout()">Đăng xuất</button>
-        </header>
-        @if (updates.connectionLost()) {
-          <div class="mep-shell-banner" role="status" data-testid="connection-lost">
-            Mất kết nối tới máy chủ. Đang thử lại; dữ liệu trên màn hình có thể chưa mới nhất.
+          <div class="mep-shell-body">
+            <aside class="mep-shell-side">
+              <mep-nav-menu [items]="menu()" />
+            </aside>
+            <main class="mep-shell-main">
+              <mep-breadcrumb [items]="crumbs()" />
+              <router-outlet />
+            </main>
           </div>
         }
-        <div class="mep-shell-body">
-          <aside class="mep-shell-side">
-            <mep-nav-menu [items]="menu()" />
-          </aside>
-          <main class="mep-shell-main">
-            <mep-breadcrumb [items]="crumbs()" />
-            <router-outlet />
+        @case ('error') {
+          <main class="mep-standalone" data-testid="session-error">
+            <h1>Không tải được thông tin tài khoản</h1>
+            <p>Chưa lấy được thông tin phiên làm việc từ máy chủ. Kiểm tra kết nối rồi thử lại.</p>
+            <button type="button" class="mep-button" (click)="reload()">Tải lại</button>
+            <button type="button" class="mep-button" (click)="logout()">Đăng xuất</button>
           </main>
-        </div>
-      }
-      @case ('error') {
-        <main class="mep-standalone" data-testid="session-error">
-          <h1>Không tải được thông tin tài khoản</h1>
-          <p>Chưa lấy được thông tin phiên làm việc từ máy chủ. Kiểm tra kết nối rồi thử lại.</p>
-          <button type="button" class="mep-button" (click)="reload()">Tải lại</button>
-        </main>
-      }
-      @default {
-        <p class="mep-standalone" role="status" data-testid="session-loading">Đang tải thông tin tài khoản…</p>
+        }
+        @default {
+          <div class="mep-standalone">
+            <p role="status" data-testid="session-loading">Đang tải thông tin tài khoản…</p>
+            <button type="button" class="mep-button" (click)="logout()">Đăng xuất</button>
+          </div>
+        }
       }
     }
   `,
@@ -135,6 +154,17 @@ export class Shell {
     ),
     { initialValue: buildBreadcrumbs(this.router.routerState.snapshot.root) },
   );
+
+  /** Mất phiên giữa chừng (không phải do người dùng bấm đăng xuất): `AppBootstrap` đã xóa phiên nên trạng thái là `idle`. */
+  protected readonly sessionEnded = computed(() => !this.auth.isAuthenticated() && !this.auth.loggingOut());
+
+  /** Đăng xuất chủ động đang chuyển tới `end_session_endpoint`: không chạy đăng nhập chồng lên. */
+  protected readonly signingOut = computed(() => !this.auth.isAuthenticated() && this.auth.loggingOut());
+
+  /** Nút của người dùng: vượt cửa sổ chống lặp, quay về đúng trang đang xem. */
+  protected signInAgain(): void {
+    this.auth.retryLogin(this.router.url);
+  }
 
   protected logout(): void {
     void this.auth.logout();

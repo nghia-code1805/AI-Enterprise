@@ -104,8 +104,32 @@ describe('AppBootstrap', () => {
 
     loadsAs('ready');
     await bootstrap.reloadSession();
+    await settle();
     expect(load).toHaveBeenCalledTimes(2);
     expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('phiên hồi từ error qua đường khác (ensureLoaded của guard) cũng bật polling, đúng một lần', async () => {
+    authenticated.set(true);
+    loadsAs('error');
+    await bootstrap.init();
+    await settle();
+    expect(start).not.toHaveBeenCalled();
+    status.set('ready'); // guard gọi SessionStore.ensureLoaded() chứ không qua reloadSession()
+    await settle();
+    expect(start).toHaveBeenCalledTimes(1);
+    await settle();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('phiên rời trạng thái ready (xóa phiên) thì dừng polling', async () => {
+    authenticated.set(true);
+    await bootstrap.init();
+    await settle();
+    stop.mockClear();
+    status.set('error');
+    await settle();
+    expect(stop).toHaveBeenCalled();
   });
 
   it('load() ném lỗi bất ngờ cũng không làm hỏng ứng dụng (nuốt, không bật polling)', async () => {

@@ -5,7 +5,8 @@ import { AuthService } from '../auth/auth.service';
  * Trang `/dang-nhap-loi`: nơi người dùng thấy lỗi khi đăng nhập thất bại hoặc bị chặn vì nghi vòng lặp
  * (`AuthService.loginError`). Đứng ngoài shell và ngoài mọi guard (guard chuyển về đây thay vì để trang trắng). Nút
  * là hành động của người dùng nên gọi `retryLogin()` (vượt cửa sổ chống lặp), không phải `login()` tự động. Thông báo
- * tĩnh, không kèm nội dung lỗi từ máy chủ.
+ * tĩnh, không kèm nội dung lỗi từ máy chủ. Nút "Đăng xuất" để đổi tài khoản khi Keycloak (SSO) tự đăng nhập lại đúng
+ * người dùng cũ; `logout()` gọi an toàn cả khi chưa đăng nhập (không bao giờ ném).
  */
 @Component({
   selector: 'mep-login-error-page',
@@ -18,6 +19,7 @@ import { AuthService } from '../auth/auth.service';
         hồ máy tính lệch giờ. Hãy thử lại; nếu vẫn lỗi, báo bộ phận hỗ trợ.
       </p>
       <button type="button" class="mep-button" (click)="retry()">Thử đăng nhập lại</button>
+      <button type="button" class="mep-button" (click)="signOut()">Đăng xuất</button>
     </main>
   `,
 })
@@ -26,5 +28,9 @@ export class LoginErrorPage {
 
   protected retry(): void {
     this.auth.retryLogin('/');
+  }
+
+  protected signOut(): void {
+    void this.auth.logout();
   }
 }

@@ -34,7 +34,14 @@ describe('App', () => {
         },
         {
           provide: AuthService,
-          useValue: { isAuthenticated: signal(true), loginError: signal(false), logout: vi.fn(), login: vi.fn() },
+          useValue: {
+            isAuthenticated: signal(true),
+            loginError: signal(false),
+            redirectingToLogin: signal(false),
+            loggingOut: signal(false),
+            logout: vi.fn(),
+            login: vi.fn(),
+          },
         },
         { provide: UpdatesService, useValue: { connectionLost: signal(false) } },
         { provide: AppBootstrap, useValue: { reloadSession: vi.fn() } },

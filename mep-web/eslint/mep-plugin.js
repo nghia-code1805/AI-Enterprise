@@ -56,6 +56,12 @@ const ALLOWED = {
   root: ['root', 'api', 'shared', 'ui', 'core', 'feature', 'dev'],
 };
 
+/**
+ * Lớp thuộc gói đầu (chạy lúc khởi động): chỉ được `import type` từ barrel `@ui` (`index.ts`); giá trị phải qua `@ui/shell`.
+ * Import giá trị từ barrel trong gói đầu kéo cả barrel (bảng, tra cứu, `AutoComplete`…, hơn 500 kB) vào gói đầu.
+ */
+const BARREL_TYPE_ONLY = new Set(['core', 'root']);
+
 /** Lớp được import `@ui` (chỉ qua `index.ts`). `api` và `shared` không phụ thuộc vào `mep-ui`. */
 const MAY_USE_UI_INDEX = new Set(['core', 'feature', 'dev', 'root']);
 
@@ -99,6 +105,11 @@ function isUiIndex(rel) {
   return /^shared\/ui(\/(index|shell)(\.ts)?)?\/?$/.test(rel);
 }
 
+/** `shared/ui/shell` (cổng của gói đầu), khác barrel `index.ts`. */
+function isUiShell(rel) {
+  return /^shared\/ui\/shell(\.ts)?\/?$/.test(rel);
+}
+
 /** Tên chuỗi của nguồn import (chuỗi hoặc template không có biểu thức), hoặc `null`. */
 function stringValue(node) {
   if (!node) return null;
@@ -110,7 +121,7 @@ function stringValue(node) {
 }
 
 /** @returns {{ messageId: string, data: Record<string, string> } | null} */
-function violation(sourceRel, specifier) {
+function violation(sourceRel, specifier, typeOnly) {
   const target = resolveTarget(specifier, sourceRel);
   const from = classify(sourceRel);
   if (target.kind === 'primeng') {
@@ -128,7 +139,13 @@ function violation(sourceRel, specifier) {
 
   if (to.layer === 'ui' && from.layer !== 'ui') {
     if (!MAY_USE_UI_INDEX.has(from.layer)) return layerViolation;
-    return isUiIndex(target.rel) ? null : { messageId: 'deepUi', data: { spec: specifier } };
+    if (!isUiIndex(target.rel)) return { messageId: 'deepUi', data: { spec: specifier } };
+    // File kiểm thử không vào gói nên được import giá trị từ barrel.
+    const isSpec = /\.spec\.ts$/.test(sourceRel);
+    if (BARREL_TYPE_ONLY.has(from.layer) && !typeOnly && !isUiShell(target.rel) && !isSpec) {
+      return { messageId: 'uiBarrelValue', data: { spec: specifier } };
+    }
+    return null;
   }
   if (!ALLOWED[from.layer].includes(to.layer)) return layerViolation;
   if (from.layer === 'feature' && to.layer === 'feature' && from.module !== to.module) {
@@ -161,6 +178,9 @@ const layerBoundaries = {
       deepUi:
         'Không import sâu vào mep-ui ("{{spec}}"). Chỉ import từ "@ui" (src/app/shared/ui/index.ts) hoặc "@ui/shell" (shell.ts, cho gói đầu). ' +
         'Cách sửa: nếu thiếu thành phần thì export nó ở shared/ui/index.ts rồi import từ "@ui".',
+      uiBarrelValue:
+        'Gói đầu (core, gốc src/app) không import giá trị từ barrel "@ui" ("{{spec}}"): cả barrel bị kéo vào gói đầu. ' +
+        'Cách sửa: import giá trị từ "@ui/shell" (src/app/shared/ui/shell.ts); `import type` từ "@ui" vẫn được. Thiếu mục thì thêm vào shell.ts.',
       primeng:
         'PrimeNG ("{{spec}}") chỉ được import trong src/app/shared/ui. ' +
         'Cách sửa: dùng thành phần bọc từ "@ui", hoặc thêm bản bọc mới ở shared/ui và export ở index.ts.',
@@ -170,20 +190,35 @@ const layerBoundaries = {
     const sourceRel = appRelativePath(context.filename);
     if (sourceRel === null) return {};
 
-    /** @param {import('estree').Node} node @param {string | null} specifier */
-    const check = (node, specifier) => {
+    /** @param {import('estree').Node} node @param {string | null} specifier @param {boolean} [typeOnly] */
+    const check = (node, specifier, typeOnly = false) => {
       if (specifier === null) return;
-      const found = violation(sourceRel, specifier);
+      const found = violation(sourceRel, specifier, typeOnly);
       if (found) context.report({ node, messageId: /** @type {any} */ (found.messageId), data: found.data });
     };
 
     return {
-      ImportDeclaration: (node) => check(node.source, stringValue(node.source)),
-      ExportNamedDeclaration: (node) => node.source && check(node.source, stringValue(node.source)),
-      ExportAllDeclaration: (node) => check(node.source, stringValue(node.source)),
+      ImportDeclaration: (/** @type {any} */ node) =>
+        check(
+          node.source,
+          stringValue(node.source),
+          node.importKind === 'type' ||
+            (node.specifiers.length > 0 && node.specifiers.every((/** @type {any} */ x) => x.importKind === 'type')),
+        ),
+      ExportNamedDeclaration: (/** @type {any} */ node) =>
+        node.source &&
+        check(
+          node.source,
+          stringValue(node.source),
+          node.exportKind === 'type' ||
+            (node.specifiers.length > 0 && node.specifiers.every((/** @type {any} */ x) => x.exportKind === 'type')),
+        ),
+      ExportAllDeclaration: (/** @type {any} */ node) =>
+        check(node.source, stringValue(node.source), node.exportKind === 'type'),
       ImportExpression: (node) => check(node.source, stringValue(node.source)),
       // `import('x').Kiểu` và `import x = require('x')` của TypeScript
-      TSImportType: (/** @type {any} */ node) => check(node, stringValue(node.argument?.literal ?? node.argument)),
+      TSImportType: (/** @type {any} */ node) =>
+        check(node, stringValue(node.argument?.literal ?? node.argument), true),
       TSExternalModuleReference: (/** @type {any} */ node) => check(node, stringValue(node.expression)),
     };
   },

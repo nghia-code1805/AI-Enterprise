@@ -98,7 +98,7 @@ jobs:
       - name: Dựng ảnh và kiểm khói
         run: bash infra/docker/smoke.sh
 
-  # Frontend mep-web (M7): định dạng, lint, unit test (Vitest) và build production, gom trong `npm run verify`.
+  # Frontend mep-web (M7): định dạng, lint, unit test (Vitest), build production và `check:dist` (bản production không lọt showcase hay config.local.json), gom trong `npm run verify`.
   # Độc lập với các job Maven nên chạy song song. Phiên bản Node lấy từ mep-web/.nvmrc.
   web:
     runs-on: ubuntu-latest

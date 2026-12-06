@@ -42,14 +42,22 @@ tester.run('mep/layer-boundaries', plugin.rules['layer-boundaries'], {
     ok('shared/ui/button/button.ts', "import { z } from '@api/generated/types'; import { w } from '@ui';"),
     // core: core, shared, @ui (chỉ index), api
     ok('core/auth/auth.ts', "import { a } from '@core/http/http'; import { b } from '@shared/decimal/decimal';"),
-    ok('core/auth/auth.ts', "import { c } from '@ui'; import { d } from '@api/generated/types';"),
+    ok('core/auth/auth.ts', "import type { c } from '@ui'; import { d } from '@api/generated/types';"),
     ok(
       'core/auth/auth.ts',
-      "import { e } from '../../shared/ui/index';",
+      "import type { e } from '../../shared/ui/index';",
       'core: đường tương đối tới shared/ui/index là hợp lệ',
     ),
-    ok('core/auth/auth.ts', "import { e } from '../../shared/ui';", 'core: đường tương đối tới thư mục shared/ui'),
-    ok('core/auth/auth.ts', "import { e } from '../../shared/ui/index.ts';"),
+    ok('core/auth/auth.ts', "import type { e } from '../../shared/ui';", 'core: đường tương đối tới thư mục shared/ui'),
+    ok('core/auth/auth.ts', "import type { e } from '../../shared/ui/index.ts';"),
+    ok(
+      'core/auth/auth.ts',
+      "import { type e, type f } from '@ui';",
+      'core: mọi specifier là type thì coi là import type',
+    ),
+    ok('core/auth/auth.ts', "export type { e } from '@ui';", 'core: export type từ @ui'),
+    ok('core/auth/auth.spec.ts', "import { c } from '@ui';", 'spec không đóng gói nên được import giá trị từ @ui'),
+    ok('app.routes.spec.ts', "import { provideMepUi } from '@ui';", 'spec ở gốc cũng vậy'),
     ok('core/layout/shell.ts', "import { MepNavMenu } from '@ui/shell';", 'core: cổng thứ hai @ui/shell cho gói đầu'),
     ok(
       'core/layout/shell.ts',
@@ -72,9 +80,9 @@ tester.run('mep/layer-boundaries', plugin.rules['layer-boundaries'], {
     // gốc src/app: mọi lớp, kể cả import() feature; chỉ không PrimeNG và không import sâu vào ui
     ok('app.routes.ts', "export const r = [{ loadChildren: () => import('./features/sales/sales.routes') }];"),
     ok('app.routes.ts', "const m = () => import('@features/sales/sales.routes');"),
-    ok('app.config.ts', "import { a } from '@core/x'; import { b } from '@ui'; import { c } from './app.routes';"),
+    ok('app.config.ts', "import { a } from '@core/x'; import type { b } from '@ui'; import { c } from './app.routes';"),
     ok('app.config.ts', "import { a } from '@shared/x'; import { b } from '@api/generated/types';"),
-    ok('app.config.ts', "import { a } from './shared/ui';"),
+    ok('app.config.ts', "import type { a } from './shared/ui';"),
     // re-export và import kiểu
     ok('features/sales/index.ts', "export { a } from './order/order'; export * from '@core/x';"),
     ok('core/x.ts', "import type { A } from '@shared/x';"),
@@ -101,6 +109,20 @@ tester.run('mep/layer-boundaries', plugin.rules['layer-boundaries'], {
     bad('api/client.ts', "import { a } from '../core/http/http';", 'layer', 'api: đường tương đối sang core'),
     bad('api/client.ts', "import { a } from '@shared/decimal/decimal';", 'layer'),
     bad('api/client.ts', "import { a } from '@ui';", 'layer'),
+    // gói đầu (core, gốc): import giá trị từ barrel @ui kéo cả barrel vào gói đầu; phải qua @ui/shell
+    bad('core/auth/auth.ts', "import { c } from '@ui';", 'uiBarrelValue', 'core: import giá trị từ @ui'),
+    bad('core/auth/auth.ts', "import { c, type d } from '@ui';", 'uiBarrelValue', 'core: lẫn giá trị và type'),
+    bad('core/auth/auth.ts', "import '@ui';", 'uiBarrelValue', 'core: import chỉ để chạy'),
+    bad('core/auth/auth.ts', "export { c } from '@ui';", 'uiBarrelValue', 'core: export lại giá trị'),
+    bad('core/auth/auth.ts', "const m = () => import('@ui');", 'uiBarrelValue', 'core: import() động'),
+    bad(
+      'core/auth/auth.ts',
+      "import { c } from '../../shared/ui/index';",
+      'uiBarrelValue',
+      'core: đường tương đối tới index',
+    ),
+    bad('app.ts', "import { c } from '@ui';", 'uiBarrelValue', 'gốc: import giá trị từ @ui'),
+    bad('app.config.ts', "import { c } from './shared/ui';", 'uiBarrelValue', 'gốc: tương đối tới thư mục ui'),
     bad('api/client.ts', "import { a } from '@features/sales/x';", 'layer'),
     bad('api/client.ts', "import { B } from 'primeng/button';", 'primeng'),
     // shared (trừ ui)

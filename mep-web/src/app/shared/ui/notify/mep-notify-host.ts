@@ -7,7 +7,7 @@ import { ConflictConfirmation, MepToastData } from './mep-notifier';
 import { MepTraceId } from './mep-trace-id';
 
 /**
- * Nơi hiện toast và hộp thoại xác nhận của `MepNotifier`. **Đặt đúng một lần** trong shell (`app.html`):
+ * Nơi hiện toast và hộp thoại xác nhận của `MepNotifier`. **Đặt đúng một lần** ở gốc `App` (`app.html`):
  * `<mep-notify-host />`. Đặt hai lần thì mỗi thông báo hiện hai lần; không đặt thì `Notifier` gọi mà không hiện gì.
  *
  * Mọi nội dung máy chủ đi vào đây (tiêu đề, `detail`, `traceId`) được hiện bằng nội suy `{{ }}` của Angular (văn bản

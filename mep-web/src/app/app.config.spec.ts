@@ -1,13 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { ApplicationInitStatus, signal } from '@angular/core';
+import { ApplicationInitStatus, DEFAULT_CURRENCY_CODE, LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { API_BASE_URL } from '@api/api-base-url';
 import { of } from 'rxjs';
 import { APP_MODULES } from './core/layout/app-module';
 import { PERMISSIONS } from '@shared/permissions';
-import { buildAppConfig } from './app.config';
+import { buildAppConfig, mepUiOptions } from './app.config';
 import { MODULE_CATALOG } from './app.modules';
 import { APP_CONFIG, AppConfig } from './core/config/app-config';
 import { AuthService } from './core/auth/auth.service';
@@ -36,6 +36,20 @@ function problem(status: number, code: string): object {
     errors: [],
   };
 }
+
+describe('mepUiOptions (nối khóa giấy phép PrimeUI từ cấu hình)', () => {
+  it('cấu hình có primeLicenseKey: chuyển nguyên chuỗi sang licenseKey', () => {
+    expect(mepUiOptions({ ...CONFIG, primeLicenseKey: 'khoa-gia-chi-de-thu' })).toEqual({
+      licenseKey: 'khoa-gia-chi-de-thu',
+    });
+  });
+
+  it('không có primeLicenseKey: không đặt licenseKey (không phải chuỗi rỗng hay undefined)', () => {
+    const options = mepUiOptions(CONFIG);
+    expect(options).toEqual({});
+    expect('licenseKey' in options).toBe(false);
+  });
+});
 
 describe('buildAppConfig (providers thật của ứng dụng)', () => {
   let http: HttpClient;
@@ -76,6 +90,11 @@ describe('buildAppConfig (providers thật của ứng dụng)', () => {
     expect(TestBed.inject(API_BASE_URL)).toBe(BASE);
     expect(TestBed.inject(APP_MODULES)).toBe(MODULE_CATALOG);
     expect(TestBed.inject(PERMISSIONS)).toBe(TestBed.inject(SessionStore).permissions);
+  });
+
+  it('locale của ứng dụng là vi và tiền tệ mặc định VND', () => {
+    expect(TestBed.inject(LOCALE_ID)).toBe('vi');
+    expect(TestBed.inject(DEFAULT_CURRENCY_CODE)).toBe('VND');
   });
 
   it('chạy AppBootstrap.init() như một app initializer', async () => {

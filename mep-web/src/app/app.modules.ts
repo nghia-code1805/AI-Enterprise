@@ -1,4 +1,4 @@
-import type { AppModule } from './core/layout/app-module';
+import type { MepModuleInfo } from './core/layout/app-module';
 
 /**
  * 11 phân hệ của lõi (bảng module ở CLAUDE.md gốc): mã khớp tên module và tiền tố mã quyền `<code>.`; `phase` là giai
@@ -16,6 +16,6 @@ export const MODULE_CATALOG = [
   { code: 'quality', label: 'Chất lượng', icon: 'pi pi-verified', phase: 3 },
   { code: 'hr', label: 'Nhân sự', icon: 'pi pi-users', phase: 4 },
   { code: 'reporting', label: 'Báo cáo', icon: 'pi pi-chart-bar', phase: 5 },
-] as const satisfies readonly AppModule[];
+] as const satisfies readonly MepModuleInfo[];
 
 export type ModuleCode = (typeof MODULE_CATALOG)[number]['code'];

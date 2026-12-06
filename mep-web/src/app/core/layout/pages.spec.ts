@@ -12,17 +12,21 @@ import { NotFoundPage } from './not-found-page';
 describe('trang tĩnh của shell', () => {
   const status = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
   const retryLogin = vi.fn();
+  const logout = vi.fn(() => Promise.resolve());
+  const redirecting = signal(false);
   const reloadSession = vi.fn(() => Promise.resolve());
 
   beforeEach(() => {
     status.set('ready');
     retryLogin.mockClear();
+    logout.mockClear();
+    redirecting.set(false);
     reloadSession.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: SessionStore, useValue: { status } },
-        { provide: AuthService, useValue: { retryLogin } },
+        { provide: AuthService, useValue: { retryLogin, logout, redirectingToLogin: redirecting } },
         { provide: AppBootstrap, useValue: { reloadSession } },
       ],
     });
@@ -69,6 +73,24 @@ describe('trang tĩnh của shell', () => {
     });
   });
 
+  describe('đang chuyển tới trang đăng nhập (liên kết sâu khi chưa đăng nhập)', () => {
+    it('không hiện "Không tìm thấy trang" mà báo đang chuyển tới trang đăng nhập', () => {
+      redirecting.set(true);
+      const page = render(NotFoundPage);
+      expect(page.textContent).toContain('Đang chuyển tới trang đăng nhập');
+      expect(page.textContent).not.toContain('Không tìm thấy');
+    });
+
+    it('hết chuyển (cờ tắt) thì trở lại trang 404 bình thường', () => {
+      redirecting.set(true);
+      const fixture = TestBed.createComponent(NotFoundPage);
+      fixture.detectChanges();
+      redirecting.set(false);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Không tìm thấy');
+    });
+  });
+
   describe('lỗi đăng nhập', () => {
     it('hiện thông báo tĩnh và nút "Thử đăng nhập lại" gọi retryLogin một lần', () => {
       const page = render(LoginErrorPage);
@@ -78,6 +100,14 @@ describe('trang tĩnh của shell', () => {
       expect(button?.textContent?.trim()).toBe('Thử đăng nhập lại');
       button?.click();
       expect(retryLogin).toHaveBeenCalledTimes(1);
+    });
+
+    it('có nút "Đăng xuất" (đổi tài khoản khi SSO tự đăng nhập lại cùng người dùng) gọi logout()', () => {
+      const page = render(LoginErrorPage);
+      const button = Array.from(page.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Đăng xuất');
+      expect(button).toBeDefined();
+      button?.click();
+      expect(logout).toHaveBeenCalledTimes(1);
     });
   });
 });

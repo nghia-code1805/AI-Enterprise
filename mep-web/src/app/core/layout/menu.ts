@@ -1,5 +1,5 @@
 import type { MepMenuItem } from '@ui/shell';
-import type { AppModule } from './app-module';
+import type { MepModuleInfo } from './app-module';
 
 /**
  * Menu của shell: chỉ các phân hệ mà người dùng có ít nhất một quyền (`<code>.*`), theo thứ tự của danh mục. Hàm thuần;
@@ -7,7 +7,7 @@ import type { AppModule } from './app-module';
  * (`requireModule`) vẫn là chốt chặn.
  */
 export function buildMenu(
-  modules: readonly AppModule[],
+  modules: readonly MepModuleInfo[],
   session: { canAnyInModule(module: string): boolean },
 ): MepMenuItem[] {
   return modules

@@ -201,6 +201,33 @@ describe('AuthService', () => {
     });
   });
 
+  describe('redirectingToLogin', () => {
+    it('false khi mới dựng; true từ lúc login() chuyển sang Keycloak (trang đang rời đi)', () => {
+      expect(service.redirectingToLogin()).toBe(false);
+      service.login('/sales');
+      expect(service.redirectingToLogin()).toBe(true);
+    });
+
+    it('login() bị chặn bởi cửa sổ chống lặp thì không đặt cờ (không có gì đang rời đi)', () => {
+      service.login('/sales');
+      loadPage(); // nạp lại trang: mốc tự động còn trong sessionStorage, bộ nhớ thì mới
+      expect(service.login('/sales')).toBe(false);
+      expect(service.redirectingToLogin()).toBe(false);
+    });
+
+    it('hết thời gian chờ rời trang mà vẫn còn đây thì tắt cờ (authorize() đã lỗi âm thầm)', () => {
+      service.login('/sales');
+      nowMs += REDIRECT_WAIT_MS + 1;
+      service.login('/sales');
+      expect(service.redirectingToLogin()).toBe(false);
+    });
+
+    it('retryLogin() (nút của người dùng) cũng đặt cờ', () => {
+      service.retryLogin('/sales');
+      expect(service.redirectingToLogin()).toBe(true);
+    });
+  });
+
   describe('init', () => {
     it('sau callback đăng nhập về returnUrl đã lưu và xóa nó (dùng một lần)', async () => {
       sessionStorage.setItem(RETURN_URL_KEY, '/sales/orders');
@@ -266,6 +293,19 @@ describe('AuthService', () => {
   });
 
   describe('logout', () => {
+    it('loggingOut false khi mới dựng; true ngay khi bắt đầu đăng xuất (kể cả khi đã xong: trang sắp rời đi)', async () => {
+      expect(service.loggingOut()).toBe(false);
+      const done = service.logout();
+      expect(service.loggingOut()).toBe(true);
+      await done;
+      expect(service.loggingOut()).toBe(true);
+    });
+
+    it('chưa đăng nhập vẫn gọi được, không ném', async () => {
+      expect(service.isAuthenticated()).toBe(false);
+      await expect(service.logout()).resolves.toBeUndefined();
+    });
+
     it('thu hồi token rồi đăng xuất khỏi Keycloak (logoffAndRevokeTokens), xóa returnUrl', async () => {
       sessionStorage.setItem(RETURN_URL_KEY, '/sales');
       await service.logout();

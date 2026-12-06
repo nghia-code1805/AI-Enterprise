@@ -151,6 +151,8 @@ export class AuthService {
    * Keycloak sập): bỏ cờ, để vòng chống lặp xử lý.
    */
   private redirectingSince: number | null = null;
+  private readonly redirectingState = signal(false);
+  private readonly loggingOutState = signal(false);
   /** Lần làm mới đang chạy (single-flight của {@link refreshSession}). */
   private refreshing: Promise<boolean> | null = null;
 
@@ -161,6 +163,19 @@ export class AuthService {
    * nút gọi `retryLogin()`, không tự chuyển sang Keycloak.
    */
   readonly loginError: Signal<boolean> = this.loginErrorState.asReadonly();
+
+  /**
+   * `true` từ lúc `login()` hay `retryLogin()` chuyển sang Keycloak tới khi trang rời đi (hoặc hết {@link REDIRECT_WAIT_MS}
+   * mà vẫn còn đây). Trang 404 dùng để không nháy "Không tìm thấy trang" trong lúc guard đã chặn route và đang chuyển đi.
+   */
+  readonly redirectingToLogin: Signal<boolean> = this.redirectingState.asReadonly();
+
+  /**
+   * `true` từ lúc người dùng bấm đăng xuất; **không tự về `false`** vì trang đang rời đi (chuyển tới `end_session_endpoint`).
+   * Shell dùng để phân biệt đăng xuất chủ động với mất phiên giữa chừng (refresh token bị từ chối, hết SSO, đăng xuất ở
+   * tab khác): chỉ trường hợp sau mới hiện "Phiên đăng nhập đã kết thúc".
+   */
+  readonly loggingOut: Signal<boolean> = this.loggingOutState.asReadonly();
 
   /** Access token hiện tại (chuỗi rỗng nếu chưa đăng nhập). Chỉ `authTokenInterceptor` dùng. */
   accessToken(): Observable<string> {
@@ -251,6 +266,7 @@ export class AuthService {
         return true;
       }
       this.redirectingSince = null;
+      this.redirectingState.set(false);
     }
     if (this.loginErrorState()) {
       return false;
@@ -272,6 +288,7 @@ export class AuthService {
     storageRemove(LOGIN_FAILED_AT_KEY);
     storageRemove(AUTO_LOGIN_AT_KEY);
     this.redirectingSince = null;
+    this.redirectingState.set(false);
     this.startLogin(returnUrl);
   }
 
@@ -284,6 +301,7 @@ export class AuthService {
     }
     storageWrite(AUTO_LOGIN_AT_KEY, new Date(this.now()).toISOString());
     this.redirectingSince = this.now();
+    this.redirectingState.set(true);
     this.oidc.authorize();
   }
 
@@ -297,6 +315,7 @@ export class AuthService {
    * tới hết hạn (≤ 300 giây).
    */
   async logout(): Promise<void> {
+    this.loggingOutState.set(true);
     storageRemove(RETURN_URL_KEY);
     storageRemove(AUTO_LOGIN_AT_KEY);
     storageRemove(LOGIN_FAILED_AT_KEY);

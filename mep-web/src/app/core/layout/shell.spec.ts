@@ -6,12 +6,12 @@ import { AuthService } from '../auth/auth.service';
 import { AppBootstrap } from '../bootstrap/app-bootstrap';
 import { SessionStore } from '../session/session.store';
 import { UpdatesService } from '../updates/updates.service';
-import { APP_MODULES, AppModule } from './app-module';
+import { APP_MODULES, MepModuleInfo } from './app-module';
 import { Shell } from './shell';
 
 const TENANT = '0193a000-0000-7000-8000-00000000000a';
 
-const MODULES: readonly AppModule[] = [
+const MODULES: readonly MepModuleInfo[] = [
   { code: 'accounting', label: 'Kế toán', icon: 'pi pi-calculator', phase: 1 },
   { code: 'sales', label: 'Bán hàng', icon: 'pi pi-shopping-cart', phase: 2 },
 ];
@@ -25,7 +25,10 @@ describe('Shell', () => {
   const tenantId = signal<string | null>(TENANT);
   const allowed = signal<readonly string[]>(['sales']);
   const connectionLost = signal(false);
+  const authenticated = signal(true);
+  const loggingOut = signal(false);
   const logout = vi.fn(() => Promise.resolve());
+  const retryLogin = vi.fn();
   const reloadSession = vi.fn(() => Promise.resolve());
 
   let harness: RouterTestingHarness;
@@ -36,7 +39,10 @@ describe('Shell', () => {
     tenantId.set(TENANT);
     allowed.set(['sales']);
     connectionLost.set(false);
+    authenticated.set(true);
+    loggingOut.set(false);
     logout.mockClear();
+    retryLogin.mockClear();
     reloadSession.mockClear();
     TestBed.configureTestingModule({
       providers: [
@@ -65,7 +71,7 @@ describe('Shell', () => {
             canAnyInModule: (module: string) => allowed().includes(module),
           },
         },
-        { provide: AuthService, useValue: { logout } },
+        { provide: AuthService, useValue: { logout, retryLogin, isAuthenticated: authenticated, loggingOut } },
         { provide: UpdatesService, useValue: { connectionLost } },
         { provide: AppBootstrap, useValue: { reloadSession } },
       ],
@@ -155,6 +161,63 @@ describe('Shell', () => {
     const retry = Array.from(root().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Tải lại');
     retry?.click();
     expect(reloadSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('phiên đang tải: có nút "Đăng xuất" (đổi tài khoản khi /api/me treo)', () => {
+    status.set('loading');
+    harness.detectChanges();
+    const button = Array.from(root().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Đăng xuất');
+    expect(button).toBeDefined();
+    button?.click();
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('phiên lỗi: có nút "Đăng xuất" bên cạnh "Tải lại"', () => {
+    status.set('error');
+    harness.detectChanges();
+    const button = Array.from(root().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Đăng xuất');
+    expect(button).toBeDefined();
+    button?.click();
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  describe('mất phiên đăng nhập giữa chừng', () => {
+    /** Mô phỏng AppBootstrap: mất đăng nhập thì xóa phiên (status idle). */
+    const loseSession = () => {
+      authenticated.set(false);
+      status.set('idle');
+      harness.detectChanges();
+    };
+
+    it('đang ở shell, isAuthenticated true thành false: hiện "Phiên đăng nhập đã kết thúc", không kẹt "Đang tải"', () => {
+      loseSession();
+      expect(text('session-ended')?.textContent).toContain('Phiên đăng nhập đã kết thúc');
+      expect(text('session-loading')).toBeNull();
+      expect(text('user-name')).toBeNull();
+    });
+
+    it('nút "Đăng nhập lại" gọi retryLogin với URL đang xem (giữ nguyên chỗ đang làm)', async () => {
+      await harness.navigateByUrl('/sales');
+      loseSession();
+      const button = Array.from(root().querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Đăng nhập lại',
+      );
+      expect(button).toBeDefined();
+      button?.click();
+      expect(retryLogin).toHaveBeenCalledExactlyOnceWith('/sales');
+    });
+
+    it('đăng xuất chủ động (loggingOut): không hiện panel và không chạy đăng nhập chồng lên end_session', () => {
+      loggingOut.set(true);
+      loseSession();
+      expect(text('session-ended')).toBeNull();
+      expect(retryLogin).not.toHaveBeenCalled();
+      expect(root().textContent).toContain('Đang đăng xuất');
+    });
+
+    it('còn đăng nhập thì không có panel', () => {
+      expect(text('session-ended')).toBeNull();
+    });
   });
 
   it('shell không chứa mep-notify-host (nơi duy nhất là component gốc)', () => {
