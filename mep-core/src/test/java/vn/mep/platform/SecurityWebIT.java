@@ -1,8 +1,10 @@
 package vn.mep.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.containsStringIgnoringCase;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -285,9 +287,19 @@ class SecurityWebIT {
         mvc.perform(options(PROBE)
                         .header(HttpHeaders.ORIGIN, WEB_ORIGIN)
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
-                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,idempotency-key,if-match"))
+                        .header(
+                                HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+                                "authorization,content-type,idempotency-key,if-match"))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, WEB_ORIGIN));
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, WEB_ORIGIN))
+                // Mọi PUT/POST JSON của giao diện gửi cả Content-Type: ghim đủ bốn header được phép.
+                .andExpect(header().string(
+                                HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                                allOf(
+                                        containsStringIgnoringCase("Authorization"),
+                                        containsStringIgnoringCase("Content-Type"),
+                                        containsStringIgnoringCase("Idempotency-Key"),
+                                        containsStringIgnoringCase("If-Match"))));
     }
 
     @Test

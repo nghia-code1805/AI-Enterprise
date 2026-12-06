@@ -117,8 +117,8 @@
             "type" : "array"
           },
           "instance" : {
-            "description" : "Đường dẫn của request gây lỗi, không kèm query",
-            "format" : "uri",
+            "description" : "Đường dẫn tương đối của request gây lỗi (URI reference, RFC 9457), không kèm query",
+            "format" : "uri-reference",
             "type" : "string"
           },
           "status" : {

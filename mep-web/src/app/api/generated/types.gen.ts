@@ -52,7 +52,7 @@ export type ProblemDetail = {
      */
     errors: Array<FieldViolation>;
     /**
-     * Đường dẫn của request gây lỗi, không kèm query
+     * Đường dẫn tương đối của request gây lỗi (URI reference, RFC 9457), không kèm query
      */
     instance: string;
     /**

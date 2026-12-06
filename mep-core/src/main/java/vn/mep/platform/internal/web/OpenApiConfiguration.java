@@ -140,7 +140,10 @@ class OpenApiConfiguration {
         schema.addProperty("detail", new StringSchema().description("Câu tiếng Việt hiển thị được cho người dùng"));
         schema.addProperty(
                 "instance",
-                new StringSchema().format("uri").description("Đường dẫn của request gây lỗi, không kèm query"));
+                new StringSchema()
+                        .format("uri-reference")
+                        .description(
+                                "Đường dẫn tương đối của request gây lỗi (URI reference, RFC 9457), không kèm query"));
         schema.addProperty(
                 "code",
                 new StringSchema()

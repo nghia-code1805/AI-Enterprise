@@ -152,6 +152,11 @@ class OpenApiConventionsIT {
         List<String> required = new ArrayList<>();
         problem.path("required").forEach(name -> required.add(name.asString()));
         assertThat(required).containsExactlyInAnyOrderElementsOf(members);
+        // `instance` là đường dẫn tương đối như "/api/me": URI reference, không phải URI tuyệt đối (RFC 9457).
+        assertThat(problem.path("properties").path("instance").path("format").asString())
+                .isEqualTo("uri-reference");
+        assertThat(problem.path("properties").path("type").path("format").asString())
+                .isEqualTo("uri");
         assertThat(problem.path("properties").path("code").path("pattern").asString())
                 .isEqualTo("^MEP-[A-Z0-9]+(-[A-Z0-9]+)+$");
         assertThat(problem.path("properties").path("traceId").path("pattern").asString())
