@@ -18,13 +18,22 @@ import { AuthService } from '../auth/auth.service';
         Chưa hoàn tất được việc đăng nhập. Nguyên nhân thường gặp: kết nối tới máy chủ đăng nhập bị gián đoạn hoặc đồng
         hồ máy tính lệch giờ. Hãy thử lại; nếu vẫn lỗi, báo bộ phận hỗ trợ.
       </p>
-      <button type="button" class="mep-button" (click)="retry()">Thử đăng nhập lại</button>
-      <button type="button" class="mep-button" (click)="signOut()">Đăng xuất</button>
+      @if (auth.loggingOut()) {
+        <p role="status" data-testid="signing-out">Đang đăng xuất…</p>
+      } @else {
+        @if (auth.logoutFailed()) {
+          <p role="alert" data-testid="logout-failed">Không đăng xuất được. Hãy thử lại.</p>
+        }
+        <button type="button" class="mep-button" (click)="retry()">Thử đăng nhập lại</button>
+        <button type="button" class="mep-button" (click)="signOut()">
+          {{ auth.logoutFailed() ? 'Thử đăng xuất lại' : 'Đăng xuất' }}
+        </button>
+      }
     </main>
   `,
 })
 export class LoginErrorPage {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
 
   protected retry(): void {
     this.auth.retryLogin('/');

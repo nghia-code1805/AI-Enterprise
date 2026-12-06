@@ -14,6 +14,8 @@ describe('trang tĩnh của shell', () => {
   const retryLogin = vi.fn();
   const logout = vi.fn(() => Promise.resolve());
   const redirecting = signal(false);
+  const loggingOut = signal(false);
+  const logoutFailed = signal(false);
   const reloadSession = vi.fn(() => Promise.resolve());
 
   beforeEach(() => {
@@ -21,12 +23,17 @@ describe('trang tĩnh của shell', () => {
     retryLogin.mockClear();
     logout.mockClear();
     redirecting.set(false);
+    loggingOut.set(false);
+    logoutFailed.set(false);
     reloadSession.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: SessionStore, useValue: { status } },
-        { provide: AuthService, useValue: { retryLogin, logout, redirectingToLogin: redirecting } },
+        {
+          provide: AuthService,
+          useValue: { retryLogin, logout, redirectingToLogin: redirecting, loggingOut, logoutFailed },
+        },
         { provide: AppBootstrap, useValue: { reloadSession } },
       ],
     });
@@ -100,6 +107,25 @@ describe('trang tĩnh của shell', () => {
       expect(button?.textContent?.trim()).toBe('Thử đăng nhập lại');
       button?.click();
       expect(retryLogin).toHaveBeenCalledTimes(1);
+    });
+
+    it('đang đăng xuất: hiện "Đang đăng xuất…" thay cho các nút', () => {
+      loggingOut.set(true);
+      const page = render(LoginErrorPage);
+      expect(page.textContent).toContain('Đang đăng xuất');
+      expect(page.querySelectorAll('button')).toHaveLength(0);
+    });
+
+    it('đăng xuất không xong: báo lỗi và nút đổi thành "Thử đăng xuất lại"', () => {
+      logoutFailed.set(true);
+      const page = render(LoginErrorPage);
+      expect(page.querySelector('[data-testid="logout-failed"]')?.textContent).toContain('Không đăng xuất được');
+      const button = Array.from(page.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Thử đăng xuất lại',
+      );
+      expect(button).toBeDefined();
+      button?.click();
+      expect(logout).toHaveBeenCalledTimes(1);
     });
 
     it('có nút "Đăng xuất" (đổi tài khoản khi SSO tự đăng nhập lại cùng người dùng) gọi logout()', () => {

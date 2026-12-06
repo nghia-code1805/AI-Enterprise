@@ -158,6 +158,9 @@ export class AuthService {
   private readonly loggingOutState = signal(false);
   private readonly logoutFailedState = signal(false);
   private logoutTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Số thứ tự lần `logout()` đang tính: kết quả muộn của lần cũ không được đè trạng thái của lần mới. */
+  private logoutAttempt = 0;
+  private redirectTimer: ReturnType<typeof setTimeout> | null = null;
   /** Lần làm mới đang chạy (single-flight của {@link refreshSession}). */
   private refreshing: Promise<boolean> | null = null;
 
@@ -269,13 +272,17 @@ export class AuthService {
    * Nút "Đăng nhập"/"Đăng nhập lại" do người dùng bấm phải gọi {@link retryLogin}, không gọi hàm này.
    */
   login(returnUrl?: string): boolean {
+    // Đang đăng xuất: request 401 còn bay không được chạy đua với end_session bằng một lần đăng nhập mới.
+    if (this.loggingOutState()) {
+      return true;
+    }
     const now = this.now();
     if (this.redirectingSince !== null) {
       if (now - this.redirectingSince < REDIRECT_WAIT_MS) {
         return true;
       }
       this.redirectingSince = null;
-      this.redirectingState.set(false);
+      this.setRedirecting(false);
     }
     if (this.loginErrorState()) {
       return false;
@@ -297,7 +304,7 @@ export class AuthService {
     storageRemove(LOGIN_FAILED_AT_KEY);
     storageRemove(AUTO_LOGIN_AT_KEY);
     this.redirectingSince = null;
-    this.redirectingState.set(false);
+    this.setRedirecting(false);
     this.startLogin(returnUrl);
   }
 
@@ -310,8 +317,26 @@ export class AuthService {
     }
     storageWrite(AUTO_LOGIN_AT_KEY, new Date(this.now()).toISOString());
     this.redirectingSince = this.now();
-    this.redirectingState.set(true);
-    this.oidc.authorize();
+    this.setRedirecting(true);
+    // Hết hạn chờ mà trang vẫn còn (authorize lỗi âm thầm: Keycloak sập, CORS…) thì tắt cờ, trang 404 hiện lại bình thường.
+    this.redirectTimer = setTimeout(() => this.setRedirecting(false), REDIRECT_WAIT_MS);
+    try {
+      this.oidc.authorize();
+    } catch {
+      console.error('Không chuyển được sang trang đăng nhập.');
+      this.redirectingSince = null;
+      this.setRedirecting(false);
+      this.loginErrorState.set(true);
+    }
+  }
+
+  /** Đặt cờ `redirectingToLogin`; luôn hủy hạn cũ (lần đặt mới tự đặt hạn của nó). */
+  private setRedirecting(value: boolean): void {
+    if (this.redirectTimer !== null) {
+      clearTimeout(this.redirectTimer);
+      this.redirectTimer = null;
+    }
+    this.redirectingState.set(value);
   }
 
   /**
@@ -324,10 +349,15 @@ export class AuthService {
    * tới hết hạn (≤ 300 giây).
    */
   async logout(): Promise<void> {
+    // Bấm đôi (hay gọi lại khi đang chạy): bỏ qua, đang có một lần đăng xuất rồi.
+    if (this.loggingOutState()) {
+      return;
+    }
+    const attempt = (this.logoutAttempt += 1);
     this.clearLogoutTimer();
     this.logoutFailedState.set(false);
     this.loggingOutState.set(true);
-    this.logoutTimer = setTimeout(() => this.giveUpLogout(), LOGOUT_WAIT_MS);
+    this.logoutTimer = setTimeout(() => this.giveUpLogout(attempt), LOGOUT_WAIT_MS);
     let failed = false;
     storageRemove(RETURN_URL_KEY);
     storageRemove(AUTO_LOGIN_AT_KEY);
@@ -347,7 +377,7 @@ export class AuthService {
       this.oidc.logoffLocal();
     }
     if (failed) {
-      this.giveUpLogout();
+      this.giveUpLogout(attempt);
     }
   }
 
@@ -359,7 +389,10 @@ export class AuthService {
   }
 
   /** Đăng xuất không xong: thoát trạng thái "đang đăng xuất" để giao diện cho thử lại. */
-  private giveUpLogout(): void {
+  private giveUpLogout(attempt: number): void {
+    if (attempt !== this.logoutAttempt) {
+      return; // kết quả muộn của lần đăng xuất cũ
+    }
     this.clearLogoutTimer();
     this.loggingOutState.set(false);
     this.logoutFailedState.set(true);

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import {
   AUTO_LOGIN_AT_KEY,
   AUTO_LOGIN_WINDOW_MS,
@@ -254,6 +254,81 @@ describe('AuthService', () => {
 
     it('logoutFailed false khi mới dựng', () => {
       expect(service.logoutFailed()).toBe(false);
+    });
+  });
+
+  describe('đăng xuất lần sau không bị lần trước đè', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('bấm đôi: lần thứ hai bị bỏ qua, chỉ một lần thu hồi', async () => {
+      oidc.logoffAndRevokeTokens.mockReturnValue(NEVER);
+      void service.logout();
+      void service.logout();
+      expect(oidc.logoffAndRevokeTokens).toHaveBeenCalledTimes(1);
+    });
+
+    it('lần A từ chối muộn khi lần B đang chờ: trạng thái của B nguyên vẹn', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const lateA = new Subject<null>();
+      oidc.logoffAndRevokeTokens.mockReturnValueOnce(lateA).mockReturnValueOnce(NEVER);
+      oidc.logoff.mockReturnValue(throwError(() => new Error('x')) as Observable<unknown>);
+      void service.logout(); // A
+      await vi.advanceTimersByTimeAsync(LOGOUT_WAIT_MS + 1);
+      expect(service.logoutFailed()).toBe(true);
+      void service.logout(); // B ("Thử đăng xuất lại")
+      expect(service.loggingOut()).toBe(true);
+      expect(service.logoutFailed()).toBe(false);
+      lateA.error(new Error('muộn')); // A kết thúc lỗi sau khi B đã bắt đầu
+      await vi.advanceTimersByTimeAsync(0);
+      expect(service.loggingOut()).toBe(true);
+      expect(service.logoutFailed()).toBe(false);
+      await vi.advanceTimersByTimeAsync(LOGOUT_WAIT_MS - 1); // hạn của B không bị A xóa
+      expect(service.loggingOut()).toBe(true);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(service.logoutFailed()).toBe(true);
+    });
+
+    it('đang đăng xuất thì login() tự động không chuyển sang Keycloak (không chạy đua với end_session)', () => {
+      oidc.logoffAndRevokeTokens.mockReturnValue(NEVER);
+      void service.logout();
+      expect(service.login('/sales')).toBe(true);
+      expect(oidc.authorize).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('redirectingToLogin tự tắt', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('hết REDIRECT_WAIT_MS mà trang vẫn còn (authorize lỗi âm thầm): cờ tắt', async () => {
+      vi.useFakeTimers();
+      service.login('/sales');
+      expect(service.redirectingToLogin()).toBe(true);
+      await vi.advanceTimersByTimeAsync(REDIRECT_WAIT_MS - 1);
+      expect(service.redirectingToLogin()).toBe(true);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(service.redirectingToLogin()).toBe(false);
+    });
+
+    it('authorize() ném đồng bộ: cờ tắt ngay và báo loginError (không kẹt "đang chuyển")', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      oidc.authorize.mockImplementation(() => {
+        throw new Error('không tải được well-known');
+      });
+      expect(() => service.login('/sales')).not.toThrow();
+      expect(service.redirectingToLogin()).toBe(false);
+      expect(service.loginError()).toBe(true);
+    });
+
+    it('retryLogin() đặt lại hạn: hạn của lần trước không tắt cờ của lần sau', async () => {
+      vi.useFakeTimers();
+      service.login('/sales');
+      await vi.advanceTimersByTimeAsync(REDIRECT_WAIT_MS - 1000);
+      service.retryLogin('/sales');
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(service.redirectingToLogin()).toBe(true);
+      await vi.advanceTimersByTimeAsync(REDIRECT_WAIT_MS);
+      expect(service.redirectingToLogin()).toBe(false);
     });
   });
 
