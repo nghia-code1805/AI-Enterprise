@@ -111,6 +111,11 @@ describe('toApiError', () => {
     expect(error.message).toMatch(/kết nối/i);
   });
 
+  it('code của nhóm dài hơn 4 ký tự hay có chữ số (đúng mẫu của lõi) vẫn được nhận', () => {
+    const error = toApiError(response(422, { code: 'MEP-ABCDE-X1', title: 't', detail: 'd' }));
+    expect(error.code).toBe('MEP-ABCDE-X1');
+  });
+
   it.each([
     ['null', null],
     ['số', 42],

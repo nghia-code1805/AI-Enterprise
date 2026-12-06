@@ -1,9 +1,10 @@
-import { HttpContext, HttpContextToken, provideHttpClient } from '@angular/common/http';
+import { HttpContext, HttpContextToken, HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from './api-base-url';
-import { ApiClient, OperationData } from './api-client';
+import { ApiClient, OperationData, readETag } from './api-client';
+import { ApiError, ErrorCodes } from './api-error';
 import type { MeData, MeResponse, MeResponses, UpdatesData, UpdatesResponses } from './generated';
 
 /** Thao tác giả dạng `PUT /api/things/{id}` có thân, để thử thay `{id}` và `If-Match`. */
@@ -120,11 +121,27 @@ describe('ApiClient', () => {
     expect(result?.body).toEqual({ name: 'x' });
   });
 
-  it('getWithETag báo lỗi khi phản hồi không có ETag', () => {
-    let error: unknown;
-    client.getWithETag<MeData, MeResponses>({ url: '/api/me' }).subscribe({ error: (e: unknown) => (error = e) });
-    http.expectOne(`${BASE}/api/me`).flush({});
-    expect(error).toBeInstanceOf(Error);
+  it.each([
+    ['không có ETag', {}],
+    ['ETag rỗng', { ETag: '' }],
+    ['ETag chỉ có khoảng trắng', { ETag: '   ' }],
+  ])(
+    'getWithETag báo ApiError MEP-WEB-UNEXPECTED khi phản hồi %s (không để If-Match rỗng lọt đi)',
+    (_name, headers) => {
+      let error: unknown;
+      client.getWithETag<MeData, MeResponses>({ url: '/api/me' }).subscribe({ error: (e: unknown) => (error = e) });
+      http.expectOne(`${BASE}/api/me`).flush({}, { headers });
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).code).toBe(ErrorCodes.UNEXPECTED);
+      expect((error as ApiError).status).toBe(200);
+    },
+  );
+
+  it('readETag trả ETag nguyên dạng, ném ApiError khi thiếu hay rỗng', () => {
+    expect(readETag(new HttpHeaders({ ETag: '"3"' }), 200, '/x')).toBe('"3"');
+    expect(readETag(new HttpHeaders({ ETag: 'W/"3"' }), 200, '/x')).toBe('W/"3"');
+    expect(() => readETag(new HttpHeaders(), 201, '/x')).toThrow(ApiError);
+    expect(() => readETag(new HttpHeaders({ ETag: ' ' }), 201, '/x')).toThrow(ApiError);
   });
 
   it('ifMatch đặt header If-Match nguyên văn; không có ifMatch thì không có header', () => {

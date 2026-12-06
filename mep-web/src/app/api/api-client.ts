@@ -1,7 +1,8 @@
-import { HttpClient, HttpContext, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, throwError } from 'rxjs';
 import { API_BASE_URL } from './api-base-url';
+import { ApiError, ErrorCodes } from './api-error';
 
 /** Hình dạng chung của kiểu `XxxData` do generator sinh cho mỗi thao tác. */
 export interface OperationData {
@@ -19,6 +20,23 @@ export interface ApiOptions {
   context?: HttpContext;
   /** Giá trị `If-Match` nguyên văn, thường là `ETag` của lần đọc trước (kể cả dấu nháy: `"3"`). */
   ifMatch?: string;
+}
+
+/**
+ * Đọc `ETag` của một phản hồi thành công, nguyên dạng (kể cả dấu nháy). Thiếu hay rỗng thì ném `ApiError`
+ * `MEP-WEB-UNEXPECTED` (lõi luôn đặt `ETag` cho tài nguyên có `version`): một `If-Match` rỗng sau này chỉ ra 400 khó hiểu.
+ */
+export function readETag(headers: HttpHeaders, status: number, url: string): string {
+  const etag = headers.get('ETag');
+  if (etag === null || etag.trim() === '') {
+    throw new ApiError({
+      status,
+      code: ErrorCodes.UNEXPECTED,
+      title: 'Lỗi ngoài dự kiến',
+      detail: `Hệ thống phản hồi thiếu thông tin phiên bản (ETag) của ${url}. Thử lại sau hoặc báo bộ phận hỗ trợ.`,
+    });
+  }
+  return etag;
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -47,13 +65,10 @@ export class ApiClient {
     options?: ApiOptions,
   ): Observable<{ body: SuccessBody<TResponses>; etag: string }> {
     return this.requestResponse<SuccessBody<TResponses>>('GET', data, undefined, options).pipe(
-      map((response) => {
-        const etag = response.headers.get('ETag');
-        if (etag === null) {
-          throw new Error(`Phản hồi của ${data.url} không có ETag.`);
-        }
-        return { body: response.body as SuccessBody<TResponses>, etag };
-      }),
+      map((response) => ({
+        body: response.body as SuccessBody<TResponses>,
+        etag: readETag(response.headers, response.status, data.url),
+      })),
     );
   }
 
