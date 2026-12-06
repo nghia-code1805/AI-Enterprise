@@ -24,6 +24,18 @@ Hạ tầng: load balancer, 2 bản core-api, core-worker, PostgreSQL chính + b
 - [ ] Đăng nhập hai lớp cho vai trò duyệt tiền, khóa kỳ, quản trị
 - [ ] Hạ tầng staging + rolling deploy
 
+## Việc chuyển từ M7 (frontend)
+
+Việc review cuối M7 đã hoãn có chủ ý, theo lúc cần làm (đánh dấu khi xong, không phải checklist của cổng):
+
+- Khi có **endpoint danh sách hay chứng từ đầu tiên**: test kiểu cho bản chép `PageResult`/`DocumentStatus` (khẳng định kiểu sinh ra gán được cho bản chép, hoặc bỏ bản chép); hàm phân trang số học; `putWithETag`/`patchWithETag`/`postWithETag` ở `ApiClient`; thân `204` (null); trang rỗng sau khi xóa hết bản ghi của trang cuối; chuyển trạng thái chứng từ có cần `If-Match` không; `required` trên thân request của kiểu sinh; `StringSchema` (kiểu `decimal`) cho DTO tiền.
+- Khi có **trường `LocalDate` đầu tiên**: `viDate` mới xử lý `Instant`/`OffsetDateTime`, thêm ca ngày không giờ.
+- Khi có **xuất file đầu tiên**: thân lỗi dạng blob (đọc `problem+json` từ `Blob` để ra đúng `ApiError`).
+- **Gói a11y và tra cứu**: `mep-money` đang `display: block`; id `aria` của `mep-field-error`; `aria-label` của ô tra cứu; kịch bản e2e tra cứu ("gõ ab, bấm mục đầu trong 300 ms…"); watchdog và nút "Quay lại" ở màn `logoutFailed`; liên kết "bỏ qua tới nội dung" (skip link); đích của `retryLogin('/')`.
+- Khi lõi trả **tên tenant** ở `/api/me`: shell hiện tên thay cho mã.
+- **Quyết định giấy phép PrimeNG/PrimeUI** trước khi phát hành thật (hiện e2e chạy với khóa tùy chọn qua môi trường, `MEP_E2E_PRIME_LICENSE_KEY`).
+- **Lần chạy đầu của job CI `web-e2e` trên ubuntu** (mới chạy ở máy Windows dev): theo dõi thời gian, RAM VM Docker và artifact.
+
 ## Cổng kiểm tra
 
 - [ ] Tạo doanh nghiệp thuê mới, nạp đủ danh mục mẫu

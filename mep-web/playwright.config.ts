@@ -17,7 +17,9 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: WEB_ORIGIN,
-    trace: 'retain-on-failure',
+    // Vết (trace) ghi cả thân phản hồi, kể cả `/config.json` mà `serve-dist.mjs` dựng từ MEP_E2E_PRIME_LICENSE_KEY: có khóa
+    // PrimeUI thì tắt vết để khóa không lọt vào báo cáo hay artifact.
+    trace: process.env['MEP_E2E_PRIME_LICENSE_KEY'] ? 'off' : 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

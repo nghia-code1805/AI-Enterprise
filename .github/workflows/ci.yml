@@ -158,6 +158,8 @@ jobs:
         working-directory: mep-web
         run: npm run build
 
+      # Không đặt MEP_E2E_PRIME_LICENSE_KEY làm secret của CI: khóa vào `/config.json` của e2e và artifact báo cáo
+      # (đã tắt vết Playwright khi có khóa, nhưng đừng dựa vào đó) là nơi không nên có khóa.
       - name: Chạy e2e trên stack thật
         working-directory: mep-web
         run: bash e2e/stack.sh test

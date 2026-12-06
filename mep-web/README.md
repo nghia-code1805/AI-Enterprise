@@ -82,8 +82,8 @@ Cấu hình production (cache, CSP, realm thật): [docs/ops/trien-khai.md](../d
 ## Ghi dữ liệu, polling và lỗi
 
 - **`POST`**: luôn qua `IdempotentCommand` (`execute()` sinh `Idempotency-Key` mới cho mỗi lần bấm, `retry()` gửi lại đúng khóa). `POST` thiếu khóa bị chặn trước khi gửi. Chỉ `GET`/`HEAD` tự thử lại khi mất mạng hay 502/503/504.
-- **Sửa có `ETag`**: `withDocument` giữ `etag` của lần đọc và gửi `If-Match`; 409 `MEP-API-CONFLICT` hiện hộp thoại "Tải lại / Giữ bản đang sửa", không tự ghi đè.
-- **Polling**: một `UpdatesService` cho cả ứng dụng hỏi `GET /api/updates` mỗi 15 giây, ngừng khi tab ẩn, hỏi ngay khi hiện lại, lỗi thì giãn dần tới 5 phút (băng "Mất kết nối…" từ lần lỗi thứ 3). Store đăng ký bằng `UpdatesService.watch(topic, listener)`; `reset` thì tải lại toàn bộ.
+- **Sửa có `ETag`**: `withDocument` giữ `etag` của lần đọc và gửi `If-Match`; 409 `MEP-API-CONFLICT` hiện hộp thoại "Tải lại / Giữ bản đang sửa", không tự ghi đè. "Thử lại" của `save` gửi đúng `If-Match` của lần bấm (không đọc lại `etag` của kho), nên nếu người khác đã lưu giữa chừng thì ra 409 chứ không ghi đè; `load`/`reload` đứng yên khi đang lưu hay chuyển trạng thái.
+- **Polling**: một `UpdatesService` cho cả ứng dụng hỏi `GET /api/updates` mỗi 15 giây, ngừng khi tab ẩn, hỏi ngay khi hiện lại, lỗi thì giãn dần tới 5 phút (băng "Mất kết nối…" từ lần lỗi thứ 3); thân 200 sai dạng tính là lỗi (cùng backoff, giữ `version` cũ); hiện lại tab khi đang giãn cách chỉ hẹn phần còn lại của giãn cách. Store đăng ký bằng `UpdatesService.watch(topic, listener)`; `reset` thì tải lại toàn bộ.
 - **Lỗi**: rẽ nhánh theo `code` của `ProblemDetail` (`ERROR_POLICY` ở `core/errors/error-policy.ts`, theo cột "Giao diện nên" của [docs/api/ma-loi.md](../docs/api/ma-loi.md)), không theo `detail`. Thông báo luôn kèm `traceId` và nút chép. Lỗi theo field gắn vào form bằng `applyFieldErrors`. Thêm mã ở `ma-loi.md` thì thêm dòng ở `ERROR_POLICY` (`npm run check:error-codes`).
 
 ## Kiểm thử
@@ -98,7 +98,7 @@ Cấu hình production (cache, CSP, realm thật): [docs/ops/trien-khai.md](../d
 
 - Điều kiện: JAR của lõi (ở gốc repo `./mvnw -B -pl mep-core -am package -DskipTests`, JDK 21), `npm run build`, Docker đang chạy, `npx playwright install chromium`.
 - `bash e2e/stack.sh up` chỉ dựng để chạy `npx playwright test` nhiều lần; xong thì `bash e2e/stack.sh down`.
-- Biến tùy chọn: `MEP_E2E_PORT_BASE` (đổi cổng gốc), `MEP_E2E_WAIT_SECONDS`, `MEP_E2E_KEEP_IMAGE`, `MEP_E2E_PRIME_LICENSE_KEY` (khóa PrimeUI, chỉ qua môi trường).
+- Biến tùy chọn: `MEP_E2E_PORT_BASE` (đổi cổng gốc), `MEP_E2E_WAIT_SECONDS`, `MEP_E2E_KEEP_IMAGE`, `MEP_E2E_PRIME_LICENSE_KEY` (khóa PrimeUI, chỉ qua môi trường). **Cảnh báo:** khóa đi vào `/config.json` do `serve-dist.mjs` phục vụ, nên có khóa thì `playwright.config.ts` tắt vết (`trace: 'off'`) để thân phản hồi không vào báo cáo; không đặt biến này làm secret của CI và không tải báo cáo e2e lên nơi công khai khi dùng khóa.
 - Log khi lỗi ở `e2e/.out/` (CI tải lên thành artifact). Stack dùng tới ~2,2 GiB RAM trong VM Docker.
 
 ## CSP và CSS quan trọng
