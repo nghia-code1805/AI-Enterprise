@@ -77,6 +77,10 @@ function isOption(value: unknown): value is LookupOption {
  * "ngắn sau khi cắt" cũng chỉ tắt cờ, không gán gợi ý mới. **Khi nâng PrimeNG phải kiểm lại** `search()`, effect trong
  * constructor, `handleSuggestionsChange()` và `updateInputWithForceSelection()`: các spec "tìm xong thì mở", "mất
  * focus" và "chữ đang gõ không bị xóa" sẽ đỏ nếu hành vi đổi.
+ *
+ * Gợi ý cũ (kể cả thông điệp "Không có kết quả" cũ) còn hiện trong lúc đang tìm mới; dòng "Đang tìm…" báo trạng thái. Chọn
+ * một mục hủy lần tìm đang chờ debounce hoặc đang bay (`cancelled`), nên kết quả của chuỗi cũ không mở lại danh sách đè
+ * lên lựa chọn.
  */
 @Component({
   selector: 'mep-lookup',
@@ -250,6 +254,8 @@ export class MepLookup implements ControlValueAccessor {
   /** PrimeNG báo lựa chọn đổi: đối tượng là đã chọn, `null` là đã xóa (kể cả `forceSelection` xóa khi rời ô). */
   protected onModelChange(model: unknown): void {
     if (isOption(model)) {
+      // Đã chọn: hủy lần tìm đang chờ debounce hoặc đang bay, kẻo kết quả về muộn mở lại danh sách đè lên lựa chọn.
+      this.cancelled.next();
       this.known.set(model.id, model);
       this.selected.set(model);
       this.emit(model.id);

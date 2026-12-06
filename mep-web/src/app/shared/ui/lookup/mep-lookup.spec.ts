@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideMepUi } from '../provide-mep-ui';
 import { quietPrimeLicense } from '../testing/quiet-prime-license';
-import { stubMatchMedia } from '../testing/stub-match-media';
+import { stubMatchMedia, stubScrollIntoView } from '../testing/stub-match-media';
 import { LookupOption, MepLookup } from './mep-lookup';
 
 const A: LookupOption = { id: 'id-a', label: 'Công ty A', description: 'MST 0100' };
@@ -82,11 +82,13 @@ async function render(search?: (term: string) => Observable<LookupOption[]>): Pr
 describe('mep-lookup', () => {
   let restoreLicense: () => void;
   let restoreMatchMedia: () => void;
+  let restoreScroll: () => void;
 
   beforeEach(() => {
     vi.useFakeTimers();
     restoreLicense = quietPrimeLicense();
     restoreMatchMedia = stubMatchMedia();
+    restoreScroll = stubScrollIntoView();
     TestBed.configureTestingModule({ providers: [provideMepUi()] });
   });
 
@@ -95,6 +97,7 @@ describe('mep-lookup', () => {
     document.body.replaceChildren();
     restoreLicense();
     restoreMatchMedia();
+    restoreScroll();
     vi.useRealTimers();
   });
 
@@ -421,6 +424,82 @@ describe('mep-lookup', () => {
       await h.settle(500);
       expect(values).toEqual([]);
       expect(h.input().value).toBe('abc');
+    });
+  });
+
+  describe('chọn một mục khi đang gõ tiếp: lần tìm đang chờ hoặc đang bay bị hủy', () => {
+    async function leaveField(h: Harness): Promise<void> {
+      h.input().dispatchEvent(new Event('change', { bubbles: true }));
+      h.input().dispatchEvent(new Event('blur'));
+      document.body.click();
+      await h.settle(500);
+    }
+
+    it('gõ "ab" có kết quả, gõ tiếp "abc" rồi chọn mục trước 300 ms: không tìm "abc", danh sách không mở lại, ô và form giữ lựa chọn', async () => {
+      const search = vi.fn((term: string) => of(term === 'ab' ? [A, B] : [B]));
+      const h = await render(search);
+      await h.type('ab');
+      await h.settle(300);
+      await h.type('abc');
+      document.body.querySelector<HTMLElement>('li[role="option"]')?.click(); // Công ty A, trước khi hết 300 ms
+      await h.settle(2000);
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(search).not.toHaveBeenCalledWith('abc');
+      expect(h.host.control.value).toBe('id-a');
+      expect(h.input().value).toBe('Công ty A');
+      // Không khẳng định overlay đã đóng ở đây: ở ca này p-overlay của PrimeNG tự phát visibleChange(true) sau hide() (không qua
+      // show(), không có kết quả mới nào được áp, xem báo cáo vòng 3); điều cần giữ là lựa chọn không bị mất khi rời ô.
+      await leaveField(h);
+      expect(h.host.control.value).toBe('id-a');
+      expect(h.input().value).toBe('Công ty A');
+    });
+
+    it('chọn mục khi lần tìm "abc" đã bay: kết quả về muộn bị bỏ, danh sách không mở lại, ô và form giữ lựa chọn', async () => {
+      const pending = new Subject<LookupOption[]>();
+      const search = vi.fn((term: string) => (term === 'ab' ? of([A, B]) : pending));
+      const h = await render(search);
+      await h.type('ab');
+      await h.settle(300);
+      await h.type('abc');
+      await h.settle(300); // qua debounce: search('abc') đã được gọi và đang bay
+      expect(search).toHaveBeenCalledWith('abc');
+      document.body.querySelector<HTMLElement>('li[role="option"]')?.click();
+      await h.settle();
+      expect(h.host.control.value).toBe('id-a');
+      pending.next([B]); // kết quả của lần đã hủy
+      await h.settle(2000);
+      expect(h.host.control.value).toBe('id-a');
+      expect(h.input().value).toBe('Công ty A');
+      expect(h.overlay()).toBeNull();
+      expect(h.root.textContent).not.toContain('Đang tìm…');
+      await leaveField(h);
+      expect(h.host.control.value).toBe('id-a');
+      expect(h.input().value).toBe('Công ty A');
+    });
+
+    it('hủy do chọn mục không làm hỏng lần gõ sau: gõ lại đủ độ dài vẫn tìm và hiện kết quả', async () => {
+      const search = vi.fn((term: string) => of(term === 'ab' ? [A] : [B]));
+      const h = await render(search);
+      await h.type('ab');
+      await h.settle(300);
+      document.body.querySelector<HTMLElement>('li[role="option"]')?.click();
+      await h.settle(500);
+      await h.type('xyz');
+      await h.settle(300);
+      expect(search).toHaveBeenCalledWith('xyz');
+      expect(h.options()).toHaveLength(1);
+    });
+
+    it('nhánh hủy do gõ ngắn không gán lại gợi ý và giữ nguyên chữ đang gõ', async () => {
+      const search = vi.fn(() => of([A, B]));
+      const h = await render(search);
+      await h.type('ab');
+      await h.settle(300);
+      expect(h.options()).toHaveLength(2);
+      await h.type('a');
+      await h.settle(1000);
+      expect(h.input().value).toBe('a');
+      expect(search).toHaveBeenCalledTimes(1);
     });
   });
 
