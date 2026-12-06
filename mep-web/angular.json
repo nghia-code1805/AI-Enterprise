@@ -63,6 +63,7 @@
                 "scripts": true,
                 "styles": {
                   "minify": true,
+                  "removeSpecialComments": true,
                   "inlineCritical": false
                 },
                 "fonts": true

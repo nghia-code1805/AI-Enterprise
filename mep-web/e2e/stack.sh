@@ -206,7 +206,9 @@ start_stack
 (
   while true; do
     echo "--- $(date +%H:%M:%S)"
-    docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(compose ps -q) 2>/dev/null || true
+    ids=$(compose ps -q 2>/dev/null || true)
+    # `docker stats` không đối số liệt kê MỌI container đang chạy (kể cả của project dev): chỉ gọi khi có id của project này.
+    [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids 2>/dev/null || true
     sleep 10
   done
 ) >"$OUT_DIR/docker-stats.log" 2>&1 &
@@ -217,4 +219,5 @@ cd "$WEB_DIR"
 npx playwright test
 echo
 echo "--- Bộ nhớ container sau khi chạy ---"
-docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' $(compose ps -q) || true
+ids=$(compose ps -q || true)
+[ -z "$ids" ] || docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' $ids || true

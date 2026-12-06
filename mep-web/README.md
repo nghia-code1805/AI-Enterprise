@@ -11,6 +11,10 @@ Frontend Angular của MEP; build riêng bằng npm, phát hành dạng file tĩ
 - Chứng từ hiển thị theo vòng đời Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ; chứng từ đã ghi sổ không có nút sửa/xóa, chỉ có "lập chứng từ đảo".
 - Giao diện tiếng Việt.
 
+## CSP và CSS quan trọng
+
+Bản production được phục vụ với `script-src 'self'` (e2e dùng đúng chính sách này, xem `e2e/serve-dist.mjs`). Vì vậy `angular.json` đặt `optimization.styles.inlineCritical: false` ở cấu hình `production`: mặc định, bộ tối ưu (beasties) chèn CSS quan trọng vào `index.html` kèm một script nội tuyến đổi `media="print"` của stylesheet chính thành `all`; CSP chặn script đó nên CSS chính không bao giờ được áp và console báo vi phạm. Đừng bật lại `inlineCritical` nếu chưa đổi CSP (ví dụ thêm băm sha256 của script). Task 15 chép mục này vào ADR 0018.
+
 ## Khóa PrimeNG cục bộ
 
 PrimeNG 22 theo giấy phép PrimeUI và cần khóa (Community hoặc Commercial). Không có khóa thì ứng dụng vẫn chạy nhưng PrimeNG ghi cảnh báo `[PrimeUI]` ở console và hiện biểu ngữ "Invalid PrimeUI License" ở góc màn hình.

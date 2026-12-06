@@ -120,7 +120,10 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
-  createReadStream(file).pipe(res);
+  const stream = createReadStream(file);
+  // File biến mất hoặc không đọc được giữa lúc phục vụ: kết thúc response thay vì làm sập máy chủ.
+  stream.on('error', () => res.destroy());
+  stream.pipe(res);
 });
 
 server.on('error', (error) => {
