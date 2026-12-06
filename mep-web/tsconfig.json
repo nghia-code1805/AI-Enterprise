@@ -20,6 +20,7 @@
       "@core/*": ["./src/app/core/*"],
       "@shared/*": ["./src/app/shared/*"],
       "@ui": ["./src/app/shared/ui/index.ts"],
+      "@ui/shell": ["./src/app/shared/ui/shell.ts"],
       "@features/*": ["./src/app/features/*"]
     }
   },

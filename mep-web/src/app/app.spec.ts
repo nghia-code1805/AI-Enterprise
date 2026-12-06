@@ -1,13 +1,50 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { provideMepUi } from '@ui';
 import { App } from './app';
+import { MODULE_CATALOG } from './app.modules';
+import { routes } from './app.routes';
+import { AuthService } from './core/auth/auth.service';
+import { AppBootstrap } from './core/bootstrap/app-bootstrap';
+import { APP_MODULES } from './core/layout/app-module';
+import { SessionStore } from './core/session/session.store';
+import { UpdatesService } from './core/updates/updates.service';
 
 describe('App', () => {
   beforeEach(async () => {
+    // PrimeNG 22 cảnh báo thiếu khóa giấy phép ở console; test không kiểm điều đó.
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [
+        provideRouter(routes),
+        provideMepUi(),
+        { provide: APP_MODULES, useValue: MODULE_CATALOG },
+        {
+          provide: SessionStore,
+          useValue: {
+            status: signal('ready'),
+            displayName: signal('Người dùng thử'),
+            tenantId: signal('0193a000-0000-7000-8000-00000000000a'),
+            ensureLoaded: () => Promise.resolve(),
+            canAnyInModule: () => false,
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: { isAuthenticated: signal(true), loginError: signal(false), logout: vi.fn(), login: vi.fn() },
+        },
+        { provide: UpdatesService, useValue: { connectionLost: signal(false) } },
+        { provide: AppBootstrap, useValue: { reloadSession: vi.fn() } },
+      ],
     }).compileComponents();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
   });
 
   it('khởi tạo được component gốc', () => {
@@ -18,7 +55,25 @@ describe('App', () => {
   it('chứa vùng hiển thị của router', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('router-outlet')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('router-outlet')).not.toBeNull();
+  });
+
+  it('có đúng một mep-notify-host, dựng ngay lúc khởi động (trước mọi điều hướng)', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('mep-notify-host')).toHaveLength(1);
+  });
+
+  it('vẫn đúng một mep-notify-host sau khi vào shell và sang trang khác, kể cả trang ngoài shell', async () => {
+    const fixture = TestBed.createComponent(App);
+    const harness = await RouterTestingHarness.create();
+    fixture.detectChanges();
+    const count = () => (fixture.nativeElement as HTMLElement).querySelectorAll('mep-notify-host').length;
+    await harness.navigateByUrl('/');
+    expect(count()).toBe(1);
+    await harness.navigateByUrl('/khong-co-trang-nay');
+    expect(count()).toBe(1);
+    await harness.navigateByUrl('/dang-nhap-loi');
+    expect(count()).toBe(1);
   });
 });

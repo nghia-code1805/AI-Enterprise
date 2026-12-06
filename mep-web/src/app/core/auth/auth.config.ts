@@ -1,7 +1,6 @@
-import { EnvironmentProviders, inject, makeEnvironmentProviders, provideAppInitializer } from '@angular/core';
+import { EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { LogLevel, OpenIdConfiguration, provideAuth } from 'angular-auth-oidc-client';
 import { AppConfig, assertValidScope } from '../config/app-config';
-import { AuthService } from './auth.service';
 
 /**
  * Cấu hình `angular-auth-oidc-client` cho client công khai `mep-web` (ADR 0013, ADR 0018): authorization code + PKCE,
@@ -39,13 +38,10 @@ export function buildOidcConfig(config: AppConfig, origin: string = window.locat
 }
 
 /**
- * Bộ provider đăng nhập: thư viện OIDC cấu hình từ `config.json` và một app initializer gọi `AuthService.init()`
- * (`checkAuth`: xử lý callback `?code=…&state=…` rồi về `returnUrl`) trước khi giao diện dựng. Thiếu initializer thì
- * callback không được xử lý và người dùng đăng nhập xong vẫn bị coi là chưa đăng nhập.
+ * Provider của thư viện OIDC cấu hình từ `config.json`. **Không** đăng ký app initializer: `AppBootstrap.init()` gọi
+ * `AuthService.init()` (`checkAuth`: xử lý callback `?code=…&state=…`) rồi mới theo dõi phiên; các initializer chạy
+ * song song nên hai nơi cùng gọi `init()` sẽ xử lý callback hai lần.
  */
 export function provideMepAuth(config: AppConfig): EnvironmentProviders {
-  return makeEnvironmentProviders([
-    provideAuth({ config: buildOidcConfig(config) }),
-    provideAppInitializer(() => inject(AuthService).init()),
-  ]);
+  return makeEnvironmentProviders([provideAuth({ config: buildOidcConfig(config) })]);
 }

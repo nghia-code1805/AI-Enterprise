@@ -1,0 +1,21 @@
+import type { AppModule } from './core/layout/app-module';
+
+/**
+ * 11 phân hệ của lõi (bảng module ở CLAUDE.md gốc): mã khớp tên module và tiền tố mã quyền `<code>.`; `phase` là giai
+ * đoạn làm chức năng. Mỗi mục phải có một route lazy ở `app.routes.ts` và một thư mục `features/<code>` (có test).
+ */
+export const MODULE_CATALOG = [
+  { code: 'platform', label: 'Quản trị hệ thống', icon: 'pi pi-cog', phase: 0 },
+  { code: 'masterdata', label: 'Danh mục', icon: 'pi pi-database', phase: 0 },
+  { code: 'accounting', label: 'Kế toán', icon: 'pi pi-calculator', phase: 1 },
+  { code: 'finance', label: 'Tài chính', icon: 'pi pi-wallet', phase: 1 },
+  { code: 'sales', label: 'Bán hàng', icon: 'pi pi-shopping-cart', phase: 2 },
+  { code: 'purchasing', label: 'Mua hàng', icon: 'pi pi-shopping-bag', phase: 2 },
+  { code: 'inventory', label: 'Kho', icon: 'pi pi-box', phase: 2 },
+  { code: 'manufacturing', label: 'Sản xuất', icon: 'pi pi-wrench', phase: 3 },
+  { code: 'quality', label: 'Chất lượng', icon: 'pi pi-verified', phase: 3 },
+  { code: 'hr', label: 'Nhân sự', icon: 'pi pi-users', phase: 4 },
+  { code: 'reporting', label: 'Báo cáo', icon: 'pi pi-chart-bar', phase: 5 },
+] as const satisfies readonly AppModule[];
+
+export type ModuleCode = (typeof MODULE_CATALOG)[number]['code'];

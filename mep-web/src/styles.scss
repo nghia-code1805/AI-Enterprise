@@ -7,3 +7,43 @@
 
 /* Biểu tượng PrimeNG (`pi pi-*`): dùng cho nút, hộp thoại, bảng. */
 @import 'primeicons/primeicons.css';
+
+/* Khung và trang đứng riêng (ngoài shell). Style của ứng dụng không thuộc layer nên thắng PrimeNG. */
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: var(--p-text-color, #1e293b);
+  background: var(--p-content-background, #fff);
+}
+
+.mep-standalone {
+  display: block;
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+
+.mep-button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--p-primary-color, #1d4ed8);
+  border-radius: var(--p-content-border-radius, 6px);
+  background: var(--p-primary-color, #1d4ed8);
+  color: var(--p-primary-contrast-color, #fff);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mep-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mep-button:focus-visible {
+  outline: 2px solid var(--p-primary-color, #1d4ed8);
+  outline-offset: 2px;
+}

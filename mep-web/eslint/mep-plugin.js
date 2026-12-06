@@ -94,9 +94,9 @@ function resolveTarget(specifier, sourceRel) {
   return { kind: 'package' };
 }
 
-/** `shared/ui`, `shared/ui/index` và `shared/ui/index.ts` là cổng công khai của mep-ui. */
+/** `shared/ui`, `shared/ui/index` (kể cả `.ts`) và `shared/ui/shell` là hai cổng công khai của mep-ui (xem `shell.ts`). */
 function isUiIndex(rel) {
-  return /^shared\/ui(\/index(\.ts)?)?\/?$/.test(rel);
+  return /^shared\/ui(\/(index|shell)(\.ts)?)?\/?$/.test(rel);
 }
 
 /** Tên chuỗi của nguồn import (chuỗi hoặc template không có biểu thức), hoặc `null`. */
@@ -159,7 +159,7 @@ const layerBoundaries = {
         'Feature "{{from}}" không được import feature "{{to}}" ("{{spec}}"). ' +
         'Cách sửa: đưa phần dùng chung vào `shared` hoặc `core`; dữ liệu của module khác lấy qua API của lõi.',
       deepUi:
-        'Không import sâu vào mep-ui ("{{spec}}"). Chỉ import từ "@ui" (src/app/shared/ui/index.ts). ' +
+        'Không import sâu vào mep-ui ("{{spec}}"). Chỉ import từ "@ui" (src/app/shared/ui/index.ts) hoặc "@ui/shell" (shell.ts, cho gói đầu). ' +
         'Cách sửa: nếu thiếu thành phần thì export nó ở shared/ui/index.ts rồi import từ "@ui".',
       primeng:
         'PrimeNG ("{{spec}}") chỉ được import trong src/app/shared/ui. ' +

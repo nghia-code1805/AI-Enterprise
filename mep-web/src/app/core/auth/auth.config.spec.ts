@@ -4,7 +4,6 @@ import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { LogLevel, OidcSecurityService } from 'angular-auth-oidc-client';
-import { of } from 'rxjs';
 import { AppConfig } from '../config/app-config';
 import { buildOidcConfig, provideMepAuth } from './auth.config';
 
@@ -76,8 +75,8 @@ describe('buildOidcConfig', () => {
 });
 
 describe('provideMepAuth', () => {
-  it('gọi AuthService.init() (checkAuth) trước khi ứng dụng khởi động, để xử lý callback đăng nhập', async () => {
-    const checkAuth = vi.fn(() => of({ isAuthenticated: false }));
+  it('không tự gọi checkAuth khi khởi động (AppBootstrap.init() làm việc đó đúng một lần)', async () => {
+    const checkAuth = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -88,6 +87,6 @@ describe('provideMepAuth', () => {
       ],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
-    expect(checkAuth).toHaveBeenCalledTimes(1);
+    expect(checkAuth).not.toHaveBeenCalled();
   });
 });

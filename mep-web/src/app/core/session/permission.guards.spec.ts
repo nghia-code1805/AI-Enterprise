@@ -46,6 +46,7 @@ describe('permission guards', () => {
   function setup(initial: Status, codes: string[]): void {
     authenticated.set(true);
     login.mockReset();
+    login.mockReturnValue(true);
     store = fakeStore(initial, codes);
     TestBed.configureTestingModule({
       providers: [
@@ -127,6 +128,15 @@ describe('permission guards', () => {
     expect(store.ensureLoaded).not.toHaveBeenCalled();
     expect(login).toHaveBeenCalled();
   });
+
+  it('chưa đăng nhập và login() từ chối (loginError): trả UrlTree tới /dang-nhap-loi', async () => {
+    setup('idle', ['sales.order:read']);
+    authenticated.set(false);
+    login.mockReturnValue(false);
+    const result = await run(requireModule('sales'));
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dang-nhap-loi');
+  });
 });
 
 @Component({ selector: 'mep-test-stub', template: '' })
@@ -142,6 +152,7 @@ describe('permission guards trên router thật (canMatch chạy trước canAct
   beforeEach(() => {
     authenticated.set(false);
     login.mockReset();
+    login.mockReturnValue(true);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),

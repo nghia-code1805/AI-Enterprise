@@ -1,7 +1,7 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { appConfig } from './app/app.config';
+import { buildAppConfig } from './app/app.config';
 import { App } from './app/app';
-import { AppConfig, loadAppConfig, provideAppConfig } from './app/core/config/app-config';
+import { AppConfig, loadAppConfig } from './app/core/config/app-config';
 import { renderStartupError } from './app/core/config/startup-error';
 
 async function start(): Promise<void> {
@@ -15,7 +15,7 @@ async function start(): Promise<void> {
     return;
   }
   try {
-    await bootstrapApplication(App, { ...appConfig, providers: [...appConfig.providers, provideAppConfig(config)] });
+    await bootstrapApplication(App, buildAppConfig(config));
   } catch (error) {
     console.error(error);
   }

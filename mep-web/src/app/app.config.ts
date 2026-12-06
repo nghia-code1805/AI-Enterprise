@@ -1,7 +1,37 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideMepUi } from '@ui/shell';
 import { routes } from './app.routes';
+import { MODULE_CATALOG } from './app.modules';
+import { provideMepAuth } from './core/auth/auth.config';
+import { AppBootstrap } from './core/bootstrap/app-bootstrap';
+import { AppConfig, provideAppConfig } from './core/config/app-config';
+import { provideViLocale } from './core/config/locale';
+import { provideMepHttp } from './core/http/provide-http';
+import { APP_MODULES } from './core/layout/app-module';
+import { providePermissions } from './core/session/provide-permissions';
 
-export const appConfig: ApplicationConfig = {
-  providers: [provideBrowserGlobalErrorListeners(), provideRouter(routes)],
-};
+/**
+ * Providers của ứng dụng, dựng từ cấu hình chạy đã nạp (`/config.json`, xem `main.ts`).
+ *
+ * - `provideMepHttp()`: chuỗi interceptor `problem → retry → idempotency → auth` (xem `provide-http.ts`).
+ * - `provideMepAuth`: thư viện OIDC; `AuthService.init()` do `AppBootstrap.init()` gọi (app initializer duy nhất).
+ * - `provideMepUi`: PrimeNG, `Notifier`; khóa giấy phép PrimeUI lấy từ cấu hình (không bao giờ ghi vào mã nguồn).
+ * - `PERMISSIONS` cho `*mepCan` từ `SessionStore`; `API_BASE_URL` và `APP_CONFIG` từ cấu hình.
+ */
+export function buildAppConfig(config: AppConfig): ApplicationConfig {
+  return {
+    providers: [
+      provideBrowserGlobalErrorListeners(),
+      provideAppConfig(config),
+      provideRouter(routes, withComponentInputBinding()),
+      provideMepHttp(),
+      provideMepAuth(config),
+      provideMepUi(config.primeLicenseKey === undefined ? {} : { licenseKey: config.primeLicenseKey }),
+      provideViLocale(),
+      providePermissions(),
+      { provide: APP_MODULES, useValue: MODULE_CATALOG },
+      provideAppInitializer(() => inject(AppBootstrap).init()),
+    ],
+  };
+}

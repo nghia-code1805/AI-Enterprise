@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router, UrlTree } from '@angular/router';
+import { LOGIN_ERROR_PATH } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { SessionStore } from './session.store';
 
@@ -12,7 +13,8 @@ export const FORBIDDEN_PATH = '/khong-co-quyen';
  *
  * Chưa đăng nhập thì không gọi `/api/me` (sẽ 401 rồi ra "không có quyền" và `returnUrl` thành `/khong-co-quyen`):
  * chuyển sang Keycloak với đích là URL của lần điều hướng đang chạy và không cho route khớp. `canMatch` chạy trước
- * `canActivate` của route cha nên không thể trông chờ `authGuard` ở đây.
+ * `canActivate` của route cha nên không thể trông chờ `authGuard` ở đây. Nếu `login()` từ chối thì trả `UrlTree` tới
+ * `/dang-nhap-loi`.
  */
 export function requirePermission(code: string): CanMatchFn {
   return () => decide((store) => store.can(code));
@@ -31,8 +33,10 @@ async function decide(allowed: (store: InstanceType<typeof SessionStore>) => boo
   if (!auth.isAuthenticated()) {
     const navigation = router.currentNavigation();
     const target = navigation?.extractedUrl ?? navigation?.initialUrl;
-    auth.login(target === undefined ? '/' : router.serializeUrl(target));
-    return false;
+    // login() từ chối (lỗi đăng nhập, nghi vòng lặp) thì dẫn tới trang lỗi thay vì để route rơi xuống `**` hay trắng.
+    return auth.login(target === undefined ? '/' : router.serializeUrl(target))
+      ? false
+      : router.createUrlTree([LOGIN_ERROR_PATH]);
   }
   await store.ensureLoaded();
   return allowed(store) ? true : router.createUrlTree([FORBIDDEN_PATH]);

@@ -1,0 +1,146 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { MepBreadcrumb, MepNavMenu } from '@ui/shell';
+import { filter, map } from 'rxjs';
+import { AuthService } from '../auth/auth.service';
+import { AppBootstrap } from '../bootstrap/app-bootstrap';
+import { SessionStore } from '../session/session.store';
+import { UpdatesService } from '../updates/updates.service';
+import { APP_MODULES } from './app-module';
+import { buildBreadcrumbs } from './breadcrumb';
+import { buildMenu } from './menu';
+
+/** `0193a000-0000-7000-8000-00000000000a` thành `0193a000…000a`: đủ để nhận ra tenant; mã đầy đủ ở `title`. */
+function shortTenant(id: string): string {
+  return id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
+}
+
+/**
+ * Khung của ứng dụng sau đăng nhập: header (tenant, người dùng, "Đăng xuất"), menu theo quyền, breadcrumb theo `data`
+ * của route, băng "Mất kết nối" và vùng nội dung. Chỉ dựng khung khi phiên (`GET /api/me`) đã sẵn sàng; đang tải thì
+ * báo đang tải, tải lỗi thì có nút "Tải lại" (không để trang trắng).
+ *
+ * `/api/me` chưa có tên tenant (bảng `plt.tenant` làm ở GĐ 0) nên header hiện mã rút gọn.
+ *
+ * Không chứa `<mep-notify-host>`: nơi duy nhất là component gốc `App`, để thông báo hiện được cả ở các trang ngoài shell
+ * (lỗi đăng nhập, 404, showcase).
+ */
+@Component({
+  selector: 'mep-shell',
+  imports: [RouterLink, RouterOutlet, MepNavMenu, MepBreadcrumb],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @switch (session.status()) {
+      @case ('ready') {
+        <header class="mep-shell-header">
+          <a routerLink="/" class="mep-shell-brand">MEP</a>
+          <span class="mep-shell-spacer"></span>
+          @if (tenantShort(); as tenant) {
+            <span class="mep-shell-tenant" data-testid="tenant" [attr.title]="session.tenantId()">{{ tenant }}</span>
+          }
+          <span class="mep-shell-user" data-testid="user-name">{{ session.displayName() }}</span>
+          <button type="button" class="mep-button" data-testid="logout" (click)="logout()">Đăng xuất</button>
+        </header>
+        @if (updates.connectionLost()) {
+          <div class="mep-shell-banner" role="status" data-testid="connection-lost">
+            Mất kết nối tới máy chủ. Đang thử lại; dữ liệu trên màn hình có thể chưa mới nhất.
+          </div>
+        }
+        <div class="mep-shell-body">
+          <aside class="mep-shell-side">
+            <mep-nav-menu [items]="menu()" />
+          </aside>
+          <main class="mep-shell-main">
+            <mep-breadcrumb [items]="crumbs()" />
+            <router-outlet />
+          </main>
+        </div>
+      }
+      @case ('error') {
+        <main class="mep-standalone" data-testid="session-error">
+          <h1>Không tải được thông tin tài khoản</h1>
+          <p>Chưa lấy được thông tin phiên làm việc từ máy chủ. Kiểm tra kết nối rồi thử lại.</p>
+          <button type="button" class="mep-button" (click)="reload()">Tải lại</button>
+        </main>
+      }
+      @default {
+        <p class="mep-standalone" role="status" data-testid="session-loading">Đang tải thông tin tài khoản…</p>
+      }
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .mep-shell-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid var(--p-content-border-color, #e2e8f0);
+      background: var(--p-content-background, #fff);
+    }
+    .mep-shell-brand {
+      font-weight: 700;
+      color: var(--p-primary-color, #1d4ed8);
+      text-decoration: none;
+    }
+    .mep-shell-spacer {
+      flex: 1;
+    }
+    .mep-shell-tenant {
+      color: var(--p-text-muted-color, #64748b);
+      font-variant-numeric: tabular-nums;
+    }
+    .mep-shell-banner {
+      padding: 0.5rem 1rem;
+      background: var(--p-orange-100, #ffedd5);
+      color: var(--p-orange-900, #7c2d12);
+    }
+    .mep-shell-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1rem;
+    }
+    .mep-shell-side {
+      flex: 0 0 15rem;
+    }
+    .mep-shell-main {
+      flex: 1;
+      min-width: 0;
+    }
+  `,
+})
+export class Shell {
+  protected readonly session = inject(SessionStore);
+  protected readonly updates = inject(UpdatesService);
+  private readonly auth = inject(AuthService);
+  private readonly bootstrap = inject(AppBootstrap);
+  private readonly router = inject(Router);
+  private readonly modules = inject(APP_MODULES);
+
+  protected readonly tenantShort = computed(() => {
+    const id = this.session.tenantId();
+    return id === null ? null : shortTenant(id);
+  });
+
+  protected readonly menu = computed(() => buildMenu(this.modules, this.session));
+
+  protected readonly crumbs = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => buildBreadcrumbs(this.router.routerState.snapshot.root)),
+    ),
+    { initialValue: buildBreadcrumbs(this.router.routerState.snapshot.root) },
+  );
+
+  protected logout(): void {
+    void this.auth.logout();
+  }
+
+  protected reload(): void {
+    void this.bootstrap.reloadSession();
+  }
+}

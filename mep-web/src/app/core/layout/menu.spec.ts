@@ -1,0 +1,89 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { API_BASE_URL } from '@api/api-base-url';
+import type { MeResponse } from '@api/generated';
+import { SessionStore } from '../session/session.store';
+import type { AppModule } from './app-module';
+import { buildMenu } from './menu';
+
+const BASE = 'http://localhost:8180';
+const TENANT = '0193a000-0000-7000-8000-00000000000a';
+
+const MODULES: readonly AppModule[] = [
+  { code: 'accounting', label: 'Kế toán', icon: 'pi pi-calculator', phase: 1 },
+  { code: 'sales', label: 'Bán hàng', icon: 'pi pi-shopping-cart', phase: 2 },
+  { code: 'hr', label: 'Nhân sự', icon: 'pi pi-users', phase: 4 },
+];
+
+const allowing = (...modules: string[]) => ({ canAnyInModule: (module: string) => modules.includes(module) });
+
+function meOf(permissions: string[]): MeResponse {
+  return {
+    kind: 'USER',
+    name: 'u',
+    displayName: 'U',
+    userId: '0193a000-0000-7000-8000-0000000000a1',
+    tenantId: TENANT,
+    permissions,
+    grants: permissions.map((permission) => ({ permission, orgUnitId: null })),
+  };
+}
+
+describe('buildMenu', () => {
+  it('không có quyền nào: menu rỗng', () => {
+    expect(buildMenu(MODULES, allowing())).toEqual([]);
+  });
+
+  it('chỉ giữ phân hệ mà người dùng có quyền, theo thứ tự của danh mục', () => {
+    const menu = buildMenu(MODULES, allowing('sales', 'accounting'));
+    expect(menu.map((item) => item.label)).toEqual(['Kế toán', 'Bán hàng']);
+  });
+
+  it('mỗi mục trỏ tới /<code> và mang biểu tượng của phân hệ', () => {
+    const [item] = buildMenu(MODULES, allowing('sales'));
+    expect(item).toEqual({ label: 'Bán hàng', routerLink: '/sales', icon: 'pi pi-shopping-cart' });
+  });
+
+  it('danh mục rỗng cho menu rỗng; không đổi danh mục đầu vào', () => {
+    expect(buildMenu([], allowing('sales'))).toEqual([]);
+    const copy = structuredClone(MODULES);
+    buildMenu(MODULES, allowing('sales'));
+    expect(MODULES).toEqual(copy);
+  });
+});
+
+describe('buildMenu với SessionStore thật', () => {
+  let store: InstanceType<typeof SessionStore>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: BASE }],
+    });
+    store = TestBed.inject(SessionStore);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function loadWith(permissions: string[]): Promise<void> {
+    const done = store.load();
+    http.expectOne(`${BASE}/api/me`).flush(meOf(permissions));
+    await done;
+  }
+
+  it('quyền của sales.a (sales.*) cho đúng một mục "Bán hàng"', async () => {
+    await loadWith(['sales.order:create', 'sales.order:read', 'sales.quote:create']);
+    expect(buildMenu(MODULES, store).map((item) => item.label)).toEqual(['Bán hàng']);
+  });
+
+  it('quyền của accountant.a (accounting.*) cho đúng một mục "Kế toán"', async () => {
+    await loadWith(['accounting.journal:create', 'accounting.journal:read']);
+    expect(buildMenu(MODULES, store).map((item) => item.label)).toEqual(['Kế toán']);
+  });
+
+  it('chưa tải phiên (không quyền): menu rỗng', () => {
+    expect(buildMenu(MODULES, store)).toEqual([]);
+  });
+});

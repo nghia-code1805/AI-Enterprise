@@ -50,6 +50,13 @@ tester.run('mep/layer-boundaries', plugin.rules['layer-boundaries'], {
     ),
     ok('core/auth/auth.ts', "import { e } from '../../shared/ui';", 'core: đường tương đối tới thư mục shared/ui'),
     ok('core/auth/auth.ts', "import { e } from '../../shared/ui/index.ts';"),
+    ok('core/layout/shell.ts', "import { MepNavMenu } from '@ui/shell';", 'core: cổng thứ hai @ui/shell cho gói đầu'),
+    ok(
+      'core/layout/shell.ts',
+      "import { MepNavMenu } from '../../shared/ui/shell';",
+      'core: đường tương đối tới shell.ts',
+    ),
+    ok('app.config.ts', "import { provideMepUi } from '@ui/shell';", 'gốc: @ui/shell'),
     // features/<m>: cùng m, core, shared, @ui, api
     ok('features/sales/order/order.ts', "import { a } from './helper'; import { b } from '../shared-part/x';"),
     ok('features/sales/order/order.ts', "import { a } from '@features/sales/other/x';"),
@@ -154,6 +161,8 @@ tester.run('mep/layer-boundaries', plugin.rules['layer-boundaries'], {
     // gốc src/app
     bad('app.config.ts', "import { B } from 'primeng/button';", 'primeng'),
     bad('app.config.ts', "import { a } from '@ui/table/x';", 'deepUi'),
+    bad('app.config.ts', "import { a } from '@ui/shell/x';", 'deepUi', 'không có cổng con dưới @ui/shell'),
+    bad('shared/format/money.ts', "import { a } from '@ui/shell';", 'layer', 'shared không import ui, kể cả shell'),
     bad('app.config.ts', "import { a } from './shared/ui/table/x';", 'deepUi', 'gốc: tương đối sâu vào ui'),
     bad('app.routes.ts', "const m = () => import('primeng/button');", 'primeng'),
   ],
