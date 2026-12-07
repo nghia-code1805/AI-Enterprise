@@ -346,7 +346,7 @@ export class AuthService {
    * chỉ trả `of(null)` vì máy chủ báo trạng thái đổi, không còn token cục bộ. Không bao giờ ném.
    *
    * Lưu ý: thu hồi ở Keycloak không vô hiệu hóa access token đã phát cho lõi (lõi kiểm JWT cục bộ), nó còn hiệu lực
-   * tới hết hạn (≤ 300 giây).
+   * tới hết hạn (≤ 330 giây: sống 300 giây cộng 30 giây lệch đồng hồ, ADR 0013).
    */
   async logout(): Promise<void> {
     // Bấm đôi (hay gọi lại khi đang chạy): bỏ qua, đang có một lần đăng xuất rồi.

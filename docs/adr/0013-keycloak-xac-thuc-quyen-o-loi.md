@@ -2,11 +2,11 @@
 
 - **Trạng thái:** Đã chấp nhận
 - **Ngày:** 2026-11-23
-- **Liên quan:** [kế hoạch base BE + FE](../superpowers/specs/2026-11-22-base-be-fe-design.md) (mốc M3), [mục 9.2](../spec/09-kien-truc.md) (lệch, xem Hệ quả), [mục 10.1](../spec/10-phan-quyen.md), [ADR 0004](0004-multi-tenant-rls.md), [ADR 0010](0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md), [ADR 0011](0011-rls-bien-phien-va-role-database.md)
+- **Liên quan:** [kế hoạch base BE + FE](../superpowers/specs/2026-11-22-base-be-fe-design.md) (mốc M3), [mục 9.2](../spec/09-kien-truc.md) (lệch ở bản trước M8, đặc tả đã sửa theo ADR này, xem Hệ quả), [mục 10.1](../spec/10-phan-quyen.md), [ADR 0004](0004-multi-tenant-rls.md), [ADR 0010](0010-khoa-chinh-uuidv7-va-tenant-id-uuid.md), [ADR 0011](0011-rls-bien-phien-va-role-database.md)
 
 ## Bối cảnh
 
-Mục 9.2 của đặc tả ghi: lõi dùng Spring Security với JWT tự cấp, viết theo chuẩn OAuth2 resource server "để sau thay bằng Keycloak khi khách cần SSO". Kế hoạch base chọn làm sớm hơn: dùng Keycloak ngay từ đầu. Lý do: tự cấp JWT nghĩa là tự viết đăng nhập, đặt lại mật khẩu, khóa tài khoản khi đoán mật khẩu, xoay vòng refresh token; đổi sang Keycloak về sau còn buộc mọi token và người dùng đã có phải chuyển theo.
+Mục 9.2 của đặc tả (bản trước M8; M8 đã sửa theo ADR này) ghi: lõi dùng Spring Security với JWT tự cấp, viết theo chuẩn OAuth2 resource server "để sau thay bằng Keycloak khi khách cần SSO". Kế hoạch base chọn làm sớm hơn: dùng Keycloak ngay từ đầu. Lý do: tự cấp JWT nghĩa là tự viết đăng nhập, đặt lại mật khẩu, khóa tài khoản khi đoán mật khẩu, xoay vòng refresh token; đổi sang Keycloak về sau còn buộc mọi token và người dùng đã có phải chuyển theo.
 
 Cần chốt Keycloak làm gì và không làm gì, vì từ `tenant_id` trong token đến `app.tenant_id` của RLS ([ADR 0011](0011-rls-bien-phien-va-role-database.md)) là một đường thẳng: sai ở đây là lộ dữ liệu giữa tenant.
 

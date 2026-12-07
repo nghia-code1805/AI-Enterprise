@@ -127,7 +127,7 @@ Không thêm `script-src 'unsafe-inline'`: token nằm ở `sessionStorage`, CSP
 - `MEP_WEB_ORIGIN` của core-api là origin thật của giao diện (ví dụ `https://app.vi-du.vn`, nhiều origin cách nhau bằng dấu phẩy). CORS của lõi chỉ cho bốn header gửi lên (`Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`) và cho đọc `ETag`, `Location`, `Idempotent-Replayed`; proxy hay CDN đứng trước lõi không được bỏ các header này.
 - `mep.security.user-clients=mep-web` (mặc định): chỉ token của client `mep-web` là token người dùng.
 - Client `mep-web` của realm production: public, authorization code + PKCE `S256`, không direct grant; **Valid redirect URIs** và **Valid post logout redirect URIs** chỉ `https://<tên miền giao diện>/*`; **Web origins** chỉ `https://<tên miền giao diện>`; **không có `offline_access`** (bỏ khỏi optional client scope); giữ scope mặc định `basic` (thiếu nó access token mất `sub`), audience `mep-core`, mapper `tenant_id`. Bỏ hết `http://localhost:4200` và `http://localhost:4300` của realm dev. Giữ cấu hình token của realm dev: access token 300 giây, refresh token xoay vòng (`revokeRefreshToken`, dùng lại 0 lần).
-- Sau đăng xuất, access token đã phát vẫn được lõi nhận tới hết hạn (tối đa 300 giây; lõi kiểm JWT cục bộ).
+- Sau đăng xuất, access token đã phát vẫn được lõi nhận tới hết hạn (tối đa 330 giây: sống 300 giây cộng 30 giây lệch đồng hồ, [ADR 0013](../adr/0013-keycloak-xac-thuc-quyen-o-loi.md); lõi kiểm JWT cục bộ).
 
 ## Đọc dashboard
 

@@ -10,6 +10,8 @@
 
 Hợp đồng đó chỉ an toàn khi giao diện giữ đúng nó ở mọi màn hình: không đổi tiền sang số thực, mỗi lần bấm một khóa và thử lại giữ khóa, token không đi tới host khác lõi, một vòng hỏi cho cả ứng dụng. M7 dựng nền giao diện sao cho mỗi quy tắc đó có một rào chắn tự động trong `npm run verify` và CI, như ADR 0009 làm cho lõi. Số hiệu 0018 để dành cho ADR này từ M5/M6.
 
+"Task N" trong ADR này là task của [kế hoạch M7](../superpowers/plans/2026-11-30-base-m7-frontend.md), ghi lại lúc quyết định hay số đo ra đời (Cập nhật M8).
+
 ## Quyết định
 
 Đánh số như kế hoạch M7; code dẫn "quyết định N của ADR 0018" theo số này.
@@ -149,7 +151,7 @@ PrimeNG 22 **không phải mã nguồn mở**: `node_modules/primeng/LICENSE.md`
 - **Realm phải import lại ở máy dev.** M7 đổi client `mep-web` (origin 4300, `post.logout.redirect.uris`, scope tường minh, bỏ `offline_access`) mà realm chỉ import khi chưa có ([ADR 0013](0013-keycloak-xac-thuc-quyen-o-loi.md)): xóa realm `mep` ở `http://localhost:8280` (quản trị `admin`/`admin`) rồi `docker compose restart keycloak`. Không làm thì realm dev lệch file (thiếu origin 4300, `post.logout.redirect.uris` còn mặc định, còn `offline_access` ở optional scope) và hành vi ở máy dev khác hành vi đã ghim bằng test; e2e không bị vì dựng realm mới mỗi lần.
 - **CORS chỉ bốn header** (quyết định 12): request tới lõi không được mang header tự đặt nào khác (preflight hỏng); cần header mới thì sửa `SecurityConfiguration` của lõi cùng lúc.
 - **`crypto.randomUUID` cần ngữ cảnh an toàn** (HTTPS hoặc `localhost`): giao diện phục vụ qua HTTP ở host khác `localhost` không sinh được `Idempotency-Key`, mọi `POST` lỗi trước khi gửi.
-- **Thu hồi token không vô hiệu hóa access token ở lõi:** lõi kiểm JWT cục bộ, nên sau đăng xuất access token đã phát vẫn được lõi nhận tới hết hạn (tối đa 300 giây). Cùng cửa sổ với [ADR 0013](0013-keycloak-xac-thuc-quyen-o-loi.md) (Hai cửa sổ hiệu lực).
+- **Thu hồi token không vô hiệu hóa access token ở lõi:** lõi kiểm JWT cục bộ, nên sau đăng xuất access token đã phát vẫn được lõi nhận tới hết hạn (tối đa 330 giây: sống 300 giây cộng 30 giây lệch đồng hồ, ADR 0013; Cập nhật M8: bản đầu ghi 300 giây). Cùng cửa sổ với [ADR 0013](0013-keycloak-xac-thuc-quyen-o-loi.md) (Hai cửa sổ hiệu lực).
 - **Nạp lại trang sau khi access token hết hạn** phải chuyển qua Keycloak (`checkAuth` không làm mới bằng refresh token đã lưu); phiên SSO của Keycloak còn thì thường không phải gõ lại mật khẩu (chưa kiểm đầu–cuối).
 - **Nhân đôi tab dùng chung refresh token:** trình duyệt chép `sessionStorage` sang tab mới; hai tab làm mới cùng một refresh token thì Keycloak (dùng lại 0 lần) thu hồi phiên và một tab bị đăng xuất. Chấp nhận; mở tab mới bình thường (không nhân đôi) không bị.
 - **Route của ứng dụng không được dùng query** `code`, `state`, `session_state`, `iss`, `error`, `error_description`: đó là tham số callback của Keycloak, thư viện coi URL có chúng là callback và `AuthService` bỏ chúng khỏi `returnUrl`.
