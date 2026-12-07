@@ -30,7 +30,7 @@
 
 Chỉ integration-gateway nằm ngoài lõi, và nó không tự ghi sổ sách: kết quả luôn đi qua API của lõi, nên PostgreSQL chính vẫn là nơi duy nhất có số liệu kế toán.
 
-**Công nghệ:** Java 21 (LTS), Spring Boot 4.x, Spring Modulith 2.x, PostgreSQL, Flyway, Keycloak làm nhà cấp danh tính từ đầu, không tự cấp JWT (giao diện đăng nhập bằng authorization code + PKCE; lõi dùng Spring Security làm OAuth2 resource server, chỉ nhận JWT do Keycloak cấp; integration-gateway lấy token dịch vụ bằng client credentials), Testcontainers, Docker. Chạy trên 2 máy ảo hoặc dịch vụ container managed; CI/CD bằng GitHub Actions; Micrometer + Prometheus/Grafana, log JSON tập trung. Nên bắt đầu với Spring Boot 4.1.x vì 4.0.x hết hỗ trợ mã nguồn mở vào tháng 12/2026 (xem 9.5).
+**Công nghệ:** Java 21 (LTS), Spring Boot 4.x, Spring Modulith 2.x, PostgreSQL, Flyway, Keycloak làm nhà cấp danh tính từ đầu, không tự cấp JWT (giao diện đăng nhập bằng authorization code + PKCE; lõi dùng Spring Security làm OAuth2 resource server, chỉ nhận JWT do Keycloak cấp; integration-gateway lấy token dịch vụ bằng client credentials), Testcontainers, Docker (hai ảnh: ảnh lõi dùng chung cho core-api và core-worker, chỉ khác profile khi chạy; ảnh integration-gateway). Chạy trên 2 máy ảo hoặc dịch vụ container managed; CI/CD bằng GitHub Actions; Micrometer + Prometheus/Grafana, log JSON tập trung; health, probe và số liệu Prometheus của mỗi tiến trình chỉ mở ở một cổng quản lý riêng không cần token, nên cổng này chỉ nằm trong mạng nội bộ, không đi qua load balancer công cộng. Nên bắt đầu với Spring Boot 4.1.x vì 4.0.x hết hỗ trợ mã nguồn mở vào tháng 12/2026 (xem 9.5).
 
 ## 9.3 Cấu trúc code
 
