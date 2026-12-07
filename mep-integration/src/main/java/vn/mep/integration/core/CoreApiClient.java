@@ -11,8 +11,9 @@ import vn.mep.contracts.security.MeResponse;
  * Lõi trả lỗi 4xx/5xx thì phương thức ném {@link org.springframework.web.client.RestClientResponseException} (401 khi
  * token sai hoặc thiếu audience {@code mep-core}, 403 khi thiếu quyền). Không lấy được token (Keycloak không trả lời trong
  * timeout, từ chối client, trả phản hồi hỏng) thì ném {@link org.springframework.security.oauth2.core.OAuth2AuthorizationException}
- * (mã {@code invalid_token_response} khi lỗi mạng hoặc timeout) trước cả khi gọi lõi. Việc thử lại có giãn cách là của nơi
- * gọi.
+ * (mã {@code invalid_token_response} khi lỗi mạng hoặc timeout) trước cả khi gọi lõi. Lõi không với tới được hoặc không trả
+ * lời trong timeout ({@code spring.http.clients.*}) thì ném {@link org.springframework.web.client.ResourceAccessException}.
+ * Việc thử lại có giãn cách là của nơi gọi.
  */
 public class CoreApiClient {
 

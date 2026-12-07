@@ -40,7 +40,7 @@ mep:
     idle-in-transaction-timeout: 60s
   reporting:
     datasource:
-      maximum-pool-size: ${MEP_REPORTING_DB_POOL_SIZE:5} # pool đọc của báo cáo; chọn cỡ khi đo (Task 11)
+      maximum-pool-size: ${MEP_REPORTING_DB_POOL_SIZE:5} # pool đọc của báo cáo; chọn cỡ khi đo tải (perf/k6/README.md)
   security:
     # Ghi lại cho rõ: perf luôn đi cùng dev (đã có mep-dev-cli), nhưng tự đủ nếu ai đó quên dev.
     user-clients: mep-web,mep-dev-cli

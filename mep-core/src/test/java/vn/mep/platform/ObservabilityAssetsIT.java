@@ -39,7 +39,7 @@ import vn.mep.testsupport.security.LocalJwtIssuer;
 
 /**
  * Chống lệch giữa ngăn xếp quan sát ({@code infra/observability}: luật cảnh báo và dashboard Grafana) và số liệu mà ứng dụng
- * thật sự xuất ra (M6, Task 9). Test đọc thân {@code /actuator/prometheus} đúng như Prometheus đọc (cổng quản lý, không token,
+ * thật sự xuất ra (M6, ADR 0019). Test đọc thân {@code /actuator/prometheus} đúng như Prometheus đọc (cổng quản lý, không token,
  * máy chủ thật, profile {@code api,worker} nên có cả số liệu worker), rồi kiểm:
  * <ul>
  *   <li>mọi tên metric trong mọi {@code expr} của {@code alerts.yml} và của dashboard đều có trong thân scrape (trừ {@code up}

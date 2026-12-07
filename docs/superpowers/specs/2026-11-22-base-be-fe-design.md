@@ -52,7 +52,7 @@ Chọn thêm (ghi trong ADR liên quan): JPA cho ghi, `JdbcClient` cho truy vấ
 
 ### M3 · Danh tính và bảo mật (Keycloak)
 - `docker-compose.yml`: thêm Keycloak (cổng 8280), realm dạng code `infra/keycloak/realm-mep.json` (2 tenant mẫu, vài người dùng theo vai trò mục 10.2, mapper `tenant_id`, client `mep-web`, `mep-integration`).
-- Lõi: OAuth2 resource server; `CurrentUser`/`TenantContext` lấy từ claim (không bao giờ từ path/body); SPI `PermissionResolver` (base: bản đọc cấu hình cho dev/test; GĐ 0 thay bằng bảng `plt`), cache Caffeine TTL ngắn; `@EnableMethodSecurity`; `GET /api/me` (người dùng, tenant, quyền, phạm vi); actuator tách quyền; CORS cho origin FE; header bảo mật.
+- Lõi: OAuth2 resource server; `CurrentUser`/`TenantContext` lấy từ claim (không bao giờ từ path/body); interface nội bộ `PermissionResolver` của `platform` (`vn.mep.platform.internal.security`, không phải SPI cho module khác cài; base: bản đọc cấu hình cho dev/test; GĐ 0 thay bằng bảng `plt`), cache Caffeine TTL ngắn; `@EnableMethodSecurity`; `GET /api/me` (người dùng, tenant, quyền, phạm vi); actuator tách quyền; CORS cho origin FE; header bảo mật.
 - Gateway: lấy token client credentials để gọi lõi.
 - Test: `@WithMepUser(tenant, permissions)` (spring-security-test); một `KeycloakIT` dùng Keycloak thật (Testcontainers) lấy token → gọi `/api/me`.
 - **Cổng:** thiếu quyền → 403 ở tầng service; token tenant A không thấy dữ liệu tenant B; client gửi `tenantId` bị bỏ qua.

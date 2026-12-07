@@ -33,7 +33,7 @@ Tất cả cổng publish bind `127.0.0.1` (không `0.0.0.0`). Biến ở cột 
 
 Health, probe và `/actuator/prometheus` chỉ có ở cổng quản lý (8182/8183/8191), **không cần token**. Ở cổng ứng dụng của lõi `/actuator/health/**` là 404, đường actuator khác là 401 khi chưa có token (404 khi có token và quyền); gateway trả 403 cho mọi đường. Vì thế:
 
-- compose chỉ publish cổng quản lý ở `127.0.0.1`; smoke kiểm điều đó. Prometheus (Task 9) và probe của hạ tầng đi qua mạng compose hoặc loopback, không qua cổng ứng dụng.
+- compose chỉ publish cổng quản lý ở `127.0.0.1`; smoke kiểm điều đó. Prometheus (profile `observability`, [infra/observability/README.md](../observability/README.md)) và probe của hạ tầng đi qua mạng compose hoặc loopback, không qua cổng ứng dụng.
 - Triển khai thật: không route cổng quản lý ra load balancer công cộng hay internet; chỉ mạng nội bộ của hạ tầng.
 - Không bao giờ truyền biến `MEP_*_MANAGEMENT_PORT` rỗng (mẫu `${VAR:-}`): rỗng hoặc trùng cổng ứng dụng thì mã đóng (áp luật của cổng ứng dụng), nhưng đó là cấu hình sai chứ không phải cách tắt.
 

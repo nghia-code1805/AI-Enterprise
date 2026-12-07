@@ -86,7 +86,7 @@ class ManagementPortIT {
                 .contains("hikaricp_connections_active")
                 .contains("http_server_requests_seconds_count")
                 .contains("mep_outbox_events");
-        // Nhãn tĩnh phân biệt target; tên hai pool ổn định cho bảng điều khiển (Task 9).
+        // Nhãn tĩnh phân biệt target; tên hai pool ổn định cho dashboard ở infra/observability.
         assertThat(body).contains("application=\"mep-core\"").contains("role=\"worker\"");
         assertThat(body).contains("pool=\"mep-app\"").contains("pool=\"mep-reporting\"");
         // Nhãn uri là mẫu đường dẫn, không phải id thật.

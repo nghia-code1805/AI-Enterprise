@@ -13,7 +13,7 @@ Mỗi giai đoạn có `docs/phases/<base|gdN>/README.md` (`base` là nền tả
 1. Xác định giai đoạn và mục checklist khớp với việc vừa làm (`$ARGUMENTS`). Không khớp mục nào → chỉ ghi Nhật ký.
 2. **Đánh dấu `- [x]`** chỉ khi: code + test đã có, test liên quan đã chạy và qua (nêu lệnh đã chạy). Làm một phần, hoặc test bị bỏ qua vì thiếu Docker → **không** đánh dấu; ghi Nhật ký phần đã làm và phần còn thiếu.
 3. **Thêm dòng Nhật ký** cuối bảng: `| YYYY-MM-DD | <việc đã làm, ngắn> | <ghi chú: ADR mới, quyết định, việc còn lại, test bị bỏ qua> |`.
-4. **Cập nhật dòng Trạng thái** khi đổi: `Chưa bắt đầu` → `Đang làm (từ YYYY-MM-DD)` → `Đã qua cổng ngày YYYY-MM-DD`.
+4. **Cập nhật dòng Trạng thái** khi đổi: `Chưa bắt đầu` → `Đang làm (từ YYYY-MM-DD)` → `Đã qua cổng ngày YYYY-MM-DD`. Riêng `base` ghi `Đang làm — Mx (M1–M(x-1) xong)` theo mốc đang làm (ví dụ `Đang làm — M8 (M1–M7 xong)`), xong hết thì `Xong — GĐ 0 có thể bắt đầu`.
 5. **Cổng kiểm tra:** chỉ đánh dấu khi đã chạy kịch bản cổng với bộ số liệu mẫu đặt ở `docs/phases/<base|gdN>/data/` và kết quả khớp số tính tay; liệt kê các file đó trong mục "Bộ số liệu mẫu để qua cổng". Thiếu bộ số liệu → nói với người dùng, không đánh dấu.
 6. Sửa phạm vi/việc chính của giai đoạn (thêm, bỏ việc) là thay đổi kế hoạch: hỏi người dùng; nếu lệch mục 13 thì sửa cả đặc tả (skill `mep-spec-sync`).
 

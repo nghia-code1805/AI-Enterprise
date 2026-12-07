@@ -42,6 +42,16 @@ Việc review cuối M7 đã hoãn có chủ ý, theo lúc cần làm (đánh d�
 ## Việc chuyển từ M8 (tài liệu)
 
 - **Hình triển khai chưa có Keycloak:** `docs/spec/images/deployment.png` và hình tương ứng trong file docx gốc (mục 9.2) vẽ trước khi chọn Keycloak; bảng thành phần 9.2 đã có hàng Keycloak. Vẽ lại hình (sửa cả docx và đoạn "Nội dung hình") khi có dịp sửa sơ đồ.
+- **Việc review đã hoãn tới M8 nhưng M8 không làm** (M8 chỉ sửa tài liệu, comment và Javadoc; không đổi hành vi code, build hay hook, không thêm test cần Docker). Làm khi chạm phần liên quan, sớm nhất là GĐ 0:
+  - Hạ tầng test của M6: `ObservabilityAssetsIT` kiểm cả nhãn trong `by(...)`/`on(...)`/`legendFormat` và biến template (hiện kiểm tên metric và giá trị nhãn trong bộ chọn); test một `local.*` và header `Host` của gateway; `SessionDefaultsIT` còn yếu; database `mep_perf_it` còn sót sau test; loại trừ `aopalliance`; guard database tường minh cho `PerfApplication.main` (hiện dựa vào Flyway từ chối lịch sử migration lạ).
+  - `infra/docker/smoke.sh` và Docker: kiểm `traceparent`, ngân sách chờ, `pg_isready -h 127.0.0.1`, build trùng, đọc `JAVA_TOOL_OPTIONS`, vai trò container chỉ suy từ `SPRING_PROFILES_ACTIVE`, restart policy, `client_ip` trên Docker Desktop.
+  - Quan sát: `traceId` của `WorkerScope` so với span, `service.name`, `actor` của outbox, test MDC của gateway.
+  - `SchemaLintIT`: fixture cho khóa ngoại nhiều cột, index partial, policy có `polcmd` khác `*` hoặc `RESTRICTIVE`; luật cho view/materialized view thiếu `security_invoker`.
+  - Hook `check-conventions`: bắt `@CookieValue`/`@MatrixVariable` (tenant từ request), `search_path = pg_temp, public` và `truncate` trong khối `do $$`.
+  - Build: phiên bản Spotless/palantir đang ghi literal trong pom; enforcer cấm `org.springframework*:*` ở `mep-contracts`; khai failsafe ở pom cha khi có `*IT` ngoài `mep-core`.
+  - Quy tắc code: chặn `DecimalFormat` mặc định (`HALF_EVEN`) ngoài `Amounts`.
+  - Comment và Javadoc nhỏ chưa sửa: dòng bị Spotless gãy (`OpenApiConfiguration`, `ApiProblems`, `ApiProblemsTest`), dòng trống trước marker ở `ArchFixtures`, Javadoc `mappedBy` + `@OptimisticLock` của nhật ký thay đổi, câu chữ `DOCUMENT_GUARD_DETAIL`, nhánh savepoint chưa có đường gọi trong `RecordedChanges`. Comment trong migration đã lên `main` (comment bị Spotless cắt, comment nội dòng `outbox_event.last_error`) không sửa; `comment on column` đã đúng.
+  - Quy tắc còn lặp ở nhiều nơi (`CLAUDE.md`, `.claude/rules`, skill, agent): M8 chỉ gộp chỗ chồng nhau rõ (bullet `TenantContext` của `rules/java-backend.md`); rút gọn hẳn cần một đợt riêng.
 
 ## Cổng kiểm tra
 
@@ -57,4 +67,4 @@ Chưa có. Đặt file (danh mục mẫu, kịch bản kiểm tra) vào `docs/ph
 | Ngày | Việc đã làm | Ghi chú |
 |---|---|---|
 | 2026-11-22 | Dựng khung code và tài liệu | Spring Boot 4.1.3, Spring Modulith 2.1.3 |
-| 2026-12-07 | Đối chiếu checklist với base (M8) | Ba dòng cơ chế đã xong ở base được đánh dấu (xác thực M3; nhật ký thay đổi, outbox M5); các dòng khác ghi phần cơ chế ở base và phần GĐ 0 còn làm; thêm dòng "quản trị doanh nghiệp tạo người dùng" và hai điểm chưa chốt (MFA theo vai trò, tạo người dùng) |
+| 2026-12-07 | Đối chiếu checklist với base (M8) | Ba dòng cơ chế đã xong ở base được đánh dấu (xác thực M3; nhật ký thay đổi, outbox M5); các dòng khác ghi phần cơ chế ở base và phần GĐ 0 còn làm; thêm dòng "quản trị doanh nghiệp tạo người dùng" và hai điểm chưa chốt (MFA theo vai trò, tạo người dùng); việc review hoãn tới M8 mà M8 không làm ghi ở mục "Việc chuyển từ M8" |

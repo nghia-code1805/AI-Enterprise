@@ -61,8 +61,7 @@ class MepSecurityPropertiesTest {
 
     /**
      * Profile dev cấp quyền cho bảy người dùng mẫu của realm {@code mep} (khóa là {@code sub} cố định của realm).
-     * Quyền của {@code sales.a} là nền cho các test của M3 sau này nên ghim đủ; các người dùng khác ghim đủ bộ khóa và
-     * từng danh sách để đổi realm hay đổi quyền mà quên một bên thì test đỏ.
+     * Quyền của {@code sales.a} là nền của test dùng token thật và profile {@code dev} ({@code KeycloakIT}) nên ghim đủ; các người dùng khác ghim đủ bộ khóa và từng danh sách để đổi realm hay đổi quyền mà quên một bên thì test đỏ.
      */
     @Test
     void applicationDevYmlGrantsSampleUsersOfRealmTheirPermissions() throws IOException {

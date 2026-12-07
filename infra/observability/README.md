@@ -1,6 +1,6 @@
 # Ngăn xếp quan sát: Prometheus, Grafana, cảnh báo
 
-Compose profile `observability` chạy hai dịch vụ cạnh các dịch vụ khác của `docker-compose.yml`: **Prometheus** (kéo số liệu 15 giây một lần, đánh giá luật cảnh báo) và **Grafana** (hai dashboard dựng sẵn). Nguồn số liệu là `/actuator/prometheus` ở **cổng quản lý** của ba tiến trình (lõi api, lõi worker, gateway); xem `infra/docker/README.md` (mục "Cổng quản lý") và ADR 0019 (Task 11) cho lý do dùng cổng quản lý không token.
+Compose profile `observability` chạy hai dịch vụ cạnh các dịch vụ khác của `docker-compose.yml`: **Prometheus** (kéo số liệu 15 giây một lần, đánh giá luật cảnh báo) và **Grafana** (hai dashboard dựng sẵn). Nguồn số liệu là `/actuator/prometheus` ở **cổng quản lý** của ba tiến trình (lõi api, lõi worker, gateway); xem `infra/docker/README.md` (mục "Cổng quản lý") và ADR 0019 cho lý do dùng cổng quản lý không token.
 
 > **CHỈ DÀNH CHO DEV.** Mật khẩu Grafana mặc định `admin`/`admin`, giao diện Prometheus không xác thực, hai cổng chỉ bind `127.0.0.1`. Môi trường thật đặt mật khẩu từ kho bí mật (`GRAFANA_ADMIN_PASSWORD`), không mở Prometheus ra mạng ngoài, và triển khai theo `docs/ops/trien-khai.md`.
 
@@ -83,7 +83,7 @@ Hai dashboard JSON viết tay, nạp tự động vào thư mục `MEP` (nguồn
 | `MEP - Tổng quan` (`mep-overview`) | target `up`; request/giây và p95 theo `uri`; tỉ lệ 5xx; lỗi API theo mã `MEP-…` (`mep_api_errors_total`); JVM heap, GC, luồng, CPU; Hikari đang dùng/tối đa và đang chờ theo pool (`mep-app`, `mep-reporting`) |
 | `MEP - Outbox và job` (`mep-outbox-jobs`) | sự kiện `failed`, tuổi cũ nhất, lần quét lỗi, job thất bại; sự kiện theo trạng thái; độ trễ xử lý (`mep_outbox_lag_seconds`); kết quả handler; job theo kết quả và thời lượng (`exported_job`) |
 
-**p95 của HTTP** lấy từ `http_server_requests_seconds_bucket`. Spring Boot không xuất bucket mặc định, nên `application.yml` của lõi và gateway đặt `management.metrics.distribution.slo.http.server.requests` với 10 mốc (25 ms, 50 ms, 100 ms, 200 ms, 300 ms, 500 ms, 1 s, 2,5 s, 5 s, 10 s). Dùng mốc SLO thay cho `percentiles-histogram` (hàng chục bucket) để số chuỗi thời gian vừa với Prometheus dev; p95 là nội suy giữa hai mốc nên chỉ chính xác ở độ phân giải đó (có mốc 300 ms vì mục tiêu p95 của M6 là dưới 300 ms). Số đo của cổng chịu tải (Task 11) lấy p95 từ k6, không từ các dashboard này.
+**p95 của HTTP** lấy từ `http_server_requests_seconds_bucket`. Spring Boot không xuất bucket mặc định, nên `application.yml` của lõi và gateway đặt `management.metrics.distribution.slo.http.server.requests` với 10 mốc (25 ms, 50 ms, 100 ms, 200 ms, 300 ms, 500 ms, 1 s, 2,5 s, 5 s, 10 s). Dùng mốc SLO thay cho `percentiles-histogram` (hàng chục bucket) để số chuỗi thời gian vừa với Prometheus dev; p95 là nội suy giữa hai mốc nên chỉ chính xác ở độ phân giải đó (có mốc 300 ms vì mục tiêu p95 của M6 là dưới 300 ms). Số đo của cổng chịu tải (k6, `perf/k6/README.md`) lấy p95 từ k6, không từ các dashboard này.
 
 ## Chống lệch giữa code và cấu hình
 

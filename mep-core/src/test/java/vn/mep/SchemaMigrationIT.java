@@ -29,8 +29,8 @@ class SchemaMigrationIT {
 
     @Test
     void flywayHistoryLivesInPlatformSchemaAndEveryModuleHasItsInitMigration() {
-        // mep_app không có quyền trên bảng lịch sử Flyway (bảng do Flyway tạo, không thuộc quyền mặc định), nên đọc
-        // bằng chủ schema.
+        // mep_app không có quyền trên bảng lịch sử Flyway: Flyway tạo bảng này trước migration đầu tiên, còn quyền mặc
+        // định của schema plt (V202611221301__plt_grants.sql) chỉ áp cho bảng tạo sau nó, nên đọc bằng chủ schema.
         var owner = MepPostgres.jdbcAs(MepPostgres.OWNER);
         List<String> scripts =
                 owner.queryForList("select script from plt.flyway_schema_history where success", String.class);

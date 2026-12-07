@@ -49,6 +49,10 @@ import vn.mep.testsupport.security.WithMepUser;
  * Bảo vệ web của lõi (ADR 0013) qua MockMvc, trên chuỗi bộ lọc thật của Spring Security: không token là 401, tenant
  * của request lấy từ principal chứ không từ client, actuator chỉ công khai phần health, header bảo mật và CORS.
  * <p>
+ * Phần actuator ở đây là chế độ cùng cổng: {@code @MepIntegrationTest} bỏ cổng quản lý riêng nên actuator nằm cùng
+ * context với API. Ở máy chủ thật có cổng quản lý riêng (M6), cổng ứng dụng không phục vụ actuator (health là 404) và
+ * health, prometheus chỉ có ở cổng quản lý; {@code ManagementPortIT} kiểm chế độ đó.
+ * <p>
  * {@code @WithMepUser} đưa principal vào security context thay cho JWT. Token thật đi qua bean {@code JwtDecoder} của
  * lõi với khóa của {@link LocalJwtIssuer} (JWKS qua HTTP cục bộ): test ghim mã lỗi và cú pháp header 401. Từng bộ kiểm
  * claim có unit test riêng ({@code MepJwtValidatorsTest}, {@code MepJwtAuthenticationConverterTest}); hành vi với token
