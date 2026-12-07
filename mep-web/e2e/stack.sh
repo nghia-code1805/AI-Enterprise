@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dựng stack thật cho e2e của giao diện (M7, Task 14): PostgreSQL + Keycloak + core-api (ảnh Docker dựng từ JAR) ở project compose riêng
+# Dựng stack thật cho e2e của giao diện (M7, ADR 0018): PostgreSQL + Keycloak + core-api (ảnh Docker dựng từ JAR) ở project compose riêng
 # `mep-m7check`, rồi chạy Playwright trên bản build production.
 #
 # Chạy từ mep-web/:   bash e2e/stack.sh test     dựng, chạy `npx playwright test`, luôn dọn dẹp khi thoát

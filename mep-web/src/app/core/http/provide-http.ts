@@ -26,7 +26,7 @@ export const MEP_HTTP_INTERCEPTORS: readonly HttpInterceptorFn[] = [
   authTokenInterceptor,
 ];
 
-/** `HttpClient` với chuỗi interceptor của MEP (xem {@link MEP_HTTP_INTERCEPTORS}); nối vào `app.config.ts` ở Task 13. */
+/** `HttpClient` với chuỗi interceptor của MEP (xem {@link MEP_HTTP_INTERCEPTORS}); cấp ở `app.config.ts`. */
 export function provideMepHttp(): EnvironmentProviders {
   return provideHttpClient(withInterceptors([...MEP_HTTP_INTERCEPTORS]));
 }

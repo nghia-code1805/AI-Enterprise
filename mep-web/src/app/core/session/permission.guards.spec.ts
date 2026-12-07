@@ -161,7 +161,7 @@ describe('permission guards trên router thật (canMatch chạy trước canAct
         { provide: AuthService, useValue: { isAuthenticated: authenticated, login } },
         provideRouter([
           {
-            // Giống Shell của Task 13: canActivate:[authGuard], con canMatch theo module, rồi khong-co-quyen và **.
+            // Như route gốc ở app.routes.ts: canActivate:[authGuard], con canMatch theo module, khong-co-quyen và **.
             path: '',
             canActivate: [authGuard],
             children: [

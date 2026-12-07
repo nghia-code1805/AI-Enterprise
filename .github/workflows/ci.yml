@@ -121,7 +121,7 @@ jobs:
       - name: Kiểm tra định dạng, lint, test và build
         run: npm run verify
 
-  # e2e của giao diện (M7, Task 14): bản build production của mep-web chạy ở http://localhost:4300 (máy chủ tĩnh có CSP chặt) trước
+  # e2e của giao diện (M7, ADR 0018): bản build production của mep-web chạy ở http://localhost:4300 (máy chủ tĩnh có CSP chặt) trước
   # stack thật (PostgreSQL + Keycloak + core-api từ ảnh dựng bằng JAR, project compose `mep-m7check`), Playwright điều khiển
   # Chromium qua đăng nhập Keycloak thật. `e2e/stack.sh` tự dọn dẹp. Không nằm trong `npm run verify` (cần Docker và JAR).
   web-e2e:

@@ -1,4 +1,4 @@
-# Ảnh chạy mep-core (một ảnh cho cả hai vai trò, chọn bằng SPRING_PROFILES_ACTIVE=api hoặc worker), M6 Task 8.
+# Ảnh chạy mep-core (một ảnh cho cả hai vai trò, chọn bằng SPRING_PROFILES_ACTIVE=api hoặc worker), M6, ADR 0019.
 # Dùng JAR đã dựng sẵn (./mvnw -B package -DskipTests), không dựng lại trong Docker; ngữ cảnh dựng là thư mục gốc repo:
 #   docker build -f mep-core/Dockerfile -t mep-core:dev .
 # Hướng dẫn chạy, cổng, biến môi trường: infra/docker/README.md.

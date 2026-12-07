@@ -4,7 +4,7 @@ import { LOGIN_ERROR_PATH } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { SessionStore } from './session.store';
 
-/** Trang báo thiếu quyền (route do Task 13 dựng). */
+/** Trang báo thiếu quyền (route khai ở `app.routes.ts`, trang `ForbiddenPage`). */
 export const FORBIDDEN_PATH = '/khong-co-quyen';
 
 /**

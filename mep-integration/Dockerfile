@@ -1,4 +1,4 @@
-# Ảnh chạy mep-integration (integration-gateway), M6 Task 8. Cùng cách dựng với mep-core/Dockerfile (xem chú thích ở đó):
+# Ảnh chạy mep-integration (integration-gateway), M6, ADR 0019. Cùng cách dựng với mep-core/Dockerfile (xem chú thích ở đó):
 #   ./mvnw -B package -DskipTests
 #   docker build -f mep-integration/Dockerfile -t mep-integration:dev .
 # Hướng dẫn chạy, cổng, biến môi trường: infra/docker/README.md.

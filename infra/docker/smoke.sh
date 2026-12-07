@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kiểm khói đường Docker (M6, Task 8): dựng JAR, dựng hai ảnh, chạy cả bộ bằng docker compose (profile app) ở một project
+# Kiểm khói đường Docker (M6, ADR 0019): dựng JAR, dựng hai ảnh, chạy cả bộ bằng docker compose (profile app) ở một project
 # riêng, rồi kiểm health, đăng nhập bằng Keycloak thật và gọi /api/me.
 #
 # Chạy: bash infra/docker/smoke.sh        (Git Bash trên Windows và Linux/CI đều được; cần Docker và JDK 21)
