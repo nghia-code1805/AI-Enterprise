@@ -37,11 +37,15 @@ Việc review cuối M7 đã hoãn có chủ ý, theo lúc cần làm (đánh d�
 - **Gói a11y và tra cứu**: `mep-money` đang `display: block`; id `aria` của `mep-field-error`; `aria-label` của ô tra cứu; kịch bản e2e tra cứu ("gõ ab, bấm mục đầu trong 300 ms…"); watchdog và nút "Quay lại" ở màn `logoutFailed`; liên kết "bỏ qua tới nội dung" (skip link); đích của `retryLogin('/')`.
 - Khi lõi trả **tên tenant** ở `/api/me`: shell hiện tên thay cho mã.
 - **Quyết định giấy phép PrimeNG/PrimeUI** trước khi phát hành thật (hiện e2e chạy với khóa tùy chọn qua môi trường, `MEP_E2E_PRIME_LICENSE_KEY`).
-- **Lần chạy đầu của job CI `web-e2e` trên ubuntu** (mới chạy ở máy Windows dev): theo dõi thời gian, RAM VM Docker và artifact.
+- **Lần chạy đầu của job CI `web-e2e` trên ubuntu** (mới chạy ở máy Windows dev): theo dõi thời gian, RAM VM Docker và artifact. Cả năm job CI đều chưa chạy lần nào (repo chưa có remote): điểm chưa chốt "CI GitHub Actions chưa chạy lần nào" ở `.claude/CLAUDE.md`.
 
 ## Việc chuyển từ M8 (tài liệu)
 
-- **Hình triển khai chưa có Keycloak:** `docs/spec/images/deployment.png` và hình tương ứng trong file docx gốc (mục 9.2) vẽ trước khi chọn Keycloak; bảng thành phần 9.2 đã có hàng Keycloak. Vẽ lại hình (sửa cả docx và đoạn "Nội dung hình") khi có dịp sửa sơ đồ.
+- **Hình chưa có Keycloak:** hai hình vẽ trước khi chọn Keycloak, kèm đoạn "Nội dung hình" (bản chữ) đi cùng:
+  - `docs/spec/images/deployment.png` (mục 9.2) và hình tương ứng trong docx gốc; bảng thành phần 9.2 đã có hàng Keycloak, đoạn "Công nghệ" đã nói hai ảnh Docker và cổng quản lý.
+  - `docs/spec/images/roadmap.png` (mục 13) và hình trong docx; bảng "Nội dung hình" của mục 13 liệt kê hạ tầng GĐ 0 (load balancer, 2 bản core-api, core-worker, PostgreSQL chính + bản sao, integration-gateway) chưa có Keycloak.
+
+  Sửa thì vẽ lại hình và sửa cùng lúc ảnh PNG, hình trong docx và bản chữ; không sửa riêng Markdown (chữ sẽ lệch hình).
 - **Việc review đã hoãn tới M8 nhưng M8 không làm** (M8 chỉ sửa tài liệu, comment và Javadoc; không đổi hành vi code, build hay hook, không thêm test cần Docker). Làm khi chạm phần liên quan, sớm nhất là GĐ 0:
   - Hạ tầng test của M6: `ObservabilityAssetsIT` kiểm cả nhãn trong `by(...)`/`on(...)`/`legendFormat` và biến template (hiện kiểm tên metric và giá trị nhãn trong bộ chọn); test một `local.*` và header `Host` của gateway; `SessionDefaultsIT` còn yếu; database `mep_perf_it` còn sót sau test; loại trừ `aopalliance`; guard database tường minh cho `PerfApplication.main` (hiện dựa vào Flyway từ chối lịch sử migration lạ).
   - `infra/docker/smoke.sh` và Docker: kiểm `traceparent`, ngân sách chờ, `pg_isready -h 127.0.0.1`, build trùng, đọc `JAVA_TOOL_OPTIONS`, vai trò container chỉ suy từ `SPRING_PROFILES_ACTIVE`, restart policy, `client_ip` trên Docker Desktop.
@@ -52,6 +56,11 @@ Việc review cuối M7 đã hoãn có chủ ý, theo lúc cần làm (đánh d�
   - Quy tắc code: chặn `DecimalFormat` mặc định (`HALF_EVEN`) ngoài `Amounts`.
   - Comment và Javadoc nhỏ chưa sửa: dòng bị Spotless gãy (`OpenApiConfiguration`, `ApiProblems`, `ApiProblemsTest`), dòng trống trước marker ở `ArchFixtures`, Javadoc `mappedBy` + `@OptimisticLock` của nhật ký thay đổi, câu chữ `DOCUMENT_GUARD_DETAIL`, nhánh savepoint chưa có đường gọi trong `RecordedChanges`. Comment trong migration đã lên `main` (comment bị Spotless cắt, comment nội dòng `outbox_event.last_error`) không sửa; `comment on column` đã đúng.
   - Quy tắc còn lặp ở nhiều nơi (`CLAUDE.md`, `.claude/rules`, skill, agent): M8 chỉ gộp chỗ chồng nhau rõ (bullet `TenantContext` của `rules/java-backend.md`); rút gọn hẳn cần một đợt riêng.
+  - CI (từ M1): `spotless:check` báo muộn (chạy cuối `verify`); job integration lặp các bước kiểm tĩnh; tải `surefire-reports` lên khi đỏ; `cancel-in-progress` hủy cả lượt chạy trên `main`. Cổng "cố ý vi phạm → CI đỏ" của base chỉ đánh dấu khi CI thật đã chạy (repo chưa có remote).
+  - Lỗi API (từ M4): dùng `DisconnectedClientHelper` cho client ngắt kết nối; observation và metric cho lỗi do advice xử lý; `isBusy` chưa nhận `SQLTransientConnectionException` trần; lớp SQLState `08` gồm cả `08P01` (lỗi giao thức, không phải mất kết nối); `log.error` ở nhánh đã commit của `ApiProblems.write`; log ồn trong test (HHH000247, WARN); IT cho 406/415/413, `POST /v3/api-docs` → 401, ghim `springdoc.api-docs.version`.
+  - Kiến trúc và test (từ M5): `@Profile` ghép từ stereotype chưa được luật nhận ra; `InstantSource.system()` lọt `NO_SYSTEM_CLOCK`; `TraceIds` nên chuyển về `kernel`; test `trace_id` dài quá 32 ký tự; test job `FAILED` khi caller rollback-only; test ShedLock khi dòng khóa bị xóa.
+  - Test (từ M3–M6): cảnh báo Mockito tự gắn agent (self-attach) khi chạy test; hành vi của `@MepIntegrationTest` khi máy không có Docker; `MepTestStateResetIT` lặp literal thời điểm và phụ thuộc `@Order`; `TenantSessionJpaDialectTest` gắn vào nội bộ Spring/Hibernate.
+  - Khi thêm annotation processor đầu tiên (MapStruct, Hibernate): thêm `-XepOpt:NullAway:TreatGeneratedAsUnannotated=true` cùng lúc.
 
 ## Cổng kiểm tra
 
