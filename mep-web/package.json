@@ -25,13 +25,13 @@
     "e2e:stack": "bash e2e/stack.sh test"
   },
   "dependencies": {
-    "@angular/cdk": "22.3.0",
-    "@angular/common": "22.3.0",
-    "@angular/compiler": "22.3.0",
-    "@angular/core": "22.3.0",
-    "@angular/forms": "22.3.0",
-    "@angular/platform-browser": "22.3.0",
-    "@angular/router": "22.3.0",
+    "@angular/cdk": "22.3.2",
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/router": "22.3.2",
     "@ngrx/signals": "22.0.1",
     "@primeuix/themes": "3.1.1",
     "angular-auth-oidc-client": "22.0.3",
@@ -44,7 +44,7 @@
   "devDependencies": {
     "@angular/build": "22.3.0",
     "@angular/cli": "22.3.0",
-    "@angular/compiler-cli": "22.3.0",
+    "@angular/compiler-cli": "22.3.2",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/js": "10.0.1",
     "@hey-api/openapi-ts": "0.99.0",
@@ -54,7 +54,7 @@
     "eslint": "10.16.0",
     "jsdom": "31.0.1",
     "prettier": "3.10.1",
-    "typescript": "6.0.2",
+    "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   }
