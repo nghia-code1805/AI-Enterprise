@@ -33,7 +33,7 @@ jobs:
 
       - name: Lưu sơ đồ module Spring Modulith
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: spring-modulith-docs
           path: mep-core/target/spring-modulith-docs
@@ -41,7 +41,7 @@ jobs:
 
       - name: Lưu báo cáo coverage unit
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-unit
           path: '**/target/site/jacoco'
@@ -65,7 +65,7 @@ jobs:
 
       - name: Lưu báo cáo coverage tích hợp
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-it
           path: '**/target/site/jacoco-it'
@@ -73,7 +73,7 @@ jobs:
 
       - name: Lưu báo cáo failsafe
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: failsafe-reports
           path: '**/target/failsafe-reports'
@@ -166,7 +166,7 @@ jobs:
 
       - name: Lưu báo cáo Playwright và log stack
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-e2e
           path: |
