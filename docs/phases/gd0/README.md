@@ -10,19 +10,22 @@ Hạ tầng: load balancer, 2 bản core-api, core-worker, PostgreSQL chính + b
 
 ## Việc chính
 
-- [ ] Tenant + Row-Level Security, test cách ly tenant trong CI ([ADR 0004](../../adr/0004-multi-tenant-rls.md))
-- [ ] Spring Security: JWT theo chuẩn OAuth2 resource server; `@PreAuthorize` ở tầng service
-- [ ] Người dùng, vai trò, quyền, giao vai trò theo đơn vị (`plt.app_user, role, permission, role_permission, user_role`); quyền nhạy cảm tách riêng
-- [ ] Luồng phê duyệt cấu hình được (`plt.approval_flow, approval_step`); chặn cứng "tự lập tự duyệt"; cảnh báo cặp tách nhiệm xung đột
-- [ ] Đánh số chứng từ khi duyệt, theo tenant + loại + năm (`plt.doc_sequence`, khóa dòng)
-- [ ] Nhật ký thay đổi không xóa được (`plt.audit_log`)
+Cơ chế kỹ thuật dùng chung đã làm ở [base](../base/README.md) (M1–M7); các dòng dưới ghi rõ phần nào là cơ chế ở base, phần nào GĐ 0 còn phải làm.
+
+- [ ] Sổ tenant `plt.tenant`: tạo doanh nghiệp thuê mới, trạng thái hoạt động (kiểm ở mỗi request), job chạy theo từng tenant đọc danh sách ở đây. Cơ chế ở base (M2): RLS, role database, biến phiên và test cách ly tenant trong CI ([ADR 0004](../../adr/0004-multi-tenant-rls.md), [ADR 0011](../../adr/0011-rls-bien-phien-va-role-database.md))
+- [x] Xác thực: lõi là OAuth2 resource server nhận JWT của Keycloak, `@PreAuthorize` ở tầng service — xong ở base (M3, [ADR 0013](../../adr/0013-keycloak-xac-thuc-quyen-o-loi.md))
+- [ ] Người dùng, vai trò, quyền, giao vai trò theo đơn vị (`plt.app_user, role, permission, role_permission, user_role`); quyền nhạy cảm tách riêng. Thay nguồn quyền cấu hình của dev (`mep.security.static-grants`) bằng bảng; cache quyền 60 giây đã có ở base (M3). Bộ hành động của mã quyền là điểm chưa chốt (`.claude/CLAUDE.md`)
+- [ ] Quản trị doanh nghiệp tạo người dùng của tenant mình ([mục 10.2](../../spec/10-phan-quyen.md)): tài khoản ở Keycloak mang `tenant_id`, vai trò ở lõi; cách làm là điểm chưa chốt (`.claude/CLAUDE.md`)
+- [ ] Luồng phê duyệt cấu hình được (`plt.approval_flow, approval_step`, cài `ApprovalFlowResolver` thật thay luồng một cấp mặc định); cảnh báo cặp tách nhiệm xung đột; tách nhiệm khi người duyệt đã sửa hoặc trình chứng từ (điểm chưa chốt). Cơ chế ở base (M5): chặn cứng "tự lập tự duyệt" trong khung chứng từ ([ADR 0017](../../adr/0017-co-che-nghiep-vu-dung-chung.md))
+- [ ] Đánh số chứng từ khi duyệt, theo tenant + loại + năm (`plt.doc_sequence`, khóa dòng): bộ cấp số thật thay `UnconfiguredDocumentNumberAllocator` (hiện từ chối duyệt), gỡ `SampleVoucherNumberAllocator`/`PerfNumberAllocator` của test, chốt định dạng số. Cơ chế ở base (M5): khung chứng từ gọi `DocumentNumberAllocator` lúc duyệt
+- [x] Nhật ký thay đổi không xóa được (`plt.audit_log`, chỉ thêm; `@AuditTrail` ghi cùng transaction) — xong ở base (M5, [ADR 0017](../../adr/0017-co-che-nghiep-vu-dung-chung.md)); thực thể dữ liệu chủ, chứng từ và quyền của GĐ 0 gắn `@AuditTrail` khi làm
 - [ ] Tham số pháp lý có ngày hiệu lực + nạp số liệu 2026 ([ADR 0006](../../adr/0006-tham-so-phap-ly-co-ngay-hieu-luc.md), [mục 8](../../spec/08-nhan-su-luong.md))
-- [ ] Bảng `plt.outbox_event` và khung worker lấy sự kiện `FOR UPDATE SKIP LOCKED` ([ADR 0002](../../adr/0002-outbox-trong-postgresql.md))
+- [x] Bảng `plt.outbox_event` và khung worker lấy sự kiện `FOR UPDATE SKIP LOCKED` — xong ở base (M5, [ADR 0002](../../adr/0002-outbox-trong-postgresql.md), [ADR 0017](../../adr/0017-co-che-nghiep-vu-dung-chung.md))
 - [ ] Dữ liệu chủ: tổ chức, khách hàng, nhà cung cấp, liên kết bù trừ, mặt hàng (nhóm hạch toán), đơn vị tính, kho, vị trí
 - [ ] Hệ thống tài khoản TT99 (71 TK cấp 1) + tài khoản chi tiết của tenant (`acc.account`)
 - [ ] Nhập danh mục qua `plt.import_batch` (mẫu Excel, vùng tạm, file lỗi theo dòng)
-- [ ] Đăng nhập hai lớp cho vai trò duyệt tiền, khóa kỳ, quản trị
-- [ ] Hạ tầng staging + rolling deploy
+- [ ] Đăng nhập hai lớp cho vai trò duyệt tiền, khóa kỳ, quản trị bằng MFA của Keycloak ([mục 10.5](../../spec/10-phan-quyen.md)); cách bắt buộc theo vai trò ở lõi là điểm chưa chốt (`.claude/CLAUDE.md`)
+- [ ] Hạ tầng staging + rolling deploy. Cơ chế ở base (M6): ảnh Docker, probe liveness/readiness, tắt êm ([ADR 0019](../../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md), [hướng dẫn triển khai](../../ops/trien-khai.md))
 
 ## Việc chuyển từ M7 (frontend)
 
@@ -35,6 +38,10 @@ Việc review cuối M7 đã hoãn có chủ ý, theo lúc cần làm (đánh d�
 - Khi lõi trả **tên tenant** ở `/api/me`: shell hiện tên thay cho mã.
 - **Quyết định giấy phép PrimeNG/PrimeUI** trước khi phát hành thật (hiện e2e chạy với khóa tùy chọn qua môi trường, `MEP_E2E_PRIME_LICENSE_KEY`).
 - **Lần chạy đầu của job CI `web-e2e` trên ubuntu** (mới chạy ở máy Windows dev): theo dõi thời gian, RAM VM Docker và artifact.
+
+## Việc chuyển từ M8 (tài liệu)
+
+- **Hình triển khai chưa có Keycloak:** `docs/spec/images/deployment.png` và hình tương ứng trong file docx gốc (mục 9.2) vẽ trước khi chọn Keycloak; bảng thành phần 9.2 đã có hàng Keycloak. Vẽ lại hình (sửa cả docx và đoạn "Nội dung hình") khi có dịp sửa sơ đồ.
 
 ## Cổng kiểm tra
 
@@ -50,3 +57,4 @@ Chưa có. Đặt file (danh mục mẫu, kịch bản kiểm tra) vào `docs/ph
 | Ngày | Việc đã làm | Ghi chú |
 |---|---|---|
 | 2026-11-22 | Dựng khung code và tài liệu | Spring Boot 4.1.3, Spring Modulith 2.1.3 |
+| 2026-12-07 | Đối chiếu checklist với base (M8) | Ba dòng cơ chế đã xong ở base được đánh dấu (xác thực M3; nhật ký thay đổi, outbox M5); các dòng khác ghi phần cơ chế ở base và phần GĐ 0 còn làm; thêm dòng "quản trị doanh nghiệp tạo người dùng" và hai điểm chưa chốt (MFA theo vai trò, tạo người dùng) |
