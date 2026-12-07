@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
@@ -36,6 +37,7 @@ import vn.mep.testsupport.MepPostgres;
 import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.SqlStates;
 import vn.mep.testsupport.TenantFixtures;
+import vn.mep.testsupport.ThreadDumpOnFailure;
 
 /**
  * Outbox trên PostgreSQL thật (ADR 0002, ADR 0017): {@code PlatformApi.publish} ghi sự kiện cùng transaction với người
@@ -44,8 +46,15 @@ import vn.mep.testsupport.TenantFixtures;
  * Mọi IT dùng chung một database và các test sau (worker) cũng quét {@code plt.outbox_event}, nên mỗi test dùng tenant
  * ngẫu nhiên, chỉ đọc theo id của mình và <b>xóa sự kiện của mình ở {@code @AfterEach}</b>. Test về {@code claim} và
  * {@code stats} đặt đồng hồ ở một mốc xa trong quá khứ mà test khác không dùng, để lô ứng viên chỉ chứa sự kiện của chúng.
+ * <p>
+ * Đã có một lần CI đỏ chập chờn ở {@code markDoneIfCompleteNeedsEveryListedHandler}: sự kiện thành {@code DONE} giữa hai
+ * câu khẳng định, với {@code processedAt} là giờ mặc định của {@code MutableClock} của một context khác (không phải giờ
+ * test đặt), tức một {@code OutboxProcessor} ở context khác đã nhặt sự kiện. Chưa tái hiện được, nên {@link
+ * ThreadDumpOnFailure} đính vào báo cáo lỗi danh sách luồng scheduler và luồng chạy code {@code vn.mep} còn sống để lần
+ * sau chỉ ra thủ phạm. Có nguyên nhân thì sửa ở gốc và có thể gỡ.
  */
 @MepIntegrationTest
+@ExtendWith(ThreadDumpOnFailure.class)
 class OutboxStoreIT {
 
     private static final String EVENT_TYPE = "tst.SampleVoucherApproved";
