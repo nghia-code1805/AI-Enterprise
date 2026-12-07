@@ -410,6 +410,28 @@ describe('withDocument', () => {
       expect(loadCalls).toEqual([]);
     });
 
+    it('đang lưu: kích hoạt nút của toast lỗi tải cũ không gửi GET (kết quả cũ không đè ETag mới)', () => {
+      const saves = new Subject<DocumentResult<Voucher>>();
+      const store = create();
+      openWith(store);
+      loadFn = () => {
+        throw apiError(503, 'MEP-API-BUSY');
+      };
+      store.reload();
+      const notice = notifier.error.mock.calls[0]?.[0] as { actions?: { label: string; run: () => void }[] };
+      expect(notice.actions?.length).toBeGreaterThan(0);
+      loadCalls.length = 0;
+      saveFn = () => saves;
+      store.save({ note: 'x' });
+      for (const action of notice.actions ?? []) {
+        action.run();
+      }
+      expect(loadCalls).toEqual([]);
+      saves.next(result(voucher('DRAFT', 'v1', 'x'), 4));
+      expect(store.etag()).toBe('"4"');
+      expect(loadCalls).toEqual([]);
+    });
+
     it('đang chuyển trạng thái: load(cùng id) và reload() không gửi GET', () => {
       const store = create();
       openWith(store);

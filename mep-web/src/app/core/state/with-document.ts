@@ -171,7 +171,8 @@ export function withDocument<T extends { id: string; status: DocumentStatus }, C
                   patchState(store, { loading: false, error: apiError });
                   if (!silent) {
                     const again = (): void => {
-                      if (store._id() === id) {
+                      // Đang ghi thì nhường: một GET bắt đầu giữa lúc ghi có thể ghi `doc`/`etag` lùi (xem `reload`).
+                      if (store._id() === id && !busy()) {
                         loads({ id, silent: false });
                       }
                     };

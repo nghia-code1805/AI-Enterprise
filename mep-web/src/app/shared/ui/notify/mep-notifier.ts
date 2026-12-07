@@ -29,8 +29,10 @@ const INFO_LIFE_MS = 5000;
  * Lỗi giữ trên màn hình cho tới khi người dùng đóng (cần thời gian chép `traceId` hay bấm nút hành động); thông tin
  * tự đóng sau 5 giây. Để lỗi không chất đống, lỗi **không có nút hành động** mà trùng tiêu đề và nội dung với một toast
  * đang mở thì bị gộp (toast cũ giữ nguyên, kể cả `traceId` của nó); lỗi có nút luôn hiện vì nút mới phải tới tay người
- * dùng. `mep-notify-host` báo `toastClosed` khi người dùng đóng toast; `MessageService.clear()` cũng trả mọi khóa. Cấp qua `{ provide: Notifier, useClass: MepNotifier }` trong `provideMepUi()`; cần
- * `mep-notify-host` có mặt một lần trong shell thì toast và hộp thoại mới hiện ra.
+ * dùng. `mep-notify-host` báo `toastClosed` khi người dùng đóng toast; `MessageService.clear()` cũng trả mọi khóa.
+ *
+ * Cấp qua `{ provide: Notifier, useClass: MepNotifier }` trong `provideMepUi()`; cần `mep-notify-host` có mặt đúng một
+ * lần ở component gốc `App` (`app.html`, không ở shell) thì toast và hộp thoại mới hiện ra.
  */
 @Injectable()
 export class MepNotifier extends Notifier {
