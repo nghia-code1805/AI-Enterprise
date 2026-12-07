@@ -20,6 +20,7 @@
 | core-api | JAR lõi, profile `api`: REST, nhập và duyệt chứng từ | 2, sau load balancer | PostgreSQL chính |
 | core-worker | Cùng JAR, profile `worker`: hạch toán, MRP, giá thành, tính lương, job cuối kỳ, gửi việc sang gateway | 1–2 | PostgreSQL chính |
 | integration-gateway | Service nhỏ: hóa đơn điện tử, ngân hàng, BHXH, máy chấm công; giữ chứng thư số, retry, giới hạn tốc độ | 1–2 | Database nhỏ riêng (nhật ký gửi/nhận) |
+| Keycloak | Nhà cấp danh tính (OpenID Connect): một realm `mep` cho mọi tenant; đăng nhập, mật khẩu, đăng nhập hai lớp; cấp JWT mang `tenant_id` để gọi lõi | 1 trở lên | Database riêng của Keycloak (dev: database `keycloak` trên cùng PostgreSQL) |
 | PostgreSQL | Dịch vụ managed, sao lưu khôi phục theo thời điểm (PITR) | 1 chính + 1 bản sao chỉ đọc | Module reporting đọc từ bản sao |
 | Lưu trữ file | Object storage chuẩn S3 cho file đính kèm, PDF hóa đơn | — | — |
 
@@ -29,7 +30,7 @@
 
 Chỉ integration-gateway nằm ngoài lõi, và nó không tự ghi sổ sách: kết quả luôn đi qua API của lõi, nên PostgreSQL chính vẫn là nơi duy nhất có số liệu kế toán.
 
-**Công nghệ:** Java 21 (LTS), Spring Boot 4.x, Spring Modulith 2.x, PostgreSQL, Flyway, Spring Security với JWT (viết theo chuẩn OAuth2 resource server để sau thay bằng Keycloak khi khách cần SSO), Testcontainers, Docker. Chạy trên 2 máy ảo hoặc dịch vụ container managed; CI/CD bằng GitHub Actions; Micrometer + Prometheus/Grafana, log JSON tập trung. Nên bắt đầu với Spring Boot 4.1.x vì 4.0.x hết hỗ trợ mã nguồn mở vào tháng 12/2026 (xem 9.5).
+**Công nghệ:** Java 21 (LTS), Spring Boot 4.x, Spring Modulith 2.x, PostgreSQL, Flyway, Keycloak làm nhà cấp danh tính từ đầu, không tự cấp JWT (giao diện đăng nhập bằng authorization code + PKCE; lõi dùng Spring Security làm OAuth2 resource server, chỉ nhận JWT do Keycloak cấp; integration-gateway lấy token dịch vụ bằng client credentials), Testcontainers, Docker. Chạy trên 2 máy ảo hoặc dịch vụ container managed; CI/CD bằng GitHub Actions; Micrometer + Prometheus/Grafana, log JSON tập trung. Nên bắt đầu với Spring Boot 4.1.x vì 4.0.x hết hỗ trợ mã nguồn mở vào tháng 12/2026 (xem 9.5).
 
 ## 9.3 Cấu trúc code
 
@@ -91,7 +92,7 @@ Tổng hợp module: 11 module trong lõi và 3 module Maven nằm ngoài lõi.
 
 Gửi sang hệ thống ngoài đi cùng đường này: worker lấy sự kiện loại tích hợp, gọi integration-gateway qua HTTP kèm khóa idempotency; gateway làm xong thì gọi API của lõi để ghi kết quả, ví dụ số hóa đơn điện tử.
 
-**Multi-tenant:** mọi bảng có `tenant_id`, PostgreSQL Row-Level Security lọc theo biến phiên đặt từ claim trong JWT; test cách ly tenant chạy trong CI. Khách hàng lớn có thể chuyển sang database riêng bằng routing DataSource mà không đổi code nghiệp vụ.
+**Multi-tenant:** mọi bảng có `tenant_id`, PostgreSQL Row-Level Security lọc theo biến phiên đặt từ claim `tenant_id` trong JWT do Keycloak cấp (thuộc tính của người dùng, chỉ quản trị sửa được); lõi không nhận tenant từ đường dẫn, tham số truy vấn, header hay body; test cách ly tenant chạy trong CI. Khách hàng lớn có thể chuyển sang database riêng bằng routing DataSource mà không đổi code nghiệp vụ.
 
 ### Quy tắc kỹ thuật bắt buộc
 

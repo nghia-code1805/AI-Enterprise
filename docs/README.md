@@ -1,6 +1,6 @@
 # Tài liệu MEP
 
-Đặc tả gốc là file `Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx` (21/11/2026) ở thư mục gốc repo. Thư mục `spec/` là bản Markdown của nó, **mỗi file một mục, giữ nguyên số mục**, để đọc và so sánh thay đổi trong Git.
+Đặc tả gốc là file `Mô hình hệ thống doanh nghiệp sản xuất (MEP).docx` (21/11/2026; sửa 07/12/2026: Keycloak ở mục 9.2, 9.4, 10.5 theo [ADR 0013](adr/0013-keycloak-xac-thuc-quyen-o-loi.md)) ở thư mục gốc repo. Thư mục `spec/` là bản Markdown của nó, **mỗi file một mục, giữ nguyên số mục**, để đọc và so sánh thay đổi trong Git.
 
 ## Đặc tả (`spec/`)
 

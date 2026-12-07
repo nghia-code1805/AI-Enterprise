@@ -54,6 +54,8 @@ Luồng duyệt lưu ở `plt.approval_flow(doc_type, condition, steps)`; mỗi 
 ## 10.5 Kiểm soát kỹ thuật đi kèm
 
 - Nhật ký thay đổi cho dữ liệu chủ, chứng từ và quyền: ai, lúc nào, từ đâu, giá trị cũ và mới; không ai, kể cả quản trị, xóa được nhật ký.
-- Đăng nhập hai lớp bắt buộc cho vai trò duyệt tiền, khóa kỳ và quản trị.
+- Đăng nhập hai lớp bắt buộc cho vai trò duyệt tiền, khóa kỳ và quản trị; thực hiện bằng MFA của Keycloak.
+- Xác thực và phân quyền tách nhau: Keycloak xác nhận người dùng là ai, thuộc tenant nào (claim `tenant_id`) và khóa tài khoản khi đoán sai mật khẩu nhiều lần; vai trò, quyền và phạm vi dữ liệu (10.1) nằm ở lõi, không khai trong Keycloak.
+- Hiệu lực khi khóa tài khoản hay đổi quyền: lõi tin access token tới khi hết hạn (sống 300 giây, cộng 30 giây lệch đồng hồ cho phép), nên vô hiệu hóa người dùng hoặc đổi tenant của họ ở Keycloak có hiệu lực chậm nhất sau 330 giây; đổi quyền ở lõi có hiệu lực trong 60 giây (thời gian giữ quyền đã nạp). Thu hồi tức thì (lộ token) cần cơ chế riêng, chưa có.
 - Báo cáo rà soát quyền hằng quý: ai đang có quyền gì, quyền nào không dùng 90 ngày, người đã nghỉ việc còn tài khoản không.
 - Cảnh báo bất thường: đổi tài khoản ngân hàng nhà cung cấp ngay trước kỳ thanh toán, chứng từ ghi lùi ngày vào kỳ sắp khóa.
