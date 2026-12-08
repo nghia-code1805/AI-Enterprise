@@ -1,0 +1,63 @@
+# ADR 0022: Tách nhiệm khi người duyệt đã sửa hoặc trình chứng từ, luồng duyệt theo hạn mức
+
+- **Trạng thái:** Đã chấp nhận
+- **Ngày:** 2026-12-09
+- **Liên quan:** [mục 10.3 và 10.4](../spec/10-phan-quyen.md), [ADR 0017](0017-co-che-nghiep-vu-dung-chung.md) (khung chứng từ, mục Giới hạn), [ADR 0020](0020-nguoi-dung-vai-tro-quyen-va-pham-vi-du-lieu.md) (cặp tách nhiệm, ngoại lệ của Giám đốc), [ADR 0023](0023-bat-buoc-mfa-theo-quyen.md)
+
+## Bối cảnh
+
+Khung chứng từ của M5 chỉ chặn người duyệt trùng `createdBy`. Hở có thật: người duyệt B trả chứng từ của A đang chờ duyệt về Nháp, sửa số tiền hoặc dòng, tự trình lại rồi tự duyệt; B không trùng `createdBy` nên qua được. So thêm với `updatedBy` không vá hết, vì sửa dòng con tăng `version` của gốc bằng SQL trực tiếp mà không đặt `updated_by`.
+
+Cần một lịch sử "ai đã làm gì với chứng từ này" đủ để quyết định ai không được duyệt. Việc này đi cùng luồng duyệt thật (`plt.approval_flow`) vì cả hai cần ghi lại từng lần trình, trả về và duyệt.
+
+**Đã kiểm `plt.audit_log` trước khi quyết định** (theo yêu cầu của người chốt):
+
+- Ghi **đồng bộ cùng transaction** với thay đổi, trước khi commit (listener của Hibernate): rollback thì không có dòng, ghi lỗi thì commit thất bại. Điều kiện này đạt.
+- Dòng audit của **dòng con không mang id chứng từ cha**: `entity_id` là id của chính dòng con, `changes` chỉ có thuộc tính đổi, và index là `(tenant_id, entity_type, entity_id, occurred_at)`. Muốn biết "ai đã sửa dòng của chứng từ X" phải biết trước id từng dòng và quét theo loại thực thể. Điều kiện này **không đạt**.
+- Sửa bằng SQL thuần, `JdbcClient` hay JPQL hàng loạt không để lại dấu vết (giới hạn đã nêu ở ADR 0017).
+
+Vì vậy ghi hành động SỬA vào **bảng lịch sử riêng** theo từng chứng từ, không đọc `audit_log`.
+
+## Quyết định
+
+**1. Mức tách nhiệm là cờ khai báo trên từng loại chứng từ, không phải danh sách cứng.** `DocumentEntity.separationLevel()` trả `SeparationLevel` (mặc định `FULL`, thực thể ghi đè khi cần mức thấp hơn):
+
+| Mức | Người duyệt không được là |
+|---|---|
+| `CREATOR` | Người lập (đúng như M5) |
+| `WORKFLOW` | Người lập, người từng **trình** hoặc **trả về Nháp** chứng từ này |
+| `FULL` | Như `WORKFLOW` và người từng **sửa** chứng từ hay dòng của nó |
+
+Mặc định `FULL` để chứng từ mới an toàn từ đầu; chứng từ không liên quan tiền, kho, sổ sách (ví dụ chứng từ chỉ để theo dõi) tự hạ xuống. Mức được ghi trong `DocumentRef` để luồng duyệt không phụ thuộc kiểu chứng từ của module nào. Cùng một người cũng không được duyệt **hai cấp** của cùng một chứng từ (mọi mức trừ `CREATOR`).
+
+**2. Lịch sử hành động: bảng `plt.document_event` chỉ thêm dòng.** Cột: `id`, `tenant_id`, `document_type`, `document_id`, `action` (`EDIT | SUBMIT | RETURN | APPROVE`), `level_no` (với `APPROVE`), `actor_id`, `occurred_at` (theo `Clock`), `comment`. Index `(tenant_id, document_type, document_id, occurred_at)`. Hai lớp chặn sửa như `audit_log` (quyền và trigger `plt.append_only()`).
+
+- `SUBMIT`, `RETURN`, `APPROVE` do `DefaultDocumentLifecycle` ghi, cùng transaction với việc đổi trạng thái.
+- `EDIT` do listener Hibernate ghi: thực thể kế thừa `DocumentEntity` đổi khi đang Nháp, và mọi thực thể dòng con khai `DocumentLine` (giao diện đánh dấu, trả `documentType()` và `documentId()` của chứng từ cha) được thêm, sửa hoặc xóa. Mỗi (chứng từ, người, transaction) một dòng `EDIT`. Dùng listener (không phải lời gọi tường minh) để module nghiệp vụ không thể quên.
+- Giới hạn đã biết, cùng loại với `@AuditTrail`: thay đổi bằng SQL thuần hay JPQL hàng loạt không vào lịch sử. Chứng từ đã ghi sổ không sửa được nên giới hạn chỉ chạm Nháp.
+
+**3. Luồng duyệt cấu hình được, thay `SingleStepApprovalFlowResolver`.** Hai bảng theo tenant (RLS đủ bộ):
+
+- `plt.approval_flow`: `doc_type`, `name`, khoảng giá trị `[min_amount, max_amount)` (VND scale 0, có thể trống), `priority`, `active`. Luồng áp dụng là luồng `active` có `priority` cao nhất mà giá trị chứng từ nằm trong khoảng. Ngưỡng là tham số của từng doanh nghiệp, không viết cứng (mục 10.4).
+- `plt.approval_flow_level`: `flow_id`, `level_no`, `role_id`. Người duyệt cấp `n` phải đang giữ vai trò đó (qua `user_role`, phạm vi đơn vị của chứng từ).
+
+`DocumentRef` thêm `amount` (chứng từ khai `approvalAmount()`, mặc định không có giá trị thì chỉ khớp luồng không giới hạn khoản). Không có luồng nào khớp: dùng luồng mặc định một cấp như M5 (không ai bị kẹt vì chưa cấu hình). Cấu hình luồng và hạn mức là quyền nhạy cảm cần MFA ([ADR 0023](0023-bat-buoc-mfa-theo-quyen.md)): `platform.approval-flow:read|create|update`.
+
+**4. Ngoại lệ của Giám đốc.** Doanh nghiệp ít người có thể không có người thứ hai. Cơ chế theo ADR 0020 nhưng khác ở chỗ **mặc định tắt**:
+
+- Tenant tự bật bằng cài đặt `separation.director-exception.enabled` ở bảng `plt.tenant_setting(tenant_id, key, value)` (bảng theo tenant mới, RLS đủ bộ). Đổi cài đặt cần quyền `platform.tenant-setting:update` (nhạy cảm, MFA) và ghi `audit_log`.
+- Chỉ vai trò Giám đốc dùng được: quyền `platform.separation-exception:approve` (nhạy cảm, MFA), không có trong vai trò mẫu nào khác.
+- Bắt buộc lý do (`exception.reason`, 10–500 ký tự). Thiếu lý do hoặc cài đặt đang tắt thì vẫn bị từ chối `MEP-PLT-SEPARATION-VIOLATION`.
+- Khi dùng, `DocumentLifecycle.approve(document, exception)` ghi một dòng `plt.separation_exception` (chỉ thêm: chứng từ, người duyệt, các hành động xung đột, lý do, thời điểm). Chứng từ vì vậy **được đánh dấu** bằng chính dòng đó và dòng `APPROVE` của `document_event` mang `comment = 'SEPARATION_EXCEPTION'`.
+- **Luôn lên báo cáo hậu kiểm:** `GET /api/separation-exceptions` (phân trang, lọc theo kỳ, loại chứng từ, người duyệt; quyền `platform.separation-exception:read`). Không có cách nào duyệt bằng ngoại lệ mà không lên báo cáo.
+- Ngoại lệ chỉ bỏ ràng buộc "đã sửa hoặc trình"; **không** bỏ ràng buộc người lập không tự duyệt (`SELF_APPROVAL`) và không bỏ cặp tách nhiệm của mục 10.3 (ADR 0020 xử lý riêng lúc giao vai trò).
+
+**5. Mã lỗi.** `MEP-PLT-SEPARATION-VIOLATION` (403): người duyệt đã sửa, trình hoặc trả về chứng từ này, hoặc đã duyệt một cấp khác của nó; `errors[]` liệt kê hành động xung đột. `MEP-PLT-APPROVER-NOT-ELIGIBLE` (403): người duyệt không giữ vai trò của cấp hiện tại. Thêm hai dòng ở `docs/api/ma-loi.md` và `ERROR_POLICY`.
+
+## Hệ quả
+
+- Hở "người duyệt tự sửa rồi tự duyệt" đóng ở mọi mức trừ `CREATOR`. Điểm chưa chốt tương ứng của `.claude/CLAUDE.md` được xóa.
+- Mỗi chứng từ Nháp thêm tối đa một dòng `EDIT` mỗi người mỗi transaction; chứng từ sửa nhiều lần tăng dòng nhưng chỉ chứng từ đang Nháp ghi `EDIT`.
+- Module nghiệp vụ phải khai `DocumentLine` cho thực thể dòng con của mình (ngoài việc nạp gốc bằng `PESSIMISTIC_FORCE_INCREMENT`); quy tắc kiến trúc mới kiểm thực thể có `@ManyToOne` tới `DocumentEntity` mà không khai `DocumentLine` là vi phạm.
+- Doanh nghiệp tự bật ngoại lệ chịu rủi ro đó; hệ thống chỉ bảo đảm nó có lý do, có người chịu trách nhiệm và luôn lên báo cáo.
+- Chưa làm: duyệt thay (ủy quyền khi vắng), luồng song song (nhiều người cùng cấp), điều kiện theo biểu thức ngoài khoảng giá trị. Xem lại khi có nhu cầu thật.

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +17,7 @@ import vn.mep.platform.kernel.TenantContext;
 /**
  * Đổi JWT đã kiểm chứng (chữ ký, issuer, audience, hạn) thành {@link MepAuthenticationToken}.
  * <p>
- * Tenant và người dùng chỉ đến từ claim {@code tenant_id} và {@code sub} (ADR 0013), cả hai phải đúng dạng UUID.
+ * Tenant (qua {@link TenantResolver}, ADR 0024) và người dùng chỉ đến từ claim {@code tenant_id} và {@code sub} (ADR 0013), cả hai phải đúng dạng UUID.
  * Token có {@code tenant_id} (token người dùng) chỉ được nhận khi {@code azp} nằm trong
  * {@code mep.security.user-clients}. Token không có {@code tenant_id} chỉ được nhận khi {@code azp} là client dịch vụ đã khai ở
  * {@code mep.security.service-clients}; khi đó principal là {@link ServiceClient}, không có tenant, và không chịu danh sách
@@ -33,8 +32,6 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
 
     private static final Logger log = LoggerFactory.getLogger(MepJwtAuthenticationConverter.class);
 
-    private static final String TENANT_CLAIM = "tenant_id";
-
     // Mô tả lỗi viết tiếng Anh ASCII theo quy ước ở Javadoc của gói (đi nguyên vào WWW-Authenticate, RFC 6750); lý do
     // bằng tiếng Việt ghi ở log, xem reject.
     private static final String INVALID_TENANT = "Token has a missing or invalid tenant_id claim";
@@ -43,13 +40,7 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
     private static final String UNKNOWN_USER_CLIENT = "Token is not from a client allowed to issue user tokens";
     private static final String UNKNOWN_CLIENT = "Token has no tenant_id and is not from a known service client";
 
-    /**
-     * Dạng UUID chuẩn 8-4-4-4-12. {@link UUID#fromString} tự nó nhận cả dạng cụt như {@code 1-1-1-1-1}, nên kiểm
-     * mẫu trước để claim lạ không lọt thành một UUID khác với chuỗi trong token.
-     */
-    private static final Pattern UUID_FORMAT =
-            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-
+    private final TenantResolver tenantResolver = new TenantResolver();
     private final PermissionResolver permissionResolver;
     private final Map<String, List<String>> serviceClients;
     private final Set<String> userClients;
@@ -62,19 +53,18 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
 
     @Override
     public MepAuthenticationToken convert(Jwt jwt) {
-        Object tenantClaim = jwt.getClaims().get(TENANT_CLAIM);
-        if (tenantClaim == null) {
+        if (!tenantResolver.hasTenant(jwt)) {
             return serviceClientOf(jwt);
         }
-        return userOf(jwt, tenantClaim);
+        return userOf(jwt);
     }
 
-    private MepAuthenticationToken userOf(Jwt jwt, Object tenantClaim) {
-        UUID tenantId = uuidOrNull(tenantClaim);
+    private MepAuthenticationToken userOf(Jwt jwt) {
+        UUID tenantId = tenantResolver.resolve(jwt);
         if (tenantId == null) {
             throw reject("claim tenant_id rỗng hoặc không phải UUID", INVALID_TENANT);
         }
-        UUID userId = uuidOrNull(jwt.getClaims().get("sub"));
+        UUID userId = UuidClaim.parse(jwt.getClaims().get("sub"));
         if (userId == null) {
             throw reject("claim sub thiếu hoặc không phải UUID", INVALID_SUBJECT);
         }
@@ -114,13 +104,6 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
         throw reject(
                 "token không có claim tenant_id và azp không phải client dịch vụ khai ở mep.security.service-clients",
                 UNKNOWN_CLIENT);
-    }
-
-    private static @Nullable UUID uuidOrNull(@Nullable Object claim) {
-        if (claim instanceof String text && UUID_FORMAT.matcher(text).matches()) {
-            return UUID.fromString(text);
-        }
-        return null;
     }
 
     private static @Nullable String textClaim(Jwt jwt, String name) {
