@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import vn.mep.platform.internal.iam.AccessErrorCode;
 
 /**
  * Mã lỗi dùng chung ở {@code kernel} ({@link CommonErrorCode}, nhóm {@code API}, và {@link DocumentErrorCode}, nhóm {@code PLT})
@@ -31,7 +32,7 @@ class ErrorCodeCatalogTest {
 
     /** Mọi mã của hai enum, theo thứ tự khai báo. */
     private static List<ErrorCode> allCodes() {
-        return Stream.<ErrorCode[]>of(CommonErrorCode.values(), DocumentErrorCode.values())
+        return Stream.<ErrorCode[]>of(CommonErrorCode.values(), DocumentErrorCode.values(), AccessErrorCode.values())
                 .flatMap(Stream::of)
                 .toList();
     }
@@ -55,6 +56,11 @@ class ErrorCodeCatalogTest {
                     .startsWith("MEP-API-");
         }
         for (DocumentErrorCode errorCode : DocumentErrorCode.values()) {
+            assertThat(errorCode.code())
+                    .as("mã của %s bắt đầu bằng nhóm PLT", errorCode)
+                    .startsWith("MEP-PLT-");
+        }
+        for (AccessErrorCode errorCode : AccessErrorCode.values()) {
             assertThat(errorCode.code())
                     .as("mã của %s bắt đầu bằng nhóm PLT", errorCode)
                     .startsWith("MEP-PLT-");
@@ -123,13 +129,14 @@ class ErrorCodeCatalogTest {
                 .isNotEmpty();
         assertThat(cataloged)
                 .as(
-                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode",
+                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode",
                         catalog)
                 .allMatch(inEnums::contains);
         assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-PLT-")))
                 .as("mã nhóm PLT ở bảng")
-                .containsExactlyInAnyOrder(
-                        "MEP-PLT-DOCUMENT-INVALID-STATE", "MEP-PLT-SELF-APPROVAL", "MEP-PLT-NUMBERING-UNAVAILABLE");
+                .containsExactlyInAnyOrderElementsOf(inEnums.stream()
+                        .filter(code -> code.startsWith("MEP-PLT-"))
+                        .toList());
     }
 
     /** Đi ngược từ thư mục chạy test (surefire chạy ở {@code mep-core}) tới thư mục chứa {@code docs/api/ma-loi.md}. */

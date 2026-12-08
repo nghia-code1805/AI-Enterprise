@@ -1,6 +1,6 @@
 # Mã lỗi của API
 
-Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode` (nhóm `API`) và `DocumentErrorCode` (nhóm `PLT`, khung chứng từ), và `ErrorCodeCatalogTest` làm hỏng build theo cả hai chiều: mã có trong hai enum đó mà thiếu dòng ở bảng dưới đây, hoặc mã `MEP-API-*`/`MEP-PLT-*` có ở bảng mà không còn trong enum.
+Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode` (nhóm `API`) `DocumentErrorCode` (nhóm `PLT`, khung chứng từ) và `vn.mep.platform.internal.iam.AccessErrorCode` (nhóm `PLT`, người dùng và vai trò), và `ErrorCodeCatalogTest` làm hỏng build theo cả hai chiều: mã có trong ba enum đó mà thiếu dòng ở bảng dưới đây, hoặc mã `MEP-API-*`/`MEP-PLT-*` có ở bảng mà không còn trong enum.
 
 ## Dạng thân lỗi
 
@@ -68,6 +68,21 @@ Do `vn.mep.platform.kernel.DocumentErrorCode` khai (đặt ở `kernel` chứ kh
 | `MEP-PLT-DOCUMENT-INVALID-STATE` | 409 | Trạng thái chứng từ không cho phép thao tác này | Thao tác không hợp với trạng thái hiện tại của chứng từ: gửi duyệt hoặc sửa chứng từ không còn là nháp, duyệt chứng từ không ở trạng thái chờ duyệt, ghi sổ chứng từ chưa duyệt; hoặc database chặn (xóa chứng từ không phải nháp, sửa chứng từ đã ghi sổ hay dòng của nó, lùi trạng thái đã duyệt). Chứng từ đã ghi sổ thì không sửa, không xóa, chỉ lập chứng từ đảo. Khi database là bên chặn (không đi qua kiểm tra của ứng dụng), `detail` là một câu cố định đúng cho mọi trạng thái bị chặn (không còn là Nháp nên không sửa, xóa, lùi trạng thái; đang chờ duyệt thì trả về Nháp rồi sửa; đã duyệt hoặc đã ghi sổ thì lập chứng từ đảo), không có tên bảng hay id dòng. | Tải lại chứng từ (có thể người khác vừa đổi trạng thái) rồi hiển thị trạng thái hiện tại; chứng từ đang chờ duyệt thì gợi ý trả về Nháp để sửa, chứng từ đã duyệt hoặc đã ghi sổ thì gợi ý lập chứng từ đảo. |
 | `MEP-PLT-SELF-APPROVAL` | 403 | Người lập không được tự duyệt chứng từ | Người duyệt chính là người lập chứng từ (`created_by`). Kiểm trước khi hỏi luồng duyệt và trước khi cấp số, nên chứng từ không đổi. | Báo "cần người khác duyệt"; ẩn hoặc vô hiệu nút Duyệt với người lập; không đăng nhập lại. |
 | `MEP-PLT-NUMBERING-UNAVAILABLE` | 503 | Chưa cấp được số chứng từ | Duyệt chứng từ cần cấp số nhưng nền tảng chưa có quy tắc đánh số cho loại chứng từ này (bộ cấp số của nền tảng chưa cài hoặc từ chối loại này). Chứng từ giữ nguyên trạng thái chờ duyệt. | Báo "chưa cấp được số chứng từ, thử lại sau"; nếu lặp lại thì báo quản trị cùng `traceId` (thiếu cấu hình đánh số). |
+
+## Mã lỗi của quản lý người dùng, vai trò và quyền (nhóm `PLT`)
+
+Do `vn.mep.platform.internal.iam.AccessErrorCode` khai ([ADR 0020](../adr/0020-nguoi-dung-vai-tro-quyen-va-pham-vi-du-lieu.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như hai nhóm trên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PLT-DUTY-CONFLICT` | 422 | Giao quyền này làm một người giữ cả hai phía của cặp việc cần tách nhiệm | Giao vai trò, hoặc đổi quyền của một vai trò đang có người giữ, làm một người giữ cả hai phía của một cặp việc ở mục 10.3 (ví dụ tính lương và duyệt chi lương) mà chưa có ngoại lệ còn hiệu lực. `errors[]` liệt kê từng cặp (`field` là mã cặp `SOD-…`, `message` nêu người và tên cặp). Không có gì được ghi. | Hiện cảnh báo kèm danh sách cặp; người có quyền `platform.user-role:approve` (Giám đốc) được hỏi xác nhận kèm lý do rồi gửi lại cùng yêu cầu có `exception.reason`; người khác báo cần Giám đốc xác nhận. |
+| `MEP-PLT-DUTY-EXCEPTION-FORBIDDEN` | 403 | Không có quyền xác nhận ngoại lệ tách nhiệm | Yêu cầu có `exception` nhưng người gọi không giữ `platform.user-role:approve`, hoặc thiếu lý do. | Ẩn nút xác nhận ngoại lệ với người không có quyền; báo cần Giám đốc xác nhận. |
+| `MEP-PLT-UNKNOWN-PERMISSION` | 422 | Mã quyền không có trong danh mục | Tập quyền gửi lên có mã không có trong `plt.permission`. `errors[]` nêu từng mã lạ. | Tải lại danh mục quyền (`GET /api/permissions`) rồi chọn lại; đây là lỗi lập trình nếu mã lấy từ danh mục. |
+| `MEP-PLT-ROLE-IN-USE` | 409 | Vai trò đang được giao cho người dùng | Xóa vai trò còn đang giao cho ít nhất một người. | Báo phải thu hồi vai trò khỏi người dùng trước khi xóa. |
+| `MEP-PLT-ROLE-NAME-TAKEN` | 409 | Tên vai trò đã được dùng | Tạo hoặc đổi tên vai trò trùng tên vai trò khác của doanh nghiệp. | Tô đỏ ô tên, yêu cầu chọn tên khác. |
+| `MEP-PLT-ROLE-ALREADY-ASSIGNED` | 409 | Người dùng đã được giao vai trò này ở phạm vi này | Giao lại đúng vai trò và đúng phạm vi đơn vị (hoặc toàn tenant) đã có. | Tải lại danh sách vai trò của người dùng. |
+| `MEP-PLT-USER-ALREADY-REGISTERED` | 409 | Người dùng đã có hồ sơ | Đăng ký hồ sơ cho tài khoản Keycloak (`userId` là `sub`) đã có hồ sơ ở doanh nghiệp. | Mở hồ sơ hiện có thay vì tạo mới. |
+| `MEP-PLT-SELF-DISABLE` | 422 | Không thể tự vô hiệu hóa tài khoản của mình | Người dùng đặt trạng thái `DISABLED` cho chính hồ sơ của mình. | Báo cần người khác vô hiệu hóa; ẩn lựa chọn này trên hồ sơ của chính mình. |
 
 ## Quy tắc đặt mã cho module
 

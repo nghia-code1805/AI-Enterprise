@@ -4,6 +4,26 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AppUserStatus = 'ACTIVE' | 'DISABLED';
+
+export type AssignRequest = {
+    exception: ExceptionRequest | null;
+    orgUnitId: string | null;
+    roleId: string;
+};
+
+export type AssignmentView = {
+    id: string;
+    orgUnitId: string | null;
+    roleId: string;
+    roleName: string;
+    userId: string;
+};
+
+export type ExceptionRequest = {
+    reason: string;
+};
+
 /**
  * Một lỗi gắn với một field của dữ liệu gửi lên, để giao diện tô đúng ô nhập.
  */
@@ -31,6 +51,37 @@ export type MeResponse = {
     permissions: Array<string>;
     tenantId: string | null;
     userId: string | null;
+};
+
+export type PageQuery = {
+    page: number;
+    size: number;
+    sort: SortObject;
+};
+
+export type PageResultRoleSummary = {
+    items: Array<RoleSummary>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultUserView = {
+    items: Array<UserView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PermissionView = {
+    action: string;
+    code: string;
+    description: string;
+    feature: string;
+    module: string;
+    sensitive: boolean;
 };
 
 export type PrincipalKind = 'USER' | 'SERVICE';
@@ -73,9 +124,53 @@ export type ProblemDetail = {
     type: string;
 };
 
+export type RegisterUserRequest = {
+    displayName: string;
+    userId: string;
+};
+
+export type RoleRequest = {
+    description: string | null;
+    name: string;
+    permissions: Array<string> | null;
+};
+
+export type RoleSummary = {
+    description: string | null;
+    id: string;
+    name: string;
+    version: number;
+};
+
+export type RoleUpdateRequest = {
+    description: string | null;
+    exception: ExceptionRequest | null;
+    name: string;
+    permissions: Array<string> | null;
+};
+
+export type RoleView = {
+    description: string | null;
+    id: string;
+    name: string;
+    permissions: Array<string>;
+    version: number;
+};
+
+export type SortObject = {
+    empty?: boolean;
+    sorted?: boolean;
+    unsorted?: boolean;
+};
+
 export type TopicChanges = {
     ids: Array<string>;
     topic: string;
+};
+
+export type UpdateUserRequest = {
+    displayName: string;
+    status: AppUserStatus;
 };
 
 export type UpdatesResponse = {
@@ -83,6 +178,13 @@ export type UpdatesResponse = {
     hasMore: boolean;
     reset: boolean;
     version: string;
+};
+
+export type UserView = {
+    displayName: string;
+    id: string;
+    status: AppUserStatus;
+    version: number;
 };
 
 export type MeData = {
@@ -109,6 +211,168 @@ export type MeResponses = {
 };
 
 export type MeResponse2 = MeResponses[keyof MeResponses];
+
+export type PermissionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/permissions';
+};
+
+export type PermissionsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type PermissionsError = PermissionsErrors[keyof PermissionsErrors];
+
+export type PermissionsResponses = {
+    /**
+     * OK
+     */
+    200: Array<PermissionView>;
+};
+
+export type PermissionsResponse = PermissionsResponses[keyof PermissionsResponses];
+
+export type RolesData = {
+    body?: never;
+    path?: never;
+    query: {
+        pageQuery: PageQuery;
+    };
+    url: '/api/roles';
+};
+
+export type RolesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RolesError = RolesErrors[keyof RolesErrors];
+
+export type RolesResponses = {
+    /**
+     * OK
+     */
+    200: PageResultRoleSummary;
+};
+
+export type RolesResponse = RolesResponses[keyof RolesResponses];
+
+export type CreateRoleData = {
+    body: RoleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/roles';
+};
+
+export type CreateRoleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CreateRoleError = CreateRoleErrors[keyof CreateRoleErrors];
+
+export type CreateRoleResponses = {
+    /**
+     * OK
+     */
+    200: RoleView;
+};
+
+export type CreateRoleResponse = CreateRoleResponses[keyof CreateRoleResponses];
+
+export type DeleteRoleData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/roles/{id}';
+};
+
+export type DeleteRoleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type DeleteRoleError = DeleteRoleErrors[keyof DeleteRoleErrors];
+
+export type DeleteRoleResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type RoleData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/roles/{id}';
+};
+
+export type RoleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RoleError = RoleErrors[keyof RoleErrors];
+
+export type RoleResponses = {
+    /**
+     * OK
+     */
+    200: RoleView;
+};
+
+export type RoleResponse = RoleResponses[keyof RoleResponses];
+
+export type UpdateRoleData = {
+    body: RoleUpdateRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/roles/{id}';
+};
+
+export type UpdateRoleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type UpdateRoleError = UpdateRoleErrors[keyof UpdateRoleErrors];
+
+export type UpdateRoleResponses = {
+    /**
+     * OK
+     */
+    200: RoleView;
+};
+
+export type UpdateRoleResponse = UpdateRoleResponses[keyof UpdateRoleResponses];
 
 export type UpdatesData = {
     body?: never;
@@ -139,3 +403,191 @@ export type UpdatesResponses = {
 };
 
 export type UpdatesResponse2 = UpdatesResponses[keyof UpdatesResponses];
+
+export type RevokeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/user-roles/{id}';
+};
+
+export type RevokeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RevokeError = RevokeErrors[keyof RevokeErrors];
+
+export type RevokeResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type UsersData = {
+    body?: never;
+    path?: never;
+    query: {
+        pageQuery: PageQuery;
+    };
+    url: '/api/users';
+};
+
+export type UsersErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type UsersError = UsersErrors[keyof UsersErrors];
+
+export type UsersResponses = {
+    /**
+     * OK
+     */
+    200: PageResultUserView;
+};
+
+export type UsersResponse = UsersResponses[keyof UsersResponses];
+
+export type RegisterUserData = {
+    body: RegisterUserRequest;
+    path?: never;
+    query?: never;
+    url: '/api/users';
+};
+
+export type RegisterUserErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RegisterUserError = RegisterUserErrors[keyof RegisterUserErrors];
+
+export type RegisterUserResponses = {
+    /**
+     * OK
+     */
+    200: UserView;
+};
+
+export type RegisterUserResponse = RegisterUserResponses[keyof RegisterUserResponses];
+
+export type UserData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/users/{id}';
+};
+
+export type UserErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type UserError = UserErrors[keyof UserErrors];
+
+export type UserResponses = {
+    /**
+     * OK
+     */
+    200: UserView;
+};
+
+export type UserResponse = UserResponses[keyof UserResponses];
+
+export type UpdateUserData = {
+    body: UpdateUserRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/users/{id}';
+};
+
+export type UpdateUserErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type UpdateUserError = UpdateUserErrors[keyof UpdateUserErrors];
+
+export type UpdateUserResponses = {
+    /**
+     * OK
+     */
+    200: UserView;
+};
+
+export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
+
+export type AssignmentsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/users/{id}/roles';
+};
+
+export type AssignmentsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type AssignmentsError = AssignmentsErrors[keyof AssignmentsErrors];
+
+export type AssignmentsResponses = {
+    /**
+     * OK
+     */
+    200: Array<AssignmentView>;
+};
+
+export type AssignmentsResponse = AssignmentsResponses[keyof AssignmentsResponses];
+
+export type AssignData = {
+    body: AssignRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/users/{id}/roles';
+};
+
+export type AssignErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type AssignError = AssignErrors[keyof AssignErrors];
+
+export type AssignResponses = {
+    /**
+     * OK
+     */
+    200: AssignmentView;
+};
+
+export type AssignResponse = AssignResponses[keyof AssignResponses];

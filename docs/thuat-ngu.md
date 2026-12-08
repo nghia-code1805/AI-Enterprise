@@ -9,6 +9,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Doanh nghiệp thuê | `Tenant` | `plt.tenant` | platform |
 | Người dùng | `AppUser` | `plt.app_user` | platform |
 | Vai trò / quyền / giao vai trò | `Role` / `Permission` / `UserRole` | `plt.role`, `plt.permission`, `plt.role_permission`, `plt.user_role` | platform |
+| Cặp việc cần tách nhiệm | `DutyPair` (`DutyPairs`) | — | platform |
+| Ngoại lệ tách nhiệm | `DutyException` | `plt.duty_exception` | platform |
+| Vai trò mẫu | `DefaultRoleTemplates` / `DefaultRoleProvisioner` | — | platform |
 | Luồng phê duyệt / bước duyệt | `ApprovalFlow` / `ApprovalStep` | `plt.approval_flow`, `plt.approval_step` | platform |
 | Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |

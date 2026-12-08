@@ -6,9 +6,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.Hibernate;
-import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.proxy.HibernateProxy;
 import org.hibernate.proxy.LazyInitializer;
 import org.jspecify.annotations.Nullable;
@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * Lớp nền của mọi thực thể JPA trong MEP: khóa chính, khóa lạc quan và nhật ký tạo/sửa.
  * <ul>
  *   <li>{@code id}: UUID phiên bản 7 (sắp theo thời gian nên chỉ mục B-tree không bị phân mảnh như UUID ngẫu nhiên),
- *       do Hibernate cấp khi lưu; chưa lưu thì {@code null}, dùng {@link #requireId()} ở chỗ bắt buộc đã lưu;</li>
+ *       do Hibernate cấp khi lưu ({@link UuidV7Generated}; thực thể đã mang sẵn id thì giữ id đó); chưa lưu thì {@code null}, dùng {@link #requireId()} ở chỗ bắt buộc đã lưu;</li>
  *   <li>{@code version}: khóa lạc quan ({@code @Version}); hai người cùng sửa một bản thì bản lưu sau thất bại với
  *       {@code ObjectOptimisticLockingFailureException}. Kiểu bọc {@link Long} để Spring Data nhận ra thực thể mới
  *       ({@code null} trước khi lưu);</li>
@@ -49,7 +49,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 public abstract class BaseEntity {
 
     @Id
-    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+    @UuidV7Generated
     @Column(name = "id", nullable = false, updatable = false)
     private @Nullable UUID id;
 
@@ -90,6 +90,19 @@ public abstract class BaseEntity {
                     "Thực thể " + Hibernate.getClass(this).getSimpleName() + " chưa được lưu nên chưa có id.");
         }
         return current;
+    }
+
+    /**
+     * Đặt id từ bên ngoài, chỉ dùng ở hàm dựng của thực thể mà id đến từ nơi khác (như {@code plt.app_user}: id là claim
+     * {@code sub} của Keycloak). {@link UuidV7Generator} giữ id này thay vì cấp id mới. Thực thể khác để Hibernate cấp.
+     *
+     * @throws IllegalStateException khi thực thể đã có id
+     */
+    protected final void assignId(UUID assigned) {
+        if (this.id != null) {
+            throw new IllegalStateException("Thực thể " + getClass().getSimpleName() + " đã có id " + this.id);
+        }
+        this.id = Objects.requireNonNull(assigned, "assigned");
     }
 
     /** Số phiên bản (khóa lạc quan), bắt đầu từ 0 khi lưu lần đầu; {@code null} khi chưa lưu. */

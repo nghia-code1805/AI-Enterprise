@@ -1,0 +1,66 @@
+package vn.mep.platform.internal.iam;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Các cặp việc phải tách nhiệm kiểm lúc giao vai trò (mục 10.3, ADR 0020). Cặp đầu của mục, "lập chứng từ và duyệt chính
+ * chứng từ đó", không nằm ở đây: nó bị khung chứng từ chặn cứng lúc duyệt (ADR 0017), không phải cảnh báo lúc giao vai
+ * trò.
+ * <p>
+ * <b>Mã quyền ở đây là mã dự kiến</b> của các chức năng chưa làm (thanh toán, kho, bút toán, lương, quỹ): module cài đặt
+ * chức năng phải dùng đúng mã này cho quyền tương ứng, hoặc sửa bảng này cùng migration thêm quyền. Quyền chưa có trong
+ * danh mục thì không ai giữ được nên cặp chưa có tác dụng.
+ */
+public final class DutyPairs {
+
+    private DutyPairs() {}
+
+    /** Sửa tài khoản ngân hàng nhà cung cấp và duyệt thanh toán (thanh toán trong 7 ngày sau đổi còn phải duyệt thêm một cấp). */
+    public static final DutyPair SUPPLIER_BANK_PAYMENT = new DutyPair(
+            "SOD-SUPPLIER-BANK-PAYMENT",
+            "Sửa tài khoản ngân hàng nhà cung cấp và duyệt thanh toán",
+            List.of("masterdata.supplier-bank-account:update"),
+            List.of("finance.payment:approve"));
+
+    /** Lập đơn mua và xác nhận nhập kho. */
+    public static final DutyPair PURCHASE_RECEIPT = new DutyPair(
+            "SOD-PURCHASE-RECEIPT",
+            "Lập đơn mua và xác nhận nhập kho",
+            List.of("purchasing.order:create"),
+            List.of("inventory.stock-move:approve"));
+
+    /** Giữ kho (số lượng) và ghi sổ kế toán (giá trị). */
+    public static final DutyPair STOCK_LEDGER = new DutyPair(
+            "SOD-STOCK-LEDGER",
+            "Giữ kho và ghi sổ kế toán",
+            List.of(
+                    "inventory.stock-move:create",
+                    "inventory.stock-move:update",
+                    "inventory.stock-move:approve",
+                    "inventory.stock-move:post"),
+            List.of("accounting.journal:create", "accounting.journal:approve", "accounting.journal:post"));
+
+    /** Tính lương và duyệt chi lương. */
+    public static final DutyPair PAYROLL = new DutyPair(
+            "SOD-PAYROLL",
+            "Tính lương và duyệt chi lương",
+            List.of("hr.payroll:create", "hr.payroll:update"),
+            List.of("hr.payroll:approve"));
+
+    /** Giữ quỹ tiền mặt và lập đề nghị chi. */
+    public static final DutyPair CASH_REQUEST = new DutyPair(
+            "SOD-CASH-REQUEST",
+            "Giữ quỹ tiền mặt và lập đề nghị chi",
+            List.of("finance.cash-voucher:create", "finance.cash-voucher:post"),
+            List.of("finance.payment-request:create"));
+
+    /** Mọi cặp kiểm lúc giao vai trò. */
+    public static final List<DutyPair> ALL =
+            List.of(SUPPLIER_BANK_PAYMENT, PURCHASE_RECEIPT, STOCK_LEDGER, PAYROLL, CASH_REQUEST);
+
+    /** Các cặp mà tập quyền {@code codes} làm xung đột, theo thứ tự của {@link #ALL}. */
+    public static List<DutyPair> conflictsOf(Set<String> codes) {
+        return ALL.stream().filter(pair -> pair.conflictsWith(codes)).toList();
+    }
+}
