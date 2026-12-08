@@ -3,6 +3,7 @@ package vn.mep.platform.internal.security.web;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,7 @@ import vn.mep.contracts.security.GrantResponse;
 import vn.mep.contracts.security.MeResponse;
 import vn.mep.contracts.security.PrincipalKind;
 import vn.mep.platform.internal.security.ServiceClient;
+import vn.mep.platform.internal.tenant.TenantInfo;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.PermissionGrant;
 
@@ -27,6 +29,12 @@ import vn.mep.platform.kernel.PermissionGrant;
 @RequestMapping("/api/me")
 public class MeController {
 
+    private final TenantInfo tenantInfo;
+
+    MeController(TenantInfo tenantInfo) {
+        this.tenantInfo = tenantInfo;
+    }
+
     /** Thứ tự ổn định cho {@code grants}: theo mã quyền, rồi toàn tenant ({@code null}) trước đơn vị cụ thể. */
     private static final Comparator<PermissionGrant> GRANT_ORDER = Comparator.comparing(PermissionGrant::permission)
             .thenComparing(PermissionGrant::orgUnitId, Comparator.nullsFirst(Comparator.<UUID>naturalOrder()));
@@ -35,7 +43,7 @@ public class MeController {
     public MeResponse me(Authentication authentication) {
         Object principal = authentication.getPrincipal();
         if (principal instanceof CurrentUser user) {
-            return forUser(user);
+            return forUser(user, tenantInfo.currentName());
         }
         if (principal instanceof ServiceClient client) {
             return forServiceClient(client);
@@ -43,7 +51,7 @@ public class MeController {
         throw new IllegalStateException("Principal không phải người dùng hay client dịch vụ của lõi: " + principal);
     }
 
-    private static MeResponse forUser(CurrentUser user) {
+    private static MeResponse forUser(CurrentUser user, @Nullable String tenantName) {
         List<String> permissions = user.grants().stream()
                 .map(PermissionGrant::permission)
                 .distinct()
@@ -58,6 +66,7 @@ public class MeController {
                 user.username(),
                 user.userId(),
                 user.tenantId(),
+                tenantName,
                 user.displayName(),
                 permissions,
                 grants);
@@ -67,6 +76,7 @@ public class MeController {
         return new MeResponse(
                 PrincipalKind.SERVICE,
                 client.clientId(),
+                null,
                 null,
                 null,
                 null,

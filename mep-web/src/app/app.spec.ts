@@ -28,6 +28,7 @@ describe('App', () => {
             status: signal('ready'),
             displayName: signal('Người dùng thử'),
             tenantId: signal('0193a000-0000-7000-8000-00000000000a'),
+            tenantName: signal<string | null>(null),
             ensureLoaded: () => Promise.resolve(),
             canAnyInModule: () => false,
           },

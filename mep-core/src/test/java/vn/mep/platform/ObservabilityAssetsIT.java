@@ -35,6 +35,7 @@ import vn.mep.platform.PromQlMetrics.LabelMatcher;
 import vn.mep.platform.internal.job.JobRunner;
 import vn.mep.testsupport.MepWebServerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.security.LocalJwtIssuer;
 
 /**
@@ -377,7 +378,7 @@ class ObservabilityAssetsIT {
         String token = LocalJwtIssuer.sign(LocalJwtIssuer.validClaims(
                         clock.instant(),
                         UUID.randomUUID().toString(),
-                        UUID.randomUUID().toString())
+                        TenantFixtures.newTenant().toString())
                 .build());
         assertThat(get(appPort, "/api/me", token).statusCode()).isEqualTo(200);
         assertThat(get(appPort, "/api/khong-co-duong-nay", token).statusCode()).isEqualTo(404);

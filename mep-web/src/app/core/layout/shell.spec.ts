@@ -23,6 +23,7 @@ describe('Shell', () => {
   const status = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
   const displayName = signal<string | null>('Nhân viên bán hàng A');
   const tenantId = signal<string | null>(TENANT);
+  const tenantName = signal<string | null>(null);
   const allowed = signal<readonly string[]>(['sales']);
   const connectionLost = signal(false);
   const authenticated = signal(true);
@@ -38,6 +39,7 @@ describe('Shell', () => {
     status.set('ready');
     displayName.set('Nhân viên bán hàng A');
     tenantId.set(TENANT);
+    tenantName.set(null);
     allowed.set(['sales']);
     connectionLost.set(false);
     authenticated.set(true);
@@ -70,6 +72,7 @@ describe('Shell', () => {
             status,
             displayName,
             tenantId,
+            tenantName,
             canAnyInModule: (module: string) => allowed().includes(module),
           },
         },
@@ -88,9 +91,17 @@ describe('Shell', () => {
   const root = () => harness.routeNativeElement as HTMLElement;
   const text = (testId: string) => root().querySelector(`[data-testid="${testId}"]`);
 
-  it('header hiện mã tenant rút gọn (8 ký tự đầu … 4 ký tự cuối) và title là mã đầy đủ', () => {
+  it('chưa có tên doanh nghiệp thì header hiện mã tenant rút gọn (8 ký tự đầu … 4 ký tự cuối) và title là mã đầy đủ', () => {
     const tenant = text('tenant');
     expect(tenant?.textContent?.trim()).toBe('0193a000…000a');
+    expect(tenant?.getAttribute('title')).toBe(TENANT);
+  });
+
+  it('có tên doanh nghiệp thì header hiện tên đó, title vẫn là mã đầy đủ', () => {
+    tenantName.set('Công ty Hoa Sen');
+    harness.detectChanges();
+    const tenant = text('tenant');
+    expect(tenant?.textContent?.trim()).toBe('Công ty Hoa Sen');
     expect(tenant?.getAttribute('title')).toBe(TENANT);
   });
 

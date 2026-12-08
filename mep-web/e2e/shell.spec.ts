@@ -153,7 +153,7 @@ test.describe('Giao diện trên stack thật (bản build production, CSP chặ
       await page.waitForURL(`${APP}/`);
       await expect(page.getByTestId('user-name')).toHaveText('Nhân viên bán hàng A');
       const tenant = page.getByTestId('tenant');
-      await expect(tenant).toContainText('000a');
+      await expect(tenant).toHaveText('Doanh nghiệp mẫu A');
       await expect(tenant).toHaveAttribute('title', TENANT_ID);
       // URL sau callback không còn tham số của giao thức (thư viện thay URL bằng replaceState).
       expect(page.url()).not.toMatch(/[?&](code|state|session_state|iss)=/);

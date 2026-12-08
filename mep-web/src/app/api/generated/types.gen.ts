@@ -50,6 +50,7 @@ export type MeResponse = {
     name: string;
     permissions: Array<string>;
     tenantId: string | null;
+    tenantName: string | null;
     userId: string | null;
 };
 
@@ -124,9 +125,22 @@ export type ProblemDetail = {
     type: string;
 };
 
+export type RegisterTenantRequest = {
+    adminDisplayName: string | null;
+    adminUserId: string | null;
+    code: string;
+    name: string;
+    planCode: string | null;
+};
+
 export type RegisterUserRequest = {
     displayName: string;
     userId: string;
+};
+
+export type RegisteredTenant = {
+    code: string;
+    id: string;
 };
 
 export type RoleRequest = {
@@ -161,6 +175,10 @@ export type SortObject = {
     empty?: boolean;
     sorted?: boolean;
     unsorted?: boolean;
+};
+
+export type SuspendRequest = {
+    reason: string;
 };
 
 export type TopicChanges = {
@@ -211,6 +229,81 @@ export type MeResponses = {
 };
 
 export type MeResponse2 = MeResponses[keyof MeResponses];
+
+export type RegisterData = {
+    body: RegisterTenantRequest;
+    path?: never;
+    query?: never;
+    url: '/api/operator/tenants';
+};
+
+export type RegisterErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RegisterError = RegisterErrors[keyof RegisterErrors];
+
+export type RegisterResponses = {
+    /**
+     * OK
+     */
+    200: RegisteredTenant;
+};
+
+export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
+
+export type ReactivateData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/operator/tenants/{id}/reactivate';
+};
+
+export type ReactivateErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ReactivateError = ReactivateErrors[keyof ReactivateErrors];
+
+export type ReactivateResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type SuspendData = {
+    body: SuspendRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/operator/tenants/{id}/suspend';
+};
+
+export type SuspendErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type SuspendError = SuspendErrors[keyof SuspendErrors];
+
+export type SuspendResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
 
 export type PermissionsData = {
     body?: never;

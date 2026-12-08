@@ -5,9 +5,13 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.UUID;
+import java.util.function.Predicate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import vn.mep.platform.internal.tenant.TenantErrorCode;
+import vn.mep.platform.internal.web.ApiProblems;
 import vn.mep.platform.internal.web.LogContext;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.TenantContext;
@@ -16,6 +20,10 @@ import vn.mep.platform.kernel.TenantContext;
  * Đặt {@link TenantContext} cho cả phần còn lại của request từ chính principal đã xác thực, nên transaction (ADR 0011)
  * đặt {@code app.tenant_id} theo token. Tenant và người dùng chỉ đến từ {@link CurrentUser} (claim của JWT đã kiểm
  * chứng), không bao giờ từ path, query, header hay body.
+ * <p>
+ * Trước khi cho request đi tiếp, hỏi xem tenant có đang hoạt động không (ADR 0021): tenant chưa đăng ký hoặc đang tạm ngưng
+ * thì request bị từ chối 403 {@code MEP-PLT-TENANT-INACTIVE} ngay tại đây, không tới controller hay service, kể cả cho phần
+ * đọc. Việc hỏi chạy trong {@link TenantContext} của tenant (RLS cho thấy đúng dòng của nó) và có cache ngắn.
  * <p>
  * Chạy ngay sau {@code BearerTokenAuthenticationFilter}: bọc cả kiểm quyền, controller và service. Principal là
  * {@link ServiceClient} hoặc chưa xác thực thì đi tiếp không đặt tenant, nên truy cập bảng có RLS thấy 0 dòng.
@@ -28,6 +36,18 @@ import vn.mep.platform.kernel.TenantContext;
  */
 final class TenantContextFilter extends OncePerRequestFilter {
 
+    private final Predicate<UUID> tenantActive;
+    private final ApiProblems problems;
+
+    /**
+     * @param tenantActive cho biết tenant có đang hoạt động không; gọi dưới {@link TenantContext} của tenant đó
+     * @param problems     dựng thân 403 khi tenant không hoạt động
+     */
+    TenantContextFilter(Predicate<UUID> tenantActive, ApiProblems problems) {
+        this.tenantActive = tenantActive;
+        this.problems = problems;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -39,9 +59,24 @@ final class TenantContextFilter extends OncePerRequestFilter {
         // MDC mở trước TenantContext, đóng bằng try-with-resources (trả giá trị cũ, kể cả khi lỗi): luồng được dùng
         // lại.
         try (LogContext.Scope ignored = LogContext.open(user.tenantId(), user.userId(), null)) {
-            TenantContext.runAs(user.tenantId(), user.userId(), () -> proceed(chain, request, response));
+            TenantContext.runAs(user.tenantId(), user.userId(), () -> {
+                if (tenantActive.test(user.tenantId())) {
+                    proceed(chain, request, response);
+                } else {
+                    reject(request, response);
+                }
+            });
         } catch (ChainFailure failure) {
             failure.rethrow();
+        }
+    }
+
+    /** Tenant không hoạt động: 403 với thân {@code ProblemDetail}, không chạy tiếp chuỗi filter. */
+    private void reject(HttpServletRequest request, HttpServletResponse response) {
+        try {
+            problems.write(response, problems.withDefaultDetail(TenantErrorCode.TENANT_INACTIVE, request));
+        } catch (IOException e) {
+            throw new ChainFailure(e);
         }
     }
 

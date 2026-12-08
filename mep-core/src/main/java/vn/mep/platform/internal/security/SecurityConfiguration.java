@@ -31,6 +31,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import vn.mep.platform.internal.tenant.TenantStatusChecker;
 import vn.mep.platform.internal.web.ApiProblems;
 import vn.mep.platform.internal.web.idempotency.IdempotencyFilter;
 
@@ -98,6 +99,7 @@ class SecurityConfiguration {
             MepSecurityProperties properties,
             ApiProblems problems,
             IdempotencyFilter idempotencyFilter,
+            TenantStatusChecker tenantStatus,
             Environment environment,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri)
             throws Exception {
@@ -159,7 +161,9 @@ class SecurityConfiguration {
                 // Thứ tự filter: Bearer → TenantContextFilter → IdempotencyFilter.
                 // TenantContextFilter cần người dùng đã xác thực; IdempotencyFilter cần TenantContext để
                 // transaction bao request mang đúng tenant (RLS).
-                .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(
+                        new TenantContextFilter(tenantStatus::isActive, problems),
+                        BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(idempotencyFilter, TenantContextFilter.class);
         return http.build();
     }

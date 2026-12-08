@@ -116,7 +116,9 @@ class UpdatesApiIT {
     @ParameterizedTest
     @ValueSource(strings = {"abc", "-1", "1.5", "1e3", "+5", "0x10", "1234567890123456789", "12 34"})
     void malformedSinceIsBadRequestOnFieldSince(String since) throws Exception {
-        mvc.perform(get(UPDATES).param("since", since).header(HttpHeaders.AUTHORIZATION, bearer(UUID.randomUUID())))
+        mvc.perform(get(UPDATES)
+                        .param("since", since)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TenantFixtures.newTenant())))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("MEP-API-INVALID-PARAMETER"))
@@ -127,7 +129,7 @@ class UpdatesApiIT {
     /** {@code since=} (rỗng) là lần hỏi đầu, như vắng tham số: trả phiên bản hiện tại, không có thay đổi. */
     @Test
     void emptySinceBehavesLikeAbsent() throws Exception {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         notify(tenant, VOUCHER, Ids.newId());
 
         String absent = mvc.perform(get(UPDATES).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
@@ -154,8 +156,8 @@ class UpdatesApiIT {
      */
     @Test
     void returnsChangesGroupedByTopicWithStringVersion() throws Exception {
-        UUID tenant = UUID.randomUUID();
-        UUID otherTenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
+        UUID otherTenant = TenantFixtures.newTenant();
         UUID v1 = Ids.newId();
         UUID o1 = Ids.newId();
         UUID v2 = Ids.newId();
@@ -211,8 +213,8 @@ class UpdatesApiIT {
     /** Tenant lấy từ token, không từ query hay header: {@code tenantId} do client gửi bị bỏ qua. */
     @Test
     void tenantComesFromTokenNotFromRequest() throws Exception {
-        UUID tenant = UUID.randomUUID();
-        UUID otherTenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
+        UUID otherTenant = TenantFixtures.newTenant();
         String version = JsonPath.read(
                 mvc.perform(get(UPDATES).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
                         .andReturn()
@@ -236,7 +238,7 @@ class UpdatesApiIT {
      */
     @Test
     void futureSinceIsReset() throws Exception {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         notify(tenant, VOUCHER, Ids.newId());
 
         mvc.perform(get(UPDATES).param("since", "999999999999999999").header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
@@ -250,7 +252,9 @@ class UpdatesApiIT {
     @ParameterizedTest
     @ValueSource(strings = {"0", "007", "000000000000000000", "000000000000000042", "999999999999999999"})
     void leadingZerosAndEighteenDigitsAreAccepted(String since) throws Exception {
-        mvc.perform(get(UPDATES).param("since", since).header(HttpHeaders.AUTHORIZATION, bearer(UUID.randomUUID())))
+        mvc.perform(get(UPDATES)
+                        .param("since", since)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TenantFixtures.newTenant())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version", instanceOf(String.class)))
                 .andExpect(jsonPath("$.changes", empty()));
@@ -259,7 +263,7 @@ class UpdatesApiIT {
     /** Số 0 đứng đầu chỉ là cách viết: {@code since=000<V>} là cùng một phiên bản với {@code since=<V>}. */
     @Test
     void sinceWithLeadingZerosIsTheSameNumber() throws Exception {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         notify(tenant, VOUCHER, Ids.newId());
         String version = JsonPath.read(
                 mvc.perform(get(UPDATES).header(HttpHeaders.AUTHORIZATION, bearer(tenant)))
@@ -284,7 +288,7 @@ class UpdatesApiIT {
      */
     @Test
     void commitTimeoutOnChangeFeedLockInPostIsBusy() throws Exception {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID entity = Ids.newId();
         String key = newIdempotencyKey();
         String uri = ChangeFeedProbeController.BASE_PATH + "?id=" + entity;
@@ -307,7 +311,7 @@ class UpdatesApiIT {
     /** Như trên nhưng {@code PUT} qua service {@code @Transactional} thường: commit nằm ở service, lỗi đi qua advice của MVC. */
     @Test
     void commitTimeoutOnChangeFeedLockInPlainServiceTransactionIsBusy() throws Exception {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID entity = Ids.newId();
         String uri = ChangeFeedProbeController.BASE_PATH + "?id=" + entity;
 

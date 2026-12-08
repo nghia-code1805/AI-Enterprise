@@ -25,6 +25,7 @@ function meOf(permissions: string[]): MeResponse {
     displayName: 'U',
     userId: '0193a000-0000-7000-8000-0000000000a1',
     tenantId: TENANT,
+    tenantName: null,
     permissions,
     grants: permissions.map((permission) => ({ permission, orgUnitId: null })),
   };

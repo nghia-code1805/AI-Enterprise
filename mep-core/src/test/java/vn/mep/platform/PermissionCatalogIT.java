@@ -31,6 +31,7 @@ import vn.mep.testsupport.MepIntegrationTest;
 @MepIntegrationTest
 class PermissionCatalogIT {
 
+    private static final String OPERATOR_PREFIX = "operator.";
     private static final Pattern HAS_AUTHORITY = Pattern.compile("hasAuthority\\('([^']+)'\\)");
     private static final Pattern PERMISSION_CODE = Pattern.compile("^\\s*-\\s+([a-z]+\\.[a-z-]+:[a-z]+)\\s*$");
 
@@ -42,6 +43,27 @@ class PermissionCatalogIT {
 
     @Test
     void everyAuthorityCheckedInMainCodeIsInTheCatalog() throws IOException {
+        Set<String> inCode = authoritiesInMainCode();
+        inCode.removeIf(code -> code.startsWith(OPERATOR_PREFIX));
+
+        assertThat(catalog()).containsAll(inCode);
+    }
+
+    /**
+     * Quyền của bên vận hành SaaS ({@code operator.*}, ADR 0021) nằm ngoài danh mục: chỉ client dịch vụ khai ở
+     * {@code mep.security.service-clients} giữ được. Nếu chúng vào {@code plt.permission} thì vai trò của tenant giao được
+     * chúng và quản trị doanh nghiệp tự tạo được tenant khác.
+     */
+    @Test
+    void operatorAuthoritiesAreCheckedInCodeButNeverInTheCatalog() throws IOException {
+        Set<String> operator = authoritiesInMainCode();
+        operator.removeIf(code -> !code.startsWith(OPERATOR_PREFIX));
+
+        assertThat(operator).contains("operator.tenant:create", "operator.tenant:update");
+        assertThat(catalog()).noneMatch(code -> code.startsWith(OPERATOR_PREFIX));
+    }
+
+    private static Set<String> authoritiesInMainCode() throws IOException {
         Set<String> inCode = new TreeSet<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
@@ -51,8 +73,7 @@ class PermissionCatalogIT {
                 }
             }
         }
-
-        assertThat(catalog()).containsAll(inCode);
+        return inCode;
     }
 
     @Test

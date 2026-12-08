@@ -45,6 +45,7 @@ import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.Concurrency.Outcome;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.SqlStates;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
 import vn.mep.testsupport.sample.SampleVoucher;
 import vn.mep.testsupport.sample.SampleVoucherController;
@@ -94,7 +95,7 @@ class DocumentLifecycleIT {
 
     @Test
     void lifecycleOutsideTransactionIsRejected() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         SampleVoucher voucher = createVoucher(tenant);
 
         // MANDATORY: cả bốn thao tác đòi một transaction đang chạy, không tự mở transaction riêng.
@@ -112,7 +113,7 @@ class DocumentLifecycleIT {
 
     @Test
     void approvedVoucherHasNumberAndRetentionInDatabase() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
 
         // Nháp và chờ duyệt chưa có số, chưa có hạn lưu.
@@ -142,7 +143,7 @@ class DocumentLifecycleIT {
 
     @Test
     void approverIsCheckedAgainstTheCreatorNotTheTenant() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
         as(tenant, CREATOR, () -> service.submit(id));
 
@@ -163,7 +164,7 @@ class DocumentLifecycleIT {
 
     @Test
     void postedVoucherCarriesContentHashOfItsContentIncludingLines() throws NoSuchAlgorithmException {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
         addLine(tenant, id, 1, "2.5000", "1000.0000");
         addLine(tenant, id, 2, "1.0000", "250.0000");
@@ -191,7 +192,7 @@ class DocumentLifecycleIT {
 
     @Test
     void pendingVoucherCanReturnToDraftAndBeEditedAgain() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
         as(tenant, CREATOR, () -> service.submit(id));
 
@@ -206,7 +207,7 @@ class DocumentLifecycleIT {
 
     @Test
     void editingAnApprovedVoucherIsInvalidState() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = approvedVoucher(tenant);
         long version = rowOf(tenant, id).version();
 
@@ -240,7 +241,7 @@ class DocumentLifecycleIT {
 
     @Test
     void databaseTriggersGuardEvenWhenTheApplicationIsBypassed() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID approved = approvedVoucher(tenant);
         UUID posted = approvedVoucher(tenant);
         as(tenant, APPROVER_ONE, () -> service.markPosted(posted));
@@ -267,7 +268,7 @@ class DocumentLifecycleIT {
 
     @Test
     void deletingAnApprovedVoucherSurfacesAsDocumentInvalidState() throws Exception {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = approvedVoucher(tenant);
         VoucherRow before = rowOf(tenant, id);
 
@@ -295,7 +296,7 @@ class DocumentLifecycleIT {
 
     @Test
     void deletingADraftVoucherOverHttpSucceeds() throws Exception {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
         long version = rowOf(tenant, id).version();
 
@@ -311,7 +312,7 @@ class DocumentLifecycleIT {
 
     @Test
     void editingALineBumpsTheRootVersionAndRejectsStaleVersions() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
         addLine(tenant, id, 1, "2.5000", "1000.0000");
         long v0 = rowOf(tenant, id).version();
@@ -339,7 +340,7 @@ class DocumentLifecycleIT {
 
     @Test
     void concurrentLineEditsWithTheSameVersionHaveOneWinnerAndNoDeadlock() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
         addLine(tenant, id, 1, "2.5000", "1000.0000");
         long v0 = rowOf(tenant, id).version();
@@ -368,7 +369,7 @@ class DocumentLifecycleIT {
 
     @Test
     void lineAuditRecordsTheVoucherReferenceAsAnId() {
-        UUID tenant = UUID.randomUUID();
+        UUID tenant = TenantFixtures.newTenant();
         UUID id = createVoucher(tenant).requireId();
         addLine(tenant, id, 1, "2.5000", "1000.0000");
         UUID lineId = lineIdOf(tenant, id, 1);
@@ -393,8 +394,8 @@ class DocumentLifecycleIT {
 
     @Test
     void otherTenantCannotSeeOrChangeTheVoucher() throws Exception {
-        UUID tenantA = UUID.randomUUID();
-        UUID tenantB = UUID.randomUUID();
+        UUID tenantA = TenantFixtures.newTenant();
+        UUID tenantB = TenantFixtures.newTenant();
         UUID id = createVoucher(tenantA).requireId();
         addLine(tenantA, id, 1, "2.5000", "1000.0000");
         as(tenantA, CREATOR, () -> service.submit(id));

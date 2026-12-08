@@ -1,5 +1,7 @@
 package vn.mep.testsupport;
 
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.UUID;
 import java.util.function.Supplier;
 import vn.mep.platform.kernel.TenantContext;
@@ -16,6 +18,46 @@ public final class TenantFixtures {
     public static final UUID USER_B = UUID.fromString("0193a000-0000-7000-8000-0000000000b1");
 
     private TenantFixtures() {}
+
+    /**
+     * Tenant mới (UUID ngẫu nhiên) đã đăng ký ở {@code plt.tenant} và đánh dấu khởi tạo xong, cho test cần một tenant riêng đi
+     * qua chuỗi filter web (tenant chưa đăng ký bị từ chối 403, ADR 0021). Ghi bằng {@code mep_owner} trong một transaction có
+     * {@code app.tenant_id} (FORCE RLS áp cả chủ bảng, ADR 0011), nên không qua hàm đăng ký và không cần quyền vận hành.
+     */
+    public static UUID newTenant() {
+        UUID id = UUID.randomUUID();
+        MepPostgres.jdbcAs(MepPostgres.OWNER).execute((java.sql.Connection connection) -> {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement setTenant =
+                        connection.prepareStatement("select set_config('app.tenant_id', ?, true)")) {
+                    setTenant.setString(1, id.toString());
+                    setTenant.execute();
+                }
+                try (PreparedStatement insert = connection.prepareStatement("""
+                        insert into plt.tenant (id, tenant_id, code, name, status, plan_code, version, created_at, created_by,
+                                                updated_at, updated_by, provisioned_at)
+                        values (?, ?, ?, ?, 'ACTIVE', 'STANDARD', 0, now(), ?, now(), ?, now())
+                        """)) {
+                    insert.setObject(1, id);
+                    insert.setObject(2, id);
+                    insert.setString(3, "test-" + id.toString().replace("-", "").substring(0, 20));
+                    insert.setString(4, "Tenant test " + id);
+                    insert.setObject(5, TenantContext.SYSTEM_USER_ID);
+                    insert.setObject(6, TenantContext.SYSTEM_USER_ID);
+                    insert.executeUpdate();
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+            return null;
+        });
+        return id;
+    }
 
     /** Chạy {@code action} dưới tenant đã cho; người dùng là {@link #USER_A}/{@link #USER_B} theo tenant, còn lại là hệ thống. */
     public static <T> T asTenant(UUID tenantId, Supplier<T> action) {

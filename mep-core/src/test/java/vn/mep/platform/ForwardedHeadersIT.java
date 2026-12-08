@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.MepWebServerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.security.LocalJwtIssuer;
 import vn.mep.testsupport.web.ApiRequests;
 import vn.mep.testsupport.web.TraceProbeController;
@@ -61,7 +62,7 @@ class ForwardedHeadersIT {
     @Autowired
     TransactionTemplate tx;
 
-    private final UUID tenant = UUID.randomUUID();
+    private final UUID tenant = TenantFixtures.newTenant();
     private final UUID user = UUID.randomUUID();
 
     // ---- proxy tin cậy (127.0.0.1) ----

@@ -18,13 +18,16 @@ public final class DefaultRoleTemplates {
     /** Một vai trò mẫu. */
     public record Template(String name, String description, List<String> permissions) {}
 
+    /** Tên vai trò Quản trị doanh nghiệp: người đầu tiên của tenant mới được giao vai trò này lúc khởi tạo (ADR 0021). */
+    public static final String ENTERPRISE_ADMIN = "Quản trị doanh nghiệp";
+
     /** Tên vai trò Giám đốc: người xác nhận ngoại lệ tách nhiệm. */
     public static final String DIRECTOR = "Giám đốc";
 
     /** Mười một vai trò mẫu theo thứ tự của mục 10.2. */
     public static final List<Template> ALL = List.of(
             new Template(
-                    "Quản trị doanh nghiệp",
+                    ENTERPRISE_ADMIN,
                     "Tạo người dùng, giao vai trò, cấu hình luồng duyệt; không duyệt chứng từ nghiệp vụ",
                     List.of(
                             "platform.user:read",

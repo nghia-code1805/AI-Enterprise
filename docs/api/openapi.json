@@ -156,6 +156,12 @@
               "null"
             ]
           },
+          "tenantName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "userId" : {
             "format" : "uuid",
             "type" : [
@@ -171,6 +177,7 @@
           "name",
           "permissions",
           "tenantId",
+          "tenantName",
           "userId"
         ],
         "type" : "object"
@@ -358,6 +365,53 @@
         ],
         "type" : "object"
       },
+      "RegisterTenantRequest" : {
+        "properties" : {
+          "adminDisplayName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : ".*[^ ].*",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "adminUserId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "code" : {
+            "minLength" : 1,
+            "pattern" : "^[a-z0-9][a-z0-9-]{0,48}[a-z0-9]$",
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "planCode" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "pattern" : ".*[^ ].*",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "adminDisplayName",
+          "adminUserId",
+          "code",
+          "name",
+          "planCode"
+        ],
+        "type" : "object"
+      },
       "RegisterUserRequest" : {
         "properties" : {
           "displayName" : {
@@ -373,6 +427,22 @@
         "required" : [
           "displayName",
           "userId"
+        ],
+        "type" : "object"
+      },
+      "RegisteredTenant" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "id"
         ],
         "type" : "object"
       },
@@ -528,6 +598,19 @@
         },
         "type" : "object"
       },
+      "SuspendRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
       "TopicChanges" : {
         "properties" : {
           "ids" : {
@@ -658,6 +741,124 @@
         },
         "tags" : [
           "me-controller"
+        ]
+      }
+    },
+    "/api/operator/tenants" : {
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterTenantRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisteredTenant"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "tenant-operator-controller"
+        ]
+      }
+    },
+    "/api/operator/tenants/{id}/reactivate" : {
+      "post" : {
+        "operationId" : "reactivate",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "tenant-operator-controller"
+        ]
+      }
+    },
+    "/api/operator/tenants/{id}/suspend" : {
+      "post" : {
+        "operationId" : "suspend",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "tenant-operator-controller"
         ]
       }
     },

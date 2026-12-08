@@ -62,7 +62,7 @@ class NullabilityModelConverterTest {
 
         assertThat(me.getRequired())
                 .containsExactlyInAnyOrder(
-                        "kind", "name", "userId", "tenantId", "displayName", "permissions", "grants");
+                        "kind", "name", "userId", "tenantId", "tenantName", "displayName", "permissions", "grants");
     }
 
     @Test
@@ -72,6 +72,7 @@ class NullabilityModelConverterTest {
 
         assertThat(typesOf(properties.get("userId"))).containsExactly("string", "null");
         assertThat(typesOf(properties.get("tenantId"))).containsExactly("string", "null");
+        assertThat(typesOf(properties.get("tenantName"))).containsExactly("string", "null");
         assertThat(typesOf(properties.get("displayName"))).containsExactly("string", "null");
         assertThat(typesOf(properties.get("name"))).containsExactly("string");
         assertThat(properties.get("userId").getFormat()).isEqualTo("uuid");

@@ -210,6 +210,7 @@ describe('ApiClient', () => {
       const call = client.get<MeData, MeResponses>({ url: '/api/me' });
       expectTypeOf(call).toEqualTypeOf<Observable<MeResponse>>();
       expectTypeOf<MeResponse['tenantId']>().toEqualTypeOf<string | null>();
+      expectTypeOf<MeResponse['tenantName']>().toEqualTypeOf<string | null>();
       expectTypeOf<MeResponse['name']>().toEqualTypeOf<string>();
       call.subscribe();
       http.expectOne(`${BASE}/api/me`).flush({});

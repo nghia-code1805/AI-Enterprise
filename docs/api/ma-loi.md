@@ -1,6 +1,6 @@
 # Mã lỗi của API
 
-Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode` (nhóm `API`) `DocumentErrorCode` (nhóm `PLT`, khung chứng từ) và `vn.mep.platform.internal.iam.AccessErrorCode` (nhóm `PLT`, người dùng và vai trò), và `ErrorCodeCatalogTest` làm hỏng build theo cả hai chiều: mã có trong ba enum đó mà thiếu dòng ở bảng dưới đây, hoặc mã `MEP-API-*`/`MEP-PLT-*` có ở bảng mà không còn trong enum.
+Mọi lỗi của API lõi trả về dạng `application/problem+json` (RFC 9457) kèm một **mã lỗi ổn định**. Giao diện và tích hợp rẽ nhánh theo `code`, không theo `detail` (câu chữ có thể đổi) và không theo `title`. Quyết định ở [ADR 0014](../adr/0014-quy-uoc-rest-api.md); mã dùng chung nằm ở `vn.mep.platform.kernel.CommonErrorCode` (nhóm `API`) `DocumentErrorCode` (nhóm `PLT`, khung chứng từ) và `vn.mep.platform.internal.iam.AccessErrorCode` (nhóm `PLT`, người dùng và vai trò) và `vn.mep.platform.internal.tenant.TenantErrorCode` (nhóm `PLT`, sổ tenant), và `ErrorCodeCatalogTest` làm hỏng build theo cả hai chiều: mã có trong bốn enum đó mà thiếu dòng ở bảng dưới đây, hoặc mã `MEP-API-*`/`MEP-PLT-*` có ở bảng mà không còn trong enum.
 
 ## Dạng thân lỗi
 
@@ -83,6 +83,15 @@ Do `vn.mep.platform.internal.iam.AccessErrorCode` khai ([ADR 0020](../adr/0020-n
 | `MEP-PLT-ROLE-ALREADY-ASSIGNED` | 409 | Người dùng đã được giao vai trò này ở phạm vi này | Giao lại đúng vai trò và đúng phạm vi đơn vị (hoặc toàn tenant) đã có. | Tải lại danh sách vai trò của người dùng. |
 | `MEP-PLT-USER-ALREADY-REGISTERED` | 409 | Người dùng đã có hồ sơ | Đăng ký hồ sơ cho tài khoản Keycloak (`userId` là `sub`) đã có hồ sơ ở doanh nghiệp. | Mở hồ sơ hiện có thay vì tạo mới. |
 | `MEP-PLT-SELF-DISABLE` | 422 | Không thể tự vô hiệu hóa tài khoản của mình | Người dùng đặt trạng thái `DISABLED` cho chính hồ sơ của mình. | Báo cần người khác vô hiệu hóa; ẩn lựa chọn này trên hồ sơ của chính mình. |
+
+## Mã lỗi của sổ tenant (nhóm `PLT`)
+
+Do `vn.mep.platform.internal.tenant.TenantErrorCode` khai ([ADR 0021](../adr/0021-so-tenant-plt-tenant.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PLT-TENANT-INACTIVE` | 403 | Doanh nghiệp chưa được kích hoạt hoặc đang tạm ngưng | Tenant trong token chưa đăng ký ở `plt.tenant` hoặc đang `SUSPENDED`; kiểm ở mọi request của người dùng, trước controller (không phân biệt hai trường hợp để không lộ tenant có tồn tại hay không). Tạm ngưng có hiệu lực chậm nhất `mep.tenant.status-cache-ttl` (30 giây) ở bản api khác bản đã xử lý lệnh. | Báo "doanh nghiệp đang tạm ngưng, liên hệ bên cung cấp dịch vụ", không đăng nhập lại và không thử lại tự động. |
+| `MEP-PLT-TENANT-CODE-TAKEN` | 409 | Mã doanh nghiệp đã được đăng ký | Bên vận hành đăng ký tenant (`POST /api/operator/tenants`) với mã đã có; gửi lại một yêu cầu đã thành công (mất phản hồi) cũng ra mã này mà không kèm `id` của tenant đã tạo: bên vận hành tra `id` ở `plt.tenant_event` hay log của lần gọi đầu, chưa có API tra theo mã (ADR 0021, Hệ quả). | Chỉ dành cho công cụ vận hành: báo mã đã dùng. |
 
 ## Quy tắc đặt mã cho module
 

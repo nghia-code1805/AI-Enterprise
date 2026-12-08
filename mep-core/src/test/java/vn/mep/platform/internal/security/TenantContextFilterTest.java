@@ -3,10 +3,12 @@ package vn.mep.platform.internal.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,6 +22,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
+import tools.jackson.databind.json.JsonMapper;
+import vn.mep.platform.internal.web.ApiProblems;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.TenantContext;
 
@@ -32,7 +36,11 @@ class TenantContextFilterTest {
     private static final UUID TENANT = UUID.fromString("0193a000-0000-7000-8000-00000000000a");
     private static final UUID USER = UUID.fromString("0193a000-0000-7000-8000-0000000000a1");
 
-    private final TenantContextFilter filter = new TenantContextFilter();
+    /** Tenant đang hoạt động; test đặt rỗng để thử tenant bị từ chối. */
+    private final Set<UUID> activeTenants = new HashSet<>(Set.of(TENANT));
+
+    private final TenantContextFilter filter = new TenantContextFilter(
+            activeTenants::contains, new ApiProblems(JsonMapper.builder().build(), new SimpleMeterRegistry()));
     private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/test");
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -111,6 +119,54 @@ class TenantContextFilterTest {
                 }))
                 .isSameAs(failure);
         assertThat(TenantContext.currentTenantId()).isEmpty();
+    }
+
+    // ---- Trạng thái tenant (ADR 0021) ----
+
+    @Test
+    void inactiveTenantIsRejectedWithProblemBodyAndTheChainDoesNotRun() throws Exception {
+        activeTenants.clear();
+        authenticate(new MepAuthenticationToken(new CurrentUser(USER, TENANT, "sales.a", "sales.a", Set.of())));
+        List<Optional<UUID>> seen = new ArrayList<>();
+
+        filter.doFilter(request, response, (req, res) -> seen.add(TenantContext.currentTenantId()));
+
+        assertThat(seen).as("chuỗi filter không được chạy tiếp").isEmpty();
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getContentType()).startsWith("application/problem+json");
+        assertThat(response.getContentAsString())
+                .contains("\"code\":\"MEP-PLT-TENANT-INACTIVE\"")
+                .doesNotContain(TENANT.toString());
+        assertThat(TenantContext.currentTenantId()).isEmpty();
+        assertThat(MDC.get("tenantId")).isNull();
+    }
+
+    @Test
+    void statusIsAskedInsideTheTenantScopeOfTheRequest() throws Exception {
+        List<Optional<UUID>> seenByCheck = new ArrayList<>();
+        TenantContextFilter probing = new TenantContextFilter(
+                tenant -> {
+                    seenByCheck.add(TenantContext.currentTenantId());
+                    return true;
+                },
+                new ApiProblems(JsonMapper.builder().build(), new SimpleMeterRegistry()));
+        authenticate(new MepAuthenticationToken(new CurrentUser(USER, TENANT, "sales.a", "sales.a", Set.of())));
+
+        probing.doFilter(request, response, (req, res) -> {});
+
+        assertThat(seenByCheck).containsExactly(Optional.of(TENANT));
+    }
+
+    @Test
+    void serviceClientAndAnonymousAreNotAskedAboutTenantStatus() throws Exception {
+        activeTenants.clear();
+        authenticate(new MepAuthenticationToken(new ServiceClient("mep-ops", Set.of())));
+        List<Optional<UUID>> seen = new ArrayList<>();
+
+        filter.doFilter(request, response, (req, res) -> seen.add(TenantContext.currentTenantId()));
+
+        assertThat(seen).containsExactly(Optional.empty());
+        assertThat(response.getStatus()).isEqualTo(200);
     }
 
     // ---- MDC cho log (M6, ADR 0019): tenantId, userId (UUID dạng chuỗi), gỡ về giá trị trước đó ----

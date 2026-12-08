@@ -22,6 +22,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import vn.mep.testsupport.MepWebServerContextInitializer;
 import vn.mep.testsupport.MepWebServerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.security.LocalJwtIssuer;
 import vn.mep.testsupport.web.TraceProbeController;
 
@@ -61,8 +62,8 @@ class ManagementPortIT {
 
     @Test
     void prometheusOnTheManagementPortNeedsNoTokenAndCarriesTheCoreMeters() throws Exception {
-        UUID tenantA = UUID.randomUUID();
-        UUID tenantB = UUID.randomUUID();
+        UUID tenantA = TenantFixtures.newTenant();
+        UUID tenantB = TenantFixtures.newTenant();
         UUID userA = UUID.randomUUID();
         UUID userB = UUID.randomUUID();
         UUID pathId = UUID.randomUUID();
@@ -175,14 +176,14 @@ class ManagementPortIT {
     void applicationPortKeepsItsOwnRules() throws Exception {
         assertThat(send(appPort, "/actuator/prometheus", null, Map.of()).statusCode())
                 .isEqualTo(401);
-        assertThat(send(appPort, "/actuator/prometheus", token(UUID.randomUUID(), UUID.randomUUID()), Map.of())
+        assertThat(send(appPort, "/actuator/prometheus", token(UUID.randomUUID(), TenantFixtures.newTenant()), Map.of())
                         .statusCode())
                 .isEqualTo(403);
         // Có quyền thì qua được bước bảo mật nhưng cổng ứng dụng không phục vụ actuator (chỉ cổng quản lý): 404, không
         // phải số liệu.
         UUID reader = UUID.fromString(MepWebServerContextInitializer.ACTUATOR_READER);
         HttpResponse<String> allowed =
-                send(appPort, "/actuator/prometheus", token(reader, UUID.randomUUID()), Map.of());
+                send(appPort, "/actuator/prometheus", token(reader, TenantFixtures.newTenant()), Map.of());
         assertThat(allowed.statusCode()).isEqualTo(404);
         assertThat(allowed.body()).doesNotContain("jvm_memory_used_bytes");
 

@@ -40,6 +40,8 @@ export const SessionStore = signalStore(
       return current === null ? null : (current.displayName ?? current.name);
     }),
     tenantId: computed(() => me()?.tenantId ?? null),
+    /** Tên doanh nghiệp từ `plt.tenant`; `null` khi chưa có (header rơi về mã rút gọn). */
+    tenantName: computed(() => me()?.tenantName ?? null),
   })),
   withMethods((store, api = inject(ApiClient)) => {
     // Lần tải đang bay (gộp các lời gọi đồng thời) và "thế hệ" để bỏ kết quả của lần tải bị `clear()` chen ngang.

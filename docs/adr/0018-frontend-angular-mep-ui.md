@@ -120,7 +120,7 @@ Job `web` (Node theo `mep-web/.nvmrc`, `npm ci`, `npm run verify`) chạy song s
 
 ### 14. Header hiện mã tenant rút gọn
 
-`/api/me` chưa có tên tenant (bảng `plt.tenant` là việc của GĐ 0), nên header hiện UUID tenant rút gọn `0193a000…000a` (8 ký tự đầu, `…`, 4 ký tự cuối), `title` là UUID đầy đủ. Điểm chưa chốt "Tên tenant trên giao diện" ở `.claude/CLAUDE.md`.
+`/api/me` chưa có tên tenant (bảng `plt.tenant` là việc của GĐ 0), nên header hiện UUID tenant rút gọn `0193a000…000a` (8 ký tự đầu, `…`, 4 ký tự cuối), `title` là UUID đầy đủ. Cập nhật 2026-12-08: `/api/me` đã có `tenantName` ([ADR 0021](0021-so-tenant-plt-tenant.md)); header hiện tên doanh nghiệp, chỉ rơi về mã rút gọn khi thiếu tên.
 
 ### 15. Số hiệu ADR
 
@@ -165,6 +165,6 @@ PrimeNG 22 **không phải mã nguồn mở**: `node_modules/primeng/LICENSE.md`
 - `@hey-api/openapi-ts` lên 1.0 (hoặc đổi định dạng bản sinh): đánh giá lại theo bảy tiêu chí, dùng `scripts/fixtures/contract.openapi.json` làm test cho bộ sinh.
 - TypeScript 7 (trình biên dịch mới): kiểm lại typed lint, `expectTypeOf` của spec và bộ sinh kiểu.
 - Cần chống XSS mạnh hơn hay token không được nằm trong trình duyệt: chuyển sang BFF (cookie `HttpOnly`), bỏ `sessionStorage`.
-- GĐ 0 đưa tên tenant vào `/api/me` (`plt.tenant`): header hiện tên thay mã rút gọn.
+- ~~GĐ 0 đưa tên tenant vào `/api/me` (`plt.tenant`): header hiện tên thay mã rút gọn.~~ Đã làm (2026-12-08, ADR 0021): header hiện `tenantName`, thiếu tên thì rơi về mã rút gọn.
 - Endpoint danh sách hay chứng từ đầu tiên vào `openapi.json`: thêm test kiểu cho `PageResult`/`ListQuery`/`DocumentStatus` hoặc bỏ bản chép; thêm `putWithETag`/`postWithETag` vào `ApiClient`; DTO tiền đầu tiên thì kiểm `StringSchema` không bị sửa lây.
 - PrimeNG lên major mới hoặc đổi điều khoản giấy phép, hoặc MEP không còn đủ điều kiện Community: quyết định mua Commercial hay rút lui sang Angular Material/CDK (mục "Giấy phép PrimeNG"); kiểm lại các phụ thuộc nội bộ đã ghi ở Javadoc của `mep-lookup` và `mep-data-table`.

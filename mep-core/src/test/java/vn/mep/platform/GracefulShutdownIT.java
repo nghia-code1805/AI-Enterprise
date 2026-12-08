@@ -42,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.mep.MepApplication;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.MepWebServerContextInitializer;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.security.LocalJwtIssuer;
 
 /**
@@ -167,6 +168,7 @@ class GracefulShutdownIT {
                 "--mep.jobs.change-feed-purge.cron=-",
                 "--mep.jobs.outbox-purge.cron=-",
                 "--mep.jobs.job-run-purge.cron=-",
+                "--mep.jobs.tenant-provisioning.cron=-",
                 "--spring.main.banner-mode=off");
     }
 
@@ -174,7 +176,7 @@ class GracefulShutdownIT {
         String token = LocalJwtIssuer.sign(LocalJwtIssuer.validClaims(
                         Instant.now(),
                         UUID.randomUUID().toString(),
-                        UUID.randomUUID().toString())
+                        TenantFixtures.newTenant().toString())
                 .build());
         return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .header("Authorization", "Bearer " + token)

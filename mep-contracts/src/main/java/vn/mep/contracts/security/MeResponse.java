@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param name        tên đăng nhập ({@code preferred_username}) với người dùng, {@code azp} với client dịch vụ
  * @param userId      {@code sub} của người dùng; {@code null} với client dịch vụ
  * @param tenantId    tenant của người dùng; {@code null} với client dịch vụ
+ * @param tenantName  tên doanh nghiệp (từ {@code plt.tenant}); {@code null} với client dịch vụ
  * @param displayName tên hiển thị của người dùng; {@code null} với client dịch vụ
  * @param permissions mã quyền, sắp theo bảng chữ cái, không trùng (gộp mọi phạm vi đơn vị)
  * @param grants      từng lần cấp quyền kèm phạm vi đơn vị; rỗng với client dịch vụ
@@ -21,6 +22,7 @@ public record MeResponse(
         String name,
         @Nullable UUID userId,
         @Nullable UUID tenantId,
+        @Nullable String tenantName,
         @Nullable String displayName,
         List<String> permissions,
         List<GrantResponse> grants) {}

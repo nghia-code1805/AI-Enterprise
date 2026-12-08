@@ -55,6 +55,18 @@ Giá trị mặc định ở `application*.yml` chỉ hợp với máy dev (kh�
 
 Số liệu và log đều không có `tenantId` hay `userId` trong **nhãn** metric; `tenantId`, `userId` (api) hay `actor` + `tenantId` (worker) chỉ xuất hiện trong dòng log.
 
+## Bên vận hành tenant (`mep-ops`)
+
+Đăng ký, tạm ngưng và kích hoạt lại tenant ([ADR 0021](../adr/0021-so-tenant-plt-tenant.md)) là việc của đội vận hành SaaS, không phải của người dùng trong tenant:
+
+- Tạo client dịch vụ `mep-ops` (client credentials) ở Keycloak; token không có `tenant_id`. Realm dev không có client này.
+- Khai ở lõi (chỉ môi trường cần): `mep.security.service-clients.mep-ops: [operator.tenant:create, operator.tenant:update]`. Hai quyền `operator.*` **không** nằm trong `plt.permission`, nên vai trò của tenant không giao được và quản trị doanh nghiệp không tự tạo tenant khác.
+- Gọi `POST /api/operator/tenants` (đăng ký; tùy chọn kèm quản trị viên đầu tiên `adminUserId` + `adminDisplayName`, id là `sub` của tài khoản Keycloak đã mang `tenant_id` của tenant mới), `POST /api/operator/tenants/{id}/suspend` (kèm `reason`) và `/reactivate`. Tài khoản Keycloak vẫn do vận hành tạo (`tenant_id` đặt tay).
+- **Cần ít nhất một bản core-worker**: job `tenant-provisioning` (mỗi phút, `mep.jobs.tenant-provisioning.cron`) mới tạo vai trò mẫu và quản trị viên đầu tiên cho tenant vừa đăng ký; chưa có worker thì tenant hoạt động nhưng chưa có vai trò nào.
+- Tạm ngưng có hiệu lực chậm nhất `mep.tenant.status-cache-ttl` (mặc định 30 giây) ở các bản api khác bản đã xử lý lệnh; kích hoạt lại thì bản api nào cũng thấy ngay ở lần kiểm kế tiếp sau khi cache hết hạn (cache chỉ giữ tenant đang hoạt động).
+- Tenant mới mãi không có vai trò mẫu và job `tenant-provisioning` báo `FAILED` mỗi lần: thường do `adminUserId` đã là hồ sơ của tenant khác (hoặc tài khoản trùng). Gỡ bằng cách tạm ngưng tenant đó (`/suspend`, tenant tạm ngưng không được khởi tạo) rồi đăng ký lại tenant với tài khoản khác. Lần gửi lại đăng ký bị 409 mà không biết `id`: tìm ở `plt.tenant_event` (`event_type = 'REGISTERED'`) hoặc log của lần gọi đầu.
+- Tenant tạm ngưng vẫn được worker xử lý outbox (dữ liệu của họ không mất); chỉ request của người dùng bị chặn.
+
 ## Danh sách bắt buộc trước khi mở cho người dùng thật
 
 - [ ] **HTTPS** ở load balancer hay ingress; lõi chỉ nhận HTTP sau proxy. Keycloak chạy `start` với HTTPS và hostname (compose dùng `start-dev`, chỉ dev).

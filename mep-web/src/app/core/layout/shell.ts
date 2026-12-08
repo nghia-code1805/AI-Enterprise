@@ -23,7 +23,8 @@ function shortTenant(id: string): string {
  * khoản khi `/api/me` hỏng. Mất đăng nhập giữa chừng (refresh token bị từ chối, hết SSO, đăng xuất ở tab khác) thì hiện
  * "Phiên đăng nhập đã kết thúc" với nút "Đăng nhập lại" (không có request nào gây 401 để guard tự chuyển đi).
  *
- * `/api/me` chưa có tên tenant (bảng `plt.tenant` làm ở GĐ 0) nên header hiện mã rút gọn.
+ * Header hiện tên doanh nghiệp (`tenantName` của `/api/me`, từ `plt.tenant`); thiếu tên thì rơi về mã tenant rút gọn. Mã
+ * đầy đủ luôn ở `title`.
  *
  * Không chứa `<mep-notify-host>`: nơi duy nhất là component gốc `App`, để thông báo hiện được cả ở các trang ngoài shell
  * (lỗi đăng nhập, 404, showcase).
@@ -57,7 +58,7 @@ function shortTenant(id: string): string {
           <header class="mep-shell-header">
             <a routerLink="/" class="mep-shell-brand">MEP</a>
             <span class="mep-shell-spacer"></span>
-            @if (tenantShort(); as tenant) {
+            @if (tenantLabel(); as tenant) {
               <span class="mep-shell-tenant" data-testid="tenant" [attr.title]="session.tenantId()">{{ tenant }}</span>
             }
             <span class="mep-shell-user" data-testid="user-name">{{ session.displayName() }}</span>
@@ -147,9 +148,12 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly modules = inject(APP_MODULES);
 
-  protected readonly tenantShort = computed(() => {
+  protected readonly tenantLabel = computed(() => {
     const id = this.session.tenantId();
-    return id === null ? null : shortTenant(id);
+    if (id === null) {
+      return null;
+    }
+    return this.session.tenantName() ?? shortTenant(id);
   });
 
   protected readonly menu = computed(() => buildMenu(this.modules, this.session));

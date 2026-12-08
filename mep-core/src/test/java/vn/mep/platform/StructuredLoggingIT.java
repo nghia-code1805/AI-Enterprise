@@ -22,6 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.testsupport.MepWebServerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.security.LocalJwtIssuer;
 import vn.mep.testsupport.web.ApiRequests;
 import vn.mep.testsupport.web.TraceProbeController;
@@ -51,7 +52,7 @@ class StructuredLoggingIT {
 
     private final HttpClient http =
             HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
-    private final UUID tenant = UUID.randomUUID();
+    private final UUID tenant = TenantFixtures.newTenant();
     private final UUID user = UUID.randomUUID();
 
     @Test

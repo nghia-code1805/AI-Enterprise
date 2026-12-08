@@ -15,6 +15,7 @@ const SALES_A: MeResponse = {
   displayName: 'Nhân viên bán hàng A',
   userId: '0193a000-0000-7000-8000-0000000000a1',
   tenantId: TENANT,
+  tenantName: 'Công ty Hoa Sen',
   permissions: ['sales.order:create', 'sales.order:read', 'sales.quote:create'],
   grants: [
     { permission: 'sales.order:create', orgUnitId: null },
@@ -51,6 +52,7 @@ describe('SessionStore', () => {
     expect(store.canAnyInModule('sales')).toBe(false);
     expect(store.displayName()).toBeNull();
     expect(store.tenantId()).toBeNull();
+    expect(store.tenantName()).toBeNull();
   });
 
   it('load() gọi GET /api/me và đặt status loading rồi ready', async () => {
@@ -98,6 +100,7 @@ describe('SessionStore', () => {
     await loadWith(SALES_A);
     expect(store.displayName()).toBe('Nhân viên bán hàng A');
     expect(store.tenantId()).toBe(TENANT);
+    expect(store.tenantName()).toBe('Công ty Hoa Sen');
 
     await loadWith({ ...SALES_A, displayName: null });
     expect(store.displayName()).toBe('sales.a');
@@ -154,6 +157,7 @@ describe('SessionStore', () => {
       displayName: null,
       userId: null,
       tenantId: null,
+      tenantName: null,
       permissions: ['platform.actuator:read'],
       grants: [],
     });

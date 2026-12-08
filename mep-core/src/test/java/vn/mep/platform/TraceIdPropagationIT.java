@@ -33,6 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.MepWebServerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.security.LocalJwtIssuer;
 import vn.mep.testsupport.web.ApiRequests;
 import vn.mep.testsupport.web.MdcRecordingFilter;
@@ -75,7 +76,7 @@ class TraceIdPropagationIT {
             HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     private final Logger rootLogger = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-    private final UUID tenant = UUID.randomUUID();
+    private final UUID tenant = TenantFixtures.newTenant();
     private final UUID user = UUID.randomUUID();
 
     @BeforeEach

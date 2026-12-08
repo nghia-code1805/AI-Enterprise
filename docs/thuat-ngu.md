@@ -7,6 +7,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Tiếng Việt | Lớp Java (dự kiến) | Bảng | Module |
 |---|---|---|---|
 | Doanh nghiệp thuê | `Tenant` | `plt.tenant` | platform |
+| Nhật ký trạng thái tenant (đăng ký, tạm ngưng, kích hoạt lại; chỉ thêm) | — | `plt.tenant_event` | platform |
+| Đăng ký / tạm ngưng tenant bởi bên vận hành SaaS | `TenantOperatorService` (quyền `operator.tenant:create`/`update`, chỉ client dịch vụ) | — | platform |
+| Danh sách tenant hoạt động cho job; kiểm tenant còn hoạt động | `TenantDirectory`; `TenantStatusChecker` | — | platform |
+| Khởi tạo tenant mới (vai trò mẫu, quản trị viên đầu tiên) | `TenantProvisioner`, job `tenant-provisioning` | — | platform |
 | Người dùng | `AppUser` | `plt.app_user` | platform |
 | Vai trò / quyền / giao vai trò | `Role` / `Permission` / `UserRole` | `plt.role`, `plt.permission`, `plt.role_permission`, `plt.user_role` | platform |
 | Cặp việc cần tách nhiệm | `DutyPair` (`DutyPairs`) | — | platform |

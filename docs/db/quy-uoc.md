@@ -187,7 +187,7 @@ Mỗi hàm:
 3. **`revoke all on function … from public`** rồi `grant execute … to mep_app`; không cấp cho `mep_readonly`.
 4. **Chỉ trả id, tenant, số đếm**, không trả dữ liệu nghiệp vụ; giới hạn lô `least(greatest(p_batch, 1), <trần>)`.
 5. **Thời điểm đi qua tham số** (`p_now`, `p_before`) do người gọi lấy từ bean `Clock`; không `now()` trong logic chọn dòng.
-6. **Không giữ khóa trong hàm** (khóa nhả ngay khi câu lệnh xong): hàm chỉ liệt kê hoặc xóa theo hạn; việc cần khóa chạy từng việc một trong transaction theo tenant, dưới RLS thường.
+6. **Không giữ khóa trong hàm** (ngoại lệ có chủ ý: hàm ghi sổ tenant của [ADR 0021](../adr/0021-so-tenant-plt-tenant.md), `plt.register_tenant` và `plt.set_tenant_status`, ghi dữ liệu và `select … for update` một dòng, vì tạo và tạm ngưng tenant không có tenant nào để chạy dưới RLS; chúng đòi `insert, update` cho `mep_cross_tenant`, từ chối chạy trong transaction của tenant và `mep_app` không có quyền ghi trực tiếp lên bảng đó; không chép mẫu này cho việc khác khi chưa có ADR) (khóa nhả ngay khi câu lệnh xong): hàm chỉ liệt kê hoặc xóa theo hạn; việc cần khóa chạy từng việc một trong transaction theo tenant, dưới RLS thường.
 7. Quyền trên bảng cấp cho `mep_cross_tenant` tối thiểu, trong migration của hàm cần nó (`grant select, delete on plt.idempotency_record to mep_cross_tenant`), và `usage, create` trên schema chứa hàm (một lần cho mỗi schema).
 
 ```sql
