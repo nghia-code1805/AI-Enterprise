@@ -2,16 +2,24 @@
 #
 # Quyền cấu hình sẵn cho bảy người dùng mẫu của realm mep (infra/keycloak/realm-mep.json), khóa là sub của người dùng
 # (id cố định trong realm). Keycloak chỉ xác thực; quyền nghiệp vụ nằm ở lõi (ADR 0013, mục 10.1). Chỉ dành cho máy dev:
-# GĐ 0 thay bằng bảng plt (permission, role, role_permission, user_role) và bỏ file này. Mỗi quyền áp cho toàn tenant.
+# nguồn quyền chính là bảng plt (permission, role, role_permission, user_role; ADR 0020), file này chỉ hợp thêm quyền cho các
+# người dùng mẫu để thử khi chưa giao vai trò. Mỗi quyền áp cho toàn tenant. Mã quyền phải có trong plt.permission (PermissionCatalogIT).
 mep:
   security:
     # Dev thêm mep-dev-cli (client lấy token bằng mật khẩu, chỉ dev/test) vào danh sách client người dùng của application.yml.
     user-clients: mep-web,mep-dev-cli
     static-grants:
-      # admin.a: quản trị người dùng và xem actuator
+      # admin.a: quản trị người dùng, vai trò và giao vai trò (không duyệt chứng từ nghiệp vụ, mục 10.2)
       0193a000-0000-7000-8000-0000000000a0:
-        - platform.user:manage
-        - platform.actuator:read
+        - platform.user:read
+        - platform.user:create
+        - platform.user:update
+        - platform.role:read
+        - platform.role:create
+        - platform.role:update
+        - platform.user-role:read
+        - platform.user-role:create
+        - platform.user-role:cancel
       # sales.a: nhân viên bán hàng
       0193a000-0000-7000-8000-0000000000a1:
         - sales.quote:create
@@ -29,11 +37,18 @@ mep:
       0193a000-0000-7000-8000-0000000000a4:
         - accounting.journal:read
         - accounting.journal:approve
-        - accounting.period:close
+        - accounting.period:approve
       # admin.b (tenant B)
       0193a000-0000-7000-8000-0000000000b0:
-        - platform.user:manage
-        - platform.actuator:read
+        - platform.user:read
+        - platform.user:create
+        - platform.user:update
+        - platform.role:read
+        - platform.role:create
+        - platform.role:update
+        - platform.user-role:read
+        - platform.user-role:create
+        - platform.user-role:cancel
       # sales.b (tenant B)
       0193a000-0000-7000-8000-0000000000b1:
         - sales.quote:create

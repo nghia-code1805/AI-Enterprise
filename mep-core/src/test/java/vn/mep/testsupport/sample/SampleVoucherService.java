@@ -141,7 +141,7 @@ public class SampleVoucherService {
      *
      * @throws BusinessException {@code NOT_FOUND}, {@code CONFLICT} khi phiên bản đã đổi, {@code DOCUMENT_INVALID_STATE}
      */
-    @PreAuthorize("hasAuthority('tst.voucher:edit')")
+    @PreAuthorize("hasAuthority('tst.voucher:update')")
     @Transactional
     public SampleVoucher changeAmount(UUID id, long expectedVersion, BigDecimal amount) {
         SampleVoucher voucher = find(id);

@@ -69,7 +69,7 @@ Quyền `tst.voucher:*` cấp sẵn cho bốn người dùng mẫu ở `applicat
 | A | `sales.a` | `salesmgr.a` |
 | B | `sales.b` | `admin.b` |
 
-Quyền `platform.actuator:read` không cần cho đo tải: actuator chạy ở cổng quản lý riêng, không dùng token, nên `application-perf.yml` không cấp nó (cũng không cấp `platform.user:manage` cho `admin.b`).
+Quyền `platform.actuator:read` không cần cho đo tải: actuator chạy ở cổng quản lý riêng, không dùng token, nên `application-perf.yml` không cấp nó (cũng không cấp quyền quản trị người dùng cho `admin.b`).
 
 ### Đừng dùng database dev
 

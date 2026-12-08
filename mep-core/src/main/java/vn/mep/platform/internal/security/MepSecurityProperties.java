@@ -16,8 +16,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param audience           audience bắt buộc có trong token ({@code aud}); token cấp cho client khác không gọi được lõi
  * @param corsAllowedOrigins origin của giao diện được gọi {@code /api/**} từ trình duyệt
  * @param permissionCacheTtl thời gian giữ quyền đã nạp của một người dùng trước khi nạp lại
- * @param staticGrants       quyền cấu hình sẵn theo {@code sub} của người dùng, cho dev/test (profile {@code dev}); môi
- *                           trường thật nạp từ bảng {@code plt} ở GĐ 0
+ * @param staticGrants       quyền cấu hình sẵn theo {@code sub} của người dùng, cho dev/test (profile {@code dev}), hợp
+ *                           thêm với quyền nạp từ bảng {@code plt}; môi trường thật không đặt
  * @param serviceClients     client dịch vụ được nhận khi token không có tenant: {@code azp} → các quyền của client đó
  * @param userClients        client được cấp token người dùng (token có {@code tenant_id}): {@code azp} của token phải nằm
  *                           trong danh sách này, kể cả khi thiếu {@code azp} (bị từ chối). Không bao giờ rỗng: cấu hình rỗng

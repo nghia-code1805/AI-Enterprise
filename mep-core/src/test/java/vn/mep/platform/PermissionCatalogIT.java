@@ -1,0 +1,99 @@
+package vn.mep.platform;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static vn.mep.testsupport.TenantFixtures.TENANT_A;
+import static vn.mep.testsupport.TenantFixtures.asTenant;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+import vn.mep.testsupport.MepIntegrationTest;
+
+/**
+ * Danh mục quyền {@code plt.permission} khớp code (ADR 0020): mọi mã quyền viết trong {@code hasAuthority('…')} của code
+ * chính và trong quyền cấu hình sẵn của profile {@code dev} phải có trong danh mục, để quyền không bị cấp cho một mã mà
+ * không service nào kiểm (hoặc ngược lại, service kiểm một mã mà không vai trò nào giao được). Mẫu mã và tám hành động do
+ * ràng buộc của bảng giữ, {@code DatabasePermissionResolverIT} kiểm chúng.
+ * <p>
+ * Đọc nguồn từ {@code src/main}: failsafe chạy với thư mục làm việc là thư mục của {@code mep-core}. Mã của lớp mẫu test
+ * ({@code tst.*}) không thuộc danh mục thật nên không nằm trong phạm vi.
+ */
+@MepIntegrationTest
+class PermissionCatalogIT {
+
+    private static final Pattern HAS_AUTHORITY = Pattern.compile("hasAuthority\\('([^']+)'\\)");
+    private static final Pattern PERMISSION_CODE = Pattern.compile("^\\s*-\\s+([a-z]+\\.[a-z-]+:[a-z]+)\\s*$");
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    TransactionTemplate tx;
+
+    @Test
+    void everyAuthorityCheckedInMainCodeIsInTheCatalog() throws IOException {
+        Set<String> inCode = new TreeSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                Matcher matcher = HAS_AUTHORITY.matcher(Files.readString(file));
+                while (matcher.find()) {
+                    inCode.add(matcher.group(1));
+                }
+            }
+        }
+
+        assertThat(catalog()).containsAll(inCode);
+    }
+
+    @Test
+    void everyGrantInDevProfileIsInTheCatalog() throws IOException {
+        List<String> lines = Files.readAllLines(Path.of("src/main/resources/application-dev.yml"));
+        Set<String> granted = new TreeSet<>();
+        for (String line : lines) {
+            Matcher matcher = PERMISSION_CODE.matcher(line);
+            if (matcher.matches()) {
+                granted.add(matcher.group(1));
+            }
+        }
+
+        assertThat(granted).isNotEmpty();
+        assertThat(catalog()).containsAll(granted);
+    }
+
+    @Test
+    void sensitivePermissionsOfSpecSectionTenOneAreMarked() {
+        assertThat(codes("select code from plt.permission where sensitive"))
+                .contains(
+                        "hr.salary:read",
+                        "inventory.cost:read",
+                        "purchasing.price:read",
+                        "masterdata.supplier-bank-account:update",
+                        "platform.legal-param:update",
+                        "accounting.period:reopen");
+    }
+
+    private Set<String> catalog() {
+        return codes("select code from plt.permission");
+    }
+
+    private Set<String> codes(String sql) {
+        List<String> rows = asTenant(
+                TENANT_A,
+                () -> tx.execute(status -> jdbc.sql(sql).query(String.class).list()));
+        Set<String> sorted = new TreeSet<>();
+        if (rows != null) {
+            sorted.addAll(rows);
+        }
+        return sorted;
+    }
+}

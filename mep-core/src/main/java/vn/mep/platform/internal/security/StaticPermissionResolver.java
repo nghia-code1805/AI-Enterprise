@@ -9,7 +9,7 @@ import vn.mep.platform.kernel.PermissionGrant;
 /**
  * Quyền đọc từ cấu hình {@code mep.security.static-grants} (khóa là {@code sub} của người dùng, giá trị là danh sách mã
  * quyền). Chỉ dành cho dev/test: mỗi quyền áp cho toàn tenant ({@code orgUnitId} null) và không phân biệt tenant.
- * GĐ 0 thay bằng bản đọc bảng {@code plt}.
+ * Từ GĐ 0 nguồn chính là bảng {@code plt} ({@link DatabasePermissionResolver}); nguồn này chỉ được hợp thêm.
  */
 final class StaticPermissionResolver implements PermissionResolver {
 

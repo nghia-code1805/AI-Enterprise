@@ -6,11 +6,11 @@ import vn.mep.platform.kernel.PermissionGrant;
 
 /**
  * Nạp các quyền của một người dùng trong một tenant (mục 10.1). Keycloak chỉ xác thực, quyền nghiệp vụ và phạm vi
- * đơn vị ở lõi (ADR 0013). Bản hiện có đọc cấu hình ({@link StaticPermissionResolver}, cho dev/test); GĐ 0 thay
- * bằng bản đọc bảng {@code plt.permission/role/role_permission/user_role}.
+ * đơn vị ở lõi (ADR 0013). Nguồn chính là bảng {@code plt} ({@link DatabasePermissionResolver}, ADR 0020); bản đọc
+ * cấu hình ({@link StaticPermissionResolver}, cho dev/test) được hợp thêm khi có {@code static-grants}.
  * <p>
- * {@link #grantsOf} được gọi <b>bên trong</b> {@code TenantContext} của tenant và người dùng đó, nên bản đọc
- * database chạy được dưới RLS mà không tự mở phạm vi.
+ * {@link #grantsOf} được gọi <b>bên trong</b> {@code TenantContext} của tenant và người dùng đó nhưng ngoài
+ * transaction, nên bản đọc database tự mở transaction (biến phiên RLS do transaction đặt) mà không tự mở phạm vi tenant.
  */
 public interface PermissionResolver {
 

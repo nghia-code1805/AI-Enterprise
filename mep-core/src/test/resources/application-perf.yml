@@ -55,7 +55,7 @@ mep:
         - sales.order:read
         - sales.order:create
         - tst.voucher:create
-        - tst.voucher:edit
+        - tst.voucher:update
         - tst.voucher:read
       # salesmgr.a (tenant A): duyệt
       0193a000-0000-7000-8000-0000000000a2:
@@ -63,7 +63,7 @@ mep:
         - sales.order:approve
         - tst.voucher:read
         - tst.voucher:approve
-      # admin.b (tenant B): duyệt (không giữ platform.user:manage và platform.actuator:read của dev: luồng không cần)
+      # admin.b (tenant B): duyệt (không giữ quyền quản trị người dùng của dev: luồng không cần)
       0193a000-0000-7000-8000-0000000000b0:
         - tst.voucher:read
         - tst.voucher:approve
@@ -73,5 +73,5 @@ mep:
         - sales.order:read
         - sales.order:create
         - tst.voucher:create
-        - tst.voucher:edit
+        - tst.voucher:update
         - tst.voucher:read

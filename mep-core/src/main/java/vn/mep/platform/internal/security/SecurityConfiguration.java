@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -26,6 +27,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.session.DisableEncodeUrlFilter;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -188,13 +190,17 @@ class SecurityConfiguration {
 
     /**
      * Nguồn quyền có cache theo {@code (tenant, người dùng)}, hết hạn sau {@code mep.security.permission-cache-ttl}.
-     * Nguồn hiện dùng là cấu hình cho dev/test; GĐ 0 thay {@code StaticPermissionResolver} bằng bản đọc bảng
-     * {@code plt}, cache giữ nguyên.
+     * Nguồn chính là bảng {@code plt} ({@link DatabasePermissionResolver}, ADR 0020); khi có {@code static-grants}
+     * (profile {@code dev} và test) thì hợp thêm quyền cấu hình sẵn.
      */
     @Bean
-    PermissionResolver permissionResolver(MepSecurityProperties properties) {
-        return new CachingPermissionResolver(
-                new StaticPermissionResolver(properties), properties.permissionCacheTtl(), Ticker.systemTicker());
+    PermissionResolver permissionResolver(
+            MepSecurityProperties properties, JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+        PermissionResolver source = new DatabasePermissionResolver(jdbc, transactionManager);
+        if (!properties.staticGrants().isEmpty()) {
+            source = new UnionPermissionResolver(source, new StaticPermissionResolver(properties));
+        }
+        return new CachingPermissionResolver(source, properties.permissionCacheTtl(), Ticker.systemTicker());
     }
 
     /**

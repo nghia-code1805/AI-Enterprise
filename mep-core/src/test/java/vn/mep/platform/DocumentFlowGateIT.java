@@ -77,7 +77,7 @@ class DocumentFlowGateIT {
     private static final String REPLAYED = "Idempotent-Replayed";
 
     private static final String CREATE = "tst.voucher:create";
-    private static final String EDIT = "tst.voucher:edit";
+    private static final String UPDATE = "tst.voucher:update";
     private static final String READ = "tst.voucher:read";
     private static final String APPROVE = "tst.voucher:approve";
 
@@ -114,7 +114,7 @@ class DocumentFlowGateIT {
     @Test
     void fullFlowPublishesOneEventThatTheWorkerPosts() throws Exception {
         UUID tenant = UUID.randomUUID();
-        MepAuthenticationToken creator = user(tenant, CREATE, EDIT, READ);
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ);
         MepAuthenticationToken approver = user(tenant, APPROVE, READ);
         String versionBefore = updates(creator, null).version();
 
@@ -236,7 +236,7 @@ class DocumentFlowGateIT {
     @Test
     void rollbackLeavesNoOutboxEventAndNoChange() throws Exception {
         UUID tenant = UUID.randomUUID();
-        MepAuthenticationToken creator = user(tenant, CREATE, EDIT, READ);
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ);
         MepAuthenticationToken approver = user(tenant, APPROVE, READ);
         Pending voucher = pendingVoucher(creator);
         VoucherRow before = voucherRow(tenant, voucher.id());
@@ -285,7 +285,7 @@ class DocumentFlowGateIT {
     @Test
     void concurrentApprovalsOfOneVoucherSucceedOnce() throws Exception {
         UUID tenant = UUID.randomUUID();
-        MepAuthenticationToken creator = user(tenant, CREATE, EDIT, READ);
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ);
         List<MepAuthenticationToken> approvers = List.of(user(tenant, APPROVE, READ), user(tenant, APPROVE, READ));
         Pending voucher = pendingVoucher(creator);
         AtomicInteger next = new AtomicInteger();
@@ -344,7 +344,7 @@ class DocumentFlowGateIT {
     @Test
     void concurrentApprovalsOfTwoVouchersGetDistinctNumbers() throws Exception {
         UUID tenant = UUID.randomUUID();
-        MepAuthenticationToken creator = user(tenant, CREATE, EDIT, READ);
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ);
         MepAuthenticationToken approver = user(tenant, APPROVE, READ);
         String versionBefore = updates(creator, null).version();
         List<Pending> vouchers = List.of(pendingVoucher(creator), pendingVoucher(creator));
@@ -381,7 +381,7 @@ class DocumentFlowGateIT {
     void creatorCannotApprove() throws Exception {
         UUID tenant = UUID.randomUUID();
         // Người lập cũng có quyền duyệt: bị chặn vì là người lập, không phải vì thiếu quyền.
-        MepAuthenticationToken creator = user(tenant, CREATE, EDIT, READ, APPROVE);
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ, APPROVE);
         MepAuthenticationToken approver = user(tenant, APPROVE, READ);
         Pending voucher = pendingVoucher(creator);
 
@@ -404,7 +404,7 @@ class DocumentFlowGateIT {
     @Test
     void editingAfterApprovalIsRejected() throws Exception {
         UUID tenant = UUID.randomUUID();
-        MepAuthenticationToken creator = user(tenant, CREATE, EDIT, READ);
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ);
         MepAuthenticationToken approver = user(tenant, APPROVE, READ);
         Pending voucher = pendingVoucher(creator);
 
@@ -430,7 +430,7 @@ class DocumentFlowGateIT {
     @Test
     void auditLogHasOldAndNewAmount() throws Exception {
         UUID tenant = UUID.randomUUID();
-        MepAuthenticationToken creator = user(tenant, CREATE, EDIT, READ);
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ);
         UUID id = idOf(mvc.perform(postJson(VOUCHERS, createBody("5000")).with(authentication(creator)))
                 .andExpect(status().isCreated())
                 .andReturn());

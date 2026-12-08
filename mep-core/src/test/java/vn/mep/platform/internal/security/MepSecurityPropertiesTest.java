@@ -78,11 +78,20 @@ class MepSecurityPropertiesTest {
         assertThat(properties.staticGrants().get(ACCOUNTANT_A))
                 .containsExactly("accounting.journal:read", "accounting.journal:create");
         assertThat(properties.staticGrants().get(CHIEF_A))
-                .containsExactly("accounting.journal:read", "accounting.journal:approve", "accounting.period:close");
+                .containsExactly("accounting.journal:read", "accounting.journal:approve", "accounting.period:approve");
         assertThat(properties.staticGrants().get(ADMIN_A))
                 .isEqualTo(properties.staticGrants().get(ADMIN_B));
         assertThat(properties.staticGrants().get(ADMIN_A))
-                .containsExactly("platform.user:manage", "platform.actuator:read");
+                .containsExactly(
+                        "platform.user:read",
+                        "platform.user:create",
+                        "platform.user:update",
+                        "platform.role:read",
+                        "platform.role:create",
+                        "platform.role:update",
+                        "platform.user-role:read",
+                        "platform.user-role:create",
+                        "platform.user-role:cancel");
         assertThat(properties.staticGrants().get(SALES_A))
                 .isEqualTo(properties.staticGrants().get(SALES_B));
         // Phần còn lại của cấu hình vẫn lấy từ application.yml
