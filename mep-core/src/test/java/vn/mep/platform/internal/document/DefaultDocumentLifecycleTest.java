@@ -58,6 +58,14 @@ class DefaultDocumentLifecycleTest {
         SecurityContextHolder.clearContext();
     }
 
+    // Lịch sử rỗng (mock trả danh sách rỗng): các test này chỉ kiểm vòng đời; tách nhiệm theo lịch sử có test riêng.
+    private final jakarta.persistence.EntityManager entityManager =
+            org.mockito.Mockito.mock(jakarta.persistence.EntityManager.class);
+    private final DocumentEventStore events = org.mockito.Mockito.mock(DocumentEventStore.class);
+    private final SeparationExceptionStore exceptions = org.mockito.Mockito.mock(SeparationExceptionStore.class);
+    private final vn.mep.platform.internal.setting.TenantSettingService settings =
+            org.mockito.Mockito.mock(vn.mep.platform.internal.setting.TenantSettingService.class);
+
     @Test
     void submitWithApprovalRequiredGoesPending() {
         TestDocument document = savedDraft();
@@ -219,7 +227,13 @@ class DefaultDocumentLifecycleTest {
         TestDocument document = pending();
         // Không đăng ký bộ cấp số nào: lõi dùng bản mặc định từ chối cấp số. Luồng mặc định là một cấp duyệt.
         DefaultDocumentLifecycle withDefaults = new DefaultDocumentLifecycle(
-                providerOf(DocumentNumberAllocator.class, null), providerOf(ApprovalFlowResolver.class, null), hasher);
+                providerOf(DocumentNumberAllocator.class, null),
+                providerOf(ApprovalFlowResolver.class, null),
+                hasher,
+                events,
+                exceptions,
+                settings,
+                entityManager);
 
         Throwable thrown = catchThrowable(() -> asUser(APPROVER, () -> withDefaults.approve(document)));
 
@@ -238,7 +252,11 @@ class DefaultDocumentLifecycleTest {
         DefaultDocumentLifecycle withDefaults = new DefaultDocumentLifecycle(
                 providerOf(DocumentNumberAllocator.class, allocator),
                 providerOf(ApprovalFlowResolver.class, null),
-                hasher);
+                hasher,
+                events,
+                exceptions,
+                settings,
+                entityManager);
 
         assertThat(inTenant(() -> withDefaults.submit(document))).isEqualTo(DocumentStatus.PENDING_APPROVAL);
         assertThat(asUser(APPROVER, () -> withDefaults.approve(document))).isEqualTo(DocumentStatus.APPROVED);
@@ -377,7 +395,11 @@ class DefaultDocumentLifecycleTest {
         return new DefaultDocumentLifecycle(
                 providerOf(DocumentNumberAllocator.class, allocator),
                 providerOf(ApprovalFlowResolver.class, flow),
-                hasher);
+                hasher,
+                events,
+                exceptions,
+                settings,
+                entityManager);
     }
 
     /** Chạy dưới tenant của chứng từ, không có người dùng đăng nhập (như worker). */

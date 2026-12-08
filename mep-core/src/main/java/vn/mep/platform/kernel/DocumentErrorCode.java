@@ -17,6 +17,16 @@ public enum DocumentErrorCode implements ErrorCode {
     /** Người lập chứng từ không được tự duyệt chứng từ của mình (mục 10.3, tách nhiệm). */
     SELF_APPROVAL("MEP-PLT-SELF-APPROVAL", 403, "Người lập không được tự duyệt chứng từ"),
 
+    /**
+     * Người duyệt đã sửa, trình hoặc trả về chứng từ này, hoặc đã duyệt một cấp khác của nó (ADR 0022); cũng dùng khi gửi
+     * kèm ngoại lệ tách nhiệm mà không đủ điều kiện (tính năng đang tắt, thiếu quyền, thiếu lý do).
+     */
+    SEPARATION_VIOLATION(
+            "MEP-PLT-SEPARATION-VIOLATION", 403, "Người duyệt không được duyệt chứng từ này vì đã tham gia xử lý nó"),
+
+    /** Người duyệt không giữ vai trò của cấp duyệt hiện tại theo luồng duyệt của doanh nghiệp (ADR 0022). */
+    APPROVER_NOT_ELIGIBLE("MEP-PLT-APPROVER-NOT-ELIGIBLE", 403, "Người duyệt không giữ vai trò của cấp duyệt hiện tại"),
+
     /** Chưa cấp được số chứng từ (chưa cấu hình bộ cấp số, hoặc loại chứng từ chưa có quy tắc đánh số). */
     NUMBERING_UNAVAILABLE("MEP-PLT-NUMBERING-UNAVAILABLE", 503, "Chưa cấp được số chứng từ");
 

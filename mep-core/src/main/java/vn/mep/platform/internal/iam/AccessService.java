@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ public class AccessService {
     private final UserRoleRepository userRoles;
     private final PermissionRepository permissions;
     private final DutyConflicts duty;
+    private final JdbcClient jdbc;
 
     AccessService(
             AppUserRepository users,
@@ -54,13 +56,15 @@ public class AccessService {
             RolePermissionRepository rolePermissions,
             UserRoleRepository userRoles,
             PermissionRepository permissions,
-            DutyConflicts duty) {
+            DutyConflicts duty,
+            JdbcClient jdbc) {
         this.users = users;
         this.roles = roles;
         this.rolePermissions = rolePermissions;
         this.userRoles = userRoles;
         this.permissions = permissions;
         this.duty = duty;
+        this.jdbc = jdbc;
     }
 
     /** Lý do xác nhận ngoại lệ tách nhiệm; có mặt nghĩa là người gửi đang xác nhận ngoại lệ. */
@@ -168,6 +172,15 @@ public class AccessService {
         if (userRoles.existsByRoleId(id)) {
             throw new BusinessException(
                     AccessErrorCode.ROLE_IN_USE, "Vai trò \"" + role.getName() + "\" đang được giao cho người dùng");
+        }
+        Long flowLevels = jdbc.sql("select count(*) from plt.approval_flow_level where role_id = :role")
+                .param("role", id)
+                .query(Long.class)
+                .single();
+        if (flowLevels > 0) {
+            throw new BusinessException(
+                    AccessErrorCode.ROLE_IN_USE,
+                    "Vai trò \"" + role.getName() + "\" đang là người duyệt của một cấp trong luồng duyệt");
         }
         rolePermissions.deleteAll(rolePermissions.findByRoleId(id));
         rolePermissions.flush();

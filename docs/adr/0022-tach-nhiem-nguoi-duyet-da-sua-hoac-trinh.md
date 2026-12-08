@@ -61,3 +61,14 @@ Mặc định `FULL` để chứng từ mới an toàn từ đầu; chứng từ
 - Module nghiệp vụ phải khai `DocumentLine` cho thực thể dòng con của mình (ngoài việc nạp gốc bằng `PESSIMISTIC_FORCE_INCREMENT`); quy tắc kiến trúc mới kiểm thực thể có `@ManyToOne` tới `DocumentEntity` mà không khai `DocumentLine` là vi phạm.
 - Doanh nghiệp tự bật ngoại lệ chịu rủi ro đó; hệ thống chỉ bảo đảm nó có lý do, có người chịu trách nhiệm và luôn lên báo cáo.
 - Chưa làm: duyệt thay (ủy quyền khi vắng), luồng song song (nhiều người cùng cấp), điều kiện theo biểu thức ngoài khoảng giá trị. Xem lại khi có nhu cầu thật.
+
+## Cập nhật 2026-12-09 (cài đặt)
+
+Các quyết định lúc cài đặt, không đổi quyết định ở trên:
+
+- **`plt.document_event` thay `plt.approval_step`** của đặc tả mục 5 và 10.4: một bảng lịch sử chỉ thêm dòng cho cả sửa, trình, trả về và duyệt đủ cho việc kiểm tách nhiệm và để dựng lại ai đã làm gì. Đặc tả (md và docx) còn nói `approval_step` và "ý kiến của người duyệt"; chưa sửa, và hiện chưa có chỗ nhận ý kiến (cột `comment` chỉ mang dấu `SEPARATION_EXCEPTION`).
+- **Khóa dòng chứng từ khi trình, trả về và duyệt** (`SELECT … FOR UPDATE` trước khi đọc lịch sử): duyệt một cấp giữa chừng không sửa cột nào của chứng từ nên khóa lạc quan không chặn được hai lần duyệt đồng thời (hai người cùng giữ vai trò cấp 1, hoặc một người bấm hai lần). `ETag` chỉ đổi khi chứng từ đổi cột (trạng thái ở lần duyệt cuối), không đổi sau mỗi cấp; giao diện cập nhật bằng change feed.
+- **Ngoại lệ của Giám đốc không bỏ được xung đột "đã duyệt một cấp khác"**, chỉ bỏ "đã sửa, trình, trả về". Một người không bao giờ duyệt hai cấp của cùng một chứng từ.
+- **Luồng được chọn lại ở mỗi lần duyệt** (chưa ghim lúc trình). Nếu luồng đổi giữa chừng và chứng từ đã vượt số cấp của luồng mới, người chốt vẫn phải giữ vai trò của cấp cuối của luồng hiện hành. Ghim luồng lúc trình là việc sau nếu cần.
+- **`DocumentLine` khai mã loại và id chứng từ cha bằng chuỗi/UUID do module tự trả**; quy tắc `DOCUMENT_LINES_DECLARE_DOCUMENT_LINE` chỉ bắt dòng con có `@ManyToOne`/`@OneToOne` tới chứng từ mà quên khai, chưa kiểm giá trị trả về khớp chứng từ cha (module phải có test như `DocumentSeparationIT`).
+- **Lần ghi đầu của một cài đặt tenant không cần `If-Match`** (chưa có dòng nên không có phiên bản); đổi lần sau thì cần (428 khi thiếu).

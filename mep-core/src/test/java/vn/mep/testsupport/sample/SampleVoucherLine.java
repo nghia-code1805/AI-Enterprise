@@ -9,8 +9,10 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
+import vn.mep.platform.kernel.DocumentLine;
 import vn.mep.platform.kernel.TenantEntity;
 
 /**
@@ -21,7 +23,7 @@ import vn.mep.platform.kernel.TenantEntity;
 @Entity
 @Table(schema = "tst", name = "sample_voucher_line")
 @AuditTrail
-public class SampleVoucherLine extends TenantEntity {
+public class SampleVoucherLine extends TenantEntity implements DocumentLine {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "sample_voucher_id", nullable = false, updatable = false)
@@ -38,6 +40,16 @@ public class SampleVoucherLine extends TenantEntity {
 
     @Column(name = "amount", nullable = false, precision = 19, scale = 0)
     private BigDecimal amount;
+
+    @Override
+    public String documentType() {
+        return SampleVoucher.DOCUMENT_TYPE;
+    }
+
+    @Override
+    public UUID documentId() {
+        return sampleVoucher.requireId();
+    }
 
     /** Dành cho JPA: Hibernate gán {@code sampleVoucher} từ cột {@code sample_voucher_id} khi nạp. */
     protected SampleVoucherLine() {

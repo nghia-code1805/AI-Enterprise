@@ -20,6 +20,27 @@ export type AssignmentView = {
     userId: string;
 };
 
+export type CreateFlowRequest = {
+    active: boolean;
+    docType: string;
+    maxAmount: string | null;
+    minAmount: string | null;
+    name: string;
+    priority: number;
+    roleIds: Array<string>;
+};
+
+export type Entry = {
+    approvedAt: string;
+    approverId: string;
+    conflicts: string;
+    documentId: string;
+    documentType: string;
+    id: string;
+    levelNo: number;
+    reason: string;
+};
+
 export type ExceptionRequest = {
     reason: string;
 };
@@ -36,6 +57,30 @@ export type FieldViolation = {
      * Câu tiếng Việt hiển thị được cho người dùng
      */
     message: string;
+};
+
+export type FlowSummary = {
+    active: boolean;
+    docType: string;
+    id: string;
+    levelCount: number;
+    maxAmount: string | null;
+    minAmount: string | null;
+    name: string;
+    priority: number;
+    version: number;
+};
+
+export type FlowView = {
+    active: boolean;
+    docType: string;
+    id: string;
+    maxAmount: string | null;
+    minAmount: string | null;
+    name: string;
+    priority: number;
+    roleIds: Array<string>;
+    version: number;
 };
 
 export type GrantResponse = {
@@ -58,6 +103,22 @@ export type PageQuery = {
     page: number;
     size: number;
     sort: SortObject;
+};
+
+export type PageResultEntry = {
+    items: Array<Entry>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultFlowSummary = {
+    items: Array<FlowSummary>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
 };
 
 export type PageResultRoleSummary = {
@@ -171,6 +232,14 @@ export type RoleView = {
     version: number;
 };
 
+export type SettingView = {
+    description: string;
+    isDefault: boolean;
+    key: string;
+    value: string;
+    version: number | null;
+};
+
 export type SortObject = {
     empty?: boolean;
     sorted?: boolean;
@@ -184,6 +253,19 @@ export type SuspendRequest = {
 export type TopicChanges = {
     ids: Array<string>;
     topic: string;
+};
+
+export type UpdateFlowRequest = {
+    active: boolean;
+    maxAmount: string | null;
+    minAmount: string | null;
+    name: string;
+    priority: number;
+    roleIds: Array<string>;
+};
+
+export type UpdateSettingRequest = {
+    value: string;
 };
 
 export type UpdateUserRequest = {
@@ -204,6 +286,116 @@ export type UserView = {
     status: AppUserStatus;
     version: number;
 };
+
+export type FlowsData = {
+    body?: never;
+    path?: never;
+    query: {
+        docType?: string | null;
+        pageQuery: PageQuery;
+    };
+    url: '/api/approval-flows';
+};
+
+export type FlowsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type FlowsError = FlowsErrors[keyof FlowsErrors];
+
+export type FlowsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultFlowSummary;
+};
+
+export type FlowsResponse = FlowsResponses[keyof FlowsResponses];
+
+export type CreateData = {
+    body: CreateFlowRequest;
+    path?: never;
+    query?: never;
+    url: '/api/approval-flows';
+};
+
+export type CreateErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CreateError = CreateErrors[keyof CreateErrors];
+
+export type CreateResponses = {
+    /**
+     * OK
+     */
+    200: FlowView;
+};
+
+export type CreateResponse = CreateResponses[keyof CreateResponses];
+
+export type FlowData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/approval-flows/{id}';
+};
+
+export type FlowErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type FlowError = FlowErrors[keyof FlowErrors];
+
+export type FlowResponses = {
+    /**
+     * OK
+     */
+    200: FlowView;
+};
+
+export type FlowResponse = FlowResponses[keyof FlowResponses];
+
+export type Update1Data = {
+    body: UpdateFlowRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/approval-flows/{id}';
+};
+
+export type Update1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Update1Error = Update1Errors[keyof Update1Errors];
+
+export type Update1Responses = {
+    /**
+     * OK
+     */
+    200: FlowView;
+};
+
+export type Update1Response = Update1Responses[keyof Update1Responses];
 
 export type MeData = {
     body?: never;
@@ -466,6 +658,119 @@ export type UpdateRoleResponses = {
 };
 
 export type UpdateRoleResponse = UpdateRoleResponses[keyof UpdateRoleResponses];
+
+export type ExceptionsData = {
+    body?: never;
+    path?: never;
+    query: {
+        from?: string | null;
+        to?: string | null;
+        documentType?: string | null;
+        approverId?: string | null;
+        pageQuery: PageQuery;
+    };
+    url: '/api/separation-exceptions';
+};
+
+export type ExceptionsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExceptionsError = ExceptionsErrors[keyof ExceptionsErrors];
+
+export type ExceptionsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultEntry;
+};
+
+export type ExceptionsResponse = ExceptionsResponses[keyof ExceptionsResponses];
+
+export type SettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/tenant-settings';
+};
+
+export type SettingsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type SettingsError = SettingsErrors[keyof SettingsErrors];
+
+export type SettingsResponses = {
+    /**
+     * OK
+     */
+    200: Array<SettingView>;
+};
+
+export type SettingsResponse = SettingsResponses[keyof SettingsResponses];
+
+export type SettingData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/tenant-settings/{key}';
+};
+
+export type SettingErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type SettingError = SettingErrors[keyof SettingErrors];
+
+export type SettingResponses = {
+    /**
+     * OK
+     */
+    200: SettingView;
+};
+
+export type SettingResponse = SettingResponses[keyof SettingResponses];
+
+export type UpdateData = {
+    body: UpdateSettingRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/tenant-settings/{key}';
+};
+
+export type UpdateErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type UpdateError = UpdateErrors[keyof UpdateErrors];
+
+export type UpdateResponses = {
+    /**
+     * OK
+     */
+    200: SettingView;
+};
+
+export type UpdateResponse = UpdateResponses[keyof UpdateResponses];
 
 export type UpdatesData = {
     body?: never;

@@ -67,6 +67,8 @@ Do `vn.mep.platform.kernel.DocumentErrorCode` khai (đặt ở `kernel` chứ kh
 |---|---|---|---|---|
 | `MEP-PLT-DOCUMENT-INVALID-STATE` | 409 | Trạng thái chứng từ không cho phép thao tác này | Thao tác không hợp với trạng thái hiện tại của chứng từ: gửi duyệt hoặc sửa chứng từ không còn là nháp, duyệt chứng từ không ở trạng thái chờ duyệt, ghi sổ chứng từ chưa duyệt; hoặc database chặn (xóa chứng từ không phải nháp, sửa chứng từ đã ghi sổ hay dòng của nó, lùi trạng thái đã duyệt). Chứng từ đã ghi sổ thì không sửa, không xóa, chỉ lập chứng từ đảo. Khi database là bên chặn (không đi qua kiểm tra của ứng dụng), `detail` là một câu cố định đúng cho mọi trạng thái bị chặn (không còn là Nháp nên không sửa, xóa, lùi trạng thái; đang chờ duyệt thì trả về Nháp rồi sửa; đã duyệt hoặc đã ghi sổ thì lập chứng từ đảo), không có tên bảng hay id dòng. | Tải lại chứng từ (có thể người khác vừa đổi trạng thái) rồi hiển thị trạng thái hiện tại; chứng từ đang chờ duyệt thì gợi ý trả về Nháp để sửa, chứng từ đã duyệt hoặc đã ghi sổ thì gợi ý lập chứng từ đảo. |
 | `MEP-PLT-SELF-APPROVAL` | 403 | Người lập không được tự duyệt chứng từ | Người duyệt chính là người lập chứng từ (`created_by`). Kiểm trước khi hỏi luồng duyệt và trước khi cấp số, nên chứng từ không đổi. | Báo "cần người khác duyệt"; ẩn hoặc vô hiệu nút Duyệt với người lập; không đăng nhập lại. |
+| `MEP-PLT-SEPARATION-VIOLATION` | 403 | Người duyệt không được duyệt chứng từ này vì đã tham gia xử lý nó | Người duyệt đã sửa chứng từ hoặc dòng của nó, đã trình hay trả về nháp, hoặc đã duyệt một cấp khác của cùng lượt trình (theo mức tách nhiệm của loại chứng từ, [ADR 0022](../adr/0022-tach-nhiem-nguoi-duyet-da-sua-hoac-trinh.md)); ngoại lệ của Giám đốc không bỏ được trường hợp đã duyệt một cấp khác; cũng khi xin duyệt bằng ngoại lệ mà doanh nghiệp chưa bật ngoại lệ, người duyệt thiếu quyền `platform.separation-exception:approve` hoặc lý do ngắn hơn 10 hay dài hơn 500 ký tự. `errors[]` liệt kê các hành động xung đột. Chứng từ không đổi. | Báo "cần người khác duyệt"; Giám đốc đã bật ngoại lệ thì mở hộp thoại nhập lý do rồi gửi lại với lý do; không đăng nhập lại. |
+| `MEP-PLT-APPROVER-NOT-ELIGIBLE` | 403 | Người duyệt không giữ vai trò của cấp duyệt hiện tại | Luồng duyệt của doanh nghiệp (`plt.approval_flow`) đòi cấp hiện tại do người giữ một vai trò duyệt, và người duyệt không giữ vai trò đó ở đơn vị của chứng từ. Chứng từ không đổi. | Báo "chưa đến lượt hoặc không thuộc vai trò duyệt cấp này"; ẩn nút Duyệt với người không thuộc vai trò. |
 | `MEP-PLT-NUMBERING-UNAVAILABLE` | 503 | Chưa cấp được số chứng từ | Duyệt chứng từ cần cấp số nhưng nền tảng chưa có quy tắc đánh số cho loại chứng từ này (bộ cấp số của nền tảng chưa cài hoặc từ chối loại này). Chứng từ giữ nguyên trạng thái chờ duyệt. | Báo "chưa cấp được số chứng từ, thử lại sau"; nếu lặp lại thì báo quản trị cùng `traceId` (thiếu cấu hình đánh số). |
 
 ## Mã lỗi của quản lý người dùng, vai trò và quyền (nhóm `PLT`)
@@ -92,6 +94,15 @@ Do `vn.mep.platform.internal.tenant.TenantErrorCode` khai ([ADR 0021](../adr/002
 |---|---|---|---|---|
 | `MEP-PLT-TENANT-INACTIVE` | 403 | Doanh nghiệp chưa được kích hoạt hoặc đang tạm ngưng | Tenant trong token chưa đăng ký ở `plt.tenant` hoặc đang `SUSPENDED`; kiểm ở mọi request của người dùng, trước controller (không phân biệt hai trường hợp để không lộ tenant có tồn tại hay không). Tạm ngưng có hiệu lực chậm nhất `mep.tenant.status-cache-ttl` (30 giây) ở bản api khác bản đã xử lý lệnh. | Báo "doanh nghiệp đang tạm ngưng, liên hệ bên cung cấp dịch vụ", không đăng nhập lại và không thử lại tự động. |
 | `MEP-PLT-TENANT-CODE-TAKEN` | 409 | Mã doanh nghiệp đã được đăng ký | Bên vận hành đăng ký tenant (`POST /api/operator/tenants`) với mã đã có; gửi lại một yêu cầu đã thành công (mất phản hồi) cũng ra mã này mà không kèm `id` của tenant đã tạo: bên vận hành tra `id` ở `plt.tenant_event` hay log của lần gọi đầu, chưa có API tra theo mã (ADR 0021, Hệ quả). | Chỉ dành cho công cụ vận hành: báo mã đã dùng. |
+
+## Mã lỗi của luồng duyệt (nhóm `PLT`)
+
+Do `vn.mep.platform.internal.approval.ApprovalErrorCode` khai ([ADR 0022](../adr/0022-tach-nhiem-nguoi-duyet-da-sua-hoac-trinh.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PLT-APPROVAL-FLOW-NAME-TAKEN` | 409 | Tên luồng duyệt đã được dùng cho loại chứng từ này | Tạo hoặc đổi tên luồng trùng tên một luồng khác của cùng loại chứng từ trong doanh nghiệp. | Báo ở ô tên, giữ nguyên các ô khác. |
+| `MEP-PLT-APPROVAL-FLOW-ROLE-UNKNOWN` | 422 | Vai trò của cấp duyệt không có trong doanh nghiệp | Một cấp duyệt trỏ tới vai trò không tồn tại (đã xóa, hoặc của doanh nghiệp khác). | Tải lại danh sách vai trò rồi chọn lại. |
 
 ## Quy tắc đặt mã cho module
 

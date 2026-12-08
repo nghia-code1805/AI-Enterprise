@@ -48,6 +48,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentLine;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.platform.kernel.SortableBy;
@@ -1122,6 +1123,46 @@ public final class ArchFixtures {
         @Override
         public Object contentForHash() {
             return Map.of();
+        }
+    }
+
+    /** Vi phạm: dòng con có {@code @ManyToOne} tới chứng từ mà không khai {@code DocumentLine}. */
+    public static class LineWithoutDocumentLineMarker {
+        @jakarta.persistence.ManyToOne
+        private FixtureDocument document;
+
+        public FixtureDocument document() {
+            return document;
+        }
+    }
+
+    /** Hợp lệ: dòng con khai {@code DocumentLine}. */
+    public static class LineWithDocumentLineMarker implements DocumentLine {
+        @jakarta.persistence.ManyToOne
+        private FixtureDocument document;
+
+        @Override
+        public String documentType() {
+            return "FIXTURE_DOC";
+        }
+
+        @Override
+        public UUID documentId() {
+            return UUID.randomUUID();
+        }
+
+        public FixtureDocument document() {
+            return document;
+        }
+    }
+
+    /** Hợp lệ: {@code @ManyToOne} tới thực thể không phải chứng từ thì không cần {@code DocumentLine}. */
+    public static class RelationToNonDocument {
+        @jakarta.persistence.ManyToOne
+        private Object owner;
+
+        public Object owner() {
+            return owner;
         }
     }
 

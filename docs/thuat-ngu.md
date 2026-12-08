@@ -16,7 +16,12 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cặp việc cần tách nhiệm | `DutyPair` (`DutyPairs`) | — | platform |
 | Ngoại lệ tách nhiệm | `DutyException` | `plt.duty_exception` | platform |
 | Vai trò mẫu | `DefaultRoleTemplates` / `DefaultRoleProvisioner` | — | platform |
-| Luồng phê duyệt / bước duyệt | `ApprovalFlow` / `ApprovalStep` | `plt.approval_flow`, `plt.approval_step` | platform |
+| Luồng phê duyệt / cấp duyệt | `ApprovalFlow` / `ApprovalFlowLevel` | `plt.approval_flow`, `plt.approval_flow_level` | platform |
+| Lịch sử hành động trên chứng từ (sửa, trình, trả về, duyệt) | `DocumentEvent` / `DocumentAction` | `plt.document_event` | platform |
+| Mức tách nhiệm của người duyệt | `SeparationLevel` (`CREATOR`/`WORKFLOW`/`FULL`) | — | platform |
+| Dòng con của chứng từ (đánh dấu để ghi lịch sử sửa) | `DocumentLine` | — | platform |
+| Ngoại lệ tách nhiệm của Giám đốc (người duyệt đã sửa hoặc trình) | `SeparationException` | `plt.separation_exception` | platform |
+| Cài đặt của tenant | `TenantSetting` / `TenantSettingKey` | `plt.tenant_setting` | platform |
 | Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý | `LegalParam` | `plt.legal_param` | platform |

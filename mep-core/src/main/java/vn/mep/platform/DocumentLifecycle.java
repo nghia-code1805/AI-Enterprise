@@ -25,7 +25,7 @@ import vn.mep.platform.kernel.DocumentStatus;
  * <b>Kiểm quyền</b> ({@code @PreAuthorize}) là việc của service gọi vào: hàm ở đây chỉ kiểm quy tắc của khung chứng từ
  * (trạng thái nguồn, tách nhiệm người lập – người duyệt). Lỗi nghiệp vụ là {@code BusinessException} với mã
  * {@code DocumentErrorCode}: {@code DOCUMENT_INVALID_STATE} (409), {@code SELF_APPROVAL} (403),
- * {@code NUMBERING_UNAVAILABLE} (503).
+ * {@code SEPARATION_VIOLATION} (403), {@code APPROVER_NOT_ELIGIBLE} (403), {@code NUMBERING_UNAVAILABLE} (503).
  */
 public interface DocumentLifecycle {
 
@@ -46,10 +46,26 @@ public interface DocumentLifecycle {
      *
      * @return trạng thái sau lần duyệt này ({@code PENDING_APPROVAL} hoặc {@code APPROVED})
      * @throws vn.mep.platform.kernel.BusinessException {@code DOCUMENT_INVALID_STATE} khi chứng từ không đang chờ duyệt;
-     *     {@code SELF_APPROVAL} khi người duyệt là người lập; {@code NUMBERING_UNAVAILABLE} khi chưa cấp được số
+     *     {@code SELF_APPROVAL} khi người duyệt là người lập; {@code SEPARATION_VIOLATION} khi người duyệt đã sửa, trình, trả
+     *     về hoặc duyệt một cấp khác của chứng từ (theo mức tách nhiệm của loại chứng từ); {@code APPROVER_NOT_ELIGIBLE} khi
+     *     người duyệt không giữ vai trò của cấp hiện tại; {@code NUMBERING_UNAVAILABLE} khi chưa cấp được số
      * @throws IllegalStateException khi không có người dùng đăng nhập trong phiên
      */
     DocumentStatus approve(DocumentEntity document);
+
+    /**
+     * Như {@link #approve(DocumentEntity)} nhưng người duyệt xin dùng <b>ngoại lệ tách nhiệm</b> (ADR 0022) khi đã sửa, trình
+     * hoặc trả về chứng từ này. Người đã duyệt một cấp khác của chứng từ vẫn bị từ chối, có hay không có ngoại lệ (một người
+     * không duyệt hai cấp). Ngoại lệ chỉ có hiệu lực khi tenant đã bật cài đặt
+     * {@code separation.director-exception.enabled}, người duyệt giữ quyền {@code platform.separation-exception:approve} và
+     * {@code reason} dài từ 10 đến 500 ký tự; khi đó lần duyệt ghi một dòng {@code plt.separation_exception} (lên báo cáo hậu
+     * kiểm) và dòng lịch sử mang ý kiến {@code SEPARATION_EXCEPTION}. Không có xung đột thì {@code reason} bị bỏ qua và lần
+     * duyệt như thường. Ngoại lệ <b>không</b> bỏ ràng buộc người lập không tự duyệt.
+     *
+     * @throws vn.mep.platform.kernel.BusinessException như {@link #approve(DocumentEntity)}, và {@code SEPARATION_VIOLATION}
+     *     khi có xung đột mà ngoại lệ không đủ điều kiện
+     */
+    DocumentStatus approve(DocumentEntity document, String reason);
 
     /**
      * Trả chứng từ đang chờ duyệt về nháp để người lập sửa tiếp. Không cấp số.

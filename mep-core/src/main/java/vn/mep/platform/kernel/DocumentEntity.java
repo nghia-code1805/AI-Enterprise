@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.MappedSuperclass;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
@@ -133,6 +134,23 @@ public abstract class DocumentEntity extends TenantEntity {
      * và không đổi nội dung sau đó (chứng từ đã ghi sổ không sửa được).
      */
     public abstract Object contentForHash();
+
+    /**
+     * Mức tách nhiệm khi duyệt chứng từ này (ADR 0022). Mặc định {@link SeparationLevel#FULL}: người đã trình, trả về, sửa
+     * hay duyệt một cấp khác của chứng từ không được duyệt. Loại chứng từ không liên quan tiền, kho, sổ sách ghi đè bằng
+     * mức thấp hơn.
+     */
+    public SeparationLevel separationLevel() {
+        return SeparationLevel.FULL;
+    }
+
+    /**
+     * Giá trị dùng để chọn luồng duyệt theo hạn mức (VND scale 0; ADR 0022). {@code null} (mặc định) thì chỉ khớp luồng không
+     * giới hạn giá trị. Chứng từ có tổng tiền trả tổng đã chuẩn hóa bằng {@link Amounts}.
+     */
+    public @Nullable BigDecimal approvalAmount() {
+        return null;
+    }
 
     public UUID getOrgUnitId() {
         return orgUnitId;

@@ -221,6 +221,39 @@ public class SampleVoucherService {
         return lifecycle.approve(find(id));
     }
 
+    /** Nạp chứng từ bằng khóa tăng phiên bản (như khi sửa dòng) mà không đổi gì: chỉ {@code version} của gốc tăng. */
+    @Transactional
+    public void lockOnly(UUID id) {
+        SampleVoucher locked = repository.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        Objects.requireNonNull(locked.getVersion(), "version");
+    }
+
+    /** Thêm hai dòng trong một transaction: lịch sử chỉ ghi một lần sửa cho người này. */
+    @Transactional
+    public SampleVoucher addTwoLines(UUID id, long expectedVersion) {
+        SampleVoucher voucher = repository.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(voucher, expectedVersion + 1);
+        voucher.addLine(1, BigDecimal.ONE, new BigDecimal("1000"));
+        voucher.addLine(2, BigDecimal.ONE, new BigDecimal("2000"));
+        return repository.saveAndFlush(voucher);
+    }
+
+    /** Thêm một dòng rồi ném lỗi sau khi flush: transaction rollback, lịch sử không có dòng sửa nào. */
+    @Transactional
+    public void addLineThenFail(UUID id, long expectedVersion) {
+        SampleVoucher voucher = repository.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(voucher, expectedVersion + 1);
+        voucher.addLine(1, BigDecimal.ONE, new BigDecimal("1000"));
+        repository.saveAndFlush(voucher);
+        throw new IllegalStateException("Lỗi cố ý của test sau khi đã flush dòng mới.");
+    }
+
+    /** Duyệt kèm xin dùng ngoại lệ tách nhiệm (ADR 0022), không kiểm phiên bản và không ghi outbox. */
+    @Transactional
+    public DocumentStatus approve(UUID id, String exceptionReason) {
+        return lifecycle.approve(find(id), exceptionReason);
+    }
+
     @Transactional
     public DocumentStatus returnToDraft(UUID id) {
         return lifecycle.returnToDraft(find(id));

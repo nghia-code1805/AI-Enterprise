@@ -71,6 +71,12 @@ public class SampleVoucher extends DocumentEntity {
         return DOCUMENT_TYPE;
     }
 
+    /** Giá trị để chọn luồng duyệt theo hạn mức: chính số tiền của chứng từ. */
+    @Override
+    public BigDecimal approvalAmount() {
+        return amount;
+    }
+
     /**
      * Nội dung băm lúc ghi sổ: cột nghiệp vụ, số chứng từ và các dòng theo số dòng. Mọi số tiền, số lượng, đơn giá đã qua
      * {@code Amounts} ở hàm khởi tạo và hàm sửa nên bằng giá trị lưu ở cột ({@code numeric} cùng scale). {@code Map} nên thứ tự khóa không ảnh

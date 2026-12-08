@@ -1,0 +1,75 @@
+package vn.mep.platform.internal.document;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import vn.mep.platform.kernel.Ids;
+
+/**
+ * Đọc và ghi lịch sử hành động của chứng từ ({@code plt.document_event}, ADR 0022) bằng SQL trong transaction đang chạy dưới
+ * {@code TenantContext} của tenant. Dòng {@link DocumentAction#EDIT} do {@code DocumentEditListener} ghi riêng; ba hành động
+ * còn lại do {@link DefaultDocumentLifecycle} ghi.
+ */
+@Component
+class DocumentEventStore {
+
+    private final JdbcClient jdbc;
+    private final Clock clock;
+
+    DocumentEventStore(JdbcClient jdbc, Clock clock) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    void record(
+            UUID tenantId,
+            String documentType,
+            UUID documentId,
+            DocumentAction action,
+            @Nullable Integer levelNo,
+            UUID actorId,
+            @Nullable String comment) {
+        jdbc.sql("""
+                        insert into plt.document_event (id, tenant_id, document_type, document_id, action, level_no,
+                            actor_id, occurred_at, comment)
+                        values (:id, :tenant, :type, :document, :action, :level, :actor, :now, :comment)
+                        """)
+                .param("id", Ids.newId())
+                .param("tenant", tenantId)
+                .param("type", documentType)
+                .param("document", documentId)
+                .param("action", action.name())
+                .param("level", levelNo)
+                .param("actor", actorId)
+                .param("now", Timestamp.from(clock.instant()))
+                .param("comment", comment)
+                .update();
+    }
+
+    /** Lịch sử của một chứng từ theo thứ tự ghi. */
+    List<DocumentEvent> history(String documentType, UUID documentId) {
+        return jdbc.sql("""
+                        select action, level_no, actor_id, occurred_at, comment
+                        from plt.document_event
+                        where document_type = :type and document_id = :document
+                        order by seq
+                        """)
+                .param("type", documentType)
+                .param("document", documentId)
+                .query((rs, rowNum) -> {
+                    int level = rs.getInt("level_no");
+                    @Nullable Integer levelNo = rs.wasNull() ? null : level;
+                    return new DocumentEvent(
+                            DocumentAction.valueOf(rs.getString("action")),
+                            levelNo,
+                            rs.getObject("actor_id", UUID.class),
+                            rs.getTimestamp("occurred_at").toInstant(),
+                            rs.getString("comment"));
+                })
+                .list();
+    }
+}

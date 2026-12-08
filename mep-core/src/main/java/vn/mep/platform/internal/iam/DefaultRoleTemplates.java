@@ -39,7 +39,12 @@ public final class DefaultRoleTemplates {
                             "platform.role:cancel",
                             "platform.user-role:read",
                             "platform.user-role:create",
-                            "platform.user-role:cancel")),
+                            "platform.user-role:cancel",
+                            "platform.approval-flow:read",
+                            "platform.approval-flow:create",
+                            "platform.approval-flow:update",
+                            "platform.tenant-setting:read",
+                            "platform.tenant-setting:update")),
             new Template(
                     "Nhân viên bán hàng",
                     "Báo giá, đơn bán; không xem giá vốn, không duyệt đơn vượt hạn mức",
@@ -79,6 +84,9 @@ public final class DefaultRoleTemplates {
                     "Duyệt ở hạn mức cao nhất, xem toàn bộ báo cáo, xác nhận ngoại lệ tách nhiệm",
                     List.of(
                             "platform.user-role:approve",
+                            "platform.separation-exception:read",
+                            "platform.separation-exception:approve",
+                            "platform.approval-flow:read",
                             "sales.order:read",
                             "sales.order:approve",
                             "accounting.journal:read",

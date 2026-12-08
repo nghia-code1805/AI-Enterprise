@@ -1,18 +1,29 @@
 package vn.mep.platform.internal.document;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataAccessException;
+import org.springframework.orm.jpa.EntityManagerFactoryUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.internal.setting.TenantSettingKey;
+import vn.mep.platform.internal.setting.TenantSettingService;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -25,9 +36,13 @@ import vn.mep.platform.kernel.TenantContext;
  * khi làm gì khác. Các quy tắc còn lại, theo thứ tự kiểm:
  * <ol>
  *   <li><b>Trạng thái nguồn</b>: sai thì {@code DOCUMENT_INVALID_STATE} (409), chứng từ không đổi;</li>
- *   <li><b>Tách nhiệm</b> (mục 10.3): người duyệt trùng {@code createdBy} thì {@code SELF_APPROVAL} (403), kiểm trước khi hỏi
- *       luồng duyệt;</li>
- *   <li><b>Luồng duyệt</b> ({@link ApprovalFlowResolver}) quyết định còn cấp phải duyệt hay đã đủ;</li>
+ *   <li><b>Tách nhiệm</b> (mục 10.3, ADR 0022): người duyệt trùng {@code createdBy} thì {@code SELF_APPROVAL} (403); rồi theo
+ *       mức tách nhiệm của loại chứng từ ({@code SeparationLevel}), người đã trình, trả về, sửa hoặc duyệt một cấp khác của chứng
+ *       từ thì {@code SEPARATION_VIOLATION} (403), trừ khi dùng ngoại lệ của Giám đốc ({@link #approve(DocumentEntity, String)});
+ *       cả hai kiểm trước khi hỏi luồng duyệt;</li>
+ *   <li><b>Luồng duyệt</b> ({@link ApprovalFlowResolver}) quyết định còn cấp phải duyệt hay đã đủ, và người duyệt có giữ vai trò
+ *       của cấp hiện tại không ({@code APPROVER_NOT_ELIGIBLE}); mỗi lần trình, trả về và duyệt ghi một dòng
+ *       {@code plt.document_event} cùng transaction;</li>
  *   <li><b>Đủ cấp</b>: cấp số ({@link DocumentNumberAllocator}, cùng transaction, theo tenant + loại + năm của ngày chứng từ) và
  *       tính hạn lưu theo {@code RetentionClass}; số được cấp <b>chỉ lúc duyệt</b>, chứng từ nháp không có số.</li>
  * </ol>
@@ -43,24 +58,65 @@ import vn.mep.platform.kernel.TenantContext;
 @Transactional(propagation = Propagation.MANDATORY)
 class DefaultDocumentLifecycle implements DocumentLifecycle {
 
+    /** Ý kiến ghi vào dòng APPROVE của lịch sử khi lần duyệt dùng ngoại lệ tách nhiệm. */
+    static final String SEPARATION_EXCEPTION_COMMENT = "SEPARATION_EXCEPTION";
+
+    /** Quyền xác nhận ngoại lệ tách nhiệm (Giám đốc). */
+    static final String EXCEPTION_PERMISSION = "platform.separation-exception:approve";
+
+    static final int MIN_REASON_LENGTH = 10;
+    static final int MAX_REASON_LENGTH = 500;
+
     private final ObjectProvider<DocumentNumberAllocator> allocators;
     private final ObjectProvider<ApprovalFlowResolver> flows;
     private final ContentHasher hasher;
+    private final DocumentEventStore events;
+    private final SeparationExceptionStore exceptions;
+    private final TenantSettingService settings;
+    private final EntityManager entityManager;
 
     DefaultDocumentLifecycle(
             ObjectProvider<DocumentNumberAllocator> allocators,
             ObjectProvider<ApprovalFlowResolver> flows,
-            ContentHasher hasher) {
+            ContentHasher hasher,
+            DocumentEventStore events,
+            SeparationExceptionStore exceptions,
+            TenantSettingService settings,
+            EntityManager entityManager) {
         this.allocators = allocators;
         this.flows = flows;
         this.hasher = hasher;
+        this.events = events;
+        this.exceptions = exceptions;
+        this.settings = settings;
+        this.entityManager = entityManager;
+    }
+
+    /**
+     * Khóa dòng chứng từ ({@code SELECT … FOR UPDATE}) <b>trước khi đọc lịch sử</b>. Duyệt một cấp giữa chừng không sửa cột
+     * nào của chứng từ nên khóa lạc quan không chặn được hai lần duyệt đồng thời (hai người cùng giữ vai trò cấp 1, hoặc một
+     * người bấm hai lần): cả hai đọc lịch sử trống rồi cùng ghi "duyệt cấp 1", và người thứ ba lọt qua cấp sau. Có khóa này thì
+     * lần đến sau chờ lần trước commit rồi mới đọc lịch sử, và nếu chứng từ đã đổi ({@code version}) thì nhận 409.
+     */
+    private void lockForDecision(DocumentEntity document) {
+        try {
+            entityManager.lock(document, LockModeType.PESSIMISTIC_WRITE);
+        } catch (RuntimeException e) {
+            // EntityManager dùng trực tiếp không đi qua bộ dịch ngoại lệ của repository: tự dịch để phiên bản đã đổi ra
+            // ObjectOptimisticLockingFailureException (409) thay vì ngoại lệ thô của JPA (500).
+            DataAccessException translated = EntityManagerFactoryUtils.convertJpaAccessExceptionIfPossible(e);
+            throw translated != null ? translated : e;
+        }
     }
 
     @Override
     public DocumentStatus submit(DocumentEntity document) {
         requireWritableTransaction();
         DocumentRef ref = refOf(document);
+        lockForDecision(document);
         requireStatus(document, DocumentStatus.DRAFT, "gửi duyệt");
+        events.record(
+                ref.tenantId(), ref.documentType(), ref.documentId(), DocumentAction.SUBMIT, null, actorId(), null);
         if (flow().onSubmit(ref) == ApprovalOutcome.PENDING) {
             document.markSubmitted();
         } else {
@@ -72,29 +128,118 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     @Override
     public DocumentStatus approve(DocumentEntity document) {
+        return approveInternal(document, null);
+    }
+
+    @Override
+    public DocumentStatus approve(DocumentEntity document, String reason) {
+        return approveInternal(document, java.util.Objects.requireNonNull(reason, "reason"));
+    }
+
+    private DocumentStatus approveInternal(DocumentEntity document, @Nullable String exceptionReason) {
         requireWritableTransaction();
-        DocumentRef ref = refOf(document);
+        DocumentRef base = refOf(document);
+        lockForDecision(document);
         requireStatus(document, DocumentStatus.PENDING_APPROVAL, "duyệt");
         CurrentUser approver = CurrentUser.require();
-        // Mục 10.3: người lập không tự duyệt. Chặn trước khi hỏi luồng duyệt để không ghi bước duyệt của người không có
-        // quyền.
-        if (approver.userId().equals(ref.createdBy())) {
+        // Mục 10.3: người lập không tự duyệt, kể cả khi dùng ngoại lệ. Chặn trước khi hỏi luồng duyệt để không ghi bước
+        // duyệt
+        // của người không có quyền.
+        if (approver.userId().equals(base.createdBy())) {
             throw new BusinessException(
                     DocumentErrorCode.SELF_APPROVAL,
                     "Người lập chứng từ không được tự duyệt chứng từ của mình. Hãy nhờ người khác duyệt.");
         }
+        List<DocumentEvent> history = events.history(base.documentType(), base.documentId());
+        DocumentRef ref = base.withApprovedLevels(SeparationRules.approvedLevels(history));
+        Set<DocumentAction> conflicts = SeparationRules.conflicts(ref.separationLevel(), approver.userId(), history);
+        boolean usesException = !conflicts.isEmpty();
+        if (usesException) {
+            requireExceptionAllowed(approver, conflicts, exceptionReason);
+        }
         if (flow().onApprove(ref, approver.userId()) == ApprovalOutcome.APPROVED) {
             approveAndNumber(document, ref);
+        }
+        events.record(
+                ref.tenantId(),
+                ref.documentType(),
+                ref.documentId(),
+                DocumentAction.APPROVE,
+                ref.currentLevel(),
+                approver.userId(),
+                usesException ? SEPARATION_EXCEPTION_COMMENT : null);
+        if (usesException) {
+            exceptions.record(
+                    ref.tenantId(),
+                    ref.documentType(),
+                    ref.documentId(),
+                    ref.currentLevel(),
+                    approver.userId(),
+                    conflicts,
+                    exceptionReason == null ? "" : exceptionReason.strip());
         }
         // Còn cấp duyệt sau: chứng từ ở lại Chờ duyệt.
         return document.getStatus();
     }
 
+    /**
+     * Người duyệt có xung đột tách nhiệm: chỉ qua được khi tenant đã bật ngoại lệ, người duyệt giữ quyền xác nhận và có lý do.
+     * Thiếu một điều kiện thì {@code SEPARATION_VIOLATION}, {@code errors[]} liệt kê các hành động xung đột.
+     */
+    private void requireExceptionAllowed(
+            CurrentUser approver, Set<DocumentAction> conflicts, @Nullable String exceptionReason) {
+        List<FieldViolation> violations = conflicts.stream()
+                .map(action -> new FieldViolation("separation", describe(action)))
+                .toList();
+        String why;
+        if (conflicts.contains(DocumentAction.APPROVE)) {
+            // ADR 0022 mục 4: ngoại lệ chỉ bỏ ràng buộc "đã sửa hoặc trình"; một người không duyệt hai cấp của một
+            // chứng từ.
+            why = "Một người không được duyệt hai cấp của cùng một chứng từ, kể cả bằng ngoại lệ của Giám đốc.";
+        } else if (exceptionReason == null) {
+            why = "Người duyệt " + describeAll(conflicts) + ", nên không được duyệt chứng từ này.";
+        } else if (!settings.booleanValue(TenantSettingKey.SEPARATION_DIRECTOR_EXCEPTION_ENABLED)) {
+            why = "Doanh nghiệp chưa bật ngoại lệ tách nhiệm của Giám đốc, nên không duyệt được bằng ngoại lệ.";
+        } else if (!approver.hasPermission(EXCEPTION_PERMISSION)) {
+            why = "Chỉ người giữ quyền xác nhận ngoại lệ tách nhiệm (Giám đốc) mới duyệt được bằng ngoại lệ.";
+        } else if (exceptionReason.strip().length() < MIN_REASON_LENGTH
+                || exceptionReason.strip().length() > MAX_REASON_LENGTH) {
+            why = "Lý do ngoại lệ tách nhiệm phải dài từ " + MIN_REASON_LENGTH + " đến " + MAX_REASON_LENGTH
+                    + " ký tự.";
+        } else {
+            return;
+        }
+        throw new BusinessException(DocumentErrorCode.SEPARATION_VIOLATION, why, violations);
+    }
+
+    private static String describe(DocumentAction action) {
+        return switch (action) {
+            case EDIT -> "Người duyệt đã sửa chứng từ hoặc dòng của nó";
+            case SUBMIT -> "Người duyệt đã trình chứng từ này";
+            case RETURN -> "Người duyệt đã trả chứng từ này về nháp";
+            case APPROVE -> "Người duyệt đã duyệt một cấp khác của chứng từ này";
+        };
+    }
+
+    private static String describeAll(Set<DocumentAction> conflicts) {
+        return conflicts.stream()
+                .map(action -> switch (action) {
+                    case EDIT -> "đã sửa chứng từ";
+                    case SUBMIT -> "đã trình chứng từ";
+                    case RETURN -> "đã trả chứng từ về nháp";
+                    case APPROVE -> "đã duyệt một cấp khác";
+                })
+                .collect(Collectors.joining(", "));
+    }
+
     @Override
     public DocumentStatus returnToDraft(DocumentEntity document) {
         requireWritableTransaction();
-        refOf(document);
+        DocumentRef ref = refOf(document);
+        lockForDecision(document);
         requireStatus(document, DocumentStatus.PENDING_APPROVAL, "trả về nháp");
+        events.record(
+                ref.tenantId(), ref.documentType(), ref.documentId(), DocumentAction.RETURN, null, actorId(), null);
         document.markReturnedToDraft();
         return document.getStatus();
     }
@@ -163,7 +308,15 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
                 document.requireId(),
                 createdBy,
                 document.getOrgUnitId(),
-                document.getDocDate());
+                document.getDocDate(),
+                document.separationLevel(),
+                document.approvalAmount(),
+                0);
+    }
+
+    /** Người thực hiện hành động: người dùng của phiên, hoặc người dùng hệ thống khi chạy ngoài phạm vi người dùng (job). */
+    private static UUID actorId() {
+        return TenantContext.currentUserId().orElse(TenantContext.SYSTEM_USER_ID);
     }
 
     private DocumentNumberAllocator allocator() {

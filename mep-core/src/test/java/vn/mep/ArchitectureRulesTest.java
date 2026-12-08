@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_DO_NOT_USE_REPOSITORIES;
 import static vn.mep.MepArchitectureRules.CONTROLLERS_ONLY_IN_API_PROFILE;
 import static vn.mep.MepArchitectureRules.DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE;
+import static vn.mep.MepArchitectureRules.DOCUMENT_LINES_DECLARE_DOCUMENT_LINE;
 import static vn.mep.MepArchitectureRules.DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE;
 import static vn.mep.MepArchitectureRules.EVERY_PACKAGE_NULL_MARKED;
 import static vn.mep.MepArchitectureRules.NO_ASYNC_REQUEST_HANDLING;
@@ -899,6 +900,24 @@ class ArchitectureRulesTest {
     @Test
     void documentSubclassWithoutLifecycleMethodsIsAccepted() {
         assertThat(violates(DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE, ArchFixtures.FixtureDocument.class))
+                .isFalse();
+    }
+
+    @Test
+    void lineEntityPointingAtDocumentWithoutMarkerIsRejected() {
+        assertThat(violates(DOCUMENT_LINES_DECLARE_DOCUMENT_LINE, ArchFixtures.LineWithoutDocumentLineMarker.class))
+                .isTrue();
+    }
+
+    @Test
+    void lineEntityDeclaringDocumentLineIsAccepted() {
+        assertThat(violates(DOCUMENT_LINES_DECLARE_DOCUMENT_LINE, ArchFixtures.LineWithDocumentLineMarker.class))
+                .isFalse();
+    }
+
+    @Test
+    void relationToANonDocumentNeedsNoMarker() {
+        assertThat(violates(DOCUMENT_LINES_DECLARE_DOCUMENT_LINE, ArchFixtures.RelationToNonDocument.class))
                 .isFalse();
     }
 

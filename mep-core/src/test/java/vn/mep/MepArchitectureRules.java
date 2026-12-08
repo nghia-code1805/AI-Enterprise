@@ -28,6 +28,8 @@ import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Parameter;
 import java.math.BigDecimal;
@@ -83,6 +85,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentLine;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -402,6 +405,19 @@ public final class MepArchitectureRules {
                     + " (mục 12.2, ADR 0017)")
             .allowEmptyShould(true);
 
+    /**
+     * Thực thể có {@code @ManyToOne} tới một thực thể kế thừa {@code DocumentEntity} (dòng con của chứng từ) phải khai
+     * {@code DocumentLine}. Lịch sử "ai đã sửa chứng từ" ({@code plt.document_event}, ADR 0022) ghi dòng {@code EDIT} khi
+     * một dòng con được thêm, sửa hay xóa, và chỉ nhận ra dòng con qua giao diện đánh dấu này; thiếu nó thì người sửa dòng
+     * không bị tính là người đã sửa chứng từ và lọt qua kiểm tra tách nhiệm của người duyệt.
+     */
+    public static final ArchRule DOCUMENT_LINES_DECLARE_DOCUMENT_LINE = classes()
+            .should(declareDocumentLineWhenPointingAtDocument())
+            .because(
+                    "dòng con của chứng từ không khai DocumentLine thì việc sửa nó không vào lịch sử, người đã sửa dòng"
+                            + " vẫn duyệt được chứng từ (mục 10.3, ADR 0022)")
+            .allowEmptyShould(true);
+
     /** Mọi gói đều khai báo không-null mặc định. */
     public static final ArchRule EVERY_PACKAGE_NULL_MARKED = classes()
             .should(resideInNullMarkedPackage())
@@ -461,6 +477,7 @@ public final class MepArchitectureRules {
             TENANT_SCOPE_ONLY_IN_ENTRY_POINTS,
             DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE,
             DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE,
+            DOCUMENT_LINES_DECLARE_DOCUMENT_LINE,
             EVERY_PACKAGE_NULL_MARKED,
             NO_ASYNC_REQUEST_HANDLING,
             NO_SPRING_DATA_PAGING_IN_CONTROLLERS);
@@ -533,6 +550,28 @@ public final class MepArchitectureRules {
                                     method.getFullName() + " nhận tham số " + parameterType.getName()
                                             + ", dùng PageQuery + @SortableBy"));
                         }
+                    }
+                }
+            }
+        };
+    }
+
+    /** Lớp có {@code @ManyToOne} tới thực thể chứng từ thì phải là {@code DocumentLine}, xem {@link #DOCUMENT_LINES_DECLARE_DOCUMENT_LINE}. */
+    private static ArchCondition<JavaClass> declareDocumentLineWhenPointingAtDocument() {
+        return new ArchCondition<>("khai DocumentLine khi có @ManyToOne tới một chứng từ") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (javaClass.isAssignableTo(DocumentLine.class)) {
+                    return;
+                }
+                for (JavaField field : javaClass.getAllFields()) {
+                    if ((field.isAnnotatedWith(ManyToOne.class) || field.isAnnotatedWith(OneToOne.class))
+                            && field.getRawType().isAssignableTo(DocumentEntity.class)) {
+                        events.add(SimpleConditionEvent.violated(
+                                field,
+                                field.getFullName() + " trỏ tới chứng từ "
+                                        + field.getRawType().getName() + " nhưng " + javaClass.getName()
+                                        + " không khai DocumentLine"));
                     }
                 }
             }
