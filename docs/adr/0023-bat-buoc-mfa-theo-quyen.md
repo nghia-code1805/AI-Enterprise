@@ -55,3 +55,7 @@ Mục 10.5 đòi đăng nhập hai lớp cho vai trò duyệt tiền, khóa kỳ
 - Người dùng chạm quyền nhạy cảm bị hỏi OTP lại sau mỗi `max-age` (15 phút mặc định, mỗi doanh nghiệp không tự đổi được: là cấu hình của bên vận hành).
 - Vẫn cần `mep-web` xử lý 401 step-up (quyết định ở mục 4) và hộp thoại báo "cần xác thực hai lớp" cho thao tác không thể tự gửi lại.
 - Realm dev chưa bật OTP nên thao tác nhạy cảm của dev chạy với `mfa.enabled=false`; `KeycloakIT` có realm riêng cho ca MFA.
+
+## Cập nhật 2026-12-10: bỏ nhóm "Sửa tham số pháp lý"
+
+[ADR 0027](0027-tham-so-phap-ly-chi-ben-van-hanh-ghi.md) gỡ quyền `platform.legal-param:update`: chỉ bên vận hành thêm dòng, bằng token dịch vụ (không có đăng nhập tương tác để đòi hai lớp). Dòng "Sửa tham số pháp lý" trong bảng danh mục ở mục 2 không còn áp dụng.

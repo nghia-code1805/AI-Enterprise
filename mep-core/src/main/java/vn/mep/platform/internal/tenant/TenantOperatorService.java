@@ -3,12 +3,9 @@ package vn.mep.platform.internal.tenant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import vn.mep.platform.internal.security.ServiceClient;
+import vn.mep.platform.internal.security.Operators;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
@@ -18,7 +15,7 @@ import vn.mep.platform.kernel.Ids;
  * Việc của bên vận hành SaaS trên sổ tenant: đăng ký tenant mới, tạm ngưng và mở lại (ADR 0021). Người gọi phải là client
  * dịch vụ (token không mang tenant) giữ quyền {@code operator.tenant:create} hoặc {@code operator.tenant:update} khai ở
  * {@code mep.security.service-clients}. Các mã {@code operator.*} không có trong {@code plt.permission} nên người dùng của
- * tenant không giữ được; kiểm {@link ServiceClient} thêm một lần ở đây như lớp phòng thủ thứ hai.
+ * tenant không giữ được; kiểm principal là client dịch vụ ({@link Operators#requireOperator}) thêm một lần ở đây như lớp phòng thủ thứ hai.
  * <p>
  * Không {@code @Transactional}: đứng ngoài mọi tenant, mỗi lời gọi hàm {@code SECURITY DEFINER} là một câu lệnh tự commit.
  */
@@ -50,7 +47,7 @@ public class TenantOperatorService {
             @Nullable String planCode,
             @Nullable UUID adminUserId,
             @Nullable String adminName) {
-        String actor = requireOperator();
+        String actor = Operators.requireOperator();
         if ((adminUserId == null) != (adminName == null)) {
             throw new BusinessException(
                     CommonErrorCode.VALIDATION,
@@ -64,7 +61,7 @@ public class TenantOperatorService {
     /** Tạm ngưng tenant: mọi request của người dùng tenant đó bị từ chối {@code MEP-PLT-TENANT-INACTIVE}. */
     @PreAuthorize("hasAuthority('operator.tenant:update')")
     public boolean suspend(UUID tenantId, String reason) {
-        String actor = requireOperator();
+        String actor = Operators.requireOperator();
         boolean changed = registry.setStatus(tenantId, TenantStatus.SUSPENDED, reason, actor);
         statusChecker.invalidate(tenantId);
         return changed;
@@ -73,18 +70,9 @@ public class TenantOperatorService {
     /** Mở lại tenant đang tạm ngưng. */
     @PreAuthorize("hasAuthority('operator.tenant:update')")
     public boolean reactivate(UUID tenantId) {
-        String actor = requireOperator();
+        String actor = Operators.requireOperator();
         boolean changed = registry.setStatus(tenantId, TenantStatus.ACTIVE, null, actor);
         statusChecker.invalidate(tenantId);
         return changed;
-    }
-
-    /** Tên client dịch vụ đang gọi; principal khác (người dùng của tenant) là bị từ chối. */
-    private static String requireOperator() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.getPrincipal() instanceof ServiceClient client) {
-            return client.clientId();
-        }
-        throw new AccessDeniedException("Chỉ client dịch vụ của bên vận hành được quản lý sổ tenant");
     }
 }

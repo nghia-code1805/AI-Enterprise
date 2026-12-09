@@ -95,6 +95,15 @@ Do `vn.mep.platform.internal.tenant.TenantErrorCode` khai ([ADR 0021](../adr/002
 | `MEP-PLT-TENANT-INACTIVE` | 403 | Doanh nghiệp chưa được kích hoạt hoặc đang tạm ngưng | Tenant trong token chưa đăng ký ở `plt.tenant` hoặc đang `SUSPENDED`; kiểm ở mọi request của người dùng, trước controller (không phân biệt hai trường hợp để không lộ tenant có tồn tại hay không). Tạm ngưng có hiệu lực chậm nhất `mep.tenant.status-cache-ttl` (30 giây) ở bản api khác bản đã xử lý lệnh. | Báo "doanh nghiệp đang tạm ngưng, liên hệ bên cung cấp dịch vụ", không đăng nhập lại và không thử lại tự động. |
 | `MEP-PLT-TENANT-CODE-TAKEN` | 409 | Mã doanh nghiệp đã được đăng ký | Bên vận hành đăng ký tenant (`POST /api/operator/tenants`) với mã đã có; gửi lại một yêu cầu đã thành công (mất phản hồi) cũng ra mã này mà không kèm `id` của tenant đã tạo: bên vận hành tra `id` ở `plt.tenant_event` hay log của lần gọi đầu, chưa có API tra theo mã (ADR 0021, Hệ quả). | Chỉ dành cho công cụ vận hành: báo mã đã dùng. |
 
+## Mã lỗi của tham số pháp lý (nhóm `PLT`)
+
+Do `vn.mep.platform.internal.legalparam.LegalParamErrorCode` khai ([ADR 0027](../adr/0027-tham-so-phap-ly-chi-ben-van-hanh-ghi.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PLT-LEGAL-PARAM-NOT-FOUND` | 422 | Chưa có tham số pháp lý có hiệu lực ở ngày này | `PlatformApi.legalParam(khóa, vùng, ngày)` không có dòng hiệu lực: khóa chưa nạp, ngày trước dòng đầu tiên, vùng không có, hoặc dòng mới nhất đã hết hạn (`effective_to`) mà không có dòng thay. Là dữ liệu cấu hình thiếu chứ không phải lỗi của người gọi, nên tính thuế hay lương dừng thay vì dùng một con số đoán; bên vận hành thêm dòng bằng `POST /api/operator/legal-params`. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-LEGAL-PARAM-UNIT-MISMATCH` | 409 | Đơn vị khác với các dòng đã có của khóa này | Bên vận hành thêm dòng cho khóa đã có nhưng đổi đơn vị (`PERCENT`, `VND`, `MULTIPLE`): chặn nhầm từ phần trăm sang đồng. Muốn đổi đơn vị thì dùng khóa mới. | Hiện `detail` (`show-detail`). |
+
 ## Mã lỗi của luồng duyệt (nhóm `PLT`)
 
 Do `vn.mep.platform.internal.approval.ApprovalErrorCode` khai ([ADR 0022](../adr/0022-tach-nhiem-nguoi-duyet-da-sua-hoac-trinh.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.

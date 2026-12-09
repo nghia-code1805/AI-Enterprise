@@ -4,6 +4,20 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AddLegalParamRequest = {
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    key: string;
+    region: string | null;
+    sourceDoc: string;
+    unit: LegalParamUnit;
+    value: string;
+};
+
+export type AddedLegalParam = {
+    id: string;
+};
+
 export type AppUserStatus = 'ACTIVE' | 'DISABLED';
 
 export type AssignRequest = {
@@ -86,6 +100,32 @@ export type FlowView = {
 export type GrantResponse = {
     orgUnitId: string | null;
     permission: string;
+};
+
+export type LegalParamHistoryView = {
+    actor: string;
+    createdAt: string;
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    id: string;
+    key: string;
+    region: string | null;
+    seq: number;
+    sourceDoc: string;
+    unit: LegalParamUnit;
+    value: string;
+};
+
+export type LegalParamUnit = 'PERCENT' | 'VND' | 'MULTIPLE';
+
+export type LegalParamView = {
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    key: string;
+    region: string | null;
+    sourceDoc: string;
+    unit: LegalParamUnit;
+    value: string;
 };
 
 export type MeResponse = {
@@ -397,6 +437,61 @@ export type Update1Responses = {
 
 export type Update1Response = Update1Responses[keyof Update1Responses];
 
+export type LegalParamsInForceData = {
+    body?: never;
+    path?: never;
+    query?: {
+        date?: string | null;
+    };
+    url: '/api/legal-params';
+};
+
+export type LegalParamsInForceErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type LegalParamsInForceError = LegalParamsInForceErrors[keyof LegalParamsInForceErrors];
+
+export type LegalParamsInForceResponses = {
+    /**
+     * OK
+     */
+    200: Array<LegalParamView>;
+};
+
+export type LegalParamsInForceResponse = LegalParamsInForceResponses[keyof LegalParamsInForceResponses];
+
+export type LegalParamHistoryData = {
+    body?: never;
+    path?: never;
+    query: {
+        key: string;
+        region?: string | null;
+    };
+    url: '/api/legal-params/history';
+};
+
+export type LegalParamHistoryErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type LegalParamHistoryError = LegalParamHistoryErrors[keyof LegalParamHistoryErrors];
+
+export type LegalParamHistoryResponses = {
+    /**
+     * OK
+     */
+    200: Array<LegalParamHistoryView>;
+};
+
+export type LegalParamHistoryResponse = LegalParamHistoryResponses[keyof LegalParamHistoryResponses];
+
 export type MeData = {
     body?: never;
     path?: never;
@@ -421,6 +516,31 @@ export type MeResponses = {
 };
 
 export type MeResponse2 = MeResponses[keyof MeResponses];
+
+export type AddLegalParamData = {
+    body: AddLegalParamRequest;
+    path?: never;
+    query?: never;
+    url: '/api/operator/legal-params';
+};
+
+export type AddLegalParamErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type AddLegalParamError = AddLegalParamErrors[keyof AddLegalParamErrors];
+
+export type AddLegalParamResponses = {
+    /**
+     * OK
+     */
+    200: AddedLegalParam;
+};
+
+export type AddLegalParamResponse = AddLegalParamResponses[keyof AddLegalParamResponses];
 
 export type RegisterData = {
     body: RegisterTenantRequest;

@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import vn.mep.platform.internal.approval.ApprovalErrorCode;
 import vn.mep.platform.internal.iam.AccessErrorCode;
+import vn.mep.platform.internal.legalparam.LegalParamErrorCode;
 import vn.mep.platform.internal.tenant.TenantErrorCode;
 
 /**
@@ -39,7 +40,8 @@ class ErrorCodeCatalogTest {
                         DocumentErrorCode.values(),
                         AccessErrorCode.values(),
                         TenantErrorCode.values(),
-                        ApprovalErrorCode.values())
+                        ApprovalErrorCode.values(),
+                        LegalParamErrorCode.values())
                 .flatMap(Stream::of)
                 .toList();
     }
@@ -78,6 +80,11 @@ class ErrorCodeCatalogTest {
                     .startsWith("MEP-PLT-");
         }
         for (ApprovalErrorCode errorCode : ApprovalErrorCode.values()) {
+            assertThat(errorCode.code())
+                    .as("mã của %s bắt đầu bằng nhóm PLT", errorCode)
+                    .startsWith("MEP-PLT-");
+        }
+        for (LegalParamErrorCode errorCode : LegalParamErrorCode.values()) {
             assertThat(errorCode.code())
                     .as("mã của %s bắt đầu bằng nhóm PLT", errorCode)
                     .startsWith("MEP-PLT-");
@@ -146,7 +153,7 @@ class ErrorCodeCatalogTest {
                 .isNotEmpty();
         assertThat(cataloged)
                 .as(
-                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode",
+                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode",
                         catalog)
                 .allMatch(inEnums::contains);
         assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-PLT-")))

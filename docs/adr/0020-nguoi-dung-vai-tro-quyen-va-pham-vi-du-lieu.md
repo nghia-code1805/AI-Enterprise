@@ -67,3 +67,7 @@ Phần cài đặt nằm ở `vn.mep.platform.internal.iam` (thực thể gắn 
 - **Vai trò mẫu (`DefaultRoleTemplates`, mười một vai trò của mục 10.2)** chỉ gồm các mã quyền đã có trong danh mục; chức năng chưa làm thì vai trò vẫn được tạo, chưa có quyền tương ứng. `DefaultRoleProvisioner.provision()` tạo vai trò chưa có tên đó trong tenant hiện tại, chạy lại không tạo trùng; việc gọi nó khi tạo tenant mới làm cùng sổ tenant `plt.tenant` (việc khác của GĐ 0), hiện chưa có chỗ gọi.
 - **Giới hạn đã biết:** `org_unit_id` của lần giao chưa được kiểm có thật (`md.org_unit` chưa có và `platform` không phụ thuộc `masterdata`); sẽ đảo phụ thuộc khi dữ liệu chủ có tổ chức. Chưa có giao diện quản lý vai trò; API và kiểu TypeScript đã có.
 - Mã lỗi mới nhóm `PLT` (`AccessErrorCode`, tám mã) ở [docs/api/ma-loi.md](../api/ma-loi.md).
+
+## Cập nhật 2026-12-10: quyền sửa tham số pháp lý bị gỡ
+
+[ADR 0027](0027-tham-so-phap-ly-chi-ben-van-hanh-ghi.md): `plt.legal_param` dùng chung mọi tenant nên quyền `platform.legal-param:update` ở danh sách quyền nhạy cảm trên đã bị gỡ khỏi `plt.permission`; tenant chỉ đọc (`platform.legal-param:read`), bên vận hành thêm dòng bằng `operator.legal-param:create` ngoài danh mục.

@@ -27,7 +27,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Ý kiến của người trình, trả về, duyệt | `comment` | `plt.document_event.comment` | platform |
 | Dòng lịch sử chứng từ trả cho module nghiệp vụ | `DocumentHistoryEntry` | `plt.document_event` (`DocumentLifecycle.history`) | platform |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
-| Tham số pháp lý | `LegalParam` | `plt.legal_param` | platform |
+| Tham số pháp lý có ngày hiệu lực (chỉ bên vận hành thêm dòng, ADR 0027) | `LegalParamValue` (kết quả tra), `LegalParamService` | `plt.legal_param` | platform |
+| Tra tham số pháp lý theo ngày nghiệp vụ | `PlatformApi.legalParam` | — | platform |
 | Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |
 | Ghi nhận handler đã xử lý một sự kiện (mỗi cặp sự kiện–handler đúng một dòng) | `OutboxHandled` | `plt.outbox_handled` | platform |
 | Thay đổi cho giao diện (change feed: mỗi dòng một đối tượng đã đổi, phiên bản cấp lúc commit) | `ChangeFeedStore` (dòng `ChangeFeedRow`) | `plt.change_feed` | platform |

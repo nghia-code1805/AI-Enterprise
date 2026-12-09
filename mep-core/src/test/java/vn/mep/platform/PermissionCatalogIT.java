@@ -59,7 +59,8 @@ class PermissionCatalogIT {
         Set<String> operator = authoritiesInMainCode();
         operator.removeIf(code -> !code.startsWith(OPERATOR_PREFIX));
 
-        assertThat(operator).contains("operator.tenant:create", "operator.tenant:update");
+        assertThat(operator)
+                .contains("operator.tenant:create", "operator.tenant:update", "operator.legal-param:create");
         assertThat(catalog()).noneMatch(code -> code.startsWith(OPERATOR_PREFIX));
     }
 
@@ -99,8 +100,16 @@ class PermissionCatalogIT {
                         "inventory.cost:read",
                         "purchasing.price:read",
                         "masterdata.supplier-bank-account:update",
-                        "platform.legal-param:update",
                         "accounting.period:reopen");
+    }
+
+    /**
+     * Tham số pháp lý dùng chung mọi tenant nên tenant chỉ đọc (ADR 0027): quyền sửa không còn ở danh mục, nếu không vai trò của
+     * một tenant đổi được luật của mọi tenant khác. Thêm dòng là việc của bên vận hành ({@code operator.legal-param:create}).
+     */
+    @Test
+    void legalParamsAreReadOnlyForTenants() {
+        assertThat(catalog()).contains("platform.legal-param:read").doesNotContain("platform.legal-param:update");
     }
 
     private Set<String> catalog() {

@@ -1,6 +1,70 @@
 {
   "components" : {
     "schemas" : {
+      "AddLegalParamRequest" : {
+        "properties" : {
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "key" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+            "type" : "string"
+          },
+          "region" : {
+            "maxLength" : 8,
+            "minLength" : 0,
+            "pattern" : "^[A-Z0-9-]{1,8}$",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sourceDoc" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "unit" : {
+            "$ref" : "#/components/schemas/LegalParamUnit"
+          },
+          "value" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "effectiveFrom",
+          "effectiveTo",
+          "key",
+          "region",
+          "sourceDoc",
+          "unit",
+          "value"
+        ],
+        "type" : "object"
+      },
+      "AddedLegalParam" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id"
+        ],
+        "type" : "object"
+      },
       "AppUserStatus" : {
         "enum" : [
           "ACTIVE",
@@ -332,6 +396,121 @@
         "required" : [
           "orgUnitId",
           "permission"
+        ],
+        "type" : "object"
+      },
+      "LegalParamHistoryView" : {
+        "properties" : {
+          "actor" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "seq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sourceDoc" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "$ref" : "#/components/schemas/LegalParamUnit"
+          },
+          "value" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "actor",
+          "createdAt",
+          "effectiveFrom",
+          "effectiveTo",
+          "id",
+          "key",
+          "region",
+          "seq",
+          "sourceDoc",
+          "unit",
+          "value"
+        ],
+        "type" : "object"
+      },
+      "LegalParamUnit" : {
+        "enum" : [
+          "PERCENT",
+          "VND",
+          "MULTIPLE"
+        ],
+        "type" : "string"
+      },
+      "LegalParamView" : {
+        "properties" : {
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "effectiveTo" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sourceDoc" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "$ref" : "#/components/schemas/LegalParamUnit"
+          },
+          "value" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "effectiveFrom",
+          "effectiveTo",
+          "key",
+          "region",
+          "sourceDoc",
+          "unit",
+          "value"
         ],
         "type" : "object"
       },
@@ -1277,6 +1456,107 @@
         ]
       }
     },
+    "/api/legal-params" : {
+      "get" : {
+        "operationId" : "legalParamsInForce",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "date",
+            "required" : false,
+            "schema" : {
+              "format" : "date",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/LegalParamView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "legal-param-controller"
+        ]
+      }
+    },
+    "/api/legal-params/history" : {
+      "get" : {
+        "operationId" : "legalParamHistory",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "key",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "region",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/LegalParamHistoryView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "legal-param-controller"
+        ]
+      }
+    },
     "/api/me" : {
       "get" : {
         "operationId" : "me",
@@ -1304,6 +1584,46 @@
         },
         "tags" : [
           "me-controller"
+        ]
+      }
+    },
+    "/api/operator/legal-params" : {
+      "post" : {
+        "operationId" : "addLegalParam",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddLegalParamRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AddedLegalParam"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "legal-param-operator-controller"
         ]
       }
     },

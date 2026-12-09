@@ -70,6 +70,8 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-PLT-SELF-DISABLE': 'show-detail',
   'MEP-PLT-TENANT-INACTIVE': 'show-detail',
   'MEP-PLT-TENANT-CODE-TAKEN': 'show-detail',
+  'MEP-PLT-LEGAL-PARAM-NOT-FOUND': 'show-detail',
+  'MEP-PLT-LEGAL-PARAM-UNIT-MISMATCH': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

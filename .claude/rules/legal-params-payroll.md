@@ -11,9 +11,10 @@ paths:
 
 Nguồn: ADR 0006, mục 8 (công thức lương, bảng tham số 2026), mục 10.1 (quyền nhạy cảm), mục 14 (căn cứ pháp lý).
 
-- Mọi con số do luật quy định là dữ liệu trong `plt.legal_param(key, region, value, effective_from, effective_to, source_doc)`: thuế suất GTGT (0/5/8/10%), tỷ lệ BHXH/BHYT/BHTN/TNLĐ-BNN, KPCĐ, trần lương đóng bảo hiểm, lương tối thiểu vùng, giảm trừ gia cảnh, biểu thuế TNCN, hệ số tăng ca (150/200/300%). Không có hằng số kiểu `0.105` hay `15_500_000` trong code nghiệp vụ.
+- Mọi con số do luật quy định là dữ liệu trong `plt.legal_param(param_key, region, value, unit, effective_from, effective_to, source_doc)`: thuế suất GTGT (0/5/8/10%), tỷ lệ BHXH/BHYT/BHTN/TNLĐ-BNN, KPCĐ, trần lương đóng bảo hiểm, lương tối thiểu vùng, giảm trừ gia cảnh, biểu thuế TNCN, hệ số tăng ca (150/200/300%). Không có hằng số kiểu `0.105` hay `15_500_000` trong code nghiệp vụ.
+- Tra bằng `PlatformApi.legalParam(khóa, vùng, ngày)` ([ADR 0027](../../docs/adr/0027-tham-so-phap-ly-chi-ben-van-hanh-ghi.md)); khóa nạp sẵn: `si.*`, `hi.*`, `ui.*`, `union_fee.employer`, `si.wage_cap.multiple`, `min_wage.monthly` (vùng I–IV), `pit.deduction.*`, `pit.bracket.N.{floor,rate}`, `overtime.*`; giá trị `PERCENT` là phần trăm (8 = 8%) đưa thẳng vào `Amounts.vndPercentOf`. Mức tham chiếu (trần lương đóng bảo hiểm) và thuế suất GTGT chưa nạp: thêm trước khi dùng.
 - Tra tham số theo **ngày nghiệp vụ** của chứng từ/kỳ lương và vùng (nếu có), không theo ngày hệ thống.
-- Đổi luật = thêm dòng mới có `effective_from`; không sửa dòng cũ. Sửa tham số pháp lý là quyền nhạy cảm.
+- Đổi luật = thêm dòng mới có `effective_from`; không sửa dòng cũ (bảng chỉ thêm dòng). Bảng dùng chung mọi tenant nên **chỉ bên vận hành ghi** (`operator.legal-param:create` của client dịch vụ); tenant chỉ đọc (`platform.legal-param:read`), không có quyền sửa theo tenant.
 - `hr.payslip` lưu bản chụp tham số đã dùng, để tính lại tháng cũ ra đúng số cũ.
 - Khoản lương (`hr.pay_component`) có công thức, tính theo thứ tự phụ thuộc; cờ chịu thuế, đóng bảo hiểm, tài khoản hạch toán.
 - Phần tăng ca trả cao hơn giờ thường được loại khỏi thu nhập chịu thuế (mục 8).

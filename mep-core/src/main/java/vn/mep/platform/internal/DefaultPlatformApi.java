@@ -1,9 +1,13 @@
 package vn.mep.platform.internal;
 
+import java.time.LocalDate;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
+import vn.mep.platform.LegalParamValue;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.internal.changefeed.ChangeFeedStore;
+import vn.mep.platform.internal.legalparam.LegalParamService;
 import vn.mep.platform.internal.outbox.OutboxStore;
 
 /**
@@ -16,10 +20,12 @@ class DefaultPlatformApi implements PlatformApi {
 
     private final OutboxStore outboxStore;
     private final ChangeFeedStore changeFeedStore;
+    private final LegalParamService legalParams;
 
-    DefaultPlatformApi(OutboxStore outboxStore, ChangeFeedStore changeFeedStore) {
+    DefaultPlatformApi(OutboxStore outboxStore, ChangeFeedStore changeFeedStore, LegalParamService legalParams) {
         this.outboxStore = outboxStore;
         this.changeFeedStore = changeFeedStore;
+        this.legalParams = legalParams;
     }
 
     @Override
@@ -30,5 +36,10 @@ class DefaultPlatformApi implements PlatformApi {
     @Override
     public void notifyChange(String topic, UUID entityId) {
         changeFeedStore.append(topic, entityId);
+    }
+
+    @Override
+    public LegalParamValue legalParam(String key, @Nullable String region, LocalDate on) {
+        return legalParams.lookup(key, region, on);
     }
 }

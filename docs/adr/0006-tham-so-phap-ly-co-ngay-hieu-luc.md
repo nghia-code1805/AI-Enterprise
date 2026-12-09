@@ -20,3 +20,7 @@ Thuế suất GTGT, tỷ lệ bảo hiểm, biểu thuế TNCN, giảm trừ gia
 
 - Đổi luật không cần phát hành phiên bản mới.
 - Test tính lương/thuế phải nạp tham số theo ngày, kể cả ca chuyển giao giữa hai mức.
+
+## Cập nhật 2026-12-10
+
+Cài đặt và các điểm ADR này chưa nói (ai được ghi, sửa dòng nhập sai, quy tắc tra, đơn vị, dữ liệu nạp sẵn) ở [ADR 0027](0027-tham-so-phap-ly-chi-ben-van-hanh-ghi.md). Thay đổi so với đoạn trên: "Sửa tham số pháp lý là quyền nhạy cảm" nay là việc của bên vận hành SaaS (client dịch vụ, `operator.legal-param:create`), không còn quyền theo tenant.

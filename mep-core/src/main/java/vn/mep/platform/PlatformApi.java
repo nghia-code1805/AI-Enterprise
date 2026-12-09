@@ -1,6 +1,8 @@
 package vn.mep.platform;
 
+import java.time.LocalDate;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * API công khai của module <b>Nền tảng</b>: module khác chỉ được dùng interface này
@@ -11,9 +13,9 @@ import java.util.UUID;
  *   <li>tenant và đơn vị (pháp nhân, chi nhánh) của phiên hiện tại;</li>
  *   <li>kiểm tra quyền và phạm vi dữ liệu;</li>
  *   <li>cấp số chứng từ khi duyệt (theo tenant + loại + năm);</li>
- *   <li>khởi động và tra cứu luồng phê duyệt;</li>
- *   <li>tra tham số pháp lý theo ngày hiệu lực.</li>
+ *   <li>khởi động và tra cứu luồng phê duyệt.</li>
  * </ul>
+ * Đã có: ghi sự kiện, báo thay đổi và tra tham số pháp lý theo ngày hiệu lực ({@link #legalParam}).
  */
 public interface PlatformApi {
 
@@ -77,4 +79,23 @@ public interface PlatformApi {
      * @throws IllegalStateException    ngoài mọi phạm vi {@code TenantContext}
      */
     void notifyChange(String topic, UUID entityId);
+
+    /**
+     * Tra tham số pháp lý có hiệu lực ở <b>ngày nghiệp vụ</b> {@code on} (ADR 0006, ADR 0027): ngày chứng từ, ngày cuối kỳ lương,
+     * ngày hóa đơn, không phải ngày hệ thống. Luật đổi thì thêm dòng mới có ngày hiệu lực nên tra theo ngày cũ vẫn ra đúng số cũ,
+     * kể cả ở ca chuyển giao giữa hai mức. Mọi con số do luật quy định (thuế suất, tỷ lệ bảo hiểm, giảm trừ, lương tối thiểu…)
+     * phải lấy từ đây, không viết vào code.
+     * <p>
+     * Chạy ở mọi nơi, trong hay ngoài transaction (bảng dùng chung mọi tenant, không có RLS), không kiểm quyền. Không có tham số
+     * thì ném lỗi chứ không trả giá trị mặc định: tính thuế hay lương bằng một con số đoán là sai thầm lặng. Module cần tính lại
+     * đúng số cũ (phiếu lương) lưu bản chụp của giá trị trả về.
+     *
+     * @param key    khóa tham số, ví dụ {@code pit.deduction.self} (danh sách khóa nạp sẵn ở ADR 0027)
+     * @param region vùng áp dụng ({@code I}–{@code IV} của lương tối thiểu), {@code null} hoặc rỗng khi không phân theo vùng
+     * @param on     ngày nghiệp vụ
+     * @return tham số có hiệu lực, kèm đơn vị và văn bản căn cứ
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-PLT-LEGAL-PARAM-NOT-FOUND} (422) khi khóa (và vùng) chưa có
+     *     tham số hiệu lực ở ngày đó
+     */
+    LegalParamValue legalParam(String key, @Nullable String region, LocalDate on);
 }
