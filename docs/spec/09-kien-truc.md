@@ -97,7 +97,7 @@ Gửi sang hệ thống ngoài đi cùng đường này: worker lấy sự kiệ
 ### Quy tắc kỹ thuật bắt buộc
 
 - Tiền và số lượng dùng `BigDecimal`: VND 0 số lẻ, đơn giá và số lượng 4 số lẻ; không dùng `double`.
-- Số chứng từ cấp khi duyệt (không phải khi tạo nháp), theo tenant + loại + năm.
+- Số chứng từ cấp khi duyệt (không phải khi tạo nháp), theo tenant + loại + năm của ngày chứng từ, dạng `<mã loại>-<năm>-<6 chữ số>` (ví dụ `PXK-2026-000123`), liên tục không hở.
 - Bút toán đã ghi không sửa, chỉ đảo; mọi bút toán kiểm tra kỳ còn mở.
 - Nhật ký thay đổi (ai, lúc nào, giá trị cũ/mới) cho dữ liệu chủ và chứng từ.
 

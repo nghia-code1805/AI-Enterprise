@@ -18,4 +18,4 @@ Mỗi phân hệ sở hữu một schema PostgreSQL riêng (trong ngoặc ở c�
 
 Bảo trì thiết bị (CMMS), lập lịch chi tiết (APS), kho nâng cao (WMS), quản lý vòng đời sản phẩm (PLM) để ở giai đoạn mở rộng ([mục 13](13-lo-trinh.md)).
 
-> Bảng `plt` còn có thêm (nêu ở các mục khác): `permission, role_permission, user_role, approval_step` ([mục 10](10-phan-quyen.md)), `outbox_event` ([mục 9.4](09-kien-truc.md#94-luồng-sự-kiện--bút-toán-hàng-đợi-nằm-trong-postgresql)), `import_batch` ([mục 11](11-so-du-dau-ky.md)).
+> Bảng `plt` còn có thêm (nêu ở các mục khác): `permission, role_permission, user_role, approval_flow_level, document_event` ([mục 10](10-phan-quyen.md)), `outbox_event` ([mục 9.4](09-kien-truc.md#94-luồng-sự-kiện--bút-toán-hàng-đợi-nằm-trong-postgresql)), `import_batch` ([mục 11](11-so-du-dau-ky.md)).

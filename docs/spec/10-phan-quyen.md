@@ -49,7 +49,7 @@ Khi giao vai trò tạo ra một cặp xung đột, hệ thống cảnh báo và
 | Bảng lương | Mỗi kỳ lương | Trưởng phòng nhân sự, rồi Giám đốc |
 | Mở lại kỳ đã khóa | Bắt buộc ghi lý do | Kế toán trưởng |
 
-Luồng duyệt lưu ở `plt.approval_flow(doc_type, condition, steps)`; mỗi lần duyệt ghi người, thời điểm, quyết định và ý kiến vào `plt.approval_step`. Ngưỡng tiền là tham số của từng doanh nghiệp, không viết cứng.
+Luồng duyệt lưu ở `plt.approval_flow` (loại chứng từ, khoảng giá trị `[từ, đến)`, độ ưu tiên) và `plt.approval_flow_level` (cấp duyệt và vai trò của từng cấp). Mỗi lần trình, trả về, duyệt và sửa chứng từ ghi một dòng chỉ thêm vào `plt.document_event` (người, thời điểm, hành động, cấp duyệt và ý kiến). Từ chối là trả chứng từ về nháp. Ngưỡng tiền là tham số của từng doanh nghiệp, không viết cứng.
 
 ## 10.5 Kiểm soát kỹ thuật đi kèm
 
