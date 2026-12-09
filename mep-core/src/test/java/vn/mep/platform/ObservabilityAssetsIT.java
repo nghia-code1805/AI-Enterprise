@@ -385,8 +385,20 @@ class ObservabilityAssetsIT {
         // Một lần chạy job của worker (job mẫu của test; bốn job thật đã có chuỗi ở 0 từ lúc khởi động).
         jobRunner.run("observability-probe", Set.of(), () -> 1L);
 
+        // Micrometer chỉ đăng ký timer jvm.gc.pause khi nhận thông báo của một lần GC xảy ra SAU lúc registry
+        // của context này được dựng. Máy CI nhiều RAM (heap lớn) có thể chưa GC lần nào trước điểm này nên
+        // chuỗi jvm_gc_pause_* vắng mặt dù dashboard dùng nó; máy dev heap nhỏ thì GC liên tục nên không thấy.
+        // Ép một lần GC rồi đợi thông báo (đến ở luồng riêng) để chuỗi có thật trong thân scrape.
+        System.gc();
         HttpResponse<String> response = get(managementPort, "/actuator/prometheus", null);
+        for (int attempt = 0; attempt < 50 && !response.body().contains("jvm_gc_pause_seconds_sum"); attempt++) {
+            Thread.sleep(100);
+            response = get(managementPort, "/actuator/prometheus", null);
+        }
         assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body())
+                .as("thân scrape phải có jvm_gc_pause_seconds_sum sau khi ép một lần GC")
+                .contains("jvm_gc_pause_seconds_sum");
         Path copy = Path.of(System.getProperty("user.dir"), "target", "observability", "scrape.txt");
         Files.createDirectories(copy.getParent());
         Files.writeString(copy, response.body(), StandardCharsets.UTF_8);
