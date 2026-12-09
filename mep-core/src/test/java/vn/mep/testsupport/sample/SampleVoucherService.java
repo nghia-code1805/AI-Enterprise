@@ -3,6 +3,7 @@ package vn.mep.testsupport.sample;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.context.TestComponent;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
@@ -159,8 +161,15 @@ public class SampleVoucherService {
     @PreAuthorize("hasAuthority('tst.voucher:create')")
     @Transactional
     public DocumentStatus submit(UUID id) {
+        return submit(id, null);
+    }
+
+    /** Như {@link #submit(UUID)}, kèm ý kiến của người trình (tùy chọn). */
+    @PreAuthorize("hasAuthority('tst.voucher:create')")
+    @Transactional
+    public DocumentStatus submit(UUID id, @Nullable String comment) {
         SampleVoucher voucher = find(id);
-        DocumentStatus status = lifecycle.submit(voucher);
+        DocumentStatus status = lifecycle.submit(voucher, comment);
         repository.flush();
         platform.notifyChange(AGGREGATE_TYPE, id);
         return status;
@@ -179,10 +188,17 @@ public class SampleVoucherService {
     @PreAuthorize("hasAuthority('tst.voucher:approve')")
     @Transactional
     public SampleVoucher approve(UUID id, long expectedVersion) {
+        return approve(id, expectedVersion, null);
+    }
+
+    /** Như {@link #approve(UUID, long)}, kèm ý kiến của người duyệt (tùy chọn). */
+    @PreAuthorize("hasAuthority('tst.voucher:approve')")
+    @Transactional
+    public SampleVoucher approve(UUID id, long expectedVersion, @Nullable String comment) {
         SampleVoucher voucher = find(id);
         ETags.requireVersion(voucher, expectedVersion);
         awaitAfterVersionCheck();
-        DocumentStatus status = lifecycle.approve(voucher);
+        DocumentStatus status = lifecycle.approve(voucher, comment, null);
         SampleVoucher saved = repository.saveAndFlush(voucher);
         platform.notifyChange(AGGREGATE_TYPE, id);
         if (status == DocumentStatus.APPROVED) {
@@ -251,12 +267,49 @@ public class SampleVoucherService {
     /** Duyệt kèm xin dùng ngoại lệ tách nhiệm (ADR 0022), không kiểm phiên bản và không ghi outbox. */
     @Transactional
     public DocumentStatus approve(UUID id, String exceptionReason) {
-        return lifecycle.approve(find(id), exceptionReason);
+        return lifecycle.approve(find(id), null, exceptionReason);
+    }
+
+    /** Duyệt kèm ý kiến và (tùy chọn) lý do ngoại lệ tách nhiệm, không kiểm phiên bản và không ghi outbox. */
+    @Transactional
+    public DocumentStatus approve(UUID id, @Nullable String comment, @Nullable String exceptionReason) {
+        return lifecycle.approve(find(id), comment, exceptionReason);
     }
 
     @Transactional
     public DocumentStatus returnToDraft(UUID id) {
-        return lifecycle.returnToDraft(find(id));
+        return lifecycle.returnToDraft(find(id), "Cần sửa lại số tiền");
+    }
+
+    /** Trả về nháp kèm ý kiến (bắt buộc), không kiểm quyền: dành cho test của khung chứng từ. */
+    @Transactional
+    public DocumentStatus returnToDraft(UUID id, @Nullable String comment) {
+        return lifecycle.returnToDraft(find(id), comment);
+    }
+
+    /** Trả về nháp theo luồng nghiệp vụ: kiểm quyền duyệt, đọc {@code If-Match}, báo change feed. */
+    @PreAuthorize("hasAuthority('tst.voucher:approve')")
+    @Transactional
+    public SampleVoucher returnVoucher(UUID id, long expectedVersion, @Nullable String comment) {
+        SampleVoucher voucher = find(id);
+        ETags.requireVersion(voucher, expectedVersion);
+        lifecycle.returnToDraft(voucher, comment);
+        SampleVoucher saved = repository.saveAndFlush(voucher);
+        platform.notifyChange(AGGREGATE_TYPE, id);
+        return saved;
+    }
+
+    /** Lịch sử của chứng từ (sửa, trình, trả về, duyệt), kiểm quyền đọc. */
+    @PreAuthorize("hasAuthority('tst.voucher:read')")
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> history(UUID id) {
+        return lifecycle.history(find(id));
+    }
+
+    /** Lịch sử không kiểm quyền, cho test của khung chứng từ. */
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> historyOf(UUID id) {
+        return lifecycle.history(find(id));
     }
 
     @Transactional

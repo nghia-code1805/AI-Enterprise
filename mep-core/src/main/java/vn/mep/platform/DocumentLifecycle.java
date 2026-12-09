@@ -1,5 +1,7 @@
 package vn.mep.platform;
 
+import java.util.List;
+import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentStatus;
 
@@ -13,9 +15,10 @@ import vn.mep.platform.kernel.DocumentStatus;
  * được ghi hoặc cùng mất. Chứng từ truyền vào phải là thực thể đã lưu (có {@code id}) và đang được quản lý trong
  * transaction đó; hàm đổi trạng thái của chính đối tượng này, {@code version} tăng khi flush.
  * <p>
- * <b>Từ chối transaction chỉ đọc</b> ({@code @Transactional(readOnly = true)} hoặc transaction đã đặt {@code readOnly}):
+ * <b>Các hàm đổi trạng thái từ chối transaction chỉ đọc</b> ({@code @Transactional(readOnly = true)} hoặc transaction đã
+ * đặt {@code readOnly}; riêng {@link #history} chạy được vì không ghi gì):
  * ném {@code IllegalStateException} (lỗi lập trình, không phải lỗi nghiệp vụ). Hibernate không flush trong transaction
- * chỉ đọc, nên nếu không chặn thì trạng thái chỉ đổi trong bộ nhớ còn database không đổi, và không có lỗi nào báo. Cả bốn
+ * chỉ đọc, nên nếu không chặn thì trạng thái chỉ đổi trong bộ nhớ còn database không đổi, và không có lỗi nào báo. Mọi
  * hàm còn kiểm chứng từ đã lưu và thuộc tenant của phiên ({@code TenantContext}); sai thì cũng {@code IllegalStateException}.
  * <p>
  * <b>Không tự ghi outbox:</b> module nghiệp vụ gọi {@link PlatformApi#publish} với sự kiện của mình (ví dụ
@@ -26,8 +29,16 @@ import vn.mep.platform.kernel.DocumentStatus;
  * (trạng thái nguồn, tách nhiệm người lập – người duyệt). Lỗi nghiệp vụ là {@code BusinessException} với mã
  * {@code DocumentErrorCode}: {@code DOCUMENT_INVALID_STATE} (409), {@code SELF_APPROVAL} (403),
  * {@code SEPARATION_VIOLATION} (403), {@code APPROVER_NOT_ELIGIBLE} (403), {@code NUMBERING_UNAVAILABLE} (503).
+ * <p>
+ * <b>Ý kiến của người thao tác</b> (mục 10.4, ADR 0026): trình, trả về và duyệt nhận một {@code comment} tối đa
+ * {@value #MAX_COMMENT_LENGTH} ký tự (bỏ khoảng trắng hai đầu; chuỗi trống coi như không có) và ghi vào lịch sử cùng dòng hành
+ * động. Ý kiến <b>bắt buộc khi trả về nháp</b> (người lập cần biết sửa gì); thiếu hoặc quá dài thì {@code MEP-API-VALIDATION}
+ * (400, {@code errors[]} có field {@code comment}), chứng từ không đổi. Lịch sử đọc bằng {@link #history}.
  */
 public interface DocumentLifecycle {
+
+    /** Độ dài tối đa của ý kiến (khớp cột {@code plt.document_event.comment}). */
+    int MAX_COMMENT_LENGTH = 500;
 
     /**
      * Gửi duyệt chứng từ nháp. Luồng duyệt quyết định chứng từ chờ duyệt ({@code PENDING_APPROVAL}) hay không cần ai duyệt:
@@ -38,6 +49,13 @@ public interface DocumentLifecycle {
      *     {@code NUMBERING_UNAVAILABLE} khi cần cấp số mà chưa cấp được
      */
     DocumentStatus submit(DocumentEntity document);
+
+    /**
+     * Như {@link #submit(DocumentEntity)}, kèm ý kiến của người trình (tùy chọn).
+     *
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-API-VALIDATION} khi ý kiến quá dài
+     */
+    DocumentStatus submit(DocumentEntity document, @Nullable String comment);
 
     /**
      * Người dùng hiện tại duyệt chứng từ đang chờ. Người duyệt không được là người lập ({@code createdBy}). Luồng nhiều
@@ -54,26 +72,40 @@ public interface DocumentLifecycle {
     DocumentStatus approve(DocumentEntity document);
 
     /**
-     * Như {@link #approve(DocumentEntity)} nhưng người duyệt xin dùng <b>ngoại lệ tách nhiệm</b> (ADR 0022) khi đã sửa, trình
-     * hoặc trả về chứng từ này. Người đã duyệt một cấp khác của chứng từ vẫn bị từ chối, có hay không có ngoại lệ (một người
-     * không duyệt hai cấp). Ngoại lệ chỉ có hiệu lực khi tenant đã bật cài đặt
-     * {@code separation.director-exception.enabled}, người duyệt giữ quyền {@code platform.separation-exception:approve} và
-     * {@code reason} dài từ 10 đến 500 ký tự; khi đó lần duyệt ghi một dòng {@code plt.separation_exception} (lên báo cáo hậu
-     * kiểm) và dòng lịch sử mang ý kiến {@code SEPARATION_EXCEPTION}. Không có xung đột thì {@code reason} bị bỏ qua và lần
-     * duyệt như thường. Ngoại lệ <b>không</b> bỏ ràng buộc người lập không tự duyệt.
+     * Như {@link #approve(DocumentEntity)} kèm ý kiến của người duyệt (tùy chọn) và, khi cần, lý do xin dùng <b>ngoại lệ tách
+     * nhiệm</b> (ADR 0022) vì người duyệt đã sửa, trình hoặc trả về chứng từ này. {@code exceptionReason} khác {@code null}
+     * và có xung đột thì lần duyệt <b>tự dùng ngoại lệ</b>; ngoại lệ chỉ có hiệu lực khi tenant đã bật cài đặt
+     * {@code separation.director-exception.enabled}, người duyệt giữ quyền {@code platform.separation-exception:approve} và lý
+     * do dài từ 10 đến 500 ký tự, khi đó ghi một dòng {@code plt.separation_exception} (lên báo cáo hậu kiểm) và đánh dấu
+     * {@code separationException} ở dòng lịch sử. Không có xung đột thì {@code exceptionReason} bị bỏ qua. Người đã duyệt một
+     * cấp khác của chứng từ vẫn bị từ chối, có hay không có ngoại lệ (một người không duyệt hai cấp), và ngoại lệ <b>không</b>
+     * bỏ ràng buộc người lập không tự duyệt.
+     * <p>
+     * Ý kiến và lý do ngoại lệ là hai thứ khác nhau: ý kiến hiện ở lịch sử duyệt cho người cùng làm việc, lý do ghi ở
+     * {@code plt.separation_exception} cho báo cáo hậu kiểm. Đừng truyền ý kiến vào chỗ của lý do.
      *
-     * @throws vn.mep.platform.kernel.BusinessException như {@link #approve(DocumentEntity)}, và {@code SEPARATION_VIOLATION}
-     *     khi có xung đột mà ngoại lệ không đủ điều kiện
+     * @throws vn.mep.platform.kernel.BusinessException như {@link #approve(DocumentEntity)}; {@code MEP-API-VALIDATION} khi ý
+     *     kiến quá dài; {@code SEPARATION_VIOLATION} khi có xung đột mà ngoại lệ không đủ điều kiện
      */
-    DocumentStatus approve(DocumentEntity document, String reason);
+    DocumentStatus approve(DocumentEntity document, @Nullable String comment, @Nullable String exceptionReason);
 
     /**
-     * Trả chứng từ đang chờ duyệt về nháp để người lập sửa tiếp. Không cấp số.
+     * Trả chứng từ đang chờ duyệt về nháp để người lập sửa tiếp. Không cấp số. {@code comment} (lý do trả về) là bắt buộc:
+     * {@code null} hay chuỗi trống bị từ chối (400) để service chuyển thẳng giá trị client gửi.
      *
      * @return {@code DRAFT}
-     * @throws vn.mep.platform.kernel.BusinessException {@code DOCUMENT_INVALID_STATE} khi chứng từ không đang chờ duyệt
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-API-VALIDATION} khi thiếu hoặc quá dài ý kiến;
+     *     {@code DOCUMENT_INVALID_STATE} khi chứng từ không đang chờ duyệt
      */
-    DocumentStatus returnToDraft(DocumentEntity document);
+    DocumentStatus returnToDraft(DocumentEntity document, @Nullable String comment);
+
+    /**
+     * Lịch sử hành động của chứng từ theo thứ tự ghi (sửa, trình, trả về, duyệt từng cấp), mỗi dòng kèm người, thời điểm và ý
+     * kiến. Không kiểm quyền: service gọi vào kiểm quyền đọc chứng từ trước khi trả cho client. Chứng từ phải đã lưu và thuộc
+     * tenant của phiên; chạy được trong transaction chỉ đọc (ngoại lệ của luật từ chối transaction chỉ đọc
+     * ở đầu interface, vì hàm này không ghi gì).
+     */
+    List<DocumentHistoryEntry> history(DocumentEntity document);
 
     /**
      * Ghi sổ chứng từ đã duyệt: tính SHA-256 của {@code contentForHash()} và đặt vào chứng từ; từ đây database chặn mọi sửa

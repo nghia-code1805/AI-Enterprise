@@ -1286,7 +1286,7 @@ public final class ArchFixtures {
             lifecycle.submit(document);
             lifecycle.approve(document);
             lifecycle.markPosted(document);
-            lifecycle.returnToDraft(document);
+            lifecycle.returnToDraft(document, "Cần sửa lại");
         }
     }
 

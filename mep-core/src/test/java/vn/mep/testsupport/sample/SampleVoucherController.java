@@ -3,6 +3,7 @@ package vn.mep.testsupport.sample;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.ETags;
 
 /**
@@ -76,8 +78,9 @@ public class SampleVoucherController {
      * {@code Idempotency-Key}) thấy {@code version} đã tăng và {@code ETag} là phiên bản vừa ghi.
      */
     @PostMapping("/{id}/submit")
-    public ResponseEntity<VoucherView> submit(@PathVariable("id") UUID id) {
-        service.submit(id);
+    public ResponseEntity<VoucherView> submit(
+            @PathVariable("id") UUID id, @RequestBody(required = false) @Nullable DecisionRequest request) {
+        service.submit(id, request == null ? null : request.comment());
         return withETag(service.get(id));
     }
 
@@ -85,9 +88,26 @@ public class SampleVoucherController {
     @PostMapping("/{id}/approve")
     public ResponseEntity<VoucherView> approve(
             @PathVariable("id") UUID id,
-            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch) {
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @RequestBody(required = false) @Nullable DecisionRequest request) {
         long expectedVersion = ETags.parseIfMatch(ifMatch);
-        return withETag(service.approve(id, expectedVersion));
+        return withETag(service.approve(id, expectedVersion, request == null ? null : request.comment()));
+    }
+
+    /** Trả chứng từ về nháp, cần {@code If-Match} và ý kiến (lý do) trong body. */
+    @PostMapping("/{id}/return")
+    public ResponseEntity<VoucherView> returnToDraft(
+            @PathVariable("id") UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @RequestBody(required = false) @Nullable DecisionRequest request) {
+        long expectedVersion = ETags.parseIfMatch(ifMatch);
+        return withETag(service.returnVoucher(id, expectedVersion, request == null ? null : request.comment()));
+    }
+
+    /** Lịch sử sửa, trình, trả về và duyệt của chứng từ. */
+    @GetMapping("/{id}/history")
+    public List<DocumentHistoryEntry> history(@PathVariable("id") UUID id) {
+        return service.history(id);
     }
 
     @DeleteMapping("/{id}")
@@ -114,6 +134,9 @@ public class SampleVoucherController {
 
     /** Body của {@code POST}: mã và số tiền (chuỗi hoặc số trong JSON). */
     public record CreateRequest(String code, BigDecimal amount) {}
+
+    /** Body (tùy chọn) của trình, duyệt và trả về: ý kiến của người thao tác. */
+    public record DecisionRequest(@Nullable String comment) {}
 
     /** Body của {@code PUT}: số tiền mới. */
     public record AmountRequest(BigDecimal amount) {}

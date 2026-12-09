@@ -78,7 +78,7 @@ Như `@MepWorkerIntegrationTest` nhưng `webEnvironment = RANDOM_PORT` và `mana
 ## Test bắt buộc theo loại thay đổi
 
 - Bảng có `tenant_id`: phiên tenant B không đọc, không ghi được dữ liệu tenant A (cả truy vấn viết tay).
-- Chứng từ: đi đúng vòng đời; người lập không tự duyệt được; người đã sửa, trình, trả về không duyệt được (`DocumentSeparationIT`, `SeparationRulesTest`), luồng nhiều cấp theo hạn mức và vai trò (`ApprovalFlowIT`); số chứng từ chỉ cấp khi duyệt, không trùng khi hai người duyệt đồng thời; đã ghi sổ thì không sửa/xóa, chỉ đảo; không lùi trạng thái đã duyệt (`MEP04`) và không sửa dòng khi đầu đã ghi sổ (`SharedTriggersIT`, `DocumentLifecycleIT`, cổng `DocumentFlowGateIT`).
+- Chứng từ: đi đúng vòng đời; người lập không tự duyệt được; ý kiến bắt buộc khi trả về nháp, tối đa 500 ký tự và không giả được dấu ngoại lệ (`DocumentCommentIT`); người đã sửa, trình, trả về không duyệt được (`DocumentSeparationIT`, `SeparationRulesTest`), luồng nhiều cấp theo hạn mức và vai trò (`ApprovalFlowIT`); số chứng từ chỉ cấp khi duyệt, không trùng khi hai người duyệt đồng thời; đã ghi sổ thì không sửa/xóa, chỉ đảo; không lùi trạng thái đã duyệt (`MEP04`) và không sửa dòng khi đầu đã ghi sổ (`SharedTriggersIT`, `DocumentLifecycleIT`, cổng `DocumentFlowGateIT`).
 - Sự kiện hạch toán: bút toán đúng tài khoản theo mục 6, tổng Nợ = tổng Có; kỳ đã khóa hoặc thiếu quy tắc → sự kiện chuyển trạng thái lỗi; một sự kiện xử lý hai lần không sinh hai bút toán.
 - Tham số pháp lý: tra theo ngày, ca chuyển giao giữa hai mức.
 - Quyền: thiếu quyền → bị từ chối ở tầng service.

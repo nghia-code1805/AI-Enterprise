@@ -24,6 +24,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cài đặt của tenant | `TenantSetting` / `TenantSettingKey` | `plt.tenant_setting` | platform |
 | Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
 | Mã loại đứng đầu số chứng từ | `numberPrefix` | — (`DocumentEntity.numberPrefix()`) | platform |
+| Ý kiến của người trình, trả về, duyệt | `comment` | `plt.document_event.comment` | platform |
+| Dòng lịch sử chứng từ trả cho module nghiệp vụ | `DocumentHistoryEntry` | `plt.document_event` (`DocumentLifecycle.history`) | platform |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý | `LegalParam` | `plt.legal_param` | platform |
 | Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |

@@ -32,11 +32,12 @@ class DocumentEventStore {
             DocumentAction action,
             @Nullable Integer levelNo,
             UUID actorId,
-            @Nullable String comment) {
+            @Nullable String comment,
+            boolean separationException) {
         jdbc.sql("""
                         insert into plt.document_event (id, tenant_id, document_type, document_id, action, level_no,
-                            actor_id, occurred_at, comment)
-                        values (:id, :tenant, :type, :document, :action, :level, :actor, :now, :comment)
+                            actor_id, occurred_at, comment, separation_exception)
+                        values (:id, :tenant, :type, :document, :action, :level, :actor, :now, :comment, :exception)
                         """)
                 .param("id", Ids.newId())
                 .param("tenant", tenantId)
@@ -47,13 +48,14 @@ class DocumentEventStore {
                 .param("actor", actorId)
                 .param("now", Timestamp.from(clock.instant()))
                 .param("comment", comment)
+                .param("exception", separationException)
                 .update();
     }
 
     /** Lịch sử của một chứng từ theo thứ tự ghi. */
     List<DocumentEvent> history(String documentType, UUID documentId) {
         return jdbc.sql("""
-                        select action, level_no, actor_id, occurred_at, comment
+                        select action, level_no, actor_id, occurred_at, comment, separation_exception
                         from plt.document_event
                         where document_type = :type and document_id = :document
                         order by seq
@@ -68,7 +70,8 @@ class DocumentEventStore {
                             levelNo,
                             rs.getObject("actor_id", UUID.class),
                             rs.getTimestamp("occurred_at").toInstant(),
-                            rs.getString("comment"));
+                            rs.getString("comment"),
+                            rs.getBoolean("separation_exception"));
                 })
                 .list();
     }

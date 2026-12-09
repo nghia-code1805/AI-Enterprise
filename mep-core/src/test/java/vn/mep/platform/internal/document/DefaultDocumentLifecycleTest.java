@@ -4,6 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.ArrayDeque;
@@ -23,9 +30,11 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.internal.json.PlatformJson;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentErrorCode;
@@ -186,7 +195,7 @@ class DefaultDocumentLifecycleTest {
     void returnToDraftFromPending() {
         TestDocument document = pending();
 
-        DocumentStatus status = inTenant(() -> lifecycle().returnToDraft(document));
+        DocumentStatus status = inTenant(() -> lifecycle().returnToDraft(document, "Sai số tiền"));
 
         assertThat(status).isEqualTo(DocumentStatus.DRAFT);
         assertThat(document.getStatus()).isEqualTo(DocumentStatus.DRAFT);
@@ -195,12 +204,208 @@ class DefaultDocumentLifecycleTest {
     }
 
     @Test
+    void returnToDraftNeedsACommentAndChangesNothingWithout() {
+        TestDocument document = pending();
+
+        for (String missing : new String[] {null, "", "   \t "}) {
+            Throwable thrown = catchThrowable(() -> inTenant(() -> lifecycle().returnToDraft(document, missing)));
+
+            assertThat(thrown).isInstanceOfSatisfying(BusinessException.class, business -> {
+                assertThat(business.errorCode()).isEqualTo(CommonErrorCode.VALIDATION);
+                assertThat(business.violations())
+                        .extracting(violation -> violation.field())
+                        .containsExactly("comment");
+            });
+        }
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        verify(events, never()).record(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void commentIsTrimmedAndRecordedOnEveryDecision() {
+        TestDocument draft = savedDraft();
+        flow.onSubmit(ApprovalOutcome.PENDING);
+        inTenant(() -> lifecycle().submit(draft, "  Nhờ duyệt gấp  "));
+        verify(events)
+                .record(
+                        eq(TENANT),
+                        eq("TEST_DOC"),
+                        any(),
+                        eq(DocumentAction.SUBMIT),
+                        isNull(),
+                        any(),
+                        eq("Nhờ duyệt gấp"),
+                        eq(false));
+
+        TestDocument toReturn = pending();
+        inTenant(() -> lifecycle().returnToDraft(toReturn, "  Sai đơn giá dòng 2 "));
+        verify(events)
+                .record(
+                        eq(TENANT),
+                        eq("TEST_DOC"),
+                        any(),
+                        eq(DocumentAction.RETURN),
+                        isNull(),
+                        any(),
+                        eq("Sai đơn giá dòng 2"),
+                        eq(false));
+
+        TestDocument toApprove = pending();
+        asUser(APPROVER, () -> lifecycle().approve(toApprove, " Đã đối chiếu hợp đồng ", null));
+        verify(events)
+                .record(
+                        eq(TENANT),
+                        eq("TEST_DOC"),
+                        any(),
+                        eq(DocumentAction.APPROVE),
+                        any(),
+                        eq(APPROVER),
+                        eq("Đã đối chiếu hợp đồng"),
+                        eq(false));
+    }
+
+    @Test
+    void blankCommentOnSubmitAndApproveIsRecordedAsNone() {
+        TestDocument draft = savedDraft();
+        flow.onSubmit(ApprovalOutcome.PENDING);
+        inTenant(() -> lifecycle().submit(draft, "   "));
+        verify(events)
+                .record(
+                        eq(TENANT),
+                        eq("TEST_DOC"),
+                        any(),
+                        eq(DocumentAction.SUBMIT),
+                        isNull(),
+                        any(),
+                        isNull(),
+                        eq(false));
+
+        TestDocument toApprove = pending();
+        asUser(APPROVER, () -> lifecycle().approve(toApprove));
+        verify(events)
+                .record(
+                        eq(TENANT),
+                        eq("TEST_DOC"),
+                        any(),
+                        eq(DocumentAction.APPROVE),
+                        any(),
+                        eq(APPROVER),
+                        isNull(),
+                        eq(false));
+    }
+
+    @Test
+    void commentLongerThanLimitIsRejectedBeforeAnythingElse() {
+        TestDocument document = pending();
+        String exactly = "ý".repeat(DocumentLifecycle.MAX_COMMENT_LENGTH);
+        String tooLong = exactly + "!";
+
+        flow.onApprove(ApprovalOutcome.APPROVED);
+        assertThat(asUser(APPROVER, () -> lifecycle().approve(document, exactly, null)))
+                .isEqualTo(DocumentStatus.APPROVED);
+
+        TestDocument other = pending();
+        Throwable thrown =
+                catchThrowable(() -> asUser(APPROVER, () -> lifecycle().approve(other, tooLong, null)));
+        assertThat(thrown).isInstanceOfSatisfying(BusinessException.class, business -> {
+            assertThat(business.errorCode()).isEqualTo(CommonErrorCode.VALIDATION);
+            assertThat(business.violations())
+                    .extracting(violation -> violation.field())
+                    .containsExactly("comment");
+        });
+        assertThat(other.getStatus()).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+    }
+
+    @Test
+    void invalidCommentIsRejectedBeforeStateAndBeforeLockingTheDocument() {
+        // Chứng từ nháp: nếu kiểm trạng thái trước thì ra DOCUMENT_INVALID_STATE (409) thay vì VALIDATION (400).
+        TestDocument draft = savedDraft();
+        String tooLong = "x".repeat(DocumentLifecycle.MAX_COMMENT_LENGTH + 1);
+
+        for (Runnable call : List.<Runnable>of(
+                () -> lifecycle().returnToDraft(draft, null),
+                () -> lifecycle().submit(draft, tooLong),
+                () -> lifecycle().approve(draft, tooLong, null))) {
+            Throwable thrown = catchThrowable(() -> asUser(APPROVER, () -> {
+                call.run();
+                return null;
+            }));
+            assertThat(thrown)
+                    .isInstanceOfSatisfying(
+                            BusinessException.class,
+                            business -> assertThat(business.errorCode()).isEqualTo(CommonErrorCode.VALIDATION));
+        }
+        verify(entityManager, never()).lock(any(), any());
+    }
+
+    @Test
+    void commentLimitCountsCodePoints() {
+        TestDocument document = pending();
+        flow.onApprove(ApprovalOutcome.APPROVED);
+        String emoji = Character.toString(0x1F600).repeat(DocumentLifecycle.MAX_COMMENT_LENGTH);
+
+        assertThat(asUser(APPROVER, () -> lifecycle().approve(document, emoji, null)))
+                .isEqualTo(DocumentStatus.APPROVED);
+    }
+
+    @Test
+    void commentDoesNotReplaceTheExceptionReason() {
+        TestDocument document = pending();
+        UUID id = document.requireId();
+        when(events.history("TEST_DOC", id))
+                .thenReturn(List.of(
+                        new DocumentEvent(DocumentAction.EDIT, null, APPROVER, java.time.Instant.EPOCH, null, false)));
+
+        Throwable thrown =
+                catchThrowable(() -> asUser(APPROVER, () -> lifecycle().approve(document, "Ý kiến", null)));
+
+        // Không có ngoại lệ thì xung đột bị từ chối, ý kiến không thay được lý do ngoại lệ.
+        assertThat(thrown)
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        business -> assertThat(business.errorCode()).isEqualTo(DocumentErrorCode.SEPARATION_VIOLATION));
+        verify(events, never())
+                .record(any(), any(), any(), eq(DocumentAction.APPROVE), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void historyMapsEveryEventIncludingExceptionFlag() {
+        TestDocument document = savedDraft();
+        UUID id = document.requireId();
+        java.time.Instant t = java.time.Instant.parse("2026-12-10T01:02:03Z");
+        when(events.history("TEST_DOC", id))
+                .thenReturn(List.of(
+                        new DocumentEvent(DocumentAction.SUBMIT, null, CREATOR, t, "Nhờ duyệt", false),
+                        new DocumentEvent(DocumentAction.APPROVE, 1, APPROVER, t.plusSeconds(60), null, true)));
+
+        var history = inTenant(() -> lifecycle().history(document));
+
+        assertThat(history).hasSize(2);
+        assertThat(history.get(0).action()).isEqualTo(vn.mep.platform.DocumentHistoryEntry.Action.SUBMIT);
+        assertThat(history.get(0).comment()).isEqualTo("Nhờ duyệt");
+        assertThat(history.get(1).levelNo()).isEqualTo(1);
+        assertThat(history.get(1).separationException()).isTrue();
+        assertThat(history.get(1).actorId()).isEqualTo(APPROVER);
+    }
+
+    @Test
+    void historyActionsMirrorTheInternalEnum() {
+        assertThat(java.util.Arrays.stream(vn.mep.platform.DocumentHistoryEntry.Action.values())
+                        .map(Enum::name))
+                .containsExactly(java.util.Arrays.stream(DocumentAction.values())
+                        .map(Enum::name)
+                        .toArray(String[]::new));
+    }
+
+    @Test
     void returnToDraftFromDraftOrApprovedIsInvalidState() {
         TestDocument draft = savedDraft();
         TestDocument approved = approved();
 
-        assertInvalidState(catchThrowable(() -> inTenant(() -> lifecycle().returnToDraft(draft))), "Chờ duyệt");
-        assertInvalidState(catchThrowable(() -> inTenant(() -> lifecycle().returnToDraft(approved))), "Chờ duyệt");
+        assertInvalidState(
+                catchThrowable(() -> inTenant(() -> lifecycle().returnToDraft(draft, "Lý do"))), "Chờ duyệt");
+        assertInvalidState(
+                catchThrowable(() -> inTenant(() -> lifecycle().returnToDraft(approved, "Lý do"))), "Chờ duyệt");
         assertThat(approved.getStatus()).isEqualTo(DocumentStatus.APPROVED);
     }
 
@@ -285,7 +490,9 @@ class DefaultDocumentLifecycleTest {
                 new Operation("submit", this::savedDraft, (lifecycle, document) -> lifecycle.submit(document)),
                 new Operation("approve", this::pending, (lifecycle, document) -> lifecycle.approve(document)),
                 new Operation(
-                        "returnToDraft", this::pending, (lifecycle, document) -> lifecycle.returnToDraft(document)),
+                        "returnToDraft",
+                        this::pending,
+                        (lifecycle, document) -> lifecycle.returnToDraft(document, "Lý do")),
                 new Operation("markPosted", this::approved, (lifecycle, document) -> lifecycle.markPosted(document)));
     }
 

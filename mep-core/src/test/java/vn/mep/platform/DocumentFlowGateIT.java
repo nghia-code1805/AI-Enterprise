@@ -454,6 +454,56 @@ class DocumentFlowGateIT {
                 });
     }
 
+    // ---- ý kiến người duyệt (ADR 0026) ----
+
+    @Test
+    void decisionCommentsTravelOverHttpAndAppearInTheHistory() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        MepAuthenticationToken creator = user(tenant, CREATE, UPDATE, READ);
+        MepAuthenticationToken approver = user(tenant, APPROVE, READ);
+        UUID id = idOf(mvc.perform(postJson(VOUCHERS, createBody("5000")).with(authentication(creator)))
+                .andExpect(status().isCreated())
+                .andReturn());
+        MvcResult submitted = mvc.perform(
+                        postJson(VOUCHERS + "/" + id + "/submit", "{\"comment\":\"  Nhờ duyệt trước thứ Sáu \"}")
+                                .with(authentication(creator)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String etag = etagOf(submitted);
+
+        // Trả về mà thiếu ý kiến: 400 theo field, chứng từ không đổi.
+        mvc.perform(postJson(VOUCHERS + "/" + id + "/return", "{}")
+                        .header(IF_MATCH, etag)
+                        .with(authentication(approver)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEP-API-VALIDATION"))
+                .andExpect(jsonPath("$.errors[0].field").value("comment"));
+        mvc.perform(get(VOUCHERS + "/" + id).with(authentication(approver)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+
+        mvc.perform(postJson(VOUCHERS + "/" + id + "/return", "{\"comment\":\"Sai số tiền, kiểm lại hợp đồng\"}")
+                        .header(IF_MATCH, etag)
+                        .with(authentication(approver)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+
+        mvc.perform(get(VOUCHERS + "/" + id + "/history").with(authentication(approver)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].action").value("SUBMIT"))
+                .andExpect(jsonPath("$[0].comment").value("Nhờ duyệt trước thứ Sáu"))
+                .andExpect(jsonPath("$[0].actorId")
+                        .value(TestPrincipals.userIdOf(creator).toString()))
+                .andExpect(jsonPath("$[1].action").value("RETURN"))
+                .andExpect(jsonPath("$[1].comment").value("Sai số tiền, kiểm lại hợp đồng"))
+                .andExpect(jsonPath("$[1].separationException").value(false));
+
+        // Người không có quyền đọc không xem được lịch sử.
+        mvc.perform(get(VOUCHERS + "/" + id + "/history").with(authentication(user(tenant, CREATE))))
+                .andExpect(status().isForbidden());
+    }
+
     // ---- dựng yêu cầu ----
 
     private static String createBody(String amount) {

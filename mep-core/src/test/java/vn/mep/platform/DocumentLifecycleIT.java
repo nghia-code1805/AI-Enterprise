@@ -102,7 +102,7 @@ class DocumentLifecycleIT {
         List<Supplier<DocumentStatus>> operations = List.of(
                 () -> lifecycle.submit(voucher),
                 () -> lifecycle.approve(voucher),
-                () -> lifecycle.returnToDraft(voucher),
+                () -> lifecycle.returnToDraft(voucher, "Cần sửa lại"),
                 () -> lifecycle.markPosted(voucher));
         for (Supplier<DocumentStatus> operation : operations) {
             Throwable thrown = catchThrowable(() -> as(tenant, APPROVER_ONE, operation));

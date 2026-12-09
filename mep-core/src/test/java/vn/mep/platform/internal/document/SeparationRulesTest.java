@@ -116,6 +116,6 @@ class SeparationRulesTest {
     }
 
     private static DocumentEvent event(DocumentAction action, Integer level, UUID actor) {
-        return new DocumentEvent(action, level, actor, T0, null);
+        return new DocumentEvent(action, level, actor, T0, null, false);
     }
 }

@@ -352,14 +352,18 @@ class DocumentSeparationIT {
         assertThat(status).isEqualTo(DocumentStatus.APPROVED);
         assertThat(statusOf(tenant, id)).isEqualTo("APPROVED");
         assertThat(exceptionCount(tenant, id)).isEqualTo(1);
-        String comment = tx(
+        // ADR 0026: dấu ngoại lệ là cột riêng, cột ý kiến để dành cho người dùng (ở đây không nhập ý kiến).
+        var approveRow = tx(
                 tenant,
-                () -> jdbc.sql("select comment from plt.document_event"
+                () -> jdbc.sql("select comment, separation_exception from plt.document_event"
                                 + " where document_id = :id and action = 'APPROVE'")
                         .param("id", id)
-                        .query(String.class)
+                        .query((rs, n) -> java.util.Map.entry(
+                                java.util.Optional.ofNullable(rs.getString("comment")),
+                                rs.getBoolean("separation_exception")))
                         .single());
-        assertThat(comment).isEqualTo("SEPARATION_EXCEPTION");
+        assertThat(approveRow.getKey()).isEmpty();
+        assertThat(approveRow.getValue()).isTrue();
 
         var page = as(
                 tenant,

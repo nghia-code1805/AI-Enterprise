@@ -15,10 +15,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.internal.setting.TenantSettingKey;
 import vn.mep.platform.internal.setting.TenantSettingService;
 import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentErrorCode;
@@ -58,9 +60,6 @@ import vn.mep.platform.kernel.TenantContext;
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
 class DefaultDocumentLifecycle implements DocumentLifecycle {
-
-    /** Ý kiến ghi vào dòng APPROVE của lịch sử khi lần duyệt dùng ngoại lệ tách nhiệm. */
-    static final String SEPARATION_EXCEPTION_COMMENT = "SEPARATION_EXCEPTION";
 
     /** Quyền xác nhận ngoại lệ tách nhiệm (Giám đốc). */
     static final String EXCEPTION_PERMISSION = "platform.separation-exception:approve";
@@ -112,12 +111,25 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     @Override
     public DocumentStatus submit(DocumentEntity document) {
+        return submit(document, null);
+    }
+
+    @Override
+    public DocumentStatus submit(DocumentEntity document, @Nullable String comment) {
         requireWritableTransaction();
+        @Nullable String note = normalizeComment(comment, false);
         DocumentRef ref = refOf(document);
         lockForDecision(document);
         requireStatus(document, DocumentStatus.DRAFT, "gửi duyệt");
         events.record(
-                ref.tenantId(), ref.documentType(), ref.documentId(), DocumentAction.SUBMIT, null, actorId(), null);
+                ref.tenantId(),
+                ref.documentType(),
+                ref.documentId(),
+                DocumentAction.SUBMIT,
+                null,
+                actorId(),
+                note,
+                false);
         if (flow().onSubmit(ref) == ApprovalOutcome.PENDING) {
             document.markSubmitted();
         } else {
@@ -129,16 +141,18 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     @Override
     public DocumentStatus approve(DocumentEntity document) {
-        return approveInternal(document, null);
+        return approveInternal(document, null, null);
     }
 
     @Override
-    public DocumentStatus approve(DocumentEntity document, String reason) {
-        return approveInternal(document, java.util.Objects.requireNonNull(reason, "reason"));
+    public DocumentStatus approve(DocumentEntity document, @Nullable String comment, @Nullable String exceptionReason) {
+        return approveInternal(document, comment, exceptionReason);
     }
 
-    private DocumentStatus approveInternal(DocumentEntity document, @Nullable String exceptionReason) {
+    private DocumentStatus approveInternal(
+            DocumentEntity document, @Nullable String comment, @Nullable String exceptionReason) {
         requireWritableTransaction();
+        @Nullable String note = normalizeComment(comment, false);
         DocumentRef base = refOf(document);
         lockForDecision(document);
         requireStatus(document, DocumentStatus.PENDING_APPROVAL, "duyệt");
@@ -168,7 +182,8 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
                 DocumentAction.APPROVE,
                 ref.currentLevel(),
                 approver.userId(),
-                usesException ? SEPARATION_EXCEPTION_COMMENT : null);
+                note,
+                usesException);
         if (usesException) {
             exceptions.record(
                     ref.tenantId(),
@@ -234,15 +249,65 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
     }
 
     @Override
-    public DocumentStatus returnToDraft(DocumentEntity document) {
+    public DocumentStatus returnToDraft(DocumentEntity document, @Nullable String comment) {
         requireWritableTransaction();
+        @Nullable String note = normalizeComment(comment, true);
         DocumentRef ref = refOf(document);
         lockForDecision(document);
         requireStatus(document, DocumentStatus.PENDING_APPROVAL, "trả về nháp");
         events.record(
-                ref.tenantId(), ref.documentType(), ref.documentId(), DocumentAction.RETURN, null, actorId(), null);
+                ref.tenantId(),
+                ref.documentType(),
+                ref.documentId(),
+                DocumentAction.RETURN,
+                null,
+                actorId(),
+                note,
+                false);
         document.markReturnedToDraft();
         return document.getStatus();
+    }
+
+    @Override
+    public List<DocumentHistoryEntry> history(DocumentEntity document) {
+        DocumentRef ref = refOf(document);
+        return events.history(ref.documentType(), ref.documentId()).stream()
+                .map(event -> new DocumentHistoryEntry(
+                        DocumentHistoryEntry.Action.valueOf(event.action().name()),
+                        event.levelNo(),
+                        event.actorId(),
+                        event.occurredAt(),
+                        event.comment(),
+                        event.separationException()))
+                .toList();
+    }
+
+    /**
+     * Ý kiến của người thao tác (ADR 0026): bỏ khoảng trắng hai đầu, chuỗi trống là không có. Kiểm trước mọi việc khác để lỗi
+     * nhập liệu (400) đến trước lỗi trạng thái (409) và chứng từ không bị khóa vô ích.
+     *
+     * Độ dài đếm theo ký tự (code point) như {@code varchar(500)}, không theo đơn vị UTF-16.
+     *
+     * @param required {@code true} khi ý kiến bắt buộc (trả về nháp)
+     */
+    private static @Nullable String normalizeComment(@Nullable String comment, boolean required) {
+        @Nullable String note = comment == null ? null : comment.strip();
+        if (note != null && note.isEmpty()) {
+            note = null;
+        }
+        if (note == null && required) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION,
+                    "Cần ghi ý kiến (lý do) khi trả chứng từ về nháp để người lập biết phải sửa gì.",
+                    List.of(new FieldViolation("comment", "Bắt buộc khi trả về nháp")));
+        }
+        if (note != null && note.codePointCount(0, note.length()) > MAX_COMMENT_LENGTH) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION,
+                    "Ý kiến dài tối đa " + MAX_COMMENT_LENGTH + " ký tự.",
+                    List.of(new FieldViolation("comment", "Tối đa " + MAX_COMMENT_LENGTH + " ký tự")));
+        }
+        return note;
     }
 
     @Override

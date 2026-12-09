@@ -11,11 +11,13 @@ import org.jspecify.annotations.Nullable;
  * @param levelNo    cấp duyệt của lần {@link DocumentAction#APPROVE}, {@code null} với hành động khác
  * @param actorId    người thực hiện
  * @param occurredAt thời điểm
- * @param comment    ý kiến, {@code null} khi không có
+ * @param comment    ý kiến của người thao tác, {@code null} khi không có
+ * @param separationException {@code true} khi lần {@link DocumentAction#APPROVE} này dùng ngoại lệ tách nhiệm (ADR 0022)
  */
 public record DocumentEvent(
         DocumentAction action,
         @Nullable Integer levelNo,
         UUID actorId,
         Instant occurredAt,
-        @Nullable String comment) {}
+        @Nullable String comment,
+        boolean separationException) {}
