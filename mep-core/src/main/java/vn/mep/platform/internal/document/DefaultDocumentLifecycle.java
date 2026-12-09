@@ -46,8 +46,9 @@ import vn.mep.platform.kernel.TenantContext;
  *   <li><b>Đủ cấp</b>: cấp số ({@link DocumentNumberAllocator}, cùng transaction, theo tenant + loại + năm của ngày chứng từ) và
  *       tính hạn lưu theo {@code RetentionClass}; số được cấp <b>chỉ lúc duyệt</b>, chứng từ nháp không có số.</li>
  * </ol>
- * Hai điểm mở rộng lấy qua {@link ObjectProvider#getIfAvailable(java.util.function.Supplier)} tại mỗi lần gọi; chưa cài bản
- * thật (GĐ 0) thì dùng mặc định: {@link UnconfiguredDocumentNumberAllocator} (từ chối cấp số, 503) và
+ * Hai điểm mở rộng lấy qua {@link ObjectProvider#getIfAvailable(java.util.function.Supplier)} tại mỗi lần gọi; bản thật là
+ * {@code DatabaseDocumentNumberAllocator} (ADR 0025) và {@code ConfiguredApprovalFlowResolver} (ADR 0022). Context không có bean
+ * nào thì dùng mặc định: {@link UnconfiguredDocumentNumberAllocator} (từ chối cấp số, 503) và
  * {@link SingleStepApprovalFlowResolver} (một cấp duyệt).
  * <p>
  * Tenant của lần gọi lấy từ {@link TenantContext} (không từ chứng từ); chứng từ thuộc tenant khác thì
@@ -255,7 +256,7 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
 
     /** Chuyển sang Đã duyệt: cấp số theo ngày chứng từ, đặt hạn lưu theo lớp lưu trữ (rỗng khi lưu vĩnh viễn). */
     private void approveAndNumber(DocumentEntity document, DocumentRef ref) {
-        String docNo = allocator().allocate(ref.tenantId(), ref.documentType(), ref.docDate());
+        String docNo = allocator().allocate(ref.tenantId(), ref.documentType(), document.numberPrefix(), ref.docDate());
         LocalDate retentionUntil =
                 document.getRetentionClass().retentionUntil(ref.docDate()).orElse(null);
         document.markApproved(docNo, retentionUntil);

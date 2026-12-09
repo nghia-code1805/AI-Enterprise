@@ -34,6 +34,11 @@ class DocumentEntityTest {
         }
 
         @Override
+        public String numberPrefix() {
+            return "FX";
+        }
+
+        @Override
         public Object contentForHash() {
             return Map.of();
         }

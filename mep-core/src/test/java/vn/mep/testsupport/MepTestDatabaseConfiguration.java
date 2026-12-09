@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import vn.mep.testsupport.sample.SampleVoucherController;
-import vn.mep.testsupport.sample.SampleVoucherNumberAllocator;
 import vn.mep.testsupport.sample.SampleVoucherService;
 
 /**
@@ -27,13 +26,13 @@ import vn.mep.testsupport.sample.SampleVoucherService;
  * {@link MepPostgres} với đúng cặp role như môi trường thật (ứng dụng {@code mep_app}, Flyway {@code mep_owner}),
  * và nạp thêm migration chỉ dùng cho test (schema {@code tst}).
  * <p>
- * Cũng nạp sẵn bộ cấp số mẫu và service/controller của chứng từ mẫu ({@link SampleVoucherNumberAllocator},
- * {@link SampleVoucherService}, {@link SampleVoucherController}): khung chứng từ cần một bộ cấp số để duyệt được và một
- * endpoint để kiểm lỗi đầu–cuối, mà thêm bằng {@code @Import} ở từng test sẽ tách context Spring (mỗi context giữ một pool kết
- * nối). Bộ cấp số chỉ trả lời loại {@code SAMPLE_VOUCHER}; controller {@code @Hidden} nên không vào {@code openapi.json}.
+ * Cũng nạp sẵn service/controller của chứng từ mẫu ({@link SampleVoucherService}, {@link SampleVoucherController}): khung
+ * chứng từ cần một endpoint để kiểm lỗi đầu–cuối, mà thêm bằng {@code @Import} ở từng test sẽ tách context Spring (mỗi context
+ * giữ một pool kết nối). Số chứng từ do bộ cấp số thật của {@code platform} cấp ({@code plt.doc_sequence}); controller
+ * {@code @Hidden} nên không vào {@code openapi.json}.
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({SampleVoucherNumberAllocator.class, SampleVoucherService.class, SampleVoucherController.class})
+@Import({SampleVoucherService.class, SampleVoucherController.class})
 public class MepTestDatabaseConfiguration {
 
     /** Thư mục migration của test (schema {@code tst}); không nằm trong JAR chạy thật. */

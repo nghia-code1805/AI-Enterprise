@@ -17,23 +17,17 @@ import vn.mep.testsupport.sample.SampleVoucherService;
 /**
  * Phần của {@code src/test} mà ứng dụng đo tải ({@link PerfApplication}) đưa vào lõi: chứng từ mẫu ({@code SampleVoucherService},
  * {@code SampleVoucherController} ở {@code /api/test/vouchers}), handler outbox ghi sổ chứng từ đã duyệt (chạy ở profile worker, cùng
- * JVM), bộ cấp số {@link PerfNumberAllocator} và thư mục migration test (schema {@code tst}). Không kéo {@code MutableClock}, bộ đếm SQL
+ * JVM) và thư mục migration test (schema {@code tst}). Không kéo {@code MutableClock}, bộ đếm SQL
  * hay Testcontainers của {@link MepTestDatabaseConfiguration}: ứng dụng đo tải dùng đồng hồ thật và kết nối PostgreSQL theo cấu hình
  * ({@code MEP_DB_URL}), nên cấu hình test kia (cố ý) không được {@code @Import}.
  * <p>
  * <b>Phải là {@code @TestConfiguration}</b> (không phải {@code @Configuration}): ở mọi test tích hợp, {@code @SpringBootApplication} quét
  * {@code vn.mep} và chỉ {@code @TestConfiguration}/{@code @TestComponent} được bộ lọc của test bỏ qua. Là {@code @Configuration} thì lớp này
- * lọt vào mọi context test, thêm bộ cấp số thứ hai cạnh {@code SampleVoucherNumberAllocator} và làm mọi test duyệt chứng từ hỏng
- * ({@code NoUniqueBeanDefinitionException}). Ứng dụng đo tải nạp nó tường minh (nguồn của {@link PerfApplication#builder()}), không nhờ quét.
+ * lọt vào mọi context test (nạp hai lần chứng từ mẫu, handler ghi sổ và thư mục migration test). Ứng dụng đo tải nạp nó tường minh (nguồn của {@link PerfApplication#builder()}), không nhờ quét.
  */
 @TestConfiguration(proxyBeanMethods = false)
 @Import({SampleVoucherService.class, SampleVoucherController.class, SampleVoucherApprovedHandler.class})
 class PerfConfiguration {
-
-    @Bean
-    PerfNumberAllocator perfNumberAllocator() {
-        return new PerfNumberAllocator();
-    }
 
     /** Nối thư mục migration của test vào {@code spring.flyway.locations} (dùng lại cách của test tích hợp, không thay thế). */
     @Bean

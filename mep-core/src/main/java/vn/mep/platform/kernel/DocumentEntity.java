@@ -61,6 +61,12 @@ public abstract class DocumentEntity extends TenantEntity {
     /** Mã loại chứng từ: chữ hoa, số, gạch dưới, 2–30 ký tự, bắt đầu bằng chữ (ví dụ {@code SALES_ORDER}). */
     public static final Pattern DOCUMENT_TYPE_FORMAT = Pattern.compile("^[A-Z][A-Z0-9_]{1,29}$");
 
+    /**
+     * Mã loại đứng đầu số chứng từ: chữ hoa, số, gạch dưới, 1–14 ký tự, bắt đầu bằng chữ. Giới hạn 14 để số
+     * {@code <mã>-<năm>-<6 chữ số>} (tối đa 26 ký tự) còn chỗ cho dãy vượt 999999 mà không quá {@value #DOC_NO_MAX_LENGTH} ký tự.
+     */
+    public static final Pattern NUMBER_PREFIX_FORMAT = Pattern.compile("^[A-Z][A-Z0-9_]{0,13}$");
+
     /** Độ dài tối đa của số chứng từ (cột {@code doc_no varchar(30)}). */
     public static final int DOC_NO_MAX_LENGTH = 30;
 
@@ -120,6 +126,14 @@ public abstract class DocumentEntity extends TenantEntity {
      * duyệt. Mỗi lớp chứng từ trả một hằng, không đổi theo dữ liệu.
      */
     public abstract String documentType();
+
+    /**
+     * Mã loại ngắn đứng đầu số chứng từ, khớp {@link #NUMBER_PREFIX_FORMAT} (ví dụ {@code PXK} cho phiếu xuất kho): số chứng từ
+     * có dạng {@code <mã>-<năm>-<6 chữ số>}, như {@code PXK-2026-000123}. Mỗi lớp chứng từ trả một hằng, không đổi theo dữ
+     * liệu; mã <b>phải khác nhau giữa các loại chứng từ</b>: bộ đếm tách theo {@link #documentType()}, nên hai loại dùng chung mã sẽ cấp
+     * hai số in ra giống hệt nhau trong một tenant ({@code DocumentNumberingIT} kiểm mã của mọi lớp chứng từ).
+     */
+    public abstract String numberPrefix();
 
     /**
      * Nội dung được băm lúc ghi sổ (mục 12.2): một record hoặc {@code Map} gồm các cột nghiệp vụ và các dòng, theo thứ tự

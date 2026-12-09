@@ -440,7 +440,7 @@ class DefaultDocumentLifecycleTest {
         final List<Allocation> calls = new ArrayList<>();
 
         @Override
-        public String allocate(UUID tenantId, String documentType, LocalDate docDate) {
+        public String allocate(UUID tenantId, String documentType, String numberPrefix, LocalDate docDate) {
             calls.add(new Allocation(tenantId, documentType, docDate));
             return "TD-" + docDate.getYear() + "-" + String.format("%04d", calls.size());
         }
@@ -495,6 +495,11 @@ class DefaultDocumentLifecycleTest {
         @Override
         public String documentType() {
             return type;
+        }
+
+        @Override
+        public String numberPrefix() {
+            return "FX";
         }
 
         @Override

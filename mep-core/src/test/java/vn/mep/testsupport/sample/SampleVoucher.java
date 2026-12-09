@@ -71,6 +71,11 @@ public class SampleVoucher extends DocumentEntity {
         return DOCUMENT_TYPE;
     }
 
+    @Override
+    public String numberPrefix() {
+        return "SV";
+    }
+
     /** Giá trị để chọn luồng duyệt theo hạn mức: chính số tiền của chứng từ. */
     @Override
     public BigDecimal approvalAmount() {

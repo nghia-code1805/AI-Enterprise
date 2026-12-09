@@ -23,6 +23,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Ngoại lệ tách nhiệm của Giám đốc (người duyệt đã sửa hoặc trình) | `SeparationException` | `plt.separation_exception` | platform |
 | Cài đặt của tenant | `TenantSetting` / `TenantSettingKey` | `plt.tenant_setting` | platform |
 | Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
+| Mã loại đứng đầu số chứng từ | `numberPrefix` | — (`DocumentEntity.numberPrefix()`) | platform |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý | `LegalParam` | `plt.legal_param` | platform |
 | Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |

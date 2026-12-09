@@ -51,6 +51,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0022](adr/0022-tach-nhiem-nguoi-duyet-da-sua-hoac-trinh.md) | Tách nhiệm khi người duyệt đã sửa hoặc trình chứng từ (GĐ 0): mức `CREATOR`/`WORKFLOW`/`FULL` khai trên từng loại chứng từ, lịch sử `plt.document_event` (không đọc `audit_log`), luồng duyệt theo hạn mức, ngoại lệ của Giám đốc mặc định tắt và luôn lên báo cáo hậu kiểm |
 | [0023](adr/0023-bat-buoc-mfa-theo-quyen.md) | Bắt buộc MFA theo quyền (GĐ 0–1): cờ `requires_mfa` trên `plt.permission`, lõi kiểm `acr` và `auth_time` của token mỗi request (không gộp vào cache quyền), báo thiếu theo RFC 9470 (401 `insufficient_user_authentication`), không gán cho service account |
 | [0024](adr/0024-tai-khoan-nguoi-dung-hang-doi-yeu-cau.md) | Tài khoản người dùng của tenant (GĐ 0): hàng đợi yêu cầu `plt.account_request` do `mep-ops` xử lý, credential ghi Keycloak chỉ ở `mep-ops`, import CSV, `TenantResolver` là nơi duy nhất xác định tenant, hướng nâng cấp Keycloak Organizations (>= 26.7) |
+| [0025](adr/0025-dinh-dang-va-cap-so-chung-tu.md) | Định dạng và cách cấp số chứng từ (GĐ 0): `<mã loại>-<năm>-<6 chữ số>`, liên tục không hở nhờ bộ đếm `plt.doc_sequence` tăng trong transaction duyệt, năm theo ngày chứng từ, mã loại do thực thể khai (`numberPrefix()`) |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
