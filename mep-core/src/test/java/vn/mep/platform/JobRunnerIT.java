@@ -16,7 +16,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -38,6 +40,9 @@ class JobRunnerIT {
     private static final Instant T0 = Instant.parse("2026-03-01T03:00:00Z");
 
     @Autowired
+    private ApplicationContext applicationContext;
+
+    @Autowired
     JobRunner runner;
 
     @Autowired
@@ -54,6 +59,19 @@ class JobRunnerIT {
 
     @Autowired
     TransactionTemplate tx;
+
+    /**
+     * Chứng minh lịch thật sự tắt: không có bộ xử lý {@code @Scheduled} nào trong context. Khóa {@code
+     * mep.worker.scheduling.enabled=false} một mình không đủ vì Spring Modulith Moments tự bật {@code @EnableScheduling};
+     * còn lịch thì job và poller outbox của mọi context worker chạy theo giờ thật trên database dùng chung và làm test
+     * khác đỏ chập chờn (chạy sự kiện hai lần, dòng {@code job_run} lạ).
+     */
+    @Test
+    void noScheduledTaskProcessorExistsInTheTestContext() {
+        assertThat(applicationContext.getBeanNamesForType(ScheduledAnnotationBeanPostProcessor.class))
+                .as("context test không được có bộ xử lý @Scheduled")
+                .isEmpty();
+    }
 
     @Test
     void successfulRunIsRecorded() {

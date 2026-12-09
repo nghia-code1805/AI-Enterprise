@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,6 +44,8 @@ import vn.mep.testsupport.MepIntegrationTest;
 @TestPropertySource(
         properties = {
             "mep.worker.scheduling.enabled=false",
+            // Moments tự bật @EnableScheduling: phải tắt cùng khóa trên (xem MepWorkerIntegrationTest).
+            "spring.modulith.moments.enabled=false",
             "spring.flyway.enabled=true",
             "mep.jobs.idempotency-purge.lock-at-least-for=PT0S",
             "mep.jobs.job-run-purge.lock-at-least-for=PT0S",
@@ -54,6 +57,9 @@ import vn.mep.testsupport.MepIntegrationTest;
 class WorkerProfileIT {
 
     private static final String JOB = "idempotency-purge";
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     @Autowired
     ApplicationContext context;
@@ -72,6 +78,19 @@ class WorkerProfileIT {
 
     @Autowired
     TransactionTemplate tx;
+
+    /**
+     * Chứng minh lịch thật sự tắt: không có bộ xử lý {@code @Scheduled} nào trong context. Khóa {@code
+     * mep.worker.scheduling.enabled=false} một mình không đủ vì Spring Modulith Moments tự bật {@code @EnableScheduling};
+     * còn lịch thì job và poller outbox của mọi context worker chạy theo giờ thật trên database dùng chung và làm test
+     * khác đỏ chập chờn (chạy sự kiện hai lần, dòng {@code job_run} lạ).
+     */
+    @Test
+    void noScheduledTaskProcessorExistsInTheTestContext() {
+        assertThat(applicationContext.getBeanNamesForType(ScheduledAnnotationBeanPostProcessor.class))
+                .as("context test không được có bộ xử lý @Scheduled")
+                .isEmpty();
+    }
 
     @Test
     void workerProfileHasNoRestController() {

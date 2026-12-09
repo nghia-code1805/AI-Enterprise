@@ -55,6 +55,10 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
 @TestPropertySource(
         properties = {
             "mep.worker.scheduling.enabled=false",
+            // Spring Modulith Moments tự bật @EnableScheduling (ScheduledMomentsConfiguration) nên khóa trên đứng một
+            // mình
+            // không tắt được lịch: job và poller outbox của mọi context worker vẫn chạy trên database dùng chung.
+            "spring.modulith.moments.enabled=false",
             "spring.flyway.enabled=true",
             "mep.jobs.idempotency-purge.lock-at-least-for=PT0S",
             "mep.jobs.job-run-purge.lock-at-least-for=PT0S",
