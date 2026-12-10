@@ -78,7 +78,9 @@ class MepSecurityPropertiesTest {
                         "sales.order:read",
                         "sales.order:approve",
                         "masterdata.customer:read",
-                        "masterdata.customer:approve");
+                        "masterdata.customer:approve",
+                        "masterdata.customer:cancel",
+                        "masterdata.customer-credit-limit:update");
         assertThat(properties.staticGrants().get(ACCOUNTANT_A))
                 .containsExactly(
                         "accounting.journal:read",
@@ -93,7 +95,10 @@ class MepSecurityPropertiesTest {
                         "masterdata.customer:read",
                         "masterdata.customer:approve",
                         "masterdata.supplier:read",
-                        "masterdata.supplier:approve");
+                        "masterdata.supplier:approve",
+                        "masterdata.customer:cancel",
+                        "masterdata.customer-credit-limit:update",
+                        "masterdata.supplier:cancel");
         assertThat(properties.staticGrants().get(ADMIN_A))
                 .isEqualTo(properties.staticGrants().get(ADMIN_B));
         assertThat(properties.staticGrants().get(ADMIN_A))
@@ -124,7 +129,9 @@ class MepSecurityPropertiesTest {
                         "masterdata.customer:update",
                         "masterdata.supplier:read",
                         "masterdata.supplier:create",
-                        "masterdata.supplier:update");
+                        "masterdata.supplier:update",
+                        "masterdata.customer:cancel",
+                        "masterdata.supplier:cancel");
         assertThat(properties.staticGrants().get(SALES_A))
                 .isEqualTo(properties.staticGrants().get(SALES_B));
         // Phần còn lại của cấu hình vẫn lấy từ application.yml

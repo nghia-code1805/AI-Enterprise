@@ -76,15 +76,17 @@ export type CreateFlowRequest = {
 export type CustomerCreateRequest = {
     address: string | null;
     code: string;
-    creditLimit: string;
     name: string;
     paymentTermDays: number;
     taxCode: string | null;
 };
 
+export type CustomerCreditLimitRequest = {
+    creditLimit: string;
+};
+
 export type CustomerUpdateRequest = {
     address: string | null;
-    creditLimit: string;
     name: string;
     paymentTermDays: number;
     taxCode: string | null;
@@ -380,7 +382,7 @@ export type PageResultWarehouseView = {
     totalPages: number;
 };
 
-export type PartnerStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE';
+export type PartnerStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'CANCELLED';
 
 export type PermissionView = {
     action: string;
@@ -994,6 +996,66 @@ export type Approve1Responses = {
 };
 
 export type Approve1Response = Approve1Responses[keyof Approve1Responses];
+
+export type Cancel1Data = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customers/{id}/cancel';
+};
+
+export type Cancel1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Cancel1Error = Cancel1Errors[keyof Cancel1Errors];
+
+export type Cancel1Responses = {
+    /**
+     * OK
+     */
+    200: CustomerView;
+};
+
+export type Cancel1Response = Cancel1Responses[keyof Cancel1Responses];
+
+export type SetCreditLimitData = {
+    body: CustomerCreditLimitRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customers/{id}/credit-limit';
+};
+
+export type SetCreditLimitErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type SetCreditLimitError = SetCreditLimitErrors[keyof SetCreditLimitErrors];
+
+export type SetCreditLimitResponses = {
+    /**
+     * OK
+     */
+    200: CustomerView;
+};
+
+export type SetCreditLimitResponse = SetCreditLimitResponses[keyof SetCreditLimitResponses];
 
 export type Deactivate1Data = {
     body?: never;
@@ -1889,6 +1951,36 @@ export type ApproveResponses = {
 };
 
 export type ApproveResponse = ApproveResponses[keyof ApproveResponses];
+
+export type CancelData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/suppliers/{id}/cancel';
+};
+
+export type CancelErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CancelError = CancelErrors[keyof CancelErrors];
+
+export type CancelResponses = {
+    /**
+     * OK
+     */
+    200: SupplierView;
+};
+
+export type CancelResponse = CancelResponses[keyof CancelResponses];
 
 export type DeactivateData = {
     body?: never;

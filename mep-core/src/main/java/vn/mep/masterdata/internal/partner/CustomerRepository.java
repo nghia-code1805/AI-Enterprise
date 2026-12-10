@@ -12,11 +12,11 @@ import org.springframework.data.jpa.repository.Query;
 /** Khách hàng của tenant hiện tại. Gọi trong transaction của service. */
 public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
-    boolean existsByCodeIgnoreCase(String code);
+    boolean existsByCodeIgnoreCaseAndStatusNot(String code, PartnerStatus excluded);
 
-    boolean existsByTaxCode(String taxCode);
+    boolean existsByTaxCodeAndStatusNot(String taxCode, PartnerStatus excluded);
 
-    boolean existsByTaxCodeAndIdNot(String taxCode, UUID id);
+    boolean existsByTaxCodeAndIdNotAndStatusNot(String taxCode, UUID id, PartnerStatus excluded);
 
     Page<Customer> findByStatus(PartnerStatus status, Pageable pageable);
 

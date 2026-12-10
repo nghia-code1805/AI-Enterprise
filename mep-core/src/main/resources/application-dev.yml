@@ -38,6 +38,8 @@ mep:
         - masterdata.supplier:read
         - masterdata.supplier:create
         - masterdata.supplier:update
+        - masterdata.customer:cancel
+        - masterdata.supplier:cancel
       # sales.a: nhân viên bán hàng
       0193a000-0000-7000-8000-0000000000a1:
         - sales.quote:create
@@ -49,6 +51,8 @@ mep:
         - sales.order:approve
         - masterdata.customer:read
         - masterdata.customer:approve
+        - masterdata.customer:cancel
+        - masterdata.customer-credit-limit:update
       # accountant.a: kế toán viên, lập bút toán
       0193a000-0000-7000-8000-0000000000a3:
         - accounting.journal:read
@@ -64,6 +68,9 @@ mep:
         - masterdata.customer:approve
         - masterdata.supplier:read
         - masterdata.supplier:approve
+        - masterdata.customer:cancel
+        - masterdata.customer-credit-limit:update
+        - masterdata.supplier:cancel
       # admin.b (tenant B)
       0193a000-0000-7000-8000-0000000000b0:
         - platform.user:read
@@ -93,6 +100,8 @@ mep:
         - masterdata.supplier:read
         - masterdata.supplier:create
         - masterdata.supplier:update
+        - masterdata.customer:cancel
+        - masterdata.supplier:cancel
       # sales.b (tenant B)
       0193a000-0000-7000-8000-0000000000b1:
         - sales.quote:create

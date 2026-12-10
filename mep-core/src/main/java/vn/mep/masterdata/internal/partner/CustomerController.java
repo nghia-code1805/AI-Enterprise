@@ -72,8 +72,7 @@ public class CustomerController {
                 request.name().strip(),
                 blankToNull(request.taxCode()),
                 blankToNull(request.address()),
-                request.paymentTermDays(),
-                request.creditLimit());
+                request.paymentTermDays());
         return ResponseEntity.created(URI.create("/api/customers/" + customer.requireId()))
                 .eTag(ETags.of(customer))
                 .body(view(customer));
@@ -90,8 +89,23 @@ public class CustomerController {
                 request.name().strip(),
                 blankToNull(request.taxCode()),
                 blankToNull(request.address()),
-                request.paymentTermDays(),
-                request.creditLimit()));
+                request.paymentTermDays()));
+    }
+
+    /** Đặt hạn mức công nợ: quyền riêng {@code masterdata.customer-credit-limit:update}, kiểm ở service. */
+    @PutMapping("/{id}/credit-limit")
+    public ResponseEntity<CustomerView> setCreditLimit(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody CustomerCreditLimitRequest request) {
+        return ok(service.setCreditLimit(id, ETags.parseIfMatch(ifMatch), request.creditLimit()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<CustomerView> cancel(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch) {
+        return ok(service.cancel(id, ETags.parseIfMatch(ifMatch)));
     }
 
     @PostMapping("/{id}/approve")
@@ -145,10 +159,7 @@ public class CustomerController {
             String taxCode,
 
             @Nullable @Size(max = 500) String address,
-            @NotNull @Min(0) @Max(365) Integer paymentTermDays,
-
-            @NotNull @DecimalMin("0") @Digits(integer = 19, fraction = 0)
-            BigDecimal creditLimit) {}
+            @NotNull @Min(0) @Max(365) Integer paymentTermDays) {}
 
     /** Thay nguyên các trường sửa được (mã không đổi); trạng thái đổi qua {@code approve}, {@code deactivate}, {@code reactivate}. */
     public record CustomerUpdateRequest(
@@ -158,8 +169,10 @@ public class CustomerController {
             String taxCode,
 
             @Nullable @Size(max = 500) String address,
-            @NotNull @Min(0) @Max(365) Integer paymentTermDays,
+            @NotNull @Min(0) @Max(365) Integer paymentTermDays) {}
 
+    /** Hạn mức công nợ phải thu, VND scale 0 (chuỗi trên dây). */
+    public record CustomerCreditLimitRequest(
             @NotNull @DecimalMin("0") @Digits(integer = 19, fraction = 0)
             BigDecimal creditLimit) {}
 

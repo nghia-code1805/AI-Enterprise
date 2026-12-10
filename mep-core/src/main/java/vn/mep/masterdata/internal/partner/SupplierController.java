@@ -91,6 +91,13 @@ public class SupplierController {
                 request.rating()));
     }
 
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<SupplierView> cancel(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch) {
+        return ok(service.cancel(id, ETags.parseIfMatch(ifMatch)));
+    }
+
     @PostMapping("/{id}/approve")
     public ResponseEntity<SupplierView> approve(
             @PathVariable UUID id,

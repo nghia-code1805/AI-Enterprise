@@ -35,13 +35,15 @@ class PartnerIT {
         "masterdata.customer:read",
         "masterdata.customer:create",
         "masterdata.customer:update",
-        "masterdata.customer:approve"
+        "masterdata.customer:approve",
+        "masterdata.customer:cancel"
     };
     private static final String[] SUPPLIER_ALL = {
         "masterdata.supplier:read",
         "masterdata.supplier:create",
         "masterdata.supplier:update",
-        "masterdata.supplier:approve"
+        "masterdata.supplier:approve",
+        "masterdata.supplier:cancel"
     };
     private static final String[] SUPPLIER_MAKER = {
         "masterdata.supplier:read", "masterdata.supplier:create", "masterdata.supplier:update"
@@ -66,13 +68,10 @@ class PartnerIT {
         UUID approver = UUID.randomUUID();
 
         Customer draft = AsTenantUser.callAsUser(
-                tenant,
-                maker,
-                () -> customers.create("KH001", "Công ty A", "0101234567", null, 30, new BigDecimal("50000000")),
-                CUSTOMER_MAKER);
+                tenant, maker, () -> customers.create("KH001", "Công ty A", "0101234567", null, 30), CUSTOMER_MAKER);
         assertThat(draft.getStatus()).isEqualTo(PartnerStatus.DRAFT);
         assertThat(draft.getApprovedBy()).isNull();
-        assertThat(draft.getCreditLimit()).isEqualByComparingTo("50000000");
+        assertThat(draft.getCreditLimit()).as("hạn mức đặt riêng, mới tạo là 0").isEqualByComparingTo("0");
 
         Customer approved = AsTenantUser.callAsUser(
                 tenant, approver, () -> customers.approve(draft.requireId(), draft.getVersion()), CUSTOMER_APPROVER);
@@ -88,7 +87,7 @@ class PartnerIT {
         UUID editor = UUID.randomUUID();
         UUID third = UUID.randomUUID();
         Customer draft = AsTenantUser.callAsUser(
-                tenant, creator, () -> customers.create("KH002", "B", null, null, 0, BigDecimal.ZERO), CUSTOMER_ALL);
+                tenant, creator, () -> customers.create("KH002", "B", null, null, 0), CUSTOMER_ALL);
 
         assertCode(
                 () -> AsTenantUser.callAsUser(
@@ -98,8 +97,7 @@ class PartnerIT {
         Customer edited = AsTenantUser.callAsUser(
                 tenant,
                 editor,
-                () -> customers.update(
-                        draft.requireId(), draft.getVersion(), "B (sửa)", null, null, 10, BigDecimal.TEN),
+                () -> customers.update(draft.requireId(), draft.getVersion(), "B (sửa)", null, null, 10),
                 CUSTOMER_ALL);
         assertCode(
                 () -> AsTenantUser.callAsUser(
@@ -117,8 +115,7 @@ class PartnerIT {
     @Test
     void stateChangesFollowTheLifecycleAndUseOptimisticLocking() {
         UUID tenant = TenantFixtures.newTenant();
-        Customer draft = AsTenantUser.call(
-                tenant, () -> customers.create("KH003", "C", null, null, 0, BigDecimal.ZERO), CUSTOMER_ALL);
+        Customer draft = AsTenantUser.call(tenant, () -> customers.create("KH003", "C", null, null, 0), CUSTOMER_ALL);
 
         assertCode(
                 () -> AsTenantUser.call(
@@ -152,8 +149,7 @@ class PartnerIT {
     @Test
     void twoApproversAtOnceApproveExactlyOnce() {
         UUID tenant = TenantFixtures.newTenant();
-        Customer draft = AsTenantUser.call(
-                tenant, () -> customers.create("KH004", "D", null, null, 0, BigDecimal.ZERO), CUSTOMER_MAKER);
+        Customer draft = AsTenantUser.call(tenant, () -> customers.create("KH004", "D", null, null, 0), CUSTOMER_MAKER);
         var outcomes = Concurrency.runTogether(
                 2,
                 Duration.ofSeconds(30),
@@ -171,23 +167,16 @@ class PartnerIT {
     void codeAndTaxCodeAreUniquePerTenantAndFreeInAnotherTenant() {
         UUID a = TenantFixtures.newTenant();
         UUID b = TenantFixtures.newTenant();
-        AsTenantUser.call(
-                a, () -> customers.create("kh10", "E", "0109999999", null, 0, BigDecimal.ZERO), CUSTOMER_MAKER);
+        AsTenantUser.call(a, () -> customers.create("kh10", "E", "0109999999", null, 0), CUSTOMER_MAKER);
 
         assertCode(
-                () -> AsTenantUser.call(
-                        a, () -> customers.create("KH10", "Trùng mã", null, null, 0, BigDecimal.ZERO), CUSTOMER_MAKER),
+                () -> AsTenantUser.call(a, () -> customers.create("KH10", "Trùng mã", null, null, 0), CUSTOMER_MAKER),
                 MasterDataErrorCode.CODE_TAKEN);
         assertCode(
                 () -> AsTenantUser.call(
-                        a,
-                        () -> customers.create("KH11", "Trùng MST", "0109999999", null, 0, BigDecimal.ZERO),
-                        CUSTOMER_MAKER),
+                        a, () -> customers.create("KH11", "Trùng MST", "0109999999", null, 0), CUSTOMER_MAKER),
                 MasterDataErrorCode.TAX_CODE_TAKEN);
-        assertThat(AsTenantUser.call(
-                                b,
-                                () -> customers.create("KH10", "E", "0109999999", null, 0, BigDecimal.ZERO),
-                                CUSTOMER_MAKER)
+        assertThat(AsTenantUser.call(b, () -> customers.create("KH10", "E", "0109999999", null, 0), CUSTOMER_MAKER)
                         .getStatus())
                 .isEqualTo(PartnerStatus.DRAFT);
         assertThat(AsTenantUser.call(
@@ -199,25 +188,18 @@ class PartnerIT {
                 .as("hai bảng riêng: một công ty vừa mua vừa bán có hai bản ghi (ADR 0008)")
                 .isEqualTo("KH10");
 
-        Customer other = AsTenantUser.call(
-                a, () -> customers.create("KH12", "F", "0108888888", null, 0, BigDecimal.ZERO), CUSTOMER_MAKER);
+        Customer other =
+                AsTenantUser.call(a, () -> customers.create("KH12", "F", "0108888888", null, 0), CUSTOMER_MAKER);
         assertCode(
                 () -> AsTenantUser.call(
                         a,
-                        () -> customers.update(
-                                other.requireId(), other.getVersion(), "F", "0109999999", null, 0, BigDecimal.ZERO),
+                        () -> customers.update(other.requireId(), other.getVersion(), "F", "0109999999", null, 0),
                         CUSTOMER_MAKER),
                 MasterDataErrorCode.TAX_CODE_TAKEN);
         assertThat(AsTenantUser.call(
                                 a,
                                 () -> customers.update(
-                                        other.requireId(),
-                                        other.getVersion(),
-                                        "F",
-                                        "0108888888",
-                                        null,
-                                        5,
-                                        BigDecimal.ONE),
+                                        other.requireId(), other.getVersion(), "F", "0108888888", null, 5),
                                 CUSTOMER_MAKER)
                         .getPaymentTermDays())
                 .as("giữ nguyên mã số thuế của chính mình không phải trùng")
@@ -228,10 +210,8 @@ class PartnerIT {
     void theDraftQueueListsOnlyDraftsAndOtherTenantsSeeNothing() {
         UUID a = TenantFixtures.newTenant();
         UUID b = TenantFixtures.newTenant();
-        Customer waiting = AsTenantUser.call(
-                a, () -> customers.create("KH20", "Chờ", null, null, 0, BigDecimal.ZERO), CUSTOMER_ALL);
-        Customer done = AsTenantUser.call(
-                a, () -> customers.create("KH21", "Xong", null, null, 0, BigDecimal.ZERO), CUSTOMER_ALL);
+        Customer waiting = AsTenantUser.call(a, () -> customers.create("KH20", "Chờ", null, null, 0), CUSTOMER_ALL);
+        Customer done = AsTenantUser.call(a, () -> customers.create("KH21", "Xong", null, null, 0), CUSTOMER_ALL);
         AsTenantUser.call(a, () -> customers.approve(done.requireId(), done.getVersion()), CUSTOMER_ALL);
 
         assertThat(AsTenantUser.call(
@@ -323,19 +303,17 @@ class PartnerIT {
         UUID tenant = TenantFixtures.newTenant();
         UUID x = UUID.randomUUID();
         UUID y = UUID.randomUUID();
-        Customer draft = AsTenantUser.callAsUser(
-                tenant, x, () -> customers.create("KH30", "A", null, null, 0, BigDecimal.ZERO), CUSTOMER_ALL);
+        Customer draft =
+                AsTenantUser.callAsUser(tenant, x, () -> customers.create("KH30", "A", null, null, 0), CUSTOMER_ALL);
         Customer byY = AsTenantUser.callAsUser(
                 tenant,
                 y,
-                () -> customers.update(
-                        draft.requireId(), draft.getVersion(), "A", null, null, 0, new BigDecimal("10000000000")),
+                () -> customers.update(draft.requireId(), draft.getVersion(), "A", null, null, 0),
                 CUSTOMER_ALL);
         Customer byX = AsTenantUser.callAsUser(
                 tenant,
                 x,
-                () -> customers.update(
-                        byY.requireId(), byY.getVersion(), "A", null, "Địa chỉ", 0, new BigDecimal("10000000000")),
+                () -> customers.update(byY.requireId(), byY.getVersion(), "A", null, "Địa chỉ", 0),
                 CUSTOMER_ALL);
         assertCode(
                 () -> AsTenantUser.callAsUser(
@@ -346,8 +324,7 @@ class PartnerIT {
     @Test
     void partnerWritesNotifyTheChangeFeed() {
         UUID tenant = TenantFixtures.newTenant();
-        Customer c = AsTenantUser.call(
-                tenant, () -> customers.create("KH40", "A", null, null, 0, BigDecimal.ZERO), CUSTOMER_ALL);
+        Customer c = AsTenantUser.call(tenant, () -> customers.create("KH40", "A", null, null, 0), CUSTOMER_ALL);
         Supplier s = AsTenantUser.call(tenant, () -> suppliers.create("NCC40", "B", null, null, 0, null), SUPPLIER_ALL);
         assertThat(AsTenantUser.count(
                         MepPostgres.OWNER,
@@ -376,21 +353,190 @@ class PartnerIT {
                         tenant, () -> suppliers.create("NCC51", "B", null, null, 366, null), SUPPLIER_ALL),
                 CommonErrorCode.VALIDATION);
         assertCode(
-                () -> AsTenantUser.call(
-                        tenant, () -> customers.create("KH50", "A", null, null, -1, BigDecimal.ZERO), CUSTOMER_ALL),
+                () -> AsTenantUser.call(tenant, () -> customers.create("KH50", "A", null, null, -1), CUSTOMER_ALL),
                 CommonErrorCode.VALIDATION);
+    }
+
+    @Test
+    void aWrongDraftIsCancelledAndFreesItsCodeAndTaxCode() {
+        UUID tenant = TenantFixtures.newTenant();
+        Customer wrong = AsTenantUser.call(
+                tenant, () -> customers.create("KH60", "Nhập nhầm", "0107777777", null, 0), CUSTOMER_ALL);
+
+        assertThatThrownBy(() -> AsTenantUser.call(
+                        tenant, () -> customers.cancel(wrong.requireId(), wrong.getVersion()), CUSTOMER_MAKER))
+                .as("quyền hủy là quyền riêng")
+                .isInstanceOf(AccessDeniedException.class);
+        Customer cancelled =
+                AsTenantUser.call(tenant, () -> customers.cancel(wrong.requireId(), wrong.getVersion()), CUSTOMER_ALL);
+        assertThat(cancelled.getStatus()).isEqualTo(PartnerStatus.CANCELLED);
+        assertThat(cancelled.getApprovedBy()).isNull();
+
+        // cuối đường: không duyệt, không sửa, không ngừng dùng, không dùng lại, không hủy lần hai
+        long v = cancelled.getVersion();
+        UUID id = cancelled.requireId();
+        assertCode(
+                () -> AsTenantUser.call(tenant, () -> customers.approve(id, v), CUSTOMER_ALL),
+                MasterDataErrorCode.INVALID_STATE);
+        assertCode(
+                () -> AsTenantUser.call(tenant, () -> customers.update(id, v, "Sửa", null, null, 0), CUSTOMER_ALL),
+                MasterDataErrorCode.INVALID_STATE);
+        assertCode(
+                () -> AsTenantUser.call(tenant, () -> customers.deactivate(id, v), CUSTOMER_ALL),
+                MasterDataErrorCode.INVALID_STATE);
+        assertCode(
+                () -> AsTenantUser.call(tenant, () -> customers.reactivate(id, v), CUSTOMER_ALL),
+                MasterDataErrorCode.INVALID_STATE);
+        assertCode(
+                () -> AsTenantUser.call(tenant, () -> customers.cancel(id, v), CUSTOMER_ALL),
+                MasterDataErrorCode.INVALID_STATE);
+
+        // mã và mã số thuế được nhả: lập lại đúng bản ghi cần có
+        Customer again = AsTenantUser.call(
+                tenant, () -> customers.create("kh60", "Nhập đúng", "0107777777", null, 0), CUSTOMER_ALL);
+        assertThat(again.getStatus()).isEqualTo(PartnerStatus.DRAFT);
+
+        // bản đã duyệt không hủy được: đã có thể được dùng, chỉ ngừng dùng
+        Customer approved =
+                AsTenantUser.call(tenant, () -> customers.approve(again.requireId(), again.getVersion()), CUSTOMER_ALL);
+        assertCode(
+                () -> AsTenantUser.call(
+                        tenant, () -> customers.cancel(approved.requireId(), approved.getVersion()), CUSTOMER_ALL),
+                MasterDataErrorCode.INVALID_STATE);
+    }
+
+    @Test
+    void supplierDraftsCanBeCancelledToo() {
+        UUID tenant = TenantFixtures.newTenant();
+        Supplier wrong = AsTenantUser.call(
+                tenant, () -> suppliers.create("NCC60", "Nhập nhầm", "0108888880", null, 0, null), SUPPLIER_ALL);
+        assertThatThrownBy(() -> AsTenantUser.call(
+                        tenant, () -> suppliers.cancel(wrong.requireId(), wrong.getVersion()), SUPPLIER_MAKER))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(AsTenantUser.call(
+                                tenant, () -> suppliers.cancel(wrong.requireId(), wrong.getVersion()), SUPPLIER_ALL)
+                        .getStatus())
+                .isEqualTo(PartnerStatus.CANCELLED);
+        assertThat(AsTenantUser.call(
+                                tenant,
+                                () -> suppliers.create("NCC60", "Nhập đúng", "0108888880", null, 0, 4),
+                                SUPPLIER_ALL)
+                        .getStatus())
+                .isEqualTo(PartnerStatus.DRAFT);
+    }
+
+    @Test
+    void approvedNameAndTaxCodeAreLockedButAddressAndPaymentTermStayEditable() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID approver = UUID.randomUUID();
+        Customer draft = AsTenantUser.call(
+                tenant, () -> customers.create("KH70", "Công ty A", "0106666666", null, 10), CUSTOMER_MAKER);
+        Customer active = AsTenantUser.callAsUser(
+                tenant, approver, () -> customers.approve(draft.requireId(), draft.getVersion()), CUSTOMER_APPROVER);
+
+        assertCode(
+                () -> AsTenantUser.call(
+                        tenant,
+                        () -> customers.update(
+                                active.requireId(), active.getVersion(), "Công ty B", "0106666666", null, 10),
+                        CUSTOMER_MAKER),
+                MasterDataErrorCode.FIELD_LOCKED);
+        assertCode(
+                () -> AsTenantUser.call(
+                        tenant,
+                        () -> customers.update(
+                                active.requireId(), active.getVersion(), "Công ty A", "0105555555", null, 10),
+                        CUSTOMER_MAKER),
+                MasterDataErrorCode.FIELD_LOCKED);
+        assertCode(
+                () -> AsTenantUser.call(
+                        tenant,
+                        () -> customers.update(active.requireId(), active.getVersion(), "Công ty A", null, null, 10),
+                        CUSTOMER_MAKER),
+                MasterDataErrorCode.FIELD_LOCKED);
+
+        Customer edited = AsTenantUser.call(
+                tenant,
+                () -> customers.update(
+                        active.requireId(), active.getVersion(), "Công ty A", "0106666666", "Hà Nội", 45),
+                CUSTOMER_MAKER);
+        assertThat(edited.getAddress()).isEqualTo("Hà Nội");
+        assertThat(edited.getPaymentTermDays()).isEqualTo(45);
+        assertThat(edited.getStatus()).as("sửa liên hệ không đưa về chờ duyệt").isEqualTo(PartnerStatus.ACTIVE);
+
+        // ngừng dùng cũng không mở khóa
+        Customer inactive = AsTenantUser.call(
+                tenant, () -> customers.deactivate(edited.requireId(), edited.getVersion()), CUSTOMER_MAKER);
+        assertCode(
+                () -> AsTenantUser.call(
+                        tenant,
+                        () -> customers.update(
+                                inactive.requireId(), inactive.getVersion(), "Đổi tên", "0106666666", "Hà Nội", 45),
+                        CUSTOMER_MAKER),
+                MasterDataErrorCode.FIELD_LOCKED);
+    }
+
+    @Test
+    void theCreditLimitHasItsOwnPermission() {
+        UUID tenant = TenantFixtures.newTenant();
+        Customer draft =
+                AsTenantUser.call(tenant, () -> customers.create("KH80", "Hạn mức", null, null, 0), CUSTOMER_MAKER);
+        String[] limitOnly = {"masterdata.customer:read", "masterdata.customer-credit-limit:update"};
+
+        // người có quyền sửa khách hàng (kể cả duyệt) vẫn không đặt được hạn mức
+        assertThatThrownBy(() -> AsTenantUser.call(
+                        tenant,
+                        () -> customers.setCreditLimit(
+                                draft.requireId(), draft.getVersion(), new BigDecimal("1000000")),
+                        CUSTOMER_MAKER))
+                .isInstanceOf(AccessDeniedException.class);
+
+        Customer set = AsTenantUser.call(
+                tenant,
+                () -> customers.setCreditLimit(draft.requireId(), draft.getVersion(), new BigDecimal("50000000")),
+                limitOnly);
+        assertThat(set.getCreditLimit()).isEqualByComparingTo("50000000");
+        assertThat(set.getVersion()).as("ETag tăng theo").isGreaterThan(draft.getVersion());
+        assertThat(set.getStatus()).as("đặt hạn mức không đổi trạng thái").isEqualTo(PartnerStatus.DRAFT);
+
+        // đang dùng thì đổi được, không duyệt lại
+        Customer active = AsTenantUser.callAsUser(
+                tenant,
+                UUID.randomUUID(),
+                () -> customers.approve(set.requireId(), set.getVersion()),
+                CUSTOMER_APPROVER);
+        Customer raised = AsTenantUser.call(
+                tenant,
+                () -> customers.setCreditLimit(active.requireId(), active.getVersion(), new BigDecimal("80000000")),
+                limitOnly);
+        assertThat(raised.getStatus()).isEqualTo(PartnerStatus.ACTIVE);
+        assertThat(raised.getCreditLimit()).isEqualByComparingTo("80000000");
+
+        // phiên bản cũ: 409 do khóa lạc quan
+        assertThatThrownBy(() -> AsTenantUser.call(
+                        tenant,
+                        () -> customers.setCreditLimit(active.requireId(), active.getVersion(), BigDecimal.ONE),
+                        limitOnly))
+                .isInstanceOf(BusinessException.class);
+
+        // ngừng dùng thì không đặt nữa
+        Customer inactive = AsTenantUser.call(
+                tenant, () -> customers.deactivate(raised.requireId(), raised.getVersion()), CUSTOMER_MAKER);
+        assertCode(
+                () -> AsTenantUser.call(
+                        tenant,
+                        () -> customers.setCreditLimit(inactive.requireId(), inactive.getVersion(), BigDecimal.ONE),
+                        limitOnly),
+                MasterDataErrorCode.INVALID_STATE);
     }
 
     @Test
     void permissionsAreCheckedAtTheService() {
         UUID tenant = TenantFixtures.newTenant();
-        Customer draft = AsTenantUser.call(
-                tenant, () -> customers.create("KH30", "G", null, null, 0, BigDecimal.ZERO), CUSTOMER_MAKER);
+        Customer draft = AsTenantUser.call(tenant, () -> customers.create("KH30", "G", null, null, 0), CUSTOMER_MAKER);
 
         assertThatThrownBy(() -> AsTenantUser.call(
-                        tenant,
-                        () -> customers.create("KH31", "H", null, null, 0, BigDecimal.ZERO),
-                        "masterdata.customer:read"))
+                        tenant, () -> customers.create("KH31", "H", null, null, 0), "masterdata.customer:read"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant, () -> customers.approve(draft.requireId(), draft.getVersion()), CUSTOMER_MAKER))
@@ -416,6 +562,15 @@ class PartnerIT {
                 .isEqualTo("23514");
         assertThat(insertCustomer(tenant, "0", "0", "ACTIVE", creator, "now()"))
                 .as("người duyệt không là người tạo")
+                .isEqualTo("23514");
+        assertThat(insertCustomer(tenant, "0", "0", "CANCELLED", "null", "null"))
+                .as("bản nháp đã hủy chưa từng có người duyệt")
+                .isEqualTo("OK");
+        assertThat(insertCustomer(tenant, "0", "0", "CANCELLED", other, "now()"))
+                .as("bản đã hủy không mang dấu duyệt")
+                .isEqualTo("23514");
+        assertThat(insertCustomer(tenant, "0", "0", "DELETED", "null", "null"))
+                .as("trạng thái ngoài danh sách")
                 .isEqualTo("23514");
         assertThat(insertCustomer(tenant, "-1", "0", "DRAFT", "null", "null"))
                 .as("hạn mức không âm")

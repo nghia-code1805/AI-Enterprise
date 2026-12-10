@@ -348,10 +348,6 @@
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$",
             "type" : "string"
           },
-          "creditLimit" : {
-            "format" : "decimal",
-            "type" : "string"
-          },
           "name" : {
             "maxLength" : 200,
             "minLength" : 0,
@@ -374,10 +370,21 @@
         "required" : [
           "address",
           "code",
-          "creditLimit",
           "name",
           "paymentTermDays",
           "taxCode"
+        ],
+        "type" : "object"
+      },
+      "CustomerCreditLimitRequest" : {
+        "properties" : {
+          "creditLimit" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "creditLimit"
         ],
         "type" : "object"
       },
@@ -390,10 +397,6 @@
               "string",
               "null"
             ]
-          },
-          "creditLimit" : {
-            "format" : "decimal",
-            "type" : "string"
           },
           "name" : {
             "maxLength" : 200,
@@ -416,7 +419,6 @@
         },
         "required" : [
           "address",
-          "creditLimit",
           "name",
           "paymentTermDays",
           "taxCode"
@@ -1666,7 +1668,8 @@
         "enum" : [
           "DRAFT",
           "ACTIVE",
-          "INACTIVE"
+          "INACTIVE",
+          "CANCELLED"
         ],
         "type" : "string"
       },
@@ -3238,6 +3241,120 @@
         ]
       }
     },
+    "/api/customers/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/credit-limit" : {
+      "put" : {
+        "operationId" : "setCreditLimit",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomerCreditLimitRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      }
+    },
     "/api/customers/{id}/deactivate" : {
       "post" : {
         "operationId" : "deactivate_1",
@@ -4708,6 +4825,58 @@
     "/api/suppliers/{id}/approve" : {
       "post" : {
         "operationId" : "approve",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "supplier-controller"
+        ]
+      }
+    },
+    "/api/suppliers/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel",
         "parameters" : [
           {
             "in" : "path",

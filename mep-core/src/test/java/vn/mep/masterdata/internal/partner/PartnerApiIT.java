@@ -38,6 +38,10 @@ class PartnerApiIT {
         "masterdata.supplier:read", "masterdata.supplier:approve"
     };
 
+    private static final String[] CANCELLER = {"masterdata.customer:read", "masterdata.customer:cancel"};
+    private static final String[] LIMIT_SETTER = {"masterdata.customer:read", "masterdata.customer-credit-limit:update"
+    };
+
     @Autowired
     MockMvc mvc;
 
@@ -53,14 +57,14 @@ class PartnerApiIT {
         MvcResult created = mvc.perform(postJson(
                                 "/api/customers",
                                 "{\"code\":\"KH001\",\"name\":\" Công ty A \",\"taxCode\":\" 0101234567 \","
-                                        + "\"paymentTermDays\":30,\"creditLimit\":\"50000000\"}")
+                                        + "\"paymentTermDays\":30}")
                         .with(user(tenant, maker, MAKER)))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andExpect(header().string("ETag", "\"0\""))
                 .andExpect(jsonPath("$.name").value("Công ty A"))
                 .andExpect(jsonPath("$.taxCode").value("0101234567"))
-                .andExpect(jsonPath("$.creditLimit").value("50000000"))
+                .andExpect(jsonPath("$.creditLimit").value("0"))
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.approvedBy").doesNotExist())
                 .andReturn();
@@ -107,14 +111,11 @@ class PartnerApiIT {
     void editingAndTheDraftQueueWork() throws Exception {
         UUID tenant = TenantFixtures.newTenant();
         UUID maker = UUID.randomUUID();
-        String id = idOf(mvc.perform(postJson(
-                                "/api/customers",
-                                "{\"code\":\"KH010\",\"name\":\"A\",\"paymentTermDays\":0,\"creditLimit\":\"0\"}")
-                        .with(user(tenant, maker, MAKER)))
-                .andReturn());
-        mvc.perform(postJson(
-                                "/api/customers",
-                                "{\"code\":\"KH011\",\"name\":\"B\",\"paymentTermDays\":0,\"creditLimit\":\"0\"}")
+        String id =
+                idOf(mvc.perform(postJson("/api/customers", "{\"code\":\"KH010\",\"name\":\"A\",\"paymentTermDays\":0}")
+                                .with(user(tenant, maker, MAKER)))
+                        .andReturn());
+        mvc.perform(postJson("/api/customers", "{\"code\":\"KH011\",\"name\":\"B\",\"paymentTermDays\":0}")
                         .with(user(tenant, maker, MAKER)))
                 .andExpect(status().isCreated());
         mvc.perform(postJson("/api/customers/" + id + "/approve", "{}")
@@ -122,7 +123,7 @@ class PartnerApiIT {
                         .with(user(tenant, UUID.randomUUID(), APPROVER)))
                 .andExpect(status().isOk());
 
-        String update = "{\"name\":\"A mới\",\"paymentTermDays\":15,\"creditLimit\":\"1000000\"}";
+        String update = "{\"name\":\"A\",\"paymentTermDays\":15}";
         mvc.perform(put("/api/customers/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update)
@@ -136,8 +137,15 @@ class PartnerApiIT {
                 .andExpect(status().isOk())
                 .andExpect(header().string("ETag", "\"2\""))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.paymentTermDays").value(15))
-                .andExpect(jsonPath("$.creditLimit").value("1000000"));
+                .andExpect(jsonPath("$.paymentTermDays").value(15));
+        // đã duyệt thì tên không sửa được
+        mvc.perform(put("/api/customers/" + id)
+                        .header("If-Match", "\"2\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"A mới\",\"paymentTermDays\":15}")
+                        .with(user(tenant, maker, MAKER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEP-MD-FIELD-LOCKED"));
 
         mvc.perform(get("/api/customers?status=DRAFT").with(user(tenant, maker, MAKER)))
                 .andExpect(status().isOk())
@@ -153,29 +161,105 @@ class PartnerApiIT {
     void badInputGetsItsOwnCodes() throws Exception {
         UUID tenant = TenantFixtures.newTenant();
         UUID maker = UUID.randomUUID();
-        mvc.perform(postJson("/api/customers", body("KH020", "\"0101234567\"", "0", "\"0\""))
+        mvc.perform(postJson("/api/customers", body("KH020", "\"0101234567\"", "0"))
                         .with(user(tenant, maker, MAKER)))
                 .andExpect(status().isCreated());
 
-        mvc.perform(postJson("/api/customers", body("kh020", "\"0109999999\"", "0", "\"0\""))
+        mvc.perform(postJson("/api/customers", body("kh020", "\"0109999999\"", "0"))
                         .with(user(tenant, maker, MAKER)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MEP-MD-CODE-TAKEN"));
-        mvc.perform(postJson("/api/customers", body("KH021", "\"0101234567\"", "0", "\"0\""))
+        mvc.perform(postJson("/api/customers", body("KH021", "\"0101234567\"", "0"))
                         .with(user(tenant, maker, MAKER)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MEP-MD-TAX-CODE-TAKEN"));
-        assertInvalid(tenant, maker, body("KH030", "\"12AB\"", "0", "\"0\""), "taxCode");
-        assertInvalid(tenant, maker, body("KH031", "null", "0", "\"-1\""), "creditLimit");
-        assertInvalid(tenant, maker, body("KH032", "null", "0", "\"1.5\""), "creditLimit");
-        assertInvalid(tenant, maker, body("KH033", "null", "366", "\"0\""), "paymentTermDays");
-        assertInvalid(tenant, maker, "{\"code\":\"KH034\",\"name\":\"A\",\"creditLimit\":\"0\"}", "paymentTermDays");
+        assertInvalid(tenant, maker, body("KH030", "\"12AB\"", "0"), "taxCode");
+        assertInvalid(tenant, maker, body("KH033", "null", "366"), "paymentTermDays");
+        assertInvalid(tenant, maker, "{\"code\":\"KH034\",\"name\":\"A\"}", "paymentTermDays");
         mvc.perform(postJson(
                                 "/api/customers",
-                                "{\"status\":\"ACTIVE\",\"code\":\"KH035\",\"name\":\"A\",\"paymentTermDays\":0,\"creditLimit\":\"0\"}")
+                                "{\"status\":\"ACTIVE\",\"code\":\"KH035\",\"name\":\"A\",\"paymentTermDays\":0}")
                         .with(user(tenant, maker, MAKER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MEP-API-MALFORMED-BODY"));
+        // hạn mức không đi qua tạo khách hàng: có riêng đường và quyền riêng
+        mvc.perform(postJson(
+                                "/api/customers",
+                                "{\"code\":\"KH036\",\"name\":\"A\",\"paymentTermDays\":0,\"creditLimit\":\"1\"}")
+                        .with(user(tenant, maker, MAKER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEP-API-MALFORMED-BODY"));
+    }
+
+    @Test
+    void aWrongDraftIsCancelledOverHttp() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID maker = UUID.randomUUID();
+        String id = idOf(mvc.perform(postJson("/api/customers", body("KH090", "\"0104444444\"", "0"))
+                        .with(user(tenant, maker, MAKER)))
+                .andReturn());
+
+        mvc.perform(postJson("/api/customers/" + id + "/cancel", "{}")
+                        .header("If-Match", "\"0\"")
+                        .with(user(tenant, maker, MAKER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(postJson("/api/customers/" + id + "/cancel", "{}").with(user(tenant, maker, CANCELLER)))
+                .andExpect(status().isPreconditionRequired());
+        mvc.perform(postJson("/api/customers/" + id + "/cancel", "{}")
+                        .header("If-Match", "\"0\"")
+                        .with(user(tenant, maker, CANCELLER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(postJson("/api/customers/" + id + "/approve", "{}")
+                        .header("If-Match", "\"1\"")
+                        .with(user(tenant, UUID.randomUUID(), APPROVER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEP-MD-INVALID-STATE"));
+        // mã số thuế được nhả
+        mvc.perform(postJson("/api/customers", body("KH091", "\"0104444444\"", "0"))
+                        .with(user(tenant, maker, MAKER)))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/customers?status=CANCELLED").with(user(tenant, maker, MAKER)))
+                .andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    @Test
+    void theCreditLimitIsSetOnItsOwnEndpointWithItsOwnPermission() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID maker = UUID.randomUUID();
+        String id = idOf(mvc.perform(
+                        postJson("/api/customers", body("KH092", "null", "0")).with(user(tenant, maker, MAKER)))
+                .andReturn());
+        String limit = "{\"creditLimit\":\"50000000\"}";
+
+        mvc.perform(put("/api/customers/" + id + "/credit-limit")
+                        .header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(limit)
+                        .with(user(tenant, maker, MAKER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/customers/" + id + "/credit-limit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(limit)
+                        .with(user(tenant, maker, LIMIT_SETTER)))
+                .andExpect(status().isPreconditionRequired());
+        mvc.perform(put("/api/customers/" + id + "/credit-limit")
+                        .header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(limit)
+                        .with(user(tenant, maker, LIMIT_SETTER)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"1\""))
+                .andExpect(jsonPath("$.creditLimit").value("50000000"));
+        for (String bad : new String[] {"{\"creditLimit\":\"-1\"}", "{\"creditLimit\":\"1.5\"}", "{}"}) {
+            mvc.perform(put("/api/customers/" + id + "/credit-limit")
+                            .header("If-Match", "\"1\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(bad)
+                            .with(user(tenant, maker, LIMIT_SETTER)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MEP-API-VALIDATION"));
+        }
     }
 
     @Test
@@ -214,8 +298,8 @@ class PartnerApiIT {
         UUID a = TenantFixtures.newTenant();
         UUID b = TenantFixtures.newTenant();
         UUID maker = UUID.randomUUID();
-        String id = idOf(mvc.perform(postJson("/api/customers", body("RIENG", "null", "0", "\"0\""))
-                        .with(user(a, maker, MAKER)))
+        String id = idOf(mvc.perform(
+                        postJson("/api/customers", body("RIENG", "null", "0")).with(user(a, maker, MAKER)))
                 .andReturn());
 
         mvc.perform(get("/api/customers").with(user(a, maker, "masterdata.supplier:read")))
@@ -237,10 +321,10 @@ class PartnerApiIT {
                 .andExpect(jsonPath("$.errors[?(@.field=='" + field + "')]").exists());
     }
 
-    /** Thân tạo khách hàng; {@code taxCode} và {@code creditLimit} truyền sẵn dạng JSON ({@code null} hoặc chuỗi có nháy). */
-    private static String body(String code, String taxCode, String paymentTermDays, String creditLimit) {
+    /** Thân tạo khách hàng; {@code taxCode} truyền sẵn dạng JSON ({@code null} hoặc chuỗi có nháy). */
+    private static String body(String code, String taxCode, String paymentTermDays) {
         return "{\"code\":\"" + code + "\",\"name\":\"Khách " + code + "\",\"taxCode\":" + taxCode
-                + ",\"paymentTermDays\":" + paymentTermDays + ",\"creditLimit\":" + creditLimit + "}";
+                + ",\"paymentTermDays\":" + paymentTermDays + "}";
     }
 
     private String idOf(MvcResult result) throws Exception {

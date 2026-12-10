@@ -54,21 +54,16 @@ public class CustomerService {
     @PreAuthorize("hasAuthority('masterdata.customer:create')")
     @Transactional
     public Customer create(
-            String code,
-            String name,
-            @Nullable String taxCode,
-            @Nullable String address,
-            int paymentTermDays,
-            BigDecimal creditLimit) {
+            String code, String name, @Nullable String taxCode, @Nullable String address, int paymentTermDays) {
         PartnerFields.requirePaymentTermDays(paymentTermDays);
         locks.lock(LOCK);
-        if (customers.existsByCodeIgnoreCase(code)) {
+        if (customers.existsByCodeIgnoreCaseAndStatusNot(code, PartnerStatus.CANCELLED)) {
             throw new BusinessException(MasterDataErrorCode.CODE_TAKEN, "Mã khách hàng \"" + code + "\" đã được dùng");
         }
-        if (taxCode != null && customers.existsByTaxCode(taxCode)) {
+        if (taxCode != null && customers.existsByTaxCodeAndStatusNot(taxCode, PartnerStatus.CANCELLED)) {
             throw taxCodeTaken(taxCode);
         }
-        return save(new Customer(code, name, taxCode, address, paymentTermDays, Amounts.vnd(creditLimit)));
+        return save(new Customer(code, name, taxCode, address, paymentTermDays));
     }
 
     @PreAuthorize("hasAuthority('masterdata.customer:update')")
@@ -79,16 +74,24 @@ public class CustomerService {
             String name,
             @Nullable String taxCode,
             @Nullable String address,
-            int paymentTermDays,
-            BigDecimal creditLimit) {
+            int paymentTermDays) {
         PartnerFields.requirePaymentTermDays(paymentTermDays);
         locks.lock(LOCK);
         Customer customer = load(id, expectedVersion);
-        if (taxCode != null && customers.existsByTaxCodeAndIdNot(taxCode, id)) {
+        customer.assertEditable(name, taxCode);
+        if (taxCode != null && customers.existsByTaxCodeAndIdNotAndStatusNot(taxCode, id, PartnerStatus.CANCELLED)) {
             throw taxCodeTaken(taxCode);
         }
-        customer.update(
-                CurrentUser.require().userId(), name, taxCode, address, paymentTermDays, Amounts.vnd(creditLimit));
+        customer.update(CurrentUser.require().userId(), name, taxCode, address, paymentTermDays);
+        return save(customer);
+    }
+
+    /** Đặt hạn mức công nợ: quyền riêng, không đi qua {@code update} (ADR 0028). */
+    @PreAuthorize("hasAuthority('masterdata.customer-credit-limit:update')")
+    @Transactional
+    public Customer setCreditLimit(UUID id, long expectedVersion, BigDecimal creditLimit) {
+        Customer customer = load(id, expectedVersion);
+        customer.changeCreditLimit(Amounts.vnd(creditLimit));
         return save(customer);
     }
 
@@ -98,6 +101,15 @@ public class CustomerService {
     public Customer approve(UUID id, long expectedVersion) {
         Customer customer = load(id, expectedVersion);
         customer.approve(CurrentUser.require().userId(), clock.instant());
+        return save(customer);
+    }
+
+    /** Hủy bản nháp lập sai hoặc không được duyệt: nhả mã và mã số thuế (ADR 0028). */
+    @PreAuthorize("hasAuthority('masterdata.customer:cancel')")
+    @Transactional
+    public Customer cancel(UUID id, long expectedVersion) {
+        Customer customer = load(id, expectedVersion);
+        customer.cancel();
         return save(customer);
     }
 

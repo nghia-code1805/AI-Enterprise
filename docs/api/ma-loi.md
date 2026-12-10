@@ -139,7 +139,8 @@ Do `vn.mep.masterdata.internal.MasterDataErrorCode` khai ([ADR 0028](../adr/0028
 | `MEP-MD-REFERENCE-INACTIVE` | 422 | Bản ghi được chọn đã ngừng dùng hoặc không tồn tại | Chọn đơn vị cha, đơn vị của kho, kho, hoặc vị trí cha đã `INACTIVE` hoặc không có trong doanh nghiệp. | Tải lại danh sách rồi chọn lại; không liệt kê bản ghi đã ngừng dùng ở ô chọn. |
 | `MEP-MD-TAX-CODE-TAKEN` | 409 | Mã số thuế đã được dùng | Tạo hoặc sửa khách hàng (nhà cung cấp) với mã số thuế đã có ở một khách hàng (nhà cung cấp) khác trong doanh nghiệp; khách hàng và nhà cung cấp là hai bảng riêng nên không tính chéo. | Báo ở ô mã số thuế, đề nghị mở bản ghi đã có thay vì tạo mới. |
 | `MEP-MD-INVALID-STATE` | 409 | Trạng thái hiện tại không cho phép thao tác này | Duyệt bản ghi không còn chờ duyệt, ngừng dùng bản ghi chưa duyệt hoặc đã ngừng dùng, dùng lại bản ghi chưa ngừng dùng. | Tải lại bản ghi, hiện trạng thái mới và chỉ bật các nút hợp với trạng thái đó. |
-| `MEP-MD-SELF-APPROVAL` | 403 | Không được tự duyệt bản ghi do mình tạo hoặc sửa | Người tạo, hoặc người sửa sau cùng, duyệt khách hàng hay nhà cung cấp chờ duyệt (ADR 0028); không có ngoại lệ của Giám đốc. | Ẩn nút duyệt với người tạo; báo cần người khác có quyền duyệt xử lý. |
+| `MEP-MD-SELF-APPROVAL` | 403 | Không được tự duyệt bản ghi do mình tạo hoặc sửa | Người tạo, hoặc bất kỳ ai đã sửa khi còn nháp, duyệt khách hàng hay nhà cung cấp chờ duyệt (ADR 0028); không có ngoại lệ của Giám đốc. | Ẩn nút duyệt với người tạo; báo cần người khác có quyền duyệt xử lý. |
+| `MEP-MD-FIELD-LOCKED` | 409 | Trường này không sửa được sau khi đã duyệt | Sửa tên hoặc mã số thuế của khách hàng, nhà cung cấp đã duyệt (ADR 0028): đổi hai trường này là thành một công ty khác, nên chặn thay vì duyệt lại. Hạn mức công nợ đổi ở `PUT /api/customers/{id}/credit-limit` (quyền riêng). | Khóa hai ô tên và mã số thuế khi trạng thái khác nháp; hạn mức sửa ở màn riêng cho người có quyền. |
 
 ## Quy tắc đặt mã cho module
 

@@ -114,6 +114,7 @@ public abstract class Partner extends TenantEntity {
             @Nullable String newAddress,
             int newPaymentTermDays) {
         Objects.requireNonNull(editor, "editor");
+        assertEditable(newName, newTaxCode);
         if (status == PartnerStatus.DRAFT) {
             noteDraftEditor(editor);
         }
@@ -121,6 +122,23 @@ public abstract class Partner extends TenantEntity {
         this.taxCode = newTaxCode;
         this.address = newAddress;
         this.paymentTermDays = newPaymentTermDays;
+    }
+
+    /**
+     * Kiểm tên và mã số thuế mới có được phép không: chỉ bản nháp đổi được; từ lúc duyệt, đổi tên hay mã số thuế là thành một
+     * công ty khác nên không sửa được và cũng không cần duyệt lại (ADR 0028). Bản đã hủy không sửa gì. Service gọi hàm này
+     * trước khi kiểm trùng mã số thuế, để lỗi đúng nguyên nhân.
+     */
+    public void assertEditable(String newName, @Nullable String newTaxCode) {
+        if (status == PartnerStatus.CANCELLED) {
+            throw new BusinessException(
+                    MasterDataErrorCode.INVALID_STATE, "Bản nháp đã hủy không sửa được (" + code + ")");
+        }
+        if (status != PartnerStatus.DRAFT && (!name.equals(newName) || !Objects.equals(taxCode, newTaxCode))) {
+            throw new BusinessException(
+                    MasterDataErrorCode.FIELD_LOCKED,
+                    "Tên và mã số thuế của \"" + code + "\" không sửa được sau khi đã duyệt");
+        }
     }
 
     /** Ghi nhận người tạo hoặc sửa bản ghi nháp; lớp con gọi từ hàm dựng với người tạo. */
@@ -152,6 +170,15 @@ public abstract class Partner extends TenantEntity {
         this.status = PartnerStatus.ACTIVE;
         this.approvedBy = approver;
         this.approvedAt = Objects.requireNonNull(at, "at");
+    }
+
+    /** Hủy bản nháp (lập sai hoặc không được duyệt): {@code DRAFT} sang {@code CANCELLED}, không có đường quay lại. */
+    public void cancel() {
+        if (status != PartnerStatus.DRAFT) {
+            throw new BusinessException(
+                    MasterDataErrorCode.INVALID_STATE, "Chỉ hủy được bản nháp chưa duyệt (" + code + ")");
+        }
+        this.status = PartnerStatus.CANCELLED;
     }
 
     /** Ngừng dùng bản ghi đang {@code ACTIVE}. Bản ghi chờ duyệt không ngừng dùng được (chưa từng dùng). */

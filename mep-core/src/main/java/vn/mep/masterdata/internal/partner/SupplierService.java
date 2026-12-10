@@ -61,11 +61,11 @@ public class SupplierService {
         PartnerFields.requirePaymentTermDays(paymentTermDays);
         PartnerFields.requireRating(rating);
         locks.lock(LOCK);
-        if (suppliers.existsByCodeIgnoreCase(code)) {
+        if (suppliers.existsByCodeIgnoreCaseAndStatusNot(code, PartnerStatus.CANCELLED)) {
             throw new BusinessException(
                     MasterDataErrorCode.CODE_TAKEN, "Mã nhà cung cấp \"" + code + "\" đã được dùng");
         }
-        if (taxCode != null && suppliers.existsByTaxCode(taxCode)) {
+        if (taxCode != null && suppliers.existsByTaxCodeAndStatusNot(taxCode, PartnerStatus.CANCELLED)) {
             throw taxCodeTaken(taxCode);
         }
         return save(new Supplier(code, name, taxCode, address, paymentTermDays, rating));
@@ -85,7 +85,8 @@ public class SupplierService {
         PartnerFields.requireRating(rating);
         locks.lock(LOCK);
         Supplier supplier = load(id, expectedVersion);
-        if (taxCode != null && suppliers.existsByTaxCodeAndIdNot(taxCode, id)) {
+        supplier.assertEditable(name, taxCode);
+        if (taxCode != null && suppliers.existsByTaxCodeAndIdNotAndStatusNot(taxCode, id, PartnerStatus.CANCELLED)) {
             throw taxCodeTaken(taxCode);
         }
         supplier.update(CurrentUser.require().userId(), name, taxCode, address, paymentTermDays, rating);
@@ -98,6 +99,15 @@ public class SupplierService {
     public Supplier approve(UUID id, long expectedVersion) {
         Supplier supplier = load(id, expectedVersion);
         supplier.approve(CurrentUser.require().userId(), clock.instant());
+        return save(supplier);
+    }
+
+    /** Hủy bản nháp lập sai hoặc không được duyệt: nhả mã và mã số thuế (ADR 0028). */
+    @PreAuthorize("hasAuthority('masterdata.supplier:cancel')")
+    @Transactional
+    public Supplier cancel(UUID id, long expectedVersion) {
+        Supplier supplier = load(id, expectedVersion);
+        supplier.cancel();
         return save(supplier);
     }
 

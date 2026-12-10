@@ -33,7 +33,10 @@ public enum MasterDataErrorCode implements ErrorCode {
     INVALID_STATE("MEP-MD-INVALID-STATE", 409, "Trạng thái hiện tại không cho phép thao tác này"),
 
     /** Người tạo hoặc người sửa cuối tự duyệt khách hàng hay nhà cung cấp (ADR 0028). */
-    SELF_APPROVAL("MEP-MD-SELF-APPROVAL", 403, "Không được tự duyệt bản ghi do mình tạo hoặc sửa");
+    SELF_APPROVAL("MEP-MD-SELF-APPROVAL", 403, "Không được tự duyệt bản ghi do mình tạo hoặc sửa"),
+
+    /** Tên hoặc mã số thuế của khách hàng, nhà cung cấp đã duyệt không sửa được (ADR 0028): sửa nghĩa là thành bản ghi khác. */
+    FIELD_LOCKED("MEP-MD-FIELD-LOCKED", 409, "Trường này không sửa được sau khi đã duyệt");
 
     private final String code;
     private final int httpStatus;

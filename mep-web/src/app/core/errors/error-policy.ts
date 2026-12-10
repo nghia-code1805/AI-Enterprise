@@ -86,6 +86,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-MD-TAX-CODE-TAKEN': 'show-detail',
   'MEP-MD-INVALID-STATE': 'show-detail',
   'MEP-MD-SELF-APPROVAL': 'show-detail',
+  'MEP-MD-FIELD-LOCKED': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };
