@@ -137,6 +137,9 @@ Do `vn.mep.masterdata.internal.MasterDataErrorCode` khai ([ADR 0028](../adr/0028
 | `MEP-MD-HAS-ACTIVE-CHILDREN` | 409 | Còn mục con đang dùng | Ngừng dùng đơn vị còn đơn vị con đang dùng, kho còn vị trí đang dùng, hoặc vị trí còn vị trí con đang dùng. | Báo phải ngừng dùng các mục con trước, kèm liên kết tới danh sách con. |
 | `MEP-MD-IN-USE` | 409 | Đang được bản ghi khác sử dụng | Ngừng dùng đơn vị còn kho đang dùng (mặt hàng và chứng từ dùng bản ghi sẽ thêm cùng chức năng của chúng). | Báo bản ghi nào còn dùng, đề nghị chuyển sang bản ghi khác trước. |
 | `MEP-MD-REFERENCE-INACTIVE` | 422 | Bản ghi được chọn đã ngừng dùng hoặc không tồn tại | Chọn đơn vị cha, đơn vị của kho, kho, hoặc vị trí cha đã `INACTIVE` hoặc không có trong doanh nghiệp. | Tải lại danh sách rồi chọn lại; không liệt kê bản ghi đã ngừng dùng ở ô chọn. |
+| `MEP-MD-TAX-CODE-TAKEN` | 409 | Mã số thuế đã được dùng | Tạo hoặc sửa khách hàng (nhà cung cấp) với mã số thuế đã có ở một khách hàng (nhà cung cấp) khác trong doanh nghiệp; khách hàng và nhà cung cấp là hai bảng riêng nên không tính chéo. | Báo ở ô mã số thuế, đề nghị mở bản ghi đã có thay vì tạo mới. |
+| `MEP-MD-INVALID-STATE` | 409 | Trạng thái hiện tại không cho phép thao tác này | Duyệt bản ghi không còn chờ duyệt, ngừng dùng bản ghi chưa duyệt hoặc đã ngừng dùng, dùng lại bản ghi chưa ngừng dùng. | Tải lại bản ghi, hiện trạng thái mới và chỉ bật các nút hợp với trạng thái đó. |
+| `MEP-MD-SELF-APPROVAL` | 403 | Không được tự duyệt bản ghi do mình tạo hoặc sửa | Người tạo, hoặc người sửa sau cùng, duyệt khách hàng hay nhà cung cấp chờ duyệt (ADR 0028); không có ngoại lệ của Giám đốc. | Ẩn nút duyệt với người tạo; báo cần người khác có quyền duyệt xử lý. |
 
 ## Quy tắc đặt mã cho module
 

@@ -24,6 +24,12 @@ public final class AsTenantUser {
                 TestPrincipals.user(tenant, user, permissions), () -> TenantContext.callAs(tenant, user, action::get));
     }
 
+    /** Như {@link #call} nhưng dưới người dùng {@code user} cho trước: test cần cùng một người làm hai việc (tạo rồi tự duyệt). */
+    public static <T> T callAsUser(UUID tenant, UUID user, Supplier<T> action, String... permissions) {
+        return withPrincipal(
+                TestPrincipals.user(tenant, user, permissions), () -> TenantContext.callAs(tenant, user, action::get));
+    }
+
     public static void run(UUID tenant, Runnable action, String... permissions) {
         call(
                 tenant,

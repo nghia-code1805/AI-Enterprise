@@ -40,6 +40,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Lô nhập dữ liệu | `ImportBatch` | `plt.import_batch` | platform |
 | Đơn vị tổ chức (pháp nhân, chi nhánh, nhà máy, phân xưởng, phòng ban, trung tâm chi phí) | `OrgUnit` | `md.org_unit` | masterdata |
 | Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
+| Phần chung của khách hàng và nhà cung cấp (lớp nền `@MappedSuperclass`, **không phải bảng**: hai bảng vẫn riêng, ADR 0008) | `Partner` | — | masterdata |
+| Trạng thái của khách hàng, nhà cung cấp (`DRAFT` chờ duyệt, `ACTIVE`, `INACTIVE` = ngừng dùng; khác `MasterStatus` vì có bước duyệt) | `PartnerStatus` | cột `status` của `md.customer`, `md.supplier` | masterdata |
 | Liên kết bù trừ khách hàng – nhà cung cấp | `CustomerSupplierLink` | `md.customer_supplier_link` | masterdata |
 | Mặt hàng | `Item` | `md.item` | masterdata |
 | Đơn vị tính (kg, cái, hộp…; mặt hàng và quy đổi trỏ tới đây, [ADR 0028](adr/0028-du-lieu-chu-md.md)) | `Uom` | `md.uom` | masterdata |

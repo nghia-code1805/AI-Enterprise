@@ -15,6 +15,7 @@
 - [ ] Bán: bảng giá, báo giá, đơn bán (hạn mức công nợ + ATP), giao hàng, hóa đơn điện tử qua gateway (trạng thái "chờ phát hành" khi lỗi), hàng trả lại; sự kiện SAL-DLV, SAL-INV, SAL-RET
 - [ ] Kiểm kê: INV-ADJ (duyệt bởi kế toán trưởng và giám đốc), INV-OH
 - [ ] **Quyết định cần chốt:** sales đọc dư nợ phải thu để kiểm tra hạn mức mà không tạo vòng phụ thuộc với accounting — viết ADR mới (xem hệ quả của [ADR 0003](../../adr/0003-hach-toan-qua-su-kien-va-posting-rule.md))
+- [ ] **Quyết định cần chốt:** sửa hạn mức công nợ (và tên, mã số thuế) của khách hàng đã `ACTIVE` có cần duyệt lại hoặc quyền riêng không; thủ kho có ghi được vị trí của kho khác không ([ADR 0028](../../adr/0028-du-lieu-chu-md.md))
 - [ ] `GET /api/updates?since=` cho thông báo chờ duyệt, trạng thái hóa đơn điện tử ([ADR 0007](../../adr/0007-polling-15-giay.md))
 - [ ] Nhập tồn kho đầu kỳ và đơn hàng đang dở ([mục 11.1](../../spec/11-so-du-dau-ky.md))
 

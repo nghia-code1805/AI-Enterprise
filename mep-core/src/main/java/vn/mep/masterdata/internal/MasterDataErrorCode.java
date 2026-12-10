@@ -24,7 +24,16 @@ public enum MasterDataErrorCode implements ErrorCode {
     IN_USE("MEP-MD-IN-USE", 409, "Đang được bản ghi khác sử dụng"),
 
     /** Bản ghi được trỏ tới (đơn vị, kho, cha…) đã ngừng dùng hoặc không có trong doanh nghiệp. */
-    REFERENCE_INACTIVE("MEP-MD-REFERENCE-INACTIVE", 422, "Bản ghi được chọn đã ngừng dùng hoặc không tồn tại");
+    REFERENCE_INACTIVE("MEP-MD-REFERENCE-INACTIVE", 422, "Bản ghi được chọn đã ngừng dùng hoặc không tồn tại"),
+
+    /** Mã số thuế đã có ở một khách hàng (hoặc nhà cung cấp) khác trong doanh nghiệp. */
+    TAX_CODE_TAKEN("MEP-MD-TAX-CODE-TAKEN", 409, "Mã số thuế đã được dùng"),
+
+    /** Thao tác không hợp với trạng thái hiện tại (duyệt bản ghi đã duyệt, ngừng dùng bản ghi chưa duyệt…). */
+    INVALID_STATE("MEP-MD-INVALID-STATE", 409, "Trạng thái hiện tại không cho phép thao tác này"),
+
+    /** Người tạo hoặc người sửa cuối tự duyệt khách hàng hay nhà cung cấp (ADR 0028). */
+    SELF_APPROVAL("MEP-MD-SELF-APPROVAL", 403, "Không được tự duyệt bản ghi do mình tạo hoặc sửa");
 
     private final String code;
     private final int httpStatus;

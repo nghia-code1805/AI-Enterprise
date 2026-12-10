@@ -74,11 +74,26 @@ class MepSecurityPropertiesTest {
         assertThat(properties.staticGrants().get(SALES_A))
                 .containsExactly("sales.quote:create", "sales.order:read", "sales.order:create");
         assertThat(properties.staticGrants().get(SALESMGR_A))
-                .containsExactly("sales.order:read", "sales.order:approve");
+                .containsExactly(
+                        "sales.order:read",
+                        "sales.order:approve",
+                        "masterdata.customer:read",
+                        "masterdata.customer:approve");
         assertThat(properties.staticGrants().get(ACCOUNTANT_A))
-                .containsExactly("accounting.journal:read", "accounting.journal:create");
+                .containsExactly(
+                        "accounting.journal:read",
+                        "accounting.journal:create",
+                        "masterdata.customer:read",
+                        "masterdata.supplier:read");
         assertThat(properties.staticGrants().get(CHIEF_A))
-                .containsExactly("accounting.journal:read", "accounting.journal:approve", "accounting.period:approve");
+                .containsExactly(
+                        "accounting.journal:read",
+                        "accounting.journal:approve",
+                        "accounting.period:approve",
+                        "masterdata.customer:read",
+                        "masterdata.customer:approve",
+                        "masterdata.supplier:read",
+                        "masterdata.supplier:approve");
         assertThat(properties.staticGrants().get(ADMIN_A))
                 .isEqualTo(properties.staticGrants().get(ADMIN_B));
         assertThat(properties.staticGrants().get(ADMIN_A))
@@ -91,7 +106,25 @@ class MepSecurityPropertiesTest {
                         "platform.role:update",
                         "platform.user-role:read",
                         "platform.user-role:create",
-                        "platform.user-role:cancel");
+                        "platform.user-role:cancel",
+                        "masterdata.org-unit:read",
+                        "masterdata.org-unit:create",
+                        "masterdata.org-unit:update",
+                        "masterdata.uom:read",
+                        "masterdata.uom:create",
+                        "masterdata.uom:update",
+                        "masterdata.warehouse:read",
+                        "masterdata.warehouse:create",
+                        "masterdata.warehouse:update",
+                        "masterdata.location:read",
+                        "masterdata.location:create",
+                        "masterdata.location:update",
+                        "masterdata.customer:read",
+                        "masterdata.customer:create",
+                        "masterdata.customer:update",
+                        "masterdata.supplier:read",
+                        "masterdata.supplier:create",
+                        "masterdata.supplier:update");
         assertThat(properties.staticGrants().get(SALES_A))
                 .isEqualTo(properties.staticGrants().get(SALES_B));
         // Phần còn lại của cấu hình vẫn lấy từ application.yml
