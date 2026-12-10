@@ -30,6 +30,9 @@ public enum AccessErrorCode implements ErrorCode {
     /** Tài khoản đã có hồ sơ người dùng ở doanh nghiệp. */
     USER_ALREADY_REGISTERED("MEP-PLT-USER-ALREADY-REGISTERED", 409, "Người dùng đã có hồ sơ"),
 
+    /** Đơn vị tổ chức làm phạm vi của lần giao vai trò không có trong doanh nghiệp, hoặc đã ngừng dùng (ADR 0028). */
+    ORG_UNIT_NOT_FOUND("MEP-PLT-ORG-UNIT-NOT-FOUND", 422, "Đơn vị tổ chức của phạm vi không có hoặc đã ngừng dùng"),
+
     /** Người dùng không được tự vô hiệu hóa tài khoản của mình (tránh tự khóa mình ngoài hệ thống). */
     SELF_DISABLE("MEP-PLT-SELF-DISABLE", 422, "Không thể tự vô hiệu hóa tài khoản của mình");
 

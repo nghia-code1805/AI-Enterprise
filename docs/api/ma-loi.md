@@ -84,6 +84,7 @@ Do `vn.mep.platform.internal.iam.AccessErrorCode` khai ([ADR 0020](../adr/0020-n
 | `MEP-PLT-ROLE-NAME-TAKEN` | 409 | Tên vai trò đã được dùng | Tạo hoặc đổi tên vai trò trùng tên vai trò khác của doanh nghiệp. | Tô đỏ ô tên, yêu cầu chọn tên khác. |
 | `MEP-PLT-ROLE-ALREADY-ASSIGNED` | 409 | Người dùng đã được giao vai trò này ở phạm vi này | Giao lại đúng vai trò và đúng phạm vi đơn vị (hoặc toàn tenant) đã có. | Tải lại danh sách vai trò của người dùng. |
 | `MEP-PLT-USER-ALREADY-REGISTERED` | 409 | Người dùng đã có hồ sơ | Đăng ký hồ sơ cho tài khoản Keycloak (`userId` là `sub`) đã có hồ sơ ở doanh nghiệp. | Mở hồ sơ hiện có thay vì tạo mới. |
+| `MEP-PLT-ORG-UNIT-NOT-FOUND` | 422 | Đơn vị tổ chức của phạm vi không có hoặc đã ngừng dùng | Giao vai trò (`POST /api/users/{id}/roles`) kèm `orgUnitId` không có trong doanh nghiệp hoặc đã `INACTIVE` ([ADR 0028](../adr/0028-du-lieu-chu-md.md)). | Tải lại cây tổ chức rồi chọn lại phạm vi. |
 | `MEP-PLT-SELF-DISABLE` | 422 | Không thể tự vô hiệu hóa tài khoản của mình | Người dùng đặt trạng thái `DISABLED` cho chính hồ sơ của mình. | Báo cần người khác vô hiệu hóa; ẩn lựa chọn này trên hồ sơ của chính mình. |
 
 ## Mã lỗi của sổ tenant (nhóm `PLT`)
@@ -123,6 +124,19 @@ Do `vn.mep.platform.internal.approval.ApprovalErrorCode` khai ([ADR 0022](../adr
 |---|---|---|---|---|
 | `MEP-PLT-APPROVAL-FLOW-NAME-TAKEN` | 409 | Tên luồng duyệt đã được dùng cho loại chứng từ này | Tạo hoặc đổi tên luồng trùng tên một luồng khác của cùng loại chứng từ trong doanh nghiệp. | Báo ở ô tên, giữ nguyên các ô khác. |
 | `MEP-PLT-APPROVAL-FLOW-ROLE-UNKNOWN` | 422 | Vai trò của cấp duyệt không có trong doanh nghiệp | Một cấp duyệt trỏ tới vai trò không tồn tại (đã xóa, hoặc của doanh nghiệp khác). | Tải lại danh sách vai trò rồi chọn lại. |
+
+## Mã lỗi của dữ liệu chủ (nhóm `MD`)
+
+Do `vn.mep.masterdata.internal.MasterDataErrorCode` khai ([ADR 0028](../adr/0028-du-lieu-chu-md.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-MD-CODE-TAKEN` | 409 | Mã đã được dùng | Tạo đơn vị tổ chức, đơn vị tính, kho với mã đã có trong doanh nghiệp, hoặc vị trí với mã đã có trong cùng kho. | Báo ở ô mã, giữ nguyên các ô khác. |
+| `MEP-MD-PARENT-INVALID` | 422 | Đơn vị cha không hợp lệ | Đơn vị hoặc vị trí có loại không đặt được dưới loại của cha (ví dụ phân xưởng dưới chi nhánh), thiếu cha khi cần, có cha khi là gốc (pháp nhân, khu), hoặc vị trí cha ở kho khác. | Chỉ liệt kê các cha hợp lệ theo loại ở ô chọn cha. |
+| `MEP-MD-HIERARCHY-CYCLE` | 422 | Thay đổi này làm cây bị khép vòng | Chuyển đơn vị xuống dưới chính nó hoặc dưới đơn vị con của nó. | Loại đơn vị đó và con cháu của nó khỏi ô chọn cha. |
+| `MEP-MD-HAS-ACTIVE-CHILDREN` | 409 | Còn mục con đang dùng | Ngừng dùng đơn vị còn đơn vị con đang dùng, kho còn vị trí đang dùng, hoặc vị trí còn vị trí con đang dùng. | Báo phải ngừng dùng các mục con trước, kèm liên kết tới danh sách con. |
+| `MEP-MD-IN-USE` | 409 | Đang được bản ghi khác sử dụng | Ngừng dùng đơn vị còn kho đang dùng (mặt hàng và chứng từ dùng bản ghi sẽ thêm cùng chức năng của chúng). | Báo bản ghi nào còn dùng, đề nghị chuyển sang bản ghi khác trước. |
+| `MEP-MD-REFERENCE-INACTIVE` | 422 | Bản ghi được chọn đã ngừng dùng hoặc không tồn tại | Chọn đơn vị cha, đơn vị của kho, kho, hoặc vị trí cha đã `INACTIVE` hoặc không có trong doanh nghiệp. | Tải lại danh sách rồi chọn lại; không liệt kê bản ghi đã ngừng dùng ở ô chọn. |
 
 ## Quy tắc đặt mã cho module
 

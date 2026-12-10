@@ -42,6 +42,12 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
 | Liên kết bù trừ khách hàng – nhà cung cấp | `CustomerSupplierLink` | `md.customer_supplier_link` | masterdata |
 | Mặt hàng | `Item` | `md.item` | masterdata |
+| Đơn vị tính (kg, cái, hộp…; mặt hàng và quy đổi trỏ tới đây, [ADR 0028](adr/0028-du-lieu-chu-md.md)) | `Uom` | `md.uom` | masterdata |
+| Loại đơn vị tổ chức (`LEGAL_ENTITY`, `BRANCH`, `FACTORY`, `WORKSHOP`, `DEPARTMENT`, `COST_CENTER`; loại cha–con ở `allowedParents`) | `OrgUnitType` | cột `md.org_unit.unit_type` | masterdata |
+| Loại kho (`STANDARD`, `CONSIGNMENT` hàng gửi bán, `WORK_IN_PROGRESS` dở dang tại xưởng, `DEFECTIVE` hàng lỗi) | `WarehouseType` | cột `md.warehouse.warehouse_type` | masterdata |
+| Loại vị trí trong kho (`ZONE` khu, `RACK` kệ, `BIN` ô) | `LocationType` | cột `md.location.location_type` | masterdata |
+| Trạng thái dữ liệu chủ (`ACTIVE`, `INACTIVE` = ngừng dùng, không xóa) | `MasterStatus` | cột `status` của bảng `md` | masterdata |
+| Tra đơn vị tổ chức cho `platform` (đảo phụ thuộc) | `OrgUnitDirectory` | — | platform (`kernel`), cài ở masterdata |
 | Quy đổi đơn vị tính | `UomConversion` | `md.uom_conversion` | masterdata |
 | Kho / vị trí (khu, kệ, ô) | `Warehouse` / `Location` | `md.warehouse`, `md.location` | masterdata |
 | Bảng giá | `PriceList` | `sal.price_list` | sales |

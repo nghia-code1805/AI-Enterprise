@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.platform.internal.account.AccountRequestErrorCode;
 import vn.mep.platform.internal.approval.ApprovalErrorCode;
 import vn.mep.platform.internal.iam.AccessErrorCode;
@@ -32,7 +33,7 @@ class ErrorCodeCatalogTest {
     private static final Pattern CODE_FORMAT = Pattern.compile("^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$");
 
     /** Dòng bảng của mã dùng chung: ô đầu là mã trong dấu backtick, thuộc nhóm {@code API} hoặc {@code PLT}. */
-    private static final Pattern CATALOG_ROW = Pattern.compile("^\\| `(MEP-(?:API|PLT)-[A-Z0-9-]+)` \\|");
+    private static final Pattern CATALOG_ROW = Pattern.compile("^\\| `(MEP-(?:API|PLT|MD)-[A-Z0-9-]+)` \\|");
 
     /** Mọi mã của hai enum, theo thứ tự khai báo. */
     private static List<ErrorCode> allCodes() {
@@ -43,7 +44,8 @@ class ErrorCodeCatalogTest {
                         TenantErrorCode.values(),
                         ApprovalErrorCode.values(),
                         LegalParamErrorCode.values(),
-                        AccountRequestErrorCode.values())
+                        AccountRequestErrorCode.values(),
+                        MasterDataErrorCode.values())
                 .flatMap(Stream::of)
                 .toList();
     }
@@ -95,6 +97,11 @@ class ErrorCodeCatalogTest {
             assertThat(errorCode.code())
                     .as("mã của %s bắt đầu bằng nhóm PLT", errorCode)
                     .startsWith("MEP-PLT-");
+        }
+        for (MasterDataErrorCode errorCode : MasterDataErrorCode.values()) {
+            assertThat(errorCode.code())
+                    .as("mã của %s bắt đầu bằng nhóm MD", errorCode)
+                    .startsWith("MEP-MD-");
         }
     }
 
@@ -160,13 +167,18 @@ class ErrorCodeCatalogTest {
                 .isNotEmpty();
         assertThat(cataloged)
                 .as(
-                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode",
+                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode/MasterDataErrorCode",
                         catalog)
                 .allMatch(inEnums::contains);
         assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-PLT-")))
                 .as("mã nhóm PLT ở bảng")
                 .containsExactlyInAnyOrderElementsOf(inEnums.stream()
                         .filter(code -> code.startsWith("MEP-PLT-"))
+                        .toList());
+        assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-MD-")))
+                .as("mã nhóm MD ở bảng")
+                .containsExactlyInAnyOrderElementsOf(inEnums.stream()
+                        .filter(code -> code.startsWith("MEP-MD-"))
                         .toList());
     }
 

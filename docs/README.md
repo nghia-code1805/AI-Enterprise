@@ -54,6 +54,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0025](adr/0025-dinh-dang-va-cap-so-chung-tu.md) | Định dạng và cách cấp số chứng từ (GĐ 0): `<mã loại>-<năm>-<6 chữ số>`, liên tục không hở nhờ bộ đếm `plt.doc_sequence` tăng trong transaction duyệt, năm theo ngày chứng từ, mã loại do thực thể khai (`numberPrefix()`) |
 | [0026](adr/0026-y-kien-cua-nguoi-duyet.md) | Ý kiến của người trình, trả về và duyệt (GĐ 0): cột `comment` của `plt.document_event`, bắt buộc khi trả về nháp, dấu ngoại lệ tách nhiệm thành cột riêng, lịch sử đọc bằng `DocumentLifecycle.history` |
 | [0027](adr/0027-tham-so-phap-ly-chi-ben-van-hanh-ghi.md) | Tham số pháp lý `plt.legal_param` (GĐ 0): bảng dùng chung chỉ thêm dòng, chỉ bên vận hành ghi (qua hàm `SECURITY DEFINER`), gỡ quyền `platform.legal-param:update` của tenant, tra theo ngày nghiệp vụ bằng `PlatformApi.legalParam`, nạp số liệu 2026 |
+| [0028](adr/0028-du-lieu-chu-md.md) | Dữ liệu chủ `md` (GĐ 0): chỉ duyệt khách hàng và nhà cung cấp (người khác người tạo), thêm `md.uom` và hai bảng tài khoản ngân hàng ngoài mục 5, cây tổ chức một bảng, nhóm hạch toán là nhãn trong code, `OrgUnitDirectory` đảo phụ thuộc để kiểm đơn vị khi giao vai trò |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

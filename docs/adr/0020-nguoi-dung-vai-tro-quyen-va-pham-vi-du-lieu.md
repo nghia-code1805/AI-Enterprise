@@ -65,9 +65,13 @@ Phần cài đặt nằm ở `vn.mep.platform.internal.iam` (thực thể gắn 
 - **Xung đột bị từ chối `MEP-PLT-DUTY-CONFLICT` (422, liệt kê từng cặp ở `errors[]`) trừ khi người gọi giữ `platform.user-role:approve` và gửi kèm `exception.reason`.** Quyền này là quyền nhạy cảm riêng, vai trò mẫu Giám đốc giữ nó. Ngoại lệ ghi vào `plt.duty_exception` (chỉ thêm dòng: ai xác nhận, lúc nào, lý do, cặp nào). Ngoại lệ gắn với **lần giao vai trò làm phát sinh nó** (`user_role_id`): thu hồi lần giao đó thì ngoại lệ hết tác dụng nhưng dòng vẫn ở lại cho kiểm toán; giao lại thì phải xác nhận lại. Cặp đã có ngoại lệ còn hiệu lực thì giao thêm vai trò cùng phía không hỏi lại.
 - **Mã quyền trong `DutyPairs` là mã dự kiến** của chức năng chưa làm (thanh toán, kho, bút toán, lương, quỹ). Module làm chức năng đó phải dùng đúng mã hoặc sửa bảng cùng migration thêm quyền (điểm chưa chốt ở `.claude/CLAUDE.md`). Quyền chưa có trong danh mục thì không ai giữ được nên cặp chưa có tác dụng.
 - **Vai trò mẫu (`DefaultRoleTemplates`, mười một vai trò của mục 10.2)** chỉ gồm các mã quyền đã có trong danh mục; chức năng chưa làm thì vai trò vẫn được tạo, chưa có quyền tương ứng. `DefaultRoleProvisioner.provision()` tạo vai trò chưa có tên đó trong tenant hiện tại, chạy lại không tạo trùng; việc gọi nó khi tạo tenant mới làm cùng sổ tenant `plt.tenant` (việc khác của GĐ 0), hiện chưa có chỗ gọi.
-- **Giới hạn đã biết:** `org_unit_id` của lần giao chưa được kiểm có thật (`md.org_unit` chưa có và `platform` không phụ thuộc `masterdata`); sẽ đảo phụ thuộc khi dữ liệu chủ có tổ chức. Chưa có giao diện quản lý vai trò; API và kiểu TypeScript đã có.
+- **Giới hạn đã biết:** `org_unit_id` của lần giao chưa được kiểm có thật (`md.org_unit` chưa có và `platform` không phụ thuộc `masterdata`); sẽ đảo phụ thuộc khi dữ liệu chủ có tổ chức. (Đã gỡ ở mục "Cập nhật 2026-12-10" cuối file.)
 - Mã lỗi mới nhóm `PLT` (`AccessErrorCode`, tám mã) ở [docs/api/ma-loi.md](../api/ma-loi.md).
 
 ## Cập nhật 2026-12-10: quyền sửa tham số pháp lý bị gỡ
 
 [ADR 0027](0027-tham-so-phap-ly-chi-ben-van-hanh-ghi.md): `plt.legal_param` dùng chung mọi tenant nên quyền `platform.legal-param:update` ở danh sách quyền nhạy cảm trên đã bị gỡ khỏi `plt.permission`; tenant chỉ đọc (`platform.legal-param:read`), bên vận hành thêm dòng bằng `operator.legal-param:create` ngoài danh mục.
+
+## Cập nhật 2026-12-10: phạm vi đơn vị được kiểm có thật (ADR 0028)
+
+`md.org_unit` đã có ([ADR 0028](0028-du-lieu-chu-md.md)). `AccessService.assignRole` kiểm `org_unit_id` là một đơn vị đang dùng của tenant qua interface `platform.kernel.OrgUnitDirectory` do `masterdata` cài (đảo phụ thuộc: `platform` vẫn không phụ thuộc `masterdata`); không có hoặc đã ngừng dùng thì 422 `MEP-PLT-ORG-UNIT-NOT-FOUND`, nên `AccessErrorCode` có chín mã. Đơn vị ngừng dùng sau khi đã giao không làm mất vai trò đã giao (xem Hệ quả của ADR 0028).

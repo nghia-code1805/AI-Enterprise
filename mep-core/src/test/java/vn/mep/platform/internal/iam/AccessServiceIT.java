@@ -28,6 +28,7 @@ import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.MepPostgres;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
 
 /**
@@ -229,9 +230,52 @@ class AccessServiceIT {
     // ---------------------------------------------------------------- giao vai trò
 
     @Test
+    void scopeMustBeAnActiveOrgUnitOfTheTenant() {
+        UUID user = registerUser();
+        UUID role = asAdmin(() -> service.createRole(uniqueName(), null, Set.of("sales.order:read")))
+                .role()
+                .requireId();
+        UUID ofAnotherTenant = TenantFixtures.ensureOrgUnit(TENANT_B, UUID.randomUUID());
+
+        for (UUID unit : List.of(UUID.randomUUID(), ofAnotherTenant)) {
+            assertThat(catchThrowable(() -> asAdmin(() -> service.assignRole(user, role, unit, null))))
+                    .isInstanceOfSatisfying(
+                            BusinessException.class,
+                            e -> assertThat(e.errorCode()).isEqualTo(AccessErrorCode.ORG_UNIT_NOT_FOUND));
+        }
+        assertThat(asAdmin(() -> service.listAssignments(user))).isEmpty();
+    }
+
+    @Test
+    void scopeOfAnInactiveOrgUnitIsRefused() {
+        UUID user = registerUser();
+        UUID role = asAdmin(() -> service.createRole(uniqueName(), null, Set.of("sales.order:read")))
+                .role()
+                .requireId();
+        UUID unit = TenantFixtures.ensureOrgUnit(TENANT_A, UUID.randomUUID());
+        MepPostgres.jdbcAs(MepPostgres.OWNER).execute((java.sql.Connection c) -> {
+            c.setAutoCommit(false);
+            try (var set = c.prepareStatement("select set_config('app.tenant_id', ?, true)");
+                    var upd = c.prepareStatement("update md.org_unit set status = 'INACTIVE' where id = ?")) {
+                set.setString(1, TENANT_A.toString());
+                set.execute();
+                upd.setObject(1, unit);
+                upd.executeUpdate();
+                c.commit();
+            }
+            return null;
+        });
+
+        assertThat(catchThrowable(() -> asAdmin(() -> service.assignRole(user, role, unit, null))))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(AccessErrorCode.ORG_UNIT_NOT_FOUND));
+    }
+
+    @Test
     void assignmentIsScopedAndCannotBeRepeatedInTheSameScope() {
         UUID user = registerUser();
-        UUID unit = UUID.randomUUID();
+        UUID unit = TenantFixtures.ensureOrgUnit(TENANT_A, UUID.randomUUID());
         UUID role = asAdmin(() -> service.createRole(uniqueName(), null, Set.of("sales.order:read")))
                 .role()
                 .requireId();

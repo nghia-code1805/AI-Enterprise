@@ -21,6 +21,7 @@ import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -33,8 +34,8 @@ import vn.mep.platform.kernel.TenantContext;
  * {@value #APPROVE_EXCEPTION}) gửi kèm {@link DutyException lý do}: lúc đó thay đổi được thực hiện và ngoại lệ ghi vào
  * {@code plt.duty_exception} cho kiểm toán. Phạm vi đơn vị không được xét (xung đột theo quyền, thận trọng hơn).
  * <p>
- * Giới hạn: {@code orgUnitId} của lần giao chưa được kiểm có thật hay không ({@code md.org_unit} chưa có, và {@code platform}
- * không phụ thuộc {@code masterdata}); sẽ đảo phụ thuộc khi dữ liệu chủ có tổ chức.
+ * <b>Phạm vi đơn vị.</b> {@code orgUnitId} của lần giao phải là đơn vị đang dùng của tenant: kiểm qua {@link OrgUnitDirectory}
+ * ({@code masterdata} cài đặt, ADR 0028; {@code platform} không phụ thuộc {@code masterdata}).
  */
 @Service
 public class AccessService {
@@ -49,6 +50,7 @@ public class AccessService {
     private final PermissionRepository permissions;
     private final DutyConflicts duty;
     private final JdbcClient jdbc;
+    private final OrgUnitDirectory orgUnits;
 
     AccessService(
             AppUserRepository users,
@@ -57,7 +59,8 @@ public class AccessService {
             UserRoleRepository userRoles,
             PermissionRepository permissions,
             DutyConflicts duty,
-            JdbcClient jdbc) {
+            JdbcClient jdbc,
+            OrgUnitDirectory orgUnits) {
         this.users = users;
         this.roles = roles;
         this.rolePermissions = rolePermissions;
@@ -65,6 +68,7 @@ public class AccessService {
         this.permissions = permissions;
         this.duty = duty;
         this.jdbc = jdbc;
+        this.orgUnits = orgUnits;
     }
 
     /** Lý do xác nhận ngoại lệ tách nhiệm; có mặt nghĩa là người gửi đang xác nhận ngoại lệ. */
@@ -262,6 +266,11 @@ public class AccessService {
             throw notFound("người dùng", userId);
         }
         Role role = roles.findById(roleId).orElseThrow(() -> notFound("vai trò", roleId));
+        if (orgUnitId != null && !orgUnits.existsActive(orgUnitId)) {
+            throw new BusinessException(
+                    AccessErrorCode.ORG_UNIT_NOT_FOUND,
+                    "Đơn vị tổ chức của phạm vi không có trong doanh nghiệp hoặc đã ngừng dùng");
+        }
         boolean duplicate = userRoles.findByUserId(userId).stream()
                 .anyMatch(a -> a.getRoleId().equals(roleId) && Objects.equals(a.getOrgUnitId(), orgUnitId));
         if (duplicate) {

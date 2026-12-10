@@ -46,11 +46,28 @@ public final class DefaultRoleTemplates {
                             "platform.approval-flow:create",
                             "platform.approval-flow:update",
                             "platform.tenant-setting:read",
-                            "platform.tenant-setting:update")),
+                            "platform.tenant-setting:update",
+                            "masterdata.org-unit:read",
+                            "masterdata.org-unit:create",
+                            "masterdata.org-unit:update",
+                            "masterdata.uom:read",
+                            "masterdata.uom:create",
+                            "masterdata.uom:update",
+                            "masterdata.warehouse:read",
+                            "masterdata.warehouse:create",
+                            "masterdata.warehouse:update",
+                            "masterdata.location:read",
+                            "masterdata.location:create",
+                            "masterdata.location:update")),
             new Template(
                     "Nhân viên bán hàng",
                     "Báo giá, đơn bán; không xem giá vốn, không duyệt đơn vượt hạn mức",
-                    List.of("sales.quote:create", "sales.order:read", "sales.order:create")),
+                    List.of(
+                            "sales.quote:create",
+                            "sales.order:read",
+                            "sales.order:create",
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read")),
             new Template(
                     "Trưởng phòng kinh doanh",
                     "Duyệt đơn bán, chiết khấu trong hạn mức; không sửa hóa đơn đã phát hành",
@@ -58,20 +75,39 @@ public final class DefaultRoleTemplates {
             new Template(
                     "Nhân viên mua hàng",
                     "Đề nghị mua, đơn mua; không xác nhận nhập kho, không duyệt thanh toán",
-                    List.of("purchasing.price:read")),
+                    List.of(
+                            "purchasing.price:read",
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read")),
             new Template(
                     "Thủ kho",
                     "Phiếu nhập, xuất, chuyển, kiểm kê ở kho được giao; không sửa đơn giá, không sửa tồn không qua phiếu",
-                    List.of()),
+                    List.of(
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read",
+                            "masterdata.location:read",
+                            "masterdata.location:create",
+                            "masterdata.location:update")),
             new Template(
                     "Quản đốc, kế hoạch",
                     "Lệnh sản xuất, báo công đoạn, yêu cầu cấp nguyên vật liệu; không xuất kho trực tiếp",
-                    List.of()),
+                    List.of(
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read",
+                            "masterdata.location:read")),
             new Template("Nhân sự", "Hồ sơ, chấm công, tính lương; không duyệt chi lương", List.of("hr.salary:read")),
             new Template(
                     "Kế toán viên",
                     "Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi; không khóa hoặc mở kỳ",
-                    List.of("accounting.journal:read", "accounting.journal:create")),
+                    List.of(
+                            "accounting.journal:read",
+                            "accounting.journal:create",
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read")),
             new Template(
                     "Kế toán trưởng",
                     "Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính; không tự lập rồi tự duyệt cùng một chứng từ",
@@ -79,7 +115,10 @@ public final class DefaultRoleTemplates {
                             "accounting.journal:read",
                             "accounting.journal:approve",
                             "accounting.period:approve",
-                            "accounting.period:reopen")),
+                            "accounting.period:reopen",
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read")),
             new Template("Thủ quỹ", "Phiếu thu, phiếu chi tiền mặt đã duyệt; không lập đề nghị thanh toán", List.of()),
             new Template(
                     DIRECTOR,
@@ -95,5 +134,9 @@ public final class DefaultRoleTemplates {
                             "hr.salary:read",
                             "inventory.cost:read",
                             "purchasing.price:read",
-                            "platform.legal-param:read")));
+                            "platform.legal-param:read",
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read",
+                            "masterdata.location:read")));
 }

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.mep.platform.internal.iam.DefaultRoleTemplates;
 import vn.mep.testsupport.MepIntegrationTest;
 
 /**
@@ -40,6 +41,19 @@ class PermissionCatalogIT {
 
     @Autowired
     TransactionTemplate tx;
+
+    @Test
+    void everyMasterDataPermissionOfTheRoleTemplatesIsInTheCatalog() {
+        Set<String> granted = new TreeSet<>();
+        for (DefaultRoleTemplates.Template template : DefaultRoleTemplates.ALL) {
+            template.permissions().stream()
+                    .filter(code -> code.startsWith("masterdata."))
+                    .forEach(granted::add);
+        }
+
+        assertThat(granted).isNotEmpty();
+        assertThat(catalog()).containsAll(granted);
+    }
 
     @Test
     void everyAuthorityCheckedInMainCodeIsInTheCatalog() throws IOException {

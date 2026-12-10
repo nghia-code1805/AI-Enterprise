@@ -1,0 +1,18 @@
+package vn.mep.platform.kernel;
+
+import java.util.UUID;
+
+/**
+ * Tra cứu đơn vị tổ chức cho phần của {@code platform} cần biết một {@code org_unit_id} có thật (ADR 0028, mục 5): giao vai trò
+ * theo phạm vi đơn vị. {@code platform} không phụ thuộc {@code masterdata}, nên interface đặt ở đây và {@code masterdata} cài
+ * đặt (đảo phụ thuộc); Spring nối bean lúc chạy.
+ * <p>
+ * Câu truy vấn đi qua RLS nên chỉ thấy đơn vị của tenant hiện tại. Đọc kèm khóa chia sẻ (FOR SHARE) giữ tới hết transaction của
+ * người gọi, để việc ngừng dùng đơn vị không lọt giữa lúc kiểm và lúc ghi: bản cài tham gia transaction đang chạy, ngoài
+ * transaction thì tự mở một transaction (khóa nhả ngay, chỉ còn là phép kiểm đọc).
+ */
+public interface OrgUnitDirectory {
+
+    /** Đơn vị có trong tenant hiện tại và đang {@code ACTIVE}. */
+    boolean existsActive(UUID orgUnitId);
+}

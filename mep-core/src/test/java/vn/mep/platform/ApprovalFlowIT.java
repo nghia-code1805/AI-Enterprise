@@ -577,6 +577,9 @@ class ApprovalFlowIT {
     }
 
     private void assign(UUID tenant, UUID user, UUID roleId, UUID orgUnitId) {
+        if (orgUnitId != null) {
+            TenantFixtures.ensureOrgUnit(tenant, orgUnitId);
+        }
         as(tenant, UUID.randomUUID(), () -> access.assignRole(user, roleId, orgUnitId, null), ACCESS_ADMIN);
     }
 

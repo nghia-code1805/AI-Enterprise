@@ -4,8 +4,9 @@
  * Cơ cấu tổ chức, khách hàng, nhà cung cấp, liên kết khách hàng – nhà cung cấp để bù trừ công nợ, mặt hàng (kèm nhóm hạch toán), đơn vị tính và quy đổi, kho và vị trí.
  * <p>
  * Chứng từ chính: —.<br>
- * Bảng dữ liệu cốt lõi: {@code org_unit, customer, supplier, customer_supplier_link, item, uom_conversion, warehouse, location}.<br>
- * Gói con (trong {@code internal}): org, customer, supplier, item, warehouse.
+ * Bảng đã có (ADR 0028, lát 1): {@code org_unit, uom, warehouse, location}.<br>
+ * Bảng làm tiếp: {@code customer, supplier, customer_bank_account, supplier_bank_account, customer_supplier_link, item, uom_conversion}.<br>
+ * Gói con đã có (trong {@code internal}): org (cây tổ chức, cài {@code OrgUnitDirectory} cho platform), uom, warehouse (kho và vị trí). Gói con làm tiếp: customer, supplier, item.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}.
  * <p>
