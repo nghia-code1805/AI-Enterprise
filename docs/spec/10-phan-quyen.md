@@ -7,7 +7,7 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 - Quyền = chức năng × hành động (xem, tạo, sửa, duyệt, hủy, xuất file), ví dụ `sales.order:approve`.
 - Vai trò = tập quyền; một người có thể có nhiều vai trò.
 - Phạm vi dữ liệu gắn với từng lần giao vai trò: pháp nhân, chi nhánh, kho, phân xưởng. Thủ kho A chỉ thấy và lập phiếu cho kho A.
-- Quyền nhạy cảm tách riêng: xem lương, xem giá vốn và giá mua, sửa tài khoản ngân hàng của nhà cung cấp, sửa tham số pháp lý, mở lại kỳ đã khóa.
+- Quyền nhạy cảm tách riêng: xem lương, xem giá vốn và giá mua, sửa tài khoản ngân hàng của nhà cung cấp, mở lại kỳ đã khóa. Tham số pháp lý dùng chung mọi doanh nghiệp nên doanh nghiệp chỉ được xem; bên vận hành là bên duy nhất thêm dòng mới.
 - Bảng dữ liệu: `plt.permission, plt.role, plt.role_permission, plt.user_role(user_id, role_id, org_unit_id)`; kiểm tra quyền ở tầng service bằng `@PreAuthorize`, phạm vi dữ liệu lọc trong truy vấn cùng lúc với `tenant_id`.
 
 ## 10.2 Vai trò mẫu

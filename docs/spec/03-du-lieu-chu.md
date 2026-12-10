@@ -1,6 +1,6 @@
 # 3. Dữ liệu chủ dùng chung
 
-Mười nhóm dữ liệu chủ dưới đây là xương sống của cả hệ thống; làm sai ở đây thì mọi báo cáo đều sai, nên chúng được xây đầu tiên và có quy trình duyệt khi tạo mới.
+Mười nhóm dữ liệu chủ dưới đây là xương sống của cả hệ thống; làm sai ở đây thì mọi báo cáo đều sai, nên chúng được xây đầu tiên. Khách hàng, nhà cung cấp và liên kết bù trừ có quy trình duyệt khi tạo mới; các nhóm còn lại tạo và sửa trực tiếp, mọi thay đổi đều ghi nhật ký.
 
 | Dữ liệu chủ | Nội dung chính | Phân hệ làm chủ | Phân hệ sử dụng |
 |---|---|---|---|

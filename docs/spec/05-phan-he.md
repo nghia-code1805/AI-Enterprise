@@ -5,7 +5,7 @@ Mỗi phân hệ sở hữu một schema PostgreSQL riêng (trong ngoặc ở c�
 | Phân hệ | Chức năng chính | Chứng từ chính | Bảng dữ liệu cốt lõi |
 |---|---|---|---|
 | Nền tảng (`plt`) | Tenant và gói thuê bao; người dùng, vai trò, quyền theo đơn vị; luồng phê duyệt cấu hình được; đánh số chứng từ; nhật ký thay đổi; đính kèm; tham số pháp lý | — | `tenant, app_user, role, approval_flow, doc_sequence, audit_log, legal_param` |
-| Dữ liệu chủ (`md`) | Xem [mục 3](03-du-lieu-chu.md) | — | `org_unit, customer, supplier, customer_supplier_link, item, uom_conversion, warehouse, location` |
+| Dữ liệu chủ (`md`) | Xem [mục 3](03-du-lieu-chu.md) | — | `org_unit, uom, customer, supplier, customer_bank_account, supplier_bank_account, customer_supplier_link, item, uom_conversion, warehouse, location` |
 | Bán hàng (`sal`) | Bảng giá, chiết khấu, báo giá, đơn hàng, hạn mức công nợ, giao hàng, hóa đơn điện tử, hàng trả lại; CRM cơ bản (cơ hội, lịch chăm sóc) | Báo giá, đơn bán, hóa đơn | `price_list, quotation, sales_order, sales_order_line, invoice, invoice_line, sales_return` |
 | Mua hàng (`pur`) | Đề nghị mua, báo giá nhà cung cấp, đơn mua, đối chiếu 3 chiều, đánh giá nhà cung cấp | Đề nghị mua, đơn mua, hóa đơn mua vào | `requisition, rfq, purchase_order, purchase_order_line, supplier_invoice` |
 | Kho (`inv`) | Nhập, xuất, chuyển kho, kiểm kê; tồn theo lô, serial, vị trí; giữ hàng; tính giá xuất kho | Phiếu nhập, xuất, chuyển kho, kiểm kê | `stock_move` (một bảng cho mọi biến động), `stock_balance, lot, reservation, cost_layer` |
