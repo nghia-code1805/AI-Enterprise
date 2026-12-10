@@ -33,6 +33,8 @@ public final class DefaultRoleTemplates {
                             "platform.user:read",
                             "platform.user:create",
                             "platform.user:update",
+                            "platform.account-request:read",
+                            "platform.account-request:create",
                             "platform.role:read",
                             "platform.role:create",
                             "platform.role:update",

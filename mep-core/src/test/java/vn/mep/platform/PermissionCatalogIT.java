@@ -60,7 +60,12 @@ class PermissionCatalogIT {
         operator.removeIf(code -> !code.startsWith(OPERATOR_PREFIX));
 
         assertThat(operator)
-                .contains("operator.tenant:create", "operator.tenant:update", "operator.legal-param:create");
+                .contains(
+                        "operator.tenant:create",
+                        "operator.tenant:update",
+                        "operator.legal-param:create",
+                        "operator.account-request:read",
+                        "operator.account-request:process");
         assertThat(catalog()).noneMatch(code -> code.startsWith(OPERATOR_PREFIX));
     }
 

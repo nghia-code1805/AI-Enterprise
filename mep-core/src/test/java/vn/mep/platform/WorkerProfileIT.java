@@ -50,6 +50,7 @@ import vn.mep.testsupport.MepIntegrationTest;
             "mep.jobs.idempotency-purge.lock-at-least-for=PT0S",
             "mep.jobs.job-run-purge.lock-at-least-for=PT0S",
             "mep.jobs.tenant-provisioning.lock-at-least-for=PT0S",
+            "mep.jobs.account-provisioning.lock-at-least-for=PT0S",
             "mep.jobs.outbox-purge.lock-at-least-for=PT0S",
             "mep.jobs.change-feed-purge.lock-at-least-for=PT0S"
         })

@@ -50,6 +50,9 @@ mep:
     tenant-provisioning:
       cron: "0 * * * * *" # mỗi phút: khởi tạo tenant mới đăng ký (vai trò mẫu, quản trị viên đầu tiên; ADR 0021)
       lock-at-least-for: PT30S
+    account-provisioning:
+      cron: "30 * * * * *" # mỗi phút: tạo hồ sơ người dùng cho tài khoản bên vận hành đã tạo xong ở Keycloak (ADR 0024)
+      lock-at-least-for: PT30S
 
 # Cổng quản lý riêng cho số liệu Prometheus, health và probe (xem application-api.yml): không mở ra ngoài mạng nội bộ.
 management:

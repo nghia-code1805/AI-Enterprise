@@ -104,6 +104,17 @@ Do `vn.mep.platform.internal.legalparam.LegalParamErrorCode` khai ([ADR 0027](..
 | `MEP-PLT-LEGAL-PARAM-NOT-FOUND` | 422 | Chưa có tham số pháp lý có hiệu lực ở ngày này | `PlatformApi.legalParam(khóa, vùng, ngày)` không có dòng hiệu lực: khóa chưa nạp, ngày trước dòng đầu tiên, vùng không có, hoặc dòng mới nhất đã hết hạn (`effective_to`) mà không có dòng thay. Là dữ liệu cấu hình thiếu chứ không phải lỗi của người gọi, nên tính thuế hay lương dừng thay vì dùng một con số đoán; bên vận hành thêm dòng bằng `POST /api/operator/legal-params`. | Hiện `detail` (`show-detail`). |
 | `MEP-PLT-LEGAL-PARAM-UNIT-MISMATCH` | 409 | Đơn vị khác với các dòng đã có của khóa này | Bên vận hành thêm dòng cho khóa đã có nhưng đổi đơn vị (`PERCENT`, `VND`, `MULTIPLE`): chặn nhầm từ phần trăm sang đồng. Muốn đổi đơn vị thì dùng khóa mới. | Hiện `detail` (`show-detail`). |
 
+## Mã lỗi của yêu cầu tài khoản (nhóm `PLT`)
+
+Do `vn.mep.platform.internal.account.AccountRequestErrorCode` khai ([ADR 0024](../adr/0024-tai-khoan-nguoi-dung-hang-doi-yeu-cau.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PLT-ACCOUNT-REQUEST-DUPLICATE` | 409 | Đã có yêu cầu đang xử lý cho tên đăng nhập hoặc người dùng này | Quản trị doanh nghiệp gửi yêu cầu tạo tài khoản cho tên đăng nhập (không phân biệt hoa thường) đang có yêu cầu `PENDING`/`CLAIMED`, hoặc yêu cầu khóa người dùng đang có yêu cầu khóa mở. Nhập CSV không ném mã này: dòng trùng được báo `DUPLICATE` trong kết quả từng dòng. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-ACCOUNT-REQUEST-LIMIT` | 422 | Quá nhiều yêu cầu tài khoản đang chờ xử lý | Doanh nghiệp đã có `mep.account-requests.max-open` (mặc định 200) yêu cầu `PENDING`/`CLAIMED`: chặn làm ngập hàng đợi của bên vận hành; chờ bên vận hành xử lý bớt rồi gửi lại. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-ACCOUNT-REQUEST-ACCOUNT-TAKEN` | 409 | Tài khoản đã thuộc về doanh nghiệp khác | Bên vận hành báo xong (`POST /api/operator/account-requests/{id}/complete`) với `keycloakSub` đã là hồ sơ người dùng của doanh nghiệp khác (gõ nhầm, hoặc tài khoản Keycloak dùng chung): id hồ sơ là khóa chính toàn bảng nên không tạo được. Yêu cầu giữ nguyên `CLAIMED`, bên vận hành báo lại với tài khoản đúng. | Chỉ dành cho công cụ vận hành: báo lỗi cho người xử lý. |
+| `MEP-PLT-ACCOUNT-REQUEST-INVALID-STATE` | 409 | Yêu cầu không ở trạng thái cho phép thao tác này | Bên vận hành nhận yêu cầu không còn `PENDING`, báo xong yêu cầu chưa nhận hoặc do bên khác nhận, hoặc từ chối yêu cầu đã xong hoặc do bên khác nhận (`/api/operator/account-requests/{id}/…`); gửi lại một thao tác đã thành công cũng ra mã này. | Chỉ dành cho công cụ vận hành: tải lại hàng đợi. |
+
 ## Mã lỗi của luồng duyệt (nhóm `PLT`)
 
 Do `vn.mep.platform.internal.approval.ApprovalErrorCode` khai ([ADR 0022](../adr/0022-tach-nhiem-nguoi-duyet-da-sua-hoac-trinh.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.

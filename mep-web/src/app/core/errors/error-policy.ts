@@ -72,6 +72,10 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-PLT-TENANT-CODE-TAKEN': 'show-detail',
   'MEP-PLT-LEGAL-PARAM-NOT-FOUND': 'show-detail',
   'MEP-PLT-LEGAL-PARAM-UNIT-MISMATCH': 'show-detail',
+  'MEP-PLT-ACCOUNT-REQUEST-DUPLICATE': 'show-detail',
+  'MEP-PLT-ACCOUNT-REQUEST-LIMIT': 'show-detail',
+  'MEP-PLT-ACCOUNT-REQUEST-INVALID-STATE': 'show-detail',
+  'MEP-PLT-ACCOUNT-REQUEST-ACCOUNT-TAKEN': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

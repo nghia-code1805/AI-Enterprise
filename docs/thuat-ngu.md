@@ -29,6 +29,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý có ngày hiệu lực (chỉ bên vận hành thêm dòng, ADR 0027) | `LegalParamValue` (kết quả tra), `LegalParamService` | `plt.legal_param` | platform |
 | Tra tham số pháp lý theo ngày nghiệp vụ | `PlatformApi.legalParam` | — | platform |
+| Yêu cầu tạo hoặc khóa tài khoản người dùng của tenant (hàng đợi cho đội vận hành `mep-ops`, ADR 0024) | `AccountRequest`, `AccountRequestService`, `AccountRequestOperatorService` | `plt.account_request` | platform |
+| Tạo hồ sơ người dùng cho tài khoản đã tạo xong ở Keycloak | `AccountProvisioningJob`, `AccountProvisioner` | `plt.app_user` | platform |
 | Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |
 | Ghi nhận handler đã xử lý một sự kiện (mỗi cặp sự kiện–handler đúng một dòng) | `OutboxHandled` | `plt.outbox_handled` | platform |
 | Thay đổi cho giao diện (change feed: mỗi dòng một đối tượng đã đổi, phiên bản cấp lúc commit) | `ChangeFeedStore` (dòng `ChangeFeedRow`) | `plt.change_feed` | platform |

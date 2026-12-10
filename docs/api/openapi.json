@@ -1,6 +1,106 @@
 {
   "components" : {
     "schemas" : {
+      "AccountRequestStatus" : {
+        "enum" : [
+          "PENDING",
+          "CLAIMED",
+          "DONE",
+          "REJECTED"
+        ],
+        "type" : "string"
+      },
+      "AccountRequestType" : {
+        "enum" : [
+          "CREATE_USER",
+          "DISABLE_USER"
+        ],
+        "type" : "string"
+      },
+      "AccountRequestView" : {
+        "properties" : {
+          "accountId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "completedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "displayName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "email" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "provisioned" : {
+            "type" : "boolean"
+          },
+          "rejectReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "requestType" : {
+            "$ref" : "#/components/schemas/AccountRequestType"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/AccountRequestStatus"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "username" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "accountId",
+          "completedAt",
+          "createdAt",
+          "displayName",
+          "email",
+          "id",
+          "provisioned",
+          "rejectReason",
+          "requestType",
+          "status",
+          "userId",
+          "username"
+        ],
+        "type" : "object"
+      },
       "AddLegalParamRequest" : {
         "properties" : {
           "effectiveFrom" : {
@@ -137,6 +237,46 @@
         ],
         "type" : "object"
       },
+      "CompleteRequest" : {
+        "properties" : {
+          "keycloakSub" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "keycloakSub"
+        ],
+        "type" : "object"
+      },
+      "CreateAccountRequest" : {
+        "properties" : {
+          "displayName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "email" : {
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "username" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "displayName",
+          "email",
+          "username"
+        ],
+        "type" : "object"
+      },
       "CreateFlowRequest" : {
         "properties" : {
           "active" : {
@@ -189,6 +329,18 @@
           "name",
           "priority",
           "roleIds"
+        ],
+        "type" : "object"
+      },
+      "DisableAccountRequest" : {
+        "properties" : {
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "userId"
         ],
         "type" : "object"
       },
@@ -399,6 +551,30 @@
         ],
         "type" : "object"
       },
+      "ImportSummary" : {
+        "properties" : {
+          "created" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LineResult"
+            },
+            "type" : "array"
+          },
+          "rejected" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "created",
+          "lines",
+          "rejected"
+        ],
+        "type" : "object"
+      },
       "LegalParamHistoryView" : {
         "properties" : {
           "actor" : {
@@ -514,6 +690,45 @@
         ],
         "type" : "object"
       },
+      "LineOutcome" : {
+        "enum" : [
+          "CREATED",
+          "INVALID",
+          "DUPLICATE",
+          "LIMIT"
+        ],
+        "type" : "string"
+      },
+      "LineResult" : {
+        "properties" : {
+          "line" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "outcome" : {
+            "$ref" : "#/components/schemas/LineOutcome"
+          },
+          "problem" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "username" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "line",
+          "outcome",
+          "problem",
+          "username"
+        ],
+        "type" : "object"
+      },
       "MeResponse" : {
         "properties" : {
           "displayName" : {
@@ -573,6 +788,65 @@
         ],
         "type" : "object"
       },
+      "OpenAccountRequest" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "email" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "requestType" : {
+            "$ref" : "#/components/schemas/AccountRequestType"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/AccountRequestStatus"
+          },
+          "tenantId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "username" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "createdAt",
+          "displayName",
+          "email",
+          "id",
+          "requestType",
+          "status",
+          "tenantId",
+          "userId",
+          "username"
+        ],
+        "type" : "object"
+      },
       "PageQuery" : {
         "properties" : {
           "page" : {
@@ -591,6 +865,40 @@
           "page",
           "size",
           "sort"
+        ],
+        "type" : "object"
+      },
+      "PageResultAccountRequestView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AccountRequestView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
         ],
         "type" : "object"
       },
@@ -902,6 +1210,19 @@
         "required" : [
           "code",
           "id"
+        ],
+        "type" : "object"
+      },
+      "RejectRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
         ],
         "type" : "object"
       },
@@ -1266,6 +1587,214 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/account-requests" : {
+      "get" : {
+        "operationId" : "list",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/AccountRequestStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultAccountRequestView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountRequestView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-controller"
+        ]
+      }
+    },
+    "/api/account-requests/disable" : {
+      "post" : {
+        "operationId" : "disable",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DisableAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountRequestView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-controller"
+        ]
+      }
+    },
+    "/api/account-requests/import" : {
+      "post" : {
+        "operationId" : "importCsv",
+        "requestBody" : {
+          "content" : {
+            "text/csv" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-controller"
+        ]
+      }
+    },
+    "/api/account-requests/{id}" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountRequestView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-controller"
+        ]
+      }
+    },
     "/api/approval-flows" : {
       "get" : {
         "operationId" : "flows",
@@ -1584,6 +2113,181 @@
         },
         "tags" : [
           "me-controller"
+        ]
+      }
+    },
+    "/api/operator/account-requests" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/AccountRequestStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "limit",
+            "required" : false,
+            "schema" : {
+              "default" : 100,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/OpenAccountRequest"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-operator-controller"
+        ]
+      }
+    },
+    "/api/operator/account-requests/{id}/claim" : {
+      "post" : {
+        "operationId" : "claim",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-operator-controller"
+        ]
+      }
+    },
+    "/api/operator/account-requests/{id}/complete" : {
+      "post" : {
+        "operationId" : "complete",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompleteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-operator-controller"
+        ]
+      }
+    },
+    "/api/operator/account-requests/{id}/reject" : {
+      "post" : {
+        "operationId" : "reject",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-request-operator-controller"
         ]
       }
     },

@@ -4,6 +4,25 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AccountRequestStatus = 'PENDING' | 'CLAIMED' | 'DONE' | 'REJECTED';
+
+export type AccountRequestType = 'CREATE_USER' | 'DISABLE_USER';
+
+export type AccountRequestView = {
+    accountId: string | null;
+    completedAt: string | null;
+    createdAt: string | null;
+    displayName: string | null;
+    email: string | null;
+    id: string;
+    provisioned: boolean;
+    rejectReason: string | null;
+    requestType: AccountRequestType;
+    status: AccountRequestStatus;
+    userId: string | null;
+    username: string | null;
+};
+
 export type AddLegalParamRequest = {
     effectiveFrom: string;
     effectiveTo: string | null;
@@ -34,6 +53,16 @@ export type AssignmentView = {
     userId: string;
 };
 
+export type CompleteRequest = {
+    keycloakSub: string | null;
+};
+
+export type CreateAccountRequest = {
+    displayName: string;
+    email: string;
+    username: string;
+};
+
 export type CreateFlowRequest = {
     active: boolean;
     docType: string;
@@ -42,6 +71,10 @@ export type CreateFlowRequest = {
     name: string;
     priority: number;
     roleIds: Array<string>;
+};
+
+export type DisableAccountRequest = {
+    userId: string;
 };
 
 export type Entry = {
@@ -102,6 +135,12 @@ export type GrantResponse = {
     permission: string;
 };
 
+export type ImportSummary = {
+    created: number;
+    lines: Array<LineResult>;
+    rejected: number;
+};
+
 export type LegalParamHistoryView = {
     actor: string;
     createdAt: string;
@@ -128,6 +167,15 @@ export type LegalParamView = {
     value: string;
 };
 
+export type LineOutcome = 'CREATED' | 'INVALID' | 'DUPLICATE' | 'LIMIT';
+
+export type LineResult = {
+    line: number;
+    outcome: LineOutcome;
+    problem: string | null;
+    username: string | null;
+};
+
 export type MeResponse = {
     displayName: string | null;
     grants: Array<GrantResponse>;
@@ -139,10 +187,30 @@ export type MeResponse = {
     userId: string | null;
 };
 
+export type OpenAccountRequest = {
+    createdAt: string;
+    displayName: string | null;
+    email: string | null;
+    id: string;
+    requestType: AccountRequestType;
+    status: AccountRequestStatus;
+    tenantId: string;
+    userId: string | null;
+    username: string | null;
+};
+
 export type PageQuery = {
     page: number;
     size: number;
     sort: SortObject;
+};
+
+export type PageResultAccountRequestView = {
+    items: Array<AccountRequestView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
 };
 
 export type PageResultEntry = {
@@ -244,6 +312,10 @@ export type RegisteredTenant = {
     id: string;
 };
 
+export type RejectRequest = {
+    reason: string;
+};
+
 export type RoleRequest = {
     description: string | null;
     name: string;
@@ -326,6 +398,136 @@ export type UserView = {
     status: AppUserStatus;
     version: number;
 };
+
+export type ListData = {
+    body?: never;
+    path?: never;
+    query: {
+        status?: AccountRequestStatus;
+        pageQuery: PageQuery;
+    };
+    url: '/api/account-requests';
+};
+
+export type ListErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListError = ListErrors[keyof ListErrors];
+
+export type ListResponses = {
+    /**
+     * OK
+     */
+    200: PageResultAccountRequestView;
+};
+
+export type ListResponse = ListResponses[keyof ListResponses];
+
+export type Create1Data = {
+    body: CreateAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/api/account-requests';
+};
+
+export type Create1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Create1Error = Create1Errors[keyof Create1Errors];
+
+export type Create1Responses = {
+    /**
+     * OK
+     */
+    200: AccountRequestView;
+};
+
+export type Create1Response = Create1Responses[keyof Create1Responses];
+
+export type DisableData = {
+    body: DisableAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/api/account-requests/disable';
+};
+
+export type DisableErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type DisableError = DisableErrors[keyof DisableErrors];
+
+export type DisableResponses = {
+    /**
+     * OK
+     */
+    200: AccountRequestView;
+};
+
+export type DisableResponse = DisableResponses[keyof DisableResponses];
+
+export type ImportCsvData = {
+    body: string;
+    path?: never;
+    query?: never;
+    url: '/api/account-requests/import';
+};
+
+export type ImportCsvErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ImportCsvError = ImportCsvErrors[keyof ImportCsvErrors];
+
+export type ImportCsvResponses = {
+    /**
+     * OK
+     */
+    200: ImportSummary;
+};
+
+export type ImportCsvResponse = ImportCsvResponses[keyof ImportCsvResponses];
+
+export type GetData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/account-requests/{id}';
+};
+
+export type GetErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetError = GetErrors[keyof GetErrors];
+
+export type GetResponses = {
+    /**
+     * OK
+     */
+    200: AccountRequestView;
+};
+
+export type GetResponse = GetResponses[keyof GetResponses];
 
 export type FlowsData = {
     body?: never;
@@ -516,6 +718,109 @@ export type MeResponses = {
 };
 
 export type MeResponse2 = MeResponses[keyof MeResponses];
+
+export type List1Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: AccountRequestStatus;
+        limit?: number;
+    };
+    url: '/api/operator/account-requests';
+};
+
+export type List1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type List1Error = List1Errors[keyof List1Errors];
+
+export type List1Responses = {
+    /**
+     * OK
+     */
+    200: Array<OpenAccountRequest>;
+};
+
+export type List1Response = List1Responses[keyof List1Responses];
+
+export type ClaimData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/operator/account-requests/{id}/claim';
+};
+
+export type ClaimErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ClaimError = ClaimErrors[keyof ClaimErrors];
+
+export type ClaimResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type CompleteData = {
+    body: CompleteRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/operator/account-requests/{id}/complete';
+};
+
+export type CompleteErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CompleteError = CompleteErrors[keyof CompleteErrors];
+
+export type CompleteResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type RejectData = {
+    body: RejectRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/operator/account-requests/{id}/reject';
+};
+
+export type RejectErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RejectError = RejectErrors[keyof RejectErrors];
+
+export type RejectResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
 
 export type AddLegalParamData = {
     body: AddLegalParamRequest;
