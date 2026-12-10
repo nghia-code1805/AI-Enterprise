@@ -9,7 +9,7 @@ mep:
     # Dev thêm mep-dev-cli (client lấy token bằng mật khẩu, chỉ dev/test) vào danh sách client người dùng của application.yml.
     user-clients: mep-web,mep-dev-cli
     static-grants:
-      # admin.a: quản trị người dùng, vai trò và giao vai trò (không duyệt chứng từ nghiệp vụ, mục 10.2)
+      # admin.a: quản trị người dùng, vai trò, giao vai trò và danh mục tổ chức, đơn vị tính, kho, vị trí (không duyệt chứng từ nghiệp vụ, mục 10.2)
       0193a000-0000-7000-8000-0000000000a0:
         - platform.user:read
         - platform.user:create
@@ -20,6 +20,18 @@ mep:
         - platform.user-role:read
         - platform.user-role:create
         - platform.user-role:cancel
+        - masterdata.org-unit:read
+        - masterdata.org-unit:create
+        - masterdata.org-unit:update
+        - masterdata.uom:read
+        - masterdata.uom:create
+        - masterdata.uom:update
+        - masterdata.warehouse:read
+        - masterdata.warehouse:create
+        - masterdata.warehouse:update
+        - masterdata.location:read
+        - masterdata.location:create
+        - masterdata.location:update
       # sales.a: nhân viên bán hàng
       0193a000-0000-7000-8000-0000000000a1:
         - sales.quote:create
@@ -49,6 +61,18 @@ mep:
         - platform.user-role:read
         - platform.user-role:create
         - platform.user-role:cancel
+        - masterdata.org-unit:read
+        - masterdata.org-unit:create
+        - masterdata.org-unit:update
+        - masterdata.uom:read
+        - masterdata.uom:create
+        - masterdata.uom:update
+        - masterdata.warehouse:read
+        - masterdata.warehouse:create
+        - masterdata.warehouse:update
+        - masterdata.location:read
+        - masterdata.location:create
+        - masterdata.location:update
       # sales.b (tenant B)
       0193a000-0000-7000-8000-0000000000b1:
         - sales.quote:create

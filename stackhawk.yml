@@ -1,0 +1,43 @@
+# HawkScan (DAST) cho lõi MEP (mep-core). Không đặt khóa hay mật khẩu vào file này: HAWK_API_KEY lấy từ biến môi trường,
+# tài khoản quét lấy từ SCAN_USERNAME / SCAN_PASSWORD. Chạy: xem docs/ops/quet-bao-mat.md.
+app:
+  applicationId: 3a6bd352-cc8a-4a2e-b513-c3bd94be02af
+  env: ${APP_ENV:Development}
+  # Lõi chạy profile api,dev (cổng 8180). Đổi địa chỉ khi quét stack khác: APP_HOST=http://localhost:8180
+  host: ${APP_HOST:http://localhost:8180}
+
+  # Tài liệu OpenAPI đã commit, khớp với code (OpenApiDocumentIT).
+  openApiConf:
+    filePath: docs/api/openapi.json
+
+  # Lõi là OAuth2 resource server (ADR 0013): token người dùng lấy từ Keycloak bằng client mep-dev-cli (chỉ dev/test, lõi chỉ
+  # nhận khi chạy profile dev). Cổng Keycloak mặc định 8280; đổi bằng OIDC_TOKEN_ENDPOINT.
+  authentication:
+    oauth:
+      parameters:
+        tokenEndpoint: ${OIDC_TOKEN_ENDPOINT:http://localhost:8280/realms/mep/protocol/openid-connect/token}
+        grantType: password
+      credentials:
+        clientId: mep-dev-cli
+        username: ${SCAN_USERNAME}
+        password: ${SCAN_PASSWORD}
+    # Keycloak trả {"access_token": "...", ...}: nếu thiếu khối này HawkScan báo "No token found" và không gắn Authorization.
+    tokenExtraction:
+      type: TOKEN_PATH
+      value: "$.access_token"
+    tokenAuthorization:
+      type: HEADER
+      value: Authorization
+      tokenType: Bearer
+      isJWT: true
+    testPath:
+      path: /api/me
+      success: ".*200.*"
+
+tags:
+  - name: _STACKHAWK_AGENT
+    value: ${HAWK_AGENT:none}
+  - name: _STACKHAWK_GIT_COMMIT_SHA
+    value: ${COMMIT_SHA:none}
+  - name: _STACKHAWK_GIT_BRANCH
+    value: ${BRANCH_NAME:none}
