@@ -12,8 +12,8 @@ Sổ cái, phiếu kế toán, công nợ theo hóa đơn, thu chi, ngân hàng,
 
 - [ ] Sổ cái: `acc.journal_entry, journal_line, fiscal_period`; bút toán chỉ đảo, không sửa; kiểm tra kỳ còn mở
 - [ ] Bộ hạch toán ở core-worker: đọc outbox, áp `acc.posting_rule`, kiểm tra Nợ = Có, hàng đợi sự kiện lỗi cho kế toán ([ADR 0003](../../adr/0003-hach-toan-qua-su-kien-va-posting-rule.md))
-- [ ] Công nợ mở theo từng hóa đơn (`acc.open_item`); bù trừ ACC-NET qua bảng liên kết
-- [ ] Thu chi, quỹ, tài khoản ngân hàng, sao kê (`fin.*`); sự kiện FIN-RCV, FIN-PAY
+- [ ] Công nợ mở theo từng hóa đơn (`acc.open_item`); bù trừ ACC-NET qua bảng liên kết. **Chuyển từ GĐ 0:** làm trước bảng liên kết bù trừ `md.customer_supplier_link` (cần duyệt, mỗi khách hàng một nhà cung cấp, gợi ý theo mã số thuế; ADR 0028, [mục 3](../../spec/03-du-lieu-chu.md))
+- [ ] Thu chi, quỹ, tài khoản ngân hàng, sao kê (`fin.*`); sự kiện FIN-RCV, FIN-PAY. **Chuyển từ GĐ 0:** `md.customer_bank_account` và `md.supplier_bank_account` (số tài khoản là dữ liệu nhạy cảm: `masterdata.supplier-bank-account:update` đã có trong danh mục, thêm `:read` cùng cờ nhạy cảm), và `notifyChange` cho dữ liệu chủ lát 1 (đơn vị tổ chức, đơn vị tính, kho, vị trí)
 - [ ] Thuế GTGT (ACC-VAT), TSCĐ và khấu hao (FA-ACQ, ACC-DEP), chi phí chờ phân bổ (ACC-ALLOC), đánh giá ngoại tệ (ACC-FX)
 - [ ] Kết chuyển ACC-CLOSE (911 → 421) và khóa kỳ (chỉ khi outbox không còn sự kiện chờ/lỗi của kỳ)
 - [ ] Báo cáo tình hình tài chính, KQKD, LCTT theo mẫu TT99; xuất PDF/Excel
