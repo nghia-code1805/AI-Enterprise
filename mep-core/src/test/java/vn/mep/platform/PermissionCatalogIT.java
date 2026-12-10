@@ -47,7 +47,7 @@ class PermissionCatalogIT {
         Set<String> granted = new TreeSet<>();
         for (DefaultRoleTemplates.Template template : DefaultRoleTemplates.ALL) {
             template.permissions().stream()
-                    .filter(code -> code.startsWith("masterdata."))
+                    .filter(code -> code.startsWith("masterdata.") || code.startsWith("accounting.account:"))
                     .forEach(granted::add);
         }
 

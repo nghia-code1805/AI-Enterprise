@@ -89,6 +89,10 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-MD-FIELD-LOCKED': 'show-detail',
   'MEP-MD-ITEM-INVALID': 'show-detail',
   'MEP-MD-CONVERSION-INVALID': 'show-detail',
+  'MEP-ACC-CODE-TAKEN': 'show-detail',
+  'MEP-ACC-SYSTEM-ACCOUNT-INVALID': 'show-detail',
+  'MEP-ACC-PARENT-INVALID': 'show-detail',
+  'MEP-ACC-HAS-ACTIVE-CHILDREN': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

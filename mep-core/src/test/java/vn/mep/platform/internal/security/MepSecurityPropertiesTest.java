@@ -85,6 +85,7 @@ class MepSecurityPropertiesTest {
                 .containsExactly(
                         "accounting.journal:read",
                         "accounting.journal:create",
+                        "accounting.account:read",
                         "masterdata.customer:read",
                         "masterdata.supplier:read");
         assertThat(properties.staticGrants().get(CHIEF_A))
@@ -92,6 +93,9 @@ class MepSecurityPropertiesTest {
                         "accounting.journal:read",
                         "accounting.journal:approve",
                         "accounting.period:approve",
+                        "accounting.account:read",
+                        "accounting.account:create",
+                        "accounting.account:update",
                         "masterdata.customer:read",
                         "masterdata.customer:approve",
                         "masterdata.supplier:read",
@@ -130,6 +134,7 @@ class MepSecurityPropertiesTest {
                         "masterdata.uom-conversion:read",
                         "masterdata.uom-conversion:create",
                         "masterdata.uom-conversion:update",
+                        "accounting.account:read",
                         "masterdata.customer:read",
                         "masterdata.customer:create",
                         "masterdata.customer:update",

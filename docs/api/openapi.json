@@ -1,6 +1,40 @@
 {
   "components" : {
     "schemas" : {
+      "AccountCreateRequest" : {
+        "properties" : {
+          "code" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[0-9][0-9A-Za-z._-]*$",
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "parentId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "systemCode" : {
+            "minLength" : 1,
+            "pattern" : "^[0-9]{3,10}$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "name",
+          "parentId",
+          "systemCode"
+        ],
+        "type" : "object"
+      },
       "AccountRequestStatus" : {
         "enum" : [
           "PENDING",
@@ -98,6 +132,66 @@
           "status",
           "userId",
           "username"
+        ],
+        "type" : "object"
+      },
+      "AccountStatus" : {
+        "enum" : [
+          "ACTIVE",
+          "INACTIVE"
+        ],
+        "type" : "string"
+      },
+      "AccountUpdateRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/AccountStatus"
+          }
+        },
+        "required" : [
+          "name",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "AccountView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/AccountStatus"
+          },
+          "systemCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "id",
+          "name",
+          "parentId",
+          "status",
+          "systemCode"
         ],
         "type" : "object"
       },
@@ -1506,6 +1600,40 @@
         ],
         "type" : "object"
       },
+      "PageResultAccountView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AccountView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultCustomerView" : {
         "properties" : {
           "items" : {
@@ -2491,6 +2619,33 @@
         ],
         "type" : "object"
       },
+      "SystemAccountView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "level" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "code",
+          "level",
+          "name",
+          "parentCode"
+        ],
+        "type" : "object"
+      },
       "TopicChanges" : {
         "properties" : {
           "ids" : {
@@ -2915,7 +3070,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [
           {
             "in" : "query",
@@ -2961,7 +3116,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_9",
+        "operationId" : "create_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3082,7 +3237,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_8",
+        "operationId" : "get_9",
         "parameters" : [
           {
             "in" : "path",
@@ -3118,6 +3273,197 @@
         },
         "tags" : [
           "account-request-controller"
+        ]
+      }
+    },
+    "/api/accounts" : {
+      "get" : {
+        "operationId" : "list_8",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "systemCode",
+            "required" : false,
+            "schema" : {
+              "pattern" : "^[0-9]{3,10}$",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_9",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccountCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-controller"
+        ]
+      }
+    },
+    "/api/accounts/{id}" : {
+      "get" : {
+        "operationId" : "get_8",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_10",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccountUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "account-controller"
         ]
       }
     },
@@ -4496,7 +4842,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_9",
+        "operationId" : "list_11",
         "parameters" : [
           {
             "in" : "query",
@@ -5740,6 +6086,55 @@
         },
         "tags" : [
           "supplier-controller"
+        ]
+      }
+    },
+    "/api/system-accounts" : {
+      "get" : {
+        "operationId" : "list_10",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "level",
+            "required" : false,
+            "schema" : {
+              "format" : "int32",
+              "maximum" : 4,
+              "minimum" : 1,
+              "type" : [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SystemAccountView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "system-account-controller"
         ]
       }
     },

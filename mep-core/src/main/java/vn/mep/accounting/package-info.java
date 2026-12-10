@@ -5,7 +5,8 @@
  * <p>
  * Chứng từ chính: phiếu kế toán, bảng khấu hao, bảng giá thành.<br>
  * Bảng dữ liệu cốt lõi: {@code account, posting_rule, journal_entry, journal_line, open_item, fixed_asset, cost_sheet, fiscal_period}.<br>
- * Gói con (trong {@code internal}): gl, receivable, payable, asset, costing, tax.
+ * Đã có (ADR 0029): {@code system_account} (danh mục TT99, toàn cục, chỉ đọc) và {@code account} (tài khoản chi tiết của tenant), gói con {@code internal.account}.<br>
+ * Gói con làm tiếp (trong {@code internal}): gl, receivable, payable, asset, costing, tax.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
  * <p>

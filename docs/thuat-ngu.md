@@ -80,7 +80,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Nhân viên / hợp đồng / người phụ thuộc | `Employee` / `Contract` / `Dependent` | `hr.employee`, `hr.contract`, `hr.dependent` | hr |
 | Bảng chấm công / đơn nghỉ | `Timesheet` / `LeaveRequest` | `hr.timesheet`, `hr.leave_request` | hr |
 | Kỳ lương / khoản lương / phiếu lương | `PayPeriod` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.pay_period`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |
-| Tài khoản kế toán | `Account` | `acc.account` | accounting |
+| Tài khoản kế toán chi tiết của tenant (mở dưới một tài khoản cấp 1 của danh mục; ADR 0029) | `Account` | `acc.account` | accounting |
+| Danh mục tài khoản TT99 (71 tài khoản cấp 1 và cấp con của Phụ lục II; toàn cục, chỉ đọc) | `SystemAccount` | `acc.system_account` | accounting |
 | Quy tắc hạch toán | `PostingRule` | `acc.posting_rule` | accounting |
 | Bút toán (phiếu kế toán) | `JournalEntry`, `JournalLine` | `acc.journal_entry`, `acc.journal_line` | accounting |
 | Dòng công nợ mở | `OpenItem` | `acc.open_item` | accounting |

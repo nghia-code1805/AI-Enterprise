@@ -64,7 +64,8 @@ public final class DefaultRoleTemplates {
                             "masterdata.item:update",
                             "masterdata.uom-conversion:read",
                             "masterdata.uom-conversion:create",
-                            "masterdata.uom-conversion:update")),
+                            "masterdata.uom-conversion:update",
+                            "accounting.account:read")),
             new Template(
                     "Nhân viên bán hàng",
                     "Báo giá, đơn bán; không xem giá vốn, không duyệt đơn vượt hạn mức",
@@ -131,6 +132,7 @@ public final class DefaultRoleTemplates {
                     "Kế toán viên",
                     "Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi; không khóa hoặc mở kỳ",
                     List.of(
+                            "accounting.account:read",
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read",
                             "accounting.journal:read",
@@ -144,6 +146,9 @@ public final class DefaultRoleTemplates {
                     "Kế toán trưởng",
                     "Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính; không tự lập rồi tự duyệt cùng một chứng từ",
                     List.of(
+                            "accounting.account:read",
+                            "accounting.account:create",
+                            "accounting.account:update",
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read",
                             "accounting.journal:read",
@@ -171,6 +176,7 @@ public final class DefaultRoleTemplates {
                             "platform.approval-flow:read",
                             "sales.order:read",
                             "sales.order:approve",
+                            "accounting.account:read",
                             "accounting.journal:read",
                             "hr.salary:read",
                             "inventory.cost:read",
