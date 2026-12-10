@@ -261,6 +261,96 @@ class WarehouseIT {
     }
 
     @Test
+    void aWarehouseKeeperWritesLocationsOnlyInWarehousesOfTheirOwnOrgUnit() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID keeper = UUID.randomUUID();
+        OrgUnit legal = as(tenant, () -> orgUnits.create("PN-S", "Pháp nhân", OrgUnitType.LEGAL_ENTITY, null, null));
+        OrgUnit plantOne =
+                as(tenant, () -> orgUnits.create("NM-S1", "Nhà máy 1", OrgUnitType.FACTORY, legal.requireId(), null));
+        OrgUnit plantTwo =
+                as(tenant, () -> orgUnits.create("NM-S2", "Nhà máy 2", OrgUnitType.FACTORY, legal.requireId(), null));
+        OrgUnit workshop = as(
+                tenant,
+                () -> orgUnits.create("PX-S1", "Phân xưởng 1", OrgUnitType.WORKSHOP, plantOne.requireId(), null));
+        Warehouse own = warehouse(tenant, "KHO-S1", plantOne.requireId());
+        Warehouse underOwn = warehouse(tenant, "KHO-SPX", workshop.requireId());
+        Warehouse other = warehouse(tenant, "KHO-S2", plantTwo.requireId());
+        String[] keeperPermissions = {
+            "masterdata.location:read", "masterdata.location:create", "masterdata.location:update"
+        };
+
+        // thủ kho được giao ở Nhà máy 1: ghi được ở kho của nhà máy và của đơn vị con, không ghi được ở nhà máy khác
+        Location zone = AsTenantUser.callWithScopedGrants(
+                tenant,
+                keeper,
+                plantOne.requireId(),
+                () -> locations.create(own.requireId(), "A", "Khu A", LocationType.ZONE, null),
+                keeperPermissions);
+        AsTenantUser.callWithScopedGrants(
+                tenant,
+                keeper,
+                plantOne.requireId(),
+                () -> locations.create(underOwn.requireId(), "A", "Khu A", LocationType.ZONE, null),
+                keeperPermissions);
+        assertCode(
+                () -> AsTenantUser.callWithScopedGrants(
+                        tenant,
+                        keeper,
+                        plantOne.requireId(),
+                        () -> locations.create(other.requireId(), "A", "Khu A", LocationType.ZONE, null),
+                        keeperPermissions),
+                CommonErrorCode.FORBIDDEN);
+
+        // sửa vị trí của kho khác cũng bị chặn, kể cả khi biết id
+        Location foreign = location(tenant, other, "B", LocationType.ZONE, null);
+        assertCode(
+                () -> AsTenantUser.callWithScopedGrants(
+                        tenant,
+                        keeper,
+                        plantOne.requireId(),
+                        () -> locations.update(
+                                foreign.requireId(), foreign.getVersion(), "Đổi tên", null, MasterStatus.ACTIVE),
+                        keeperPermissions),
+                CommonErrorCode.FORBIDDEN);
+        assertThat(AsTenantUser.callWithScopedGrants(
+                                tenant,
+                                keeper,
+                                plantOne.requireId(),
+                                () -> locations.update(
+                                        zone.requireId(), zone.getVersion(), "Khu A (đổi)", null, MasterStatus.ACTIVE),
+                                keeperPermissions)
+                        .getName())
+                .isEqualTo("Khu A (đổi)");
+
+        // giao ở đơn vị con thì không với lên kho của đơn vị cha
+        assertCode(
+                () -> AsTenantUser.callWithScopedGrants(
+                        tenant,
+                        keeper,
+                        workshop.requireId(),
+                        () -> locations.create(own.requireId(), "C", "Khu C", LocationType.ZONE, null),
+                        keeperPermissions),
+                CommonErrorCode.FORBIDDEN);
+
+        // giao toàn tenant thì ghi mọi kho; đọc không lọc theo phạm vi
+        AsTenantUser.callWithScopedGrants(
+                tenant,
+                keeper,
+                null,
+                () -> locations.create(other.requireId(), "D", "Khu D", LocationType.ZONE, null),
+                keeperPermissions);
+        assertThat(AsTenantUser.callWithScopedGrants(
+                        tenant,
+                        keeper,
+                        plantOne.requireId(),
+                        () -> locations
+                                .page(other.requireId(), org.springframework.data.domain.Pageable.unpaged())
+                                .getTotalElements(),
+                        keeperPermissions))
+                .isEqualTo(2L);
+    }
+
+    @Test
     void permissionsAreCheckedForWarehousesAndLocations() {
         UUID tenant = TenantFixtures.newTenant();
         OrgUnit factory = factory(tenant, "NM1");

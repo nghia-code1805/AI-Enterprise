@@ -12,6 +12,7 @@ import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
 import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.masterdata.internal.org.OrgScope;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
 
@@ -27,11 +28,14 @@ public class LocationService {
     private final LocationRepository locations;
     private final WarehouseRepository warehouses;
     private final MasterDataLocks locks;
+    private final OrgScope scope;
 
-    LocationService(LocationRepository locations, WarehouseRepository warehouses, MasterDataLocks locks) {
+    LocationService(
+            LocationRepository locations, WarehouseRepository warehouses, MasterDataLocks locks, OrgScope scope) {
         this.locations = locations;
         this.warehouses = warehouses;
         this.locks = locks;
+        this.scope = scope;
     }
 
     /** Danh sách vị trí, của một kho khi {@code warehouseId} khác null. */
@@ -55,6 +59,7 @@ public class LocationService {
         if (warehouse.getStatus() != MasterStatus.ACTIVE) {
             throw warehouseInactive();
         }
+        requireWarehouseScope("masterdata.location:create", warehouse);
         if (locations.existsByWarehouseIdAndCodeIgnoreCase(warehouseId, code)) {
             throw new BusinessException(
                     MasterDataErrorCode.CODE_TAKEN, "Mã vị trí \"" + code + "\" đã được dùng trong kho này");
@@ -68,6 +73,9 @@ public class LocationService {
     public Location update(UUID id, long expectedVersion, String name, @Nullable UUID parentId, MasterStatus status) {
         locks.lock(LOCK);
         Location location = locations.findById(id).orElseThrow(() -> MasterDataNotFound.of("vị trí", id));
+        Warehouse owner =
+                warehouses.findById(location.getWarehouseId()).orElseThrow(LocationService::warehouseInactive);
+        requireWarehouseScope("masterdata.location:update", owner);
         ETags.requireVersion(location, expectedVersion);
         boolean parentChanged = !Objects.equals(location.getParentId(), parentId);
         boolean reactivating = status == MasterStatus.ACTIVE && location.getStatus() == MasterStatus.INACTIVE;
@@ -89,6 +97,11 @@ public class LocationService {
         }
         location.update(name, parentId, status);
         return locations.saveAndFlush(location);
+    }
+
+    /** Quyền ghi vị trí theo phạm vi đơn vị: thủ kho chỉ ghi vị trí của kho thuộc đơn vị mình được giao (mục 10.1). */
+    private void requireWarehouseScope(String permission, Warehouse warehouse) {
+        scope.requireWriteScope(permission, warehouse.getOrgUnitId(), "kho \"" + warehouse.getName() + "\"");
     }
 
     private void requireParentFits(UUID warehouseId, LocationType type, @Nullable UUID parentId) {

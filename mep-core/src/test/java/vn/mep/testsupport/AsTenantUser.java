@@ -2,11 +2,17 @@ package vn.mep.testsupport;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
+import vn.mep.platform.kernel.CurrentUser;
+import vn.mep.platform.kernel.PermissionGrant;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -28,6 +34,20 @@ public final class AsTenantUser {
     public static <T> T callAsUser(UUID tenant, UUID user, Supplier<T> action, String... permissions) {
         return withPrincipal(
                 TestPrincipals.user(tenant, user, permissions), () -> TenantContext.callAs(tenant, user, action::get));
+    }
+
+    /**
+     * Như {@link #callAsUser} nhưng các quyền được giao ở một đơn vị tổ chức ({@code orgUnitId}); {@code null} là toàn tenant
+     * (như vai trò giao theo phạm vi đơn vị, ADR 0020).
+     */
+    public static <T> T callWithScopedGrants(
+            UUID tenant, UUID user, @Nullable UUID orgUnitId, Supplier<T> action, String... permissions) {
+        Set<PermissionGrant> grants = Stream.of(permissions)
+                .map(permission -> new PermissionGrant(permission, orgUnitId))
+                .collect(Collectors.toUnmodifiableSet());
+        MepAuthenticationToken principal =
+                new MepAuthenticationToken(new CurrentUser(user, tenant, "user-" + user, "user", grants));
+        return withPrincipal(principal, () -> TenantContext.callAs(tenant, user, action::get));
     }
 
     public static void run(UUID tenant, Runnable action, String... permissions) {
