@@ -36,7 +36,13 @@ public enum MasterDataErrorCode implements ErrorCode {
     SELF_APPROVAL("MEP-MD-SELF-APPROVAL", 403, "Không được tự duyệt bản ghi do mình tạo hoặc sửa"),
 
     /** Tên hoặc mã số thuế của khách hàng, nhà cung cấp đã duyệt không sửa được (ADR 0028): sửa nghĩa là thành bản ghi khác. */
-    FIELD_LOCKED("MEP-MD-FIELD-LOCKED", 409, "Trường này không sửa được sau khi đã duyệt");
+    FIELD_LOCKED("MEP-MD-FIELD-LOCKED", 409, "Trường này không sửa được sau khi đã duyệt"),
+
+    /** Tổ hợp loại mặt hàng, nhóm hạch toán, cách theo dõi và hạn dùng không hợp lệ. */
+    ITEM_INVALID("MEP-MD-ITEM-INVALID", 422, "Thông tin mặt hàng không hợp lệ"),
+
+    /** Quy đổi đơn vị tính không hợp lệ (hệ số, đơn vị trùng đơn vị cơ sở). */
+    CONVERSION_INVALID("MEP-MD-CONVERSION-INVALID", 422, "Quy đổi đơn vị tính không hợp lệ");
 
     private final String code;
     private final int httpStatus;

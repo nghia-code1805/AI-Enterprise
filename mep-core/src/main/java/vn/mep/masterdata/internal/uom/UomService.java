@@ -3,6 +3,7 @@ package vn.mep.masterdata.internal.uom;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,10 +22,12 @@ public class UomService {
 
     private final UomRepository uoms;
     private final MasterDataLocks locks;
+    private final JdbcClient jdbc;
 
-    UomService(UomRepository uoms, MasterDataLocks locks) {
+    UomService(UomRepository uoms, MasterDataLocks locks, JdbcClient jdbc) {
         this.uoms = uoms;
         this.locks = locks;
+        this.jdbc = jdbc;
     }
 
     @PreAuthorize("hasAuthority('masterdata.uom:read')")
@@ -52,9 +55,30 @@ public class UomService {
     @PreAuthorize("hasAuthority('masterdata.uom:update')")
     @Transactional
     public Uom update(UUID id, long expectedVersion, String name, int decimals, MasterStatus status) {
-        Uom uom = uoms.findById(id).orElseThrow(() -> MasterDataNotFound.of("đơn vị tính", id));
+        // Khóa dòng trước khi đếm mặt hàng dùng nó: mặt hàng chọn đơn vị này giữ khóa chia sẻ, nên hai bên xếp hàng.
+        Uom uom = uoms.findForUpdate(id).orElseThrow(() -> MasterDataNotFound.of("đơn vị tính", id));
         ETags.requireVersion(uom, expectedVersion);
+        if (status == MasterStatus.INACTIVE && uom.getStatus() == MasterStatus.ACTIVE) {
+            requireUnused(uom);
+        }
         uom.update(name, decimals, status);
         return uoms.saveAndFlush(uom);
+    }
+
+    private void requireUnused(Uom uom) {
+        Long items = jdbc.sql("select count(*) from md.item where base_uom_id = :id and status = 'ACTIVE'")
+                .param("id", uom.requireId())
+                .query(Long.class)
+                .single();
+        Long conversions = jdbc.sql("select count(*) from md.uom_conversion where uom_id = :id and status = 'ACTIVE'")
+                .param("id", uom.requireId())
+                .query(Long.class)
+                .single();
+        if (items > 0 || conversions > 0) {
+            throw new BusinessException(
+                    MasterDataErrorCode.IN_USE,
+                    "Đơn vị tính \"" + uom.getCode()
+                            + "\" còn mặt hàng hoặc quy đổi đang dùng; ngừng dùng chúng trước");
+        }
     }
 }

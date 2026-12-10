@@ -44,6 +44,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Trạng thái của khách hàng, nhà cung cấp (`DRAFT` chờ duyệt, `ACTIVE`, `INACTIVE` = ngừng dùng, `CANCELLED` = bản nháp đã hủy; khác `MasterStatus` vì có bước duyệt) | `PartnerStatus` | cột `status` của `md.customer`, `md.supplier` | masterdata |
 | Liên kết bù trừ khách hàng – nhà cung cấp | `CustomerSupplierLink` | `md.customer_supplier_link` | masterdata |
 | Mặt hàng | `Item` | `md.item` | masterdata |
+| Loại mặt hàng (NVL, bán thành phẩm, sản phẩm, hàng hóa, CCDC, dịch vụ; không đổi sau khi tạo) | `ItemType` | cột `md.item.item_type` | masterdata |
+| Nhóm hạch toán của mặt hàng (nhãn để `acc.posting_rule` chọn TK 152/153/155/156; mặc định theo loại, nhóm dịch vụ chỉ cho dịch vụ) | `AccountingGroup` | cột `md.item.accounting_group` | masterdata |
+| Cách theo dõi tồn kho của mặt hàng (không, theo lô, theo số seri) | `ItemTracking` | cột `md.item.tracking` | masterdata |
+| Hạn dùng của mặt hàng (có hạn dùng, số ngày mặc định; cần theo dõi theo lô) | `Item.hasExpiry`, `Item.shelfLifeDays` | `md.item.has_expiry`, `shelf_life_days` | masterdata |
 | Đơn vị tính (kg, cái, hộp…; mặt hàng và quy đổi trỏ tới đây, [ADR 0028](adr/0028-du-lieu-chu-md.md)) | `Uom` | `md.uom` | masterdata |
 | Loại đơn vị tổ chức (`LEGAL_ENTITY`, `BRANCH`, `FACTORY`, `WORKSHOP`, `DEPARTMENT`, `COST_CENTER`; loại cha–con ở `allowedParents`) | `OrgUnitType` | cột `md.org_unit.unit_type` | masterdata |
 | Loại kho (`STANDARD`, `CONSIGNMENT` hàng gửi bán, `WORK_IN_PROGRESS` dở dang tại xưởng, `DEFECTIVE` hàng lỗi) | `WarehouseType` | cột `md.warehouse.warehouse_type` | masterdata |

@@ -32,6 +32,12 @@ mep:
         - masterdata.location:read
         - masterdata.location:create
         - masterdata.location:update
+        - masterdata.item:read
+        - masterdata.item:create
+        - masterdata.item:update
+        - masterdata.uom-conversion:read
+        - masterdata.uom-conversion:create
+        - masterdata.uom-conversion:update
         - masterdata.customer:read
         - masterdata.customer:create
         - masterdata.customer:update
@@ -94,6 +100,12 @@ mep:
         - masterdata.location:read
         - masterdata.location:create
         - masterdata.location:update
+        - masterdata.item:read
+        - masterdata.item:create
+        - masterdata.item:update
+        - masterdata.uom-conversion:read
+        - masterdata.uom-conversion:create
+        - masterdata.uom-conversion:update
         - masterdata.customer:read
         - masterdata.customer:create
         - masterdata.customer:update

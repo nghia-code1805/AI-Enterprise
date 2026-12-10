@@ -101,6 +101,17 @@
         ],
         "type" : "object"
       },
+      "AccountingGroup" : {
+        "enum" : [
+          "RAW_MATERIAL",
+          "SEMI_FINISHED",
+          "FINISHED_GOODS",
+          "MERCHANDISE",
+          "TOOLS",
+          "SERVICE"
+        ],
+        "type" : "string"
+      },
       "AddLegalParamRequest" : {
         "properties" : {
           "effectiveFrom" : {
@@ -745,6 +756,177 @@
           "created",
           "lines",
           "rejected"
+        ],
+        "type" : "object"
+      },
+      "ItemCreateRequest" : {
+        "properties" : {
+          "accountingGroup" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/AccountingGroup"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "code" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._/-]*$",
+            "type" : "string"
+          },
+          "hasExpiry" : {
+            "type" : [
+              "boolean",
+              "null"
+            ]
+          },
+          "itemType" : {
+            "$ref" : "#/components/schemas/ItemType"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "shelfLifeDays" : {
+            "format" : "int32",
+            "maximum" : 36500,
+            "minimum" : 1,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "tracking" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/ItemTracking"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "accountingGroup",
+          "baseUomId",
+          "code",
+          "hasExpiry",
+          "itemType",
+          "name",
+          "shelfLifeDays",
+          "tracking"
+        ],
+        "type" : "object"
+      },
+      "ItemTracking" : {
+        "enum" : [
+          "NONE",
+          "LOT",
+          "SERIAL"
+        ],
+        "type" : "string"
+      },
+      "ItemType" : {
+        "enum" : [
+          "RAW_MATERIAL",
+          "SEMI_FINISHED",
+          "FINISHED_GOOD",
+          "MERCHANDISE",
+          "TOOL",
+          "SERVICE"
+        ],
+        "type" : "string"
+      },
+      "ItemUpdateRequest" : {
+        "properties" : {
+          "accountingGroup" : {
+            "$ref" : "#/components/schemas/AccountingGroup"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "shelfLifeDays" : {
+            "format" : "int32",
+            "maximum" : 36500,
+            "minimum" : 1,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          }
+        },
+        "required" : [
+          "accountingGroup",
+          "name",
+          "shelfLifeDays",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "ItemView" : {
+        "properties" : {
+          "accountingGroup" : {
+            "$ref" : "#/components/schemas/AccountingGroup"
+          },
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "hasExpiry" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemType" : {
+            "$ref" : "#/components/schemas/ItemType"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "shelfLifeDays" : {
+            "format" : "int32",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          },
+          "tracking" : {
+            "$ref" : "#/components/schemas/ItemTracking"
+          }
+        },
+        "required" : [
+          "accountingGroup",
+          "baseUomId",
+          "code",
+          "hasExpiry",
+          "id",
+          "itemType",
+          "name",
+          "shelfLifeDays",
+          "status",
+          "tracking"
         ],
         "type" : "object"
       },
@@ -1426,6 +1608,40 @@
         ],
         "type" : "object"
       },
+      "PageResultItemView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultLocationView" : {
         "properties" : {
           "items" : {
@@ -1533,6 +1749,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/SupplierView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultUomConversionView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UomConversionView"
             },
             "type" : "array"
           },
@@ -2260,6 +2510,65 @@
         ],
         "type" : "object"
       },
+      "UomConversionCreateRequest" : {
+        "properties" : {
+          "factor" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "factor",
+          "uomId"
+        ],
+        "type" : "object"
+      },
+      "UomConversionUpdateRequest" : {
+        "properties" : {
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          }
+        },
+        "required" : [
+          "status"
+        ],
+        "type" : "object"
+      },
+      "UomConversionView" : {
+        "properties" : {
+          "factor" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "factor",
+          "id",
+          "itemId",
+          "status",
+          "uomId"
+        ],
+        "type" : "object"
+      },
       "UomCreateRequest" : {
         "properties" : {
           "code" : {
@@ -2606,7 +2915,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_8",
         "parameters" : [
           {
             "in" : "query",
@@ -2652,7 +2961,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_7",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2773,7 +3082,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_6",
+        "operationId" : "get_8",
         "parameters" : [
           {
             "in" : "path",
@@ -2863,7 +3172,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_6",
+        "operationId" : "create_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2942,7 +3251,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_7",
+        "operationId" : "update_9",
         "parameters" : [
           {
             "in" : "path",
@@ -3004,7 +3313,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_7",
         "parameters" : [
           {
             "in" : "query",
@@ -3050,7 +3359,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_5",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3090,7 +3399,7 @@
     },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_5",
+        "operationId" : "get_7",
         "parameters" : [
           {
             "in" : "path",
@@ -3129,7 +3438,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_6",
+        "operationId" : "update_8",
         "parameters" : [
           {
             "in" : "path",
@@ -3459,6 +3768,410 @@
         ]
       }
     },
+    "/api/items" : {
+      "get" : {
+        "operationId" : "list_5",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MasterStatus"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultItemView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_5",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-controller"
+        ]
+      }
+    },
+    "/api/items/{id}" : {
+      "get" : {
+        "operationId" : "get_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-controller"
+        ]
+      }
+    },
+    "/api/items/{itemId}/uom-conversions" : {
+      "get" : {
+        "operationId" : "list_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultUomConversionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "uom-conversion-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UomConversionCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UomConversionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "uom-conversion-controller"
+        ]
+      }
+    },
+    "/api/items/{itemId}/uom-conversions/{id}" : {
+      "get" : {
+        "operationId" : "get_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UomConversionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "uom-conversion-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UomConversionUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UomConversionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "uom-conversion-controller"
+        ]
+      }
+    },
     "/api/legal-params" : {
       "get" : {
         "operationId" : "legalParamsInForce",
@@ -3783,7 +4496,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_9",
         "parameters" : [
           {
             "in" : "query",

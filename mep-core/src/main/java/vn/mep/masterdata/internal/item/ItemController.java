@@ -1,0 +1,137 @@
+package vn.mep.masterdata.internal.item;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.PageQuery;
+import vn.mep.platform.kernel.PageResult;
+import vn.mep.platform.kernel.SortableBy;
+
+/**
+ * Mặt hàng ({@code /api/items}, ADR 0028). Quyền kiểm ở {@link ItemService}; sửa cần {@code If-Match}. Loại, đơn vị cơ sở, cách
+ * theo dõi và hạn dùng chỉ nhận lúc tạo (field đó trong thân {@code PUT} là 400).
+ */
+@RestController
+@Profile("api")
+@RequestMapping("/api/items")
+public class ItemController {
+
+    private static final String CODE_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._/-]*$";
+
+    private final ItemService service;
+
+    ItemController(ItemService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public PageResult<ItemView> list(
+            @SortableBy(
+                            value = {"code", "name", "createdAt"},
+                            defaultSort = "code,asc")
+                    PageQuery pageQuery,
+            @RequestParam(required = false) @Nullable MasterStatus status) {
+        return PageResult.of(service.page(status, pageQuery.toPageable())).map(ItemController::view);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ItemView> get(@PathVariable UUID id) {
+        Item item = service.get(id);
+        return ResponseEntity.ok().eTag(ETags.of(item)).body(view(item));
+    }
+
+    @PostMapping
+    public ResponseEntity<ItemView> create(@Valid @RequestBody ItemCreateRequest request) {
+        Item item = service.create(
+                request.code(),
+                request.name().strip(),
+                request.itemType(),
+                request.accountingGroup(),
+                request.baseUomId(),
+                request.tracking() == null ? ItemTracking.NONE : request.tracking(),
+                Boolean.TRUE.equals(request.hasExpiry()),
+                request.shelfLifeDays());
+        return ResponseEntity.created(URI.create("/api/items/" + item.requireId()))
+                .eTag(ETags.of(item))
+                .body(view(item));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ItemView> update(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody ItemUpdateRequest request) {
+        Item item = service.update(
+                id,
+                ETags.parseIfMatch(ifMatch),
+                request.name().strip(),
+                request.accountingGroup(),
+                request.shelfLifeDays(),
+                request.status());
+        return ResponseEntity.ok().eTag(ETags.of(item)).body(view(item));
+    }
+
+    private static ItemView view(Item item) {
+        return new ItemView(
+                item.requireId(),
+                item.getCode(),
+                item.getName(),
+                item.getItemType(),
+                item.getAccountingGroup(),
+                item.getBaseUomId(),
+                item.getTracking(),
+                item.isHasExpiry(),
+                item.getShelfLifeDays(),
+                item.getStatus());
+    }
+
+    public record ItemCreateRequest(
+            @NotBlank @Size(max = 50) @Pattern(regexp = CODE_PATTERN)
+            String code,
+
+            @NotBlank @Size(max = 200) String name,
+            @NotNull ItemType itemType,
+            @Nullable AccountingGroup accountingGroup,
+            @NotNull UUID baseUomId,
+            @Nullable ItemTracking tracking,
+            @Nullable Boolean hasExpiry,
+            @Nullable @Min(1) @Max(36500) Integer shelfLifeDays) {}
+
+    public record ItemUpdateRequest(
+            @NotBlank @Size(max = 200) String name,
+            @NotNull AccountingGroup accountingGroup,
+            @Nullable @Min(1) @Max(36500) Integer shelfLifeDays,
+            @NotNull MasterStatus status) {}
+
+    public record ItemView(
+            UUID id,
+            String code,
+            String name,
+            ItemType itemType,
+            AccountingGroup accountingGroup,
+            UUID baseUomId,
+            ItemTracking tracking,
+            boolean hasExpiry,
+            @Nullable Integer shelfLifeDays,
+            MasterStatus status) {}
+}

@@ -37,6 +37,7 @@ Mọi bảng nghiệp vụ có các cột dưới đây, đều `not null`:
 | Tiền VND | `numeric(19,0)` | `real`, `double precision`, `float`, `money` |
 | Đơn giá, số lượng | `numeric(19,4)` | như trên |
 | Tham số pháp lý (tỷ lệ, mức, số lần; `plt.legal_param`, ADR 0027) | `numeric(19,6)` kèm cột đơn vị; dòng đơn vị `VND` phải là số nguyên (check) | như trên |
+| Hệ số quy đổi đơn vị tính (`md.uom_conversion.factor`, ADR 0028; không phải số lượng) | `numeric(19,6)`, dương (check) | như trên |
 | Trạng thái, loại | `text` + `check (… in (…))` | `enum` của PostgreSQL |
 | Chuỗi có giới hạn nghiệp vụ (mã, số chứng từ, mã số thuế) | `varchar(n)` | |
 | Chuỗi tự do (ghi chú, mô tả) | `text` | |
