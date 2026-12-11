@@ -25,6 +25,15 @@ public final class TestPrincipals {
         return new MepAuthenticationToken(new CurrentUser(userId, tenantId, "user-" + userId, "user", grants));
     }
 
+    /**
+     * Như {@link #user(UUID, UUID, Set)} nhưng token của request <b>chưa</b> qua đăng nhập hai lớp ({@code mfaSatisfied = false},
+     * ADR 0023): quyền cần MFA ra 401 step-up. Các constructor khác của {@code TestPrincipals} coi như đã qua MFA.
+     */
+    public static MepAuthenticationToken userWithoutMfa(UUID tenantId, UUID userId, String... permissions) {
+        MepAuthenticationToken token = user(tenantId, userId, Set.of(permissions));
+        return new MepAuthenticationToken((CurrentUser) token.getPrincipal(), false);
+    }
+
     /** Như {@link #user(UUID, UUID, Set)}, quyền liệt kê trực tiếp. */
     public static MepAuthenticationToken user(UUID tenantId, UUID userId, String... permissions) {
         return user(tenantId, userId, Set.of(permissions));

@@ -105,6 +105,28 @@ describe('problemInterceptor', () => {
     return out;
   }
 
+  describe('401 step-up (MEP-PLT-MFA-REQUIRED)', () => {
+    it('không làm mới token, không đăng nhập tự động; báo ApiError mang acr_values và max_age', async () => {
+      const out = capture(http.get(URL));
+      controller
+        .expectOne(URL)
+        .flush(
+          { ...problem(401, 'MEP-PLT-MFA-REQUIRED'), acr_values: 'mep-mfa', max_age: 900 },
+          { status: 401, statusText: 'Unauthorized', headers: PROBLEM_HEADERS },
+        );
+      await settle();
+      controller.expectNone(URL);
+      expect(refresh).not.toHaveBeenCalled();
+      expect(login).not.toHaveBeenCalled();
+      expect(authorize).not.toHaveBeenCalled();
+      const error = out.error as ApiError;
+      expect(error.status).toBe(401);
+      expect(error.code).toBe('MEP-PLT-MFA-REQUIRED');
+      expect(error.acrValues).toBe('mep-mfa');
+      expect(error.maxAge).toBe(900);
+    });
+  });
+
   describe('đổi lỗi của lõi thành ApiError', () => {
     it('problem+json thành ApiError đủ trường', () => {
       const out = capture(http.get(URL));

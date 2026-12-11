@@ -1,7 +1,8 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { ErrorNotice, Notifier, NotifyAction } from '@shared/notify/notifier';
 import { ApiError, ErrorCodes, isApiError } from './api-error';
 import { isKnownErrorCode, policyKindFor } from './error-policy';
+import { UnauthorizedCoordinator } from './unauthorized-coordinator';
 
 export interface PresentOptions {
   /** Tải lại bản ghi hiện tại (xung đột phiên bản, trạng thái chứng từ đổi). */
@@ -22,6 +23,8 @@ const PROGRAMMING_DETAIL =
 @Injectable({ providedIn: 'root' })
 export class ErrorPresenter {
   private readonly notifier = inject(Notifier);
+  // Tra cứu lười: chỉ nhánh step-up cần đăng nhập, các lỗi khác (và test của chúng) không kéo AuthService vào.
+  private readonly injector = inject(Injector);
 
   present(error: unknown, options: PresentOptions = {}): void {
     if (!isApiError(error)) {
@@ -54,6 +57,24 @@ export class ErrorPresenter {
       case 'relogin':
         this.notifier.info({ title: 'Phiên đăng nhập đã hết hạn', detail: 'Đang chuyển tới trang đăng nhập.' });
         return;
+      case 'step-up': {
+        const { acrValues, maxAge } = error;
+        this.notifier.error(
+          notice(
+            'Cần xác thực hai lớp',
+            'Thao tác này cần xác thực hai lớp. Bấm Xác thực sẽ chuyển sang trang đăng nhập của hệ thống rồi quay lại màn hình này; hãy lưu dữ liệu đang nhập trước, sau đó thực hiện lại thao tác.',
+            acrValues === undefined || maxAge === undefined
+              ? []
+              : [
+                  {
+                    label: 'Xác thực',
+                    run: () => this.injector.get(UnauthorizedCoordinator).stepUp(acrValues, maxAge),
+                  },
+                ],
+          ),
+        );
+        return;
+      }
       case 'forbidden':
         this.notifier.error(notice('Không có quyền', 'Bạn không có quyền thực hiện thao tác này.'));
         return;

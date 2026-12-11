@@ -1,5 +1,8 @@
 package vn.mep.platform.internal.security;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +35,9 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
 
     private static final Logger log = LoggerFactory.getLogger(MepJwtAuthenticationConverter.class);
 
+    /** Độ lệch đồng hồ cho phép khi so {@code auth_time} với giờ lõi, bằng bộ kiểm hạn token ({@code MepJwtValidators}). */
+    private static final long CLOCK_SKEW_SECONDS = 30;
+
     // Mô tả lỗi viết tiếng Anh ASCII theo quy ước ở Javadoc của gói (đi nguyên vào WWW-Authenticate, RFC 6750); lý do
     // bằng tiếng Việt ghi ở log, xem reject.
     private static final String INVALID_TENANT = "Token has a missing or invalid tenant_id claim";
@@ -44,9 +50,14 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
     private final PermissionResolver permissionResolver;
     private final Map<String, List<String>> serviceClients;
     private final Set<String> userClients;
+    private final MepSecurityProperties.Mfa mfa;
+    private final Clock clock;
 
-    MepJwtAuthenticationConverter(PermissionResolver permissionResolver, MepSecurityProperties properties) {
+    MepJwtAuthenticationConverter(
+            PermissionResolver permissionResolver, MepSecurityProperties properties, Clock clock) {
         this.permissionResolver = permissionResolver;
+        this.mfa = properties.mfa();
+        this.clock = clock;
         this.serviceClients = properties.serviceClients();
         this.userClients = Set.copyOf(properties.userClients());
     }
@@ -91,7 +102,42 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
         }
         Set<PermissionGrant> grants =
                 TenantContext.callAs(tenantId, userId, () -> permissionResolver.grantsOf(tenantId, userId));
-        return new MepAuthenticationToken(new CurrentUser(userId, tenantId, username, displayName, grants));
+        return new MepAuthenticationToken(
+                new CurrentUser(userId, tenantId, username, displayName, grants), mfaSatisfied(jwt));
+    }
+
+    /**
+     * Token của request đã qua đăng nhập hai lớp (ADR 0023, mục 3): {@code acr} bằng mức cấu hình và lần đăng nhập gốc
+     * ({@code auth_time}; refresh token giữ nguyên nó) không quá {@code max-age}. Thiếu {@code auth_time}, hoặc ở tương lai quá
+     * độ lệch đồng hồ cho phép ({@value #CLOCK_SKEW_SECONDS} giây, như bộ kiểm hạn của token), là chưa thỏa. Tắt MFA (chỉ dev) thì
+     * luôn thỏa. Tính ở mỗi request từ chính token này, không đi qua cache quyền.
+     */
+    private boolean mfaSatisfied(Jwt jwt) {
+        if (!mfa.enabled()) {
+            return true;
+        }
+        if (!(jwt.getClaims().get("acr") instanceof String acr) || !mfa.acr().equals(acr)) {
+            return false;
+        }
+        Instant authTime = authTimeOf(jwt.getClaims().get("auth_time"));
+        if (authTime == null) {
+            return false;
+        }
+        Instant now = clock.instant();
+        if (authTime.isAfter(now.plusSeconds(CLOCK_SKEW_SECONDS))) {
+            return false;
+        }
+        return Duration.between(authTime, now).compareTo(mfa.maxAge()) <= 0;
+    }
+
+    private static @Nullable Instant authTimeOf(@Nullable Object claim) {
+        if (claim instanceof Instant instant) {
+            return instant;
+        }
+        if (claim instanceof Number seconds) {
+            return Instant.ofEpochSecond(seconds.longValue());
+        }
+        return null;
     }
 
     private MepAuthenticationToken serviceClientOf(Jwt jwt) {

@@ -22,27 +22,48 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
     private static final long serialVersionUID = 1L;
 
     private final Object principal;
+    private final boolean mfaSatisfied;
 
+    /**
+     * Người dùng dựng bằng code (test, dev): coi như đã qua đăng nhập hai lớp, vì không có token để kiểm {@code acr}.
+     * Đường JWT dùng constructor có cờ ở dưới, tính cờ từ chính token của request.
+     */
     public MepAuthenticationToken(CurrentUser user) {
+        this(user, true);
+    }
+
+    /**
+     * @param mfaSatisfied token của request đã qua đăng nhập hai lớp (ADR 0023): {@code acr} đạt mức và {@code auth_time} còn
+     *                     trong {@code max-age}; tính ở mỗi request, không bao giờ nằm trong cache quyền
+     */
+    public MepAuthenticationToken(CurrentUser user, boolean mfaSatisfied) {
         super(authorities(user.grants().stream().map(PermissionGrant::permission)));
         this.principal = user;
+        this.mfaSatisfied = mfaSatisfied;
         setAuthenticated(true);
     }
 
     public MepAuthenticationToken(ServiceClient client) {
         super(authorities(client.permissions().stream()));
         this.principal = client;
+        this.mfaSatisfied = false;
         setAuthenticated(true);
     }
 
     public MepAuthenticationToken(SystemActor actor) {
         super(authorities(actor.permissions().stream()));
         this.principal = actor;
+        this.mfaSatisfied = false;
         setAuthenticated(true);
     }
 
     private static Collection<GrantedAuthority> authorities(Stream<String> permissions) {
         return permissions.<GrantedAuthority>map(SimpleGrantedAuthority::new).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** Token của request này đã qua đăng nhập hai lớp (chỉ có nghĩa với người dùng; client dịch vụ và worker luôn {@code false}). */
+    public boolean mfaSatisfied() {
+        return mfaSatisfied;
     }
 
     @Override

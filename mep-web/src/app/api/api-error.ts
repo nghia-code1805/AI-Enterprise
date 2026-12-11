@@ -17,6 +17,10 @@ export interface ApiErrorInit {
   errors?: readonly FieldViolation[];
   /** Request mang `SILENT_ERRORS`: nơi gọi tự xử lý, giao diện không hiện thông báo chung. */
   silent?: boolean;
+  /** Step-up (`MEP-PLT-MFA-REQUIRED`, RFC 9470): mức `acr` máy chủ đòi khi đăng nhập lại. */
+  acrValues?: string;
+  /** Step-up: tuổi tối đa (giây) của lần đăng nhập gốc. */
+  maxAge?: number;
 }
 
 /**
@@ -31,6 +35,8 @@ export class ApiError extends Error {
   readonly traceId: string | undefined;
   readonly errors: readonly FieldViolation[];
   readonly silent: boolean;
+  readonly acrValues: string | undefined;
+  readonly maxAge: number | undefined;
 
   constructor(init: ApiErrorInit) {
     super(init.detail !== '' ? init.detail : init.title !== '' ? init.title : 'Đã xảy ra lỗi.');
@@ -42,6 +48,8 @@ export class ApiError extends Error {
     this.traceId = init.traceId;
     this.errors = init.errors ?? [];
     this.silent = init.silent ?? false;
+    this.acrValues = init.acrValues;
+    this.maxAge = init.maxAge;
   }
 }
 

@@ -32,6 +32,11 @@ export class UnauthorizedCoordinator {
     this.auth.login(this.currentTarget());
   }
 
+  /** Đăng nhập lại ở mức `acrValues` và trong `maxAge` giây (step-up); quay về trang hiện tại. */
+  stepUp(acrValues: string, maxAge: number): void {
+    this.auth.stepUp(this.currentTarget(), acrValues, maxAge);
+  }
+
   /** URL đích của lần điều hướng đang chạy nếu có (người dùng vừa bấm sang trang khác), không thì URL hiện tại. */
   private currentTarget(): string {
     const target = this.router.currentNavigation()?.extractedUrl;

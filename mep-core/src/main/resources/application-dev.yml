@@ -8,6 +8,9 @@ mep:
   security:
     # Dev thêm mep-dev-cli (client lấy token bằng mật khẩu, chỉ dev/test) vào danh sách client người dùng của application.yml.
     user-clients: mep-web,mep-dev-cli
+    # Token dev lấy bằng mật khẩu trực tiếp (mep-dev-cli) không nâng được acr lên mep-mfa: tắt đăng nhập hai lớp (ADR 0023). Chỉ profile dev được tắt, MfaStartupGuard chặn ở nơi khác.
+    mfa:
+      enabled: false
     static-grants:
       # admin.a: quản trị người dùng, vai trò, giao vai trò và danh mục tổ chức, đơn vị tính, kho, vị trí (không duyệt chứng từ nghiệp vụ, mục 10.2)
       0193a000-0000-7000-8000-0000000000a0:

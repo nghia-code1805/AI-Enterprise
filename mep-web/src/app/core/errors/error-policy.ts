@@ -14,6 +14,8 @@ import { ApiError, ErrorCodes } from './api-error';
  * - `document-state-reload`: tải lại chứng từ rồi hiện trạng thái hiện tại.
  * - `self-approval`: người lập không được tự duyệt.
  * - `numbering-unavailable`: chưa cấp được số chứng từ.
+ * - `step-up`: cần đăng nhập hai lớp (RFC 9470): không tự chuyển trang (mất dữ liệu đang nhập), hiện nút "Xác thực" đăng nhập lại
+ *   với `acr_values` và `max_age` của máy chủ.
  */
 export type ErrorPolicyKind =
   | 'field-errors'
@@ -27,7 +29,8 @@ export type ErrorPolicyKind =
   | 'busy-retry'
   | 'document-state-reload'
   | 'self-approval'
-  | 'numbering-unavailable';
+  | 'numbering-unavailable'
+  | 'step-up';
 
 /**
  * Mã → cách xử lý. **Mỗi khóa là một dòng bắt đầu bằng `'MEP-…':`** để `npm run check:error-codes` so hai chiều với
@@ -56,6 +59,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-PLT-DOCUMENT-INVALID-STATE': 'document-state-reload',
   'MEP-PLT-SELF-APPROVAL': 'self-approval',
   'MEP-PLT-NUMBERING-UNAVAILABLE': 'numbering-unavailable',
+  'MEP-PLT-MFA-REQUIRED': 'step-up',
   'MEP-PLT-SEPARATION-VIOLATION': 'show-detail',
   'MEP-PLT-APPROVER-NOT-ELIGIBLE': 'show-detail',
   'MEP-PLT-APPROVAL-FLOW-NAME-TAKEN': 'show-detail',

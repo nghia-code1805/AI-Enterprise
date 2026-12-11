@@ -14,6 +14,23 @@ function response(status: number, error: unknown, headers: Record<string, string
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 
 describe('toApiError', () => {
+  it('step-up: đọc acr_values và max_age hợp lệ từ thân; giá trị lạ bị bỏ', () => {
+    const body = (extra: object) => ({ code: 'MEP-PLT-MFA-REQUIRED', title: 't', detail: 'd', ...extra });
+    const ok = toApiError(response(401, body({ acr_values: 'mep-mfa', max_age: 900 })));
+    expect(ok.acrValues).toBe('mep-mfa');
+    expect(ok.maxAge).toBe(900);
+    for (const bad of [
+      { acr_values: 'mep mfa', max_age: '0' },
+      { acr_values: 'a'.repeat(65), max_age: -1 },
+      { acr_values: 5, max_age: 1.5 },
+      { acr_values: 'xé', max_age: 999_999 },
+    ]) {
+      const error = toApiError(response(401, body(bad)));
+      expect(error.acrValues).toBeUndefined();
+      expect(error.maxAge).toBeUndefined();
+    }
+  });
+
   it('problem+json đầy đủ thành ApiError đủ trường', () => {
     const error = toApiError(
       response(

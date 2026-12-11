@@ -320,6 +320,16 @@ describe('AuthService', () => {
       expect(service.loginError()).toBe(true);
     });
 
+    it('stepUp() chuyển sang Keycloak kèm acr_values và max_age, bỏ qua cửa sổ chống lặp, nhớ trang để quay về', () => {
+      service.login('/sales');
+      oidc.authorize.mockClear();
+      service.stepUp('/sales/orders?page=2', 'mep-mfa', 900);
+      expect(oidc.authorize).toHaveBeenCalledWith(undefined, {
+        customParams: { acr_values: 'mep-mfa', max_age: '900' },
+      });
+      expect(sessionStorage.getItem(RETURN_URL_KEY)).toBe('/sales/orders?page=2');
+    });
+
     it('retryLogin() đặt lại hạn: hạn của lần trước không tắt cờ của lần sau', async () => {
       vi.useFakeTimers();
       service.login('/sales');

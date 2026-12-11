@@ -42,6 +42,30 @@ class RealmFileContractTest {
         assertThat(realm.path("accessTokenLifespan").asInt()).isEqualTo(300);
     }
 
+    /** ADR 0023: mức xác thực `mep-mfa` và nhánh OTP của direct grant (token dev không có người gõ OTP). */
+    @Test
+    void realmDeclaresTheMfaLevelOfAuthentication() {
+        assertThat(realm.path("attributes").path("acr.loa.map").asString()).isEqualTo("{\"mep-mfa\":\"2\"}");
+        JsonNode forms = flow("forms");
+        assertThat(forms.path("authenticationExecutions").findValuesAsString("flowAlias"))
+                .containsExactly("Level 1", "Level 2");
+        assertThat(flow("Level 2").path("authenticationExecutions").findValuesAsString("authenticator"))
+                .contains("conditional-level-of-authentication", "auth-otp-form");
+        JsonNode directGrantOtp =
+                flow("direct grant").path("authenticationExecutions").get(2);
+        assertThat(directGrantOtp.path("flowAlias").asString()).isEqualTo("Direct Grant - Conditional OTP");
+        assertThat(directGrantOtp.path("requirement").asString()).isEqualTo("DISABLED");
+    }
+
+    private static JsonNode flow(String alias) {
+        for (JsonNode flow : realm.path("authenticationFlows")) {
+            if (alias.equals(flow.path("alias").asString())) {
+                return flow;
+            }
+        }
+        throw new AssertionError("Không có luồng " + alias);
+    }
+
     @Test
     void mepWebIsPublicClientWithAuthorizationCodeAndPkceOnly() {
         JsonNode client = client("mep-web");

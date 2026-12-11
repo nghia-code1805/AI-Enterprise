@@ -308,7 +308,20 @@ export class AuthService {
     this.startLogin(returnUrl);
   }
 
-  private startLogin(returnUrl: string | undefined): void {
+  /**
+   * Đăng nhập lại để nâng mức xác thực (step-up, RFC 9470, ADR 0023): gửi `acr_values` và `max_age` mà lõi đòi tới Keycloak, rồi về
+   * `returnUrl`. Dành cho cú bấm "Xác thực" của người dùng nên bỏ các mốc chống lặp như {@link retryLogin}.
+   */
+  stepUp(returnUrl: string, acrValues: string, maxAge: number): void {
+    this.loginErrorState.set(false);
+    storageRemove(LOGIN_FAILED_AT_KEY);
+    storageRemove(AUTO_LOGIN_AT_KEY);
+    this.redirectingSince = null;
+    this.setRedirecting(false);
+    this.startLogin(returnUrl, { acr_values: acrValues, max_age: String(maxAge) });
+  }
+
+  private startLogin(returnUrl: string | undefined, customParams?: Record<string, string>): void {
     const target = returnUrl === undefined ? '/' : cleanReturnUrl(returnUrl);
     if (target === '/') {
       storageRemove(RETURN_URL_KEY);
@@ -321,7 +334,11 @@ export class AuthService {
     // Hết hạn chờ mà trang vẫn còn (authorize lỗi âm thầm: Keycloak sập, CORS…) thì tắt cờ, trang 404 hiện lại bình thường.
     this.redirectTimer = setTimeout(() => this.setRedirecting(false), REDIRECT_WAIT_MS);
     try {
-      this.oidc.authorize();
+      if (customParams === undefined) {
+        this.oidc.authorize();
+      } else {
+        this.oidc.authorize(undefined, { customParams });
+      }
     } catch {
       console.error('Không chuyển được sang trang đăng nhập.');
       this.redirectingSince = null;

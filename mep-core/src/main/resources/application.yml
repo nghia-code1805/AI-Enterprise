@@ -138,6 +138,12 @@ mep:
     # Chỉ đổi nơi lấy khóa: iss của token vẫn phải bằng issuer-uri. Biến đặt rỗng tính là không đặt.
     jwk-set-uri: ${MEP_OIDC_JWK_SET_URI:}
     permission-cache-ttl: 60s # thời gian giữ quyền đã nạp của một người dùng trước khi nạp lại
+    # Đăng nhập hai lớp theo quyền (ADR 0023, mục 3): quyền plt.permission.requires_mfa chỉ dùng được khi token có acr = mức này
+    # và auth_time (lần đăng nhập gốc, refresh token không làm mới) không quá max-age. Chỉ profile dev được tắt (MfaStartupGuard).
+    mfa:
+      enabled: true
+      acr: mep-mfa
+      max-age: 15m
     # Token không có tenant_id chỉ được nhận khi azp là client dịch vụ khai ở đây (azp → quyền của client).
     # Không có tenant nên truy cập bảng có RLS thấy 0 dòng; quyền ở đây chỉ mở các endpoint gateway được phép gọi.
     service-clients:

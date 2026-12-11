@@ -33,6 +33,9 @@ public enum AccessErrorCode implements ErrorCode {
     /** Đơn vị tổ chức làm phạm vi của lần giao vai trò không có trong doanh nghiệp, hoặc đã ngừng dùng (ADR 0028). */
     ORG_UNIT_NOT_FOUND("MEP-PLT-ORG-UNIT-NOT-FOUND", 422, "Đơn vị tổ chức của phạm vi không có hoặc đã ngừng dùng"),
 
+    /** Người dùng giữ quyền cần đăng nhập hai lớp nhưng token của request chưa thỏa (ADR 0023, RFC 9470). */
+    MFA_REQUIRED("MEP-PLT-MFA-REQUIRED", 401, "Cần xác thực hai lớp cho thao tác này"),
+
     /** Người dùng không được tự vô hiệu hóa tài khoản của mình (tránh tự khóa mình ngoài hệ thống). */
     SELF_DISABLE("MEP-PLT-SELF-DISABLE", 422, "Không thể tự vô hiệu hóa tài khoản của mình");
 

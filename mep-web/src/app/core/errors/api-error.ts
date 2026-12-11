@@ -17,6 +17,20 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** `acr_values` của step-up đi thẳng vào URL đăng nhập: chỉ nhận chuỗi ASCII ngắn, không dấu cách. */
+const ACR_PATTERN = /^[!-~]{1,64}$/;
+const MAX_STEP_UP_AGE_SECONDS = 86_400;
+
+function acrValuesOf(value: unknown): string | undefined {
+  return typeof value === 'string' && ACR_PATTERN.test(value) ? value : undefined;
+}
+
+function maxAgeOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_STEP_UP_AGE_SECONDS
+    ? value
+    : undefined;
+}
+
 function violations(value: unknown): FieldViolation[] {
   if (!Array.isArray(value)) {
     return [];
@@ -56,6 +70,8 @@ export function toApiError(response: HttpErrorResponse, options: { silent?: bool
     const code = record['code'];
     if (typeof code === 'string' && CODE_PATTERN.test(code)) {
       const traceId = record['traceId'];
+      const acrValues = acrValuesOf(record['acr_values']);
+      const maxAge = maxAgeOf(record['max_age']);
       return new ApiError({
         status,
         code,
@@ -65,6 +81,8 @@ export function toApiError(response: HttpErrorResponse, options: { silent?: bool
           typeof traceId === 'string' && traceId !== '' && traceId.length <= MAX_TRACE_ID_LENGTH ? traceId : undefined,
         errors: violations(record['errors']),
         silent,
+        ...(acrValues === undefined ? {} : { acrValues }),
+        ...(maxAge === undefined ? {} : { maxAge }),
       });
     }
   }

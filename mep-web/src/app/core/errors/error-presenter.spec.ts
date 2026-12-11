@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { IdempotentCommand } from '../http/idempotency';
 import { ApiError, toApiError } from './api-error';
 import { ErrorPresenter } from './error-presenter';
+import { UnauthorizedCoordinator } from './unauthorized-coordinator';
 
 class FakeNotifier extends Notifier {
   readonly errors: ErrorNotice[] = [];
@@ -35,11 +36,42 @@ function apiError(status: number, code: string, detail = 'Câu chi tiết của 
 describe('ErrorPresenter', () => {
   let notifier: FakeNotifier;
   let presenter: ErrorPresenter;
+  const stepUp = vi.fn();
 
   beforeEach(() => {
     notifier = new FakeNotifier();
-    TestBed.configureTestingModule({ providers: [{ provide: Notifier, useValue: notifier }] });
+    stepUp.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Notifier, useValue: notifier },
+        { provide: UnauthorizedCoordinator, useValue: { stepUp } },
+      ],
+    });
     presenter = TestBed.inject(ErrorPresenter);
+  });
+
+  it('MEP-PLT-MFA-REQUIRED: thông báo có nút Xác thực, bấm thì đăng nhập lại với acr_values và max_age của lỗi', () => {
+    const error = new ApiError({
+      status: 401,
+      code: 'MEP-PLT-MFA-REQUIRED',
+      title: 'Cần xác thực hai lớp',
+      detail: 'Chi tiết.',
+      traceId: TRACE,
+      acrValues: 'mep-mfa',
+      maxAge: 900,
+    });
+    presenter.present(error);
+    expect(notifier.errors).toHaveLength(1);
+    const notice = notifier.errors[0] as ErrorNotice;
+    expect(notice.traceId).toBe(TRACE);
+    expect(notice.actions?.map((action) => action.label)).toEqual(['Xác thực']);
+    notice.actions?.[0]?.run();
+    expect(stepUp).toHaveBeenCalledWith('mep-mfa', 900);
+  });
+
+  it('MEP-PLT-MFA-REQUIRED thiếu acr_values hoặc max_age: vẫn báo, không có nút (không đoán mức xác thực)', () => {
+    presenter.present(apiError(401, 'MEP-PLT-MFA-REQUIRED'));
+    expect((notifier.errors[0] as ErrorNotice).actions).toBeUndefined();
   });
 
   it('MEP-API-CONFLICT: hỏi xác nhận rồi gọi reload khi người dùng chọn tải lại', () => {

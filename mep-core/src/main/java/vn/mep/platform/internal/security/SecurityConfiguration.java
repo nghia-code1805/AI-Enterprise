@@ -5,13 +5,17 @@ import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
+import org.springframework.security.access.expression.method.MethodSecurityExpressionHandler;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -97,19 +101,21 @@ class SecurityConfiguration {
             JwtDecoder jwtDecoder,
             PermissionResolver permissionResolver,
             MepSecurityProperties properties,
+            Clock clock,
             ApiProblems problems,
             IdempotencyFilter idempotencyFilter,
             TenantStatusChecker tenantStatus,
             Environment environment,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri)
             throws Exception {
-        MepJwtAuthenticationConverter converter = new MepJwtAuthenticationConverter(permissionResolver, properties);
+        MepJwtAuthenticationConverter converter =
+                new MepJwtAuthenticationConverter(permissionResolver, properties, clock);
         ManagementPortRules managementPort = new ManagementPortRules(environment);
         // Từ chối có thân ProblemDetail tiếng Việt, vẫn giữ WWW-Authenticate của resource server (xem Javadoc của lớp).
         // Cùng một cặp gắn ở exceptionHandling (lỗi thoát khỏi controller, kiểm quyền) và oauth2ResourceServer (token
         // bị từ chối ở BearerTokenAuthenticationFilter): hai nơi này không tự dùng chung nhau.
-        AuthenticationEntryPoint entryPoint =
-                new ProblemAuthenticationEntryPoint(new BearerTokenAuthenticationEntryPoint(), problems);
+        AuthenticationEntryPoint entryPoint = new ProblemAuthenticationEntryPoint(
+                new BearerTokenAuthenticationEntryPoint(), problems, properties.mfa());
         AccessDeniedHandler deniedHandler =
                 new ProblemAccessDeniedHandler(new BearerTokenAccessDeniedHandler(), problems);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -205,6 +211,36 @@ class SecurityConfiguration {
             source = new UnionPermissionResolver(source, new StaticPermissionResolver(properties));
         }
         return new CachingPermissionResolver(source, properties.permissionCacheTtl(), Ticker.systemTicker());
+    }
+
+    /**
+     * Danh mục quyền cần đăng nhập hai lớp ({@code plt.permission.requires_mfa}, ADR 0023), cache cùng thời hạn với cache quyền.
+     */
+    @Bean
+    MfaPermissionCatalog mfaPermissionCatalog(MepSecurityProperties properties, JdbcClient jdbc) {
+        return new MfaPermissionCatalog(jdbc, properties.permissionCacheTtl(), Ticker.systemTicker());
+    }
+
+    /**
+     * Biểu thức {@code @PreAuthorize} dùng bước kiểm quyền có thêm đăng nhập hai lớp ({@link MfaAuthorizationManagerFactory}).
+     * Phương thức {@code static} để bean của method security không kéo cả lớp cấu hình này lên sớm; mọi phụ thuộc tra lười.
+     */
+    @Bean
+    static MethodSecurityExpressionHandler methodSecurityExpressionHandler(
+            ObjectProvider<MfaPermissionCatalog> catalog, ObjectProvider<MepSecurityProperties> properties) {
+        DefaultMethodSecurityExpressionHandler handler = new DefaultMethodSecurityExpressionHandler();
+        handler.setAuthorizationManagerFactory(new MfaAuthorizationManagerFactory(
+                catalog::getObject, () -> properties.getObject().mfa().enabled()));
+        return handler;
+    }
+
+    /**
+     * Tắt đăng nhập hai lớp ({@code mep.security.mfa.enabled=false}) chỉ để chạy dev: ở môi trường thật mọi quyền cần MFA phải
+     * đòi MFA, nên lõi không khởi động (ADR 0023, mục 5).
+     */
+    @Bean
+    MfaStartupGuard mfaStartupGuard(MepSecurityProperties properties, Environment environment) {
+        return new MfaStartupGuard(properties.mfa().enabled(), environment.acceptsProfiles(Profiles.of("dev")));
     }
 
     /**

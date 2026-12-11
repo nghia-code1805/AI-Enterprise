@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
@@ -26,6 +27,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param jwkSetUri          nơi lấy khóa kiểm chữ ký, tùy chọn ({@code MEP_OIDC_JWK_SET_URI}; rỗng hoặc để trống là không
  *                           khai): có thì dùng thay cho {@code {issuer}/protocol/openid-connect/certs} (khi lõi gọi Keycloak
  *                           bằng tên mạng nội bộ còn token mang issuer công khai); {@code iss} vẫn phải bằng {@code issuer-uri}
+ * @param mfa                đăng nhập hai lớp theo quyền (ADR 0023): mức {@code acr} và tuổi tối đa của lần đăng nhập
  */
 @ConfigurationProperties("mep.security")
 record MepSecurityProperties(
@@ -35,9 +37,63 @@ record MepSecurityProperties(
         @DefaultValue Map<UUID, List<String>> staticGrants,
         @DefaultValue Map<String, List<String>> serviceClients,
         @DefaultValue List<String> userClients,
-        @Nullable String jwkSetUri) {
+        @Nullable String jwkSetUri,
+        @DefaultValue Mfa mfa) {
 
+    /** Không khai {@code mep.security.mfa}: bật, mức {@code mep-mfa}, 15 phút (ADR 0023). */
+    MepSecurityProperties(
+            String audience,
+            List<String> corsAllowedOrigins,
+            Duration permissionCacheTtl,
+            Map<UUID, List<String>> staticGrants,
+            Map<String, List<String>> serviceClients,
+            List<String> userClients,
+            @Nullable String jwkSetUri) {
+        this(
+                audience,
+                corsAllowedOrigins,
+                permissionCacheTtl,
+                staticGrants,
+                serviceClients,
+                userClients,
+                jwkSetUri,
+                Mfa.DEFAULT);
+    }
+
+    /**
+     * Đăng nhập hai lớp theo quyền (ADR 0023).
+     *
+     * @param enabled tắt chỉ được ở profile {@code dev} (kiểm ở {@code SecurityConfiguration}); tắt thì mọi quyền coi như đã qua MFA
+     * @param acr     giá trị {@code acr} của token đã qua MFA, và là giá trị lõi đòi ở {@code acr_values} của lỗi step-up
+     * @param maxAge  tuổi tối đa của {@code auth_time} (lần đăng nhập gốc; refresh token không làm mới nó)
+     */
+    record Mfa(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("mep-mfa") String acr,
+            @DefaultValue("15m") Duration maxAge) {
+
+        static final Mfa DEFAULT = new Mfa(true, "mep-mfa", Duration.ofMinutes(15));
+
+        Mfa {
+            // acr đi nguyên vào WWW-Authenticate (RFC 6750): chỉ ký tự in được của ASCII, không dấu cách, dấu nháy,
+            // gạch chéo ngược.
+            if (acr == null
+                    || acr.isBlank()
+                    || !acr.strip().chars().allMatch(c -> c > 0x20 && c < 0x7f && c != '"' && c != '\\')) {
+                throw new IllegalArgumentException(
+                        "mep.security.mfa.acr phải là chuỗi ASCII không rỗng, không có dấu cách và dấu nháy");
+            }
+            acr = acr.strip();
+            if (maxAge == null || maxAge.toSeconds() < 1) {
+                throw new IllegalArgumentException(
+                        "mep.security.mfa.max-age phải từ 1 giây trở lên (nhận được: " + maxAge + ")");
+            }
+        }
+    }
+
+    @ConstructorBinding
     MepSecurityProperties {
+        mfa = mfa == null ? Mfa.DEFAULT : mfa;
         jwkSetUri = jwkSetUri == null || jwkSetUri.isBlank() ? null : jwkSetUri.strip();
         userClients = userClients == null ? List.of() : userClients;
         // Kiểm null tường minh: giá trị đến từ cấu hình ngoài, thiếu khóa thì phải báo đúng tên khóa.

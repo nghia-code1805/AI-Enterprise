@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +39,8 @@ class MepJwtAuthenticationConverterTest {
     private static final UUID USER = UUID.fromString("0193a000-0000-7000-8000-0000000000a1");
     private static final UUID ORG_UNIT = UUID.fromString("0193a000-0000-7000-8000-0000000000c1");
 
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-11T03:00:00Z"), ZoneOffset.UTC);
+
     /** Resolver giả ghi lại tenant/người dùng mà nó thấy trong {@link TenantContext} mỗi lần được gọi. */
     private final List<Optional<UUID>> tenantsSeenByResolver = new ArrayList<>();
 
@@ -60,7 +64,8 @@ class MepJwtAuthenticationConverterTest {
                     Map.of(),
                     Map.of("mep-integration", List.of("integration.callback:write")),
                     List.of("mep-web", "mep-dev-cli"),
-                    null));
+                    null),
+            CLOCK);
 
     /** Cấu hình production: chỉ {@code mep-web} được cấp token người dùng. */
     private final MepJwtAuthenticationConverter productionConverter = new MepJwtAuthenticationConverter(
@@ -72,7 +77,8 @@ class MepJwtAuthenticationConverterTest {
                     Map.of(),
                     Map.of("mep-integration", List.of("integration.callback:write")),
                     List.of("mep-web"),
-                    null));
+                    null),
+            CLOCK);
 
     @Test
     void userTokenBecomesCurrentUserWithResolvedGrants() {

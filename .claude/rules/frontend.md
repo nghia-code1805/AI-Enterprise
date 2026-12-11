@@ -30,7 +30,7 @@ Quyết định và lý do: [ADR 0018](../../docs/adr/0018-frontend-angular-mep-
 ## Polling và lỗi
 
 - Cập nhật màn hình qua `UpdatesService.watch(topic, listener)` (trả hàm hủy; gọi khi component hay store bị hủy). Listener xử lý cả `changed(ids)` lẫn `reset()` (tải lại toàn bộ). Không tự mở vòng hỏi, `setInterval` hay WebSocket/SSE (ADR 0007): một vòng 15 giây cho cả ứng dụng, đã có backoff, dừng khi tab ẩn, theo `hasMore`.
-- Lỗi rẽ nhánh theo `code`, không theo `detail`. Mã mới ở [docs/api/ma-loi.md](../../docs/api/ma-loi.md) thì thêm dòng ở `ERROR_POLICY` (`core/errors/error-policy.ts`) cùng lúc (`npm run check:error-codes`). Mã chỉ của giao diện dùng tiền tố `MEP-WEB-`. Hiện lỗi qua `ErrorPresenter` (luôn kèm `traceId`), lỗi field qua `applyFieldErrors`; không `innerHTML` với văn bản của máy chủ.
+- Lỗi rẽ nhánh theo `code`, không theo `detail`. Mã mới ở [docs/api/ma-loi.md](../../docs/api/ma-loi.md) thì thêm dòng ở `ERROR_POLICY` (`core/errors/error-policy.ts`) cùng lúc (`npm run check:error-codes`). Mã chỉ của giao diện dùng tiền tố `MEP-WEB-`. Mã `MEP-PLT-MFA-REQUIRED` có kind `step-up`: `problem.interceptor` không làm mới token mà `ErrorPresenter` mời "Xác thực" và `AuthService.stepUp` đăng nhập lại với `acr_values`/`max_age` của lõi (chỉ nhận khi đúng mẫu); không tự gửi lại thao tác ghi. Hiện lỗi qua `ErrorPresenter` (luôn kèm `traceId`), lỗi field qua `applyFieldErrors`; không `innerHTML` với văn bản của máy chủ.
 
 ## Quyền, route, chứng từ
 
