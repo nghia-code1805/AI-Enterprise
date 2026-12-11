@@ -133,6 +133,7 @@ public final class DefaultRoleTemplates {
                     "Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi; không khóa hoặc mở kỳ",
                     List.of(
                             "accounting.account:read",
+                            "accounting.account:create",
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read",
                             "accounting.journal:read",

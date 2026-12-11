@@ -65,6 +65,7 @@ mep:
         - accounting.journal:read
         - accounting.journal:create
         - accounting.account:read
+        - accounting.account:create
         - masterdata.customer:read
         - masterdata.supplier:read
       # chief.a: kế toán trưởng, duyệt bút toán và khóa kỳ

@@ -86,6 +86,7 @@ class MepSecurityPropertiesTest {
                         "accounting.journal:read",
                         "accounting.journal:create",
                         "accounting.account:read",
+                        "accounting.account:create",
                         "masterdata.customer:read",
                         "masterdata.supplier:read");
         assertThat(properties.staticGrants().get(CHIEF_A))
