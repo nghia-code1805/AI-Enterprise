@@ -38,7 +38,7 @@
         <!-- Sinh openapi.json từ controller (ADR 0014); dòng 3.x dành cho Spring Boot 4 / Jackson 3, Spring Boot không quản lý -->
         <springdoc.version>3.2.0</springdoc.version>
         <!-- Khóa job theo lịch giữa nhiều bản core-worker bằng bảng plt.shedlock (khung job của worker, ADR 0017); Spring Boot không quản lý -->
-        <shedlock.version>7.11.0</shedlock.version>
+        <shedlock.version>7.12.0</shedlock.version>
         <!-- Đọc và sinh mẫu .xlsx của nhập danh mục (ADR 0030); Spring Boot không quản lý -->
         <fastexcel.version>0.20.4</fastexcel.version>
         <!-- Bỏ qua unit test (surefire): mvnw verify -DskipUTs. Test tích hợp (*IT, failsafe) bỏ qua bằng -DskipITs. -->
