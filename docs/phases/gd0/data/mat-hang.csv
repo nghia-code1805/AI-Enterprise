@@ -1,0 +1,10 @@
+code,name,item_type,accounting_group,base_uom_code,tracking,has_expiry,shelf_life_days
+G01,Ghế gỗ G01,FINISHED_GOOD,,CAI,NONE,no,
+BTP-KHUNG-G01,Khung gỗ ghế G01,SEMI_FINISHED,,CAI,NONE,no,
+VT-GO-CS,Gỗ cao su xẻ sấy,RAW_MATERIAL,,M3,LOT,no,
+VT-OC-VIT,Ốc vít M6,RAW_MATERIAL,,CAI,NONE,no,
+VT-SON-PU,Sơn PU trong,RAW_MATERIAL,,LIT,LOT,yes,365
+VT-THUNG-G01,Thùng carton đóng ghế G01,RAW_MATERIAL,,CAI,NONE,no,
+CCDC-DAO-CAT,Lưỡi cưa vòng,TOOL,,CAI,NONE,no,
+DV-GIA-CONG-SON,Gia công sơn ngoài,SERVICE,,CAI,NONE,no,
+HH-GHE-VAN-PHONG,Ghế văn phòng nhập về bán lại,MERCHANDISE,,CAI,NONE,no,

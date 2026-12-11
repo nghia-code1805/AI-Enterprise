@@ -1,0 +1,7 @@
+code,name,tax_code,address,payment_term_days
+KH001,Công ty TNHH Nội thất An Phát,0301234567,"12 Lê Lợi, Quận 1, TP.HCM",30
+KH002,Công ty CP Thương mại Minh Long,0302345678,"45 Nguyễn Huệ, Quận 1, TP.HCM",45
+KH003,Công ty TNHH Khách sạn Biển Xanh,0401234567-001,"88 Trần Phú, Nha Trang, Khánh Hòa",30
+KH004,Siêu thị Nội thất Hòa Bình,0103456789,"23 Cầu Giấy, Hà Nội",15
+KH005,Công ty CP Xây dựng Đại Việt,0104567890,"7 Láng Hạ, Đống Đa, Hà Nội",60
+KH006,Cửa hàng Nội thất Phương Nam,,"102 Nguyễn Trãi, Cần Thơ",0

@@ -1,6 +1,6 @@
 # GĐ 0 · Nền tảng và dữ liệu chủ
 
-- **Trạng thái:** Chưa bắt đầu — khung code (11 module rỗng, 11 schema, ModularityTests) đã dựng ngày 2026-11-22.
+- **Trạng thái:** Mọi việc chính và hai cổng kiểm tra đã đánh dấu xong ngày 2026-12-11 (giới hạn của phép đo cổng 2 ở nhật ký cùng ngày); khung code dựng ngày 2026-11-22.
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 3](../../spec/03-du-lieu-chu.md), [mục 9](../../spec/09-kien-truc.md), [mục 10](../../spec/10-phan-quyen.md), [mục 11](../../spec/11-so-du-dau-ky.md)
 - **Module chạm tới:** platform (`plt`), masterdata (`md`), accounting (`acc`, chỉ hệ thống tài khoản)
 
@@ -27,7 +27,7 @@ Cơ chế kỹ thuật dùng chung đã làm ở [base](../base/README.md) (M1�
 - [x] Hệ thống tài khoản TT99 (71 TK cấp 1, đủ 184 số hiệu của Phụ lục II) + tài khoản chi tiết của tenant (`acc.account`) mở dưới tài khoản lá của danh mục ([ADR 0029](../../adr/0029-he-thong-tai-khoan-tt99.md)); còn GĐ 1: chặn mở con dưới tài khoản đã có bút toán, `balance_side` từ phần B của Phụ lục II, điều khoản TT99 cho doanh nghiệp bổ sung tài khoản
 - [x] Nhập danh mục qua `plt.import_batch` (mẫu Excel, vùng tạm, file lỗi theo dòng) ([ADR 0030](../../adr/0030-nhap-danh-muc-hang-loat.md)): khách hàng, nhà cung cấp (vào `DRAFT`, vẫn cần duyệt), mặt hàng, kho; tệp `.xlsx`/`.csv` thô, kiểm từng dòng, tệp lỗi CSV, ghi qua service của module, hủy và nạp lại, chống nạp trùng bằng mã băm; **đã làm** (2026-12-11), chưa có giao diện nhập (`mep-web`) và chưa có các loại dữ liệu đầu kỳ của mục 11.1 (số dư, công nợ mở, tồn, TSCĐ: thêm ở GĐ 1–4, mỗi loại một `ImportTarget`)
 - [x] Đăng nhập hai lớp theo quyền ([mục 10.5](../../spec/10-phan-quyen.md), [ADR 0023](../../adr/0023-bat-buoc-mfa-theo-quyen.md)): cột `plt.permission.requires_mfa`, lõi kiểm `acr` và `auth_time` của token, lỗi step-up 401 theo RFC 9470, realm Keycloak có mức xác thực, giao diện xử lý 401 step-up; làm xong **trước chức năng duyệt chi đầu tiên (GĐ 1)**
-- [ ] Hạ tầng staging + rolling deploy. Cơ chế ở base (M6): ảnh Docker, probe liveness/readiness, tắt êm ([ADR 0019](../../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md), [hướng dẫn triển khai](../../ops/trien-khai.md))
+- [x] Hạ tầng staging + rolling deploy ([ADR 0031](../../adr/0031-staging-va-trien-khai-cuon-chieu.md), `infra/staging/`). Cơ chế ở base (M6): ảnh Docker, probe liveness/readiness, tắt êm ([ADR 0019](../../adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md), [hướng dẫn triển khai](../../ops/trien-khai.md))
 
 ## Việc chuyển từ M7 (frontend)
 
@@ -66,12 +66,12 @@ Việc review cuối M7 đã hoãn có chủ ý, theo lúc cần làm (đánh d�
 
 ## Cổng kiểm tra
 
-- [ ] Tạo doanh nghiệp thuê mới, nạp đủ danh mục mẫu
-- [ ] Triển khai lại không làm gián đoạn người dùng
+- [x] Tạo doanh nghiệp thuê mới, nạp đủ danh mục mẫu (test `TenantOnboardingIT`, bộ số liệu ở `data/`)
+- [x] Triển khai lại không làm gián đoạn người dùng (`infra/staging/rolling-scenario.sh`, đo ở staging cục bộ một máy; giới hạn ở ADR 0031)
 
 ## Bộ số liệu mẫu để qua cổng
 
-Chưa có. Đặt file (danh mục mẫu, kịch bản kiểm tra) vào `docs/phases/gd0/data/` và liệt kê ở đây.
+Ở [`data/`](data/README.md): kho, khách hàng, nhà cung cấp, mặt hàng của doanh nghiệp mẫu sản xuất ghế gỗ G01 (CSV), kèm đơn vị tổ chức và đơn vị tính làm tay. Kịch bản kiểm tra: `TenantOnboardingIT` (cổng 1) và `infra/staging/rolling-scenario.sh` (cổng 2).
 
 ## Nhật ký
 
@@ -98,3 +98,4 @@ Chưa có. Đặt file (danh mục mẫu, kịch bản kiểm tra) vào `docs/ph
 | 2026-12-11 | Nạp Phụ lục II TT99 và chốt tài khoản chi tiết mở dưới tài khoản lá (ADR 0029): người dùng đưa file PDF Phụ lục II (mục A), tách và kiểm bằng script (184 số hiệu: 71 cấp 1, 101 cấp 2, 10 cấp 3, 2 cấp 4; số TT 01–71 liên tục; mọi cha là tiền tố có trong danh mục), migration `V202612111610` nạp một lần mọi cấp, `V202612111600` thêm `acc.account.catalog_code` + khóa ngoại ghép cha–con cùng nút; service: nút phải là lá còn hiệu lực, cây suy ra từ số hiệu; API nhận `catalogCode`, danh mục trả `leaf`; `SystemAccountCatalogIT` ghim tập số hiệu; test đua đồng thời bắt một lỗi (truy vấn tìm cha nạp entity không khóa gây lỗi khóa lạc quan) và đã sửa; Kế toán viên được `accounting.account:create`; đặc tả mục 5 (md và docx) thêm `system_account` | `docs/adr/0029-he-thong-tai-khoan-tt99.md`, `db/migration/acc/V202612111600`, `V202612111610`, `AccountService`, `SystemAccountCatalogIT` | Mục 14 đối chiếu đúng với Phụ lục II (bỏ 7 tài khoản, đổi tên 112/155/242, thêm 6275); còn mở ở ADR 0029 |
 | 2026-12-11 | Đăng nhập hai lớp theo quyền xong ([ADR 0023](../../adr/0023-bat-buoc-mfa-theo-quyen.md), mục "Cập nhật 2026-12-11") | Migration `V202612111700` (cột `plt.permission.requires_mfa`); lõi: `MepJwtAuthenticationConverter` tính `mfaSatisfied` từ `acr` + `auth_time` mỗi request, `MfaAuthorizationManagerFactory` bọc `hasAuthority` ở method security, 401 step-up theo RFC 9470 (`MEP-PLT-MFA-REQUIRED`, `acr_values`, `max_age`); giao diện nhận 401 step-up và đăng nhập lại với `acr_values`; realm dev có mức `mep-mfa` (OTP) và `admin.a` có OTP. Test: `MfaSatisfiedTest`, `MfaAuthorizationManagerFactoryTest`, `MfaStepUpIT`, `KeycloakStepUpIT` (Keycloak thật). Lệch ADR: client dịch vụ bị từ chối lúc chạy thay vì lõi không khởi động; kiểm quyền bằng code (nhánh ngoại lệ Giám đốc của `DefaultDocumentLifecycle`) chưa step-up | Keycloak dev cũ phải xóa realm `mep` rồi khởi động lại để thấy luồng mới |
 | 2026-12-11 | Nhập danh mục hàng loạt xong ([ADR 0030](../../adr/0030-nhap-danh-muc-hang-loat.md)) | Migration `V202612111750` (`plt.import_batch`, `plt.import_row`, RLS, chỉ mục duy nhất từng phần theo mã băm, 4 quyền `platform.import-batch:*`); `ImportTarget` ở `platform.kernel` do masterdata cài bốn loại (khách hàng và nhà cung cấp qua `create` nên vào `DRAFT`); `POST /api/import-batches` nhận tệp `.csv`/`.xlsx` thô tới 10 MiB, **đường duy nhất miễn `Idempotency-Key`**; đọc CSV tự viết (RFC 4180, số dòng thật), `.xlsx` bằng `fastexcel-reader` kèm chặn zip bomb; tệp lỗi CSV chặn công thức Excel; test `TabularFileTest`, `ImportTemplatesTest`, `ImportApiIT` (luồng đủ, quyền hai lớp, cách ly tenant, các trần). Chưa làm: giao diện nhập, các loại dữ liệu đầu kỳ (GĐ 1–4) |
+| 2026-12-11 | Staging cục bộ, triển khai cuốn chiếu và hai cổng GĐ 0 | [ADR 0031](../../adr/0031-staging-va-trien-khai-cuon-chieu.md); `infra/staging/` (compose hai core-api + nginx + worker + gateway + Keycloak + PostgreSQL, `staging.sh`, `rolling-deploy.sh`, `rolling-scenario.sh`); đo: 1.569 request đọc + 249 lần ghi qua nginx trong lúc thay cả bốn dịch vụ, 0 lỗi, 249 bản ghi đúng 249 lần ghi. `TenantOnboardingIT`: đăng ký tenant → job `tenant-provisioning` → quản trị viên dựng tổ chức, đơn vị tính rồi nhập 5 kho, 9 mặt hàng, 6 khách hàng, 5 nhà cung cấp từ `data/`, 0 dòng lỗi; người nạp không tự duyệt được. | **Giới hạn:** staging một máy, tải ~20 request/giây, cùng mã nguồn dưới hai thẻ nên chưa kiểm migration thật giữa hai phiên bản; gateway và worker chỉ một bản (ngừng lúc khởi động lại). Phát hiện: vai trò Quản trị doanh nghiệp có quyền nhập nhưng không có quyền tạo khách hàng, nhà cung cấp, nên nhập hai loại này cần giao thêm vai trò bán hàng, mua hàng cho người nạp (ghi ở `data/README.md`). |

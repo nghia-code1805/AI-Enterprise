@@ -35,3 +35,8 @@ mep-web/.angular/
 
 # Kết quả đo tải k6 (perf/k6/run.sh)
 perf/k6/results/
+
+# Staging cục bộ (infra/staging): danh sách node nginx do rolling-deploy.sh ghi và thẻ ảnh đang chạy
+infra/staging/nginx/dynamic/upstream.conf
+infra/staging/.deployed
+infra/staging/.work/

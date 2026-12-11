@@ -1,0 +1,6 @@
+code,name,type,org_unit_code,address
+KHO-NVL,Kho nguyên vật liệu,STANDARD,NM01,"Nhà máy 1, KCN Sóng Thần, Bình Dương"
+KHO-BTP,Kho bán thành phẩm,WORK_IN_PROGRESS,NM01,"Nhà máy 1, KCN Sóng Thần, Bình Dương"
+KHO-TP,Kho thành phẩm,STANDARD,NM01,"Nhà máy 1, KCN Sóng Thần, Bình Dương"
+KHO-LOI,Kho hàng lỗi,DEFECTIVE,NM01,"Nhà máy 1, KCN Sóng Thần, Bình Dương"
+KHO-NM2,Kho nhà máy 2,STANDARD,NM02,"Nhà máy 2, KCN Mỹ Phước, Bình Dương"

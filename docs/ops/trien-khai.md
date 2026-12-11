@@ -86,6 +86,12 @@ Số liệu và log đều không có `tenantId` hay `userId` trong **nhãn** me
 - [ ] **Giao diện** (mục "Giao diện (`mep-web`)"): `config.json` của môi trường (có khóa PrimeUI, không lấy từ repo), cache đúng (`index.html`, `config.json` không cache), CSP như e2e, `MEP_WEB_ORIGIN` là origin thật, client `mep-web` của realm chỉ có URI của tên miền thật và không có `offline_access`.
 - [ ] **Alertmanager hoặc kênh nhận cảnh báo:** repo chỉ có luật và dashboard (xem "Cảnh báo"); định tuyến thông báo do hạ tầng triển khai.
 
+## Triển khai cuốn chiếu
+
+Bản cũ và bản mới chạy cạnh nhau trên cùng database trong lúc cuốn chiếu, nên migration phải tương thích ngược (thêm trước, xóa ở lần sau). Với mỗi bản api: rút khỏi bộ cân bằng tải, chờ request còn lại, SIGTERM (tắt êm 30 giây), dựng bản mới, chờ readiness `UP`, đưa lại vào cân bằng tải; bản api đầu tiên chạy Flyway nên đi trước. Chưa cho bản kế tiếp đi khi bản vừa thay chưa khỏe; không khỏe thì hoàn tác. Cần ít nhất hai bản api để không gián đoạn; core-worker và integration-gateway chỉ một bản thì ngừng trong lúc khởi động lại.
+
+Cơ chế đã thử ở staging cục bộ (`infra/staging/`, [ADR 0031](../adr/0031-staging-va-trien-khai-cuon-chieu.md)): 1.569 request đọc và 249 lần ghi qua nginx trong lúc thay cả bốn dịch vụ, 0 lỗi. Giới hạn: một máy, tải nhẹ, cùng mã nguồn nên chưa kiểm migration thật. Hạ tầng thật giữ bốn bước trên (readiness làm điều kiện nhận tải, rút khỏi cân bằng tải trước SIGTERM, `terminationGracePeriodSeconds` lớn hơn 30 giây, `maxUnavailable=0`).
+
 ## Thứ tự khởi động
 
 1. PostgreSQL (role đã tạo), Keycloak.

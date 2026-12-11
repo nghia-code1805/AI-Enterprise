@@ -1,0 +1,6 @@
+code,name,tax_code,address,payment_term_days,rating
+NCC001,Công ty CP Gỗ Việt,3701234567,"KCN Sóng Thần, Dĩ An, Bình Dương",45,4
+NCC002,Công ty TNHH Ốc Vít Hưng Thịnh,0305678901,"56 Kinh Dương Vương, Quận 6, TP.HCM",30,5
+NCC003,Công ty TNHH Sơn Hải Âu,3702345678,"Mỹ Phước 2, Bến Cát, Bình Dương",30,4
+NCC004,Công ty CP Bao bì Tân Tiến,0306789012,"9 Tân Kỳ Tân Quý, Tân Phú, TP.HCM",45,3
+NCC005,Công ty TNHH Cơ khí Thành Công,3703456789,"Thuận An, Bình Dương",30,

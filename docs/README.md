@@ -57,6 +57,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0028](adr/0028-du-lieu-chu-md.md) | Dữ liệu chủ `md` (GĐ 0): chỉ duyệt khách hàng và nhà cung cấp (người khác người tạo), thêm `md.uom` và hai bảng tài khoản ngân hàng ngoài mục 5, cây tổ chức một bảng, nhóm hạch toán là nhãn trong code, `OrgUnitDirectory` đảo phụ thuộc để kiểm đơn vị khi giao vai trò |
 | [0029](adr/0029-he-thong-tai-khoan-tt99.md) | Hệ thống tài khoản TT99 (GĐ 0): danh mục toàn cục `acc.system_account` chỉ đọc (đổi bằng migration) và tài khoản chi tiết `acc.account` theo tenant; dữ liệu 71 tài khoản chờ Phụ lục II |
 | [0030](adr/0030-nhap-danh-muc-hang-loat.md) | Nhập danh mục hàng loạt (GĐ 0): tệp `.xlsx`/`.csv` thô vào vùng tạm `plt.import_batch`, lỗi theo dòng, ghi qua service của module (khách hàng, nhà cung cấp vào `DRAFT`), cổng cắm `ImportTarget`; đường duy nhất miễn `Idempotency-Key` |
+| [0031](adr/0031-staging-va-trien-khai-cuon-chieu.md) | Staging cục bộ (Docker Compose + nginx, hai core-api) và triển khai cuốn chiếu không gián đoạn (GĐ 0): rút node khỏi nginx trước khi dừng êm, hoàn tác khi node mới không khỏe, kịch bản đo tải liên tục; giới hạn của staging một máy |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
