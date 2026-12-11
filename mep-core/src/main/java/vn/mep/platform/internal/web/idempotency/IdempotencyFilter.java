@@ -78,7 +78,8 @@ import vn.mep.platform.kernel.FieldViolation;
  * <p>
  * Các bước, đúng thứ tự:
  * <ol>
- *   <li>không phải {@code POST} dưới {@code /api/**}, hoặc không có {@link CurrentUser}: đi tiếp, không làm gì;</li>
+ *   <li>không phải {@code POST} dưới {@code /api/**}, không có {@link CurrentUser}, hoặc đúng đường tải tệp nhập danh mục
+ *       {@code POST /api/import-batches} (ngoại lệ duy nhất, ADR 0030): đi tiếp, không làm gì;</li>
  *   <li>đọc {@code Idempotency-Key}, bỏ cặp nháy kép bao ngoài nếu có; thiếu, lặp header hoặc sai dạng (1–128 ký tự
  *       {@code [A-Za-z0-9._:-]}) thì 400 {@code MEP-API-IDEMPOTENCY-KEY-INVALID};</li>
  *   <li>{@code Content-Length} vượt {@code mep.web.idempotency.max-request-size} thì 413 mà không đọc body; nếu không,
@@ -116,6 +117,13 @@ public final class IdempotencyFilter extends OncePerRequestFilter {
     private static final RequestMatcher REQUIRES_KEY =
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/**");
 
+    /**
+     * Ngoại lệ có chủ ý (ADR 0030): tải tệp nhập danh mục lên là thân thô tới 10 MiB, lớn hơn giới hạn đọc vào bộ nhớ của bộ lọc này;
+     * chống gửi trùng ở đó do mã băm nội dung tệp (`MEP-PLT-IMPORT-DUPLICATE-FILE`). Chỉ đúng đường dẫn này, không phải đường con.
+     */
+    private static final RequestMatcher EXEMPT_UPLOAD =
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/import-batches");
+
     private static final Pattern KEY_FORMAT = Pattern.compile("[A-Za-z0-9._:-]{1,128}");
 
     /**
@@ -148,7 +156,9 @@ public final class IdempotencyFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        Optional<CurrentUser> user = REQUIRES_KEY.matches(request) ? CurrentUser.current() : Optional.empty();
+        Optional<CurrentUser> user = REQUIRES_KEY.matches(request) && !EXEMPT_UPLOAD.matches(request)
+                ? CurrentUser.current()
+                : Optional.empty();
         if (user.isEmpty()) {
             chain.doFilter(request, response);
             return;

@@ -82,3 +82,7 @@ Cùng lúc, M3 hoãn lại ba việc cho M4: thân lỗi tiếng Việt cho 401/
 - **Gateway chưa gọi được `POST` có ghi** cho tới khi chốt cách làm việc thay mặt một tenant (điểm lệch 3).
 - **Số hiệu ADR của kế hoạch base lệch từ 0009:** bảng quyết định của kế hoạch ghi REST là 0012 và làm tròn là 0014. ADR làm tròn (M5, `Amounts`) lấy số kế tiếp còn trống khi viết, và kế hoạch được sửa theo.
 - **Xem lại khi:** bật tracing ở M6 (nguồn `traceId` chuyển sang tracer, giữ nguyên dạng 32 hex và tên MDC); có tích hợp đầu tiên của gateway (client dịch vụ và khóa chống gửi trùng cho `POST` của họ); có cách truyền tenant sang luồng async (bỏ lệnh cấm ở điểm lệch 4); M5 có hàm đa tenant cho job dọn (điểm lệch 1).
+
+## Cập nhật 2026-12-11: ngoại lệ của tải tệp nhập danh mục
+
+`POST /api/import-batches` ([ADR 0030](0030-nhap-danh-muc-hang-loat.md)) là đường duy nhất của người dùng được miễn `Idempotency-Key`: thân tệp thô tới 10 MiB vượt giới hạn đọc vào bộ nhớ 1 MiB của filter, và việc gửi trùng đã có cách chống riêng (mã băm nội dung tệp). Bộ lọc so khớp đúng đường dẫn này; `commit` và `cancel` của lô vẫn cần khóa và `If-Match`.

@@ -12,6 +12,8 @@ public interface UomRepository extends JpaRepository<Uom, UUID> {
 
     boolean existsByCodeIgnoreCase(String code);
 
+    Optional<Uom> findByCodeIgnoreCase(String code);
+
     /** Nạp và giữ khóa chia sẻ (FOR SHARE): đơn vị không bị ngừng dùng khi mặt hàng hay quy đổi đang chọn nó. */
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select u from Uom u where u.id = :id")

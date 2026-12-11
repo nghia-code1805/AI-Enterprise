@@ -20,6 +20,7 @@ import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.platform.internal.account.AccountRequestErrorCode;
 import vn.mep.platform.internal.approval.ApprovalErrorCode;
 import vn.mep.platform.internal.iam.AccessErrorCode;
+import vn.mep.platform.internal.importing.ImportErrorCode;
 import vn.mep.platform.internal.legalparam.LegalParamErrorCode;
 import vn.mep.platform.internal.tenant.TenantErrorCode;
 
@@ -46,6 +47,7 @@ class ErrorCodeCatalogTest {
                         ApprovalErrorCode.values(),
                         LegalParamErrorCode.values(),
                         AccountRequestErrorCode.values(),
+                        ImportErrorCode.values(),
                         MasterDataErrorCode.values(),
                         AccountingErrorCode.values())
                 .flatMap(Stream::of)
@@ -96,6 +98,11 @@ class ErrorCodeCatalogTest {
                     .startsWith("MEP-PLT-");
         }
         for (AccountRequestErrorCode errorCode : AccountRequestErrorCode.values()) {
+            assertThat(errorCode.code())
+                    .as("mã của %s bắt đầu bằng nhóm PLT", errorCode)
+                    .startsWith("MEP-PLT-");
+        }
+        for (ImportErrorCode errorCode : ImportErrorCode.values()) {
             assertThat(errorCode.code())
                     .as("mã của %s bắt đầu bằng nhóm PLT", errorCode)
                     .startsWith("MEP-PLT-");
@@ -174,7 +181,7 @@ class ErrorCodeCatalogTest {
                 .isNotEmpty();
         assertThat(cataloged)
                 .as(
-                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode/MasterDataErrorCode/AccountingErrorCode",
+                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode/ImportErrorCode/MasterDataErrorCode/AccountingErrorCode",
                         catalog)
                 .allMatch(inEnums::contains);
         assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-PLT-")))

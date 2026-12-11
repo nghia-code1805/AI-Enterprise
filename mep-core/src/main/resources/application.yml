@@ -119,6 +119,12 @@ mep:
     retention: 24h # giữ dòng bấy lâu (tính từ changed_at) rồi job change-feed-purge xóa; người đọc có phiên bản cũ hơn bị reset (tải lại)
     max-changes: 1000 # số thay đổi tối đa mỗi lần trả lời; nhiều hơn thì hasMore và giao diện hỏi tiếp ngay
 
+  # Nhập danh mục hàng loạt (ADR 0030): POST /api/import-batches nhận tệp .csv/.xlsx thô, không qua Idempotency-Key.
+  imports:
+    max-bytes: 10485760 # cỡ tệp tối đa (10 MiB); quá thì 413
+    max-rows: 2000 # số dòng dữ liệu tối đa mỗi lô
+    max-open-batches: 20 # số lô STAGED tối đa mỗi doanh nghiệp
+
   web:
     # Idempotency-Key cho POST của người dùng (ADR 0014): một transaction bao cả request, phát lại phản hồi 2xx đã lưu.
     idempotency:

@@ -98,6 +98,16 @@
             <artifactId>caffeine</artifactId>
         </dependency>
 
+        <!-- Nhập danh mục từ .xlsx (đọc) và mẫu .xlsx (ghi), ADR 0030 -->
+        <dependency>
+            <groupId>org.dhatim</groupId>
+            <artifactId>fastexcel</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.dhatim</groupId>
+            <artifactId>fastexcel-reader</artifactId>
+        </dependency>
+
         <!-- Dữ liệu: PostgreSQL, mỗi module một schema, migration bằng Flyway -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

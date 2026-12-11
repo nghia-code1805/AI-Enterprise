@@ -37,7 +37,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Mốc dọn change feed theo tenant (phiên bản lớn nhất đã dọn của từng tenant có dòng bị dọn) | — | `plt.change_feed_horizon` | platform |
 | Khóa chống gửi trùng (phản hồi đã lưu theo header Idempotency-Key) | `IdempotencyRecord` (cột `idempotency_key`) | `plt.idempotency_record` | platform |
 | Lần chạy job (nhật ký mỗi lần job của worker chạy) | `JobRun` | `plt.job_run` | platform |
-| Lô nhập dữ liệu | `ImportBatch` | `plt.import_batch` | platform |
+| Lô nhập dữ liệu (nhập danh mục hàng loạt, ADR 0030; trạng thái `STAGED`/`COMMITTED`/`CANCELLED`) | `ImportBatch` | `plt.import_batch` | platform |
+| Dòng của lô nhập đang ở vùng tạm (chỉ có khi lô còn `STAGED`) | — (ghi bằng JDBC) | `plt.import_row` | platform |
+| Loại danh mục nhập hàng loạt (cổng cắm do module làm chủ cài: `CUSTOMER`, `SUPPLIER`, `ITEM`, `WAREHOUSE`) | `ImportTarget` | — | platform (`kernel`), cài ở masterdata |
 | Đơn vị tổ chức (pháp nhân, chi nhánh, nhà máy, phân xưởng, phòng ban, trung tâm chi phí) | `OrgUnit` | `md.org_unit` | masterdata |
 | Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
 | Phần chung của khách hàng và nhà cung cấp (lớp nền `@MappedSuperclass`, **không phải bảng**: hai bảng vẫn riêng, ADR 0008) | `Partner` | — | masterdata |

@@ -117,6 +117,19 @@ Do `vn.mep.platform.internal.account.AccountRequestErrorCode` khai ([ADR 0024](.
 | `MEP-PLT-ACCOUNT-REQUEST-ACCOUNT-TAKEN` | 409 | Tài khoản đã thuộc về doanh nghiệp khác | Bên vận hành báo xong (`POST /api/operator/account-requests/{id}/complete`) với `keycloakSub` đã là hồ sơ người dùng của doanh nghiệp khác (gõ nhầm, hoặc tài khoản Keycloak dùng chung): id hồ sơ là khóa chính toàn bảng nên không tạo được. Yêu cầu giữ nguyên `CLAIMED`, bên vận hành báo lại với tài khoản đúng. | Chỉ dành cho công cụ vận hành: báo lỗi cho người xử lý. |
 | `MEP-PLT-ACCOUNT-REQUEST-INVALID-STATE` | 409 | Yêu cầu không ở trạng thái cho phép thao tác này | Bên vận hành nhận yêu cầu không còn `PENDING`, báo xong yêu cầu chưa nhận hoặc do bên khác nhận, hoặc từ chối yêu cầu đã xong hoặc do bên khác nhận (`/api/operator/account-requests/{id}/…`); gửi lại một thao tác đã thành công cũng ra mã này. | Chỉ dành cho công cụ vận hành: tải lại hàng đợi. |
 
+## Mã lỗi của nhập danh mục hàng loạt (nhóm `PLT`)
+
+Do `vn.mep.platform.internal.importing.ImportErrorCode` khai ([ADR 0030](../adr/0030-nhap-danh-muc-hang-loat.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên. Ngoài các mã này, ghi chính thức bị từ chối `MEP-API-FORBIDDEN` khi người bấm ghi không phải người đã tải tệp lên.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PLT-IMPORT-UNKNOWN-KIND` | 400 | Loại danh mục không nhập hàng loạt được | `kind` của `GET /api/import-templates/{kind}` hoặc `POST /api/import-batches` không phải một trong `CUSTOMER`, `SUPPLIER`, `ITEM`, `WAREHOUSE` (xem `GET /api/import-kinds`). | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-IMPORT-FILE-INVALID` | 400 | Tệp nhập không hợp lệ | Tệp rỗng, không đọc được (không phải UTF-8 với CSV; hỏng hoặc không phải bảng tính với .xlsx; zip giải nén quá lớn), thiếu cột bắt buộc hay có cột lạ ở dòng tiêu đề, quá số dòng tối đa (`mep.imports.max-rows`, mặc định 2000). Lỗi của riêng từng dòng không ra mã này: lô vẫn được tạo kèm tệp lỗi. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-IMPORT-DUPLICATE-FILE` | 409 | Tệp này đã được nạp trước đó | Cùng nội dung tệp (SHA-256), cùng loại danh mục với một lô còn `STAGED` hoặc đã `COMMITTED` của doanh nghiệp (mục 11.3: nạp lại không tạo bản ghi trùng). Hủy lô cũ nếu muốn nạp lại. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-IMPORT-HAS-ERRORS` | 409 | Lô nhập còn dòng lỗi | Ghi chính thức (`POST /api/import-batches/{id}/commit`) khi lô còn dòng lỗi từ lúc nạp, hoặc dữ liệu đã đổi từ lúc nạp nên kiểm lại ra lỗi (ví dụ mã vừa bị dùng). `errors[]` nêu tối đa 20 lỗi đầu; các lỗi phát hiện lúc ghi chỉ có trong `errors[]` này (không lưu): sửa tệp, hủy lô và nạp lại. Không đổi gì ở dữ liệu thật. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-IMPORT-NOT-STAGED` | 409 | Lô nhập không còn ở vùng tạm | Ghi, hủy hoặc tải tệp lỗi của lô đã `COMMITTED` hay `CANCELLED`. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-IMPORT-TOO-MANY-OPEN` | 422 | Quá nhiều lô nhập đang chờ ghi | Doanh nghiệp đã có `mep.imports.max-open-batches` (mặc định 20) lô `STAGED`; ghi hoặc hủy bớt. | Hiện `detail` (`show-detail`). |
+
 ## Mã lỗi của luồng duyệt (nhóm `PLT`)
 
 Do `vn.mep.platform.internal.approval.ApprovalErrorCode` khai ([ADR 0022](../adr/0022-tach-nhiem-nguoi-duyet-da-sua-hoac-trinh.md)); `ErrorCodeCatalogTest` giữ khớp hai chiều như các nhóm trên.

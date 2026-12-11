@@ -13,6 +13,8 @@ public interface OrgUnitRepository extends JpaRepository<OrgUnit, UUID> {
 
     boolean existsByCodeIgnoreCase(String code);
 
+    Optional<OrgUnit> findByCodeIgnoreCase(String code);
+
     /** Nạp và khóa dòng đơn vị (FOR UPDATE) để việc ngừng dùng xếp hàng với việc chọn đơn vị làm chỗ đặt kho (ADR 0028). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from OrgUnit o where o.id = :id")

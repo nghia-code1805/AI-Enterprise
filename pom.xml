@@ -39,6 +39,8 @@
         <springdoc.version>3.2.0</springdoc.version>
         <!-- Khóa job theo lịch giữa nhiều bản core-worker bằng bảng plt.shedlock (khung job của worker, ADR 0017); Spring Boot không quản lý -->
         <shedlock.version>7.11.0</shedlock.version>
+        <!-- Đọc và sinh mẫu .xlsx của nhập danh mục (ADR 0030); Spring Boot không quản lý -->
+        <fastexcel.version>0.20.4</fastexcel.version>
         <!-- Bỏ qua unit test (surefire): mvnw verify -DskipUTs. Test tích hợp (*IT, failsafe) bỏ qua bằng -DskipITs. -->
         <!-- skipUTs lấy mặc định từ skipTests: khi pom đặt giá trị tường minh cho <skipTests> của surefire, Maven bỏ qua cờ dòng lệnh -DskipTests;
              đi qua skipUTs thì -DskipTests vẫn bỏ qua cả unit lẫn IT như quen thuộc (dev-up, CI), còn -DskipUTs chỉ bỏ qua unit. -->
@@ -61,6 +63,16 @@
                 <groupId>net.ttddyy</groupId>
                 <artifactId>datasource-proxy</artifactId>
                 <version>${datasource-proxy.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.dhatim</groupId>
+                <artifactId>fastexcel</artifactId>
+                <version>${fastexcel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.dhatim</groupId>
+                <artifactId>fastexcel-reader</artifactId>
+                <version>${fastexcel.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springdoc</groupId>

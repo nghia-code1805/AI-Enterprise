@@ -108,7 +108,7 @@ public class ItemService {
     }
 
     /** Nhóm dịch vụ chỉ cho mặt hàng dịch vụ và ngược lại (khớp {@code item_service_group_ck}). */
-    private static void requireGroupFits(ItemType type, AccountingGroup group) {
+    public static void requireGroupFits(ItemType type, AccountingGroup group) {
         if ((type == ItemType.SERVICE) != (group == AccountingGroup.SERVICE)) {
             throw trackingInvalid(
                     type == ItemType.SERVICE
@@ -117,7 +117,7 @@ public class ItemService {
         }
     }
 
-    private static void requireTrackingFits(
+    public static void requireTrackingFits(
             ItemType type, ItemTracking tracking, boolean hasExpiry, @Nullable Integer shelfLifeDays) {
         if (type == ItemType.SERVICE && (tracking != ItemTracking.NONE || hasExpiry)) {
             throw trackingInvalid("Dịch vụ không có tồn kho: không theo dõi theo lô, số seri và không có hạn dùng");
