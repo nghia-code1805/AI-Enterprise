@@ -12,8 +12,8 @@ import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
 
 /**
- * Tài khoản kế toán chi tiết của tenant, ánh xạ {@code acc.account}. Số hiệu, tài khoản cấp 1 và tài khoản cha không đổi sau khi
- * tạo (bút toán tham chiếu theo số hiệu); chỉ tên và trạng thái sửa được.
+ * Tài khoản kế toán chi tiết của tenant, ánh xạ {@code acc.account}. Số hiệu, nút danh mục, tài khoản cấp 1 và tài khoản cha không đổi
+ * sau khi tạo (bút toán tham chiếu theo số hiệu); chỉ tên và trạng thái sửa được.
  */
 @Entity
 @Table(schema = "acc", name = "account")
@@ -25,6 +25,9 @@ public class Account extends TenantEntity {
 
     @Column(name = "name", nullable = false, length = 200)
     private String name;
+
+    @Column(name = "catalog_code", nullable = false, updatable = false, length = 10)
+    private String catalogCode;
 
     @Column(name = "system_code", nullable = false, updatable = false, length = 10)
     private String systemCode;
@@ -40,13 +43,15 @@ public class Account extends TenantEntity {
     protected Account() {
         this.code = "";
         this.name = "";
+        this.catalogCode = "";
         this.systemCode = "";
         this.status = AccountStatus.ACTIVE;
     }
 
-    public Account(String code, String name, String systemCode, @Nullable UUID parentId) {
+    public Account(String code, String name, String catalogCode, String systemCode, @Nullable UUID parentId) {
         this.code = Objects.requireNonNull(code, "code");
         this.name = Objects.requireNonNull(name, "name");
+        this.catalogCode = Objects.requireNonNull(catalogCode, "catalogCode");
         this.systemCode = Objects.requireNonNull(systemCode, "systemCode");
         this.parentId = parentId;
         this.status = AccountStatus.ACTIVE;
@@ -58,6 +63,10 @@ public class Account extends TenantEntity {
 
     public String getName() {
         return name;
+    }
+
+    public String getCatalogCode() {
+        return catalogCode;
     }
 
     public String getSystemCode() {

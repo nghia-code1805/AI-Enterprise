@@ -58,7 +58,7 @@ public class AccountController {
     @PostMapping
     public ResponseEntity<AccountView> create(@Valid @RequestBody AccountCreateRequest request) {
         Account account =
-                service.create(request.code(), request.name().strip(), request.systemCode(), request.parentId());
+                service.create(request.code(), request.name().strip(), request.catalogCode(), request.parentId());
         return ResponseEntity.created(URI.create("/api/accounts/" + account.requireId()))
                 .eTag(ETags.of(account))
                 .body(view(account));
@@ -79,6 +79,7 @@ public class AccountController {
                 account.requireId(),
                 account.getCode(),
                 account.getName(),
+                account.getCatalogCode(),
                 account.getSystemCode(),
                 account.getParentId(),
                 account.getStatus());
@@ -90,7 +91,7 @@ public class AccountController {
 
             @NotBlank @Size(max = 200) String name,
 
-            @NotBlank @Pattern(regexp = "^[0-9]{3,10}$") String systemCode,
+            @NotBlank @Pattern(regexp = "^[0-9]{3,10}$") String catalogCode,
 
             @Nullable UUID parentId) {}
 
@@ -101,6 +102,7 @@ public class AccountController {
             UUID id,
             String code,
             String name,
+            String catalogCode,
             String systemCode,
             @Nullable UUID parentId,
             AccountStatus status) {}

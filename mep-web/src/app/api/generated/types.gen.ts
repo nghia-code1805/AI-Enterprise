@@ -5,10 +5,10 @@ export type ClientOptions = {
 };
 
 export type AccountCreateRequest = {
+    catalogCode: string;
     code: string;
     name: string;
     parentId: string | null;
-    systemCode: string;
 };
 
 export type AccountRequestStatus = 'PENDING' | 'CLAIMED' | 'DONE' | 'REJECTED';
@@ -38,6 +38,7 @@ export type AccountUpdateRequest = {
 };
 
 export type AccountView = {
+    catalogCode: string;
     code: string;
     id: string;
     name: string;
@@ -619,6 +620,7 @@ export type SuspendRequest = {
 
 export type SystemAccountView = {
     code: string;
+    leaf: boolean;
     level: number;
     name: string;
     parentCode: string | null;

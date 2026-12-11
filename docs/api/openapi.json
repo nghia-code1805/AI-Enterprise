@@ -3,6 +3,11 @@
     "schemas" : {
       "AccountCreateRequest" : {
         "properties" : {
+          "catalogCode" : {
+            "minLength" : 1,
+            "pattern" : "^[0-9]{3,10}$",
+            "type" : "string"
+          },
           "code" : {
             "maxLength" : 20,
             "minLength" : 0,
@@ -20,18 +25,13 @@
               "string",
               "null"
             ]
-          },
-          "systemCode" : {
-            "minLength" : 1,
-            "pattern" : "^[0-9]{3,10}$",
-            "type" : "string"
           }
         },
         "required" : [
+          "catalogCode",
           "code",
           "name",
-          "parentId",
-          "systemCode"
+          "parentId"
         ],
         "type" : "object"
       },
@@ -161,6 +161,9 @@
       },
       "AccountView" : {
         "properties" : {
+          "catalogCode" : {
+            "type" : "string"
+          },
           "code" : {
             "type" : "string"
           },
@@ -186,6 +189,7 @@
           }
         },
         "required" : [
+          "catalogCode",
           "code",
           "id",
           "name",
@@ -2624,6 +2628,9 @@
           "code" : {
             "type" : "string"
           },
+          "leaf" : {
+            "type" : "boolean"
+          },
           "level" : {
             "format" : "int32",
             "type" : "integer"
@@ -2640,6 +2647,7 @@
         },
         "required" : [
           "code",
+          "leaf",
           "level",
           "name",
           "parentCode"

@@ -150,9 +150,9 @@ Do `vn.mep.accounting.internal.AccountingErrorCode` khai ([ADR 0029](../adr/0029
 
 | Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
 |---|---|---|---|---|
-| `MEP-ACC-CODE-TAKEN` | 409 | Số hiệu tài khoản đã được dùng | Mở tài khoản chi tiết với số hiệu đã có ở doanh nghiệp (không phân biệt hoa thường) hoặc trùng một số hiệu của danh mục TT99. | Báo ở ô số hiệu, giữ nguyên các ô khác. |
-| `MEP-ACC-SYSTEM-ACCOUNT-INVALID` | 422 | Tài khoản cấp 1 không có trong danh mục | Tài khoản cấp 1 được chọn không có trong danh mục TT99 hoặc không phải cấp 1. | Chọn lại từ `GET /api/system-accounts?level=1`. |
-| `MEP-ACC-PARENT-INVALID` | 422 | Tài khoản cha không hợp lệ | Cha không có, đã ngừng dùng, thuộc tài khoản cấp 1 khác, hoặc số hiệu con không bắt đầu bằng số hiệu cha và dài hơn; bật lại tài khoản con khi cha đã ngừng dùng. | Tải lại danh sách rồi chọn lại cha; hiển thị `detail`. |
+| `MEP-ACC-CODE-TAKEN` | 409 | Số hiệu tài khoản đã được dùng | Mở tài khoản chi tiết với số hiệu đã có ở doanh nghiệp (không phân biệt hoa thường). | Báo ở ô số hiệu, giữ nguyên các ô khác. |
+| `MEP-ACC-SYSTEM-ACCOUNT-INVALID` | 422 | Tài khoản danh mục không mở được | Tài khoản danh mục (`catalogCode`) không có trong danh mục TT99, là tài khoản tổng hợp (có tài khoản con), hoặc đã hết hiệu lực. | Chọn lại một tài khoản có `leaf = true` từ `GET /api/system-accounts`. |
+| `MEP-ACC-PARENT-INVALID` | 422 | Tài khoản cha không hợp lệ | Cha không có, đã ngừng dùng, thuộc tài khoản danh mục khác, số hiệu con không bắt đầu bằng số hiệu cha và dài hơn, hoặc cha không phải tài khoản chi tiết có số hiệu dài nhất làm tiền tố (đã có tài khoản gần hơn, hoặc chưa chọn cha dù đã có); số hiệu mới là tiền tố của tài khoản đã có (tạo tài khoản tổng hợp trước); bật lại tài khoản con khi cha đã ngừng dùng. | Tải lại danh sách rồi chọn lại cha; hiển thị `detail`. |
 | `MEP-ACC-HAS-ACTIVE-CHILDREN` | 409 | Còn tài khoản con đang dùng | Ngừng dùng tài khoản còn tài khoản con đang dùng. | Đề nghị ngừng dùng các tài khoản con trước. |
 
 Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-API-VALIDATION` (field `code`), không phải mã `ACC`.

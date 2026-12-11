@@ -14,6 +14,9 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     boolean existsByCodeIgnoreCase(String code);
 
+    /** Có tài khoản chi tiết nào mang số hiệu bắt đầu bằng {@code prefix} (kể cả bằng nó) không. */
+    boolean existsByCodeStartingWithIgnoreCase(String prefix);
+
     Page<Account> findBySystemCode(String systemCode, Pageable pageable);
 
     long countByParentIdAndStatus(UUID parentId, AccountStatus status);

@@ -30,9 +30,10 @@ public class SystemAccountController {
     }
 
     private static SystemAccountView view(SystemAccount account) {
-        return new SystemAccountView(account.code(), account.name(), account.level(), account.parentCode());
+        return new SystemAccountView(
+                account.code(), account.name(), account.level(), account.parentCode(), account.leaf());
     }
 
     public record SystemAccountView(
-            String code, String name, int level, @Nullable String parentCode) {}
+            String code, String name, int level, @Nullable String parentCode, boolean leaf) {}
 }

@@ -53,14 +53,17 @@ class AccountApiIT {
         UUID tenant = TenantFixtures.newTenant();
 
         String id = idOf(mvc.perform(postJson(
-                                "/api/accounts", "{\"code\":\"995001\",\"name\":\" Chi tiết \",\"systemCode\":\"995\"}")
+                                "/api/accounts",
+                                "{\"code\":\"995001\",\"name\":\" Chi tiết \",\"catalogCode\":\"995\"}")
                         .with(user(tenant)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("ETag", "\"0\""))
                 .andExpect(jsonPath("$.name").value("Chi tiết"))
+                .andExpect(jsonPath("$.catalogCode").value("995"))
+                .andExpect(jsonPath("$.systemCode").value("995"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andReturn());
-        mvc.perform(postJson("/api/accounts", "{\"code\":\"996001\",\"name\":\"Khác\",\"systemCode\":\"996\"}")
+        mvc.perform(postJson("/api/accounts", "{\"code\":\"996001\",\"name\":\"Khác\",\"catalogCode\":\"996\"}")
                         .with(user(tenant)))
                 .andExpect(status().isCreated());
 
@@ -97,30 +100,30 @@ class AccountApiIT {
     @Test
     void errorsCarryTheirStableCodes() throws Exception {
         UUID tenant = TenantFixtures.newTenant();
-        mvc.perform(postJson("/api/accounts", "{\"code\":\"995100\",\"name\":\"A\",\"systemCode\":\"995\"}")
+        mvc.perform(postJson("/api/accounts", "{\"code\":\"995100\",\"name\":\"A\",\"catalogCode\":\"995\"}")
                         .with(user(tenant)))
                 .andExpect(status().isCreated());
 
-        mvc.perform(postJson("/api/accounts", "{\"code\":\"995100\",\"name\":\"B\",\"systemCode\":\"995\"}")
+        mvc.perform(postJson("/api/accounts", "{\"code\":\"995100\",\"name\":\"B\",\"catalogCode\":\"995\"}")
                         .with(user(tenant)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MEP-ACC-CODE-TAKEN"));
-        mvc.perform(postJson("/api/accounts", "{\"code\":\"997001\",\"name\":\"B\",\"systemCode\":\"997\"}")
+        mvc.perform(postJson("/api/accounts", "{\"code\":\"997001\",\"name\":\"B\",\"catalogCode\":\"997\"}")
                         .with(user(tenant)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("MEP-ACC-SYSTEM-ACCOUNT-INVALID"));
-        mvc.perform(postJson("/api/accounts", "{\"code\":\"996001\",\"name\":\"B\",\"systemCode\":\"995\"}")
+        mvc.perform(postJson("/api/accounts", "{\"code\":\"996001\",\"name\":\"B\",\"catalogCode\":\"995\"}")
                         .with(user(tenant)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MEP-API-VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value("code"));
-        mvc.perform(postJson("/api/accounts", "{\"code\":\"x\",\"name\":\"B\",\"systemCode\":\"995\"}")
+        mvc.perform(postJson("/api/accounts", "{\"code\":\"x\",\"name\":\"B\",\"catalogCode\":\"995\"}")
                         .with(user(tenant)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MEP-API-VALIDATION"));
         mvc.perform(postJson(
                                 "/api/accounts",
-                                "{\"code\":\"995200\",\"name\":\"B\",\"systemCode\":\"995\",\"tenantId\":\""
+                                "{\"code\":\"995200\",\"name\":\"B\",\"catalogCode\":\"995\",\"tenantId\":\""
                                         + UUID.randomUUID() + "\"}")
                         .with(user(tenant)))
                 .andExpect(status().isBadRequest())
@@ -131,18 +134,18 @@ class AccountApiIT {
     void parentAndChildErrorsAndBadParametersAreReportedWithTheirCodes() throws Exception {
         UUID tenant = TenantFixtures.newTenant();
         String parent = idOf(
-                mvc.perform(postJson("/api/accounts", "{\"code\":\"995400\",\"name\":\"Cha\",\"systemCode\":\"995\"}")
+                mvc.perform(postJson("/api/accounts", "{\"code\":\"995400\",\"name\":\"Cha\",\"catalogCode\":\"995\"}")
                                 .with(user(tenant)))
                         .andReturn());
         mvc.perform(postJson(
                                 "/api/accounts",
-                                "{\"code\":\"9954001\",\"name\":\"Con\",\"systemCode\":\"995\",\"parentId\":\"" + parent
-                                        + "\"}")
+                                "{\"code\":\"9954001\",\"name\":\"Con\",\"catalogCode\":\"995\",\"parentId\":\""
+                                        + parent + "\"}")
                         .with(user(tenant)))
                 .andExpect(status().isCreated());
         mvc.perform(postJson(
                                 "/api/accounts",
-                                "{\"code\":\"9955001\",\"name\":\"Sai tiền tố\",\"systemCode\":\"995\",\"parentId\":\""
+                                "{\"code\":\"9955001\",\"name\":\"Sai tiền tố\",\"catalogCode\":\"995\",\"parentId\":\""
                                         + parent + "\"}")
                         .with(user(tenant)))
                 .andExpect(status().isUnprocessableEntity())
@@ -167,7 +170,7 @@ class AccountApiIT {
         UUID a = TenantFixtures.newTenant();
         UUID b = TenantFixtures.newTenant();
         String id = idOf(
-                mvc.perform(postJson("/api/accounts", "{\"code\":\"995300\",\"name\":\"A\",\"systemCode\":\"995\"}")
+                mvc.perform(postJson("/api/accounts", "{\"code\":\"995300\",\"name\":\"A\",\"catalogCode\":\"995\"}")
                                 .with(user(a)))
                         .andReturn());
 
@@ -184,7 +187,8 @@ class AccountApiIT {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/system-accounts").param("level", "1").with(user(b)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.code == '995')].name").value("Tài khoản thử HTTP"));
+                .andExpect(jsonPath("$[?(@.code == '995')].name").value("Tài khoản thử HTTP"))
+                .andExpect(jsonPath("$[?(@.code == '995')].leaf").value(true));
     }
 
     private String idOf(MvcResult result) throws Exception {

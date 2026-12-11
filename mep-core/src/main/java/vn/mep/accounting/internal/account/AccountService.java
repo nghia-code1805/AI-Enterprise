@@ -54,40 +54,47 @@ public class AccountService {
     }
 
     /**
-     * Mở tài khoản chi tiết dưới tài khoản cấp 1 {@code systemCode} của danh mục (và dưới tài khoản chi tiết {@code parentId} nếu có).
+     * Mở tài khoản chi tiết dưới tài khoản lá {@code catalogCode} của danh mục (mọi cấp, không chỉ cấp 1). Cây suy ra từ số hiệu:
+     * nếu đã có tài khoản chi tiết có số hiệu là tiền tố của {@code code} thì tài khoản dài nhất trong số đó là cha và
+     * {@code parentId} phải trỏ đúng nó; chưa có thì {@code parentId} phải trống. Không tạo được tài khoản mà số hiệu là tiền tố của
+     * tài khoản đã có (tài khoản tổng hợp tạo trước con của nó).
      *
-     * @throws BusinessException {@code VALIDATION} khi số hiệu không nối tiếp số hiệu cấp 1; {@code SYSTEM_ACCOUNT_INVALID},
+     * @throws BusinessException {@code VALIDATION} khi số hiệu không nối tiếp nút danh mục; {@code SYSTEM_ACCOUNT_INVALID},
      *     {@code PARENT_INVALID}, {@code CODE_TAKEN}
      */
     @PreAuthorize("hasAuthority('accounting.account:create')")
     @Transactional
-    public Account create(String code, String name, String systemCode, @Nullable UUID parentId) {
-        requireExtends(code, systemCode, "tài khoản cấp 1");
+    public Account create(String code, String name, String catalogCode, @Nullable UUID parentId) {
+        requireExtends(code, catalogCode);
         lock();
-        var system = jdbc.sql("select account_level, effective_to from acc.system_account where code = :code")
-                .param("code", systemCode)
-                .query((rs, row) ->
-                        new SystemRow(rs.getInt("account_level"), rs.getObject("effective_to", LocalDate.class)))
-                .optional()
-                .orElse(null);
-        if (system == null || system.level() != 1) {
-            throw new BusinessException(
-                    AccountingErrorCode.SYSTEM_ACCOUNT_INVALID,
-                    "Tài khoản cấp 1 \"" + systemCode + "\" không có trong danh mục TT99");
-        }
-        if (system.effectiveTo() != null && system.effectiveTo().isBefore(LocalDate.now(clock))) {
-            throw new BusinessException(
-                    AccountingErrorCode.SYSTEM_ACCOUNT_INVALID,
-                    "Tài khoản cấp 1 \"" + systemCode + "\" đã hết hiệu lực từ ngày " + system.effectiveTo());
-        }
+        String systemCode = requireOpenLeaf(catalogCode);
+        Ancestor ancestor = nearestAncestor(code);
         if (parentId != null) {
             Account parent = accounts.findForShare(parentId)
                     .orElseThrow(() -> new BusinessException(
                             AccountingErrorCode.PARENT_INVALID, "Không tìm thấy tài khoản cha " + parentId));
-            requireUsableParent(parent, code, systemCode);
+            requireUsableParent(parent, code, catalogCode);
+            if (ancestor == null || !ancestor.id().equals(parent.requireId())) {
+                throw new BusinessException(
+                        AccountingErrorCode.PARENT_INVALID,
+                        "Tài khoản cha của \"" + code
+                                + "\" phải là tài khoản chi tiết có số hiệu dài nhất làm tiền tố của nó"
+                                + (ancestor == null ? "" : " (\"" + ancestor.code() + "\")"));
+            }
+        } else if (ancestor != null) {
+            throw new BusinessException(
+                    AccountingErrorCode.PARENT_INVALID,
+                    "Đã có tài khoản \"" + ancestor.code() + "\" là tiền tố của \"" + code
+                            + "\"; chọn nó làm tài khoản cha");
         }
         requireCodeFree(code);
-        Account saved = accounts.saveAndFlush(new Account(code, name, systemCode, parentId));
+        if (accounts.existsByCodeStartingWithIgnoreCase(code)) {
+            throw new BusinessException(
+                    AccountingErrorCode.PARENT_INVALID,
+                    "Đã có tài khoản chi tiết mang số hiệu bắt đầu bằng \"" + code
+                            + "\"; tài khoản tổng hợp phải tạo trước các tài khoản con của nó");
+        }
+        Account saved = accounts.saveAndFlush(new Account(code, name, catalogCode, systemCode, parentId));
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
     }
@@ -125,17 +132,79 @@ public class AccountService {
         return saved;
     }
 
-    private record SystemRow(int level, @Nullable LocalDate effectiveTo) {}
+    private record Ancestor(UUID id, String code) {}
 
-    private void requireUsableParent(Account parent, String code, String systemCode) {
+    /**
+     * Tài khoản chi tiết có số hiệu là tiền tố thực sự dài nhất của {@code code}: cha duy nhất hợp lệ của số hiệu đó. Chỉ đọc
+     * {@code id} và {@code code} bằng JDBC, không nạp entity: nạp không khóa rồi {@code findForShare} cùng dòng đó sẽ thấy phiên bản
+     * mới hơn khi một lệnh ngừng dùng đồng thời vừa commit và ném lỗi khóa lạc quan.
+     */
+    private @Nullable Ancestor nearestAncestor(String code) {
+        return jdbc.sql("""
+                        select id, code from acc.account
+                        where starts_with(lower(:code), lower(code)) and lower(code) <> lower(:code)
+                        order by length(code) desc limit 1
+                        """)
+                .param("code", code)
+                .query((rs, row) -> new Ancestor(rs.getObject("id", UUID.class), rs.getString("code")))
+                .optional()
+                .orElse(null);
+    }
+
+    private record CatalogRow(String code, @Nullable LocalDate effectiveTo) {}
+
+    /**
+     * Kiểm nút danh mục mở được tài khoản chi tiết: có trong danh mục, là lá (nút có con là tài khoản tổng hợp, mở dưới con của nó),
+     * và chính nó cùng các nút tổ tiên đều chưa hết hiệu lực. Trả về tài khoản cấp 1 của nhánh.
+     */
+    private String requireOpenLeaf(String catalogCode) {
+        List<CatalogRow> chain = jdbc.sql("""
+                        with recursive up as (
+                            select code, parent_code, account_level, effective_to from acc.system_account where code = :code
+                            union all
+                            select s.code, s.parent_code, s.account_level, s.effective_to
+                            from acc.system_account s join up on s.code = up.parent_code)
+                        select code, effective_to from up order by account_level
+                        """)
+                .param("code", catalogCode)
+                .query((rs, row) -> new CatalogRow(rs.getString("code"), rs.getObject("effective_to", LocalDate.class)))
+                .list();
+        if (chain.isEmpty()) {
+            throw new BusinessException(
+                    AccountingErrorCode.SYSTEM_ACCOUNT_INVALID,
+                    "Tài khoản \"" + catalogCode + "\" không có trong danh mục TT99");
+        }
+        Boolean hasChildren = jdbc.sql("select exists (select 1 from acc.system_account where parent_code = :code)")
+                .param("code", catalogCode)
+                .query(Boolean.class)
+                .single();
+        if (hasChildren) {
+            throw new BusinessException(
+                    AccountingErrorCode.SYSTEM_ACCOUNT_INVALID,
+                    "Tài khoản \"" + catalogCode
+                            + "\" là tài khoản tổng hợp của danh mục TT99; mở tài khoản chi tiết dưới tài khoản con của nó");
+        }
+        LocalDate today = LocalDate.now(clock);
+        for (CatalogRow row : chain) {
+            if (row.effectiveTo() != null && row.effectiveTo().isBefore(today)) {
+                throw new BusinessException(
+                        AccountingErrorCode.SYSTEM_ACCOUNT_INVALID,
+                        "Tài khoản \"" + row.code() + "\" đã hết hiệu lực từ ngày " + row.effectiveTo());
+            }
+        }
+        return chain.get(0).code();
+    }
+
+    private void requireUsableParent(Account parent, String code, String catalogCode) {
         if (parent.getStatus() != AccountStatus.ACTIVE) {
             throw new BusinessException(
                     AccountingErrorCode.PARENT_INVALID, "Tài khoản cha \"" + parent.getCode() + "\" đã ngừng dùng");
         }
-        if (!parent.getSystemCode().equals(systemCode)) {
+        if (!parent.getCatalogCode().equals(catalogCode)) {
             throw new BusinessException(
                     AccountingErrorCode.PARENT_INVALID,
-                    "Tài khoản cha \"" + parent.getCode() + "\" thuộc tài khoản cấp 1 khác");
+                    "Tài khoản cha \"" + parent.getCode() + "\" thuộc tài khoản danh mục khác (\""
+                            + parent.getCatalogCode() + "\")");
         }
         if (code.length() <= parent.getCode().length() || !code.startsWith(parent.getCode())) {
             throw new BusinessException(
@@ -146,26 +215,22 @@ public class AccountService {
     }
 
     private void requireCodeFree(String code) {
-        Boolean inCatalog = jdbc.sql("select exists (select 1 from acc.system_account where code = :code)")
-                .param("code", code)
-                .query(Boolean.class)
-                .single();
-        if (inCatalog || accounts.existsByCodeIgnoreCase(code)) {
+        if (accounts.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(
                     AccountingErrorCode.CODE_TAKEN,
-                    "Số hiệu tài khoản \"" + code
-                            + "\" đã được dùng (danh mục TT99 hoặc tài khoản chi tiết của doanh nghiệp)");
+                    "Số hiệu tài khoản \"" + code + "\" đã được dùng trong doanh nghiệp");
         }
     }
 
-    private static void requireExtends(String code, String systemCode, String what) {
-        if (code.length() <= systemCode.length() || !code.startsWith(systemCode)) {
+    private static void requireExtends(String code, String catalogCode) {
+        if (code.length() <= catalogCode.length() || !code.startsWith(catalogCode)) {
             throw new BusinessException(
                     CommonErrorCode.VALIDATION,
                     "Số hiệu không hợp lệ.",
                     List.of(new FieldViolation(
                             "code",
-                            "Số hiệu phải bắt đầu bằng số hiệu " + what + " \"" + systemCode + "\" và dài hơn.")));
+                            "Số hiệu phải bắt đầu bằng số hiệu tài khoản danh mục \"" + catalogCode
+                                    + "\" và dài hơn.")));
         }
     }
 

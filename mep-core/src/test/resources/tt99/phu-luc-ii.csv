@@ -1,0 +1,185 @@
+# Thông tư 99/2025/TT-BTC, Phụ lục II, mục A: số hiệu;cấp;cha;tên. Test SystemAccountCatalogIT ghim đúng tập này.
+111;1;;Tiền mặt
+112;1;;Tiền gửi không kỳ hạn
+113;1;;Tiền đang chuyển
+121;1;;Chứng khoán kinh doanh
+128;1;;Đầu tư nắm giữ đến ngày đáo hạn
+1281;2;128;Tiền gửi có kỳ hạn
+1282;2;128;Trái phiếu
+1283;2;128;Cho vay
+1288;2;128;Các khoản đầu tư khác nắm giữ đến ngày đáo hạn
+131;1;;Phải thu của khách hàng
+133;1;;Thuế GTGT được khấu trừ
+1331;2;133;Thuế GTGT được khấu trừ của hàng hóa, dịch vụ
+1332;2;133;Thuế GTGT được khấu trừ của TSCĐ
+136;1;;Phải thu nội bộ
+1361;2;136;Vốn kinh doanh ở đơn vị trực thuộc
+1362;2;136;Phải thu nội bộ về chênh lệch tỷ giá
+1363;2;136;Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá
+1368;2;136;Phải thu nội bộ khác
+138;1;;Phải thu khác
+1381;2;138;Tài sản thiếu chờ xử lý
+1383;2;138;Thuế TTĐB của hàng nhập khẩu
+1388;2;138;Phải thu khác
+141;1;;Tạm ứng
+151;1;;Hàng mua đang đi đường
+152;1;;Nguyên liệu, vật liệu
+153;1;;Công cụ, dụng cụ
+154;1;;Chi phí sản xuất, kinh doanh dở dang
+155;1;;Sản phẩm
+156;1;;Hàng hóa
+157;1;;Hàng gửi đi bán
+158;1;;Nguyên liệu, vật tư tại kho bảo thuế
+171;1;;Giao dịch mua, bán lại trái phiếu chính phủ
+211;1;;Tài sản cố định hữu hình
+212;1;;Tài sản cố định thuê tài chính
+213;1;;Tài sản cố định vô hình
+214;1;;Hao mòn tài sản cố định
+2141;2;214;Hao mòn TSCĐ hữu hình
+2142;2;214;Hao mòn TSCĐ thuê tài chính
+2143;2;214;Hao mòn TSCĐ vô hình
+2147;2;214;Hao mòn BĐSĐT
+215;1;;Tài sản sinh học
+2151;2;215;Súc vật nuôi cho sản phẩm định kỳ
+21511;3;2151;Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành
+21512;3;2151;Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành
+215121;4;21512;Nguyên giá
+215122;4;21512;Giá trị khấu hao lũy kế
+2152;2;215;Súc vật nuôi lấy sản phẩm một lần
+2153;2;215;Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần
+217;1;;Bất động sản đầu tư
+221;1;;Đầu tư vào công ty con
+222;1;;Đầu tư vào công ty liên doanh, liên kết
+228;1;;Đầu tư khác
+2281;2;228;Đầu tư góp vốn vào đơn vị khác
+2288;2;228;Đầu tư khác
+229;1;;Dự phòng tổn thất tài sản
+2291;2;229;Dự phòng giảm giá chứng khoán kinh doanh
+2292;2;229;Dự phòng tổn thất đầu tư vào đơn vị khác
+2293;2;229;Dự phòng phải thu khó đòi
+2294;2;229;Dự phòng giảm giá hàng tồn kho
+2295;2;229;Dự phòng tổn thất tài sản sinh học
+241;1;;Xây dựng cơ bản dở dang
+2411;2;241;Mua sắm TSCĐ
+2412;2;241;Xây dựng cơ bản
+2413;2;241;Sửa chữa, bảo dưỡng định kỳ TSCĐ
+2414;2;241;Nâng cấp, cải tạo TSCĐ
+242;1;;Chi phí chờ phân bổ
+243;1;;Tài sản thuế thu nhập hoãn lại
+244;1;;Ký quỹ, ký cược
+331;1;;Phải trả cho người bán
+332;1;;Phải trả cổ tức, lợi nhuận
+333;1;;Thuế và các khoản phải nộp Nhà nước
+3331;2;333;Thuế giá trị gia tăng phải nộp
+33311;3;3331;Thuế GTGT đầu ra
+33312;3;3331;Thuế GTGT hàng nhập khẩu
+3332;2;333;Thuế tiêu thụ đặc biệt
+3333;2;333;Thuế xuất, nhập khẩu
+3334;2;333;Thuế thu nhập doanh nghiệp
+3335;2;333;Thuế thu nhập cá nhân
+3336;2;333;Thuế tài nguyên
+3337;2;333;Thuế nhà đất, tiền thuê đất
+3338;2;333;Thuế bảo vệ môi trường và các loại thuế khác
+33381;3;3338;Thuế bảo vệ môi trường
+33382;3;3338;Các loại thuế khác
+3339;2;333;Phí, lệ phí và các khoản phải nộp khác
+334;1;;Phải trả người lao động
+335;1;;Chi phí phải trả
+336;1;;Phải trả nội bộ
+3361;2;336;Phải trả nội bộ về vốn kinh doanh
+3362;2;336;Phải trả nội bộ về chênh lệch tỷ giá
+3363;2;336;Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hóa
+3368;2;336;Phải trả nội bộ khác
+337;1;;Thanh toán theo tiến độ hợp đồng xây dựng
+338;1;;Phải trả, phải nộp khác
+3381;2;338;Tài sản thừa chờ giải quyết
+3382;2;338;Kinh phí công đoàn
+3383;2;338;Bảo hiểm xã hội
+3384;2;338;Bảo hiểm y tế
+3386;2;338;Bảo hiểm thất nghiệp
+3387;2;338;Doanh thu chờ phân bổ
+3388;2;338;Phải trả, phải nộp khác
+341;1;;Vay và nợ thuê tài chính
+3411;2;341;Các khoản đi vay
+3412;2;341;Nợ thuê tài chính
+343;1;;Trái phiếu phát hành
+3431;2;343;Trái phiếu thường
+3432;2;343;Trái phiếu chuyển đổi
+344;1;;Nhận ký quỹ, ký cược
+347;1;;Thuế thu nhập hoãn lại phải trả
+352;1;;Dự phòng phải trả
+3521;2;352;Dự phòng bảo hành sản phẩm, hàng hóa
+3522;2;352;Dự phòng bảo hành công trình xây dựng
+3523;2;352;Dự phòng tái cơ cấu doanh nghiệp
+3525;2;352;Dự phòng phải trả khác
+353;1;;Quỹ khen thưởng, phúc lợi
+3531;2;353;Quỹ khen thưởng
+3532;2;353;Quỹ phúc lợi
+3533;2;353;Quỹ phúc lợi đã hình thành TSCĐ
+3534;2;353;Quỹ thưởng ban quản lý điều hành công ty
+356;1;;Quỹ phát triển khoa học và công nghệ
+3561;2;356;Quỹ phát triển khoa học và công nghệ
+3562;2;356;Quỹ phát triển khoa học và công nghệ đã hình thành tài sản
+357;1;;Quỹ bình ổn giá
+411;1;;Vốn đầu tư của chủ sở hữu
+4111;2;411;Vốn góp của chủ sở hữu
+41111;3;4111;Cổ phiếu phổ thông có quyền biểu quyết
+41112;3;4111;Cổ phiếu ưu đãi
+4112;2;411;Thặng dư vốn
+4113;2;411;Quyền chọn chuyển đổi trái phiếu
+4118;2;411;Vốn khác
+412;1;;Chênh lệch đánh giá lại tài sản
+413;1;;Chênh lệch tỷ giá hối đoái
+414;1;;Quỹ đầu tư phát triển
+418;1;;Các quỹ khác thuộc vốn chủ sở hữu
+419;1;;Cổ phiếu mua lại của chính mình
+421;1;;Lợi nhuận sau thuế chưa phân phối
+4211;2;421;Lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước
+4212;2;421;Lợi nhuận sau thuế chưa phân phối năm nay
+511;1;;Doanh thu bán hàng và cung cấp dịch vụ
+515;1;;Doanh thu hoạt động tài chính
+521;1;;Các khoản giảm trừ doanh thu
+621;1;;Chi phí nguyên liệu, vật liệu trực tiếp
+622;1;;Chi phí nhân công trực tiếp
+623;1;;Chi phí sử dụng máy thi công
+6231;2;623;Chi phí nhân công
+6232;2;623;Chi phí vật liệu
+6233;2;623;Chi phí dụng cụ sản xuất
+6234;2;623;Chi phí khấu hao máy thi công
+6237;2;623;Chi phí dịch vụ mua ngoài
+6238;2;623;Chi phí bằng tiền khác
+627;1;;Chi phí sản xuất chung
+6271;2;627;Chi phí nhân viên phân xưởng
+6272;2;627;Chi phí vật liệu
+6273;2;627;Chi phí dụng cụ sản xuất
+6274;2;627;Chi phí khấu hao TSCĐ
+6275;2;627;Thuế, phí, lệ phí
+6277;2;627;Chi phí dịch vụ mua ngoài
+6278;2;627;Chi phí bằng tiền khác
+632;1;;Giá vốn hàng bán
+635;1;;Chi phí tài chính
+641;1;;Chi phí bán hàng
+6411;2;641;Chi phí nhân viên
+6412;2;641;Chi phí vật liệu, bao bì
+6413;2;641;Chi phí dụng cụ, đồ dùng
+6414;2;641;Chi phí khấu hao TSCĐ
+6415;2;641;Thuế, phí, lệ phí
+6417;2;641;Chi phí dịch vụ mua ngoài
+6418;2;641;Chi phí bằng tiền khác
+642;1;;Chi phí quản lý doanh nghiệp
+6421;2;642;Chi phí nhân viên quản lý
+6422;2;642;Chi phí vật liệu quản lý
+6423;2;642;Chi phí đồ dùng văn phòng
+6424;2;642;Chi phí khấu hao TSCĐ
+6425;2;642;Thuế, phí và lệ phí
+6426;2;642;Chi phí dự phòng
+6427;2;642;Chi phí dịch vụ mua ngoài
+6428;2;642;Chi phí bằng tiền khác
+711;1;;Thu nhập khác
+811;1;;Chi phí khác
+821;1;;Chi phí thuế thu nhập doanh nghiệp
+8211;2;821;Chi phí thuế TNDN hiện hành
+82111;3;8211;Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế thu nhập doanh nghiệp
+82112;3;8211;Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu
+8212;2;821;Chi phí thuế TNDN hoãn lại
+911;1;;Xác định kết quả kinh doanh

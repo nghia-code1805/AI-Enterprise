@@ -23,7 +23,7 @@ Nguồn: mục 6 (ma trận hạch toán), mục 7 (giá thành), mục 12 (lưu
 - Bút toán đã ghi không sửa, không xóa — chỉ bút toán đảo có tham chiếu bút toán gốc.
 - Công nợ theo từng hóa đơn (`acc.open_item`); thu/trả tiền đóng dòng công nợ mở; bù trừ ACC-NET chỉ cho cặp đã liên kết trong `md.customer_supplier_link` (ADR 0008).
 - Không dùng TK 611, 631 (TT99 đã bỏ); chỉ kê khai thường xuyên. TK 242 theo TT99 là "Chi phí chờ phân bổ".
-- Hệ thống tài khoản: 71 tài khoản cấp 1 theo TT99 + tài khoản chi tiết của tenant.
+- Hệ thống tài khoản: danh mục TT99 (`acc.system_account`, Phụ lục II: 71 tài khoản cấp 1 và các cấp con) + tài khoản chi tiết của tenant mở dưới tài khoản **lá** của danh mục (ADR 0029). Posting rule và bút toán trỏ số hiệu ở cấp 2–4 của danh mục hoặc tài khoản chi tiết; công nợ theo khách hàng, nhà cung cấp, lệnh sản xuất, thẻ TSCĐ, mặt hàng theo dõi theo đối tượng, không mở tài khoản.
 - Thứ tự chạy cuối kỳ và công thức giá thành theo mục 7; MFG-CLOSE, ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE do chính accounting sinh.
 - Sổ, chứng từ ghi sổ, báo cáo tài chính: nhãn lưu trữ `R10` (mục 12.1).
 
