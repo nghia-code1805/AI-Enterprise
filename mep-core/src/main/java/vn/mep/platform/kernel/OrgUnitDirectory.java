@@ -15,4 +15,10 @@ public interface OrgUnitDirectory {
 
     /** Đơn vị có trong tenant hiện tại và đang {@code ACTIVE}. */
     boolean existsActive(UUID orgUnitId);
+
+    /**
+     * Đơn vị có trong tenant hiện tại, ở mọi trạng thái (không khóa dòng). Chỉ dùng khi tham chiếu đã được ghi trước đó và
+     * chỉ được lặp lại, như dòng của bút toán đảo (ADR 0032); tham chiếu mới luôn dùng {@link #existsActive}.
+     */
+    boolean exists(UUID orgUnitId);
 }

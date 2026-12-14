@@ -58,6 +58,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0029](adr/0029-he-thong-tai-khoan-tt99.md) | Hệ thống tài khoản TT99 (GĐ 0): danh mục toàn cục `acc.system_account` chỉ đọc (đổi bằng migration) và tài khoản chi tiết `acc.account` theo tenant; dữ liệu 71 tài khoản chờ Phụ lục II |
 | [0030](adr/0030-nhap-danh-muc-hang-loat.md) | Nhập danh mục hàng loạt (GĐ 0): tệp `.xlsx`/`.csv` thô vào vùng tạm `plt.import_batch`, lỗi theo dòng, ghi qua service của module (khách hàng, nhà cung cấp vào `DRAFT`), cổng cắm `ImportTarget`; đường duy nhất miễn `Idempotency-Key` |
 | [0031](adr/0031-staging-va-trien-khai-cuon-chieu.md) | Staging cục bộ (Docker Compose + nginx, hai core-api) và triển khai cuốn chiếu không gián đoạn (GĐ 0): rút node khỏi nginx trước khi dừng êm, hoàn tác khi node mới không khỏe, kịch bản đo tải liên tục; giới hạn của staging một máy |
+| [0032](adr/0032-so-cai-phieu-ke-toan-va-ky-ke-toan.md) | Sổ cái, phiếu kế toán và kỳ kế toán (GĐ 1): sổ cái `acc.journal_entry`/`journal_line` chỉ thêm, mọi nguồn qua `GeneralLedger.post`; phiếu kế toán `acc.journal_voucher` là chứng từ riêng, duyệt đủ cấp thì ghi sổ, sai thì phiếu đảo; kỳ theo tháng, năm tài chính = năm dương lịch, khóa theo thứ tự, mở lại ngược thứ tự kèm lý do |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

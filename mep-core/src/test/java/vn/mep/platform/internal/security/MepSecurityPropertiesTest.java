@@ -85,6 +85,7 @@ class MepSecurityPropertiesTest {
                 .containsExactly(
                         "accounting.journal:read",
                         "accounting.journal:create",
+                        "accounting.period:read",
                         "accounting.account:read",
                         "accounting.account:create",
                         "masterdata.customer:read",
@@ -93,7 +94,10 @@ class MepSecurityPropertiesTest {
                 .containsExactly(
                         "accounting.journal:read",
                         "accounting.journal:approve",
+                        "accounting.period:read",
+                        "accounting.period:create",
                         "accounting.period:approve",
+                        "accounting.period:reopen",
                         "accounting.account:read",
                         "accounting.account:create",
                         "accounting.account:update",

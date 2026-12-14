@@ -85,11 +85,16 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Tài khoản kế toán chi tiết của tenant (mở dưới một tài khoản cấp 1 của danh mục; ADR 0029) | `Account` | `acc.account` | accounting |
 | Danh mục tài khoản TT99 (184 số hiệu của Phụ lục II: 71 tài khoản cấp 1 và cấp con; toàn cục, chỉ đọc) | `SystemAccount` | `acc.system_account` | accounting |
 | Quy tắc hạch toán | `PostingRule` | `acc.posting_rule` | accounting |
-| Bút toán (phiếu kế toán) | `JournalEntry`, `JournalLine` | `acc.journal_entry`, `acc.journal_line` | accounting |
+| Bút toán trong sổ cái (chỉ thêm, mọi nguồn qua `GeneralLedger.post`; ADR 0032) | `JournalEntry`, `JournalLine` | `acc.journal_entry`, `acc.journal_line` | accounting |
+| Phiếu kế toán (bút toán thủ công, chứng từ `JOURNAL_VOUCHER`, số `PKT-…`; duyệt đủ cấp thì ghi sổ; ADR 0032) | `JournalVoucher`, `JournalVoucherLine` | `acc.journal_voucher`, `acc.journal_voucher_line` | accounting |
+| Nguồn bút toán (`MANUAL`, `EVENT`, `OPENING`, `CLOSING`) | `LedgerSource` | cột `acc.journal_entry.source_type` | accounting |
+| Sổ cái (cửa ghi sổ duy nhất: kiểm cân, tài khoản, kỳ rồi ghi bút toán; ADR 0032) | `GeneralLedger` | `acc.journal_entry`, `acc.journal_line` | accounting |
+| Loại đối tượng công nợ trên dòng bút toán (`CUSTOMER`, `SUPPLIER`) | `PartnerType` | cột `partner_type` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
+| Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |
 | Dòng công nợ mở | `OpenItem` | `acc.open_item` | accounting |
 | Tài sản cố định | `FixedAsset` | `acc.fixed_asset` | accounting |
 | Bảng tính giá thành | `CostSheet` | `acc.cost_sheet` | accounting |
-| Kỳ kế toán | `FiscalPeriod` | `acc.fiscal_period` | accounting |
+| Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |
 | Quỹ, tài khoản tiền | `CashAccount` | `fin.cash_account` | finance |
 | Phiếu thu / phiếu chi, ủy nhiệm chi | `Receipt` / `Payment` | `fin.receipt`, `fin.payment` | finance |
 | Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |

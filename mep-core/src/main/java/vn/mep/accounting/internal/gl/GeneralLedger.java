@@ -1,0 +1,377 @@
+package vn.mep.accounting.internal.gl;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.accounting.internal.AccountingErrorCode;
+import vn.mep.accounting.internal.AccountingLocks;
+import vn.mep.masterdata.MasterDataApi;
+import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.Ids;
+import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.TenantContext;
+
+/**
+ * Cửa duy nhất ghi vào sổ cái {@code acc.journal_entry}/{@code journal_line} (ADR 0032, mục 6 "Quy tắc hạch toán mẫu"). Trước khi
+ * ghi kiểm: ít nhất hai dòng, mỗi dòng đúng một bên dương và là số VND nguyên, tổng Nợ = tổng Có ({@code UNBALANCED}); tài khoản
+ * hạch toán được tại ngày hạch toán ({@code ACCOUNT_NOT_POSTABLE}); đơn vị và đối tượng công nợ có thật, đang dùng; kỳ chứa ngày
+ * hạch toán đang mở ({@code PERIOD_NOT_OPEN}, khóa dòng kỳ {@code FOR SHARE}). Database chặn lần cuối bằng trigger
+ * ({@code MEP06}, {@code MEP07}).
+ * <p>
+ * <b>Không kiểm quyền</b>: người gọi là service đã có {@code @PreAuthorize} (phiếu kế toán) hoặc handler của worker dưới quyền nó
+ * khai. Mọi hàm chạy trong transaction của người gọi ({@code MANDATORY}): bút toán và chứng từ nguồn cùng ghi hoặc cùng mất.
+ */
+@Component
+public class GeneralLedger {
+
+    static final String TOPIC = "acc.journal_entry";
+
+    /** Số năm lưu sổ cái (R10, mục 12.1). */
+    private static final int RETENTION_YEARS = 10;
+
+    /** Bút toán đã kiểm: kỳ (đã khóa chia sẻ) và các dòng với số hiệu đã chuẩn hóa. */
+    public record Checked(FiscalPeriod period, List<ResolvedLine> lines) {}
+
+    public record ResolvedLine(LedgerLine line, String accountCode, String systemCode) {}
+
+    private final LedgerAccounts accounts;
+    private final FiscalPeriodService periods;
+    private final AccountingLocks locks;
+    private final OrgUnitDirectory orgUnits;
+    private final MasterDataApi masterData;
+    private final PlatformApi platform;
+    private final JdbcClient jdbc;
+    private final Clock clock;
+
+    GeneralLedger(
+            LedgerAccounts accounts,
+            FiscalPeriodService periods,
+            AccountingLocks locks,
+            OrgUnitDirectory orgUnits,
+            MasterDataApi masterData,
+            PlatformApi platform,
+            JdbcClient jdbc,
+            Clock clock) {
+        this.accounts = accounts;
+        this.periods = periods;
+        this.locks = locks;
+        this.orgUnits = orgUnits;
+        this.masterData = masterData;
+        this.platform = platform;
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /**
+     * Kiểm một bút toán như lúc ghi sổ mà không ghi (dùng khi trình phiếu kế toán để báo lỗi sớm). Giữ khóa chia sẻ trên cây tài
+     * khoản và trên kỳ tới hết transaction.
+     *
+     * <p>
+     * {@code reversal}: bút toán đảo, dòng là ảnh đổi bên của bút toán gốc đã ghi sổ. Khi đó đơn vị và đối tượng công nợ chỉ cần
+     * có trong tenant (đã ngừng dùng vẫn được), vì phiếu đảo là đường sửa sai duy nhất và không được bị chặn chỉ vì đối tượng
+     * của bút toán gốc nay đã ngừng dùng (ADR 0032). {@link #post} kiểm dòng đảo đúng là ảnh của bút toán gốc.
+     *
+     * @throws BusinessException {@code VALIDATION} (dòng sai dạng, đơn vị hay đối tượng không dùng được), {@code UNBALANCED},
+     *     {@code ACCOUNT_NOT_POSTABLE}, {@code PERIOD_NOT_OPEN}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Checked check(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal) {
+        requireWellFormed(lines);
+        requireBalanced(lines);
+        locks.shared(AccountingLocks.ACCOUNT_TREE);
+        List<ResolvedLine> resolved = new ArrayList<>(lines.size());
+        List<FieldViolation> notPostable = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            LedgerLine line = lines.get(i);
+            LedgerAccounts.Resolution resolution = accounts.resolve(line.accountCode(), entryDate);
+            LedgerAccounts.Postable account = resolution.account();
+            if (account == null) {
+                notPostable.add(new FieldViolation(field(i, "accountCode"), String.valueOf(resolution.problem())));
+            } else {
+                resolved.add(new ResolvedLine(line, account.code(), account.systemCode()));
+            }
+        }
+        if (!notPostable.isEmpty()) {
+            throw new BusinessException(
+                    AccountingErrorCode.ACCOUNT_NOT_POSTABLE,
+                    "Có tài khoản không hạch toán được vào ngày " + entryDate + ".",
+                    notPostable);
+        }
+        requireReferences(orgUnitId, lines, reversal);
+        FiscalPeriod period = periods.requireOpen(entryDate);
+        return new Checked(period, resolved);
+    }
+
+    /**
+     * Ghi một bút toán vào sổ cái. Báo giao diện qua change feed ({@value #TOPIC}).
+     *
+     * @return id của bút toán vừa ghi
+     * @throws BusinessException như {@link #check}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID post(LedgerPosting posting) {
+        UUID reversalOf = posting.reversalOfEntryId();
+        if (reversalOf != null) {
+            requireMirrorOf(reversalOf, posting);
+        }
+        Checked checked = check(posting.orgUnitId(), posting.entryDate(), posting.lines(), reversalOf != null);
+        UUID tenant = TenantContext.requireTenantId();
+        UUID actor = TenantContext.currentUserId().orElse(TenantContext.SYSTEM_USER_ID);
+        Timestamp now = Timestamp.from(clock.instant());
+        UUID entryId = Ids.newId();
+        BigDecimal total = posting.lines().stream().map(LedgerLine::debit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        jdbc.sql("""
+                        insert into acc.journal_entry (id, tenant_id, org_unit_id, entry_date, fiscal_period_id, source_type,
+                            source_doc_type, source_doc_id, source_doc_no, source_event_id, reversal_of_id, description,
+                            total_amount, retention_until, created_at, created_by)
+                        values (:id, :tenant, :orgUnit, :entryDate, :period, :sourceType, :docType, :docId, :docNo, :eventId,
+                            :reversalOf, :description, :total, :retentionUntil, :now, :actor)
+                        """)
+                .param("id", entryId)
+                .param("tenant", tenant)
+                .param("orgUnit", posting.orgUnitId())
+                .param("entryDate", posting.entryDate())
+                .param("period", checked.period().requireId())
+                .param("sourceType", posting.source().name())
+                .param("docType", posting.sourceDocType())
+                .param("docId", posting.sourceDocId())
+                .param("docNo", posting.sourceDocNo())
+                .param("eventId", posting.sourceEventId())
+                .param("reversalOf", posting.reversalOfEntryId())
+                .param("description", posting.description())
+                .param("total", total)
+                .param("retentionUntil", LocalDate.of(posting.entryDate().getYear() + RETENTION_YEARS, 12, 31))
+                .param("now", now)
+                .param("actor", actor)
+                .update();
+        int lineNo = 0;
+        for (ResolvedLine line : checked.lines()) {
+            lineNo++;
+            PartnerType partnerType = line.line().partnerType();
+            jdbc.sql("""
+                            insert into acc.journal_line (id, tenant_id, journal_entry_id, line_no, account_code, system_code,
+                                debit, credit, description, partner_type, partner_id, org_unit_id, created_at, created_by)
+                            values (:id, :tenant, :entry, :lineNo, :account, :system, :debit, :credit, :description,
+                                :partnerType, :partnerId, :orgUnit, :now, :actor)
+                            """)
+                    .param("id", Ids.newId())
+                    .param("tenant", tenant)
+                    .param("entry", entryId)
+                    .param("lineNo", lineNo)
+                    .param("account", line.accountCode())
+                    .param("system", line.systemCode())
+                    .param("debit", line.line().debit())
+                    .param("credit", line.line().credit())
+                    .param("description", line.line().description())
+                    .param("partnerType", partnerType == null ? null : partnerType.name())
+                    .param("partnerId", line.line().partnerId())
+                    .param("orgUnit", line.line().orgUnitId())
+                    .param("now", now)
+                    .param("actor", actor)
+                    .update();
+        }
+        platform.notifyChange(TOPIC, entryId);
+        return entryId;
+    }
+
+    /** Bút toán đã ghi cho chứng từ nguồn {@code (docType, docId)} của nguồn {@link LedgerSource#MANUAL}, nếu có. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<UUID> manualEntryOf(String docType, UUID docId) {
+        return jdbc.sql("""
+                        select id from acc.journal_entry
+                        where source_type = 'MANUAL' and source_doc_type = :docType and source_doc_id = :docId
+                        """)
+                .param("docType", docType)
+                .param("docId", docId)
+                .query(UUID.class)
+                .optional();
+    }
+
+    /** Số lớn nhất vừa cột tiền VND {@code numeric(19,0)}: dòng và tổng vượt số này thì database tràn số (22003). */
+    private static final BigDecimal MAX_VND = new BigDecimal("9999999999999999999");
+
+    /**
+     * Mỗi dòng đúng một bên dương, là số VND nguyên (không làm tròn ngầm) tối đa 19 chữ số, tổng Nợ và tổng Có cũng vậy;
+     * đối tượng công nợ đủ cặp.
+     *
+     * @throws BusinessException {@code VALIDATION} kèm lỗi theo dòng
+     */
+    public static void requireWellFormed(List<LedgerLine> lines) {
+        List<FieldViolation> violations = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            LedgerLine line = lines.get(i);
+            if (line.accountCode().isBlank()) {
+                violations.add(new FieldViolation(field(i, "accountCode"), "Chưa chọn tài khoản."));
+            }
+            boolean debit = line.debit().signum() > 0;
+            boolean credit = line.credit().signum() > 0;
+            if (line.debit().signum() < 0 || line.credit().signum() < 0 || debit == credit) {
+                violations.add(new FieldViolation(
+                        field(i, "debit"), "Mỗi dòng ghi đúng một bên: Nợ hoặc Có lớn hơn 0, bên kia bằng 0."));
+            }
+            if (!isWholeVnd(line.debit())) {
+                violations.add(new FieldViolation(field(i, "debit"), "Số tiền VND không có phần lẻ."));
+            }
+            if (!isWholeVnd(line.credit())) {
+                violations.add(new FieldViolation(field(i, "credit"), "Số tiền VND không có phần lẻ."));
+            }
+            if (line.debit().compareTo(MAX_VND) > 0) {
+                violations.add(new FieldViolation(field(i, "debit"), "Số tiền tối đa 19 chữ số."));
+            }
+            if (line.credit().compareTo(MAX_VND) > 0) {
+                violations.add(new FieldViolation(field(i, "credit"), "Số tiền tối đa 19 chữ số."));
+            }
+            if ((line.partnerType() == null) != (line.partnerId() == null)) {
+                violations.add(new FieldViolation(
+                        field(i, "partnerId"), "Đối tượng công nợ cần đủ loại và mã, hoặc bỏ trống cả hai."));
+            }
+        }
+        if (violations.isEmpty()) {
+            BigDecimal debit = lines.stream().map(LedgerLine::debit).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal credit = lines.stream().map(LedgerLine::credit).reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (debit.compareTo(MAX_VND) > 0 || credit.compareTo(MAX_VND) > 0) {
+                violations.add(new FieldViolation("lines", "Tổng Nợ và tổng Có tối đa 19 chữ số."));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(CommonErrorCode.VALIDATION, "Dòng bút toán không hợp lệ.", violations);
+        }
+    }
+
+    /**
+     * Ít nhất hai dòng và tổng Nợ = tổng Có (so bằng {@code compareTo}).
+     *
+     * @throws BusinessException {@code UNBALANCED}
+     */
+    public static void requireBalanced(List<LedgerLine> lines) {
+        if (lines.size() < 2) {
+            throw new BusinessException(AccountingErrorCode.UNBALANCED, "Bút toán cần ít nhất hai dòng.");
+        }
+        BigDecimal debit = lines.stream().map(LedgerLine::debit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal credit = lines.stream().map(LedgerLine::credit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (debit.compareTo(credit) != 0) {
+            throw new BusinessException(
+                    AccountingErrorCode.UNBALANCED,
+                    "Tổng Nợ " + debit.toPlainString() + " khác tổng Có " + credit.toPlainString() + ".");
+        }
+    }
+
+    /**
+     * Bút toán đảo phải là ảnh đổi bên của bút toán gốc: cùng đơn vị, cùng tập dòng (tài khoản, đối tượng, đơn vị chịu chi phí)
+     * với Nợ và Có đổi chỗ. Đây là điều kiện để {@link #check} nới kiểm đối tượng cho bút toán đảo; người gọi dựng sai là lỗi
+     * lập trình.
+     */
+    private void requireMirrorOf(UUID originalEntryId, LedgerPosting posting) {
+        UUID originalOrgUnit = jdbc.sql("select org_unit_id from acc.journal_entry where id = :id")
+                .param("id", originalEntryId)
+                .query(UUID.class)
+                .optional()
+                .orElseThrow(() -> new IllegalStateException("Không có bút toán gốc " + originalEntryId));
+        List<String> original = jdbc
+                .sql("""
+                        select lower(account_code), credit, debit, partner_type, partner_id, org_unit_id
+                        from acc.journal_line where journal_entry_id = :id
+                        """)
+                .param("id", originalEntryId)
+                .query((row, n) -> lineKey(
+                        row.getString(1),
+                        row.getBigDecimal(2),
+                        row.getBigDecimal(3),
+                        row.getString(4),
+                        row.getObject(5, UUID.class),
+                        row.getObject(6, UUID.class)))
+                .list()
+                .stream()
+                .sorted()
+                .toList();
+        List<String> mirror = posting.lines().stream()
+                .map(line -> {
+                    PartnerType type = line.partnerType();
+                    return lineKey(
+                            line.accountCode().toLowerCase(Locale.ROOT),
+                            line.debit(),
+                            line.credit(),
+                            type == null ? null : type.name(),
+                            line.partnerId(),
+                            line.orgUnitId());
+                })
+                .sorted()
+                .toList();
+        if (!originalOrgUnit.equals(posting.orgUnitId()) || !original.equals(mirror)) {
+            throw new IllegalStateException("Bút toán đảo không phải ảnh đổi bên của bút toán gốc " + originalEntryId);
+        }
+    }
+
+    private static String lineKey(
+            String account,
+            BigDecimal debit,
+            BigDecimal credit,
+            @Nullable String partnerType,
+            @Nullable UUID partnerId,
+            @Nullable UUID orgUnit) {
+        return String.join(
+                "|",
+                account,
+                debit.stripTrailingZeros().toPlainString(),
+                credit.stripTrailingZeros().toPlainString(),
+                String.valueOf(partnerType),
+                String.valueOf(partnerId),
+                String.valueOf(orgUnit));
+    }
+
+    private void requireReferences(UUID orgUnitId, List<LedgerLine> lines, boolean reversal) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!(reversal ? orgUnits.exists(orgUnitId) : orgUnits.existsActive(orgUnitId))) {
+            violations.add(new FieldViolation("orgUnitId", "Đơn vị không có hoặc đã ngừng dùng."));
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            LedgerLine line = lines.get(i);
+            UUID partnerId = line.partnerId();
+            PartnerType partnerType = line.partnerType();
+            if (partnerId != null && partnerType != null && !partnerAccepted(partnerType, partnerId, reversal)) {
+                violations.add(new FieldViolation(
+                        field(i, "partnerId"),
+                        (partnerType == PartnerType.CUSTOMER ? "Khách hàng" : "Nhà cung cấp")
+                                + " không có, chưa được duyệt hoặc đã ngừng dùng."));
+            }
+            UUID lineOrgUnit = line.orgUnitId();
+            if (lineOrgUnit != null
+                    && !(reversal ? orgUnits.exists(lineOrgUnit) : orgUnits.existsActive(lineOrgUnit))) {
+                violations.add(new FieldViolation(field(i, "orgUnitId"), "Đơn vị không có hoặc đã ngừng dùng."));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION, "Bút toán tham chiếu dữ liệu không dùng được.", violations);
+        }
+    }
+
+    private boolean partnerAccepted(PartnerType type, UUID id, boolean reversal) {
+        if (reversal) {
+            return type == PartnerType.CUSTOMER ? masterData.customerExists(id) : masterData.supplierExists(id);
+        }
+        return type == PartnerType.CUSTOMER ? masterData.customerUsable(id) : masterData.supplierUsable(id);
+    }
+
+    private static boolean isWholeVnd(@Nullable BigDecimal amount) {
+        return amount == null || amount.stripTrailingZeros().scale() <= 0;
+    }
+
+    private static String field(int index, String name) {
+        return "lines[" + index + "]." + name;
+    }
+}

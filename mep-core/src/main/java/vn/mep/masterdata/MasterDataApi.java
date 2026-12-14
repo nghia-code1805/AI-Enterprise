@@ -1,15 +1,38 @@
 package vn.mep.masterdata;
 
+import java.util.UUID;
+
 /**
  * API công khai của module <b>Dữ liệu chủ</b>: module khác chỉ được dùng interface này
  * và các kiểu trong gói {@code events}, không chạm vào {@code internal}.
  * <p>
- * Chưa có phương thức; thêm dần khi làm GĐ 0. Dự kiến cung cấp:
+ * Thêm dần theo nhu cầu của module dùng. Dự kiến cung cấp thêm:
  * <ul>
- *   <li>tra cứu tổ chức, khách hàng, nhà cung cấp, mặt hàng, kho và vị trí;</li>
+ *   <li>tra cứu tổ chức, mặt hàng, kho và vị trí;</li>
  *   <li>nhóm hạch toán của mặt hàng (để chọn TK 152/153/155/156);</li>
  *   <li>quy đổi đơn vị tính;</li>
  *   <li>cặp khách hàng – nhà cung cấp đã liên kết (bù trừ công nợ).</li>
  * </ul>
+ * Đơn vị tổ chức đã tra được qua {@code vn.mep.platform.kernel.OrgUnitDirectory} (masterdata cài).
+ * <p>
+ * Các hàm đọc dưới RLS nên chỉ thấy dữ liệu của tenant hiện tại; tham gia transaction đang chạy (ngoài transaction thì tự mở
+ * một transaction) và đọc kèm khóa chia sẻ ({@code FOR SHARE}) giữ tới hết transaction của người gọi, để việc ngừng dùng bản ghi
+ * không lọt giữa lúc kiểm và lúc ghi.
  */
-public interface MasterDataApi {}
+public interface MasterDataApi {
+
+    /** Khách hàng có trong tenant hiện tại và đang {@code ACTIVE} (đã duyệt, chưa ngừng dùng). */
+    boolean customerUsable(UUID customerId);
+
+    /** Nhà cung cấp có trong tenant hiện tại và đang {@code ACTIVE} (đã duyệt, chưa ngừng dùng). */
+    boolean supplierUsable(UUID supplierId);
+
+    /**
+     * Khách hàng có trong tenant hiện tại, ở mọi trạng thái (không khóa dòng). Chỉ dùng khi tham chiếu đã được ghi trước đó và
+     * chỉ được lặp lại, như dòng của bút toán đảo (ADR 0032); tham chiếu mới luôn dùng {@link #customerUsable}.
+     */
+    boolean customerExists(UUID customerId);
+
+    /** Như {@link #customerExists} cho nhà cung cấp. */
+    boolean supplierExists(UUID supplierId);
+}

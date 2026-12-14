@@ -1,0 +1,61 @@
+package vn.mep.masterdata.internal.partner;
+
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.MasterDataApi;
+
+/**
+ * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng. Mẫu như
+ * {@code OrgUnitDirectoryImpl}: tham gia transaction của người gọi (không {@code readOnly}: PostgreSQL từ chối khóa trong
+ * transaction chỉ đọc) và đọc {@code FOR SHARE}, nên {@code deactivate} (khóa dòng {@code FOR UPDATE}) chờ người đang ghi bút
+ * toán cho đối tượng này và ngược lại.
+ */
+@Component
+class PartnerDirectory implements MasterDataApi {
+
+    private final JdbcClient jdbc;
+
+    PartnerDirectory(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Transactional
+    @Override
+    public boolean customerUsable(UUID customerId) {
+        return usable("select 1 from md.customer where id = :id and status = :status for share", customerId);
+    }
+
+    @Transactional
+    @Override
+    public boolean supplierUsable(UUID supplierId) {
+        return usable("select 1 from md.supplier where id = :id and status = :status for share", supplierId);
+    }
+
+    /** Không khóa: khách hàng không bị xóa ({@code mep_app} không có {@code delete}), trạng thái không quan trọng ở đây. */
+    @Transactional
+    @Override
+    public boolean customerExists(UUID customerId) {
+        return exists("select 1 from md.customer where id = :id", customerId);
+    }
+
+    @Transactional
+    @Override
+    public boolean supplierExists(UUID supplierId) {
+        return exists("select 1 from md.supplier where id = :id", supplierId);
+    }
+
+    private boolean exists(String sql, UUID id) {
+        return !jdbc.sql(sql).param("id", id).query(Integer.class).list().isEmpty();
+    }
+
+    private boolean usable(String sql, UUID id) {
+        return !jdbc.sql(sql)
+                .param("id", id)
+                .param("status", PartnerStatus.ACTIVE.name())
+                .query(Integer.class)
+                .list()
+                .isEmpty();
+    }
+}

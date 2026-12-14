@@ -20,7 +20,7 @@ Nguồn: mục 6 (ma trận hạch toán), mục 7 (giá thành), mục 12 (lưu
 
 ## Sổ sách
 
-- Bút toán đã ghi không sửa, không xóa — chỉ bút toán đảo có tham chiếu bút toán gốc.
+- Bút toán đã ghi không sửa, không xóa — chỉ bút toán đảo có tham chiếu bút toán gốc (`reversal_of_id`, duy nhất). Mọi nguồn (phiếu kế toán, bộ hạch toán, số dư đầu kỳ, kết chuyển) ghi qua `GeneralLedger.post` trong transaction của người gọi; không `insert` thẳng vào `acc.journal_entry` ở chỗ khác (ADR 0032). Bộ hạch toán ghi `source_type = EVENT` kèm `source_event_id` (chỉ mục duy nhất chặn ghi trùng) và cài thêm một bean `PeriodCloseCheck` để khóa kỳ chờ sự kiện chờ/lỗi của kỳ.
 - Công nợ theo từng hóa đơn (`acc.open_item`); thu/trả tiền đóng dòng công nợ mở; bù trừ ACC-NET chỉ cho cặp đã liên kết trong `md.customer_supplier_link` (ADR 0008).
 - Không dùng TK 611, 631 (TT99 đã bỏ); chỉ kê khai thường xuyên. TK 242 theo TT99 là "Chi phí chờ phân bổ".
 - Hệ thống tài khoản: danh mục TT99 (`acc.system_account`, Phụ lục II: 71 tài khoản cấp 1 và các cấp con) + tài khoản chi tiết của tenant mở dưới tài khoản **lá** của danh mục (ADR 0029). Posting rule và bút toán trỏ số hiệu ở cấp 2–4 của danh mục hoặc tài khoản chi tiết; công nợ theo khách hàng, nhà cung cấp, lệnh sản xuất, thẻ TSCĐ, mặt hàng theo dõi theo đối tượng, không mở tài khoản.

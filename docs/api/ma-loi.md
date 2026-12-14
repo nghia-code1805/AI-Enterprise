@@ -168,6 +168,16 @@ Do `vn.mep.accounting.internal.AccountingErrorCode` khai ([ADR 0029](../adr/0029
 | `MEP-ACC-SYSTEM-ACCOUNT-INVALID` | 422 | Tài khoản danh mục không mở được | Tài khoản danh mục (`catalogCode`) không có trong danh mục TT99, là tài khoản tổng hợp (có tài khoản con), hoặc đã hết hiệu lực. | Chọn lại một tài khoản có `leaf = true` từ `GET /api/system-accounts`. |
 | `MEP-ACC-PARENT-INVALID` | 422 | Tài khoản cha không hợp lệ | Cha không có, đã ngừng dùng, thuộc tài khoản danh mục khác, số hiệu con không bắt đầu bằng số hiệu cha và dài hơn, hoặc cha không phải tài khoản chi tiết có số hiệu dài nhất làm tiền tố (đã có tài khoản gần hơn, hoặc chưa chọn cha dù đã có); số hiệu mới là tiền tố của tài khoản đã có (tạo tài khoản tổng hợp trước); bật lại tài khoản con khi cha đã ngừng dùng. | Tải lại danh sách rồi chọn lại cha; hiển thị `detail`. |
 | `MEP-ACC-HAS-ACTIVE-CHILDREN` | 409 | Còn tài khoản con đang dùng | Ngừng dùng tài khoản còn tài khoản con đang dùng. | Đề nghị ngừng dùng các tài khoản con trước. |
+| `MEP-ACC-ACCOUNT-HAS-ENTRIES` | 409 | Tài khoản đã có bút toán | Mở tài khoản chi tiết dưới một tài khoản (chi tiết, hoặc lá của danh mục) đã có bút toán: nó sẽ thành tài khoản tổng hợp còn số phát sinh (ADR 0032). | Hiển thị `detail`; mở tài khoản ngang hàng thay vì tài khoản con. |
+| `MEP-ACC-ACCOUNT-HAS-BALANCE` | 409 | Tài khoản còn số dư | Ngừng dùng tài khoản còn số dư Nợ hoặc Có (ADR 0032). | Hiển thị `detail`; kết chuyển số dư trước. |
+| `MEP-ACC-ACCOUNT-NOT-POSTABLE` | 422 | Tài khoản không hạch toán được | Dòng bút toán dùng tài khoản không có, tổng hợp (có tài khoản con hoặc tài khoản chi tiết), đã ngừng dùng, hoặc chưa (hết) hiệu lực ở ngày hạch toán; `errors[]` theo `lines[i].accountCode` (ADR 0032). | Báo ở ô tài khoản của từng dòng. |
+| `MEP-ACC-UNBALANCED` | 422 | Bút toán không cân | Bút toán dưới hai dòng, hoặc tổng Nợ khác tổng Có (mục 6, ADR 0032). | Hiển thị `detail` cạnh tổng Nợ/Có. |
+| `MEP-ACC-PERIOD-NOT-OPEN` | 422 | Kỳ kế toán không mở | Ngày hạch toán thuộc năm tài chính chưa mở, hoặc kỳ đã khóa (ADR 0032). | Hiển thị `detail`; đổi ngày chứng từ hoặc nhờ Kế toán trưởng mở năm, mở lại kỳ. |
+| `MEP-ACC-FISCAL-YEAR-INVALID` | 409 | Không mở được năm tài chính | Năm đã mở, hoặc không liền kề các năm đã mở (ADR 0032). | Hiển thị `detail`. |
+| `MEP-ACC-PERIOD-ORDER` | 409 | Sai thứ tự khóa hoặc mở lại kỳ | Khóa kỳ khi kỳ trước chưa khóa hoặc kỳ đã khóa; mở lại kỳ khi kỳ sau đã khóa hoặc kỳ đang mở (ADR 0032). | Tải lại danh sách kỳ; hiển thị `detail`. |
+| `MEP-ACC-PERIOD-HAS-PENDING` | 409 | Kỳ còn chứng từ chưa ghi sổ | Khóa kỳ khi còn phiếu kế toán chưa ghi sổ (nháp, chờ duyệt) có ngày trong kỳ (ADR 0032). | Hiển thị `detail`; xử lý các phiếu đó trước. |
+| `MEP-ACC-NOT-REVERSIBLE` | 409 | Phiếu không đảo được | Đảo phiếu kế toán chưa ghi sổ, hoặc đảo chính một phiếu đảo (ADR 0032). | Hiển thị `detail`. |
+| `MEP-ACC-ALREADY-REVERSED` | 409 | Phiếu đã có phiếu đảo | Phiếu đã có phiếu đảo (kể cả phiếu đảo còn nháp; xóa nháp đó thì lập lại được); ADR 0032. | Mở phiếu đảo đã có; hiển thị `detail`. |
 
 Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-API-VALIDATION` (field `code`), không phải mã `ACC`.
 

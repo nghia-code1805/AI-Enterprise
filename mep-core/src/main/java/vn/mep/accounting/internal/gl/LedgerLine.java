@@ -1,0 +1,37 @@
+package vn.mep.accounting.internal.gl;
+
+import java.math.BigDecimal;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Một dòng cần ghi sổ: số hiệu tài khoản như người gọi đưa (kiểm và chuẩn hóa ở {@link GeneralLedger}), Nợ hoặc Có (VND), diễn
+ * giải và chiều phân tích.
+ *
+ * @param accountCode số hiệu tài khoản (danh mục hoặc chi tiết), không phân biệt hoa thường
+ * @param debit       số tiền bên Nợ, {@code 0} nếu dòng ghi Có
+ * @param credit      số tiền bên Có, {@code 0} nếu dòng ghi Nợ
+ * @param partnerType loại đối tượng công nợ, cùng có hoặc cùng không với {@code partnerId}
+ * @param orgUnitId   đơn vị chịu chi phí ({@code md.org_unit})
+ */
+public record LedgerLine(
+        String accountCode,
+        BigDecimal debit,
+        BigDecimal credit,
+        @Nullable String description,
+        @Nullable PartnerType partnerType,
+        @Nullable UUID partnerId,
+        @Nullable UUID orgUnitId) {
+
+    public LedgerLine {
+        Objects.requireNonNull(accountCode, "accountCode");
+        Objects.requireNonNull(debit, "debit");
+        Objects.requireNonNull(credit, "credit");
+    }
+
+    /** Dòng đảo: đổi bên Nợ và Có, giữ nguyên mọi thứ khác. */
+    public LedgerLine reversed() {
+        return new LedgerLine(accountCode, credit, debit, description, partnerType, partnerId, orgUnitId);
+    }
+}

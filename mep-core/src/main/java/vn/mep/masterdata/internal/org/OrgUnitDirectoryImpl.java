@@ -33,4 +33,15 @@ class OrgUnitDirectoryImpl implements OrgUnitDirectory {
                 .list()
                 .isEmpty();
     }
+
+    /** Không khóa: đơn vị không bị xóa ({@code mep_app} không có {@code delete}), trạng thái không quan trọng ở đây. */
+    @Transactional
+    @Override
+    public boolean exists(UUID orgUnitId) {
+        return !jdbc.sql("select 1 from md.org_unit where id = :id")
+                .param("id", orgUnitId)
+                .query(Integer.class)
+                .list()
+                .isEmpty();
+    }
 }

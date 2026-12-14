@@ -1,0 +1,47 @@
+package vn.mep.accounting.internal.gl;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Một bút toán cần ghi vào sổ cái qua {@link GeneralLedger#post}.
+ *
+ * @param orgUnitId         đơn vị (pháp nhân, chi nhánh) của chứng từ nguồn
+ * @param entryDate         ngày hạch toán = ngày chứng từ nguồn; quyết định kỳ
+ * @param source            nguồn
+ * @param sourceDocType     loại chứng từ nguồn ({@code JOURNAL_VOUCHER}…)
+ * @param sourceDocId       id chứng từ nguồn
+ * @param sourceDocNo       số chứng từ nguồn
+ * @param sourceEventId     sự kiện outbox sinh bút toán, bắt buộc khi {@code source} là {@link LedgerSource#EVENT}
+ * @param reversalOfEntryId bút toán bị đảo, khi đây là bút toán đảo
+ * @param description       diễn giải
+ * @param lines             các dòng, theo thứ tự (số dòng đánh từ 1)
+ */
+public record LedgerPosting(
+        UUID orgUnitId,
+        LocalDate entryDate,
+        LedgerSource source,
+        String sourceDocType,
+        UUID sourceDocId,
+        @Nullable String sourceDocNo,
+        @Nullable UUID sourceEventId,
+        @Nullable UUID reversalOfEntryId,
+        String description,
+        List<LedgerLine> lines) {
+
+    public LedgerPosting {
+        Objects.requireNonNull(orgUnitId, "orgUnitId");
+        Objects.requireNonNull(entryDate, "entryDate");
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(sourceDocType, "sourceDocType");
+        Objects.requireNonNull(sourceDocId, "sourceDocId");
+        Objects.requireNonNull(description, "description");
+        lines = List.copyOf(lines);
+        if (source == LedgerSource.EVENT && sourceEventId == null) {
+            throw new IllegalArgumentException("Bút toán từ sự kiện phải có sourceEventId.");
+        }
+    }
+}

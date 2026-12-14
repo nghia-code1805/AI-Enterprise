@@ -1,0 +1,149 @@
+package vn.mep.accounting.internal.voucher;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import vn.mep.accounting.internal.gl.LedgerLine;
+import vn.mep.accounting.internal.gl.PartnerType;
+import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.AuditTrail;
+import vn.mep.platform.kernel.DocumentLine;
+import vn.mep.platform.kernel.TenantEntity;
+
+/**
+ * Dòng của {@link JournalVoucher}, ánh xạ {@code acc.journal_voucher_line}: đúng một bên Nợ hoặc Có dương (VND), kèm đối tượng
+ * công nợ và đơn vị chịu chi phí. Chỉ đổi qua {@link JournalVoucher#replaceLines} (chứng từ gốc kiểm nháp).
+ */
+@Entity
+@Table(schema = "acc", name = "journal_voucher_line")
+@AuditTrail
+public class JournalVoucherLine extends TenantEntity implements DocumentLine {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "journal_voucher_id", nullable = false, updatable = false)
+    private JournalVoucher journalVoucher;
+
+    @Column(name = "line_no", nullable = false, updatable = false)
+    private int lineNo;
+
+    @Column(name = "account_code", nullable = false, length = 20)
+    private String accountCode;
+
+    @Column(name = "debit", nullable = false, precision = 19, scale = 0)
+    private BigDecimal debit;
+
+    @Column(name = "credit", nullable = false, precision = 19, scale = 0)
+    private BigDecimal credit;
+
+    @Column(name = "description")
+    private @Nullable String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "partner_type")
+    private @Nullable PartnerType partnerType;
+
+    @Column(name = "partner_id")
+    private @Nullable UUID partnerId;
+
+    @Column(name = "org_unit_id")
+    private @Nullable UUID orgUnitId;
+
+    /** Dành cho JPA: Hibernate gán {@code journalVoucher} từ cột {@code journal_voucher_id} khi nạp. */
+    protected JournalVoucherLine() {
+        this.accountCode = "";
+        this.debit = BigDecimal.ZERO;
+        this.credit = BigDecimal.ZERO;
+    }
+
+    JournalVoucherLine(JournalVoucher journalVoucher, int lineNo, LedgerLine line) {
+        this.journalVoucher = Objects.requireNonNull(journalVoucher, "journalVoucher");
+        this.lineNo = lineNo;
+        this.accountCode = "";
+        this.debit = BigDecimal.ZERO;
+        this.credit = BigDecimal.ZERO;
+        change(line);
+    }
+
+    @Override
+    public String documentType() {
+        return JournalVoucher.DOCUMENT_TYPE;
+    }
+
+    @Override
+    public UUID documentId() {
+        return journalVoucher.requireId();
+    }
+
+    /** Đổi nội dung dòng (số dòng giữ nguyên); người gọi đã kiểm dòng đúng dạng ({@code GeneralLedger.requireWellFormed}). */
+    void change(LedgerLine line) {
+        this.accountCode = line.accountCode().strip();
+        this.debit = Amounts.vnd(line.debit());
+        this.credit = Amounts.vnd(line.credit());
+        this.description = line.description();
+        this.partnerType = line.partnerType();
+        this.partnerId = line.partnerId();
+        this.orgUnitId = line.orgUnitId();
+    }
+
+    /** Dòng dưới dạng đầu vào của sổ cái. */
+    public LedgerLine toLedgerLine() {
+        return new LedgerLine(accountCode, debit, credit, description, partnerType, partnerId, orgUnitId);
+    }
+
+    public int getLineNo() {
+        return lineNo;
+    }
+
+    public String getAccountCode() {
+        return accountCode;
+    }
+
+    public BigDecimal getDebit() {
+        return debit;
+    }
+
+    public BigDecimal getCredit() {
+        return credit;
+    }
+
+    public @Nullable String getDescription() {
+        return description;
+    }
+
+    public @Nullable PartnerType getPartnerType() {
+        return partnerType;
+    }
+
+    public @Nullable UUID getPartnerId() {
+        return partnerId;
+    }
+
+    public @Nullable UUID getOrgUnitId() {
+        return orgUnitId;
+    }
+
+    /** Nội dung của dòng trong mã băm của phiếu (giá trị đã chuẩn hóa scale như cột). */
+    Map<String, @Nullable Object> contentForHash() {
+        Map<String, @Nullable Object> content = new LinkedHashMap<>();
+        content.put("lineNo", lineNo);
+        content.put("accountCode", accountCode);
+        content.put("debit", debit);
+        content.put("credit", credit);
+        content.put("description", description);
+        content.put("partnerType", partnerType);
+        content.put("partnerId", partnerId);
+        content.put("orgUnitId", orgUnitId);
+        return content;
+    }
+}

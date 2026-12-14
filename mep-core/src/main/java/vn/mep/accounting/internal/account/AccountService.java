@@ -1,8 +1,10 @@
 package vn.mep.accounting.internal.account;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -12,31 +14,35 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.AccountingErrorCode;
+import vn.mep.accounting.internal.AccountingLocks;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
-import vn.mep.platform.kernel.TenantContext;
 
 /**
  * Tài khoản kế toán chi tiết của tenant (ADR 0029); quyền {@code accounting.account:*} kiểm ở đây. Số hiệu duy nhất trong tenant và
- * không trùng danh mục TT99: kiểm dưới khóa advisory theo tenant để hai request đồng thời không cùng thấy "chưa có số hiệu này".
+ * không trùng danh mục TT99: kiểm dưới khóa advisory độc quyền {@link AccountingLocks#ACCOUNT_TREE} của tenant để hai request đồng
+ * thời không cùng thấy "chưa có số hiệu này". Ghi sổ giữ khóa đó ở chế độ chia sẻ (ADR 0032), nên mở tài khoản con dưới tài
+ * khoản đã có bút toán và ngừng dùng tài khoản còn số dư không lọt giữa lúc kiểm và lúc ghi sổ.
  */
 @Service
 public class AccountService {
 
     private static final String TOPIC = "acc.account";
-    private static final String LOCK = "acc.account";
 
     private final AccountRepository accounts;
     private final JdbcClient jdbc;
+    private final AccountingLocks locks;
     private final PlatformApi platform;
     private final Clock clock;
 
-    AccountService(AccountRepository accounts, JdbcClient jdbc, PlatformApi platform, Clock clock) {
+    AccountService(
+            AccountRepository accounts, JdbcClient jdbc, AccountingLocks locks, PlatformApi platform, Clock clock) {
         this.accounts = accounts;
         this.jdbc = jdbc;
+        this.locks = locks;
         this.platform = platform;
         this.clock = clock;
     }
@@ -59,14 +65,17 @@ public class AccountService {
      * {@code parentId} phải trỏ đúng nó; chưa có thì {@code parentId} phải trống. Không tạo được tài khoản mà số hiệu là tiền tố của
      * tài khoản đã có (tài khoản tổng hợp tạo trước con của nó).
      *
+     * Tài khoản sẽ thành tổng hợp (cha chi tiết, hoặc nút lá danh mục khi chưa có cha) không được đã có bút toán: số phát sinh
+     * của nó sẽ không còn thuộc tài khoản lá nào (ADR 0032).
+     *
      * @throws BusinessException {@code VALIDATION} khi số hiệu không nối tiếp nút danh mục; {@code SYSTEM_ACCOUNT_INVALID},
-     *     {@code PARENT_INVALID}, {@code CODE_TAKEN}
+     *     {@code PARENT_INVALID}, {@code CODE_TAKEN}, {@code ACCOUNT_HAS_ENTRIES}
      */
     @PreAuthorize("hasAuthority('accounting.account:create')")
     @Transactional
     public Account create(String code, String name, String catalogCode, @Nullable UUID parentId) {
         requireExtends(code, catalogCode);
-        lock();
+        locks.exclusive(AccountingLocks.ACCOUNT_TREE);
         String systemCode = requireOpenLeaf(catalogCode);
         Ancestor ancestor = nearestAncestor(code);
         if (parentId != null) {
@@ -88,6 +97,10 @@ public class AccountService {
                             + "\"; chọn nó làm tài khoản cha");
         }
         requireCodeFree(code);
+        requireNoEntries(
+                parentId == null
+                        ? catalogCode
+                        : Objects.requireNonNull(ancestor).code());
         if (accounts.existsByCodeStartingWithIgnoreCase(code)) {
             throw new BusinessException(
                     AccountingErrorCode.PARENT_INVALID,
@@ -100,13 +113,17 @@ public class AccountService {
     }
 
     /**
-     * Đổi tên, ngừng dùng hoặc bật lại. Ngừng dùng đi từ dưới lên; bật lại cần tài khoản cha đang dùng.
+     * Đổi tên, ngừng dùng hoặc bật lại. Ngừng dùng đi từ dưới lên và chỉ khi tài khoản không còn số dư (ADR 0032); bật lại cần
+     * tài khoản cha đang dùng. Khóa cây tài khoản <b>trước</b> khi khóa dòng, cùng thứ tự với {@link #create}, để hai thao tác
+     * không chờ nhau vòng tròn.
      *
-     * @throws BusinessException {@code HAS_ACTIVE_CHILDREN}, {@code PARENT_INVALID}, hoặc 409 khi {@code expectedVersion} lệch
+     * @throws BusinessException {@code HAS_ACTIVE_CHILDREN}, {@code ACCOUNT_HAS_BALANCE}, {@code PARENT_INVALID}, hoặc 409 khi
+     *     {@code expectedVersion} lệch
      */
     @PreAuthorize("hasAuthority('accounting.account:update')")
     @Transactional
     public Account update(UUID id, long expectedVersion, String name, AccountStatus status) {
+        locks.exclusive(AccountingLocks.ACCOUNT_TREE);
         Account account = accounts.findForUpdate(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(account, expectedVersion);
         if (status == AccountStatus.INACTIVE && account.getStatus() == AccountStatus.ACTIVE) {
@@ -114,6 +131,18 @@ public class AccountService {
                 throw new BusinessException(
                         AccountingErrorCode.HAS_ACTIVE_CHILDREN,
                         "Tài khoản \"" + account.getCode() + "\" còn tài khoản con đang dùng; ngừng dùng chúng trước");
+            }
+            BigDecimal balance = jdbc.sql("""
+                            select coalesce(sum(debit - credit), 0) from acc.journal_line where account_code = :code
+                            """)
+                    .param("code", account.getCode())
+                    .query(BigDecimal.class)
+                    .single();
+            if (balance.signum() != 0) {
+                throw new BusinessException(
+                        AccountingErrorCode.ACCOUNT_HAS_BALANCE,
+                        "Tài khoản \"" + account.getCode() + "\" còn số dư " + balance.toPlainString()
+                                + "; kết chuyển hết số dư trước khi ngừng dùng");
             }
         } else if (status == AccountStatus.ACTIVE && account.getStatus() == AccountStatus.INACTIVE) {
             UUID parentId = account.getParentId();
@@ -234,11 +263,19 @@ public class AccountService {
         }
     }
 
-    private void lock() {
-        jdbc.sql("select pg_advisory_xact_lock(hashtext(:resource), hashtext(cast(:tenant as text)))")
-                .param("resource", LOCK)
-                .param("tenant", TenantContext.requireTenantId())
-                .query(resultSet -> {});
+    /** Tài khoản {@code code} (số hiệu như đã ghi sổ) chưa có dòng bút toán nào. */
+    private void requireNoEntries(String code) {
+        Boolean hasEntries = jdbc.sql("select exists (select 1 from acc.journal_line where account_code = :code)")
+                .param("code", code)
+                .query(Boolean.class)
+                .single();
+        if (hasEntries) {
+            throw new BusinessException(
+                    AccountingErrorCode.ACCOUNT_HAS_ENTRIES,
+                    "Tài khoản \"" + code
+                            + "\" đã có bút toán nên không mở tài khoản con dưới nó được (nó sẽ thành tài khoản"
+                            + " tổng hợp còn số phát sinh)");
+        }
     }
 
     private static BusinessException notFound(UUID id) {
