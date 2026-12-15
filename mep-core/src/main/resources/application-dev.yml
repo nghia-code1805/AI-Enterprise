@@ -75,6 +75,9 @@ mep:
         - accounting.account:create
         - masterdata.customer:read
         - masterdata.supplier:read
+        - masterdata.customer-supplier-link:read
+        - masterdata.customer-supplier-link:create
+        - masterdata.customer-supplier-link:cancel
       # chief.a: kế toán trưởng, duyệt bút toán và khóa kỳ
       0193a000-0000-7000-8000-0000000000a4:
         - accounting.journal:read
@@ -99,6 +102,10 @@ mep:
         - masterdata.customer:cancel
         - masterdata.customer-credit-limit:update
         - masterdata.supplier:cancel
+        - masterdata.customer-supplier-link:read
+        - masterdata.customer-supplier-link:approve
+        - masterdata.customer-supplier-link:update
+        - masterdata.customer-supplier-link:cancel
       # admin.b (tenant B)
       0193a000-0000-7000-8000-0000000000b0:
         - platform.user:read

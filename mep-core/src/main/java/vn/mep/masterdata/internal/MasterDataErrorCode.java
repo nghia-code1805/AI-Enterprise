@@ -42,7 +42,13 @@ public enum MasterDataErrorCode implements ErrorCode {
     ITEM_INVALID("MEP-MD-ITEM-INVALID", 422, "Thông tin mặt hàng không hợp lệ"),
 
     /** Quy đổi đơn vị tính không hợp lệ (hệ số, đơn vị trùng đơn vị cơ sở). */
-    CONVERSION_INVALID("MEP-MD-CONVERSION-INVALID", 422, "Quy đổi đơn vị tính không hợp lệ");
+    CONVERSION_INVALID("MEP-MD-CONVERSION-INVALID", 422, "Quy đổi đơn vị tính không hợp lệ"),
+
+    /** Khách hàng hoặc nhà cung cấp đã có liên kết bù trừ đang chờ duyệt hoặc đang hiệu lực (mỗi bên tối đa một). */
+    LINK_EXISTS("MEP-MD-LINK-EXISTS", 409, "Đã có liên kết bù trừ"),
+
+    /** Khách hàng và nhà cung cấp không cùng mã số thuế gốc (10 chữ số đầu), hoặc một bên chưa có mã số thuế. */
+    LINK_TAX_CODE_MISMATCH("MEP-MD-LINK-TAX-CODE-MISMATCH", 422, "Hai bên không cùng mã số thuế");
 
     private final String code;
     private final int httpStatus;

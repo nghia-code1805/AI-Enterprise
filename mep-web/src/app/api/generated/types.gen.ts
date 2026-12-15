@@ -113,6 +113,37 @@ export type CustomerCreditLimitRequest = {
     creditLimit: string;
 };
 
+export type CustomerSupplierLinkCreateRequest = {
+    customerId: string;
+    effectiveFrom: string;
+    note: string | null;
+    supplierId: string;
+};
+
+export type CustomerSupplierLinkSuggestionView = {
+    customerCode: string;
+    customerId: string;
+    customerName: string;
+    supplierCode: string;
+    supplierId: string;
+    supplierName: string;
+    taxCode: string;
+};
+
+export type CustomerSupplierLinkView = {
+    approvedAt: string | null;
+    approvedBy: string | null;
+    createdBy: string | null;
+    customerId: string;
+    effectiveFrom: string;
+    id: string;
+    note: string | null;
+    status: LinkStatus;
+    supplierId: string;
+    taxCode: string;
+    updatedBy: string | null;
+};
+
 export type CustomerUpdateRequest = {
     address: string | null;
     name: string;
@@ -447,6 +478,8 @@ export type LineResult = {
     username: string | null;
 };
 
+export type LinkStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'CANCELLED';
+
 export type LocationCreateRequest = {
     code: string;
     locationType: LocationType;
@@ -541,6 +574,22 @@ export type PageResultAccountRequestView = {
 
 export type PageResultAccountView = {
     items: Array<AccountView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultCustomerSupplierLinkSuggestionView = {
+    items: Array<CustomerSupplierLinkSuggestionView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultCustomerSupplierLinkView = {
+    items: Array<CustomerSupplierLinkView>;
     page: number;
     size: number;
     totalItems: number;
@@ -1397,6 +1446,205 @@ export type Update10Responses = {
 };
 
 export type Update10Response = Update10Responses[keyof Update10Responses];
+
+export type ListCustomerSupplierLinksData = {
+    body?: never;
+    path?: never;
+    query: {
+        pageQuery: PageQuery;
+        status?: LinkStatus;
+        customerId?: string | null;
+        supplierId?: string | null;
+    };
+    url: '/api/customer-supplier-links';
+};
+
+export type ListCustomerSupplierLinksErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListCustomerSupplierLinksError = ListCustomerSupplierLinksErrors[keyof ListCustomerSupplierLinksErrors];
+
+export type ListCustomerSupplierLinksResponses = {
+    /**
+     * OK
+     */
+    200: PageResultCustomerSupplierLinkView;
+};
+
+export type ListCustomerSupplierLinksResponse = ListCustomerSupplierLinksResponses[keyof ListCustomerSupplierLinksResponses];
+
+export type CreateCustomerSupplierLinkData = {
+    body: CustomerSupplierLinkCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/customer-supplier-links';
+};
+
+export type CreateCustomerSupplierLinkErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CreateCustomerSupplierLinkError = CreateCustomerSupplierLinkErrors[keyof CreateCustomerSupplierLinkErrors];
+
+export type CreateCustomerSupplierLinkResponses = {
+    /**
+     * OK
+     */
+    200: CustomerSupplierLinkView;
+};
+
+export type CreateCustomerSupplierLinkResponse = CreateCustomerSupplierLinkResponses[keyof CreateCustomerSupplierLinkResponses];
+
+export type ListCustomerSupplierLinkSuggestionsData = {
+    body?: never;
+    path?: never;
+    query: {
+        pageQuery: PageQuery;
+    };
+    url: '/api/customer-supplier-links/suggestions';
+};
+
+export type ListCustomerSupplierLinkSuggestionsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListCustomerSupplierLinkSuggestionsError = ListCustomerSupplierLinkSuggestionsErrors[keyof ListCustomerSupplierLinkSuggestionsErrors];
+
+export type ListCustomerSupplierLinkSuggestionsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultCustomerSupplierLinkSuggestionView;
+};
+
+export type ListCustomerSupplierLinkSuggestionsResponse = ListCustomerSupplierLinkSuggestionsResponses[keyof ListCustomerSupplierLinkSuggestionsResponses];
+
+export type GetCustomerSupplierLinkData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-supplier-links/{id}';
+};
+
+export type GetCustomerSupplierLinkErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetCustomerSupplierLinkError = GetCustomerSupplierLinkErrors[keyof GetCustomerSupplierLinkErrors];
+
+export type GetCustomerSupplierLinkResponses = {
+    /**
+     * OK
+     */
+    200: CustomerSupplierLinkView;
+};
+
+export type GetCustomerSupplierLinkResponse = GetCustomerSupplierLinkResponses[keyof GetCustomerSupplierLinkResponses];
+
+export type ApproveCustomerSupplierLinkData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-supplier-links/{id}/approve';
+};
+
+export type ApproveCustomerSupplierLinkErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ApproveCustomerSupplierLinkError = ApproveCustomerSupplierLinkErrors[keyof ApproveCustomerSupplierLinkErrors];
+
+export type ApproveCustomerSupplierLinkResponses = {
+    /**
+     * OK
+     */
+    200: CustomerSupplierLinkView;
+};
+
+export type ApproveCustomerSupplierLinkResponse = ApproveCustomerSupplierLinkResponses[keyof ApproveCustomerSupplierLinkResponses];
+
+export type CancelCustomerSupplierLinkData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-supplier-links/{id}/cancel';
+};
+
+export type CancelCustomerSupplierLinkErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CancelCustomerSupplierLinkError = CancelCustomerSupplierLinkErrors[keyof CancelCustomerSupplierLinkErrors];
+
+export type CancelCustomerSupplierLinkResponses = {
+    /**
+     * OK
+     */
+    200: CustomerSupplierLinkView;
+};
+
+export type CancelCustomerSupplierLinkResponse = CancelCustomerSupplierLinkResponses[keyof CancelCustomerSupplierLinkResponses];
+
+export type DeactivateCustomerSupplierLinkData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-supplier-links/{id}/deactivate';
+};
+
+export type DeactivateCustomerSupplierLinkErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type DeactivateCustomerSupplierLinkError = DeactivateCustomerSupplierLinkErrors[keyof DeactivateCustomerSupplierLinkErrors];
+
+export type DeactivateCustomerSupplierLinkResponses = {
+    /**
+     * OK
+     */
+    200: CustomerSupplierLinkView;
+};
+
+export type DeactivateCustomerSupplierLinkResponse = DeactivateCustomerSupplierLinkResponses[keyof DeactivateCustomerSupplierLinkResponses];
 
 export type List9Data = {
     body?: never;

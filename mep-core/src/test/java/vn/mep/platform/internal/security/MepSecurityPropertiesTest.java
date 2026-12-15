@@ -92,7 +92,10 @@ class MepSecurityPropertiesTest {
                         "accounting.account:read",
                         "accounting.account:create",
                         "masterdata.customer:read",
-                        "masterdata.supplier:read");
+                        "masterdata.supplier:read",
+                        "masterdata.customer-supplier-link:read",
+                        "masterdata.customer-supplier-link:create",
+                        "masterdata.customer-supplier-link:cancel");
         assertThat(properties.staticGrants().get(CHIEF_A))
                 .containsExactly(
                         "accounting.journal:read",
@@ -116,7 +119,11 @@ class MepSecurityPropertiesTest {
                         "masterdata.supplier:approve",
                         "masterdata.customer:cancel",
                         "masterdata.customer-credit-limit:update",
-                        "masterdata.supplier:cancel");
+                        "masterdata.supplier:cancel",
+                        "masterdata.customer-supplier-link:read",
+                        "masterdata.customer-supplier-link:approve",
+                        "masterdata.customer-supplier-link:update",
+                        "masterdata.customer-supplier-link:cancel");
         assertThat(properties.staticGrants().get(ADMIN_A))
                 .isEqualTo(properties.staticGrants().get(ADMIN_B));
         assertThat(properties.staticGrants().get(ADMIN_A))
