@@ -72,7 +72,14 @@ public enum AccountingErrorCode implements ErrorCode {
     CLEARING_INVALID("MEP-ACC-CLEARING-INVALID", 422, "Lần khớp công nợ không hợp lệ"),
 
     /** Hủy lần khớp đã hủy, hoặc lần khớp của chứng từ bù trừ (sửa bằng phiếu đảo); ADR 0034. */
-    CLEARING_INVALID_STATE("MEP-ACC-CLEARING-INVALID-STATE", 409, "Lần khớp không hủy được");
+    CLEARING_INVALID_STATE("MEP-ACC-CLEARING-INVALID-STATE", 409, "Lần khớp không hủy được"),
+
+    /**
+     * Chứng từ bù trừ không hợp lệ (ADR 0034): hai bên chưa có liên kết bù trừ đang hiệu lực, khoản mở không thuộc khách hàng
+     * (131 bên Nợ) hay nhà cung cấp (331 bên Có) của chứng từ, vượt số còn mở, hai bên lệch, hoặc vượt số nhỏ hơn giữa phải thu
+     * và phải trả.
+     */
+    NETTING_INVALID("MEP-ACC-NETTING-INVALID", 422, "Chứng từ bù trừ không hợp lệ");
 
     private final String code;
     private final int httpStatus;

@@ -97,10 +97,11 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Loại đối tượng công nợ trên dòng bút toán (`CUSTOMER`, `SUPPLIER`) | `PartnerType` | cột `partner_type` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
 | Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |
 | Dòng công nợ mở (mỗi dòng sổ cái 131/331 có đối tượng; số còn mở giảm khi khớp; ADR 0034) | `OpenItem` | `acc.open_item` | accounting |
-| Lần khớp công nợ (đích danh `REFERENCE`, khi đảo `REVERSAL`, bằng tay `MANUAL`, bù trừ `NETTING`; hủy được trừ `NETTING`) | `Clearing` | `acc.clearing` | accounting |
+| Lần khớp công nợ (đích danh `REFERENCE`, khi đảo `REVERSAL`, bằng tay `MANUAL`, bù trừ `NETTING`; hủy bằng tay được trừ `NETTING`, lần `NETTING` chỉ hủy khi đảo chứng từ bù trừ) | `Clearing` | `acc.clearing` | accounting |
 | Dòng của lần khớp (khoản mở và phần được khớp; chỉ thêm) | `ClearingLine` | `acc.clearing_line` | accounting |
 | Chứng từ mà dòng sổ cái chỉ đích danh là đóng (thu tiền cho hóa đơn X) | `SettledDocument` | `acc.open_item.settles_doc_*`, `acc.posting_rule_line.settle_doc_*` | accounting |
-| Sổ công nợ mở: nơi duy nhất ghi khoản mở và lần khớp (sinh khoản, khớp tự động, khớp tay, hủy) | `OpenItemBook` | — | accounting |
+| Sổ công nợ mở: nơi duy nhất ghi khoản mở và lần khớp (sinh khoản, khớp tự động, khớp tay, hủy, khớp bù trừ) | `OpenItemBook` | — | accounting |
+| Chứng từ bù trừ công nợ ACC-NET (chứng từ `NETTING_VOUCHER`, số `BTCN-…`; cặp đã liên kết, mỗi dòng một khoản mở phải thu hoặc phải trả; duyệt đủ cấp thì ghi Nợ 331 / Có 131 và khớp `NETTING`; ADR 0034) | `NettingVoucher`, `NettingVoucherLine` | `acc.netting_voucher`, `acc.netting_voucher_line` | accounting |
 | Bên nghe bút toán vừa ghi, chạy trong transaction của `GeneralLedger.post` | `PostedEntryListener` | — | accounting |
 | Tài sản cố định | `FixedAsset` | `acc.fixed_asset` | accounting |
 | Bảng tính giá thành | `CostSheet` | `acc.cost_sheet` | accounting |
@@ -134,7 +135,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FIN-PAY | Trả tiền nhà cung cấp | finance | `SupplierPaymentMade` |
 | FIN-SAL | Chi lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành | accounting (job giá thành) | — (nội bộ) |
-| ACC-NET | Bù trừ công nợ | accounting | — (nội bộ) |
+| ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
 | ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển | accounting (job cuối kỳ) | — (nội bộ) |
 
 Phiếu kho của SAL-DLV, PUR-GR, MFG-ISS, MFG-RCV vẫn do module inventory ghi (nguyên tắc 3: tồn chỉ đổi qua phiếu kho); module nghiệp vụ gọi `InventoryApi` rồi phát sự kiện của mình.

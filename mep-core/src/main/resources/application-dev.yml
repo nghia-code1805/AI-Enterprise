@@ -73,6 +73,8 @@ mep:
         - accounting.posting-event:post
         - accounting.open-item:read
         - accounting.open-item:update
+        - accounting.netting:read
+        - accounting.netting:create
         - accounting.account:read
         - accounting.account:create
         - masterdata.customer:read
@@ -97,6 +99,8 @@ mep:
         - accounting.open-item:read
         - accounting.open-item:update
         - accounting.open-item:cancel
+        - accounting.netting:read
+        - accounting.netting:approve
         - accounting.account:read
         - accounting.account:create
         - accounting.account:update

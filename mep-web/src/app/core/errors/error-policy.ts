@@ -123,6 +123,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-ACC-PARTNER-REQUIRED': 'show-detail',
   'MEP-ACC-CLEARING-INVALID': 'show-detail',
   'MEP-ACC-CLEARING-INVALID-STATE': 'conflict-reload',
+  'MEP-ACC-NETTING-INVALID': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

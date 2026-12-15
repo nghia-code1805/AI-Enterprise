@@ -1,5 +1,6 @@
 package vn.mep.masterdata.internal.partner;
 
+import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -44,6 +45,24 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public boolean supplierExists(UUID supplierId) {
         return exists("select 1 from md.supplier where id = :id", supplierId);
+    }
+
+    @Transactional
+    @Override
+    public boolean customerSupplierLinked(UUID customerId, UUID supplierId, LocalDate onDate) {
+        return !jdbc.sql("""
+                        select 1 from md.customer_supplier_link
+                        where customer_id = :customer and supplier_id = :supplier and status = :status
+                          and effective_from <= :onDate
+                        for share
+                        """)
+                .param("customer", customerId)
+                .param("supplier", supplierId)
+                .param("status", LinkStatus.ACTIVE.name())
+                .param("onDate", onDate)
+                .query(Integer.class)
+                .list()
+                .isEmpty();
     }
 
     private boolean exists(String sql, UUID id) {

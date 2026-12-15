@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,11 +40,15 @@ import vn.mep.platform.kernel.TenantContext;
  *       bút toán gốc ({@code REVERSAL}); dòng chỉ đích danh chứng từ X với khoản mở của X, và ngược lại khoản của chứng từ vừa
  *       ghi với các khoản đang chỉ đích danh nó ({@code REFERENCE}). Phần thừa nằm lại làm khoản mở.</li>
  *   <li>{@link #clearManually}, {@link #cancel}: khớp tay và hủy lần khớp.</li>
+ *   <li>{@link #nettingProblems}, {@link #applyNetting}: kiểm và khớp {@code NETTING} của chứng từ bù trừ; đảo bút toán bù trừ
+ *       thì {@link #posted} hủy các lần khớp {@code NETTING} của bút toán gốc trước khi khớp đảo, nên hóa đơn mở lại như trước
+ *       khi bù trừ.</li>
  * </ul>
  * Mọi thao tác giữ khóa advisory độc quyền theo đối tượng ({@code AccountingLocks.exclusiveRecord}, xếp theo id, nên hai lần
  * ghi nhiều đối tượng không chờ vòng): đây là chỗ xếp hàng, rồi mới khóa các khoản mở {@code FOR UPDATE} và đọc số còn mở. Khi
  * ghi sổ, khóa đối tượng đến sau khóa chia sẻ của cây tài khoản và khóa kỳ (thứ tự ở {@code AccountingLocks}); thao tác khớp tay
- * và hủy không ghi sổ nên không đụng hai khóa đó. Lát bù trừ (gọi ghi sổ) phải theo đúng thứ tự này. Không kiểm quyền: người gọi đã kiểm (ghi sổ, hoặc
+ * và hủy không ghi sổ nên không đụng hai khóa đó. Chứng từ bù trừ khớp {@code NETTING} sau khi ghi sổ, trong cùng transaction,
+ * nên khóa đối tượng của nó cũng đến sau hai khóa kia. Không kiểm quyền: người gọi đã kiểm (ghi sổ, hoặc
  * {@link OpenItemService}). Chạy trong transaction của người gọi.
  */
 @Component
@@ -52,8 +57,22 @@ public class OpenItemBook implements PostedEntryListener {
     static final String ITEM_TOPIC = "acc.open_item";
     static final String CLEARING_TOPIC = "acc.clearing";
 
-    /** Một phần của lần khớp tay: khoản mở và số khớp. */
+    /** Một phần của lần khớp tay hoặc một dòng của chứng từ bù trừ: khoản mở và số khớp. */
     public record Part(UUID openItemId, BigDecimal amount) {}
+
+    /** Khoản mở như chứng từ bù trừ cần để dựng dòng: tài khoản, cấp 1, đối tượng, bên, số còn mở, ngày chứng từ gốc. */
+    public record NettingItem(
+            UUID id,
+            String accountCode,
+            String systemCode,
+            PartnerType partnerType,
+            UUID partnerId,
+            ItemSide side,
+            BigDecimal openAmount,
+            LocalDate docDate) {}
+
+    private static final String NETTING_COLUMNS =
+            "id, account_code, system_code, partner_type, partner_id, side, open_amount, doc_date";
 
     private record Row(
             UUID id,
@@ -101,6 +120,9 @@ public class OpenItemBook implements PostedEntryListener {
             items.add(insertItem(entry.entryId(), posting, line));
         }
         UUID reversalOf = posting.reversalOfEntryId();
+        if (reversalOf != null) {
+            releaseNetting(reversalOf, posting);
+        }
         for (int i = 0; i < items.size(); i++) {
             Row item = items.get(i);
             BigDecimal remaining = item.openAmount();
@@ -254,6 +276,215 @@ public class OpenItemBook implements PostedEntryListener {
                     AccountingErrorCode.CLEARING_INVALID_STATE,
                     "Lần khớp của chứng từ bù trừ không hủy được: lập phiếu đảo chứng từ bù trừ.");
         }
+        release(clearingId, reason);
+    }
+
+    /**
+     * Kiểm nội dung chứng từ bù trừ ngày {@code docDate} (ADR 0034): mỗi dòng là khoản mở phải thu (131, bên Nợ) của
+     * {@code customerId} hoặc phải trả (331, bên Có) của {@code supplierId}, phát sinh không sau {@code docDate}, số không vượt
+     * số còn mở; có dòng ở cả hai bên và hai bên bằng nhau; số bù trừ không vượt số nhỏ hơn giữa phải thu và phải trả (số còn
+     * mở của các khoản phát sinh đến hết {@code docDate}). Không khóa: dùng khi lập và trình; {@link #applyNetting} kiểm lại
+     * dưới khóa.
+     *
+     * @return lỗi theo trường ({@code lines[i].openItemId}, {@code lines[i].amount}, {@code lines}); rỗng là hợp lệ
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<FieldViolation> nettingProblems(UUID customerId, UUID supplierId, LocalDate docDate, List<Part> parts) {
+        return nettingProblems(customerId, supplierId, docDate, parts, nettingItems(parts, false), null);
+    }
+
+    /** Khoản mở của các dòng chứng từ bù trừ theo id (không khóa); khoản không có thì vắng trong kết quả. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, NettingItem> nettingItems(List<Part> parts) {
+        return nettingItems(parts, false);
+    }
+
+    /**
+     * Khớp {@code NETTING} của chứng từ bù trừ, gọi ngay sau {@code GeneralLedger.post} của bút toán bù trừ {@code entryId} (cùng
+     * transaction): dòng bút toán số {@code i + 1} ứng với {@code parts[i]} (Có 131 cho phải thu, Nợ 331 cho phải trả), khoản mở
+     * của nó khớp với khoản mà dòng chứng từ chọn, mỗi dòng một lần khớp. Kiểm lại toàn bộ nội dung dưới khóa đối tượng và
+     * {@code FOR UPDATE}.
+     *
+     * @throws BusinessException {@code NETTING_INVALID} khi nội dung không còn hợp lệ (khoản đã được khớp chỗ khác…)
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void applyNetting(UUID entryId, UUID customerId, UUID supplierId, LocalDate docDate, List<Part> parts) {
+        lockPartners(List.of(customerId, supplierId));
+        Map<UUID, NettingItem> selected = nettingItems(parts, true);
+        List<FieldViolation> violations = nettingProblems(customerId, supplierId, docDate, parts, selected, entryId);
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    AccountingErrorCode.NETTING_INVALID, "Chứng từ bù trừ không còn hợp lệ lúc ghi sổ.", violations);
+        }
+        List<NettingItem> created = jdbc.sql("""
+                        select oi.id, oi.account_code, oi.system_code, oi.partner_type, oi.partner_id, oi.side, oi.open_amount,
+                            oi.doc_date
+                        from acc.open_item oi join acc.journal_line jl on jl.id = oi.journal_line_id
+                        where oi.journal_entry_id = :entry
+                        order by jl.line_no
+                        for update of oi
+                        """)
+                .param("entry", entryId)
+                .query(OpenItemBook::nettingItem)
+                .list();
+        if (created.size() != parts.size()) {
+            throw new IllegalStateException("Bút toán bù trừ " + entryId + " có " + created.size() + " khoản mở cho "
+                    + parts.size() + " dòng.");
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            Part part = parts.get(i);
+            NettingItem own = created.get(i);
+            NettingItem chosen = Objects.requireNonNull(selected.get(part.openItemId()));
+            if (!own.accountCode().equals(chosen.accountCode())
+                    || !own.partnerId().equals(chosen.partnerId())
+                    || own.side() != chosen.side().opposite()
+                    || own.openAmount().compareTo(part.amount()) != 0) {
+                throw new IllegalStateException("Dòng " + (i + 1) + " của bút toán bù trừ " + entryId
+                        + " không phải ảnh đổi bên của khoản mở " + chosen.id());
+            }
+            Map<UUID, BigDecimal> pair = new LinkedHashMap<>();
+            pair.put(own.id(), part.amount());
+            pair.put(chosen.id(), part.amount());
+            insertClearing(
+                    ClearingKind.NETTING,
+                    entryId,
+                    own.accountCode(),
+                    own.partnerType(),
+                    own.partnerId(),
+                    part.amount(),
+                    null,
+                    pair);
+        }
+    }
+
+    private Map<UUID, NettingItem> nettingItems(List<Part> parts, boolean lock) {
+        Map<UUID, NettingItem> items = new LinkedHashMap<>();
+        if (parts.isEmpty()) {
+            return items;
+        }
+        jdbc.sql("select " + NETTING_COLUMNS + " from acc.open_item where id in (:ids) order by id"
+                        + (lock ? " for update" : ""))
+                .param("ids", parts.stream().map(Part::openItemId).distinct().toList())
+                .query(OpenItemBook::nettingItem)
+                .list()
+                .forEach(item -> items.put(item.id(), item));
+        return items;
+    }
+
+    private List<FieldViolation> nettingProblems(
+            UUID customerId,
+            UUID supplierId,
+            LocalDate docDate,
+            List<Part> parts,
+            Map<UUID, NettingItem> items,
+            @Nullable UUID excludedEntry) {
+        List<FieldViolation> violations = new ArrayList<>();
+        BigDecimal receivable = BigDecimal.ZERO;
+        BigDecimal payable = BigDecimal.ZERO;
+        for (int i = 0; i < parts.size(); i++) {
+            Part part = parts.get(i);
+            NettingItem item = items.get(part.openItemId());
+            String prefix = "lines[" + i + "].";
+            if (item == null) {
+                violations.add(new FieldViolation(prefix + "openItemId", "Không có khoản mở này."));
+                continue;
+            }
+            PartnerType kind = GeneralLedger.receivablePartnerOf(item.systemCode());
+            boolean isReceivable = kind == PartnerType.CUSTOMER
+                    && item.partnerId().equals(customerId)
+                    && item.side() == ItemSide.DEBIT;
+            boolean isPayable = kind == PartnerType.SUPPLIER
+                    && item.partnerId().equals(supplierId)
+                    && item.side() == ItemSide.CREDIT;
+            if (!isReceivable && !isPayable) {
+                violations.add(new FieldViolation(
+                        prefix + "openItemId",
+                        "Không phải phải thu 131 (bên Nợ) của khách hàng hay phải trả 331 (bên Có) của nhà cung cấp"
+                                + " của chứng từ."));
+                continue;
+            }
+            if (item.docDate().isAfter(docDate)) {
+                violations.add(new FieldViolation(
+                        prefix + "openItemId",
+                        "Khoản mở phát sinh ngày " + item.docDate() + ", sau ngày chứng từ bù trừ."));
+                continue;
+            }
+            if (part.amount().compareTo(item.openAmount()) > 0) {
+                violations.add(new FieldViolation(
+                        prefix + "amount", "Vượt số còn mở " + item.openAmount().toPlainString() + "."));
+            }
+            if (isReceivable) {
+                receivable = receivable.add(part.amount());
+            } else {
+                payable = payable.add(part.amount());
+            }
+        }
+        if (!violations.isEmpty()) {
+            return violations;
+        }
+        if (receivable.signum() == 0 || payable.signum() == 0 || receivable.compareTo(payable) != 0) {
+            violations.add(new FieldViolation(
+                    "lines",
+                    "Cần dòng phải thu và dòng phải trả, tổng hai bên bằng nhau (phải thu " + receivable.toPlainString()
+                            + ", phải trả " + payable.toPlainString() + ")."));
+            return violations;
+        }
+        BigDecimal netReceivable = netBalance(customerId, PartnerType.CUSTOMER, ItemSide.DEBIT, docDate, excludedEntry);
+        BigDecimal netPayable = netBalance(supplierId, PartnerType.SUPPLIER, ItemSide.CREDIT, docDate, excludedEntry);
+        if (receivable.compareTo(netReceivable.min(netPayable)) > 0) {
+            violations.add(new FieldViolation(
+                    "lines",
+                    "Số bù trừ " + receivable.toPlainString() + " vượt số nhỏ hơn giữa phải thu ("
+                            + netReceivable.toPlainString() + ") và phải trả (" + netPayable.toPlainString() + ")."));
+        }
+        return violations;
+    }
+
+    /**
+     * Số còn mở thuần của đối tượng trên phía công nợ của nó (khách hàng: phải thu; nhà cung cấp: phải trả), dương về phía
+     * {@code positive}, chỉ gồm khoản phát sinh đến hết {@code onDate}.
+     */
+    private BigDecimal netBalance(
+            UUID partnerId,
+            PartnerType partnerType,
+            ItemSide positive,
+            LocalDate onDate,
+            @Nullable UUID excludedEntry) {
+        String sql = "select coalesce(sum(case side when :positive then open_amount else -open_amount end), 0)"
+                + " from acc.open_item where partner_id = :partner and partner_type = :partnerType"
+                + " and doc_date <= :onDate" + (excludedEntry == null ? "" : " and journal_entry_id <> :excluded");
+        var query = jdbc.sql(sql)
+                .param("positive", positive.name())
+                .param("partner", partnerId)
+                .param("partnerType", partnerType.name())
+                .param("onDate", onDate);
+        if (excludedEntry != null) {
+            query = query.param("excluded", excludedEntry);
+        }
+        return query.query(BigDecimal.class).single();
+    }
+
+    /**
+     * Đảo bút toán bù trừ (ADR 0034): hủy các lần khớp {@code NETTING} còn hiệu lực của bút toán gốc, trả số đã bù trừ về khoản
+     * mở của hóa đơn, để bước khớp đảo sau đó khớp khoản của bút toán đảo với khoản của bút toán gốc. Đối tượng đã khóa ở
+     * {@link #posted} (cùng khách hàng và nhà cung cấp với bút toán gốc).
+     */
+    private void releaseNetting(UUID originalEntry, LedgerPosting reversal) {
+        List<UUID> nettings =
+                jdbc.sql("""
+                        select id from acc.clearing
+                        where journal_entry_id = :entry and kind = 'NETTING' and status = 'ACTIVE'
+                        order by id
+                        for update
+                        """).param("entry", originalEntry).query(UUID.class).list();
+        String source = reversal.sourceDocNo() != null ? reversal.sourceDocNo() : reversal.sourceDocType();
+        for (UUID clearing : nettings) {
+            release(clearing, "Đảo chứng từ bù trừ: " + source);
+        }
+    }
+
+    /** Trả số của lần khớp về các khoản mở và chuyển nó sang {@code CANCELLED}. Người gọi đã khóa đối tượng và lần khớp. */
+    private void release(UUID clearingId, String reason) {
         record Line(UUID openItemId, BigDecimal amount) {}
         Map<UUID, BigDecimal> lines = new LinkedHashMap<>();
         jdbc.sql("select open_item_id, amount from acc.clearing_line where clearing_id = :id")
@@ -458,6 +689,18 @@ public class OpenItemBook implements PostedEntryListener {
                 row.getObject(4, UUID.class),
                 ItemSide.valueOf(row.getString(5)),
                 row.getBigDecimal(6));
+    }
+
+    private static NettingItem nettingItem(ResultSet row, int n) throws SQLException {
+        return new NettingItem(
+                row.getObject(1, UUID.class),
+                row.getString(2),
+                row.getString(3),
+                PartnerType.valueOf(row.getString(4)),
+                row.getObject(5, UUID.class),
+                ItemSide.valueOf(row.getString(6)),
+                row.getBigDecimal(7),
+                row.getObject(8, LocalDate.class));
     }
 
     private static UUID requirePartner(LedgerLine line) {

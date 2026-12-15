@@ -1,5 +1,6 @@
 package vn.mep.masterdata;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -10,8 +11,7 @@ import java.util.UUID;
  * <ul>
  *   <li>tra cứu tổ chức, mặt hàng, kho và vị trí;</li>
  *   <li>nhóm hạch toán của mặt hàng (để chọn TK 152/153/155/156);</li>
- *   <li>quy đổi đơn vị tính;</li>
- *   <li>cặp khách hàng – nhà cung cấp đã liên kết (bù trừ công nợ).</li>
+ *   <li>quy đổi đơn vị tính.</li>
  * </ul>
  * Đơn vị tổ chức đã tra được qua {@code vn.mep.platform.kernel.OrgUnitDirectory} (masterdata cài).
  * <p>
@@ -35,4 +35,11 @@ public interface MasterDataApi {
 
     /** Như {@link #customerExists} cho nhà cung cấp. */
     boolean supplierExists(UUID supplierId);
+
+    /**
+     * Khách hàng và nhà cung cấp có liên kết bù trừ {@code ACTIVE} nối đúng hai bên, hiệu lực từ trước hoặc đúng {@code onDate}
+     * (ADR 0008, ADR 0028), dùng cho chứng từ bù trừ công nợ (ADR 0034). Đọc kèm khóa chia sẻ: liên kết không bị ngừng giữa lúc
+     * kiểm và lúc ghi sổ.
+     */
+    boolean customerSupplierLinked(UUID customerId, UUID supplierId, LocalDate onDate);
 }

@@ -188,6 +188,7 @@ Do `vn.mep.accounting.internal.AccountingErrorCode` khai ([ADR 0029](../adr/0029
 | `MEP-ACC-PARTNER-REQUIRED` | 422 | Dòng công nợ thiếu đối tượng | Dòng 131 không có khách hàng hoặc dòng 331 không có nhà cung cấp, ở phiếu kế toán hay sự kiện hạch toán (`errors[].field` là `lines[i].partnerId`; ADR 0034). Bút toán đảo không bị buộc. | Chọn khách hàng hoặc nhà cung cấp cho dòng đó. |
 | `MEP-ACC-CLEARING-INVALID` | 422 | Lần khớp công nợ không hợp lệ | Khớp tay khoản mở không có, khác tài khoản hay đối tượng với khoản đầu, số khớp vượt số còn mở, hoặc tổng bên Nợ khác bên Có (ADR 0034). | Tải lại các khoản mở và chọn lại số khớp. |
 | `MEP-ACC-CLEARING-INVALID-STATE` | 409 | Lần khớp không hủy được | Hủy lần khớp đã hủy, hoặc lần khớp của chứng từ bù trừ (sửa bằng phiếu đảo chứng từ đó; ADR 0034). | Tải lại lần khớp. |
+| `MEP-ACC-NETTING-INVALID` | 422 | Chứng từ bù trừ không hợp lệ | Lập, trình hoặc duyệt chứng từ bù trừ khi khách hàng và nhà cung cấp chưa có liên kết bù trừ hiệu lực ở ngày chứng từ, khoản mở không phải phải thu 131 (bên Nợ) của khách hàng hay phải trả 331 (bên Có) của nhà cung cấp hoặc phát sinh sau ngày chứng từ, số bù trừ vượt số còn mở, hai bên lệch nhau, hoặc vượt số nhỏ hơn giữa phải thu và phải trả; lúc duyệt kiểm lại dưới khóa (ADR 0034). | Tải lại các khoản mở và sửa chứng từ; nếu khoản đã được khớp chỗ khác thì trả chứng từ về nháp. |
 
 Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-API-VALIDATION` (field `code`), không phải mã `ACC`.
 
