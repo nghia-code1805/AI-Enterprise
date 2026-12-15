@@ -192,6 +192,15 @@ Do `vn.mep.accounting.internal.AccountingErrorCode` khai ([ADR 0029](../adr/0029
 
 Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-API-VALIDATION` (field `code`), không phải mã `ACC`.
 
+## Mã lỗi của tài chính (nhóm `FIN`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-FIN-CODE-TAKEN` | 409 | Mã quỹ đã được dùng | Mở quỹ có mã trùng một quỹ đã có của doanh nghiệp (không phân biệt hoa thường; ADR 0035). | Chọn mã khác. |
+| `MEP-FIN-IN-USE` | 409 | Quỹ còn phiếu chưa ghi sổ | Ngừng dùng quỹ còn phiếu thu nháp, chờ duyệt hoặc đã duyệt chưa hạch toán (ADR 0035). | Hạch toán xong (kể cả hạch toán lại sự kiện lỗi ở `/api/posting-events`) hoặc xóa các phiếu nháp trước. |
+| `MEP-FIN-REFERENCE-INVALID` | 422 | Tham chiếu không dùng được | Quỹ, khách hàng hoặc đơn vị của phiếu không có trong doanh nghiệp, đã ngừng dùng, chưa được duyệt (khách hàng), hoặc quỹ thuộc đơn vị khác với đơn vị lập phiếu; kiểm lúc lập, trình và duyệt (`errors[]` nêu từng trường). | Chọn lại quỹ, khách hàng, đơn vị. |
+| `MEP-FIN-RECEIPT-INVALID` | 422 | Phiếu thu không hợp lệ | Tổng số tiền đóng vào các chứng từ công nợ vượt số tiền thu (ADR 0035). | Giảm số phân bổ; phần còn lại thành tiền ứng trước. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.

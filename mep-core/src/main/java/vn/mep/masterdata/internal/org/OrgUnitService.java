@@ -17,6 +17,7 @@ import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
 import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.ETags;
@@ -32,14 +33,18 @@ public class OrgUnitService {
 
     private static final String LOCK = "md.org_unit";
 
+    private static final String TOPIC = "md.org_unit";
+
     private final OrgUnitRepository orgUnits;
     private final MasterDataLocks locks;
     private final JdbcClient jdbc;
+    private final PlatformApi platform;
 
-    OrgUnitService(OrgUnitRepository orgUnits, MasterDataLocks locks, JdbcClient jdbc) {
+    OrgUnitService(OrgUnitRepository orgUnits, MasterDataLocks locks, JdbcClient jdbc, PlatformApi platform) {
         this.orgUnits = orgUnits;
         this.locks = locks;
         this.jdbc = jdbc;
+        this.platform = platform;
     }
 
     @PreAuthorize("hasAuthority('masterdata.org-unit:read')")
@@ -64,7 +69,9 @@ public class OrgUnitService {
             throw codeTaken(code);
         }
         requireParentFits(type, parentId);
-        return orgUnits.saveAndFlush(new OrgUnit(code, name, type, parentId, taxCode));
+        OrgUnit saved = orgUnits.saveAndFlush(new OrgUnit(code, name, type, parentId, taxCode));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     /** Sửa tên, cha, mã số thuế, trạng thái nếu bản ghi vẫn ở phiên bản {@code expectedVersion} (ADR 0014). */
@@ -92,7 +99,9 @@ public class OrgUnitService {
             requireActive(parentId);
         }
         unit.update(name, parentId, taxCode, status);
-        return orgUnits.saveAndFlush(unit);
+        OrgUnit saved = orgUnits.saveAndFlush(unit);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     // ---------------------------------------------------------------- quy tắc

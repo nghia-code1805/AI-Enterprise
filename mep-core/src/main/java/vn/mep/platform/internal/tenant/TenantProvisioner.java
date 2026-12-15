@@ -1,6 +1,7 @@
 package vn.mep.platform.internal.tenant;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,10 +14,12 @@ import vn.mep.platform.internal.iam.RoleRepository;
 import vn.mep.platform.internal.iam.UserRole;
 import vn.mep.platform.internal.iam.UserRoleRepository;
 import vn.mep.platform.kernel.TenantContext;
+import vn.mep.platform.kernel.TenantInitializer;
 
 /**
  * Khởi tạo tenant hiện tại (ADR 0021): mười một vai trò mẫu, hồ sơ và vai trò Quản trị doanh nghiệp (toàn tenant) cho quản
- * trị viên đầu tiên nếu bên vận hành đã nêu, rồi đặt {@code provisioned_at}. Chạy trong <b>một</b> transaction của tenant:
+ * trị viên đầu tiên nếu bên vận hành đã nêu, dữ liệu mặc định của từng module ({@link TenantInitializer}, ADR 0035), rồi đặt
+ * {@code provisioned_at}. Chạy trong <b>một</b> transaction của tenant:
  * lỗi giữa chừng thì không có gì được ghi và job thử lại ở lần sau; chạy lại trên tenant đã khởi tạo không làm gì.
  * <p>
  * Do job của worker gọi dưới {@code WorkerScope.callInTenant}, không có người dùng nên không {@code @PreAuthorize}; không có
@@ -27,6 +30,7 @@ public class TenantProvisioner {
 
     private final TenantRepository tenants;
     private final DefaultRoleProvisioner defaultRoles;
+    private final List<TenantInitializer> initializers;
     private final AppUserRepository users;
     private final RoleRepository roles;
     private final UserRoleRepository userRoles;
@@ -35,12 +39,14 @@ public class TenantProvisioner {
     TenantProvisioner(
             TenantRepository tenants,
             DefaultRoleProvisioner defaultRoles,
+            List<TenantInitializer> initializers,
             AppUserRepository users,
             RoleRepository roles,
             UserRoleRepository userRoles,
             Clock clock) {
         this.tenants = tenants;
         this.defaultRoles = defaultRoles;
+        this.initializers = initializers;
         this.users = users;
         this.roles = roles;
         this.userRoles = userRoles;
@@ -76,6 +82,7 @@ public class TenantProvisioner {
                 userRoles.saveAndFlush(new UserRole(adminId, adminRole.requireId(), null));
             }
         }
+        initializers.forEach(TenantInitializer::initializeCurrentTenant);
         tenant.markProvisioned(clock.instant());
         tenants.saveAndFlush(tenant);
         return true;

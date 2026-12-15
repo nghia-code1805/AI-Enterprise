@@ -11,6 +11,7 @@ import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
 import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
 
@@ -20,14 +21,18 @@ public class UomService {
 
     private static final String LOCK = "md.uom";
 
+    private static final String TOPIC = "md.uom";
+
     private final UomRepository uoms;
     private final MasterDataLocks locks;
     private final JdbcClient jdbc;
+    private final PlatformApi platform;
 
-    UomService(UomRepository uoms, MasterDataLocks locks, JdbcClient jdbc) {
+    UomService(UomRepository uoms, MasterDataLocks locks, JdbcClient jdbc, PlatformApi platform) {
         this.uoms = uoms;
         this.locks = locks;
         this.jdbc = jdbc;
+        this.platform = platform;
     }
 
     @PreAuthorize("hasAuthority('masterdata.uom:read')")
@@ -49,7 +54,9 @@ public class UomService {
         if (uoms.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(MasterDataErrorCode.CODE_TAKEN, "Mã đơn vị tính \"" + code + "\" đã được dùng");
         }
-        return uoms.saveAndFlush(new Uom(code, name, decimals));
+        Uom saved = uoms.saveAndFlush(new Uom(code, name, decimals));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     @PreAuthorize("hasAuthority('masterdata.uom:update')")
@@ -62,7 +69,9 @@ public class UomService {
             requireUnused(uom);
         }
         uom.update(name, decimals, status);
-        return uoms.saveAndFlush(uom);
+        Uom saved = uoms.saveAndFlush(uom);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     private void requireUnused(Uom uom) {

@@ -1,9 +1,10 @@
 /**
  * Sự kiện công khai của module <b>Tài chính</b> (record bất biến, phát khi chứng từ được duyệt).
  * <p>
- * Sự kiện hạch toán: FIN-RCV ({@code CustomerPaymentReceived}), FIN-PAY ({@code SupplierPaymentMade}), FIN-SAL ({@code SalaryPaid}).
+ * Sự kiện hạch toán: FIN-RCV ({@code CustomerPaymentReceived}, đã có, ADR 0035), FIN-PAY ({@code SupplierPaymentMade}) và
+ * FIN-SAL ({@code SalaryPaid}).
  * <p>
- * Tên record là dự kiến, chốt khi làm GĐ 1; bảng mã sự kiện ở docs/thuat-ngu.md.
+ * Tên record FIN-PAY và FIN-SAL là dự kiến, chốt khi làm; bảng mã sự kiện ở docs/thuat-ngu.md.
  */
 @NamedInterface("events")
 @NullMarked

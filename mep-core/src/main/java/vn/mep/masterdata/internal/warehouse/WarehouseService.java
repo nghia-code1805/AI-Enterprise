@@ -12,6 +12,7 @@ import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
 import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.OrgUnitDirectory;
@@ -25,20 +26,25 @@ public class WarehouseService {
 
     private static final String LOCK = "md.warehouse";
 
+    private static final String TOPIC = "md.warehouse";
+
     private final WarehouseRepository warehouses;
     private final LocationRepository locations;
     private final OrgUnitDirectory orgUnits;
     private final MasterDataLocks locks;
+    private final PlatformApi platform;
 
     WarehouseService(
             WarehouseRepository warehouses,
             LocationRepository locations,
             OrgUnitDirectory orgUnits,
-            MasterDataLocks locks) {
+            MasterDataLocks locks,
+            PlatformApi platform) {
         this.warehouses = warehouses;
         this.locations = locations;
         this.orgUnits = orgUnits;
         this.locks = locks;
+        this.platform = platform;
     }
 
     @PreAuthorize("hasAuthority('masterdata.warehouse:read')")
@@ -61,7 +67,9 @@ public class WarehouseService {
             throw new BusinessException(MasterDataErrorCode.CODE_TAKEN, "Mã kho \"" + code + "\" đã được dùng");
         }
         requireActiveOrgUnit(orgUnitId);
-        return warehouses.saveAndFlush(new Warehouse(code, name, type, orgUnitId, address));
+        Warehouse saved = warehouses.saveAndFlush(new Warehouse(code, name, type, orgUnitId, address));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     @PreAuthorize("hasAuthority('masterdata.warehouse:update')")
@@ -84,7 +92,9 @@ public class WarehouseService {
                     "Kho \"" + warehouse.getName() + "\" còn vị trí đang dùng; ngừng dùng các vị trí trước");
         }
         warehouse.update(name, orgUnitId, address, status);
-        return warehouses.saveAndFlush(warehouse);
+        Warehouse saved = warehouses.saveAndFlush(warehouse);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     private void requireActiveOrgUnit(UUID orgUnitId) {

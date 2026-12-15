@@ -106,15 +106,17 @@ class WorkerProfileIT {
     }
 
     /**
-     * Worker có bộ xử lý outbox đầy đủ (bộ xử lý, poller, job dọn) dù không có handler nào: danh sách handler rỗng là hợp
-     * lệ (sự kiện không ai nghe được đánh dấu xong). Handler mẫu chỉ nạp ở {@code MepWorkerIntegrationTest}.
+     * Worker có bộ xử lý outbox đầy đủ (bộ xử lý, poller, job dọn). Handler duy nhất nạp ở profile này là handler hạch toán
+     * của {@code accounting} (không gắn profile, ADR 0033); handler mẫu chỉ nạp ở {@code MepWorkerIntegrationTest}.
      */
     @Test
     void workerProfileHasTheOutboxWorkerEvenWithoutHandlers() {
         assertThat(context.getBeansOfType(OutboxProcessor.class)).hasSize(1);
         assertThat(context.getBeansOfType(OutboxPoller.class)).hasSize(1);
         assertThat(context.getBeansOfType(OutboxPurgeJob.class)).hasSize(1);
-        assertThat(context.getBeansOfType(OutboxHandler.class)).isEmpty();
+        assertThat(context.getBeansOfType(OutboxHandler.class).values())
+                .allSatisfy(handler ->
+                        assertThat(handler.getClass().getName()).startsWith("vn.mep.accounting.internal.posting."));
     }
 
     /**

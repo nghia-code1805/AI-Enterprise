@@ -5,11 +5,17 @@
  * <p>
  * Chứng từ chính: phiếu thu, phiếu chi, ủy nhiệm chi.<br>
  * Bảng dữ liệu cốt lõi: {@code cash_account, receipt, payment, bank_statement, budget, loan}.<br>
- * Gói con (trong {@code internal}): cash, bank, budget, loan.
+ * Đã có (ADR 0035): quỹ và tài khoản ngân hàng của doanh nghiệp {@code cash_account} (gói con {@code internal.cash}) và phiếu thu
+ * {@code receipt}/{@code receipt_line} (FIN-RCV, gói con {@code internal.receipt}).<br>
+ * Gói con làm tiếp (trong {@code internal}): bank, budget, loan.
+ * <p>
+ * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
-@ApplicationModule(displayName = "Tài chính")
+@ApplicationModule(
+        displayName = "Tài chính",
+        allowedDependencies = {"platform", "platform :: kernel", "masterdata"})
 @NullMarked
 package vn.mep.finance;
 

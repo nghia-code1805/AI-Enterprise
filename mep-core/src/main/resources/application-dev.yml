@@ -75,6 +75,11 @@ mep:
         - accounting.open-item:update
         - accounting.netting:read
         - accounting.netting:create
+        - finance.cash-account:read
+        - finance.cash-account:create
+        - finance.cash-account:update
+        - finance.receipt:read
+        - finance.receipt:create
         - accounting.account:read
         - accounting.account:create
         - masterdata.customer:read
@@ -101,6 +106,9 @@ mep:
         - accounting.open-item:cancel
         - accounting.netting:read
         - accounting.netting:approve
+        - finance.cash-account:read
+        - finance.receipt:read
+        - finance.receipt:approve
         - accounting.account:read
         - accounting.account:create
         - accounting.account:update

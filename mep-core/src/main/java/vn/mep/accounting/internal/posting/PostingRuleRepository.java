@@ -34,5 +34,8 @@ interface PostingRuleRepository extends JpaRepository<PostingRule, UUID> {
 
     boolean existsByEventCodeAndEffectiveFrom(String eventCode, LocalDate effectiveFrom);
 
+    /** Tenant đã có quy tắc (ở mọi trạng thái, mọi ngày hiệu lực) cho mã sự kiện: nạp quy tắc mặc định bỏ qua. */
+    boolean existsByEventCode(String eventCode);
+
     Page<PostingRule> findByEventCode(String eventCode, Pageable pageable);
 }

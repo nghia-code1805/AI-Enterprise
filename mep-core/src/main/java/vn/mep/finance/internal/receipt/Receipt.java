@@ -1,0 +1,196 @@
+package vn.mep.finance.internal.receipt;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import vn.mep.finance.events.CustomerPaymentReceived;
+import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.AuditTrail;
+import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.RetentionClass;
+
+/**
+ * Phiếu thu tiền khách hàng, ánh xạ {@code fin.receipt} (ADR 0035): chứng từ loại {@value CustomerPaymentReceived#DOCUMENT_TYPE},
+ * số {@code PT-<năm>-<6 chữ số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL}, chọn luồng duyệt theo số tiền thu. Số
+ * tiền là số thực nhận; các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng, phần còn lại là tiền ứng trước. Dòng chỉ đổi qua
+ * {@link #replaceLines} khi còn nháp.
+ */
+@Entity
+@Table(schema = "fin", name = "receipt")
+@AuditTrail
+public class Receipt extends DocumentEntity {
+
+    @Column(name = "cash_account_id", nullable = false)
+    private UUID cashAccountId;
+
+    @Column(name = "customer_id", nullable = false)
+    private UUID customerId;
+
+    @Column(name = "payer_name", nullable = false, length = 200)
+    private String payerName;
+
+    @Column(name = "amount", nullable = false, precision = 19, scale = 0)
+    private BigDecimal amount;
+
+    @Column(name = "description", nullable = false)
+    private String description;
+
+    /** Dòng phân bổ; nạp lười, lưu và xóa theo phiếu. */
+    @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ReceiptLine> lines = new ArrayList<>();
+
+    /** Phần đầu của phiếu khi lập hoặc sửa. */
+    record Header(
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID cashAccountId,
+            UUID customerId,
+            String payerName,
+            BigDecimal amount,
+            String description) {
+
+        Header {
+            Objects.requireNonNull(orgUnitId, "orgUnitId");
+            Objects.requireNonNull(docDate, "docDate");
+            Objects.requireNonNull(cashAccountId, "cashAccountId");
+            Objects.requireNonNull(customerId, "customerId");
+            Objects.requireNonNull(payerName, "payerName");
+            Objects.requireNonNull(amount, "amount");
+            Objects.requireNonNull(description, "description");
+        }
+    }
+
+    /** Dành cho JPA. */
+    protected Receipt() {
+        this.cashAccountId = new UUID(0, 0);
+        this.customerId = new UUID(0, 0);
+        this.payerName = "";
+        this.amount = BigDecimal.ZERO;
+        this.description = "";
+    }
+
+    /** Phiếu thu nháp mới với các dòng {@code lines} (đánh số từ 1). */
+    Receipt(Header header, List<ReceiptLine.Content> lines) {
+        super(header.orgUnitId(), header.docDate(), RetentionClass.R10);
+        this.cashAccountId = header.cashAccountId();
+        this.customerId = header.customerId();
+        this.payerName = header.payerName();
+        this.amount = Amounts.vnd(header.amount());
+        this.description = header.description();
+        replaceLines(lines);
+    }
+
+    @Override
+    public String documentType() {
+        return CustomerPaymentReceived.DOCUMENT_TYPE;
+    }
+
+    @Override
+    public String numberPrefix() {
+        return "PT";
+    }
+
+    /** Giá trị chọn luồng duyệt theo hạn mức: số tiền thu. */
+    @Override
+    public BigDecimal approvalAmount() {
+        return amount;
+    }
+
+    /** Nội dung băm lúc ghi sổ: cột của phiếu, số chứng từ và các dòng theo số dòng. */
+    @Override
+    public Object contentForHash() {
+        Map<String, @Nullable Object> content = new LinkedHashMap<>();
+        content.put("docNo", getDocNo());
+        content.put("docDate", getDocDate());
+        content.put("orgUnitId", getOrgUnitId());
+        content.put("cashAccountId", cashAccountId);
+        content.put("customerId", customerId);
+        content.put("payerName", payerName);
+        content.put("amount", amount);
+        content.put("description", description);
+        content.put(
+                "lines", sortedLines().stream().map(ReceiptLine::contentForHash).toList());
+        return content;
+    }
+
+    public UUID getCashAccountId() {
+        return cashAccountId;
+    }
+
+    public UUID getCustomerId() {
+        return customerId;
+    }
+
+    public String getPayerName() {
+        return payerName;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    /** Dòng theo số dòng (chỉ đọc). */
+    public List<ReceiptLine> sortedLines() {
+        List<ReceiptLine> sorted = new ArrayList<>(lines);
+        sorted.sort(Comparator.comparingInt(ReceiptLine::getLineNo));
+        return Collections.unmodifiableList(sorted);
+    }
+
+    /** Tổng đã phân bổ vào chứng từ công nợ. */
+    public BigDecimal allocatedAmount() {
+        return lines.stream().map(ReceiptLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Phần chưa phân bổ: tiền ứng trước của khách hàng. */
+    public BigDecimal unallocatedAmount() {
+        return amount.subtract(allocatedAmount());
+    }
+
+    /** Sửa phần đầu của phiếu nháp. */
+    void changeHeader(Header header) {
+        requireDraft();
+        changeOrgUnit(header.orgUnitId());
+        changeDocDate(header.docDate());
+        this.cashAccountId = header.cashAccountId();
+        this.customerId = header.customerId();
+        this.payerName = header.payerName();
+        this.amount = Amounts.vnd(header.amount());
+        this.description = header.description();
+    }
+
+    /**
+     * Thay cả bộ dòng của phiếu nháp. Dòng số {@code i} đã có thì sửa tại chỗ, thiếu thì thêm, thừa thì xóa (như phiếu kế toán:
+     * không vừa xóa vừa thêm cùng số dòng trong một lần).
+     */
+    void replaceLines(List<ReceiptLine.Content> newLines) {
+        requireDraft();
+        List<ReceiptLine> current = new ArrayList<>(sortedLines());
+        for (int i = 0; i < newLines.size(); i++) {
+            if (i < current.size()) {
+                current.get(i).change(newLines.get(i));
+            } else {
+                lines.add(new ReceiptLine(this, i + 1, newLines.get(i)));
+            }
+        }
+        for (int i = newLines.size(); i < current.size(); i++) {
+            lines.remove(current.get(i));
+        }
+    }
+}

@@ -1,0 +1,369 @@
+package vn.mep.finance.internal.receipt;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.finance.events.CustomerPaymentReceived;
+import vn.mep.finance.events.CustomerPaymentReceived.SettledLine;
+import vn.mep.finance.internal.FinanceErrorCode;
+import vn.mep.finance.internal.cash.CashAccount;
+import vn.mep.finance.internal.cash.CashAccountRepository;
+import vn.mep.finance.internal.cash.CashAccountStatus;
+import vn.mep.masterdata.MasterDataApi;
+import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
+import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.OrgUnitDirectory;
+
+/**
+ * Phiếu thu tiền khách hàng FIN-RCV (ADR 0035, mục 4.1 và 6 của đặc tả): lập, sửa, xóa nháp, trình
+ * ({@code finance.receipt:create}), duyệt và trả về ({@code :approve}), xem ({@code :read}).
+ * <ul>
+ *   <li>Quỹ nhận tiền đang dùng và cùng đơn vị với phiếu; khách hàng đang dùng. Các dòng chỉ đích danh chứng từ công nợ mà phiếu
+ *       đóng (mỗi chứng từ một dòng, tổng không vượt số thu); phần còn lại là tiền ứng trước của khách hàng.</li>
+ *   <li>Duyệt đủ cấp thì phiếu {@code APPROVED}, được cấp số và cùng transaction phát sự kiện
+ *       {@link CustomerPaymentReceived}. Bút toán do bộ hạch toán của {@code accounting} ghi sau đó (outbox); phiếu sang
+ *       {@code POSTED} khi bút toán ghi xong ({@link ReceiptPostingTarget}). Module này không ghi sổ cái.</li>
+ *   <li>Phiếu đã ghi sổ không sửa, không xóa. Phiếu đảo chưa có (ADR 0035): thu sai thì kế toán lập phiếu kế toán điều chỉnh.</li>
+ * </ul>
+ */
+@Service
+public class ReceiptService {
+
+    static final String TOPIC = "fin.receipt";
+
+    /**
+     * Loại chứng từ công nợ mà phiếu thu được đóng. Dòng quy tắc hạch toán chỉ định loại chứng từ cố định nên mỗi loại có một
+     * danh sách riêng trong sự kiện: hiện chỉ có phiếu kế toán; hóa đơn bán hàng thêm ở GĐ 2 cùng danh sách và quy tắc của nó.
+     */
+    static final String JOURNAL_VOUCHER = "JOURNAL_VOUCHER";
+
+    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER);
+
+    private final ReceiptRepository receipts;
+    private final CashAccountRepository cashAccounts;
+    private final DocumentLifecycle lifecycle;
+    private final MasterDataApi masterData;
+    private final OrgUnitDirectory orgUnits;
+    private final PlatformApi platform;
+
+    ReceiptService(
+            ReceiptRepository receipts,
+            CashAccountRepository cashAccounts,
+            DocumentLifecycle lifecycle,
+            MasterDataApi masterData,
+            OrgUnitDirectory orgUnits,
+            PlatformApi platform) {
+        this.receipts = receipts;
+        this.cashAccounts = cashAccounts;
+        this.lifecycle = lifecycle;
+        this.masterData = masterData;
+        this.orgUnits = orgUnits;
+        this.platform = platform;
+    }
+
+    /** Chứng từ công nợ được đóng bởi một dòng của phiếu. */
+    public record Allocation(String settleDocType, UUID settleDocId, BigDecimal amount) {
+
+        public Allocation {
+            Objects.requireNonNull(settleDocType, "settleDocType");
+            Objects.requireNonNull(settleDocId, "settleDocId");
+            Objects.requireNonNull(amount, "amount");
+        }
+    }
+
+    /** Nội dung của phiếu nháp khi lập hoặc sửa. */
+    public record ReceiptContent(
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID cashAccountId,
+            UUID customerId,
+            String payerName,
+            BigDecimal amount,
+            String description,
+            List<Allocation> lines) {
+
+        public ReceiptContent {
+            Objects.requireNonNull(orgUnitId, "orgUnitId");
+            Objects.requireNonNull(docDate, "docDate");
+            Objects.requireNonNull(cashAccountId, "cashAccountId");
+            Objects.requireNonNull(customerId, "customerId");
+            Objects.requireNonNull(payerName, "payerName");
+            Objects.requireNonNull(amount, "amount");
+            Objects.requireNonNull(description, "description");
+            lines = List.copyOf(lines);
+        }
+    }
+
+    /**
+     * Phiếu có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
+     *
+     * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:read')")
+    @Transactional(readOnly = true)
+    public Page<Receipt> page(LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+        if (from.isAfter(to)) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER,
+                    "Khoảng ngày không hợp lệ.",
+                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
+        }
+        return status == null
+                ? receipts.findByDocDateBetween(from, to, pageable)
+                : receipts.findByDocDateBetweenAndStatus(from, to, status, pageable);
+    }
+
+    @PreAuthorize("hasAuthority('finance.receipt:read')")
+    @Transactional(readOnly = true)
+    public Receipt get(UUID id) {
+        return loaded(find(id));
+    }
+
+    /**
+     * Lập phiếu nháp; kiểm nội dung và tham chiếu ngay để người lập biết lỗi sớm (kiểm lại lúc trình và lúc duyệt).
+     *
+     * @throws BusinessException {@code VALIDATION}, {@code RECEIPT_INVALID}, {@code REFERENCE_INVALID}
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:create')")
+    @Transactional
+    public Receipt create(ReceiptContent content) {
+        List<ReceiptLine.Content> lines = checked(content);
+        Receipt saved = receipts.saveAndFlush(new Receipt(header(content), lines));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /**
+     * Sửa phiếu nháp (thay phần đầu và cả bộ dòng).
+     *
+     * @throws BusinessException {@code VALIDATION}, {@code RECEIPT_INVALID}, {@code REFERENCE_INVALID}, {@code CONFLICT},
+     *     {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:create')")
+    @Transactional
+    public Receipt update(UUID id, long expectedVersion, ReceiptContent content) {
+        Receipt receipt = receipts.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        // findForLineEdit đã tăng version của gốc một lần (xem SampleVoucherService.editLine).
+        ETags.requireVersion(receipt, expectedVersion + 1);
+        if (receipt.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa được phiếu thu còn nháp.");
+        }
+        List<ReceiptLine.Content> lines = checked(content);
+        receipt.changeHeader(header(content));
+        receipt.replaceLines(lines);
+        Receipt saved = receipts.saveAndFlush(receipt);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Xóa phiếu nháp (database cũng chặn xóa phiếu khác nháp, {@code MEP01}).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:create')")
+    @Transactional
+    public void delete(UUID id, long expectedVersion) {
+        Receipt receipt = find(id);
+        ETags.requireVersion(receipt, expectedVersion);
+        if (receipt.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ xóa được phiếu thu còn nháp.");
+        }
+        receipts.delete(receipt);
+        receipts.flush();
+        platform.notifyChange(TOPIC, id);
+    }
+
+    /**
+     * Trình duyệt: kiểm lại quỹ và khách hàng còn dùng được, rồi chuyển sang chờ duyệt.
+     *
+     * @throws BusinessException {@code REFERENCE_INVALID}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:create')")
+    @Transactional
+    public Receipt submit(UUID id, @Nullable String comment) {
+        Receipt receipt = loaded(find(id));
+        requireUsable(receipt);
+        lifecycle.submit(receipt, comment);
+        Receipt saved = receipts.saveAndFlush(receipt);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Duyệt một cấp. Duyệt đủ cấp thì phiếu được cấp số và cùng transaction phát sự kiện FIN-RCV; ghi sổ cái là việc của bộ
+     * hạch toán.
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code REFERENCE_INVALID}, các lỗi của khung chứng từ
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:approve')")
+    @Transactional
+    public Receipt approve(UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
+        Receipt receipt = find(id);
+        ETags.requireVersion(receipt, expectedVersion);
+        loaded(receipt);
+        requireUsable(receipt);
+        DocumentStatus status = lifecycle.approve(receipt, comment, exceptionReason);
+        Receipt saved = receipts.saveAndFlush(receipt);
+        if (status == DocumentStatus.APPROVED) {
+            platform.publish(CustomerPaymentReceived.EVENT_TYPE, TOPIC, id, event(saved));
+        }
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Trả phiếu đang chờ duyệt về nháp; ý kiến bắt buộc (ADR 0026).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code VALIDATION}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:approve')")
+    @Transactional
+    public Receipt returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
+        Receipt receipt = find(id);
+        ETags.requireVersion(receipt, expectedVersion);
+        lifecycle.returnToDraft(receipt, comment);
+        Receipt saved = receipts.saveAndFlush(receipt);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('finance.receipt:read')")
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> history(UUID id) {
+        return lifecycle.history(find(id));
+    }
+
+    /** Kiểm dạng và tham chiếu của nội dung; trả các dòng đã chuẩn hóa. */
+    private List<ReceiptLine.Content> checked(ReceiptContent content) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!isPositiveVnd(content.amount())) {
+            violations.add(new FieldViolation("amount", "Số tiền thu là số VND nguyên dương."));
+        }
+        Set<String> seen = new HashSet<>();
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (int i = 0; i < content.lines().size(); i++) {
+            Allocation line = content.lines().get(i);
+            String field = "lines[" + i + "]";
+            if (!SETTLEABLE_TYPES.contains(line.settleDocType())) {
+                violations.add(new FieldViolation(
+                        field + ".settleDocType",
+                        "Loại chứng từ được đóng chưa hỗ trợ: " + line.settleDocType() + "."));
+            }
+            if (!seen.add(line.settleDocType() + ":" + line.settleDocId())) {
+                violations.add(new FieldViolation(field + ".settleDocId", "Chứng từ đã có ở dòng khác."));
+            }
+            if (isPositiveVnd(line.amount())) {
+                allocated = allocated.add(line.amount());
+            } else {
+                violations.add(new FieldViolation(field + ".amount", "Số tiền đóng là số VND nguyên dương."));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(CommonErrorCode.VALIDATION, "Phiếu thu không hợp lệ.", violations);
+        }
+        if (allocated.compareTo(content.amount()) > 0) {
+            throw new BusinessException(
+                    FinanceErrorCode.RECEIPT_INVALID,
+                    "Tổng số tiền đóng vào chứng từ công nợ vượt số tiền thu.",
+                    List.of(new FieldViolation("lines", "Tổng phân bổ không được vượt số tiền thu.")));
+        }
+        requireUsable(content.orgUnitId(), content.cashAccountId(), content.customerId());
+        return content.lines().stream()
+                .map(line -> new ReceiptLine.Content(line.settleDocType(), line.settleDocId(), line.amount()))
+                .toList();
+    }
+
+    private void requireUsable(Receipt receipt) {
+        requireUsable(receipt.getOrgUnitId(), receipt.getCashAccountId(), receipt.getCustomerId());
+    }
+
+    /** Quỹ đang dùng (giữ khóa chia sẻ tới hết transaction) và cùng đơn vị với phiếu; khách hàng và đơn vị đang dùng. */
+    private void requireUsable(UUID orgUnitId, UUID cashAccountId, UUID customerId) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!orgUnits.existsActive(orgUnitId)) {
+            violations.add(new FieldViolation("orgUnitId", "Đơn vị đã ngừng dùng hoặc không có trong doanh nghiệp."));
+        }
+        if (!masterData.customerUsable(customerId)) {
+            violations.add(
+                    new FieldViolation("customerId", "Khách hàng chưa được duyệt, đã ngừng dùng hoặc không có."));
+        }
+        CashAccount cashAccount = cashAccounts.findForShare(cashAccountId).orElse(null);
+        if (cashAccount == null || cashAccount.getStatus() != CashAccountStatus.ACTIVE) {
+            violations.add(new FieldViolation("cashAccountId", "Quỹ đã ngừng dùng hoặc không có trong doanh nghiệp."));
+        } else if (!cashAccount.getOrgUnitId().equals(orgUnitId)) {
+            violations.add(new FieldViolation("cashAccountId", "Quỹ thuộc đơn vị khác với đơn vị lập phiếu."));
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    FinanceErrorCode.REFERENCE_INVALID, "Phiếu thu có tham chiếu không dùng được.", violations);
+        }
+    }
+
+    private CustomerPaymentReceived event(Receipt receipt) {
+        CashAccount cashAccount = cashAccounts
+                .findById(receipt.getCashAccountId())
+                .orElseThrow(
+                        () -> new IllegalStateException("Phiếu thu " + receipt.requireId() + " trỏ tới quỹ không có."));
+        return new CustomerPaymentReceived(
+                CustomerPaymentReceived.DOCUMENT_TYPE,
+                receipt.requireId(),
+                receipt.getDocNo(),
+                receipt.getDocDate(),
+                receipt.getOrgUnitId(),
+                receipt.getCustomerId(),
+                receipt.getCashAccountId(),
+                cashAccount.getLedgerAccountCode(),
+                receipt.getAmount(),
+                receipt.unallocatedAmount(),
+                receipt.sortedLines().stream()
+                        .map(line -> new SettledLine(line.getSettleDocId(), line.getAmount()))
+                        .toList());
+    }
+
+    private static boolean isPositiveVnd(BigDecimal value) {
+        return value.signum() > 0 && value.stripTrailingZeros().scale() <= 0;
+    }
+
+    private static Receipt.Header header(ReceiptContent content) {
+        return new Receipt.Header(
+                content.orgUnitId(),
+                content.docDate(),
+                content.cashAccountId(),
+                content.customerId(),
+                content.payerName(),
+                content.amount(),
+                content.description());
+    }
+
+    private Receipt find(UUID id) {
+        return receipts.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static Receipt loaded(Receipt receipt) {
+        receipt.sortedLines();
+        return receipt;
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy phiếu thu " + id);
+    }
+}

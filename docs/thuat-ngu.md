@@ -106,8 +106,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Tài sản cố định | `FixedAsset` | `acc.fixed_asset` | accounting |
 | Bảng tính giá thành | `CostSheet` | `acc.cost_sheet` | accounting |
 | Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |
-| Quỹ, tài khoản tiền | `CashAccount` | `fin.cash_account` | finance |
-| Phiếu thu / phiếu chi, ủy nhiệm chi | `Receipt` / `Payment` | `fin.receipt`, `fin.payment` | finance |
+| Quỹ tiền mặt hoặc tài khoản ngân hàng của doanh nghiệp (mã, loại `CASH`/`BANK`, số hiệu tài khoản sổ cái 111/112; ADR 0035) | `CashAccount` | `fin.cash_account` | finance |
+| Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |
+| Phiếu chi, ủy nhiệm chi | `Payment` | `fin.payment` | finance |
+| Bước nạp dữ liệu mặc định của một module khi khởi tạo tenant (quy tắc hạch toán mặc định của accounting; ADR 0035) | `TenantInitializer` | — | platform (`kernel`) |
 | Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |
 | Ngân sách / khoản vay | `Budget` / `Loan` | `fin.budget`, `fin.loan` | finance |
 

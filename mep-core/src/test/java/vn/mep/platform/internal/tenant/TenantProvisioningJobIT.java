@@ -55,6 +55,14 @@ class TenantProvisioningJobIT {
 
         assertThat(roleNames(tenant)).hasSize(11).contains(DefaultRoleTemplates.ENTERPRISE_ADMIN, "Giám đốc");
         assertThat(provisioned(tenant)).isTrue();
+        Long finRcvRules = asTenant(
+                tenant,
+                () -> tx.execute(s -> jdbc.sql("select count(*) from acc.posting_rule where event_code = 'FIN-RCV'")
+                        .query(Long.class)
+                        .single()));
+        assertThat(finRcvRules)
+                .as("khởi tạo tenant nạp quy tắc hạch toán mặc định qua TenantInitializer (ADR 0035)")
+                .isEqualTo(1L);
         String displayName = asTenant(
                 tenant,
                 () -> tx.execute(s -> jdbc.sql("select display_name from plt.app_user where id = :id")

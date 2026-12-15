@@ -13,6 +13,7 @@ import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.masterdata.internal.org.OrgScope;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
 
@@ -25,17 +26,25 @@ public class LocationService {
 
     private static final String LOCK = "md.location";
 
+    private static final String TOPIC = "md.location";
+
     private final LocationRepository locations;
     private final WarehouseRepository warehouses;
     private final MasterDataLocks locks;
     private final OrgScope scope;
+    private final PlatformApi platform;
 
     LocationService(
-            LocationRepository locations, WarehouseRepository warehouses, MasterDataLocks locks, OrgScope scope) {
+            LocationRepository locations,
+            WarehouseRepository warehouses,
+            MasterDataLocks locks,
+            OrgScope scope,
+            PlatformApi platform) {
         this.locations = locations;
         this.warehouses = warehouses;
         this.locks = locks;
         this.scope = scope;
+        this.platform = platform;
     }
 
     /** Danh sách vị trí, của một kho khi {@code warehouseId} khác null. */
@@ -65,7 +74,9 @@ public class LocationService {
                     MasterDataErrorCode.CODE_TAKEN, "Mã vị trí \"" + code + "\" đã được dùng trong kho này");
         }
         requireParentFits(warehouseId, type, parentId);
-        return locations.saveAndFlush(new Location(warehouseId, code, name, type, parentId));
+        Location saved = locations.saveAndFlush(new Location(warehouseId, code, name, type, parentId));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     @PreAuthorize("hasAuthority('masterdata.location:update')")
@@ -96,7 +107,9 @@ public class LocationService {
                     "Vị trí \"" + location.getName() + "\" còn vị trí con đang dùng; ngừng dùng các vị trí con trước");
         }
         location.update(name, parentId, status);
-        return locations.saveAndFlush(location);
+        Location saved = locations.saveAndFlush(location);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
     }
 
     /** Quyền ghi vị trí theo phạm vi đơn vị: thủ kho chỉ ghi vị trí của kho thuộc đơn vị mình được giao (mục 10.1). */
