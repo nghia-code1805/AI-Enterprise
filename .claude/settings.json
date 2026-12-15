@@ -1,6 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "language": "vietnamese",
   "permissions": {
     "allow": [
       "Bash(./mvnw *)",
@@ -18,18 +17,18 @@
       "Bash(git ls-files*)",
       "Bash(git branch*)"
     ],
+    "deny": [
+      "Read(./.env)",
+      "Edit(./.env)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
+    ],
     "ask": [
       "Bash(git push*)",
       "Bash(git reset --hard*)",
       "Bash(git clean*)",
       "Bash(docker compose down*)",
       "Bash(docker volume rm*)"
-    ],
-    "deny": [
-      "Read(./.env)",
-      "Edit(./.env)",
-      "Bash(git push --force*)",
-      "Bash(git push -f*)"
     ]
   },
   "hooks": {
@@ -40,7 +39,9 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/session-context.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-context.mjs"
+            ],
             "timeout": 10
           }
         ]
@@ -53,7 +54,9 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-migrations.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-migrations.mjs"
+            ],
             "timeout": 10
           }
         ]
@@ -66,12 +69,20 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/check-conventions.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/check-conventions.mjs"
+            ],
             "timeout": 15,
             "statusMessage": "Soát quy ước MEP"
           }
         ]
       }
     ]
-  }
+  },
+  "enabledPlugins": {
+    "github@anthropic-plugin-directory": true,
+    "vercel@anthropic-plugin-directory": true,
+    "claude-md-management@anthropic-plugin-directory": true
+  },
+  "language": "vietnamese"
 }
