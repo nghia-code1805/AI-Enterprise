@@ -1,6 +1,7 @@
 package vn.mep.platform.internal;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -41,5 +42,10 @@ class DefaultPlatformApi implements PlatformApi {
     @Override
     public LegalParamValue legalParam(String key, @Nullable String region, LocalDate on) {
         return legalParams.lookup(key, region, on);
+    }
+
+    @Override
+    public long unhandledEventCount(Map<String, String> handlerByEventType) {
+        return outboxStore.unhandledCount(handlerByEventType);
     }
 }

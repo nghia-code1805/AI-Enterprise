@@ -741,6 +741,42 @@
         ],
         "type" : "object"
       },
+      "FailedEvent" : {
+        "properties" : {
+          "attempts" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "eventType" : {
+            "type" : "string"
+          },
+          "failedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tenantId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "attempts",
+          "createdAt",
+          "eventId",
+          "eventType",
+          "failedAt",
+          "tenantId"
+        ],
+        "type" : "object"
+      },
       "FieldViolation" : {
         "description" : "Một lỗi gắn với một field của dữ liệu gửi lên, để giao diện tô đúng ô nhập.",
         "properties" : {
@@ -2716,6 +2752,74 @@
         ],
         "type" : "object"
       },
+      "PageResultPostingEventSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PostingEventSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultPostingRuleSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PostingRuleSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultRoleSummary" : {
         "properties" : {
           "items" : {
@@ -2966,6 +3070,506 @@
           "sensitive"
         ],
         "type" : "object"
+      },
+      "PostingEventIgnoreRequest" : {
+        "properties" : {
+          "reason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "PostingEventStatus" : {
+        "enum" : [
+          "POSTED",
+          "ERROR",
+          "IGNORED"
+        ],
+        "type" : "string"
+      },
+      "PostingEventSummaryView" : {
+        "properties" : {
+          "attempts" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "documentId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "documentType" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "errorCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "eventCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "journalEntryId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/PostingEventStatus"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "attempts",
+          "createdAt",
+          "docDate",
+          "docNo",
+          "documentId",
+          "documentType",
+          "errorCode",
+          "eventCode",
+          "id",
+          "journalEntryId",
+          "status",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "PostingEventView" : {
+        "properties" : {
+          "attempts" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "documentId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "documentType" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "errorCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "errorDetail" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "eventCode" : {
+            "type" : "string"
+          },
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "eventType" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "ignoreReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "journalEntryId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "payload" : {
+            "description" : "Nội dung sự kiện đã chép (JSON của module nguồn; số tiền là chuỗi)"
+          },
+          "postingRuleId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/PostingEventStatus"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "attempts",
+          "createdAt",
+          "docDate",
+          "docNo",
+          "documentId",
+          "documentType",
+          "errorCode",
+          "errorDetail",
+          "eventCode",
+          "eventId",
+          "eventType",
+          "id",
+          "ignoreReason",
+          "journalEntryId",
+          "payload",
+          "postingRuleId",
+          "status",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "PostingRuleCreateRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "eventCode" : {
+            "minLength" : 1,
+            "pattern" : "^[A-Z]{2,4}-[A-Z]{2,6}$",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PostingRuleLineRequest"
+            },
+            "maxItems" : 50,
+            "minItems" : 2,
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "description",
+          "effectiveFrom",
+          "eventCode",
+          "lines"
+        ],
+        "type" : "object"
+      },
+      "PostingRuleLineRequest" : {
+        "properties" : {
+          "accountCode" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "accountField" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "amountField" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "foreachField" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "orgUnitField" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerField" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerType" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/PartnerType"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "side" : {
+            "$ref" : "#/components/schemas/PostingSide"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "accountField",
+          "amountField",
+          "foreachField",
+          "orgUnitField",
+          "partnerField",
+          "partnerType",
+          "side"
+        ],
+        "type" : "object"
+      },
+      "PostingRuleLineView" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "accountField" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "amountField" : {
+            "type" : "string"
+          },
+          "foreachField" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "orgUnitField" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerField" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerType" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/PartnerType"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "side" : {
+            "$ref" : "#/components/schemas/PostingSide"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "accountField",
+          "amountField",
+          "foreachField",
+          "lineNo",
+          "orgUnitField",
+          "partnerField",
+          "partnerType",
+          "side"
+        ],
+        "type" : "object"
+      },
+      "PostingRuleStatus" : {
+        "enum" : [
+          "ACTIVE",
+          "INACTIVE"
+        ],
+        "type" : "string"
+      },
+      "PostingRuleSummaryView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "eventCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/PostingRuleStatus"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "effectiveFrom",
+          "eventCode",
+          "id",
+          "status",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "PostingRuleUpdateRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PostingRuleLineRequest"
+            },
+            "maxItems" : 50,
+            "minItems" : 2,
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "description",
+          "lines"
+        ],
+        "type" : "object"
+      },
+      "PostingRuleView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "eventCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PostingRuleLineView"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/PostingRuleStatus"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "effectiveFrom",
+          "eventCode",
+          "id",
+          "lines",
+          "status",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "PostingSide" : {
+        "enum" : [
+          "DEBIT",
+          "CREDIT"
+        ],
+        "type" : "string"
       },
       "PrincipalKind" : {
         "enum" : [
@@ -7166,6 +7770,87 @@
         ]
       }
     },
+    "/api/operator/outbox-events" : {
+      "get" : {
+        "operationId" : "listFailedOutboxEvents",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "limit",
+            "required" : false,
+            "schema" : {
+              "default" : 100,
+              "format" : "int32",
+              "maximum" : 500,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/FailedEvent"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "outbox-operator-controller"
+        ]
+      }
+    },
+    "/api/operator/outbox-events/{id}/retry" : {
+      "post" : {
+        "operationId" : "retryOutboxEvent",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "outbox-operator-controller"
+        ]
+      }
+    },
     "/api/operator/tenants" : {
       "post" : {
         "operationId" : "register",
@@ -7493,6 +8178,515 @@
         },
         "tags" : [
           "access-controller"
+        ]
+      }
+    },
+    "/api/posting-events" : {
+      "get" : {
+        "operationId" : "listPostingEvents",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/PostingEventStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "eventCode",
+            "required" : false,
+            "schema" : {
+              "pattern" : "^[A-Z]{2,4}-[A-Z]{2,6}$",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultPostingEventSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-event-controller"
+        ]
+      }
+    },
+    "/api/posting-events/{id}" : {
+      "get" : {
+        "operationId" : "getPostingEvent",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingEventView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-event-controller"
+        ]
+      }
+    },
+    "/api/posting-events/{id}/ignore" : {
+      "post" : {
+        "operationId" : "ignorePostingEvent",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PostingEventIgnoreRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingEventView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-event-controller"
+        ]
+      }
+    },
+    "/api/posting-events/{id}/retry" : {
+      "post" : {
+        "operationId" : "retryPostingEvent",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingEventView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-event-controller"
+        ]
+      }
+    },
+    "/api/posting-rules" : {
+      "get" : {
+        "operationId" : "listPostingRules",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "eventCode",
+            "required" : false,
+            "schema" : {
+              "pattern" : "^[A-Z]{2,4}-[A-Z]{2,6}$",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultPostingRuleSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-rule-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "createPostingRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PostingRuleCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingRuleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-rule-controller"
+        ]
+      }
+    },
+    "/api/posting-rules/{id}" : {
+      "get" : {
+        "operationId" : "getPostingRule",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingRuleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-rule-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "updatePostingRule",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PostingRuleUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingRuleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-rule-controller"
+        ]
+      }
+    },
+    "/api/posting-rules/{id}/deactivate" : {
+      "post" : {
+        "operationId" : "deactivatePostingRule",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingRuleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-rule-controller"
+        ]
+      }
+    },
+    "/api/posting-rules/{id}/reactivate" : {
+      "post" : {
+        "operationId" : "reactivatePostingRule",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostingRuleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "posting-rule-controller"
         ]
       }
     },

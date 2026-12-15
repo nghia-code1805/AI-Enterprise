@@ -178,6 +178,11 @@ Do `vn.mep.accounting.internal.AccountingErrorCode` khai ([ADR 0029](../adr/0029
 | `MEP-ACC-PERIOD-HAS-PENDING` | 409 | Kỳ còn chứng từ chưa ghi sổ | Khóa kỳ khi còn phiếu kế toán chưa ghi sổ (nháp, chờ duyệt) có ngày trong kỳ (ADR 0032). | Hiển thị `detail`; xử lý các phiếu đó trước. |
 | `MEP-ACC-NOT-REVERSIBLE` | 409 | Phiếu không đảo được | Đảo phiếu kế toán chưa ghi sổ, hoặc đảo chính một phiếu đảo (ADR 0032). | Hiển thị `detail`. |
 | `MEP-ACC-ALREADY-REVERSED` | 409 | Phiếu đã có phiếu đảo | Phiếu đã có phiếu đảo (kể cả phiếu đảo còn nháp; xóa nháp đó thì lập lại được); ADR 0032. | Mở phiếu đảo đã có; hiển thị `detail`. |
+| `MEP-ACC-POSTING-RULE-INVALID` | 422 | Quy tắc hạch toán không hợp lệ | Lưu quy tắc hạch toán thiếu dòng Nợ hoặc Có, dòng có cả (hoặc không có) số hiệu cố định và đường dẫn tài khoản, đường dẫn trường sai dạng, `line.` khi không lặp, đối tượng thiếu cặp, số hiệu cố định không có trong danh mục hay tài khoản chi tiết (ADR 0033); `errors[]` theo dòng. | Đánh dấu từng ô theo `errors[]`. |
+| `MEP-ACC-POSTING-RULE-EXISTS` | 409 | Quy tắc hạch toán đã có | Đã có quy tắc cùng mã sự kiện và cùng ngày hiệu lực (ADR 0033). | Mở quy tắc đã có để sửa, hoặc chọn ngày hiệu lực khác. |
+| `MEP-ACC-POSTING-RULE-NOT-FOUND` | 422 | Thiếu quy tắc hạch toán | Không có quy tắc đang dùng của mã sự kiện có hiệu lực ở ngày chứng từ. Chỉ là mã lỗi của dòng `ERROR` trong hàng đợi `acc.posting_event`, không trả qua HTTP (ADR 0033). | Hiển thị ở hàng đợi; thêm quy tắc rồi hạch toán lại. |
+| `MEP-ACC-POSTING-FIELD-INVALID` | 422 | Nội dung sự kiện không hạch toán được | Trường mà quy tắc trỏ tới thiếu hoặc sai (số tiền lẻ, âm, số thực; id không phải UUID; thiếu ngày chứng từ…). Chỉ là mã lỗi của dòng `ERROR` trong hàng đợi, không trả qua HTTP (ADR 0033). | Hiển thị `errorDetail` ở hàng đợi; sửa quy tắc rồi hạch toán lại, hoặc bỏ qua kèm lý do. |
+| `MEP-ACC-POSTING-EVENT-INVALID-STATE` | 409 | Sự kiện hạch toán không ở trạng thái lỗi | Hạch toán lại hoặc bỏ qua sự kiện đã `POSTED` hay `IGNORED` (ADR 0033). | Tải lại sự kiện. |
 
 Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-API-VALIDATION` (field `code`), không phải mã `ACC`.
 

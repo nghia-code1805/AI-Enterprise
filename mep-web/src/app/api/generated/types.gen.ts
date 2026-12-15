@@ -165,6 +165,15 @@ export type ExceptionRequest = {
     reason: string;
 };
 
+export type FailedEvent = {
+    attempts: number;
+    createdAt: string;
+    eventId: string;
+    eventType: string;
+    failedAt: string;
+    tenantId: string;
+};
+
 /**
  * Một lỗi gắn với một field của dữ liệu gửi lên, để giao diện tô đúng ô nhập.
  */
@@ -610,6 +619,22 @@ export type PageResultOrgUnitView = {
     totalPages: number;
 };
 
+export type PageResultPostingEventSummaryView = {
+    items: Array<PostingEventSummaryView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultPostingRuleSummaryView = {
+    items: Array<PostingRuleSummaryView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultRoleSummary = {
     items: Array<RoleSummary>;
     page: number;
@@ -670,6 +695,109 @@ export type PermissionView = {
     module: string;
     sensitive: boolean;
 };
+
+export type PostingEventIgnoreRequest = {
+    reason: string | null;
+};
+
+export type PostingEventStatus = 'POSTED' | 'ERROR' | 'IGNORED';
+
+export type PostingEventSummaryView = {
+    attempts: number;
+    createdAt: string;
+    docDate: string | null;
+    docNo: string | null;
+    documentId: string | null;
+    documentType: string | null;
+    errorCode: string | null;
+    eventCode: string;
+    id: string;
+    journalEntryId: string | null;
+    status: PostingEventStatus;
+    version: number;
+};
+
+export type PostingEventView = {
+    attempts: number;
+    createdAt: string;
+    docDate: string | null;
+    docNo: string | null;
+    documentId: string | null;
+    documentType: string | null;
+    errorCode: string | null;
+    errorDetail: string | null;
+    eventCode: string;
+    eventId: string;
+    eventType: string;
+    id: string;
+    ignoreReason: string | null;
+    journalEntryId: string | null;
+    /**
+     * Nội dung sự kiện đã chép (JSON của module nguồn; số tiền là chuỗi)
+     */
+    payload: unknown;
+    postingRuleId: string | null;
+    status: PostingEventStatus;
+    version: number;
+};
+
+export type PostingRuleCreateRequest = {
+    description: string;
+    effectiveFrom: string;
+    eventCode: string;
+    lines: Array<PostingRuleLineRequest>;
+};
+
+export type PostingRuleLineRequest = {
+    accountCode: string | null;
+    accountField: string | null;
+    amountField: string;
+    foreachField: string | null;
+    orgUnitField: string | null;
+    partnerField: string | null;
+    partnerType: PartnerType | null;
+    side: PostingSide;
+};
+
+export type PostingRuleLineView = {
+    accountCode: string | null;
+    accountField: string | null;
+    amountField: string;
+    foreachField: string | null;
+    lineNo: number;
+    orgUnitField: string | null;
+    partnerField: string | null;
+    partnerType: PartnerType | null;
+    side: PostingSide;
+};
+
+export type PostingRuleStatus = 'ACTIVE' | 'INACTIVE';
+
+export type PostingRuleSummaryView = {
+    description: string;
+    effectiveFrom: string;
+    eventCode: string;
+    id: string;
+    status: PostingRuleStatus;
+    version: number;
+};
+
+export type PostingRuleUpdateRequest = {
+    description: string;
+    lines: Array<PostingRuleLineRequest>;
+};
+
+export type PostingRuleView = {
+    description: string;
+    effectiveFrom: string;
+    eventCode: string;
+    id: string;
+    lines: Array<PostingRuleLineView>;
+    status: PostingRuleStatus;
+    version: number;
+};
+
+export type PostingSide = 'DEBIT' | 'CREDIT';
 
 export type PrincipalKind = 'USER' | 'SERVICE';
 
@@ -2773,6 +2901,58 @@ export type AddLegalParamResponses = {
 
 export type AddLegalParamResponse = AddLegalParamResponses[keyof AddLegalParamResponses];
 
+export type ListFailedOutboxEventsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+    };
+    url: '/api/operator/outbox-events';
+};
+
+export type ListFailedOutboxEventsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListFailedOutboxEventsError = ListFailedOutboxEventsErrors[keyof ListFailedOutboxEventsErrors];
+
+export type ListFailedOutboxEventsResponses = {
+    /**
+     * OK
+     */
+    200: Array<FailedEvent>;
+};
+
+export type ListFailedOutboxEventsResponse = ListFailedOutboxEventsResponses[keyof ListFailedOutboxEventsResponses];
+
+export type RetryOutboxEventData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/operator/outbox-events/{id}/retry';
+};
+
+export type RetryOutboxEventErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RetryOutboxEventError = RetryOutboxEventErrors[keyof RetryOutboxEventErrors];
+
+export type RetryOutboxEventResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
 export type RegisterData = {
     body: RegisterTenantRequest;
     path?: never;
@@ -2981,6 +3161,292 @@ export type PermissionsResponses = {
 };
 
 export type PermissionsResponse = PermissionsResponses[keyof PermissionsResponses];
+
+export type ListPostingEventsData = {
+    body?: never;
+    path?: never;
+    query: {
+        status?: PostingEventStatus;
+        eventCode?: string | null;
+        pageQuery: PageQuery;
+    };
+    url: '/api/posting-events';
+};
+
+export type ListPostingEventsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListPostingEventsError = ListPostingEventsErrors[keyof ListPostingEventsErrors];
+
+export type ListPostingEventsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultPostingEventSummaryView;
+};
+
+export type ListPostingEventsResponse = ListPostingEventsResponses[keyof ListPostingEventsResponses];
+
+export type GetPostingEventData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/posting-events/{id}';
+};
+
+export type GetPostingEventErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetPostingEventError = GetPostingEventErrors[keyof GetPostingEventErrors];
+
+export type GetPostingEventResponses = {
+    /**
+     * OK
+     */
+    200: PostingEventView;
+};
+
+export type GetPostingEventResponse = GetPostingEventResponses[keyof GetPostingEventResponses];
+
+export type IgnorePostingEventData = {
+    body?: PostingEventIgnoreRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/posting-events/{id}/ignore';
+};
+
+export type IgnorePostingEventErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type IgnorePostingEventError = IgnorePostingEventErrors[keyof IgnorePostingEventErrors];
+
+export type IgnorePostingEventResponses = {
+    /**
+     * OK
+     */
+    200: PostingEventView;
+};
+
+export type IgnorePostingEventResponse = IgnorePostingEventResponses[keyof IgnorePostingEventResponses];
+
+export type RetryPostingEventData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/posting-events/{id}/retry';
+};
+
+export type RetryPostingEventErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RetryPostingEventError = RetryPostingEventErrors[keyof RetryPostingEventErrors];
+
+export type RetryPostingEventResponses = {
+    /**
+     * OK
+     */
+    200: PostingEventView;
+};
+
+export type RetryPostingEventResponse = RetryPostingEventResponses[keyof RetryPostingEventResponses];
+
+export type ListPostingRulesData = {
+    body?: never;
+    path?: never;
+    query: {
+        eventCode?: string | null;
+        pageQuery: PageQuery;
+    };
+    url: '/api/posting-rules';
+};
+
+export type ListPostingRulesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListPostingRulesError = ListPostingRulesErrors[keyof ListPostingRulesErrors];
+
+export type ListPostingRulesResponses = {
+    /**
+     * OK
+     */
+    200: PageResultPostingRuleSummaryView;
+};
+
+export type ListPostingRulesResponse = ListPostingRulesResponses[keyof ListPostingRulesResponses];
+
+export type CreatePostingRuleData = {
+    body: PostingRuleCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/posting-rules';
+};
+
+export type CreatePostingRuleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CreatePostingRuleError = CreatePostingRuleErrors[keyof CreatePostingRuleErrors];
+
+export type CreatePostingRuleResponses = {
+    /**
+     * OK
+     */
+    200: PostingRuleView;
+};
+
+export type CreatePostingRuleResponse = CreatePostingRuleResponses[keyof CreatePostingRuleResponses];
+
+export type GetPostingRuleData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/posting-rules/{id}';
+};
+
+export type GetPostingRuleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetPostingRuleError = GetPostingRuleErrors[keyof GetPostingRuleErrors];
+
+export type GetPostingRuleResponses = {
+    /**
+     * OK
+     */
+    200: PostingRuleView;
+};
+
+export type GetPostingRuleResponse = GetPostingRuleResponses[keyof GetPostingRuleResponses];
+
+export type UpdatePostingRuleData = {
+    body: PostingRuleUpdateRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/posting-rules/{id}';
+};
+
+export type UpdatePostingRuleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type UpdatePostingRuleError = UpdatePostingRuleErrors[keyof UpdatePostingRuleErrors];
+
+export type UpdatePostingRuleResponses = {
+    /**
+     * OK
+     */
+    200: PostingRuleView;
+};
+
+export type UpdatePostingRuleResponse = UpdatePostingRuleResponses[keyof UpdatePostingRuleResponses];
+
+export type DeactivatePostingRuleData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/posting-rules/{id}/deactivate';
+};
+
+export type DeactivatePostingRuleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type DeactivatePostingRuleError = DeactivatePostingRuleErrors[keyof DeactivatePostingRuleErrors];
+
+export type DeactivatePostingRuleResponses = {
+    /**
+     * OK
+     */
+    200: PostingRuleView;
+};
+
+export type DeactivatePostingRuleResponse = DeactivatePostingRuleResponses[keyof DeactivatePostingRuleResponses];
+
+export type ReactivatePostingRuleData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/posting-rules/{id}/reactivate';
+};
+
+export type ReactivatePostingRuleErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ReactivatePostingRuleError = ReactivatePostingRuleErrors[keyof ReactivatePostingRuleErrors];
+
+export type ReactivatePostingRuleResponses = {
+    /**
+     * OK
+     */
+    200: PostingRuleView;
+};
+
+export type ReactivatePostingRuleResponse = ReactivatePostingRuleResponses[keyof ReactivatePostingRuleResponses];
 
 export type RolesData = {
     body?: never;

@@ -68,6 +68,9 @@ mep:
         - accounting.journal:read
         - accounting.journal:create
         - accounting.period:read
+        - accounting.posting-rule:read
+        - accounting.posting-event:read
+        - accounting.posting-event:post
         - accounting.account:read
         - accounting.account:create
         - masterdata.customer:read
@@ -80,6 +83,12 @@ mep:
         - accounting.period:create
         - accounting.period:approve
         - accounting.period:reopen
+        - accounting.posting-rule:read
+        - accounting.posting-rule:create
+        - accounting.posting-rule:update
+        - accounting.posting-event:read
+        - accounting.posting-event:post
+        - accounting.posting-event:cancel
         - accounting.account:read
         - accounting.account:create
         - accounting.account:update

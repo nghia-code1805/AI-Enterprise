@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -191,17 +192,36 @@ public class FiscalPeriodService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public FiscalPeriod requireOpen(LocalDate date) {
-        FiscalPeriod period = periods.findForShareContaining(date)
-                .orElseThrow(() -> new BusinessException(
-                        AccountingErrorCode.PERIOD_NOT_OPEN,
-                        "Chưa mở năm tài chính " + date.getYear() + " nên không ghi sổ được vào ngày " + date + "."));
-        if (period.getStatus() != FiscalPeriodStatus.OPEN) {
-            throw new BusinessException(
-                    AccountingErrorCode.PERIOD_NOT_OPEN,
-                    "Kỳ " + period.label() + " đã khóa nên không ghi sổ được vào ngày " + date + ".");
+        OpenPeriod open = openPeriod(date);
+        FiscalPeriod period = open.period();
+        if (period == null) {
+            throw new BusinessException(AccountingErrorCode.PERIOD_NOT_OPEN, String.valueOf(open.problem()));
         }
         return period;
     }
+
+    /**
+     * Như {@link #requireOpen} nhưng trả lý do thay vì ném lỗi nghiệp vụ: ngoại lệ ném qua proxy transaction đánh dấu cả
+     * transaction của người gọi phải rollback, còn bộ hạch toán cần ghi lỗi vào hàng đợi rồi commit (ADR 0033).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public OpenPeriod openPeriod(LocalDate date) {
+        Optional<FiscalPeriod> found = periods.findForShareContaining(date);
+        if (found.isEmpty()) {
+            return new OpenPeriod(
+                    null, "Chưa mở năm tài chính " + date.getYear() + " nên không ghi sổ được vào ngày " + date + ".");
+        }
+        FiscalPeriod period = found.get();
+        if (period.getStatus() != FiscalPeriodStatus.OPEN) {
+            return new OpenPeriod(
+                    null, "Kỳ " + period.label() + " đã khóa nên không ghi sổ được vào ngày " + date + ".");
+        }
+        return new OpenPeriod(period, null);
+    }
+
+    /** Kỳ mở chứa một ngày, hoặc lý do không có ({@link #openPeriod}); đúng một trong hai khác {@code null}. */
+    public record OpenPeriod(
+            @Nullable FiscalPeriod period, @Nullable String problem) {}
 
     private static BusinessException notFound(UUID id) {
         return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy kỳ kế toán " + id);

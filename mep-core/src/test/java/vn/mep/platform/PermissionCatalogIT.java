@@ -79,7 +79,9 @@ class PermissionCatalogIT {
                         "operator.tenant:update",
                         "operator.legal-param:create",
                         "operator.account-request:read",
-                        "operator.account-request:process");
+                        "operator.account-request:process",
+                        "operator.outbox-event:read",
+                        "operator.outbox-event:update");
         assertThat(catalog()).noneMatch(code -> code.startsWith(OPERATOR_PREFIX));
     }
 

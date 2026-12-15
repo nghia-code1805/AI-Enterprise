@@ -1,6 +1,7 @@
 package vn.mep.platform;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -98,4 +99,15 @@ public interface PlatformApi {
      *     tham số hiệu lực ở ngày đó
      */
     LegalParamValue legalParam(String key, @Nullable String region, LocalDate on);
+
+    /**
+     * Số sự kiện outbox của tenant hiện tại còn {@code PENDING} hoặc {@code FAILED} thuộc các loại đã cho mà handler tương ứng chưa
+     * xử lý xong (ADR 0033). {@code accounting} dùng để không khóa kỳ khi bộ hạch toán còn sự kiện chưa nhận. Không xét ngày của
+     * sự kiện (ngày nằm trong nội dung, {@code platform} không đọc).
+     * <p>
+     * Phải gọi trong transaction đang chạy (RLS), không kiểm quyền.
+     *
+     * @param handlerByEventType loại sự kiện ({@code <module>.<Tên>}) → tên handler cần đã xử lý xong
+     */
+    long unhandledEventCount(Map<String, String> handlerByEventType);
 }

@@ -8,6 +8,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -303,6 +304,69 @@ public class OutboxStore {
                 .param("before", utc(before))
                 .param("batch", batchSize)
                 .query(Integer.class)
+                .single();
+    }
+
+    /**
+     * Số sự kiện của tenant hiện tại đang {@code PENDING} hoặc {@code FAILED} thuộc một trong các loại đã cho mà handler tương ứng
+     * chưa xử lý xong ({@code plt.outbox_handled}); dùng để khóa kỳ kế toán chờ bộ hạch toán (ADR 0033). Chạy dưới RLS trong
+     * transaction của người gọi.
+     *
+     * @param handlerByEventType loại sự kiện → tên handler cần đã xử lý
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long unhandledCount(Map<String, String> handlerByEventType) {
+        if (handlerByEventType.isEmpty()) {
+            return 0;
+        }
+        List<Map.Entry<String, String>> entries = List.copyOf(handlerByEventType.entrySet());
+        String[] types = entries.stream().map(Map.Entry::getKey).toArray(String[]::new);
+        String[] handlers = entries.stream().map(Map.Entry::getValue).toArray(String[]::new);
+        return jdbc.sql("""
+                        select count(*)
+                        from plt.outbox_event e
+                        join unnest(cast(:types as text[]), cast(:handlers as text[])) as m(event_type, handler)
+                          on m.event_type = e.event_type
+                        where e.status in ('PENDING', 'FAILED')
+                          and not exists (select 1 from plt.outbox_handled h
+                                          where h.tenant_id = e.tenant_id and h.event_id = e.id and h.handler = m.handler)
+                        """)
+                .param("types", types)
+                .param("handlers", handlers)
+                .query(Long.class)
+                .single();
+    }
+
+    /**
+     * Sự kiện {@code FAILED} của mọi tenant, mới nhất trước, tối đa {@code limit} (kẹp 1..500 ở hàm SQL), cho bên vận hành (ADR
+     * 0033). Không có nội dung hay lỗi gốc. Hàm {@code SECURITY DEFINER}, chạy được khi không có tenant.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public List<FailedEvent> listFailed(int limit) {
+        return jdbc.sql("select * from plt.list_failed_outbox_events(:limit)")
+                .param("limit", limit)
+                .query((rs, rowNum) -> new FailedEvent(
+                        rs.getObject("event_id", UUID.class),
+                        rs.getObject("tenant_id", UUID.class),
+                        rs.getString("event_type"),
+                        rs.getInt("attempts"),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                        rs.getObject("updated_at", OffsetDateTime.class).toInstant()))
+                .list();
+    }
+
+    /**
+     * Đưa sự kiện {@code FAILED} về {@code PENDING} ({@code attempts = 0}, đến hạn ở {@code now}); {@code false} nếu không có sự
+     * kiện đó hoặc nó không còn {@code FAILED}. Ngoại lệ có chủ ý của "{@code FAILED} không bao giờ được hồi sinh": chỉ bên vận
+     * hành làm, bằng tay, sau khi đã sửa nguyên nhân (ADR 0033).
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public boolean retryFailed(UUID eventId, Instant now) {
+        return jdbc.sql("select plt.retry_failed_outbox_event(:id, cast(:now as timestamptz), :actor)")
+                .param("id", eventId)
+                .param("now", utc(now))
+                .param("actor", TenantContext.SYSTEM_USER_ID)
+                .query(Boolean.class)
                 .single();
     }
 

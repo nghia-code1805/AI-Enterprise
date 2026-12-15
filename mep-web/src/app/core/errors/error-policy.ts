@@ -113,6 +113,11 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-ACC-PERIOD-HAS-PENDING': 'show-detail',
   'MEP-ACC-NOT-REVERSIBLE': 'show-detail',
   'MEP-ACC-ALREADY-REVERSED': 'show-detail',
+  'MEP-ACC-POSTING-RULE-INVALID': 'field-errors',
+  'MEP-ACC-POSTING-RULE-EXISTS': 'show-detail',
+  'MEP-ACC-POSTING-RULE-NOT-FOUND': 'show-detail',
+  'MEP-ACC-POSTING-FIELD-INVALID': 'show-detail',
+  'MEP-ACC-POSTING-EVENT-INVALID-STATE': 'conflict-reload',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

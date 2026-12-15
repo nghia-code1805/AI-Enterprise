@@ -10,6 +10,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import vn.mep.accounting.internal.posting.PostingProbeHandler;
+import vn.mep.accounting.internal.posting.PostingProbeTarget;
 import vn.mep.testsupport.sample.JobProbeService;
 import vn.mep.testsupport.sample.OutboxPairHandlerA;
 import vn.mep.testsupport.sample.OutboxPairHandlerB;
@@ -35,7 +37,8 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
  *   <li>nạp sẵn {@link JobProbeService} (service mẫu có {@code @PreAuthorize}) và các handler outbox mẫu ({@link OutboxProbe},
  *       {@link OutboxProbeHandler}, {@link OutboxPairHandlerA}, {@link OutboxPairHandlerB}, {@link OutboxSwallowHandler} cùng {@link RollbackProbeService}; mỗi handler chỉ phản ứng với loại sự kiện
  *       {@code tst.Outbox…Happened} của riêng nó), cùng {@link SampleVoucherApprovedHandler} (ghi sổ chứng từ mẫu khi nhận
- *       {@code tst.SampleVoucherApproved}, cổng M5 {@code DocumentFlowGateIT});</li>
+ *       {@code tst.SampleVoucherApproved}, cổng M5 {@code DocumentFlowGateIT}), và handler mẫu của bộ hạch toán
+ *       {@code PostingProbeHandler} ({@code tst.PostingProbe}) cùng cổng {@code PostingProbeTarget} ({@code PostingEngineIT});</li>
  *   <li>{@code @AutoConfigureMockMvc}: cho test đi qua HTTP rồi chạy worker trên cùng context (cổng M5); khai ở đây để mọi
  *       lớp dùng annotation này vẫn chung một context.</li>
  * </ul>
@@ -75,6 +78,8 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
     OutboxPairHandlerB.class,
     OutboxSwallowHandler.class,
     RollbackProbeService.class,
-    SampleVoucherApprovedHandler.class
+    SampleVoucherApprovedHandler.class,
+    PostingProbeHandler.class,
+    PostingProbeTarget.class
 })
 public @interface MepWorkerIntegrationTest {}

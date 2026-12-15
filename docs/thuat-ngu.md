@@ -25,6 +25,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
 | Mã loại đứng đầu số chứng từ | `numberPrefix` | — (`DocumentEntity.numberPrefix()`) | platform |
 | Ý kiến của người trình, trả về, duyệt | `comment` | `plt.document_event.comment` | platform |
+| Cổng đặt "Đã ghi sổ" cho chứng từ nguồn, module nguồn cài, bộ hạch toán gọi cùng transaction ghi sổ (ADR 0033) | `DocumentPostingTarget` | — | platform (`kernel`) |
+| Các trường chung mà sự kiện mang bút toán phải có (`documentType`, `documentId`, `docNo`, `docDate`, `orgUnitId`; ADR 0033) | `PostableEvent` | — | platform (`kernel`) |
 | Dòng lịch sử chứng từ trả cho module nghiệp vụ | `DocumentHistoryEntry` | `plt.document_event` (`DocumentLifecycle.history`) | platform |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý có ngày hiệu lực (chỉ bên vận hành thêm dòng, ADR 0027) | `LegalParamValue` (kết quả tra), `LegalParamService` | `plt.legal_param` | platform |
@@ -84,7 +86,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Kỳ lương / khoản lương / phiếu lương | `PayPeriod` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.pay_period`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |
 | Tài khoản kế toán chi tiết của tenant (mở dưới một tài khoản cấp 1 của danh mục; ADR 0029) | `Account` | `acc.account` | accounting |
 | Danh mục tài khoản TT99 (184 số hiệu của Phụ lục II: 71 tài khoản cấp 1 và cấp con; toàn cục, chỉ đọc) | `SystemAccount` | `acc.system_account` | accounting |
-| Quy tắc hạch toán | `PostingRule` | `acc.posting_rule` | accounting |
+| Quy tắc hạch toán (theo tenant, mã sự kiện, ngày hiệu lực; dòng là cột có cấu trúc, không biểu thức; ADR 0033) | `PostingRule`, `PostingRuleLine` | `acc.posting_rule`, `acc.posting_rule_line` | accounting |
+| Sự kiện trong hàng đợi của bộ hạch toán (`POSTED`, `ERROR`, `IGNORED`; kế toán hạch toán lại hoặc bỏ qua; ADR 0033) | `PostingEvent` | `acc.posting_event` | accounting |
+| Bộ hạch toán (sự kiện → quy tắc → bút toán qua `GeneralLedger.post`; ADR 0033) | `PostingEngine` | — | accounting |
+| Handler outbox của bộ hạch toán cho một loại sự kiện (tên `accounting-posting-<mã sự kiện>`) | `PostingEventHandler` | — | accounting |
 | Bút toán trong sổ cái (chỉ thêm, mọi nguồn qua `GeneralLedger.post`; ADR 0032) | `JournalEntry`, `JournalLine` | `acc.journal_entry`, `acc.journal_line` | accounting |
 | Phiếu kế toán (bút toán thủ công, chứng từ `JOURNAL_VOUCHER`, số `PKT-…`; duyệt đủ cấp thì ghi sổ; ADR 0032) | `JournalVoucher`, `JournalVoucherLine` | `acc.journal_voucher`, `acc.journal_voucher_line` | accounting |
 | Nguồn bút toán (`MANUAL`, `EVENT`, `OPENING`, `CLOSING`) | `LedgerSource` | cột `acc.journal_entry.source_type` | accounting |

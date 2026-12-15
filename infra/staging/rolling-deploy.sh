@@ -15,7 +15,11 @@
 # Ràng buộc: trong lúc cuốn chiếu, bản cũ và bản mới chạy cạnh nhau trên CÙNG một database, nên migration của bản mới phải tương thích
 # ngược với bản cũ (thêm trước, xóa ở lần sau: CLAUDE.md, mục Flyway).
 #
-# Biến: DRAIN_SECONDS (mặc định 5), HEALTH_TIMEOUT (mặc định 240).
+# Bản phát hành THÊM HANDLER OUTBOX CHO LOẠI SỰ KIỆN ĐÃ CÓ (ví dụ handler kế toán cho sự kiện đã phát hành trước, ADR 0033) phải
+# chạy với STOP_WORKERS_FIRST=1: core-worker bản cũ bị dừng TRƯỚC khi thay node api, vì worker chỉ biết handler của chính nó và sẽ
+# đặt DONE cho sự kiện mà handler mới chưa chạy. Trong lúc không có worker, sự kiện nằm PENDING và chạy khi worker mới lên (cuối).
+#
+# Biến: DRAIN_SECONDS (mặc định 5), HEALTH_TIMEOUT (mặc định 240), STOP_WORKERS_FIRST (1 = dừng worker cũ trước, mặc định 0).
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -24,6 +28,7 @@ NEW_TAG="${1:-}"
 [ -n "$NEW_TAG" ] || { sed -n '2,3p' "${BASH_SOURCE[0]}"; exit 2; }
 DRAIN_SECONDS="${DRAIN_SECONDS:-5}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-240}"
+STOP_WORKERS_FIRST="${STOP_WORKERS_FIRST:-0}"
 OLD_CORE_TAG="$CORE_TAG"
 OLD_GATEWAY_TAG="$GATEWAY_TAG"
 
@@ -34,6 +39,11 @@ for s in core-api-1 core-api-2; do
 done
 
 say "cuốn chiếu $OLD_CORE_TAG -> $NEW_TAG"
+
+if [ "$STOP_WORKERS_FIRST" = "1" ]; then
+  say "[core-worker] dừng bản cũ trước khi thay api (STOP_WORKERS_FIRST=1: có handler mới cho loại sự kiện đã có)"
+  compose stop -t 45 core-worker >/dev/null
+fi
 
 # Thay một node api: $1 tên node, $2 node còn lại (giữ trong upstream trong lúc thay).
 replace_api_node() {
@@ -51,6 +61,10 @@ replace_api_node() {
     MEP_CORE_IMAGE="mep-core:$OLD_CORE_TAG" compose up -d --no-deps --force-recreate "$node" >/dev/null
     wait_healthy "$node" "$HEALTH_TIMEOUT"
     set_upstream core-api-1 core-api-2
+    if [ "$STOP_WORKERS_FIRST" = "1" ]; then
+      say "[core-worker] chạy lại bản cũ mep-core:$OLD_CORE_TAG"
+      MEP_CORE_IMAGE="mep-core:$OLD_CORE_TAG" compose up -d --no-deps --force-recreate core-worker >/dev/null
+    fi
     fail "triển khai $NEW_TAG dừng ở $node; staging còn chạy $OLD_CORE_TAG ở mọi node đã hoàn tác"
   fi
   say "[$node] khỏe, đưa lại vào nginx"
@@ -62,7 +76,7 @@ replace_api_node core-api-2 core-api-1
 set_upstream core-api-1 core-api-2
 
 say "[core-worker] thay (không có người dùng cuối; job đang chạy được chờ tối đa 30s)"
-compose stop -t 45 core-worker >/dev/null
+[ "$STOP_WORKERS_FIRST" = "1" ] || compose stop -t 45 core-worker >/dev/null
 MEP_CORE_IMAGE="mep-core:$NEW_TAG" compose up -d --no-deps --force-recreate core-worker >/dev/null
 wait_healthy core-worker "$HEALTH_TIMEOUT"
 

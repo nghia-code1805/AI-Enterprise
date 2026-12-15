@@ -132,6 +132,20 @@ class DatabaseRolesIT {
     }
 
     /**
+     * Bảng chép nguyên nội dung sự kiện outbox ({@code plt.outbox_event} và hàng đợi của bộ hạch toán
+     * {@code acc.posting_event}, ADR 0033) mang dữ liệu nghiệp vụ của mọi loại sự kiện, kể cả lương: role báo cáo không đọc.
+     */
+    @Test
+    void readonlyCannotSelectEventPayloadCopies() {
+        for (String table : List.of("plt.outbox_event", "acc.posting_event")) {
+            assertThat(hasTablePrivilege("mep_readonly", table, "SELECT"))
+                    .as("mep_readonly SELECT %s", table)
+                    .isFalse();
+        }
+        assertThat(hasTablePrivilege("mep_app", "acc.posting_event", "SELECT")).isTrue();
+    }
+
+    /**
      * Database {@code keycloak} (ADR 0013) tách hẳn khỏi database nghiệp vụ: ba role {@code mep_*} không kết nối, không
      * tạo bảng tạm được ở đó (PUBLIC bị thu CONNECT và TEMP ở {@code infra/db/init/02-keycloak.sql}), còn chủ của nó là
      * role {@code keycloak} vẫn giữ quyền của chủ.

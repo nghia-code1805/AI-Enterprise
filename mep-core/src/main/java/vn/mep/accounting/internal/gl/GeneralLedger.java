@@ -112,8 +112,31 @@ public class GeneralLedger {
                     notPostable);
         }
         requireReferences(orgUnitId, lines, reversal);
-        FiscalPeriod period = periods.requireOpen(entryDate);
+        // openPeriod trả lý do thay vì ném qua proxy của FiscalPeriodService: lỗi nghiệp vụ chỉ ném ở chính lớp này, để
+        // problemsOf bắt được mà không đánh dấu transaction của người gọi phải rollback (ADR 0033).
+        FiscalPeriodService.OpenPeriod open = periods.openPeriod(entryDate);
+        FiscalPeriod period = open.period();
+        if (period == null) {
+            throw new BusinessException(AccountingErrorCode.PERIOD_NOT_OPEN, String.valueOf(open.problem()));
+        }
         return new Checked(period, resolved);
+    }
+
+    /**
+     * Như {@link #check} (bút toán thường, không đảo) nhưng trả lỗi nghiệp vụ thay vì ném: bộ hạch toán ghi lỗi vào hàng đợi
+     * {@code acc.posting_event} rồi commit (ADR 0033). Ngoại lệ ném qua proxy transaction đánh dấu transaction của người gọi phải
+     * rollback, nên lỗi được bắt ngay trong lớp này. Lỗi kỹ thuật (database) vẫn ném. Khóa đã lấy được giữ tới hết transaction.
+     *
+     * @return lỗi nghiệp vụ đầu tiên, hoặc rỗng nếu ghi được
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<BusinessException> problemsOf(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines) {
+        try {
+            check(orgUnitId, entryDate, lines, false);
+            return Optional.empty();
+        } catch (BusinessException problem) {
+            return Optional.of(problem);
+        }
     }
 
     /**

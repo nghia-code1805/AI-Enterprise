@@ -48,7 +48,22 @@ public enum AccountingErrorCode implements ErrorCode {
     NOT_REVERSIBLE("MEP-ACC-NOT-REVERSIBLE", 409, "Phiếu không đảo được"),
 
     /** Phiếu đã có phiếu đảo (kể cả phiếu đảo còn nháp); ADR 0032. */
-    ALREADY_REVERSED("MEP-ACC-ALREADY-REVERSED", 409, "Phiếu đã có phiếu đảo");
+    ALREADY_REVERSED("MEP-ACC-ALREADY-REVERSED", 409, "Phiếu đã có phiếu đảo"),
+
+    /** Quy tắc hạch toán sai: thiếu bên Nợ hoặc Có, đường dẫn trường sai dạng, số hiệu không có; ADR 0033. */
+    POSTING_RULE_INVALID("MEP-ACC-POSTING-RULE-INVALID", 422, "Quy tắc hạch toán không hợp lệ"),
+
+    /** Đã có quy tắc cùng mã sự kiện và cùng ngày hiệu lực; ADR 0033. */
+    POSTING_RULE_EXISTS("MEP-ACC-POSTING-RULE-EXISTS", 409, "Quy tắc hạch toán đã có"),
+
+    /** Không có quy tắc đang dùng cho mã sự kiện ở ngày chứng từ (mã lỗi của sự kiện trong hàng đợi); ADR 0033. */
+    POSTING_RULE_NOT_FOUND("MEP-ACC-POSTING-RULE-NOT-FOUND", 422, "Thiếu quy tắc hạch toán"),
+
+    /** Trường mà quy tắc trỏ tới thiếu hoặc sai trong nội dung sự kiện (mã lỗi của sự kiện trong hàng đợi); ADR 0033. */
+    POSTING_FIELD_INVALID("MEP-ACC-POSTING-FIELD-INVALID", 422, "Nội dung sự kiện không hạch toán được"),
+
+    /** Hạch toán lại hoặc bỏ qua một sự kiện không ở trạng thái lỗi; ADR 0033. */
+    POSTING_EVENT_INVALID_STATE("MEP-ACC-POSTING-EVENT-INVALID-STATE", 409, "Sự kiện hạch toán không ở trạng thái lỗi");
 
     private final String code;
     private final int httpStatus;
