@@ -29,8 +29,9 @@ import vn.mep.platform.kernel.TenantContext;
  * Cửa duy nhất ghi vào sổ cái {@code acc.journal_entry}/{@code journal_line} (ADR 0032, mục 6 "Quy tắc hạch toán mẫu"). Trước khi
  * ghi kiểm: ít nhất hai dòng, mỗi dòng đúng một bên dương và là số VND nguyên, tổng Nợ = tổng Có ({@code UNBALANCED}); tài khoản
  * hạch toán được tại ngày hạch toán ({@code ACCOUNT_NOT_POSTABLE}); đơn vị và đối tượng công nợ có thật, đang dùng; kỳ chứa ngày
- * hạch toán đang mở ({@code PERIOD_NOT_OPEN}, khóa dòng kỳ {@code FOR SHARE}). Database chặn lần cuối bằng trigger
- * ({@code MEP06}, {@code MEP07}).
+ * hạch toán đang mở ({@code PERIOD_NOT_OPEN}, khóa dòng kỳ {@code FOR SHARE}); dòng 131 có khách hàng, dòng 331 có nhà
+ * cung cấp ({@code PARTNER_REQUIRED}, ADR 0034). Database chặn lần cuối bằng trigger ({@code MEP06}, {@code MEP07}). Ghi xong
+ * báo các {@link PostedEntryListener} (công nợ mở) trong cùng transaction.
  * <p>
  * <b>Không kiểm quyền</b>: người gọi là service đã có {@code @PreAuthorize} (phiếu kế toán) hoặc handler của worker dưới quyền nó
  * khai. Mọi hàm chạy trong transaction của người gọi ({@code MANDATORY}): bút toán và chứng từ nguồn cùng ghi hoặc cùng mất.
@@ -56,6 +57,7 @@ public class GeneralLedger {
     private final PlatformApi platform;
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final List<PostedEntryListener> listeners;
 
     GeneralLedger(
             LedgerAccounts accounts,
@@ -65,7 +67,8 @@ public class GeneralLedger {
             MasterDataApi masterData,
             PlatformApi platform,
             JdbcClient jdbc,
-            Clock clock) {
+            Clock clock,
+            List<PostedEntryListener> listeners) {
         this.accounts = accounts;
         this.periods = periods;
         this.locks = locks;
@@ -74,6 +77,19 @@ public class GeneralLedger {
         this.platform = platform;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.listeners = List.copyOf(listeners);
+    }
+
+    /**
+     * Loại đối tượng bắt buộc của dòng trên tài khoản cấp 1 {@code systemCode}: khách hàng với 131, nhà cung cấp với 331; các
+     * tài khoản khác không buộc (ADR 0034). Dòng 131/331 có đối tượng là một khoản công nợ mở.
+     */
+    public static @Nullable PartnerType receivablePartnerOf(String systemCode) {
+        return switch (systemCode) {
+            case "131" -> PartnerType.CUSTOMER;
+            case "331" -> PartnerType.SUPPLIER;
+            default -> null;
+        };
     }
 
     /**
@@ -110,6 +126,11 @@ public class GeneralLedger {
                     AccountingErrorCode.ACCOUNT_NOT_POSTABLE,
                     "Có tài khoản không hạch toán được vào ngày " + entryDate + ".",
                     notPostable);
+        }
+        if (!reversal) {
+            // Bút toán đảo là ảnh của bút toán gốc; bút toán ghi trước ADR 0034 có thể không có đối tượng nên không
+            // buộc.
+            requirePartners(resolved);
         }
         requireReferences(orgUnitId, lines, reversal);
         // openPeriod trả lý do thay vì ném qua proxy của FiscalPeriodService: lỗi nghiệp vụ chỉ ném ở chính lớp này, để
@@ -182,16 +203,19 @@ public class GeneralLedger {
                 .param("actor", actor)
                 .update();
         int lineNo = 0;
+        List<PostedEntryListener.PostedLine> posted =
+                new ArrayList<>(checked.lines().size());
         for (ResolvedLine line : checked.lines()) {
             lineNo++;
             PartnerType partnerType = line.line().partnerType();
+            UUID lineId = Ids.newId();
             jdbc.sql("""
                             insert into acc.journal_line (id, tenant_id, journal_entry_id, line_no, account_code, system_code,
                                 debit, credit, description, partner_type, partner_id, org_unit_id, created_at, created_by)
                             values (:id, :tenant, :entry, :lineNo, :account, :system, :debit, :credit, :description,
                                 :partnerType, :partnerId, :orgUnit, :now, :actor)
                             """)
-                    .param("id", Ids.newId())
+                    .param("id", lineId)
                     .param("tenant", tenant)
                     .param("entry", entryId)
                     .param("lineNo", lineNo)
@@ -206,6 +230,11 @@ public class GeneralLedger {
                     .param("now", now)
                     .param("actor", actor)
                     .update();
+            posted.add(new PostedEntryListener.PostedLine(lineId, line.accountCode(), line.systemCode(), line.line()));
+        }
+        PostedEntryListener.PostedEntry entry = new PostedEntryListener.PostedEntry(entryId, posting, posted);
+        for (PostedEntryListener listener : listeners) {
+            listener.posted(entry);
         }
         platform.notifyChange(TOPIC, entryId);
         return entryId;
@@ -380,6 +409,24 @@ public class GeneralLedger {
         if (!violations.isEmpty()) {
             throw new BusinessException(
                     CommonErrorCode.VALIDATION, "Bút toán tham chiếu dữ liệu không dùng được.", violations);
+        }
+    }
+
+    private static void requirePartners(List<ResolvedLine> lines) {
+        List<FieldViolation> violations = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            ResolvedLine line = lines.get(i);
+            PartnerType expected = receivablePartnerOf(line.systemCode());
+            if (expected != null && line.line().partnerType() != expected) {
+                violations.add(new FieldViolation(
+                        field(i, "partnerId"),
+                        "Dòng tài khoản " + line.systemCode() + " phải có "
+                                + (expected == PartnerType.CUSTOMER ? "khách hàng." : "nhà cung cấp.")));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    AccountingErrorCode.PARTNER_REQUIRED, "Dòng công nợ phải theo dõi theo đối tượng.", violations);
         }
     }
 

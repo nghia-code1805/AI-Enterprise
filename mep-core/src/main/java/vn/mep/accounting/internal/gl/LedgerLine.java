@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
  * @param credit      số tiền bên Có, {@code 0} nếu dòng ghi Nợ
  * @param partnerType loại đối tượng công nợ, cùng có hoặc cùng không với {@code partnerId}
  * @param orgUnitId   đơn vị chịu chi phí ({@code md.org_unit})
+ * @param settles     chứng từ mà dòng này đóng (khớp đích danh công nợ, ADR 0034), chỉ có nghĩa với dòng 131/331
  */
 public record LedgerLine(
         String accountCode,
@@ -22,7 +23,20 @@ public record LedgerLine(
         @Nullable String description,
         @Nullable PartnerType partnerType,
         @Nullable UUID partnerId,
-        @Nullable UUID orgUnitId) {
+        @Nullable UUID orgUnitId,
+        @Nullable SettledDocument settles) {
+
+    /** Dòng không chỉ đích danh chứng từ được đóng. */
+    public LedgerLine(
+            String accountCode,
+            BigDecimal debit,
+            BigDecimal credit,
+            @Nullable String description,
+            @Nullable PartnerType partnerType,
+            @Nullable UUID partnerId,
+            @Nullable UUID orgUnitId) {
+        this(accountCode, debit, credit, description, partnerType, partnerId, orgUnitId, null);
+    }
 
     public LedgerLine {
         Objects.requireNonNull(accountCode, "accountCode");
@@ -30,8 +44,11 @@ public record LedgerLine(
         Objects.requireNonNull(credit, "credit");
     }
 
-    /** Dòng đảo: đổi bên Nợ và Có, giữ nguyên mọi thứ khác. */
+    /**
+     * Dòng đảo: đổi bên Nợ và Có, giữ nguyên mọi thứ khác trừ chỉ đích danh (khoản mở của bút toán đảo khớp với khoản của bút
+     * toán gốc, ADR 0034).
+     */
     public LedgerLine reversed() {
-        return new LedgerLine(accountCode, credit, debit, description, partnerType, partnerId, orgUnitId);
+        return new LedgerLine(accountCode, credit, debit, description, partnerType, partnerId, orgUnitId, null);
     }
 }

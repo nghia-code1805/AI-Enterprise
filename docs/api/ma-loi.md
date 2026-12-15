@@ -185,6 +185,9 @@ Do `vn.mep.accounting.internal.AccountingErrorCode` khai ([ADR 0029](../adr/0029
 | `MEP-ACC-POSTING-RULE-NOT-FOUND` | 422 | Thiếu quy tắc hạch toán | Không có quy tắc đang dùng của mã sự kiện có hiệu lực ở ngày chứng từ. Chỉ là mã lỗi của dòng `ERROR` trong hàng đợi `acc.posting_event`, không trả qua HTTP (ADR 0033). | Hiển thị ở hàng đợi; thêm quy tắc rồi hạch toán lại. |
 | `MEP-ACC-POSTING-FIELD-INVALID` | 422 | Nội dung sự kiện không hạch toán được | Trường mà quy tắc trỏ tới thiếu hoặc sai (số tiền lẻ, âm, số thực; id không phải UUID; thiếu ngày chứng từ…). Chỉ là mã lỗi của dòng `ERROR` trong hàng đợi, không trả qua HTTP (ADR 0033). | Hiển thị `errorDetail` ở hàng đợi; sửa quy tắc rồi hạch toán lại, hoặc bỏ qua kèm lý do. |
 | `MEP-ACC-POSTING-EVENT-INVALID-STATE` | 409 | Sự kiện hạch toán không ở trạng thái lỗi | Hạch toán lại hoặc bỏ qua sự kiện đã `POSTED` hay `IGNORED` (ADR 0033). | Tải lại sự kiện. |
+| `MEP-ACC-PARTNER-REQUIRED` | 422 | Dòng công nợ thiếu đối tượng | Dòng 131 không có khách hàng hoặc dòng 331 không có nhà cung cấp, ở phiếu kế toán hay sự kiện hạch toán (`errors[].field` là `lines[i].partnerId`; ADR 0034). Bút toán đảo không bị buộc. | Chọn khách hàng hoặc nhà cung cấp cho dòng đó. |
+| `MEP-ACC-CLEARING-INVALID` | 422 | Lần khớp công nợ không hợp lệ | Khớp tay khoản mở không có, khác tài khoản hay đối tượng với khoản đầu, số khớp vượt số còn mở, hoặc tổng bên Nợ khác bên Có (ADR 0034). | Tải lại các khoản mở và chọn lại số khớp. |
+| `MEP-ACC-CLEARING-INVALID-STATE` | 409 | Lần khớp không hủy được | Hủy lần khớp đã hủy, hoặc lần khớp của chứng từ bù trừ (sửa bằng phiếu đảo chứng từ đó; ADR 0034). | Tải lại lần khớp. |
 
 Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-API-VALIDATION` (field `code`), không phải mã `ACC`.
 

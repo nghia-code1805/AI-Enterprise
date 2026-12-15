@@ -81,6 +81,10 @@ export type AssignmentView = {
     userId: string;
 };
 
+export type ClearingKind = 'REFERENCE' | 'REVERSAL' | 'MANUAL' | 'NETTING';
+
+export type ClearingStatus = 'ACTIVE' | 'CANCELLED';
+
 export type CompleteRequest = {
     keycloakSub: string | null;
 };
@@ -317,6 +321,8 @@ export type ItemCreateRequest = {
     tracking: ItemTracking | null;
 };
 
+export type ItemSide = 'DEBIT' | 'CREDIT';
+
 export type ItemTracking = 'NONE' | 'LOT' | 'SERIAL';
 
 export type ItemType = 'RAW_MATERIAL' | 'SEMI_FINISHED' | 'FINISHED_GOOD' | 'MERCHANDISE' | 'TOOL' | 'SERVICE';
@@ -531,6 +537,84 @@ export type OpenAccountRequest = {
     username: string | null;
 };
 
+export type OpenItemClearingCancelRequest = {
+    reason: string;
+};
+
+export type OpenItemClearingCreateRequest = {
+    items: Array<OpenItemClearingItemRequest>;
+    note: string | null;
+};
+
+export type OpenItemClearingDetailView = {
+    clearing: OpenItemClearingView;
+    lines: Array<OpenItemClearingLineView>;
+};
+
+export type OpenItemClearingItemRequest = {
+    amount: string;
+    openItemId: string;
+};
+
+export type OpenItemClearingLineView = {
+    amount: string;
+    openItemId: string;
+};
+
+export type OpenItemClearingRefView = {
+    amount: string;
+    clearingId: string;
+    createdAt: string;
+    kind: ClearingKind;
+    status: ClearingStatus;
+};
+
+export type OpenItemClearingView = {
+    accountCode: string;
+    amount: string;
+    cancelReason: string | null;
+    cancelledAt: string | null;
+    cancelledBy: string | null;
+    createdAt: string;
+    createdBy: string;
+    id: string;
+    journalEntryId: string | null;
+    kind: ClearingKind;
+    note: string | null;
+    partnerId: string;
+    partnerType: PartnerType;
+    status: ClearingStatus;
+    version: number;
+};
+
+export type OpenItemDetailView = {
+    clearings: Array<OpenItemClearingRefView>;
+    item: OpenItemView;
+};
+
+export type OpenItemStatus = 'OPEN' | 'CLEARED';
+
+export type OpenItemView = {
+    accountCode: string;
+    amount: string;
+    docDate: string;
+    dueDate: string | null;
+    id: string;
+    journalEntryId: string;
+    openAmount: string;
+    orgUnitId: string;
+    partnerId: string;
+    partnerType: PartnerType;
+    settlesDocId: string | null;
+    settlesDocType: string | null;
+    side: ItemSide;
+    sourceDocId: string;
+    sourceDocNo: string | null;
+    sourceDocType: string;
+    status: OpenItemStatus;
+    version: number;
+};
+
 export type OrgUnitCreateRequest = {
     code: string;
     name: string;
@@ -654,6 +738,22 @@ export type PageResultJournalVoucherSummaryView = {
 
 export type PageResultLocationView = {
     items: Array<LocationView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultOpenItemClearingView = {
+    items: Array<OpenItemClearingView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultOpenItemView = {
+    items: Array<OpenItemView>;
     page: number;
     size: number;
     totalItems: number;
@@ -805,6 +905,8 @@ export type PostingRuleLineRequest = {
     orgUnitField: string | null;
     partnerField: string | null;
     partnerType: PartnerType | null;
+    settleDocField: string | null;
+    settleDocType: string | null;
     side: PostingSide;
 };
 
@@ -817,6 +919,8 @@ export type PostingRuleLineView = {
     orgUnitField: string | null;
     partnerField: string | null;
     partnerType: PartnerType | null;
+    settleDocField: string | null;
+    settleDocType: string | null;
     side: PostingSide;
 };
 
@@ -3020,6 +3124,174 @@ export type MeResponses = {
 };
 
 export type MeResponse2 = MeResponses[keyof MeResponses];
+
+export type ListOpenItemClearingsData = {
+    body?: never;
+    path?: never;
+    query: {
+        partnerId?: string | null;
+        status?: ClearingStatus;
+        page: PageQuery;
+    };
+    url: '/api/open-item-clearings';
+};
+
+export type ListOpenItemClearingsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListOpenItemClearingsError = ListOpenItemClearingsErrors[keyof ListOpenItemClearingsErrors];
+
+export type ListOpenItemClearingsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultOpenItemClearingView;
+};
+
+export type ListOpenItemClearingsResponse = ListOpenItemClearingsResponses[keyof ListOpenItemClearingsResponses];
+
+export type CreateOpenItemClearingData = {
+    body: OpenItemClearingCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/open-item-clearings';
+};
+
+export type CreateOpenItemClearingErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CreateOpenItemClearingError = CreateOpenItemClearingErrors[keyof CreateOpenItemClearingErrors];
+
+export type CreateOpenItemClearingResponses = {
+    /**
+     * OK
+     */
+    200: OpenItemClearingDetailView;
+};
+
+export type CreateOpenItemClearingResponse = CreateOpenItemClearingResponses[keyof CreateOpenItemClearingResponses];
+
+export type GetOpenItemClearingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/open-item-clearings/{id}';
+};
+
+export type GetOpenItemClearingErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetOpenItemClearingError = GetOpenItemClearingErrors[keyof GetOpenItemClearingErrors];
+
+export type GetOpenItemClearingResponses = {
+    /**
+     * OK
+     */
+    200: OpenItemClearingDetailView;
+};
+
+export type GetOpenItemClearingResponse = GetOpenItemClearingResponses[keyof GetOpenItemClearingResponses];
+
+export type CancelOpenItemClearingData = {
+    body: OpenItemClearingCancelRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/open-item-clearings/{id}/cancel';
+};
+
+export type CancelOpenItemClearingErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CancelOpenItemClearingError = CancelOpenItemClearingErrors[keyof CancelOpenItemClearingErrors];
+
+export type CancelOpenItemClearingResponses = {
+    /**
+     * OK
+     */
+    200: OpenItemClearingDetailView;
+};
+
+export type CancelOpenItemClearingResponse = CancelOpenItemClearingResponses[keyof CancelOpenItemClearingResponses];
+
+export type ListOpenItemsData = {
+    body?: never;
+    path?: never;
+    query: {
+        partnerId?: string | null;
+        accountCode?: string | null;
+        status?: OpenItemStatus;
+        page: PageQuery;
+    };
+    url: '/api/open-items';
+};
+
+export type ListOpenItemsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListOpenItemsError = ListOpenItemsErrors[keyof ListOpenItemsErrors];
+
+export type ListOpenItemsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultOpenItemView;
+};
+
+export type ListOpenItemsResponse = ListOpenItemsResponses[keyof ListOpenItemsResponses];
+
+export type GetOpenItemData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/open-items/{id}';
+};
+
+export type GetOpenItemErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetOpenItemError = GetOpenItemErrors[keyof GetOpenItemErrors];
+
+export type GetOpenItemResponses = {
+    /**
+     * OK
+     */
+    200: OpenItemDetailView;
+};
+
+export type GetOpenItemResponse = GetOpenItemResponses[keyof GetOpenItemResponses];
 
 export type List13Data = {
     body?: never;

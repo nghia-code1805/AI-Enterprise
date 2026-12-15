@@ -10,6 +10,8 @@
  * cửa ghi sổ duy nhất {@code GeneralLedger.post}); phiếu kế toán {@code journal_voucher}/{@code journal_voucher_line} (gói con {@code internal.voucher}).<br>
  * Đã có (ADR 0033): bộ hạch toán theo sự kiện, quy tắc {@code posting_rule}/{@code posting_rule_line} và hàng đợi {@code posting_event}
  * (gói con {@code internal.posting}: mỗi loại sự kiện một bean {@code PostingEventHandler}).<br>
+ * Đã có (ADR 0034): công nợ mở {@code open_item} (mỗi dòng sổ cái 131/331 có đối tượng) và lần khớp {@code clearing}/{@code clearing_line}
+ * (đích danh, khi đảo, bằng tay; gói con {@code internal.openitem}, ghi qua {@code OpenItemBook}).<br>
  * Gói con làm tiếp (trong {@code internal}): receivable, payable, asset, costing, tax.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.

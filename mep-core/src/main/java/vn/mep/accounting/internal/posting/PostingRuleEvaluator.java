@@ -9,6 +9,7 @@ import tools.jackson.databind.JsonNode;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.PartnerType;
+import vn.mep.accounting.internal.gl.SettledDocument;
 
 /**
  * Dựng các dòng sổ cái từ dòng quy tắc và nội dung sự kiện (ADR 0033, mục 3). Không chạm database: tài khoản hạch toán được, kỳ,
@@ -65,7 +66,36 @@ final class PostingRuleEvaluator {
         BigDecimal debit = spec.side() == PostingSide.DEBIT ? amount : BigDecimal.ZERO;
         BigDecimal credit = spec.side() == PostingSide.CREDIT ? amount : BigDecimal.ZERO;
         lines.add(new LedgerLine(
-                account, debit, credit, null, partnerId == null ? null : partnerType, partnerId, orgUnitId));
+                account,
+                debit,
+                credit,
+                null,
+                partnerId == null ? null : partnerType,
+                partnerId,
+                orgUnitId,
+                settles(root, line, spec, where)));
+    }
+
+    /**
+     * Chứng từ được đóng (ADR 0034): trường id trống hoặc {@code null} là dòng không chỉ đích danh (thu tiền chưa rõ hóa đơn);
+     * trường vắng hẳn (quy tắc gõ sai tên trường) hoặc không phải UUID là lỗi, để sự kiện vào hàng đợi lỗi thay vì ghi sổ mà
+     * không bao giờ tự khớp.
+     */
+    private static @Nullable SettledDocument settles(
+            JsonNode root, @Nullable JsonNode line, PostingRuleLineSpec spec, String where) {
+        String type = spec.settleDocType();
+        String field = spec.settleDocField();
+        if (type == null || field == null) {
+            return null;
+        }
+        if (!FieldPaths.isPresent(root, line, field)) {
+            throw invalid(where + ": thiếu trường " + field + " (chứng từ được đóng; không rõ thì gửi null).");
+        }
+        JsonNode node = FieldPaths.resolve(root, line, field);
+        if (node == null || (node.isString() && node.stringValue().isBlank())) {
+            return null;
+        }
+        return new SettledDocument(type, uuid(root, line, field, where));
     }
 
     private static String account(JsonNode root, @Nullable JsonNode line, PostingRuleLineSpec spec, String where) {

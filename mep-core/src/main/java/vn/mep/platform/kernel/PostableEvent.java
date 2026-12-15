@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
  * {@code vn.mep.<module>.events} cài interface này, nên JSON của sự kiện (tên trường = tên thành phần của record) luôn có các
  * trường {@code documentType}, {@code documentId}, {@code docNo}, {@code docDate}, {@code orgUnitId} mà bộ hạch toán đọc. Số
  * liệu riêng của từng loại (số tiền, đối tượng, dòng) là thành phần khác của record, được quy tắc hạch toán trỏ tới bằng đường dẫn
- * trường.
+ * trường. Sự kiện sinh công nợ (hóa đơn) có thể thêm thành phần {@code dueDate} ({@code LocalDate}): hạn thanh toán của khoản công
+ * nợ mở (ADR 0034).
  */
 public interface PostableEvent {
 

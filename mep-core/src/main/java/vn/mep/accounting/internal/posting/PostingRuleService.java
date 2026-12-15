@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -31,6 +32,9 @@ public class PostingRuleService {
 
     /** Số dòng tối đa của một quy tắc. */
     static final int MAX_LINES = 50;
+
+    /** Dạng loại chứng từ (như {@code DocumentEntity.documentType()}). */
+    private static final Pattern SETTLE_DOC_TYPE = Pattern.compile("^[A-Z][A-Z0-9_]{0,29}$");
 
     private final PostingRuleRepository rules;
     private final JdbcClient jdbc;
@@ -150,6 +154,29 @@ public class PostingRuleService {
             }
             path(violations, prefix + "partnerField", line.partnerField(), loops);
             path(violations, prefix + "orgUnitField", line.orgUnitField(), loops);
+            String settleType = line.settleDocType();
+            if ((settleType == null) != (line.settleDocField() == null)) {
+                violations.add(new FieldViolation(
+                        prefix + "settleDocField",
+                        "Loại chứng từ được đóng và đường dẫn id của nó phải cùng có hoặc cùng không."));
+            } else if (settleType != null) {
+                if (!SETTLE_DOC_TYPE.matcher(settleType).matches()) {
+                    violations.add(new FieldViolation(
+                            prefix + "settleDocType", "Loại chứng từ viết hoa, số và gạch dưới, tối đa 30 ký tự."));
+                }
+                String fixedAccount = line.accountCode();
+                if (line.partnerType() == null) {
+                    violations.add(new FieldViolation(
+                            prefix + "settleDocField",
+                            "Chỉ đích danh chứng từ được đóng chỉ dùng cho dòng có đối tượng."));
+                } else if (fixedAccount != null && !fixedAccount.startsWith("131") && !fixedAccount.startsWith("331")) {
+                    // ADR 0034: chỉ dòng 131/331 sinh khoản mở; chỉ đích danh ở tài khoản khác không có tác dụng.
+                    violations.add(new FieldViolation(
+                            prefix + "settleDocType",
+                            "Chỉ đích danh chứng từ được đóng chỉ dùng cho dòng 131 hoặc 331."));
+                }
+            }
+            path(violations, prefix + "settleDocField", line.settleDocField(), loops);
         }
         if (!violations.isEmpty()) {
             throw new BusinessException(

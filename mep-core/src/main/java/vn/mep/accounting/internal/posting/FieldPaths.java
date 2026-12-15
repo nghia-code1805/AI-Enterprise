@@ -30,6 +30,39 @@ final class FieldPaths {
      * @param root gốc nội dung sự kiện
      * @param line phần tử đang lặp, {@code null} khi dòng quy tắc không lặp
      */
+    /**
+     * Trường có mặt trong sự kiện hay không, kể cả khi giá trị là {@code null}: một bậc giữa đường là {@code null} cũng tính là
+     * có (đối tượng trống). Dùng để phân biệt "trống" với "gõ sai tên trường" (ADR 0034).
+     */
+    static boolean isPresent(JsonNode root, @Nullable JsonNode line, String path) {
+        JsonNode node;
+        String rest;
+        if (readsLine(path)) {
+            if (line == null) {
+                return false;
+            }
+            node = line;
+            rest = path.substring(LINE_PREFIX.length());
+        } else {
+            node = root;
+            rest = path;
+        }
+        for (String segment : rest.split("\\.")) {
+            if (node.isNull()) {
+                return true;
+            }
+            if (!node.isObject()) {
+                return false;
+            }
+            JsonNode next = node.get(segment);
+            if (next == null || next.isMissingNode()) {
+                return false;
+            }
+            node = next;
+        }
+        return true;
+    }
+
     static @Nullable JsonNode resolve(JsonNode root, @Nullable JsonNode line, String path) {
         JsonNode node;
         String rest;

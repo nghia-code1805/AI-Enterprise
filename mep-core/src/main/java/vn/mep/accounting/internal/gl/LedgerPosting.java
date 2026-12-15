@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  * @param reversalOfEntryId bút toán bị đảo, khi đây là bút toán đảo
  * @param description       diễn giải
  * @param lines             các dòng, theo thứ tự (số dòng đánh từ 1)
+ * @param dueDate           hạn thanh toán của khoản công nợ mở mà bút toán sinh ra, nếu có (ADR 0034)
  */
 public record LedgerPosting(
         UUID orgUnitId,
@@ -30,7 +31,34 @@ public record LedgerPosting(
         @Nullable UUID sourceEventId,
         @Nullable UUID reversalOfEntryId,
         String description,
-        List<LedgerLine> lines) {
+        List<LedgerLine> lines,
+        @Nullable LocalDate dueDate) {
+
+    /** Bút toán không có hạn thanh toán. */
+    public LedgerPosting(
+            UUID orgUnitId,
+            LocalDate entryDate,
+            LedgerSource source,
+            String sourceDocType,
+            UUID sourceDocId,
+            @Nullable String sourceDocNo,
+            @Nullable UUID sourceEventId,
+            @Nullable UUID reversalOfEntryId,
+            String description,
+            List<LedgerLine> lines) {
+        this(
+                orgUnitId,
+                entryDate,
+                source,
+                sourceDocType,
+                sourceDocId,
+                sourceDocNo,
+                sourceEventId,
+                reversalOfEntryId,
+                description,
+                lines,
+                null);
+    }
 
     public LedgerPosting {
         Objects.requireNonNull(orgUnitId, "orgUnitId");

@@ -124,7 +124,8 @@ public class PostingEngine {
                 row.getEventId(),
                 null,
                 description(row, envelope),
-                lines));
+                lines,
+                envelope.dueDate()));
         targets.markPosted(envelope.documentType(), envelope.documentId());
         row.posted(entryId, ruleId);
     }

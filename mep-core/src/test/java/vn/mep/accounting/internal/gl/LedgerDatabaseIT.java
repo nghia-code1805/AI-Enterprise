@@ -83,7 +83,12 @@ class LedgerDatabaseIT {
                         MepPostgres.APP, tenant, line(tenant, entry, 3, "5", "0") + "set constraints all immediate;"))
                 .as("thêm dòng vào bút toán của transaction trước làm lệch cân")
                 .isEqualTo("MEP06");
+        // Khoản công nợ mở trỏ khóa ngoại về dòng sổ cái (ADR 0034): truncate thường bị PostgreSQL từ chối trước
+        // (0A000),
+        // còn truncate cascade đi tới trigger chỉ thêm.
         assertThat(AsTenantUser.sqlState(MepPostgres.OWNER, tenant, "truncate acc.journal_line"))
+                .isEqualTo("0A000");
+        assertThat(AsTenantUser.sqlState(MepPostgres.OWNER, tenant, "truncate acc.journal_line cascade"))
                 .isEqualTo("MEP03");
         assertThat(AsTenantUser.sqlState(MepPostgres.OWNER, tenant, "truncate acc.journal_entry cascade"))
                 .isEqualTo("MEP03");

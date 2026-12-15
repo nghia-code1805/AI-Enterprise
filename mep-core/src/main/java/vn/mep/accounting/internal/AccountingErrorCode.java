@@ -63,7 +63,16 @@ public enum AccountingErrorCode implements ErrorCode {
     POSTING_FIELD_INVALID("MEP-ACC-POSTING-FIELD-INVALID", 422, "Nội dung sự kiện không hạch toán được"),
 
     /** Hạch toán lại hoặc bỏ qua một sự kiện không ở trạng thái lỗi; ADR 0033. */
-    POSTING_EVENT_INVALID_STATE("MEP-ACC-POSTING-EVENT-INVALID-STATE", 409, "Sự kiện hạch toán không ở trạng thái lỗi");
+    POSTING_EVENT_INVALID_STATE("MEP-ACC-POSTING-EVENT-INVALID-STATE", 409, "Sự kiện hạch toán không ở trạng thái lỗi"),
+
+    /** Dòng 131 không có khách hàng, dòng 331 không có nhà cung cấp; ADR 0034. */
+    PARTNER_REQUIRED("MEP-ACC-PARTNER-REQUIRED", 422, "Dòng công nợ thiếu đối tượng"),
+
+    /** Lần khớp tay sai: khoản mở không có, khác tài khoản hay đối tượng, vượt số còn mở, hai bên không bằng nhau; ADR 0034. */
+    CLEARING_INVALID("MEP-ACC-CLEARING-INVALID", 422, "Lần khớp công nợ không hợp lệ"),
+
+    /** Hủy lần khớp đã hủy, hoặc lần khớp của chứng từ bù trừ (sửa bằng phiếu đảo); ADR 0034. */
+    CLEARING_INVALID_STATE("MEP-ACC-CLEARING-INVALID-STATE", 409, "Lần khớp không hủy được");
 
     private final String code;
     private final int httpStatus;

@@ -96,7 +96,12 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Sổ cái (cửa ghi sổ duy nhất: kiểm cân, tài khoản, kỳ rồi ghi bút toán; ADR 0032) | `GeneralLedger` | `acc.journal_entry`, `acc.journal_line` | accounting |
 | Loại đối tượng công nợ trên dòng bút toán (`CUSTOMER`, `SUPPLIER`) | `PartnerType` | cột `partner_type` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
 | Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |
-| Dòng công nợ mở | `OpenItem` | `acc.open_item` | accounting |
+| Dòng công nợ mở (mỗi dòng sổ cái 131/331 có đối tượng; số còn mở giảm khi khớp; ADR 0034) | `OpenItem` | `acc.open_item` | accounting |
+| Lần khớp công nợ (đích danh `REFERENCE`, khi đảo `REVERSAL`, bằng tay `MANUAL`, bù trừ `NETTING`; hủy được trừ `NETTING`) | `Clearing` | `acc.clearing` | accounting |
+| Dòng của lần khớp (khoản mở và phần được khớp; chỉ thêm) | `ClearingLine` | `acc.clearing_line` | accounting |
+| Chứng từ mà dòng sổ cái chỉ đích danh là đóng (thu tiền cho hóa đơn X) | `SettledDocument` | `acc.open_item.settles_doc_*`, `acc.posting_rule_line.settle_doc_*` | accounting |
+| Sổ công nợ mở: nơi duy nhất ghi khoản mở và lần khớp (sinh khoản, khớp tự động, khớp tay, hủy) | `OpenItemBook` | — | accounting |
+| Bên nghe bút toán vừa ghi, chạy trong transaction của `GeneralLedger.post` | `PostedEntryListener` | — | accounting |
 | Tài sản cố định | `FixedAsset` | `acc.fixed_asset` | accounting |
 | Bảng tính giá thành | `CostSheet` | `acc.cost_sheet` | accounting |
 | Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |

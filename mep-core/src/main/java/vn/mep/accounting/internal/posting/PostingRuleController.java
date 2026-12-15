@@ -110,7 +110,9 @@ public class PostingRuleController {
                         blankToNull(line.foreachField()),
                         line.partnerType(),
                         blankToNull(line.partnerField()),
-                        blankToNull(line.orgUnitField())))
+                        blankToNull(line.orgUnitField()),
+                        blankToNull(line.settleDocType()),
+                        blankToNull(line.settleDocField())))
                 .toList();
     }
 
@@ -146,7 +148,9 @@ public class PostingRuleController {
                     line.foreachField(),
                     line.partnerType(),
                     line.partnerField(),
-                    line.orgUnitField()));
+                    line.orgUnitField(),
+                    line.settleDocType(),
+                    line.settleDocField()));
         }
         return new PostingRuleView(
                 rule.requireId(),
@@ -176,7 +180,8 @@ public class PostingRuleController {
 
     /**
      * Một dòng quy tắc: đúng một trong {@code accountCode} (số hiệu cố định) và {@code accountField} (đường dẫn trường chứa số
-     * hiệu); đường dẫn là tên ghép bằng dấu chấm, {@code line.…} chỉ khi có {@code foreachField}.
+     * hiệu); đường dẫn là tên ghép bằng dấu chấm, {@code line.…} chỉ khi có {@code foreachField}. {@code settleDocType} và
+     * {@code settleDocField} (cùng có hoặc cùng không, cần đối tượng) chỉ đích danh chứng từ mà dòng đóng (ADR 0034).
      */
     public record PostingRuleLineRequest(
             @NotNull PostingSide side,
@@ -186,7 +191,9 @@ public class PostingRuleController {
             @Nullable @Size(max = 100) String foreachField,
             @Nullable PartnerType partnerType,
             @Nullable @Size(max = 100) String partnerField,
-            @Nullable @Size(max = 100) String orgUnitField) {}
+            @Nullable @Size(max = 100) String orgUnitField,
+            @Nullable @Size(max = 30) String settleDocType,
+            @Nullable @Size(max = 100) String settleDocField) {}
 
     public record PostingRuleSummaryView(
             UUID id,
@@ -205,7 +212,9 @@ public class PostingRuleController {
             @Nullable String foreachField,
             @Nullable PartnerType partnerType,
             @Nullable String partnerField,
-            @Nullable String orgUnitField) {}
+            @Nullable String orgUnitField,
+            @Nullable String settleDocType,
+            @Nullable String settleDocField) {}
 
     public record PostingRuleView(
             UUID id,

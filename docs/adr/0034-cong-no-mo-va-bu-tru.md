@@ -1,0 +1,53 @@
+# ADR 0034: Công nợ mở theo từng dòng 131/331, khớp đích danh hoặc bằng tay, chứng từ bù trừ riêng
+
+- **Trạng thái:** Đã chấp nhận
+- **Ngày:** 2026-12-15
+- **Liên quan:** [mục 3](../spec/03-du-lieu-chu.md), [mục 4.5](../spec/04-quy-trinh.md), [mục 6](../spec/06-hach-toan.md), [mục 11](../spec/11-so-du-dau-ky.md), ADR 0008, ADR 0028, ADR 0032, ADR 0033
+
+## Bối cảnh
+
+Việc 3 của GĐ 1 là công nợ mở theo từng hóa đơn (`acc.open_item`) và bù trừ ACC-NET qua bảng liên kết. Đặc tả nói kết quả mà không nói cơ chế:
+
+- Mục 6: SAL-INV "sinh một dòng công nợ mở cho hóa đơn"; FIN-RCV "đóng dòng công nợ mở của hóa đơn"; ACC-NET "đóng dòng công nợ mở ở cả hai bên".
+- Mục 11.1: công nợ đầu kỳ nhập theo từng hóa đơn còn mở; tổng theo đối tượng phải bằng số dư 131, 331.
+- Mục 3: bù trừ lấy số nhỏ hơn giữa phải thu và phải trả của cặp đã liên kết, kèm biên bản đối chiếu.
+
+Ba điểm phải chốt:
+
+1. **Khoản mở sinh từ đâu?** Hóa đơn bán, mua chỉ có ở GĐ 2, nhưng 131/331 đã ghi được từ GĐ 1 (phiếu kế toán, thu chi, số dư đầu kỳ, bút toán đảo). Nếu chỉ hóa đơn sinh khoản mở thì tiền khách trả trước hay thu chưa rõ hóa đơn không có chỗ đứng, và phiếu kế toán điều chỉnh 131 làm chi tiết lệch sổ cái.
+2. **Đóng (khớp) thế nào?** Outbox không giữ thứ tự: sự kiện thu tiền có thể tới trước sự kiện hóa đơn mà nó trả.
+3. **Bù trừ lập bằng gì?**
+
+## Quyết định
+
+Người dùng chọn cả bốn khuyến nghị (2026-12-15), chia việc 3 làm ba lát, mỗi lát một commit: lát 1 là liên kết bù trừ (ADR 0028, mục "Cập nhật 2026-12-15"), lát 2 là khoản mở và khớp, lát 3 là chứng từ bù trừ.
+
+**1. Mọi dòng sổ cái trên 131 hoặc 331 là một khoản mở.** `GeneralLedger.post` (cửa ghi duy nhất, ADR 0032) tạo một dòng `acc.open_item` cho mỗi dòng bút toán có tài khoản cấp 1 (`system_code`) là `131` hoặc `331`, cùng transaction:
+
+- Dòng 131 bắt buộc có đối tượng khách hàng; dòng 331 bắt buộc có đối tượng nhà cung cấp (`422 MEP-ACC-PARTNER-REQUIRED`, theo dòng). Đây là quy tắc ADR 0032 đã hẹn đi cùng công nợ mở. Riêng bút toán đảo không bị buộc: nó là ảnh của bút toán gốc, và bút toán ghi trước quy tắc này có thể không có đối tượng; dòng không có đối tượng thì không sinh khoản mở.
+- Khoản mở mang bên (`DEBIT`/`CREDIT`), số tiền gốc và **số còn mở**, tài khoản chi tiết, đối tượng, đơn vị, ngày chứng từ, hạn thanh toán (`dueDate` của bút toán, có thể trống), chứng từ nguồn (loại, id, số) và, nếu dòng chỉ đích danh, chứng từ mà nó đóng.
+- Nợ 131 là phải thu; Có 131 là tiền khách trả trước hoặc đã thu mà chưa khớp. Tương tự với 331 theo chiều ngược lại. Tổng số còn mở theo (tài khoản, đối tượng), Nợ trừ Có, bằng số dư sổ cái của cặp đó: khớp không đổi số dư, chỉ đổi phần chi tiết.
+- Chỉ hai tài khoản này. Thêm tài khoản theo dõi theo khoản mở (1388, 3388, 141…) là quyết định sau, khi có nghiệp vụ cần.
+
+**2. Khớp đích danh, hoặc bằng tay; không tự khớp ngầm.** Một lần khớp (`acc.clearing` + `acc.clearing_line`) nối các khoản mở **cùng tài khoản chi tiết và cùng đối tượng**, tổng phần khớp bên Nợ bằng tổng bên Có, mỗi phần không vượt số còn mở; mỗi khoản giảm số còn mở tương ứng, về 0 thì `CLEARED`. Khớp không ghi sổ cái nên không phụ thuộc kỳ mở hay khóa. Ba cách sinh:
+
+- **Đích danh (`REFERENCE`):** dòng bút toán mang tham chiếu "đóng chứng từ X" (`LedgerLine.settles`; với sự kiện, cột `settle_doc_type` + `settle_doc_field` của `acc.posting_rule_line`). Khi ghi, khoản mở của dòng đó khớp với các khoản bên kia, cùng tài khoản và đối tượng, có chứng từ nguồn là X (hạn sớm trước). Ngược lại, khi khoản mở của chứng từ X được ghi sau, nó khớp với các khoản bên kia đang chỉ đích danh X. Nhờ vậy thứ tự sự kiện không quan trọng. Phần thừa nằm lại làm khoản mở (trả trước, trả thừa).
+- **Đảo (`REVERSAL`):** khoản mở của bút toán đảo khớp với khoản mở tương ứng của bút toán gốc nếu còn mở; đã khớp hết rồi (hóa đơn đã thu) thì nằm lại để kế toán xử lý.
+- **Tay (`MANUAL`):** kế toán chọn các khoản và số tiền ở `POST /api/open-item-clearings`.
+
+Khớp sai được hủy (`POST /api/open-item-clearings/{id}/cancel`, lý do 10–500 ký tự, `If-Match`): số đã khớp trả về các khoản mở, lần khớp giữ lại ở trạng thái `CANCELLED`. Không hủy được lần khớp của chứng từ bù trừ (`NETTING`, lát 3): nó gắn với bút toán, sửa bằng phiếu đảo.
+
+**3. Chứng từ bù trừ riêng (lát 3).** `acc.netting_voucher`, chứng từ có duyệt như phiếu kế toán: chỉ cho cặp đang có liên kết `ACTIVE` từ `effective_from` trở đi, chọn khoản mở hai bên, số bù trừ không vượt số nhỏ hơn giữa phải thu và phải trả, ghi số và ngày biên bản đối chiếu. Duyệt đủ cấp thì cùng transaction ghi Nợ 331 / Có 131 và khớp (`NETTING`). Chi tiết ghi ở mục "Cập nhật" của ADR này khi làm.
+
+**Quyền:** `accounting.open-item:read` (xem khoản mở và lần khớp), `accounting.open-item:update` (khớp tay), `accounting.open-item:cancel` (hủy lần khớp); không nhạy cảm, không MFA.
+
+**Đồng thời:** mọi thao tác trên công nợ mở (ghi sổ có dòng 131/331, khớp tay, hủy khớp) xếp hàng ở khóa advisory độc quyền theo đối tượng (`AccountingLocks.exclusiveRecord`, không gian khóa 64 bit riêng, lấy theo thứ tự id đối tượng), rồi mới khóa các khoản mở `FOR UPDATE` và kiểm số còn mở; khoản mở có `version` (ETag). Khớp tự động chạy trong transaction ghi sổ, nên bút toán và khớp cùng ghi hoặc cùng mất. Thứ tự khóa trong một transaction: cây tài khoản (chia sẻ khi ghi sổ) → kỳ (`FOR SHARE`) → đối tượng → khoản mở. Thao tác sẽ ghi sổ (chứng từ bù trừ của lát 3) không được giữ khóa đối tượng trước khi lấy khóa cây tài khoản, nếu không ghi sổ và mở tài khoản đồng thời thành vòng chờ (`40P01`). Lần khớp đã hủy là cuối (trigger `MEP08`); `mep_app` chỉ đổi được cột trạng thái hủy và dấu vết sửa của `acc.clearing`.
+
+## Hệ quả
+
+- Công nợ chi tiết luôn khớp sổ cái theo (tài khoản, đối tượng) mà không cần đối chiếu riêng; báo cáo tuổi nợ đọc thẳng `acc.open_item`.
+- Mọi nguồn ghi 131/331 phải có đối tượng. Phiếu kế toán lập dòng 131/331 không đối tượng bị từ chối khi trình; sự kiện thiếu đối tượng vào hàng đợi lỗi.
+- Bút toán 131/331 đã ghi trước đợt này (chỉ có ở dữ liệu dev, chưa có tenant thật) không có khoản mở; không nạp bù.
+- Hạn thanh toán ở mức bút toán (một hóa đơn một bút toán). Số dư đầu kỳ theo từng hóa đơn (việc 9) ghi mỗi hóa đơn một bút toán, hoặc mở rộng hạn và số hóa đơn xuống mức dòng khi làm.
+- Không có tự khớp theo tuổi nợ (FIFO): khoản thu không chỉ đích danh nằm lại cho kế toán khớp tay. Xem lại nếu khối lượng khớp tay quá lớn.
+- `acc.posting_rule_line` có thêm hai cột chỉ đích danh; FIN-RCV, FIN-PAY và chứng từ bù trừ dùng chúng.

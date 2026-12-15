@@ -156,6 +156,53 @@ class PostingRuleEvaluatorTest {
         }
     }
 
+    /**
+     * Chỉ đích danh (ADR 0034): id trống hoặc {@code null} là không chỉ đích danh; trường vắng hẳn (quy tắc gõ sai tên) hay
+     * không phải UUID là lỗi, để sự kiện vào hàng đợi lỗi thay vì ghi sổ mà không bao giờ tự khớp.
+     */
+    @Test
+    void aSettledDocumentIdMayBeEmptyButNeverMissingOrMalformed() {
+        UUID invoice = UUID.fromString("0193a000-0000-7000-8000-0000000000e1");
+        List<PostingRuleLineSpec> rule = List.of(
+                new PostingRuleLineSpec(PostingSide.DEBIT, "112", null, "total", null, null, null, null),
+                new PostingRuleLineSpec(
+                        PostingSide.CREDIT,
+                        "131",
+                        null,
+                        "total",
+                        null,
+                        PartnerType.CUSTOMER,
+                        "customerId",
+                        null,
+                        "SAL_INVOICE",
+                        "invoice.id"));
+        String base = "{\"total\":\"100\",\"customerId\":\"" + CUSTOMER + "\"";
+
+        assertThat(PostingRuleEvaluator.evaluate(rule, json(base + ",\"invoice\":{\"id\":\"" + invoice + "\"}}"))
+                        .get(1)
+                        .settles())
+                .satisfies(settled -> {
+                    assertThat(settled).isNotNull();
+                    assertThat(settled.docType()).isEqualTo("SAL_INVOICE");
+                    assertThat(settled.docId()).isEqualTo(invoice);
+                });
+        for (String empty :
+                List.of(",\"invoice\":{\"id\":null}}", ",\"invoice\":{\"id\":\" \"}}", ",\"invoice\":null}")) {
+            assertThat(PostingRuleEvaluator.evaluate(rule, json(base + empty))
+                            .get(1)
+                            .settles())
+                    .as(empty)
+                    .isNull();
+        }
+        for (String bad : List.of("}", ",\"invoice\":{}}", ",\"invoice\":{\"id\":\"x\"}}", ",\"invoice\":\"x\"}")) {
+            assertThatThrownBy(() -> PostingRuleEvaluator.evaluate(rule, json(base + bad)))
+                    .as(bad)
+                    .isInstanceOf(PostingFailure.class)
+                    .extracting(e -> ((PostingFailure) e).errorCode().code())
+                    .isEqualTo("MEP-ACC-POSTING-FIELD-INVALID");
+        }
+    }
+
     @Test
     void fieldPathsAreDottedNamesOnly() {
         assertThat(FieldPaths.isValid("total")).isTrue();

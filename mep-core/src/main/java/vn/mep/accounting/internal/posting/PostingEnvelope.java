@@ -16,6 +16,7 @@ import vn.mep.accounting.internal.AccountingErrorCode;
  * @param docDate      ngày chứng từ (quyết định kỳ)
  * @param orgUnitId    đơn vị của bút toán
  * @param description  diễn giải của sự kiện, nếu có
+ * @param dueDate      hạn thanh toán của khoản công nợ mở mà bút toán sinh ra, nếu có (ADR 0034)
  */
 record PostingEnvelope(
         String documentType,
@@ -23,7 +24,8 @@ record PostingEnvelope(
         @Nullable String docNo,
         LocalDate docDate,
         UUID orgUnitId,
-        @Nullable String description) {
+        @Nullable String description,
+        @Nullable LocalDate dueDate) {
 
     /**
      * Đọc các trường chung.
@@ -34,16 +36,20 @@ record PostingEnvelope(
         String documentType = requiredText(payload, "documentType", 30);
         UUID documentId = uuid(payload, "documentId");
         String docNo = optionalText(payload, "docNo", 30);
-        String date = requiredText(payload, "docDate", 10);
-        LocalDate docDate;
-        try {
-            docDate = LocalDate.parse(date);
-        } catch (DateTimeParseException e) {
-            throw invalid("Trường docDate không phải ngày dạng yyyy-MM-dd: " + date + ".");
-        }
+        LocalDate docDate = date("docDate", requiredText(payload, "docDate", 10));
         UUID orgUnitId = uuid(payload, "orgUnitId");
         String description = optionalText(payload, "description", 500);
-        return new PostingEnvelope(documentType, documentId, docNo, docDate, orgUnitId, description);
+        String due = optionalText(payload, "dueDate", 10);
+        LocalDate dueDate = due == null ? null : date("dueDate", due);
+        return new PostingEnvelope(documentType, documentId, docNo, docDate, orgUnitId, description, dueDate);
+    }
+
+    private static LocalDate date(String field, String text) {
+        try {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException e) {
+            throw invalid("Trường " + field + " không phải ngày dạng yyyy-MM-dd: " + text + ".");
+        }
     }
 
     static UUID uuid(JsonNode payload, String field) {

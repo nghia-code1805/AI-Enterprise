@@ -71,6 +71,8 @@ mep:
         - accounting.posting-rule:read
         - accounting.posting-event:read
         - accounting.posting-event:post
+        - accounting.open-item:read
+        - accounting.open-item:update
         - accounting.account:read
         - accounting.account:create
         - masterdata.customer:read
@@ -92,6 +94,9 @@ mep:
         - accounting.posting-event:read
         - accounting.posting-event:post
         - accounting.posting-event:cancel
+        - accounting.open-item:read
+        - accounting.open-item:update
+        - accounting.open-item:cancel
         - accounting.account:read
         - accounting.account:create
         - accounting.account:update

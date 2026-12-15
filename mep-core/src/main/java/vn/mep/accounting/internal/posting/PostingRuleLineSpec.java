@@ -15,6 +15,9 @@ import vn.mep.accounting.internal.gl.PartnerType;
  * @param partnerType  loại đối tượng công nợ, cùng có hoặc cùng không với {@code partnerField}
  * @param partnerField đường dẫn trường id đối tượng công nợ
  * @param orgUnitField đường dẫn trường id đơn vị chịu chi phí
+ * @param settleDocType  loại chứng từ mà dòng đóng (khớp đích danh công nợ, ADR 0034), cùng có hoặc cùng không với
+ *     {@code settleDocField}
+ * @param settleDocField đường dẫn trường id của chứng từ được đóng; trường trống trong sự kiện thì dòng không chỉ đích danh
  */
 public record PostingRuleLineSpec(
         PostingSide side,
@@ -24,7 +27,32 @@ public record PostingRuleLineSpec(
         @Nullable String foreachField,
         @Nullable PartnerType partnerType,
         @Nullable String partnerField,
-        @Nullable String orgUnitField) {
+        @Nullable String orgUnitField,
+        @Nullable String settleDocType,
+        @Nullable String settleDocField) {
+
+    /** Dòng không chỉ đích danh chứng từ được đóng. */
+    public PostingRuleLineSpec(
+            PostingSide side,
+            @Nullable String accountCode,
+            @Nullable String accountField,
+            String amountField,
+            @Nullable String foreachField,
+            @Nullable PartnerType partnerType,
+            @Nullable String partnerField,
+            @Nullable String orgUnitField) {
+        this(
+                side,
+                accountCode,
+                accountField,
+                amountField,
+                foreachField,
+                partnerType,
+                partnerField,
+                orgUnitField,
+                null,
+                null);
+    }
 
     public PostingRuleLineSpec {
         Objects.requireNonNull(side, "side");

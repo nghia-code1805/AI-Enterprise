@@ -120,6 +120,9 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-ACC-POSTING-RULE-NOT-FOUND': 'show-detail',
   'MEP-ACC-POSTING-FIELD-INVALID': 'show-detail',
   'MEP-ACC-POSTING-EVENT-INVALID-STATE': 'conflict-reload',
+  'MEP-ACC-PARTNER-REQUIRED': 'show-detail',
+  'MEP-ACC-CLEARING-INVALID': 'show-detail',
+  'MEP-ACC-CLEARING-INVALID-STATE': 'conflict-reload',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };
