@@ -15,6 +15,7 @@ final class SingleStepApprovalFlowResolver implements ApprovalFlowResolver {
 
     @Override
     public ApprovalOutcome onApprove(DocumentRef ref, UUID approverId) {
-        return ApprovalOutcome.APPROVED;
+        // Một cấp mặc định cộng các cấp thêm của chứng từ (ADR 0036): cấp đang chờ là currentLevel().
+        return ref.currentLevel() > ref.extraLevels() ? ApprovalOutcome.APPROVED : ApprovalOutcome.PENDING;
     }
 }

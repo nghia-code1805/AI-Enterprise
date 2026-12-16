@@ -108,7 +108,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |
 | Quỹ tiền mặt hoặc tài khoản ngân hàng của doanh nghiệp (mã, loại `CASH`/`BANK`, số hiệu tài khoản sổ cái 111/112; ADR 0035) | `CashAccount` | `fin.cash_account` | finance |
 | Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |
-| Phiếu chi, ủy nhiệm chi | `Payment` | `fin.payment` | finance |
+| Phiếu chi trả tiền nhà cung cấp, đề nghị chi là phiếu còn nháp (chứng từ `PAYMENT`, số `PC-…`; ADR 0036) | `Payment` | `fin.payment`, `fin.payment_line` | finance |
+| Tài khoản ngân hàng của nhà cung cấp (nhạy cảm; mốc `details_changed_at`) hoặc khách hàng (ADR 0036) | `SupplierBankAccount`, `CustomerBankAccount` | `md.supplier_bank_account`, `md.customer_bank_account` | masterdata |
+| Bản chụp tài khoản nhận tiền chép vào phiếu chi và kiểm lại lúc trình, duyệt (ADR 0036) | `PayeeAccount` | cột `payee_*` của `fin.payment` | finance |
+| Số cấp duyệt thêm của một chứng từ ngoài luồng duyệt (phiếu chi tới tài khoản đổi trong 7 ngày; ADR 0036) | `extraApprovalLevels` | `fin.payment.extra_approval_levels` | platform (`kernel`), finance |
 | Bước nạp dữ liệu mặc định của một module khi khởi tạo tenant (quy tắc hạch toán mặc định của accounting; ADR 0035) | `TenantInitializer` | — | platform (`kernel`) |
 | Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |
 | Ngân sách / khoản vay | `Budget` / `Loan` | `fin.budget`, `fin.loan` | finance |
@@ -134,7 +137,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | MFG-RCV | Nhập kho sản phẩm | manufacturing | `FinishedGoodsReceived` |
 | HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved` |
 | FIN-RCV | Thu tiền khách hàng | finance | `CustomerPaymentReceived` |
-| FIN-PAY | Trả tiền nhà cung cấp | finance | `SupplierPaymentMade` |
+| FIN-PAY | Trả tiền nhà cung cấp (ADR 0036) | finance | `SupplierPaymentMade` |
 | FIN-SAL | Chi lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành | accounting (job giá thành) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |

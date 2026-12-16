@@ -48,12 +48,16 @@ public final class DutyPairs {
             List.of("hr.payroll:create", "hr.payroll:update"),
             List.of("hr.payroll:approve"));
 
-    /** Giữ quỹ tiền mặt và lập đề nghị chi. */
+    /**
+     * Giữ quỹ (lập phiếu thu tiền mặt) và lập đề nghị chi. Phiếu chi là đề nghị chi lúc còn nháp (ADR 0035, 0036) nên "lập đề
+     * nghị chi" là {@code finance.payment:create}; "giữ quỹ" là {@code finance.receipt:create}. Không có hành động {@code post}:
+     * ghi sổ do bộ hạch toán làm, không phải người.
+     */
     public static final DutyPair CASH_REQUEST = new DutyPair(
             "SOD-CASH-REQUEST",
             "Giữ quỹ tiền mặt và lập đề nghị chi",
-            List.of("finance.cash-voucher:create", "finance.cash-voucher:post"),
-            List.of("finance.payment-request:create"));
+            List.of("finance.receipt:create"),
+            List.of("finance.payment:create"));
 
     /** Mọi cặp kiểm lúc giao vai trò. */
     public static final List<DutyPair> ALL =

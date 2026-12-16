@@ -18,7 +18,13 @@ public enum FinanceErrorCode implements ErrorCode {
     REFERENCE_INVALID("MEP-FIN-REFERENCE-INVALID", 422, "Tham chiếu không dùng được"),
 
     /** Phiếu thu không hợp lệ: phân bổ vượt số thu, chứng từ được đóng trùng nhau. */
-    RECEIPT_INVALID("MEP-FIN-RECEIPT-INVALID", 422, "Phiếu thu không hợp lệ");
+    RECEIPT_INVALID("MEP-FIN-RECEIPT-INVALID", 422, "Phiếu thu không hợp lệ"),
+
+    /** Phiếu chi không hợp lệ: phân bổ vượt số chi, chứng từ được đóng trùng nhau. */
+    PAYMENT_INVALID("MEP-FIN-PAYMENT-INVALID", 422, "Phiếu chi không hợp lệ"),
+
+    /** Tài khoản ngân hàng nhận tiền đã đổi từ lúc lập phiếu chi (bản chụp không còn khớp). */
+    PAYEE_CHANGED("MEP-FIN-PAYEE-CHANGED", 409, "Tài khoản nhận tiền đã đổi từ lúc lập phiếu chi");
 
     private final String code;
     private final int httpStatus;

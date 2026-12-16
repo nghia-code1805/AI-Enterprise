@@ -47,22 +47,21 @@ class ConfiguredApprovalFlowResolver implements ApprovalFlowResolver {
     public ApprovalOutcome onApprove(DocumentRef ref, UUID approverId) {
         Optional<ApprovalFlow> flow = select(ref);
         if (flow.isEmpty()) {
-            return ApprovalOutcome.APPROVED;
+            // Không luồng nào khớp: một cấp không kiểm vai trò, cộng các cấp thêm của chứng từ (ADR 0036).
+            return ref.currentLevel() > ref.extraLevels() ? ApprovalOutcome.APPROVED : ApprovalOutcome.PENDING;
         }
         List<ApprovalFlowLevel> ordered =
                 levels.findByFlowIdOrderByLevelNo(flow.get().requireId());
         int current = ref.currentLevel();
-        if (current > ordered.size()) {
-            // Luồng được chọn lại ở mỗi lần duyệt nên có thể đã đổi sau khi chứng từ đi qua các cấp ấy (rút bớt cấp,
-            // hoặc luồng
-            // ngắn hơn có ưu tiên cao hơn). Không còn cấp nào phải duyệt, nhưng người chốt vẫn phải giữ vai trò của cấp
-            // cuối của
-            // luồng hiện hành: đổi cấu hình không được biến thành đường vòng qua kiểm vai trò.
-            requireRole(approverId, ordered.get(ordered.size() - 1), ordered.size(), flow.get(), ref);
-            return ApprovalOutcome.APPROVED;
-        }
-        requireRole(approverId, ordered.get(current - 1), current, flow.get(), ref);
-        return current == ordered.size() ? ApprovalOutcome.APPROVED : ApprovalOutcome.PENDING;
+        int total = ordered.size() + ref.extraLevels();
+        // Cấp thêm của chứng từ (ADR 0036) và trường hợp luồng được chọn lại ở mỗi lần duyệt nên có thể đã đổi sau khi
+        // chứng từ đi qua các cấp ấy (rút bớt cấp, hoặc luồng ngắn hơn có ưu tiên cao hơn) đều rơi vào "quá cấp cuối
+        // của
+        // luồng": người duyệt vẫn phải giữ vai trò của cấp cuối của luồng hiện hành, để đổi cấu hình không thành đường
+        // vòng qua kiểm vai trò.
+        int roleLevel = Math.min(current, ordered.size());
+        requireRole(approverId, ordered.get(roleLevel - 1), roleLevel, flow.get(), ref);
+        return current >= total ? ApprovalOutcome.APPROVED : ApprovalOutcome.PENDING;
     }
 
     private void requireRole(

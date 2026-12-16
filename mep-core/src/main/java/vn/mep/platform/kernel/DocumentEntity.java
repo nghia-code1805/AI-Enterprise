@@ -166,6 +166,20 @@ public abstract class DocumentEntity extends TenantEntity {
         return null;
     }
 
+    /**
+     * Số cấp duyệt <b>thêm</b> sau các cấp của luồng (mặc định 0; ADR 0036). Dùng khi một thuộc tính của chính chứng từ đòi
+     * thêm người duyệt, ví dụ thanh toán cho nhà cung cấp mới đổi tài khoản ngân hàng (mục 10.3). Mỗi cấp thêm do người giữ
+     * vai trò của <b>cấp cuối</b> của luồng duyệt (luồng không cấu hình thì không kiểm vai trò), và mức tách nhiệm của chứng từ
+     * bảo đảm đó là người khác với mọi người đã duyệt cấp trước. Vì vậy chứng từ có cấp thêm phải khai {@link #separationLevel()}
+     * là {@code WORKFLOW} hoặc {@code FULL}; mức {@code CREATOR} làm khung ném {@link IllegalStateException}.
+     * <p>
+     * Giá trị phải <b>ổn định suốt một lượt trình</b>: tính một lần lúc trình rồi lưu vào cột của chứng từ, không tính lại
+     * theo giờ hay dữ liệu bên ngoài ở mỗi lần duyệt, kẻo số cấp đổi giữa chừng.
+     */
+    public int extraApprovalLevels() {
+        return 0;
+    }
+
     public UUID getOrgUnitId() {
         return orgUnitId;
     }

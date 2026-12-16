@@ -619,6 +619,93 @@
         ],
         "type" : "object"
       },
+      "CustomerBankAccountCreateRequest" : {
+        "properties" : {
+          "accountHolder" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "accountNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "bankName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountHolder",
+          "accountNo",
+          "bankName"
+        ],
+        "type" : "object"
+      },
+      "CustomerBankAccountUpdateRequest" : {
+        "properties" : {
+          "accountHolder" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "accountNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "bankName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          }
+        },
+        "required" : [
+          "accountHolder",
+          "accountNo",
+          "bankName",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "CustomerBankAccountView" : {
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string"
+          },
+          "accountNo" : {
+            "type" : "string"
+          },
+          "bankName" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          }
+        },
+        "required" : [
+          "accountHolder",
+          "accountNo",
+          "bankName",
+          "customerId",
+          "id",
+          "status"
+        ],
+        "type" : "object"
+      },
       "CustomerCreateRequest" : {
         "properties" : {
           "address" : {
@@ -3453,6 +3540,40 @@
         ],
         "type" : "object"
       },
+      "PageResultCustomerBankAccountView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CustomerBankAccountView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultCustomerSupplierLinkSuggestionView" : {
         "properties" : {
           "items" : {
@@ -3929,6 +4050,40 @@
         ],
         "type" : "object"
       },
+      "PageResultPaymentSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PaymentSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultPostingEventSummaryView" : {
         "properties" : {
           "items" : {
@@ -4036,6 +4191,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/RoleSummary"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultSupplierBankAccountView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SupplierBankAccountView"
             },
             "type" : "array"
           },
@@ -4250,6 +4439,329 @@
           "SUPPLIER"
         ],
         "type" : "string"
+      },
+      "PaymentAllocationRequest" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "settleDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "settleDocType" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "settleDocId",
+          "settleDocType"
+        ],
+        "type" : "object"
+      },
+      "PaymentApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "PaymentCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "PaymentLineView" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "settleDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "settleDocType" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "lineNo",
+          "settleDocId",
+          "settleDocType"
+        ],
+        "type" : "object"
+      },
+      "PaymentSummaryView" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "cashAccountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "payeeName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "amount",
+          "cashAccountId",
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "orgUnitId",
+          "payeeName",
+          "status",
+          "supplierId",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "PaymentView" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "cashAccountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "extraApprovalLevels" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PaymentLineView"
+            },
+            "type" : "array"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "payeeAccountHolder" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "payeeAccountNoMasked" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "payeeBankName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "payeeChangedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "payeeName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "supplierBankAccountId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "unallocatedAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "amount",
+          "cashAccountId",
+          "description",
+          "docDate",
+          "docNo",
+          "extraApprovalLevels",
+          "id",
+          "lines",
+          "orgUnitId",
+          "payeeAccountHolder",
+          "payeeAccountNoMasked",
+          "payeeBankName",
+          "payeeChangedAt",
+          "payeeName",
+          "status",
+          "supplierBankAccountId",
+          "supplierId",
+          "unallocatedAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "PaymentWriteRequest" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "cashAccountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PaymentAllocationRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "payeeName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "supplierBankAccountId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "cashAccountId",
+          "description",
+          "docDate",
+          "lines",
+          "orgUnitId",
+          "payeeName",
+          "supplierBankAccountId",
+          "supplierId"
+        ],
+        "type" : "object"
       },
       "PermissionView" : {
         "properties" : {
@@ -5427,6 +5939,98 @@
         },
         "type" : "object"
       },
+      "SupplierBankAccountCreateRequest" : {
+        "properties" : {
+          "accountHolder" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "accountNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "bankName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountHolder",
+          "accountNo",
+          "bankName"
+        ],
+        "type" : "object"
+      },
+      "SupplierBankAccountUpdateRequest" : {
+        "properties" : {
+          "accountHolder" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "accountNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "bankName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          }
+        },
+        "required" : [
+          "accountHolder",
+          "accountNo",
+          "bankName",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "SupplierBankAccountView" : {
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string"
+          },
+          "accountNo" : {
+            "type" : "string"
+          },
+          "bankName" : {
+            "type" : "string"
+          },
+          "detailsChangedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountHolder",
+          "accountNo",
+          "bankName",
+          "detailsChangedAt",
+          "id",
+          "status",
+          "supplierId"
+        ],
+        "type" : "object"
+      },
       "SupplierCreateRequest" : {
         "properties" : {
           "address" : {
@@ -6079,7 +6683,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_14",
+        "operationId" : "list_17",
         "parameters" : [
           {
             "in" : "query",
@@ -6125,7 +6729,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_14",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6246,7 +6850,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_16",
+        "operationId" : "get_19",
         "parameters" : [
           {
             "in" : "path",
@@ -6287,7 +6891,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_13",
+        "operationId" : "list_16",
         "parameters" : [
           {
             "in" : "query",
@@ -6337,7 +6941,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_13",
+        "operationId" : "create_16",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6377,7 +6981,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_12",
+        "operationId" : "get_15",
         "parameters" : [
           {
             "in" : "path",
@@ -6416,7 +7020,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_14",
+        "operationId" : "update_17",
         "parameters" : [
           {
             "in" : "path",
@@ -6527,7 +7131,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_12",
+        "operationId" : "create_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6606,7 +7210,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_13",
+        "operationId" : "update_16",
         "parameters" : [
           {
             "in" : "path",
@@ -6668,7 +7272,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_12",
+        "operationId" : "list_15",
         "parameters" : [
           {
             "in" : "query",
@@ -6714,7 +7318,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_11",
+        "operationId" : "create_14",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6754,7 +7358,7 @@
     },
     "/api/cash-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_11",
+        "operationId" : "get_14",
         "parameters" : [
           {
             "in" : "path",
@@ -6793,7 +7397,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_12",
+        "operationId" : "update_15",
         "parameters" : [
           {
             "in" : "path",
@@ -7202,7 +7806,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_11",
+        "operationId" : "list_13",
         "parameters" : [
           {
             "in" : "query",
@@ -7248,7 +7852,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_10",
+        "operationId" : "create_12",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7286,9 +7890,226 @@
         ]
       }
     },
+    "/api/customers/{customerId}/bank-accounts" : {
+      "get" : {
+        "operationId" : "list_14",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "customerId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultCustomerBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-bank-account-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_13",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "customerId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomerBankAccountCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-bank-account-controller"
+        ]
+      }
+    },
+    "/api/customers/{customerId}/bank-accounts/{id}" : {
+      "get" : {
+        "operationId" : "get_13",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "customerId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-bank-account-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_14",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "customerId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomerBankAccountUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-bank-account-controller"
+        ]
+      }
+    },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_10",
+        "operationId" : "get_12",
         "parameters" : [
           {
             "in" : "path",
@@ -7327,7 +8148,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_11",
+        "operationId" : "update_13",
         "parameters" : [
           {
             "in" : "path",
@@ -7389,7 +8210,7 @@
     },
     "/api/customers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_4",
+        "operationId" : "approve_5",
         "parameters" : [
           {
             "in" : "path",
@@ -7659,7 +8480,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_21",
         "parameters" : [
           {
             "in" : "query",
@@ -7703,7 +8524,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_15",
+        "operationId" : "get_18",
         "parameters" : [
           {
             "in" : "path",
@@ -7901,7 +8722,7 @@
     },
     "/api/import-batches" : {
       "get" : {
-        "operationId" : "list_10",
+        "operationId" : "list_12",
         "parameters" : [
           {
             "in" : "query",
@@ -7990,7 +8811,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_14",
+        "operationId" : "get_17",
         "parameters" : [
           {
             "in" : "path",
@@ -8260,7 +9081,7 @@
     },
     "/api/items" : {
       "get" : {
-        "operationId" : "list_8",
+        "operationId" : "list_10",
         "parameters" : [
           {
             "in" : "query",
@@ -8306,7 +9127,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_8",
+        "operationId" : "create_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8346,7 +9167,7 @@
     },
     "/api/items/{id}" : {
       "get" : {
-        "operationId" : "get_9",
+        "operationId" : "get_11",
         "parameters" : [
           {
             "in" : "path",
@@ -8385,7 +9206,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_10",
+        "operationId" : "update_12",
         "parameters" : [
           {
             "in" : "path",
@@ -8447,7 +9268,7 @@
     },
     "/api/items/{itemId}/uom-conversions" : {
       "get" : {
-        "operationId" : "list_9",
+        "operationId" : "list_11",
         "parameters" : [
           {
             "in" : "path",
@@ -8494,7 +9315,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_9",
+        "operationId" : "create_11",
         "parameters" : [
           {
             "in" : "path",
@@ -8545,7 +9366,7 @@
     },
     "/api/items/{itemId}/uom-conversions/{id}" : {
       "get" : {
-        "operationId" : "get_8",
+        "operationId" : "get_10",
         "parameters" : [
           {
             "in" : "path",
@@ -8593,7 +9414,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_9",
+        "operationId" : "update_11",
         "parameters" : [
           {
             "in" : "path",
@@ -8664,7 +9485,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_17",
+        "operationId" : "list_20",
         "parameters" : [
           {
             "in" : "query",
@@ -8730,7 +9551,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_13",
+        "operationId" : "get_16",
         "parameters" : [
           {
             "in" : "path",
@@ -8771,7 +9592,7 @@
     },
     "/api/journal-vouchers" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_9",
         "parameters" : [
           {
             "in" : "query",
@@ -8835,7 +9656,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_7",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8875,7 +9696,7 @@
     },
     "/api/journal-vouchers/{id}" : {
       "delete" : {
-        "operationId" : "delete_2",
+        "operationId" : "delete_3",
         "parameters" : [
           {
             "in" : "path",
@@ -8918,7 +9739,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_7",
+        "operationId" : "get_9",
         "parameters" : [
           {
             "in" : "path",
@@ -8957,7 +9778,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_8",
+        "operationId" : "update_10",
         "parameters" : [
           {
             "in" : "path",
@@ -9019,7 +9840,7 @@
     },
     "/api/journal-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_3",
+        "operationId" : "approve_4",
         "parameters" : [
           {
             "in" : "path",
@@ -9080,7 +9901,7 @@
     },
     "/api/journal-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_2",
+        "operationId" : "history_3",
         "parameters" : [
           {
             "in" : "path",
@@ -9124,7 +9945,7 @@
     },
     "/api/journal-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_2",
+        "operationId" : "returnToDraft_3",
         "parameters" : [
           {
             "in" : "path",
@@ -9235,7 +10056,7 @@
     },
     "/api/journal-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_2",
+        "operationId" : "submit_3",
         "parameters" : [
           {
             "in" : "path",
@@ -9386,7 +10207,7 @@
     },
     "/api/locations" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_8",
         "parameters" : [
           {
             "in" : "query",
@@ -9436,7 +10257,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_6",
+        "operationId" : "create_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9476,7 +10297,7 @@
     },
     "/api/locations/{id}" : {
       "get" : {
-        "operationId" : "get_6",
+        "operationId" : "get_8",
         "parameters" : [
           {
             "in" : "path",
@@ -9515,7 +10336,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_7",
+        "operationId" : "update_9",
         "parameters" : [
           {
             "in" : "path",
@@ -9607,7 +10428,7 @@
     },
     "/api/netting-vouchers" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_7",
         "parameters" : [
           {
             "in" : "query",
@@ -9671,7 +10492,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_5",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9711,7 +10532,7 @@
     },
     "/api/netting-vouchers/{id}" : {
       "delete" : {
-        "operationId" : "delete_1",
+        "operationId" : "delete_2",
         "parameters" : [
           {
             "in" : "path",
@@ -9754,7 +10575,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_5",
+        "operationId" : "get_7",
         "parameters" : [
           {
             "in" : "path",
@@ -9793,7 +10614,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_6",
+        "operationId" : "update_8",
         "parameters" : [
           {
             "in" : "path",
@@ -9855,7 +10676,7 @@
     },
     "/api/netting-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_2",
+        "operationId" : "approve_3",
         "parameters" : [
           {
             "in" : "path",
@@ -9916,7 +10737,7 @@
     },
     "/api/netting-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_1",
+        "operationId" : "history_2",
         "parameters" : [
           {
             "in" : "path",
@@ -9960,7 +10781,7 @@
     },
     "/api/netting-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_1",
+        "operationId" : "returnToDraft_2",
         "parameters" : [
           {
             "in" : "path",
@@ -10071,7 +10892,7 @@
     },
     "/api/netting-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_1",
+        "operationId" : "submit_2",
         "parameters" : [
           {
             "in" : "path",
@@ -10434,7 +11255,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_16",
+        "operationId" : "list_19",
         "parameters" : [
           {
             "in" : "query",
@@ -10848,7 +11669,7 @@
     },
     "/api/org-units" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_6",
         "parameters" : [
           {
             "in" : "query",
@@ -10886,7 +11707,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_4",
+        "operationId" : "create_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10926,7 +11747,7 @@
     },
     "/api/org-units/{id}" : {
       "get" : {
-        "operationId" : "get_4",
+        "operationId" : "get_6",
         "parameters" : [
           {
             "in" : "path",
@@ -10965,7 +11786,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_5",
+        "operationId" : "update_7",
         "parameters" : [
           {
             "in" : "path",
@@ -11022,6 +11843,470 @@
         },
         "tags" : [
           "org-unit-controller"
+        ]
+      }
+    },
+    "/api/payments" : {
+      "get" : {
+        "operationId" : "list_5",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultPaymentSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_5",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/{id}" : {
+      "delete" : {
+        "operationId" : "delete_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_2",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/{id}/history" : {
+      "get" : {
+        "operationId" : "history_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
         ]
       }
     },
@@ -11569,7 +12854,7 @@
     },
     "/api/receipts" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [
           {
             "in" : "query",
@@ -11633,7 +12918,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_3",
+        "operationId" : "create_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11716,7 +13001,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_3",
+        "operationId" : "get_4",
         "parameters" : [
           {
             "in" : "path",
@@ -11755,7 +13040,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_4",
+        "operationId" : "update_5",
         "parameters" : [
           {
             "in" : "path",
@@ -12428,7 +13713,7 @@
     },
     "/api/suppliers/{id}" : {
       "get" : {
-        "operationId" : "get_2",
+        "operationId" : "get_3",
         "parameters" : [
           {
             "in" : "path",
@@ -12467,7 +13752,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_3",
+        "operationId" : "update_4",
         "parameters" : [
           {
             "in" : "path",
@@ -12735,9 +14020,226 @@
         ]
       }
     },
+    "/api/suppliers/{supplierId}/bank-accounts" : {
+      "get" : {
+        "operationId" : "list_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "supplierId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultSupplierBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "supplier-bank-account-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "supplierId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplierBankAccountCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "supplier-bank-account-controller"
+        ]
+      }
+    },
+    "/api/suppliers/{supplierId}/bank-accounts/{id}" : {
+      "get" : {
+        "operationId" : "get_2",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "supplierId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "supplier-bank-account-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "supplierId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplierBankAccountUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierBankAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "supplier-bank-account-controller"
+        ]
+      }
+    },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_18",
         "parameters" : [
           {
             "in" : "query",

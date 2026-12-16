@@ -1,6 +1,7 @@
 package vn.mep.masterdata;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -42,4 +43,11 @@ public interface MasterDataApi {
      * kiểm và lúc ghi sổ.
      */
     boolean customerSupplierLinked(UUID customerId, UUID supplierId, LocalDate onDate);
+
+    /**
+     * Tài khoản ngân hàng của nhà cung cấp ở mọi trạng thái (ADR 0036), đọc kèm khóa chia sẻ: tài khoản không bị đổi giữa lúc
+     * kiểm và lúc ghi. Không kiểm quyền {@code masterdata.supplier-bank-account:read}: chứng từ thanh toán chép bản chụp để
+     * kiểm lại, người dùng đã có quyền của chứng từ đó. Không có tài khoản của nhà cung cấp này thì rỗng.
+     */
+    Optional<SupplierBankAccountInfo> supplierBankAccount(UUID supplierId, UUID accountId);
 }

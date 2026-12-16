@@ -24,4 +24,9 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Customer c where c.id = :id")
     Optional<Customer> findForUpdate(UUID id);
+
+    /** Nạp và giữ khóa chia sẻ (FOR SHARE): đối tác không bị ngừng dùng khi tài khoản ngân hàng đang được thêm vào. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select c from Customer c where c.id = :id")
+    Optional<Customer> findForShare(UUID id);
 }

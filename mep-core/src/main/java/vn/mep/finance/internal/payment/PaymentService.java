@@ -1,0 +1,464 @@
+package vn.mep.finance.internal.payment;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.finance.events.SupplierPaymentMade;
+import vn.mep.finance.events.SupplierPaymentMade.SettledLine;
+import vn.mep.finance.internal.FinanceErrorCode;
+import vn.mep.finance.internal.cash.CashAccount;
+import vn.mep.finance.internal.cash.CashAccountRepository;
+import vn.mep.finance.internal.cash.CashAccountStatus;
+import vn.mep.finance.internal.cash.CashKind;
+import vn.mep.masterdata.MasterDataApi;
+import vn.mep.masterdata.SupplierBankAccountInfo;
+import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
+import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.OrgUnitDirectory;
+
+/**
+ * Phiếu chi trả tiền nhà cung cấp FIN-PAY (ADR 0036, mục 4.2 và 6 của đặc tả): lập (đề nghị chi), sửa, xóa nháp, trình
+ * ({@code finance.payment:create}), duyệt và trả về ({@code :approve}), xem ({@code :read}).
+ * <ul>
+ *   <li>Quỹ chi tiền đang dùng và cùng đơn vị với phiếu; nhà cung cấp đang dùng. Quỹ là tài khoản ngân hàng thì phải chọn tài
+ *       khoản ngân hàng của nhà cung cấp (đang dùng): phiếu chép bản chụp tài khoản đó, và lúc trình và lúc duyệt kiểm lại tài
+ *       khoản chưa đổi kể từ bản chụp ({@code PAYEE_CHANGED}). Quỹ tiền mặt thì không có tài khoản nhận.</li>
+ *   <li>Tài khoản nhận mới thêm hoặc mới đổi trong {@value #RECENT_CHANGE_DAYS} ngày trước lúc trình đòi thêm một cấp duyệt
+ *       sau luồng (mục 10.3): quyết định một lần lúc trình, lưu vào phiếu, nên đứng yên suốt lượt duyệt; người duyệt thêm phải
+ *       khác mọi người đã duyệt (tách nhiệm {@code FULL}).</li>
+ *   <li>Các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng (mỗi chứng từ một dòng, tổng không vượt số chi); phần còn lại là
+ *       tiền ứng trước cho nhà cung cấp.</li>
+ *   <li>Duyệt đủ cấp thì phiếu {@code APPROVED}, được cấp số và cùng transaction phát sự kiện {@link SupplierPaymentMade}. Bút
+ *       toán do bộ hạch toán của {@code accounting} ghi sau đó (outbox); phiếu sang {@code POSTED} qua
+ *       {@link PaymentPostingTarget}. Module này không ghi sổ cái. Phiếu đảo chưa có: chi sai thì lập phiếu kế toán điều chỉnh.</li>
+ * </ul>
+ */
+@Service
+public class PaymentService {
+
+    static final String TOPIC = "fin.payment";
+
+    /** Số ngày sau khi tài khoản nhận được thêm hoặc đổi mà phiếu chi trả vào đó đòi thêm một cấp duyệt (mục 10.3). */
+    static final int RECENT_CHANGE_DAYS = 7;
+
+    /** Loại chứng từ công nợ mà phiếu chi được đóng: hiện chỉ có phiếu kế toán; hóa đơn mua hàng thêm ở GĐ 2. */
+    static final String JOURNAL_VOUCHER = "JOURNAL_VOUCHER";
+
+    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER);
+
+    private final PaymentRepository payments;
+    private final CashAccountRepository cashAccounts;
+    private final DocumentLifecycle lifecycle;
+    private final MasterDataApi masterData;
+    private final OrgUnitDirectory orgUnits;
+    private final PlatformApi platform;
+    private final Clock clock;
+
+    PaymentService(
+            PaymentRepository payments,
+            CashAccountRepository cashAccounts,
+            DocumentLifecycle lifecycle,
+            MasterDataApi masterData,
+            OrgUnitDirectory orgUnits,
+            PlatformApi platform,
+            Clock clock) {
+        this.payments = payments;
+        this.cashAccounts = cashAccounts;
+        this.lifecycle = lifecycle;
+        this.masterData = masterData;
+        this.orgUnits = orgUnits;
+        this.platform = platform;
+        this.clock = clock;
+    }
+
+    /** Chứng từ công nợ được đóng bởi một dòng của phiếu. */
+    public record Allocation(String settleDocType, UUID settleDocId, BigDecimal amount) {
+
+        public Allocation {
+            Objects.requireNonNull(settleDocType, "settleDocType");
+            Objects.requireNonNull(settleDocId, "settleDocId");
+            Objects.requireNonNull(amount, "amount");
+        }
+    }
+
+    /** Nội dung của phiếu nháp khi lập hoặc sửa. */
+    public record PaymentContent(
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID cashAccountId,
+            UUID supplierId,
+            String payeeName,
+            @Nullable UUID supplierBankAccountId,
+            BigDecimal amount,
+            String description,
+            List<Allocation> lines) {
+
+        public PaymentContent {
+            Objects.requireNonNull(orgUnitId, "orgUnitId");
+            Objects.requireNonNull(docDate, "docDate");
+            Objects.requireNonNull(cashAccountId, "cashAccountId");
+            Objects.requireNonNull(supplierId, "supplierId");
+            Objects.requireNonNull(payeeName, "payeeName");
+            Objects.requireNonNull(amount, "amount");
+            Objects.requireNonNull(description, "description");
+            lines = List.copyOf(lines);
+        }
+    }
+
+    /**
+     * Phiếu có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
+     *
+     * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
+     */
+    @PreAuthorize("hasAuthority('finance.payment:read')")
+    @Transactional(readOnly = true)
+    public Page<Payment> page(LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+        if (from.isAfter(to)) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER,
+                    "Khoảng ngày không hợp lệ.",
+                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
+        }
+        return status == null
+                ? payments.findByDocDateBetween(from, to, pageable)
+                : payments.findByDocDateBetweenAndStatus(from, to, status, pageable);
+    }
+
+    @PreAuthorize("hasAuthority('finance.payment:read')")
+    @Transactional(readOnly = true)
+    public Payment get(UUID id) {
+        return loaded(find(id));
+    }
+
+    /**
+     * Lập phiếu nháp; kiểm nội dung và tham chiếu ngay để người lập biết lỗi sớm (kiểm lại lúc trình và lúc duyệt).
+     *
+     * @throws BusinessException {@code VALIDATION}, {@code PAYMENT_INVALID}, {@code REFERENCE_INVALID}
+     */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional
+    public Payment create(PaymentContent content) {
+        List<PaymentLine.Content> lines = checked(content);
+        Payment saved = payments.saveAndFlush(new Payment(header(content), lines));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /**
+     * Sửa phiếu nháp (thay phần đầu, bản chụp tài khoản nhận và cả bộ dòng).
+     *
+     * @throws BusinessException {@code VALIDATION}, {@code PAYMENT_INVALID}, {@code REFERENCE_INVALID}, {@code CONFLICT},
+     *     {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional
+    public Payment update(UUID id, long expectedVersion, PaymentContent content) {
+        Payment payment = payments.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        // findForLineEdit đã tăng version của gốc một lần (xem SampleVoucherService.editLine).
+        ETags.requireVersion(payment, expectedVersion + 1);
+        if (payment.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa được phiếu chi còn nháp.");
+        }
+        List<PaymentLine.Content> lines = checked(content);
+        payment.changeHeader(header(content));
+        payment.replaceLines(lines);
+        Payment saved = payments.saveAndFlush(payment);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Xóa phiếu nháp (database cũng chặn xóa phiếu khác nháp, {@code MEP01}).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional
+    public void delete(UUID id, long expectedVersion) {
+        Payment payment = find(id);
+        ETags.requireVersion(payment, expectedVersion);
+        if (payment.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ xóa được phiếu chi còn nháp.");
+        }
+        payments.delete(payment);
+        payments.flush();
+        platform.notifyChange(TOPIC, id);
+    }
+
+    /**
+     * Trình duyệt: kiểm lại quỹ, nhà cung cấp và tài khoản nhận còn dùng được và chưa đổi, quyết định số cấp duyệt thêm, rồi
+     * chuyển sang chờ duyệt.
+     *
+     * @throws BusinessException {@code REFERENCE_INVALID}, {@code PAYEE_CHANGED}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional
+    public Payment submit(UUID id, @Nullable String comment) {
+        Payment payment = loaded(find(id));
+        SupplierBankAccountInfo payee = requireUsable(payment);
+        payment.decideExtraApprovalLevels(isRecentlyChanged(payee) ? 1 : 0);
+        lifecycle.submit(payment, comment);
+        Payment saved = payments.saveAndFlush(payment);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Duyệt một cấp. Duyệt đủ cấp (kể cả cấp thêm của tài khoản nhận mới đổi) thì phiếu được cấp số và cùng transaction phát
+     * sự kiện FIN-PAY; ghi sổ cái là việc của bộ hạch toán.
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code REFERENCE_INVALID}, {@code PAYEE_CHANGED}, các lỗi của khung chứng từ
+     */
+    @PreAuthorize("hasAuthority('finance.payment:approve')")
+    @Transactional
+    public Payment approve(UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
+        Payment payment = find(id);
+        ETags.requireVersion(payment, expectedVersion);
+        loaded(payment);
+        requireUsable(payment);
+        DocumentStatus status = lifecycle.approve(payment, comment, exceptionReason);
+        Payment saved = payments.saveAndFlush(payment);
+        if (status == DocumentStatus.APPROVED) {
+            platform.publish(SupplierPaymentMade.EVENT_TYPE, TOPIC, id, event(saved));
+        }
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Trả phiếu đang chờ duyệt về nháp; ý kiến bắt buộc (ADR 0026).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code VALIDATION}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('finance.payment:approve')")
+    @Transactional
+    public Payment returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
+        Payment payment = find(id);
+        ETags.requireVersion(payment, expectedVersion);
+        lifecycle.returnToDraft(payment, comment);
+        Payment saved = payments.saveAndFlush(payment);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('finance.payment:read')")
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> history(UUID id) {
+        return lifecycle.history(find(id));
+    }
+
+    /** Kiểm dạng và tham chiếu của nội dung; trả các dòng đã chuẩn hóa. */
+    private List<PaymentLine.Content> checked(PaymentContent content) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!isPositiveVnd(content.amount())) {
+            violations.add(new FieldViolation("amount", "Số tiền chi là số VND nguyên dương."));
+        }
+        Set<String> seen = new HashSet<>();
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (int i = 0; i < content.lines().size(); i++) {
+            Allocation line = content.lines().get(i);
+            String field = "lines[" + i + "]";
+            if (!SETTLEABLE_TYPES.contains(line.settleDocType())) {
+                violations.add(new FieldViolation(
+                        field + ".settleDocType",
+                        "Loại chứng từ được đóng chưa hỗ trợ: " + line.settleDocType() + "."));
+            }
+            if (!seen.add(line.settleDocType() + ":" + line.settleDocId())) {
+                violations.add(new FieldViolation(field + ".settleDocId", "Chứng từ đã có ở dòng khác."));
+            }
+            if (isPositiveVnd(line.amount())) {
+                allocated = allocated.add(line.amount());
+            } else {
+                violations.add(new FieldViolation(field + ".amount", "Số tiền đóng là số VND nguyên dương."));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(CommonErrorCode.VALIDATION, "Phiếu chi không hợp lệ.", violations);
+        }
+        if (allocated.compareTo(content.amount()) > 0) {
+            throw new BusinessException(
+                    FinanceErrorCode.PAYMENT_INVALID,
+                    "Tổng số tiền đóng vào chứng từ công nợ vượt số tiền chi.",
+                    List.of(new FieldViolation("lines", "Tổng phân bổ không được vượt số tiền chi.")));
+        }
+        requireUsable(
+                content.orgUnitId(),
+                content.cashAccountId(),
+                content.supplierId(),
+                content.supplierBankAccountId(),
+                null);
+        return content.lines().stream()
+                .map(line -> new PaymentLine.Content(line.settleDocType(), line.settleDocId(), line.amount()))
+                .toList();
+    }
+
+    /** Phần đầu của phiếu kèm bản chụp tài khoản nhận lấy lại từ dữ liệu chủ (đã kiểm ở {@link #checked}). */
+    private Payment.Header header(PaymentContent content) {
+        Payment.PayeeAccount payee = null;
+        UUID accountId = content.supplierBankAccountId();
+        if (accountId != null) {
+            SupplierBankAccountInfo info = masterData
+                    .supplierBankAccount(content.supplierId(), accountId)
+                    .orElseThrow(() -> new IllegalStateException("Tài khoản nhận " + accountId + " vừa kiểm đã mất."));
+            payee = new Payment.PayeeAccount(
+                    info.id(), info.bankName(), info.accountNo(), info.accountHolder(), info.detailsChangedAt());
+        }
+        return new Payment.Header(
+                content.orgUnitId(),
+                content.docDate(),
+                content.cashAccountId(),
+                content.supplierId(),
+                content.payeeName(),
+                payee,
+                content.amount(),
+                content.description());
+    }
+
+    /**
+     * Kiểm lại phiếu đã lập: tham chiếu còn dùng được và tài khoản nhận chưa đổi so với bản chụp.
+     *
+     * @return tài khoản nhận hiện tại, hoặc {@code null} khi chi tiền mặt
+     */
+    private @Nullable SupplierBankAccountInfo requireUsable(Payment payment) {
+        Payment.PayeeAccount snapshot = payment.payeeAccount();
+        return requireUsable(
+                payment.getOrgUnitId(),
+                payment.getCashAccountId(),
+                payment.getSupplierId(),
+                payment.getSupplierBankAccountId(),
+                snapshot);
+    }
+
+    /**
+     * Quỹ đang dùng (giữ khóa chia sẻ tới hết transaction) và cùng đơn vị với phiếu; nhà cung cấp và đơn vị đang dùng; tài khoản
+     * nhận đúng như loại quỹ (ngân hàng thì phải có tài khoản đang dùng của nhà cung cấp này, tiền mặt thì không có). Có
+     * {@code snapshot} thì tài khoản còn phải y nguyên bản chụp.
+     */
+    private @Nullable SupplierBankAccountInfo requireUsable(
+            UUID orgUnitId,
+            UUID cashAccountId,
+            UUID supplierId,
+            @Nullable UUID supplierBankAccountId,
+            Payment.@Nullable PayeeAccount snapshot) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!orgUnits.existsActive(orgUnitId)) {
+            violations.add(new FieldViolation("orgUnitId", "Đơn vị đã ngừng dùng hoặc không có trong doanh nghiệp."));
+        }
+        if (!masterData.supplierUsable(supplierId)) {
+            violations.add(
+                    new FieldViolation("supplierId", "Nhà cung cấp chưa được duyệt, đã ngừng dùng hoặc không có."));
+        }
+        CashAccount cashAccount = cashAccounts.findForShare(cashAccountId).orElse(null);
+        SupplierBankAccountInfo payee = null;
+        if (cashAccount == null || cashAccount.getStatus() != CashAccountStatus.ACTIVE) {
+            violations.add(new FieldViolation("cashAccountId", "Quỹ đã ngừng dùng hoặc không có trong doanh nghiệp."));
+        } else if (!cashAccount.getOrgUnitId().equals(orgUnitId)) {
+            violations.add(new FieldViolation("cashAccountId", "Quỹ thuộc đơn vị khác với đơn vị lập phiếu."));
+        } else if (cashAccount.getKind() == CashKind.BANK) {
+            if (supplierBankAccountId == null) {
+                violations.add(new FieldViolation(
+                        "supplierBankAccountId", "Chi qua tài khoản ngân hàng thì phải chọn tài khoản nhận tiền."));
+            } else {
+                payee = masterData
+                        .supplierBankAccount(supplierId, supplierBankAccountId)
+                        .orElse(null);
+                if (payee == null || !payee.active()) {
+                    violations.add(new FieldViolation(
+                            "supplierBankAccountId",
+                            "Tài khoản nhận tiền đã ngừng dùng hoặc không phải của nhà cung cấp này."));
+                    payee = null;
+                }
+            }
+        } else if (supplierBankAccountId != null) {
+            violations.add(new FieldViolation(
+                    "supplierBankAccountId", "Chi tiền mặt thì không chọn tài khoản ngân hàng nhận tiền."));
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    FinanceErrorCode.REFERENCE_INVALID, "Phiếu chi có tham chiếu không dùng được.", violations);
+        }
+        if (payee != null && snapshot != null && !matches(snapshot, payee)) {
+            throw new BusinessException(
+                    FinanceErrorCode.PAYEE_CHANGED,
+                    "Tài khoản nhận tiền của nhà cung cấp đã đổi từ lúc lập phiếu chi. Hãy trả phiếu về nháp, chọn lại tài khoản"
+                            + " để lấy thông tin mới rồi trình lại.");
+        }
+        return payee;
+    }
+
+    private static boolean matches(Payment.PayeeAccount snapshot, SupplierBankAccountInfo current) {
+        return snapshot.accountId().equals(current.id())
+                && snapshot.changedAt().equals(current.detailsChangedAt())
+                && snapshot.bankName().equals(current.bankName())
+                && snapshot.accountNo().equals(current.accountNo())
+                && snapshot.accountHolder().equals(current.accountHolder());
+    }
+
+    /** Tài khoản nhận mới thêm hoặc mới đổi trong {@value #RECENT_CHANGE_DAYS} ngày trước lúc này. */
+    private boolean isRecentlyChanged(@Nullable SupplierBankAccountInfo payee) {
+        if (payee == null) {
+            return false;
+        }
+        Instant threshold = clock.instant().minus(Duration.ofDays(RECENT_CHANGE_DAYS));
+        return payee.detailsChangedAt().isAfter(threshold);
+    }
+
+    private SupplierPaymentMade event(Payment payment) {
+        CashAccount cashAccount = cashAccounts
+                .findById(payment.getCashAccountId())
+                .orElseThrow(
+                        () -> new IllegalStateException("Phiếu chi " + payment.requireId() + " trỏ tới quỹ không có."));
+        return new SupplierPaymentMade(
+                SupplierPaymentMade.DOCUMENT_TYPE,
+                payment.requireId(),
+                payment.getDocNo(),
+                payment.getDocDate(),
+                payment.getOrgUnitId(),
+                payment.getSupplierId(),
+                payment.getCashAccountId(),
+                cashAccount.getLedgerAccountCode(),
+                payment.getAmount(),
+                payment.unallocatedAmount(),
+                payment.sortedLines().stream()
+                        .map(line -> new SettledLine(line.getSettleDocId(), line.getAmount()))
+                        .toList());
+    }
+
+    private static boolean isPositiveVnd(BigDecimal value) {
+        return value.signum() > 0 && value.stripTrailingZeros().scale() <= 0;
+    }
+
+    private Payment find(UUID id) {
+        return payments.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static Payment loaded(Payment payment) {
+        payment.sortedLines();
+        return payment;
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy phiếu chi " + id);
+    }
+}

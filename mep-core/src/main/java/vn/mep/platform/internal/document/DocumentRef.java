@@ -21,6 +21,7 @@ import vn.mep.platform.kernel.SeparationLevel;
  * @param separationLevel mức tách nhiệm của loại chứng từ ({@link DocumentEntity#separationLevel()})
  * @param amount          giá trị để chọn luồng theo hạn mức ({@link DocumentEntity#approvalAmount()}), {@code null} khi không có
  * @param approvedLevels  số cấp đã duyệt xong trong lượt trình hiện tại (cấp đang chờ là {@code approvedLevels + 1})
+ * @param extraLevels     số cấp duyệt thêm sau luồng ({@link DocumentEntity#extraApprovalLevels()}, ADR 0036)
  */
 public record DocumentRef(
         UUID tenantId,
@@ -31,7 +32,8 @@ public record DocumentRef(
         LocalDate docDate,
         SeparationLevel separationLevel,
         @Nullable BigDecimal amount,
-        int approvedLevels) {
+        int approvedLevels,
+        int extraLevels) {
 
     public DocumentRef {
         Objects.requireNonNull(tenantId, "tenantId");
@@ -44,6 +46,9 @@ public record DocumentRef(
         if (approvedLevels < 0) {
             throw new IllegalArgumentException("Số cấp đã duyệt không âm, nhận " + approvedLevels + ".");
         }
+        if (extraLevels < 0) {
+            throw new IllegalArgumentException("Số cấp duyệt thêm không âm, nhận " + extraLevels + ".");
+        }
         if (!DocumentEntity.DOCUMENT_TYPE_FORMAT.matcher(documentType).matches()) {
             throw new IllegalArgumentException("Mã loại chứng từ phải khớp " + DocumentEntity.DOCUMENT_TYPE_FORMAT
                     + " (chữ hoa, số, gạch dưới, 2–30 ký tự), nhận \"" + documentType + "\".");
@@ -53,7 +58,7 @@ public record DocumentRef(
     /** Chứng từ mức tách nhiệm mặc định ({@link SeparationLevel#FULL}), không có giá trị, chưa cấp nào được duyệt. */
     public DocumentRef(
             UUID tenantId, String documentType, UUID documentId, UUID createdBy, UUID orgUnitId, LocalDate docDate) {
-        this(tenantId, documentType, documentId, createdBy, orgUnitId, docDate, SeparationLevel.FULL, null, 0);
+        this(tenantId, documentType, documentId, createdBy, orgUnitId, docDate, SeparationLevel.FULL, null, 0, 0);
     }
 
     /** Cấp đang chờ duyệt (bắt đầu từ 1). */
@@ -64,6 +69,15 @@ public record DocumentRef(
     /** Bản sao với số cấp đã duyệt trong lượt trình hiện tại. */
     DocumentRef withApprovedLevels(int levels) {
         return new DocumentRef(
-                tenantId, documentType, documentId, createdBy, orgUnitId, docDate, separationLevel, amount, levels);
+                tenantId,
+                documentType,
+                documentId,
+                createdBy,
+                orgUnitId,
+                docDate,
+                separationLevel,
+                amount,
+                levels,
+                extraLevels);
     }
 }

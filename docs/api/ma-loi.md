@@ -198,8 +198,10 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 |---|---|---|---|---|
 | `MEP-FIN-CODE-TAKEN` | 409 | Mã quỹ đã được dùng | Mở quỹ có mã trùng một quỹ đã có của doanh nghiệp (không phân biệt hoa thường; ADR 0035). | Chọn mã khác. |
 | `MEP-FIN-IN-USE` | 409 | Quỹ còn phiếu chưa ghi sổ | Ngừng dùng quỹ còn phiếu thu nháp, chờ duyệt hoặc đã duyệt chưa hạch toán (ADR 0035). | Hạch toán xong (kể cả hạch toán lại sự kiện lỗi ở `/api/posting-events`) hoặc xóa các phiếu nháp trước. |
-| `MEP-FIN-REFERENCE-INVALID` | 422 | Tham chiếu không dùng được | Quỹ, khách hàng hoặc đơn vị của phiếu không có trong doanh nghiệp, đã ngừng dùng, chưa được duyệt (khách hàng), hoặc quỹ thuộc đơn vị khác với đơn vị lập phiếu; kiểm lúc lập, trình và duyệt (`errors[]` nêu từng trường). | Chọn lại quỹ, khách hàng, đơn vị. |
+| `MEP-FIN-REFERENCE-INVALID` | 422 | Tham chiếu không dùng được | Quỹ, khách hàng, nhà cung cấp, tài khoản nhận tiền hoặc đơn vị của phiếu không có trong doanh nghiệp, đã ngừng dùng, chưa được duyệt (khách hàng), hoặc quỹ thuộc đơn vị khác với đơn vị lập phiếu; kiểm lúc lập, trình và duyệt (`errors[]` nêu từng trường). | Chọn lại quỹ, khách hàng, đơn vị. |
 | `MEP-FIN-RECEIPT-INVALID` | 422 | Phiếu thu không hợp lệ | Tổng số tiền đóng vào các chứng từ công nợ vượt số tiền thu (ADR 0035). | Giảm số phân bổ; phần còn lại thành tiền ứng trước. |
+| `MEP-FIN-PAYMENT-INVALID` | 422 | Phiếu chi không hợp lệ | Tổng số tiền đóng vào các chứng từ công nợ vượt số tiền chi (ADR 0036). | Giảm số phân bổ; phần còn lại thành tiền ứng trước cho nhà cung cấp. |
+| `MEP-FIN-PAYEE-CHANGED` | 409 | Tài khoản nhận tiền đã đổi từ lúc lập phiếu chi | Tài khoản ngân hàng của nhà cung cấp được đổi (ngân hàng, số tài khoản, chủ tài khoản) sau khi phiếu chi chép bản chụp; kiểm lúc trình và lúc duyệt (ADR 0036). | Trả phiếu về nháp, lưu lại phiếu để chép tài khoản mới (người duyệt nên xác minh với nhà cung cấp) rồi trình lại. |
 
 ## Quy tắc đặt mã cho module
 

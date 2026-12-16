@@ -368,6 +368,10 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
             throw new IllegalStateException("Chứng từ " + document.documentType()
                     + " chưa được lưu nên chưa có người lập: lưu chứng từ trước khi chuyển trạng thái.");
         }
+        if (document.extraApprovalLevels() > 0 && !document.separationLevel().blocksWorkflowActors()) {
+            throw new IllegalStateException("Chứng từ " + document.documentType()
+                    + " có cấp duyệt thêm nên mức tách nhiệm phải là WORKFLOW hoặc FULL (ADR 0036).");
+        }
         return new DocumentRef(
                 tenantId,
                 document.documentType(),
@@ -377,7 +381,8 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
                 document.getDocDate(),
                 document.separationLevel(),
                 document.approvalAmount(),
-                0);
+                0,
+                document.extraApprovalLevels());
     }
 
     /** Người thực hiện hành động: người dùng của phiên, hoặc người dùng hệ thống khi chạy ngoài phạm vi người dùng (job). */

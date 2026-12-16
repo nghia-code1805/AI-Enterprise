@@ -24,4 +24,9 @@ public interface SupplierRepository extends JpaRepository<Supplier, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Supplier s where s.id = :id")
     Optional<Supplier> findForUpdate(UUID id);
+
+    /** Nạp và giữ khóa chia sẻ (FOR SHARE): đối tác không bị ngừng dùng khi tài khoản ngân hàng đang được thêm vào. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select s from Supplier s where s.id = :id")
+    Optional<Supplier> findForShare(UUID id);
 }

@@ -1,11 +1,14 @@
 package vn.mep.masterdata.internal.partner;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.MasterDataApi;
+import vn.mep.masterdata.SupplierBankAccountInfo;
+import vn.mep.masterdata.internal.MasterStatus;
 
 /**
  * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng. Mẫu như
@@ -63,6 +66,28 @@ class PartnerDirectory implements MasterDataApi {
                 .query(Integer.class)
                 .list()
                 .isEmpty();
+    }
+
+    @Transactional
+    @Override
+    public Optional<SupplierBankAccountInfo> supplierBankAccount(UUID supplierId, UUID accountId) {
+        return jdbc.sql("""
+                        select id, supplier_id, bank_name, account_no, account_holder, status, details_changed_at
+                        from md.supplier_bank_account
+                        where id = :id and supplier_id = :supplier
+                        for share
+                        """)
+                .param("id", accountId)
+                .param("supplier", supplierId)
+                .query((rs, rowNum) -> new SupplierBankAccountInfo(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("supplier_id", UUID.class),
+                        rs.getString("bank_name"),
+                        rs.getString("account_no"),
+                        rs.getString("account_holder"),
+                        MasterStatus.ACTIVE.name().equals(rs.getString("status")),
+                        rs.getTimestamp("details_changed_at").toInstant()))
+                .optional();
     }
 
     private boolean exists(String sql, UUID id) {

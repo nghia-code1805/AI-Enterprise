@@ -55,4 +55,23 @@ class DefaultRoleTemplatesTest {
             assertThat(DutyPairs.conflictsOf(codes)).as(template.name()).isEmpty();
         }
     }
+
+    @Test
+    void theCashHolderCannotAlsoRequestPayments() {
+        Set<String> both = Set.of("finance.receipt:create", "finance.payment:create");
+
+        assertThat(DutyPairs.conflictsOf(both)).extracting(DutyPair::code).containsExactly("SOD-CASH-REQUEST");
+        Template cashier = DefaultRoleTemplates.ALL.stream()
+                .filter(t -> t.name().equals("Thủ quỹ"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(cashier.permissions()).contains("finance.receipt:create").doesNotContain("finance.payment:create");
+        Template accountant = DefaultRoleTemplates.ALL.stream()
+                .filter(t -> t.name().equals("Kế toán viên"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(accountant.permissions())
+                .contains("finance.payment:create")
+                .doesNotContain("finance.receipt:create");
+    }
 }

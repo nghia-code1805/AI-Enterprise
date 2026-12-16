@@ -51,7 +51,36 @@ class DefaultPostingRules implements TenantInitializer {
                             "customerId",
                             null)));
 
-    private static final List<DefaultRule> DEFAULTS = List.of(FIN_RCV);
+    /** FIN-PAY: Nợ 331 theo nhà cung cấp, đóng từng phiếu kế toán nêu ở dòng (phần chưa phân bổ là tiền ứng trước) / Có tài khoản quỹ. */
+    static final DefaultRule FIN_PAY = new DefaultRule(
+            "FIN-PAY",
+            "Chi tiền nhà cung cấp: Nợ 331 theo nhà cung cấp, đóng công nợ của chứng từ được chỉ đích danh; phần chưa phân bổ "
+                    + "nằm lại làm khoản ứng trước bên Nợ 331 / Có tài khoản quỹ (mục 6)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "331",
+                            null,
+                            "line.amount",
+                            "journalVoucherLines",
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null,
+                            "JOURNAL_VOUCHER",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "331",
+                            null,
+                            "unallocatedAmount",
+                            null,
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT, null, "cashAccountCode", "amount", null, null, null, null)));
+
+    private static final List<DefaultRule> DEFAULTS = List.of(FIN_RCV, FIN_PAY);
 
     /** Một quy tắc mặc định: mã sự kiện, diễn giải và các dòng. */
     record DefaultRule(String eventCode, String description, List<PostingRuleLineSpec> lines) {}

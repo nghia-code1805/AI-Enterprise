@@ -1,0 +1,296 @@
+package vn.mep.finance.internal.payment;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import vn.mep.finance.events.SupplierPaymentMade;
+import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.AuditTrail;
+import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.RetentionClass;
+
+/**
+ * Phiếu chi trả tiền nhà cung cấp, ánh xạ {@code fin.payment} (ADR 0036): chứng từ loại {@value SupplierPaymentMade#DOCUMENT_TYPE},
+ * số {@code PC-<năm>-<6 chữ số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL}, chọn luồng duyệt theo số tiền chi. Phiếu
+ * còn nháp chính là đề nghị chi. Số tiền là số thực chi; các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng, phần còn lại là
+ * tiền ứng trước cho nhà cung cấp.
+ * <p>
+ * Tài khoản nhận tiền chép thành bản chụp ({@link PayeeAccount}) lúc lập; tài khoản đổi sau đó thì phiếu không trình hay duyệt
+ * được cho tới khi lập lại. Tài khoản nhận mới thêm hoặc mới đổi trong 7 ngày trước lúc trình đòi thêm một cấp duyệt
+ * ({@link #extraApprovalLevels()}, mục 10.3), đặt một lần lúc trình.
+ */
+@Entity
+@Table(schema = "fin", name = "payment")
+@AuditTrail
+public class Payment extends DocumentEntity {
+
+    @Column(name = "cash_account_id", nullable = false)
+    private UUID cashAccountId;
+
+    @Column(name = "supplier_id", nullable = false)
+    private UUID supplierId;
+
+    @Column(name = "payee_name", nullable = false, length = 200)
+    private String payeeName;
+
+    @Column(name = "supplier_bank_account_id")
+    private @Nullable UUID supplierBankAccountId;
+
+    @Column(name = "payee_bank_name", length = 200)
+    private @Nullable String payeeBankName;
+
+    @Column(name = "payee_account_no", length = 50)
+    private @Nullable String payeeAccountNo;
+
+    @Column(name = "payee_account_holder", length = 200)
+    private @Nullable String payeeAccountHolder;
+
+    @Column(name = "payee_changed_at")
+    private @Nullable Instant payeeChangedAt;
+
+    @Column(name = "extra_approval_levels", nullable = false)
+    private int extraApprovalLevels;
+
+    @Column(name = "amount", nullable = false, precision = 19, scale = 0)
+    private BigDecimal amount;
+
+    @Column(name = "description", nullable = false)
+    private String description;
+
+    /** Dòng phân bổ; nạp lười, lưu và xóa theo phiếu. */
+    @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<PaymentLine> lines = new ArrayList<>();
+
+    /** Bản chụp tài khoản ngân hàng nhận tiền của nhà cung cấp lúc lập phiếu. */
+    record PayeeAccount(UUID accountId, String bankName, String accountNo, String accountHolder, Instant changedAt) {
+
+        PayeeAccount {
+            Objects.requireNonNull(accountId, "accountId");
+            Objects.requireNonNull(bankName, "bankName");
+            Objects.requireNonNull(accountNo, "accountNo");
+            Objects.requireNonNull(accountHolder, "accountHolder");
+            Objects.requireNonNull(changedAt, "changedAt");
+        }
+    }
+
+    /** Phần đầu của phiếu khi lập hoặc sửa. */
+    record Header(
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID cashAccountId,
+            UUID supplierId,
+            String payeeName,
+            @Nullable PayeeAccount payeeAccount,
+            BigDecimal amount,
+            String description) {
+
+        Header {
+            Objects.requireNonNull(orgUnitId, "orgUnitId");
+            Objects.requireNonNull(docDate, "docDate");
+            Objects.requireNonNull(cashAccountId, "cashAccountId");
+            Objects.requireNonNull(supplierId, "supplierId");
+            Objects.requireNonNull(payeeName, "payeeName");
+            Objects.requireNonNull(amount, "amount");
+            Objects.requireNonNull(description, "description");
+        }
+    }
+
+    /** Dành cho JPA. */
+    protected Payment() {
+        this.cashAccountId = new UUID(0, 0);
+        this.supplierId = new UUID(0, 0);
+        this.payeeName = "";
+        this.amount = BigDecimal.ZERO;
+        this.description = "";
+    }
+
+    /** Phiếu chi nháp mới với các dòng {@code lines} (đánh số từ 1). */
+    Payment(Header header, List<PaymentLine.Content> lines) {
+        super(header.orgUnitId(), header.docDate(), RetentionClass.R10);
+        this.cashAccountId = header.cashAccountId();
+        this.supplierId = header.supplierId();
+        this.payeeName = header.payeeName();
+        this.amount = Amounts.vnd(header.amount());
+        this.description = header.description();
+        applyPayee(header.payeeAccount());
+        replaceLines(lines);
+    }
+
+    @Override
+    public String documentType() {
+        return SupplierPaymentMade.DOCUMENT_TYPE;
+    }
+
+    @Override
+    public String numberPrefix() {
+        return "PC";
+    }
+
+    /** Giá trị chọn luồng duyệt theo hạn mức: số tiền chi. */
+    @Override
+    public BigDecimal approvalAmount() {
+        return amount;
+    }
+
+    /** Số cấp duyệt thêm sau luồng (0 hoặc 1), đặt lúc trình bởi {@link #decideExtraApprovalLevels}. */
+    @Override
+    public int extraApprovalLevels() {
+        return extraApprovalLevels;
+    }
+
+    /** Nội dung băm lúc ghi sổ: cột của phiếu, số chứng từ, bản chụp tài khoản nhận và các dòng theo số dòng. */
+    @Override
+    public Object contentForHash() {
+        Map<String, @Nullable Object> content = new LinkedHashMap<>();
+        content.put("docNo", getDocNo());
+        content.put("docDate", getDocDate());
+        content.put("orgUnitId", getOrgUnitId());
+        content.put("cashAccountId", cashAccountId);
+        content.put("supplierId", supplierId);
+        content.put("payeeName", payeeName);
+        content.put("supplierBankAccountId", supplierBankAccountId);
+        content.put("payeeBankName", payeeBankName);
+        content.put("payeeAccountNo", payeeAccountNo);
+        content.put("payeeAccountHolder", payeeAccountHolder);
+        content.put("amount", amount);
+        content.put("description", description);
+        content.put(
+                "lines", sortedLines().stream().map(PaymentLine::contentForHash).toList());
+        return content;
+    }
+
+    public UUID getCashAccountId() {
+        return cashAccountId;
+    }
+
+    public UUID getSupplierId() {
+        return supplierId;
+    }
+
+    public String getPayeeName() {
+        return payeeName;
+    }
+
+    public @Nullable UUID getSupplierBankAccountId() {
+        return supplierBankAccountId;
+    }
+
+    public @Nullable String getPayeeBankName() {
+        return payeeBankName;
+    }
+
+    public @Nullable String getPayeeAccountNo() {
+        return payeeAccountNo;
+    }
+
+    public @Nullable String getPayeeAccountHolder() {
+        return payeeAccountHolder;
+    }
+
+    public @Nullable Instant getPayeeChangedAt() {
+        return payeeChangedAt;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    /** Dòng theo số dòng (chỉ đọc). */
+    public List<PaymentLine> sortedLines() {
+        List<PaymentLine> sorted = new ArrayList<>(lines);
+        sorted.sort(Comparator.comparingInt(PaymentLine::getLineNo));
+        return Collections.unmodifiableList(sorted);
+    }
+
+    /** Tổng đã phân bổ vào chứng từ công nợ. */
+    public BigDecimal allocatedAmount() {
+        return lines.stream().map(PaymentLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Phần chưa phân bổ: tiền ứng trước cho nhà cung cấp. */
+    public BigDecimal unallocatedAmount() {
+        return amount.subtract(allocatedAmount());
+    }
+
+    /** Bản chụp tài khoản nhận tiền; {@code null} khi chi tiền mặt. */
+    @Nullable
+    PayeeAccount payeeAccount() {
+        UUID accountId = supplierBankAccountId;
+        if (accountId == null
+                || payeeBankName == null
+                || payeeAccountNo == null
+                || payeeAccountHolder == null
+                || payeeChangedAt == null) {
+            return null;
+        }
+        return new PayeeAccount(accountId, payeeBankName, payeeAccountNo, payeeAccountHolder, payeeChangedAt);
+    }
+
+    /** Sửa phần đầu của phiếu nháp; số cấp duyệt thêm về 0 (tính lại lúc trình). */
+    void changeHeader(Header header) {
+        requireDraft();
+        changeOrgUnit(header.orgUnitId());
+        changeDocDate(header.docDate());
+        this.cashAccountId = header.cashAccountId();
+        this.supplierId = header.supplierId();
+        this.payeeName = header.payeeName();
+        this.amount = Amounts.vnd(header.amount());
+        this.description = header.description();
+        this.extraApprovalLevels = 0;
+        applyPayee(header.payeeAccount());
+    }
+
+    /** Đặt số cấp duyệt thêm lúc trình (0 hoặc 1); chỉ khi còn nháp, đứng yên cho tới lần trả về. */
+    void decideExtraApprovalLevels(int levels) {
+        requireDraft();
+        if (levels < 0 || levels > 1) {
+            throw new IllegalArgumentException("Số cấp duyệt thêm là 0 hoặc 1, nhận " + levels + ".");
+        }
+        this.extraApprovalLevels = levels;
+    }
+
+    private void applyPayee(@Nullable PayeeAccount payee) {
+        this.supplierBankAccountId = payee == null ? null : payee.accountId();
+        this.payeeBankName = payee == null ? null : payee.bankName();
+        this.payeeAccountNo = payee == null ? null : payee.accountNo();
+        this.payeeAccountHolder = payee == null ? null : payee.accountHolder();
+        this.payeeChangedAt = payee == null ? null : payee.changedAt();
+    }
+
+    /**
+     * Thay cả bộ dòng của phiếu nháp. Dòng số {@code i} đã có thì sửa tại chỗ, thiếu thì thêm, thừa thì xóa (như phiếu kế toán:
+     * không vừa xóa vừa thêm cùng số dòng trong một lần).
+     */
+    void replaceLines(List<PaymentLine.Content> newLines) {
+        requireDraft();
+        List<PaymentLine> current = new ArrayList<>(sortedLines());
+        for (int i = 0; i < newLines.size(); i++) {
+            if (i < current.size()) {
+                current.get(i).change(newLines.get(i));
+            } else {
+                lines.add(new PaymentLine(this, i + 1, newLines.get(i)));
+            }
+        }
+        for (int i = newLines.size(); i < current.size(); i++) {
+            lines.remove(current.get(i));
+        }
+    }
+}
