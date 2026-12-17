@@ -96,6 +96,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Nguồn bút toán (`MANUAL`, `EVENT`, `OPENING`, `CLOSING`) | `LedgerSource` | cột `acc.journal_entry.source_type` | accounting |
 | Sổ cái (cửa ghi sổ duy nhất: kiểm cân, tài khoản, kỳ rồi ghi bút toán; ADR 0032) | `GeneralLedger` | `acc.journal_entry`, `acc.journal_line` | accounting |
 | Loại đối tượng công nợ trên dòng bút toán (`CUSTOMER`, `SUPPLIER`) | `PartnerType` | cột `partner_type` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
+| Thẻ tài sản cố định (sinh khi duyệt chứng từ ghi tăng, hao mòn lũy kế đổi khi chứng từ khấu hao ghi sổ; không phải chứng từ; ADR 0038) | `FixedAsset` | `acc.fixed_asset` | accounting |
+| Chứng từ ghi tăng tài sản cố định (FA-ACQ của chính accounting, `ASSET_ACQUISITION`, số `TSCD-…`; duyệt đủ cấp thì tạo thẻ và ghi sổ; ADR 0038) | `AssetAcquisition` | `acc.asset_acquisition` | accounting |
+| Chứng từ chạy khấu hao tháng (ACC-DEP, `DEPRECIATION_RUN`, số `KH-…`; hệ thống tính dòng, duyệt đủ cấp thì cộng hao mòn và ghi sổ, có phiếu đảo; ADR 0038) | `DepreciationRun`, `DepreciationRunLine` | `acc.depreciation_run`, `acc.depreciation_run_line` | accounting |
+| Lịch khấu hao đường thẳng theo tháng (công thức thuần, ADR 0038) | `DepreciationSchedule` | — | accounting |
 | Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |
 | Dòng công nợ mở (mỗi dòng sổ cái 131/331 có đối tượng; số còn mở giảm khi khớp; ADR 0034) | `OpenItem` | `acc.open_item` | accounting |
 | Lần khớp công nợ (đích danh `REFERENCE`, khi đảo `REVERSAL`, bằng tay `MANUAL`, bù trừ `NETTING`; hủy bằng tay được trừ `NETTING`, lần `NETTING` chỉ hủy khi đảo chứng từ bù trừ) | `Clearing` | `acc.clearing` | accounting |
@@ -132,7 +136,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | PUR-GR | Nhập kho hàng mua | purchasing | `GoodsReceived` |
 | PUR-INV | Hóa đơn mua vào | purchasing | `SupplierInvoiceRecorded` |
 | PUR-SVC | Hóa đơn dịch vụ mua ngoài | purchasing | `ServiceInvoiceRecorded` |
-| FA-ACQ | Mua tài sản cố định | purchasing | `FixedAssetPurchased` |
+| FA-ACQ | Mua tài sản cố định (sự kiện của purchasing, GĐ 2; ghi tăng ở GĐ 1 là chứng từ `AssetAcquisition` của chính accounting, ADR 0038) | purchasing | `FixedAssetPurchased` |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |
 | INV-ADJ | Kiểm kê thừa/thiếu | inventory | `StockCountAdjusted` |
 | MFG-ISS | Xuất NVL cho lệnh sản xuất | manufacturing | `MaterialIssued` |
@@ -143,7 +147,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FIN-SAL | Chi lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành | accounting (job giá thành) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
-| ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển | accounting (job cuối kỳ) | — (nội bộ) |
+| ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038) | accounting | — (nội bộ) |
 
 Phiếu kho của SAL-DLV, PUR-GR, MFG-ISS, MFG-RCV vẫn do module inventory ghi (nguyên tắc 3: tồn chỉ đổi qua phiếu kho); module nghiệp vụ gọi `InventoryApi` rồi phát sự kiện của mình.
 

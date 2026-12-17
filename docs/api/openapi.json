@@ -290,6 +290,269 @@
         ],
         "type" : "string"
       },
+      "AssetAcquisitionApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "AssetAcquisitionCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "AssetAcquisitionView" : {
+        "properties" : {
+          "accumulatedAccount" : {
+            "type" : "string"
+          },
+          "assetAccount" : {
+            "type" : "string"
+          },
+          "assetCode" : {
+            "type" : "string"
+          },
+          "assetName" : {
+            "type" : "string"
+          },
+          "assetOrgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "cost" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "inServiceDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "invoiceDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "usefulLifeMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "vatAccount" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "vatAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "accumulatedAccount",
+          "assetAccount",
+          "assetCode",
+          "assetName",
+          "assetOrgUnitId",
+          "cost",
+          "description",
+          "docDate",
+          "docNo",
+          "expenseAccount",
+          "id",
+          "inServiceDate",
+          "invoiceDate",
+          "invoiceNo",
+          "orgUnitId",
+          "status",
+          "supplierId",
+          "usefulLifeMonths",
+          "vatAccount",
+          "vatAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "AssetAcquisitionWriteRequest" : {
+        "properties" : {
+          "accumulatedAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "assetAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "assetCode" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "assetName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "assetOrgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "cost" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "inServiceDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "invoiceDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "usefulLifeMonths" : {
+            "format" : "int32",
+            "maximum" : 1200,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "vatAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "vatAmount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "accumulatedAccount",
+          "assetAccount",
+          "assetCode",
+          "assetName",
+          "assetOrgUnitId",
+          "cost",
+          "description",
+          "docDate",
+          "expenseAccount",
+          "inServiceDate",
+          "invoiceDate",
+          "invoiceNo",
+          "orgUnitId",
+          "supplierId",
+          "usefulLifeMonths",
+          "vatAccount",
+          "vatAmount"
+        ],
+        "type" : "object"
+      },
       "AssignRequest" : {
         "properties" : {
           "exception" : {
@@ -1346,6 +1609,277 @@
         ],
         "type" : "object"
       },
+      "DepreciationRunApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "DepreciationRunCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "DepreciationRunCreateRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "month" : {
+            "format" : "int32",
+            "maximum" : 12,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "maximum" : 2999,
+            "minimum" : 2000,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "month",
+          "orgUnitId",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "DepreciationRunLineView" : {
+        "properties" : {
+          "accumulatedAccount" : {
+            "type" : "string"
+          },
+          "accumulatedBefore" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "fixedAssetId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accumulatedAccount",
+          "accumulatedBefore",
+          "amount",
+          "expenseAccount",
+          "fixedAssetId",
+          "lineNo",
+          "orgUnitId"
+        ],
+        "type" : "object"
+      },
+      "DepreciationRunReverseRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "description",
+          "docDate"
+        ],
+        "type" : "object"
+      },
+      "DepreciationRunSummaryView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "DepreciationRunView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DepreciationRunLineView"
+            },
+            "type" : "array"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "lines",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
       "DisableAccountRequest" : {
         "properties" : {
           "userId" : {
@@ -1611,6 +2145,110 @@
         },
         "required" : [
           "year"
+        ],
+        "type" : "object"
+      },
+      "FixedAssetUpdateRequest" : {
+        "properties" : {
+          "expenseAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "expenseAccount",
+          "name",
+          "orgUnitId"
+        ],
+        "type" : "object"
+      },
+      "FixedAssetView" : {
+        "properties" : {
+          "accumulatedAccount" : {
+            "type" : "string"
+          },
+          "accumulatedDepreciation" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "acquisitionId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "assetAccount" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "depreciationStart" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "inServiceDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "netBookValue" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "originalCost" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "usefulLifeMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "accumulatedAccount",
+          "accumulatedDepreciation",
+          "acquisitionId",
+          "assetAccount",
+          "code",
+          "depreciationStart",
+          "expenseAccount",
+          "id",
+          "inServiceDate",
+          "name",
+          "netBookValue",
+          "orgUnitId",
+          "originalCost",
+          "usefulLifeMonths",
+          "version"
         ],
         "type" : "object"
       },
@@ -3831,6 +4469,40 @@
         ],
         "type" : "object"
       },
+      "PageResultAssetAcquisitionView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AssetAcquisitionView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultBankStatementLineView" : {
         "properties" : {
           "items" : {
@@ -4069,11 +4741,79 @@
         ],
         "type" : "object"
       },
+      "PageResultDepreciationRunSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DepreciationRunSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultEntry" : {
         "properties" : {
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/Entry"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultFixedAssetView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FixedAssetView"
             },
             "type" : "array"
           },
@@ -7076,7 +7816,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_20",
         "parameters" : [
           {
             "in" : "query",
@@ -7122,7 +7862,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_17",
+        "operationId" : "create_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7243,7 +7983,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_20",
+        "operationId" : "get_23",
         "parameters" : [
           {
             "in" : "path",
@@ -7284,7 +8024,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_17",
+        "operationId" : "list_19",
         "parameters" : [
           {
             "in" : "query",
@@ -7334,7 +8074,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_16",
+        "operationId" : "create_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7374,7 +8114,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_15",
+        "operationId" : "get_17",
         "parameters" : [
           {
             "in" : "path",
@@ -7413,7 +8153,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_17",
+        "operationId" : "update_19",
         "parameters" : [
           {
             "in" : "path",
@@ -7524,7 +8264,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_15",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7603,7 +8343,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_16",
+        "operationId" : "update_18",
         "parameters" : [
           {
             "in" : "path",
@@ -7663,9 +8403,473 @@
         ]
       }
     },
+    "/api/asset-acquisitions" : {
+      "get" : {
+        "operationId" : "list_18",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultAssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_16",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetAcquisitionWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      }
+    },
+    "/api/asset-acquisitions/{id}" : {
+      "delete" : {
+        "operationId" : "delete_4",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_16",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_17",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetAcquisitionWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      }
+    },
+    "/api/asset-acquisitions/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetAcquisitionApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      }
+    },
+    "/api/asset-acquisitions/{id}/history" : {
+      "get" : {
+        "operationId" : "history_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      }
+    },
+    "/api/asset-acquisitions/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetAcquisitionCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      }
+    },
+    "/api/asset-acquisitions/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetAcquisitionCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      }
+    },
     "/api/bank-statements" : {
       "get" : {
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [
           {
             "in" : "query",
@@ -7755,7 +8959,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_19",
+        "operationId" : "get_22",
         "parameters" : [
           {
             "in" : "path",
@@ -8159,7 +9363,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [
           {
             "in" : "query",
@@ -8205,7 +9409,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8245,7 +9449,7 @@
     },
     "/api/cash-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_14",
+        "operationId" : "get_15",
         "parameters" : [
           {
             "in" : "path",
@@ -8284,7 +9488,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_15",
+        "operationId" : "update_16",
         "parameters" : [
           {
             "in" : "path",
@@ -8693,7 +9897,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_13",
+        "operationId" : "list_14",
         "parameters" : [
           {
             "in" : "query",
@@ -8739,7 +9943,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_12",
+        "operationId" : "create_13",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8779,7 +9983,7 @@
     },
     "/api/customers/{customerId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "parameters" : [
           {
             "in" : "path",
@@ -8826,7 +10030,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_13",
+        "operationId" : "create_14",
         "parameters" : [
           {
             "in" : "path",
@@ -8877,7 +10081,7 @@
     },
     "/api/customers/{customerId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_13",
+        "operationId" : "get_14",
         "parameters" : [
           {
             "in" : "path",
@@ -8925,7 +10129,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_14",
+        "operationId" : "update_15",
         "parameters" : [
           {
             "in" : "path",
@@ -8996,7 +10200,7 @@
     },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_12",
+        "operationId" : "get_13",
         "parameters" : [
           {
             "in" : "path",
@@ -9035,7 +10239,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_13",
+        "operationId" : "update_14",
         "parameters" : [
           {
             "in" : "path",
@@ -9097,7 +10301,7 @@
     },
     "/api/customers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_5",
+        "operationId" : "approve_6",
         "parameters" : [
           {
             "in" : "path",
@@ -9365,9 +10569,515 @@
         ]
       }
     },
+    "/api/depreciation-runs" : {
+      "get" : {
+        "operationId" : "list_13",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultDepreciationRunSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_12",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepreciationRunCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DepreciationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/depreciation-runs/{id}" : {
+      "delete" : {
+        "operationId" : "delete_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_21",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DepreciationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/depreciation-runs/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepreciationRunApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DepreciationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/depreciation-runs/{id}/history" : {
+      "get" : {
+        "operationId" : "history_4",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/depreciation-runs/{id}/recalculate" : {
+      "post" : {
+        "operationId" : "recalculate",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DepreciationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/depreciation-runs/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_4",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepreciationRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DepreciationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/depreciation-runs/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_2",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepreciationRunReverseRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DepreciationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/depreciation-runs/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_4",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepreciationRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DepreciationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "depreciation-run-controller"
+        ]
+      }
+    },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_22",
+        "operationId" : "list_25",
         "parameters" : [
           {
             "in" : "query",
@@ -9411,7 +11121,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_18",
+        "operationId" : "get_20",
         "parameters" : [
           {
             "in" : "path",
@@ -9607,6 +11317,159 @@
         ]
       }
     },
+    "/api/fixed-assets" : {
+      "get" : {
+        "operationId" : "list_24",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultFixedAssetView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fixed-asset-controller"
+        ]
+      }
+    },
+    "/api/fixed-assets/{id}" : {
+      "get" : {
+        "operationId" : "get_12",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FixedAssetView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fixed-asset-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_13",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FixedAssetUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FixedAssetView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fixed-asset-controller"
+        ]
+      }
+    },
     "/api/import-batches" : {
       "get" : {
         "operationId" : "list_12",
@@ -9698,7 +11561,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_17",
+        "operationId" : "get_19",
         "parameters" : [
           {
             "in" : "path",
@@ -10372,7 +12235,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_23",
         "parameters" : [
           {
             "in" : "query",
@@ -10438,7 +12301,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_16",
+        "operationId" : "get_18",
         "parameters" : [
           {
             "in" : "path",
@@ -12142,7 +14005,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_20",
+        "operationId" : "list_22",
         "parameters" : [
           {
             "in" : "query",
@@ -15126,7 +16989,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_19",
+        "operationId" : "list_21",
         "parameters" : [
           {
             "in" : "query",

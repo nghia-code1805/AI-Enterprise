@@ -79,7 +79,25 @@ public enum AccountingErrorCode implements ErrorCode {
      * (131 bên Nợ) hay nhà cung cấp (331 bên Có) của chứng từ, vượt số còn mở, hai bên lệch, hoặc vượt số nhỏ hơn giữa phải thu
      * và phải trả.
      */
-    NETTING_INVALID("MEP-ACC-NETTING-INVALID", 422, "Chứng từ bù trừ không hợp lệ");
+    NETTING_INVALID("MEP-ACC-NETTING-INVALID", 422, "Chứng từ bù trừ không hợp lệ"),
+
+    /**
+     * Chứng từ ghi tăng TSCĐ không hợp lệ (ADR 0038): tài khoản sai nhóm (nguyên giá 211/213, hao mòn 214, chi phí 627/641/642),
+     * thiếu tài khoản thuế khi có thuế, số tháng ngoài khoảng cho phép.
+     */
+    ASSET_INVALID("MEP-ACC-ASSET-INVALID", 422, "Chứng từ ghi tăng tài sản cố định không hợp lệ"),
+
+    /** Mã thẻ TSCĐ đã có, hoặc đang được giữ bởi chứng từ ghi tăng chưa ghi sổ khác (ADR 0038). */
+    ASSET_CODE_TAKEN("MEP-ACC-ASSET-CODE-TAKEN", 409, "Mã thẻ tài sản cố định đã được dùng"),
+
+    /** Chứng từ chạy khấu hao không hợp lệ: tháng đã có chứng từ khấu hao còn hiệu lực, hoặc không có thẻ nào đến hạn khấu hao (ADR 0038). */
+    DEPRECIATION_INVALID("MEP-ACC-DEPRECIATION-INVALID", 422, "Chứng từ khấu hao không hợp lệ"),
+
+    /**
+     * Hao mòn lũy kế của một thẻ đã đổi so với lúc tính chứng từ khấu hao (có chứng từ khấu hao khác ghi sổ, hoặc chạy sai thứ
+     * tháng): tính lại chứng từ rồi trình duyệt lại (ADR 0038).
+     */
+    DEPRECIATION_STALE("MEP-ACC-DEPRECIATION-STALE", 409, "Khấu hao đã tính lại cần làm mới");
 
     private final String code;
     private final int httpStatus;

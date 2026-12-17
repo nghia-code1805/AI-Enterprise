@@ -75,6 +75,12 @@ mep:
         - accounting.open-item:update
         - accounting.netting:read
         - accounting.netting:create
+        - accounting.fixed-asset:read
+        - accounting.fixed-asset:update
+        - accounting.asset-acquisition:read
+        - accounting.asset-acquisition:create
+        - accounting.depreciation:read
+        - accounting.depreciation:create
         - finance.cash-account:read
         - finance.cash-account:create
         - finance.cash-account:update
@@ -114,6 +120,11 @@ mep:
         - accounting.open-item:cancel
         - accounting.netting:read
         - accounting.netting:approve
+        - accounting.fixed-asset:read
+        - accounting.asset-acquisition:read
+        - accounting.asset-acquisition:approve
+        - accounting.depreciation:read
+        - accounting.depreciation:approve
         - finance.cash-account:read
         - finance.receipt:read
         - finance.receipt:approve
