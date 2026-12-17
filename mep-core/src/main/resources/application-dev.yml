@@ -81,6 +81,9 @@ mep:
         - finance.receipt:read
         - finance.payment:read
         - finance.payment:create
+        - finance.bank-statement:read
+        - finance.bank-statement:create
+        - finance.bank-statement:update
         - accounting.account:read
         - accounting.account:create
         - masterdata.customer:read
@@ -116,6 +119,7 @@ mep:
         - finance.receipt:approve
         - finance.payment:read
         - finance.payment:approve
+        - finance.bank-statement:read
         - masterdata.supplier-bank-account:read
         - masterdata.customer-bank-account:read
         - accounting.account:read

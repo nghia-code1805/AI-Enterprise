@@ -8,7 +8,9 @@
  * Đã có (ADR 0035): quỹ và tài khoản ngân hàng của doanh nghiệp {@code cash_account} (gói con {@code internal.cash}) và phiếu thu
  * {@code receipt}/{@code receipt_line} (FIN-RCV, gói con {@code internal.receipt}).<br>
  * Đã có (ADR 0036): phiếu chi {@code payment}/{@code payment_line} (FIN-PAY, gói con {@code internal.payment}).<br>
- * Gói con làm tiếp (trong {@code internal}): bank, budget, loan.
+ * Đã có (ADR 0037): sao kê ngân hàng {@code bank_statement}/{@code bank_statement_line} và đối chiếu với phiếu thu, phiếu chi (gói con
+ * {@code internal.bank}).<br>
+ * Gói con làm tiếp (trong {@code internal}): budget, loan.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}.
  * <p>

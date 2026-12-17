@@ -130,6 +130,9 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-FIN-RECEIPT-INVALID': 'show-detail',
   'MEP-FIN-PAYMENT-INVALID': 'show-detail',
   'MEP-FIN-PAYEE-CHANGED': 'show-detail',
+  'MEP-FIN-STATEMENT-INVALID': 'show-detail',
+  'MEP-FIN-STATEMENT-DUPLICATE': 'show-detail',
+  'MEP-FIN-MATCH-INVALID': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

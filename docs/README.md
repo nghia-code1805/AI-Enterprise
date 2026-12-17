@@ -63,6 +63,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0034](adr/0034-cong-no-mo-va-bu-tru.md) | Công nợ mở (GĐ 1): mọi dòng sổ cái 131/331 là một khoản mở `acc.open_item` (dòng 131/331 bắt buộc có đối tượng đúng loại), khớp đích danh theo chứng từ, khớp khi đảo hoặc khớp tay, không tự khớp ngầm; bù trừ ACC-NET bằng chứng từ riêng có duyệt cho cặp đã liên kết |
 | [0035](adr/0035-quy-tien-va-phieu-thu.md) | Quỹ tiền và phiếu thu (GĐ 1): quỹ `fin.cash_account` lưu số hiệu tài khoản sổ cái (111/112), phiếu thu FIN-RCV là loại sự kiện đầu tiên mang bút toán (Nợ tài khoản quỹ / Có 131, đóng chứng từ chỉ đích danh, phần dư là tiền ứng trước), quy tắc hạch toán mặc định nạp khi khởi tạo tenant qua `TenantInitializer` |
 | [0036](adr/0036-phieu-chi-va-tai-khoan-ngan-hang-doi-tac.md) | Phiếu chi và tài khoản ngân hàng đối tác (GĐ 1): `md.supplier_bank_account`/`customer_bank_account` (quyền nhạy cảm, mốc `details_changed_at`), phiếu chi FIN-PAY có bản chụp tài khoản nhận kiểm lại lúc trình và duyệt, cấp duyệt thêm khi tài khoản đổi trong 7 ngày (`DocumentEntity.extraApprovalLevels`), `SOD-CASH-REQUEST` đổi sang `receipt:create` đối với `payment:create` |
+| [0037](adr/0037-sao-ke-ngan-hang-va-doi-chieu.md) | Sao kê ngân hàng và đối chiếu (GĐ 1): `fin.bank_statement`/`bank_statement_line` nhập qua API, khớp tay có gợi ý một–một với phiếu thu và phiếu chi đã duyệt của cùng quỹ, bỏ qua dòng ngoài hệ thống kèm lý do, không tạo bút toán, không MFA |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
