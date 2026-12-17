@@ -348,6 +348,51 @@ class JournalVoucherApiIT {
         assertThat(entry.get("entry").get("reversalOfId").asString()).isEqualTo(originalEntry);
     }
 
+    /**
+     * ADR 0023, nhóm "ghi đảo chứng từ đã ghi sổ": không có quyền riêng cho việc đảo (ADR 0032) nên duyệt phiếu đảo tự đòi đăng
+     * nhập hai lớp; phiếu thường vẫn duyệt được với token chưa qua MFA.
+     */
+    @Test
+    void approvingAReversalNeedsTwoFactorLoginButAnOrdinaryVoucherDoesNot() throws Exception {
+        Company company = company();
+        openYear(company, 2026);
+        RequestPostProcessor approverWithoutMfa =
+                authentication(TestPrincipals.userWithoutMfa(company.tenant(), company.approver(), APPROVER));
+
+        String ordinary =
+                create(company, voucher(company, "2026-06-01", line("981", "700", "0"), line("982", "0", "700")));
+        MvcResult submittedOrdinary =
+                submit(company, ordinary).andExpect(status().isOk()).andReturn();
+        mvc.perform(postJson("/api/journal-vouchers/" + ordinary + "/approve", "{}")
+                        .header("If-Match", etag(submittedOrdinary))
+                        .with(approverWithoutMfa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"));
+
+        String reversal = field(
+                mvc.perform(postJson("/api/journal-vouchers/" + ordinary + "/reverse", "{}")
+                                .with(company.asMaker()))
+                        .andExpect(status().isCreated())
+                        .andReturn(),
+                "id");
+        MvcResult submittedReversal =
+                submit(company, reversal).andExpect(status().isOk()).andReturn();
+        mvc.perform(postJson("/api/journal-vouchers/" + reversal + "/approve", "{}")
+                        .header("If-Match", etag(submittedReversal))
+                        .with(approverWithoutMfa))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("MEP-PLT-MFA-REQUIRED"))
+                .andExpect(jsonPath("$.acr_values").value("mep-mfa"));
+        mvc.perform(get("/api/journal-vouchers/" + reversal).with(company.asMaker()))
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+
+        mvc.perform(postJson("/api/journal-vouchers/" + reversal + "/approve", "{}")
+                        .header("If-Match", etag(submittedReversal))
+                        .with(company.asApprover()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"));
+    }
+
     @Test
     void periodsOpenCloseInOrderAndBlockPostingWhenClosed() throws Exception {
         Company company = company();

@@ -43,6 +43,7 @@ class MfaStepUpIT {
                         "accounting.period:reopen",
                         "platform.approval-flow:update",
                         "masterdata.supplier-bank-account:update",
+                        "masterdata.customer-bank-account:update",
                         "finance.payment:approve")
                 .doesNotContain("platform.role:read", "sales.order:approve", "masterdata.customer:read");
     }

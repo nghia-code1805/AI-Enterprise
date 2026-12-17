@@ -25,6 +25,7 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.StepUp;
 
 /**
  * Phiếu kế toán (ADR 0032): lập, sửa và xóa nháp ({@code accounting.journal:create}), trình ({@code :create}), duyệt và trả về
@@ -42,18 +43,21 @@ public class JournalVoucherService {
     private final GeneralLedger ledger;
     private final PlatformApi platform;
     private final Clock clock;
+    private final StepUp stepUp;
 
     JournalVoucherService(
             JournalVoucherRepository vouchers,
             DocumentLifecycle lifecycle,
             GeneralLedger ledger,
             PlatformApi platform,
-            Clock clock) {
+            Clock clock,
+            StepUp stepUp) {
         this.vouchers = vouchers;
         this.lifecycle = lifecycle;
         this.ledger = ledger;
         this.platform = platform;
         this.clock = clock;
+        this.stepUp = stepUp;
     }
 
     /** Nội dung của phiếu nháp khi lập hoặc sửa. */
@@ -172,6 +176,8 @@ public class JournalVoucherService {
 
     /**
      * Duyệt một cấp. Duyệt đủ cấp thì ghi bút toán vào sổ cái và chuyển phiếu sang {@code POSTED} trong cùng transaction.
+     * Duyệt <b>phiếu đảo</b> (đảo phiếu đã ghi sổ, ADR 0023 nhóm "ghi đảo chứng từ đã ghi sổ") đòi đăng nhập hai lớp ở mỗi cấp,
+     * vì không có quyền riêng cho việc đảo (ADR 0032): mã quyền {@code :approve} chung với phiếu thường nên không cờ hóa được.
      *
      * @throws BusinessException {@code CONFLICT}, các lỗi của khung chứng từ ({@code SELF_APPROVAL}…) và của sổ cái
      */
@@ -181,6 +187,9 @@ public class JournalVoucherService {
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
         JournalVoucher voucher = find(id);
         ETags.requireVersion(voucher, expectedVersion);
+        if (voucher.getReversalOfId() != null) {
+            stepUp.require();
+        }
         DocumentStatus status = lifecycle.approve(voucher, comment, exceptionReason);
         JournalVoucher saved = vouchers.saveAndFlush(voucher);
         if (status == DocumentStatus.APPROVED) {

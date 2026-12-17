@@ -38,6 +38,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import vn.mep.platform.internal.tenant.TenantStatusChecker;
 import vn.mep.platform.internal.web.ApiProblems;
 import vn.mep.platform.internal.web.idempotency.IdempotencyFilter;
+import vn.mep.platform.kernel.StepUp;
 
 /**
  * Bảo vệ web của lõi (ADR 0013), dùng chung cho hai profile: lõi là OAuth2 resource server, mọi {@code /api/**} cần
@@ -232,6 +233,12 @@ class SecurityConfiguration {
         handler.setAuthorizationManagerFactory(new MfaAuthorizationManagerFactory(
                 catalog::getObject, () -> properties.getObject().mfa().enabled()));
         return handler;
+    }
+
+    /** Đòi đăng nhập hai lớp ngay trong code nghiệp vụ ({@link StepUp}), cùng quyết định với bước kiểm của {@code @PreAuthorize}. */
+    @Bean
+    StepUp stepUp(MepSecurityProperties properties) {
+        return new MfaStepUp(() -> properties.mfa().enabled());
     }
 
     /**

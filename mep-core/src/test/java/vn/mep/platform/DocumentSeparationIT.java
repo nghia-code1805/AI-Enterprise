@@ -23,6 +23,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.platform.internal.document.SeparationExceptionReport;
+import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.setting.TenantSettingKey;
 import vn.mep.platform.internal.setting.TenantSettingService;
 import vn.mep.platform.kernel.BusinessException;
@@ -382,6 +383,75 @@ class DocumentSeparationIT {
         assertThat(page.getContent().get(0).approverId()).isEqualTo(director);
     }
 
+    /** ADR 0023: nhánh ngoại lệ kiểm quyền bằng code nên không có step-up của @PreAuthorize; khung chứng từ tự đòi MFA. */
+    @Test
+    void approvingWithAnExceptionNeedsTwoFactorLogin() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID creator = UUID.randomUUID();
+        UUID director = UUID.randomUUID();
+        enableException(tenant);
+        UUID id = pendingEditedBy(tenant, creator, director);
+
+        Throwable stepUp = catchThrowable(() -> asWithoutMfa(
+                tenant,
+                director,
+                () -> service.approve(id, "Doanh nghiệp chỉ có hai người, đã đối chiếu chứng từ gốc"),
+                EXCEPTION_PERMISSION));
+
+        assertThat(stepUp)
+                .isInstanceOf(org.springframework.security.core.AuthenticationException.class)
+                .hasMessageContaining("Step-up");
+        assertThat(statusOf(tenant, id)).isEqualTo("PENDING_APPROVAL");
+        assertThat(exceptionCount(tenant, id)).isZero();
+
+        // Cùng người, token đã qua MFA: duyệt được.
+        as(
+                tenant,
+                director,
+                () -> service.approve(id, "Doanh nghiệp chỉ có hai người, đã đối chiếu chứng từ gốc"),
+                EXCEPTION_PERMISSION);
+        assertThat(statusOf(tenant, id)).isEqualTo("APPROVED");
+        assertThat(exceptionCount(tenant, id)).isEqualTo(1);
+    }
+
+    @Test
+    void approvalWithoutConflictNeedsNoTwoFactorLogin() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID creator = UUID.randomUUID();
+        UUID approver = UUID.randomUUID();
+        UUID id = create(tenant, creator).requireId();
+        as(tenant, creator, () -> service.submit(id));
+
+        // Có gửi kèm lý do mà không có xung đột: ngoại lệ không dùng tới nên không đòi MFA.
+        asWithoutMfa(
+                tenant,
+                approver,
+                () -> service.approve(id, "Không cần ngoại lệ nhưng vẫn gửi kèm lý do"),
+                EXCEPTION_PERMISSION);
+
+        assertThat(statusOf(tenant, id)).isEqualTo("APPROVED");
+        assertThat(exceptionCount(tenant, id)).isZero();
+    }
+
+    /** Người không giữ quyền ngoại lệ nhận lỗi tách nhiệm như cũ, không biết quyền đó (hay nhánh đó) cần MFA. */
+    @Test
+    void whoLacksTheExceptionPermissionGetsTheSeparationErrorNotAStepUp() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID creator = UUID.randomUUID();
+        UUID editor = UUID.randomUUID();
+        enableException(tenant);
+        UUID id = pendingEditedBy(tenant, creator, editor);
+
+        Throwable thrown = catchThrowable(() -> asWithoutMfa(
+                tenant, editor, () -> service.approve(id, "Cần duyệt gấp trong ngày hôm nay"), "tst.voucher:create"));
+
+        assertThat(thrown)
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        business -> assertThat(business.errorCode()).isEqualTo(DocumentErrorCode.SEPARATION_VIOLATION));
+        assertThat(exceptionCount(tenant, id)).isZero();
+    }
+
     @Test
     void anApprovalWithoutConflictIgnoresTheReasonAndWritesNoException() {
         UUID tenant = TenantFixtures.newTenant();
@@ -534,8 +604,17 @@ class DocumentSeparationIT {
 
     private static <T> T as(UUID tenant, UUID user, Supplier<T> action, String... permissions) {
         String[] granted = permissions.length == 0 ? new String[] {"tst.voucher:create"} : permissions;
+        return run(tenant, user, action, TestPrincipals.user(tenant, user, granted));
+    }
+
+    /** Như {@link #as}, nhưng token của request chưa qua đăng nhập hai lớp (ADR 0023). */
+    private static <T> T asWithoutMfa(UUID tenant, UUID user, Supplier<T> action, String... permissions) {
+        return run(tenant, user, action, TestPrincipals.userWithoutMfa(tenant, user, permissions));
+    }
+
+    private static <T> T run(UUID tenant, UUID user, Supplier<T> action, MepAuthenticationToken principal) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(TestPrincipals.user(tenant, user, granted));
+        context.setAuthentication(principal);
         SecurityContextHolder.setContext(context);
         try {
             return TenantContext.callAs(tenant, user, action);

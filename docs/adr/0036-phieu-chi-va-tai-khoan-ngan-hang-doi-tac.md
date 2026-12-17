@@ -32,3 +32,7 @@ Người dùng chọn các khuyến nghị (2026-12-15).
 - So sánh 7 ngày dùng bean `Clock`, không dùng giờ máy (test dùng `MutableClock`).
 - Chứng từ khai cấp duyệt thêm phải có mức tách nhiệm `WORKFLOW` hoặc `FULL` (khung ném `IllegalStateException` với `CREATOR`), vì chỉ hai mức đó chặn người đã duyệt một cấp khác.
 - `@AuditTrail` của tài khoản ngân hàng và phiếu chi lưu nguyên số tài khoản vào `plt.audit_log`: API đọc nhật ký làm sau này phải che các cột `account_no`, `payee_account_no`.
+
+## Cập nhật 2026-12-17: tài khoản ngân hàng khách hàng cần MFA
+
+`masterdata.customer-bank-account:update` đặt `requires_mfa = true` ([ADR 0023](0023-bat-buoc-mfa-theo-quyen.md), mục "Cập nhật 2026-12-17"): tài khoản này là nơi hoàn tiền cho khách, cùng nhóm với tài khoản nhà cung cấp. `:read` vẫn không nhạy cảm và không cần MFA.

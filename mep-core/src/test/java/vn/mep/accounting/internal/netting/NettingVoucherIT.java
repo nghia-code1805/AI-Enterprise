@@ -264,6 +264,14 @@ class NettingVoucherIT {
 
         mvc.perform(postJson(BASE + "/" + reversalId + "/submit", "{}").with(company.asMaker()))
                 .andExpect(status().isOk());
+        // ADR 0023: duyệt phiếu đảo (ghi đảo chứng từ đã ghi sổ) đòi đăng nhập hai lớp; token chưa qua MFA nhận 401
+        // step-up.
+        mvc.perform(postJson(BASE + "/" + reversalId + "/approve", "{}")
+                        .header("If-Match", "\"1\"")
+                        .with(authentication(
+                                TestPrincipals.userWithoutMfa(company.tenant(), company.approver(), APPROVER))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("MEP-PLT-MFA-REQUIRED"));
         mvc.perform(postJson(BASE + "/" + reversalId + "/approve", "{}")
                         .header("If-Match", "\"1\"")
                         .with(company.asApprover()))

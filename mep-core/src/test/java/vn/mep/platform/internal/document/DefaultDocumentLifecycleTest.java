@@ -40,6 +40,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.RetentionClass;
+import vn.mep.platform.kernel.StepUp;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -72,6 +73,7 @@ class DefaultDocumentLifecycleTest {
             org.mockito.Mockito.mock(jakarta.persistence.EntityManager.class);
     private final DocumentEventStore events = org.mockito.Mockito.mock(DocumentEventStore.class);
     private final SeparationExceptionStore exceptions = org.mockito.Mockito.mock(SeparationExceptionStore.class);
+    private final StepUp stepUp = org.mockito.Mockito.mock(StepUp.class);
     private final vn.mep.platform.internal.setting.TenantSettingService settings =
             org.mockito.Mockito.mock(vn.mep.platform.internal.setting.TenantSettingService.class);
 
@@ -438,7 +440,8 @@ class DefaultDocumentLifecycleTest {
                 events,
                 exceptions,
                 settings,
-                entityManager);
+                entityManager,
+                providerOf(StepUp.class, stepUp));
 
         Throwable thrown = catchThrowable(() -> asUser(APPROVER, () -> withDefaults.approve(document)));
 
@@ -461,7 +464,8 @@ class DefaultDocumentLifecycleTest {
                 events,
                 exceptions,
                 settings,
-                entityManager);
+                entityManager,
+                providerOf(StepUp.class, stepUp));
 
         assertThat(inTenant(() -> withDefaults.submit(document))).isEqualTo(DocumentStatus.PENDING_APPROVAL);
         assertThat(asUser(APPROVER, () -> withDefaults.approve(document))).isEqualTo(DocumentStatus.APPROVED);
@@ -606,7 +610,8 @@ class DefaultDocumentLifecycleTest {
                 events,
                 exceptions,
                 settings,
-                entityManager);
+                entityManager,
+                providerOf(StepUp.class, stepUp));
     }
 
     /** Chạy dưới tenant của chứng từ, không có người dùng đăng nhập (như worker). */

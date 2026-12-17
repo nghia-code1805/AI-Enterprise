@@ -50,3 +50,7 @@ Phương án đã loại (lúc này): năm tài chính bắt đầu ở tháng t
 - `MEP06`, `MEP07` là lỗi lập trình (service đã kiểm dưới cùng khóa): ra 500 `MEP-API-INTERNAL`, không phải mã nghiệp vụ.
 - Sổ cái chưa có mã băm từng bút toán và job tính lại hằng tháng (mục 12.2): làm ở việc 10 của GĐ 1; phiếu kế toán đã có mã băm của khung chứng từ.
 - Xem lại khi có khách cần năm tài chính lệch năm dương lịch, hoặc khi bút toán sự kiện cần sửa không qua chứng từ đảo.
+
+## Cập nhật 2026-12-17: duyệt phiếu đảo cần MFA
+
+Phiếu đảo vẫn duyệt bằng `accounting.journal:approve` chung với phiếu thường (không có `accounting.journal:reverse`), nhưng `JournalVoucherService.approve` đòi đăng nhập hai lớp ở mọi cấp khi phiếu có `reversalOfId` ([ADR 0023](0023-bat-buoc-mfa-theo-quyen.md), mục "Cập nhật 2026-12-17"). Lập phiếu đảo không đòi.

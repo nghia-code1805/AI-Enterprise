@@ -28,6 +28,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cổng đặt "Đã ghi sổ" cho chứng từ nguồn, module nguồn cài, bộ hạch toán gọi cùng transaction ghi sổ (ADR 0033) | `DocumentPostingTarget` | — | platform (`kernel`) |
 | Các trường chung mà sự kiện mang bút toán phải có (`documentType`, `documentId`, `docNo`, `docDate`, `orgUnitId`; ADR 0033) | `PostableEvent` | — | platform (`kernel`) |
 | Dòng lịch sử chứng từ trả cho module nghiệp vụ | `DocumentHistoryEntry` | `plt.document_event` (`DocumentLifecycle.history`) | platform |
+| Cổng đòi đăng nhập hai lớp trong code nghiệp vụ | `StepUp` | `platform.kernel.StepUp` (cài ở `internal.security`) | platform |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý có ngày hiệu lực (chỉ bên vận hành thêm dòng, ADR 0027) | `LegalParamValue` (kết quả tra), `LegalParamService` | `plt.legal_param` | platform |
 | Tra tham số pháp lý theo ngày nghiệp vụ | `PlatformApi.legalParam` | — | platform |

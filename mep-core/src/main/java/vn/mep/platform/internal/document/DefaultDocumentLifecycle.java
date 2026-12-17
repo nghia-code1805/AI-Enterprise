@@ -26,6 +26,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.StepUp;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -74,6 +75,7 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
     private final SeparationExceptionStore exceptions;
     private final TenantSettingService settings;
     private final EntityManager entityManager;
+    private final ObjectProvider<StepUp> stepUp;
 
     DefaultDocumentLifecycle(
             ObjectProvider<DocumentNumberAllocator> allocators,
@@ -82,7 +84,8 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
             DocumentEventStore events,
             SeparationExceptionStore exceptions,
             TenantSettingService settings,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            ObjectProvider<StepUp> stepUp) {
         this.allocators = allocators;
         this.flows = flows;
         this.hasher = hasher;
@@ -90,6 +93,7 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
         this.exceptions = exceptions;
         this.settings = settings;
         this.entityManager = entityManager;
+        this.stepUp = stepUp;
     }
 
     /**
@@ -223,6 +227,9 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
             why = "Lý do ngoại lệ tách nhiệm phải dài từ " + MIN_REASON_LENGTH + " đến " + MAX_REASON_LENGTH
                     + " ký tự.";
         } else {
+            // Đủ bốn điều kiện: người duyệt giữ quyền bằng CurrentUser.hasPermission (không qua @PreAuthorize nên không
+            // step-up), nên đòi đăng nhập hai lớp ở đây trước khi cho duyệt bằng ngoại lệ (ADR 0023).
+            stepUp.getObject().require();
             return;
         }
         throw new BusinessException(DocumentErrorCode.SEPARATION_VIOLATION, why, violations);

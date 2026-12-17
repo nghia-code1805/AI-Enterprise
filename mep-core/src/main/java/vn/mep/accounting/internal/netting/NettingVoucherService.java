@@ -36,6 +36,7 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.StepUp;
 
 /**
  * Chứng từ bù trừ công nợ ACC-NET (ADR 0034, mục 3 của đặc tả): lập, sửa, xóa nháp, trình và đảo
@@ -64,6 +65,7 @@ public class NettingVoucherService {
     private final MasterDataApi masterData;
     private final PlatformApi platform;
     private final Clock clock;
+    private final StepUp stepUp;
 
     NettingVoucherService(
             NettingVoucherRepository vouchers,
@@ -72,7 +74,8 @@ public class NettingVoucherService {
             OpenItemBook book,
             MasterDataApi masterData,
             PlatformApi platform,
-            Clock clock) {
+            Clock clock,
+            StepUp stepUp) {
         this.vouchers = vouchers;
         this.lifecycle = lifecycle;
         this.ledger = ledger;
@@ -80,6 +83,7 @@ public class NettingVoucherService {
         this.masterData = masterData;
         this.platform = platform;
         this.clock = clock;
+        this.stepUp = stepUp;
     }
 
     /** Nội dung của chứng từ nháp khi lập hoặc sửa; dòng chỉ gồm khoản mở và số bù trừ. */
@@ -214,7 +218,8 @@ public class NettingVoucherService {
 
     /**
      * Duyệt một cấp. Duyệt đủ cấp thì ghi bút toán, khớp {@code NETTING} (chứng từ thường) và chuyển {@code POSTED} trong cùng
-     * transaction.
+     * transaction. Duyệt <b>phiếu đảo</b> đòi đăng nhập hai lớp ở mỗi cấp (ADR 0023, "ghi đảo chứng từ đã ghi sổ"; như phiếu
+     * kế toán, không có quyền riêng cho việc đảo).
      *
      * @throws BusinessException {@code CONFLICT}, {@code NETTING_INVALID}, các lỗi của khung chứng từ và của sổ cái
      */
@@ -224,6 +229,9 @@ public class NettingVoucherService {
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
         NettingVoucher voucher = find(id);
         ETags.requireVersion(voucher, expectedVersion);
+        if (voucher.getReversalOfId() != null) {
+            stepUp.require();
+        }
         DocumentStatus status = lifecycle.approve(voucher, comment, exceptionReason);
         NettingVoucher saved = vouchers.saveAndFlush(voucher);
         if (status == DocumentStatus.APPROVED) {
