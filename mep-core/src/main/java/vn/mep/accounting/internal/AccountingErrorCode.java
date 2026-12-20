@@ -116,7 +116,19 @@ public enum AccountingErrorCode implements ErrorCode {
      * Số đã phân bổ của một thẻ đã đổi so với lúc tính chứng từ phân bổ (có chứng từ phân bổ khác ghi sổ, hoặc chạy sai thứ tự
      * tháng): tính lại chứng từ rồi trình duyệt lại (ADR 0039).
      */
-    ALLOCATION_STALE("MEP-ACC-ALLOCATION-STALE", 409, "Phân bổ đã tính lại cần làm mới");
+    ALLOCATION_STALE("MEP-ACC-ALLOCATION-STALE", 409, "Phân bổ đã tính lại cần làm mới"),
+
+    /**
+     * Chứng từ khấu trừ thuế GTGT không hợp lệ: tháng đã có chứng từ còn hiệu lực, tháng sau đã có chứng từ còn hiệu lực (khấu trừ theo
+     * số dư lũy kế nên phải đi đúng thứ tự), hoặc không có thuế GTGT được khấu trừ / thuế GTGT đầu ra để khấu trừ (ADR 0040).
+     */
+    VAT_DEDUCTION_INVALID("MEP-ACC-VAT-DEDUCTION-INVALID", 422, "Chứng từ khấu trừ thuế GTGT không hợp lệ"),
+
+    /**
+     * Số dư thuế GTGT của sổ cái đã đổi so với lúc tính chứng từ khấu trừ (có bút toán 133 hay 33311 mới, hoặc chứng từ khác đã ghi
+     * sổ trước): tính lại chứng từ rồi trình duyệt lại (ADR 0040).
+     */
+    VAT_DEDUCTION_STALE("MEP-ACC-VAT-DEDUCTION-STALE", 409, "Số khấu trừ thuế GTGT đã tính lại cần làm mới");
 
     private final String code;
     private final int httpStatus;

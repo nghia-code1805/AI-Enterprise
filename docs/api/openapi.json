@@ -6244,6 +6244,40 @@
         ],
         "type" : "object"
       },
+      "PageResultVatDeductionRunSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/VatDeductionRunSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultWarehouseView" : {
         "properties" : {
           "items" : {
@@ -8401,6 +8435,262 @@
         ],
         "type" : "object"
       },
+      "VatDeductionRunApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "VatDeductionRunCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "VatDeductionRunCreateRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "month" : {
+            "format" : "int32",
+            "maximum" : 12,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "maximum" : 2999,
+            "minimum" : 2000,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "month",
+          "orgUnitId",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "VatDeductionRunLineView" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "inputAccount" : {
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "outputAccount" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "inputAccount",
+          "lineNo",
+          "outputAccount"
+        ],
+        "type" : "object"
+      },
+      "VatDeductionRunReverseRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "description",
+          "docDate"
+        ],
+        "type" : "object"
+      },
+      "VatDeductionRunSummaryView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "VatDeductionRunView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/VatDeductionRunLineView"
+            },
+            "type" : "array"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "lines",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
       "WarehouseCreateRequest" : {
         "properties" : {
           "address" : {
@@ -8537,7 +8827,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_22",
+        "operationId" : "list_23",
         "parameters" : [
           {
             "in" : "query",
@@ -8583,7 +8873,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_21",
+        "operationId" : "create_22",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8704,7 +8994,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [
           {
             "in" : "path",
@@ -8745,7 +9035,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_22",
         "parameters" : [
           {
             "in" : "query",
@@ -8795,7 +9085,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_20",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8936,7 +9226,7 @@
     },
     "/api/allocation-runs" : {
       "get" : {
-        "operationId" : "list_20",
+        "operationId" : "list_21",
         "parameters" : [
           {
             "in" : "query",
@@ -9000,7 +9290,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_19",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9040,7 +9330,7 @@
     },
     "/api/allocation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_7",
+        "operationId" : "delete_8",
         "parameters" : [
           {
             "in" : "path",
@@ -9083,7 +9373,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_26",
         "parameters" : [
           {
             "in" : "path",
@@ -9124,7 +9414,7 @@
     },
     "/api/allocation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_9",
+        "operationId" : "approve_10",
         "parameters" : [
           {
             "in" : "path",
@@ -9185,7 +9475,7 @@
     },
     "/api/allocation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_7",
+        "operationId" : "history_8",
         "parameters" : [
           {
             "in" : "path",
@@ -9229,7 +9519,7 @@
     },
     "/api/allocation-runs/{id}/recalculate" : {
       "post" : {
-        "operationId" : "recalculate_1",
+        "operationId" : "recalculate_2",
         "parameters" : [
           {
             "in" : "path",
@@ -9281,7 +9571,7 @@
     },
     "/api/allocation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_7",
+        "operationId" : "returnToDraft_8",
         "parameters" : [
           {
             "in" : "path",
@@ -9342,7 +9632,7 @@
     },
     "/api/allocation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_3",
+        "operationId" : "reverse_4",
         "parameters" : [
           {
             "in" : "path",
@@ -9392,7 +9682,7 @@
     },
     "/api/allocation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_7",
+        "operationId" : "submit_8",
         "parameters" : [
           {
             "in" : "path",
@@ -9491,7 +9781,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_18",
+        "operationId" : "create_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9632,7 +9922,7 @@
     },
     "/api/asset-acquisitions" : {
       "get" : {
-        "operationId" : "list_19",
+        "operationId" : "list_20",
         "parameters" : [
           {
             "in" : "query",
@@ -9696,7 +9986,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_17",
+        "operationId" : "create_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9880,7 +10170,7 @@
     },
     "/api/asset-acquisitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_8",
+        "operationId" : "approve_9",
         "parameters" : [
           {
             "in" : "path",
@@ -9941,7 +10231,7 @@
     },
     "/api/asset-acquisitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_6",
+        "operationId" : "history_7",
         "parameters" : [
           {
             "in" : "path",
@@ -9985,7 +10275,7 @@
     },
     "/api/asset-acquisitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_6",
+        "operationId" : "returnToDraft_7",
         "parameters" : [
           {
             "in" : "path",
@@ -10046,7 +10336,7 @@
     },
     "/api/asset-acquisitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_6",
+        "operationId" : "submit_7",
         "parameters" : [
           {
             "in" : "path",
@@ -10096,7 +10386,7 @@
     },
     "/api/bank-statements" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [
           {
             "in" : "query",
@@ -10186,7 +10476,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_24",
+        "operationId" : "get_25",
         "parameters" : [
           {
             "in" : "path",
@@ -10590,7 +10880,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "parameters" : [
           {
             "in" : "query",
@@ -10636,7 +10926,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_16",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11124,7 +11414,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [
           {
             "in" : "query",
@@ -11170,7 +11460,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11210,7 +11500,7 @@
     },
     "/api/customers/{customerId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [
           {
             "in" : "path",
@@ -11257,7 +11547,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_15",
+        "operationId" : "create_16",
         "parameters" : [
           {
             "in" : "path",
@@ -11528,7 +11818,7 @@
     },
     "/api/customers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_7",
+        "operationId" : "approve_8",
         "parameters" : [
           {
             "in" : "path",
@@ -11798,7 +12088,7 @@
     },
     "/api/deferred-expense-recognitions" : {
       "get" : {
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "parameters" : [
           {
             "in" : "query",
@@ -11862,7 +12152,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_13",
+        "operationId" : "create_14",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12046,7 +12336,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_6",
+        "operationId" : "approve_7",
         "parameters" : [
           {
             "in" : "path",
@@ -12107,7 +12397,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_5",
+        "operationId" : "history_6",
         "parameters" : [
           {
             "in" : "path",
@@ -12151,7 +12441,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_5",
+        "operationId" : "returnToDraft_6",
         "parameters" : [
           {
             "in" : "path",
@@ -12212,7 +12502,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_5",
+        "operationId" : "submit_6",
         "parameters" : [
           {
             "in" : "path",
@@ -12262,7 +12552,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_28",
+        "operationId" : "list_29",
         "parameters" : [
           {
             "in" : "query",
@@ -12415,7 +12705,7 @@
     },
     "/api/depreciation-runs" : {
       "get" : {
-        "operationId" : "list_13",
+        "operationId" : "list_14",
         "parameters" : [
           {
             "in" : "query",
@@ -12479,7 +12769,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_12",
+        "operationId" : "create_13",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12519,7 +12809,7 @@
     },
     "/api/depreciation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_6",
+        "operationId" : "delete_7",
         "parameters" : [
           {
             "in" : "path",
@@ -12562,7 +12852,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_23",
+        "operationId" : "get_24",
         "parameters" : [
           {
             "in" : "path",
@@ -12603,7 +12893,7 @@
     },
     "/api/depreciation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_5",
+        "operationId" : "approve_6",
         "parameters" : [
           {
             "in" : "path",
@@ -12664,7 +12954,7 @@
     },
     "/api/depreciation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_4",
+        "operationId" : "history_5",
         "parameters" : [
           {
             "in" : "path",
@@ -12708,7 +12998,7 @@
     },
     "/api/depreciation-runs/{id}/recalculate" : {
       "post" : {
-        "operationId" : "recalculate",
+        "operationId" : "recalculate_1",
         "parameters" : [
           {
             "in" : "path",
@@ -12760,7 +13050,7 @@
     },
     "/api/depreciation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_4",
+        "operationId" : "returnToDraft_5",
         "parameters" : [
           {
             "in" : "path",
@@ -12821,7 +13111,7 @@
     },
     "/api/depreciation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_2",
+        "operationId" : "reverse_3",
         "parameters" : [
           {
             "in" : "path",
@@ -12871,7 +13161,7 @@
     },
     "/api/depreciation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_4",
+        "operationId" : "submit_5",
         "parameters" : [
           {
             "in" : "path",
@@ -12921,7 +13211,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_27",
+        "operationId" : "list_28",
         "parameters" : [
           {
             "in" : "query",
@@ -12965,7 +13255,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_22",
+        "operationId" : "get_23",
         "parameters" : [
           {
             "in" : "path",
@@ -13163,7 +13453,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_26",
+        "operationId" : "list_27",
         "parameters" : [
           {
             "in" : "query",
@@ -13316,7 +13606,7 @@
     },
     "/api/import-batches" : {
       "get" : {
-        "operationId" : "list_12",
+        "operationId" : "list_13",
         "parameters" : [
           {
             "in" : "query",
@@ -13405,7 +13695,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_21",
+        "operationId" : "get_22",
         "parameters" : [
           {
             "in" : "path",
@@ -13675,7 +13965,7 @@
     },
     "/api/items" : {
       "get" : {
-        "operationId" : "list_10",
+        "operationId" : "list_11",
         "parameters" : [
           {
             "in" : "query",
@@ -13721,7 +14011,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_10",
+        "operationId" : "create_11",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13862,7 +14152,7 @@
     },
     "/api/items/{itemId}/uom-conversions" : {
       "get" : {
-        "operationId" : "list_11",
+        "operationId" : "list_12",
         "parameters" : [
           {
             "in" : "path",
@@ -13909,7 +14199,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_11",
+        "operationId" : "create_12",
         "parameters" : [
           {
             "in" : "path",
@@ -14079,7 +14369,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_25",
+        "operationId" : "list_26",
         "parameters" : [
           {
             "in" : "query",
@@ -14145,7 +14435,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_20",
+        "operationId" : "get_21",
         "parameters" : [
           {
             "in" : "path",
@@ -14186,7 +14476,7 @@
     },
     "/api/journal-vouchers" : {
       "get" : {
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "parameters" : [
           {
             "in" : "query",
@@ -14250,7 +14540,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_9",
+        "operationId" : "create_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -14434,7 +14724,7 @@
     },
     "/api/journal-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_4",
+        "operationId" : "approve_5",
         "parameters" : [
           {
             "in" : "path",
@@ -14495,7 +14785,7 @@
     },
     "/api/journal-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_3",
+        "operationId" : "history_4",
         "parameters" : [
           {
             "in" : "path",
@@ -14539,7 +14829,7 @@
     },
     "/api/journal-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_3",
+        "operationId" : "returnToDraft_4",
         "parameters" : [
           {
             "in" : "path",
@@ -14600,7 +14890,7 @@
     },
     "/api/journal-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_1",
+        "operationId" : "reverse_2",
         "parameters" : [
           {
             "in" : "path",
@@ -14650,7 +14940,7 @@
     },
     "/api/journal-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_3",
+        "operationId" : "submit_4",
         "parameters" : [
           {
             "in" : "path",
@@ -14801,7 +15091,7 @@
     },
     "/api/locations" : {
       "get" : {
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [
           {
             "in" : "query",
@@ -14851,7 +15141,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_8",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -15022,7 +15312,7 @@
     },
     "/api/netting-vouchers" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [
           {
             "in" : "query",
@@ -15086,7 +15376,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_7",
+        "operationId" : "create_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -15270,7 +15560,7 @@
     },
     "/api/netting-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_3",
+        "operationId" : "approve_4",
         "parameters" : [
           {
             "in" : "path",
@@ -15331,7 +15621,7 @@
     },
     "/api/netting-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_2",
+        "operationId" : "history_3",
         "parameters" : [
           {
             "in" : "path",
@@ -15375,7 +15665,7 @@
     },
     "/api/netting-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_2",
+        "operationId" : "returnToDraft_3",
         "parameters" : [
           {
             "in" : "path",
@@ -15436,7 +15726,7 @@
     },
     "/api/netting-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse",
+        "operationId" : "reverse_1",
         "parameters" : [
           {
             "in" : "path",
@@ -15486,7 +15776,7 @@
     },
     "/api/netting-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_2",
+        "operationId" : "submit_3",
         "parameters" : [
           {
             "in" : "path",
@@ -15849,7 +16139,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_24",
+        "operationId" : "list_25",
         "parameters" : [
           {
             "in" : "query",
@@ -16263,7 +16553,7 @@
     },
     "/api/org-units" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [
           {
             "in" : "query",
@@ -16301,7 +16591,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_6",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -16442,7 +16732,7 @@
     },
     "/api/payments" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [
           {
             "in" : "query",
@@ -16506,7 +16796,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_5",
+        "operationId" : "create_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -16690,7 +16980,7 @@
     },
     "/api/payments/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_2",
+        "operationId" : "approve_3",
         "parameters" : [
           {
             "in" : "path",
@@ -16751,7 +17041,7 @@
     },
     "/api/payments/{id}/history" : {
       "get" : {
-        "operationId" : "history_1",
+        "operationId" : "history_2",
         "parameters" : [
           {
             "in" : "path",
@@ -16795,7 +17085,7 @@
     },
     "/api/payments/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_1",
+        "operationId" : "returnToDraft_2",
         "parameters" : [
           {
             "in" : "path",
@@ -16856,7 +17146,7 @@
     },
     "/api/payments/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_1",
+        "operationId" : "submit_2",
         "parameters" : [
           {
             "in" : "path",
@@ -17448,7 +17738,7 @@
     },
     "/api/receipts" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [
           {
             "in" : "query",
@@ -17512,7 +17802,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_4",
+        "operationId" : "create_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -17696,7 +17986,7 @@
     },
     "/api/receipts/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_1",
+        "operationId" : "approve_2",
         "parameters" : [
           {
             "in" : "path",
@@ -17757,7 +18047,7 @@
     },
     "/api/receipts/{id}/history" : {
       "get" : {
-        "operationId" : "history",
+        "operationId" : "history_1",
         "parameters" : [
           {
             "in" : "path",
@@ -17801,7 +18091,7 @@
     },
     "/api/receipts/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft",
+        "operationId" : "returnToDraft_1",
         "parameters" : [
           {
             "in" : "path",
@@ -17862,7 +18152,7 @@
     },
     "/api/receipts/{id}/submit" : {
       "post" : {
-        "operationId" : "submit",
+        "operationId" : "submit_1",
         "parameters" : [
           {
             "in" : "path",
@@ -18221,7 +18511,7 @@
     },
     "/api/suppliers" : {
       "get" : {
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [
           {
             "in" : "query",
@@ -18267,7 +18557,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_2",
+        "operationId" : "create_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18408,7 +18698,7 @@
     },
     "/api/suppliers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve",
+        "operationId" : "approve_1",
         "parameters" : [
           {
             "in" : "path",
@@ -18616,7 +18906,7 @@
     },
     "/api/suppliers/{supplierId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [
           {
             "in" : "path",
@@ -18663,7 +18953,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_3",
+        "operationId" : "create_4",
         "parameters" : [
           {
             "in" : "path",
@@ -18833,7 +19123,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_23",
+        "operationId" : "list_24",
         "parameters" : [
           {
             "in" : "query",
@@ -19014,7 +19304,7 @@
     },
     "/api/uoms" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "parameters" : [
           {
             "in" : "query",
@@ -19052,7 +19342,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -19538,6 +19828,512 @@
         },
         "tags" : [
           "access-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultVatDeductionRunSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VatDeductionRunCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VatDeductionRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs/{id}" : {
+      "delete" : {
+        "operationId" : "delete_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_20",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VatDeductionRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VatDeductionRunApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VatDeductionRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs/{id}/history" : {
+      "get" : {
+        "operationId" : "history",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs/{id}/recalculate" : {
+      "post" : {
+        "operationId" : "recalculate",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VatDeductionRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VatDeductionRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VatDeductionRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VatDeductionRunReverseRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VatDeductionRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
+        ]
+      }
+    },
+    "/api/vat-deduction-runs/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VatDeductionRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VatDeductionRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "vat-deduction-run-controller"
         ]
       }
     },

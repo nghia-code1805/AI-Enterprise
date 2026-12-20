@@ -66,6 +66,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0037](adr/0037-sao-ke-ngan-hang-va-doi-chieu.md) | Sao kê ngân hàng và đối chiếu (GĐ 1): `fin.bank_statement`/`bank_statement_line` nhập qua API, khớp tay có gợi ý một–một với phiếu thu và phiếu chi đã duyệt của cùng quỹ, bỏ qua dòng ngoài hệ thống kèm lý do, không tạo bút toán, không MFA |
 | [0038](adr/0038-tai-san-co-dinh-va-khau-hao.md) | Tài sản cố định và khấu hao (GĐ 1): thẻ `acc.fixed_asset` sinh khi duyệt chứng từ ghi tăng FA-ACQ, chạy khấu hao ACC-DEP đường thẳng theo tháng do người dùng lập có duyệt, chặn khấu hao hai lần bằng hao mòn lũy kế lúc tính, đảo cần MFA |
 | [0039](adr/0039-chi-phi-cho-phan-bo-242.md) | Chi phí chờ phân bổ TK 242 (GĐ 1): thẻ `acc.deferred_expense` sinh khi duyệt chứng từ ghi nhận (Nợ 242 / Có 331), chạy phân bổ ACC-ALLOC đường thẳng theo tháng do người dùng lập có duyệt, dùng lại công thức và cách chặn phân bổ hai lần của khấu hao, đảo cần MFA |
+| [0040](adr/0040-khau-tru-thue-gtgt.md) | Khấu trừ thuế GTGT cuối tháng ACC-VAT (GĐ 1): chứng từ chạy tháng do người dùng lập có duyệt, hệ thống tính số khấu trừ (số nhỏ hơn giữa dư Nợ 133 và dư Có 33311) từ số dư sổ cái, ghi Nợ 33311 / Có 133; đúng thứ tự tháng, đảo cần MFA |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
