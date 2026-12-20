@@ -184,4 +184,37 @@ class AmountsTest {
                 .isThrownBy(() -> Amounts.divide(one, null, 2))
                 .withMessageContaining("divisor");
     }
+
+    @Test
+    void exchangeRateKeepsFourDecimalsHalfUp() {
+        BigDecimal rate = Amounts.exchangeRate(new BigDecimal("25431.23455"));
+
+        assertThat(Amounts.EXCHANGE_RATE_SCALE).isEqualTo(4);
+        assertThat(rate).isEqualByComparingTo("25431.2346");
+        assertThat(rate.scale()).isEqualTo(4);
+    }
+
+    @Test
+    void foreignRoundsToMinorUnitsOfTheCurrency() {
+        assertThat(Amounts.foreign(new BigDecimal("12.345"), 2)).isEqualByComparingTo("12.35");
+        assertThat(Amounts.foreign(new BigDecimal("12.345"), 2).scale()).isEqualTo(2);
+        assertThat(Amounts.foreign(new BigDecimal("1000.5"), 0)).isEqualByComparingTo("1001");
+        assertThat(Amounts.foreign(new BigDecimal("1000.5"), 0).scale()).isZero();
+        assertThatThrownBy(() -> Amounts.foreign(BigDecimal.ONE, 4)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Amounts.foreign(BigDecimal.ONE, -1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void vndOfForeignRoundsOnceAtTheEnd() {
+        // 100,00 USD × 25.431,2346 = 2.543.123,46 → 2.543.123 VND; nhân đúng như nhận vào rồi làm tròn một lần
+        assertThat(Amounts.vndOfForeign(new BigDecimal("100.00"), new BigDecimal("25431.2346")))
+                .isEqualByComparingTo("2543123");
+        // 0,4 × 6,25 = 2,5 đúng: nhân nguyên rồi mới làm tròn HALF_UP ra 3 (làm tròn 0,4 về 0 trước thì ra 0)
+        assertThat(Amounts.vndOfForeign(new BigDecimal("0.4"), new BigDecimal("6.25")))
+                .isEqualByComparingTo("3");
+        assertThat(Amounts.vndOfForeign(new BigDecimal("0.4"), new BigDecimal("6.25"))
+                        .scale())
+                .isZero();
+        assertThatNullPointerException().isThrownBy(() -> Amounts.vndOfForeign(BigDecimal.ONE, null));
+    }
 }

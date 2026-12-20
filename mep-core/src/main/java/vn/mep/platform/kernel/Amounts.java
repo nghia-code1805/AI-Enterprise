@@ -23,7 +23,8 @@ import java.util.Objects;
  * {@code ArchitectureRulesTest} làm hỏng build. Cần một cách làm tròn chưa có ở đây thì thêm vào lớp này, không rải
  * {@code RoundingMode} ra module khác.
  * <p>
- * Ngoài phạm vi: ngoại tệ và tỷ giá (scale riêng, điểm chưa chốt); thuế suất và tỷ lệ bảo hiểm là tham số pháp lý đọc từ
+ * Ngoại tệ và tỷ giá (ADR 0041): tỷ giá là VND cho một đơn vị ngoại tệ, scale {@value #EXCHANGE_RATE_SCALE}; số ngoại tệ làm
+ * tròn theo số lẻ của loại tiền; quy đổi sang VND làm tròn một lần ở cuối. Thuế suất và tỷ lệ bảo hiểm là tham số pháp lý đọc từ
  * {@code plt.legal_param} (ADR 0006), lớp này chỉ áp tỷ lệ đã đọc được lên số tiền.
  * <p>
  * Mọi tham số {@code null} ném {@link NullPointerException} có tên tham số. Lớp không tạo được instance.
@@ -42,6 +43,9 @@ public final class Amounts {
     /** Số chữ số thập phân của đơn giá: 4. */
     public static final int UNIT_PRICE_SCALE = 4;
 
+    /** Số chữ số thập phân của tỷ giá (VND cho một đơn vị ngoại tệ): 4, như đơn giá (ADR 0041). */
+    public static final int EXCHANGE_RATE_SCALE = 4;
+
     private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100L);
 
     private Amounts() {}
@@ -59,6 +63,34 @@ public final class Amounts {
     /** Làm tròn {@code value} về đơn giá (scale {@value #UNIT_PRICE_SCALE}, {@code HALF_UP}). */
     public static BigDecimal unitPrice(BigDecimal value) {
         return Objects.requireNonNull(value, "value").setScale(UNIT_PRICE_SCALE, ROUNDING);
+    }
+
+    /** Làm tròn {@code value} về tỷ giá (scale {@value #EXCHANGE_RATE_SCALE}, {@code HALF_UP}). */
+    public static BigDecimal exchangeRate(BigDecimal value) {
+        return Objects.requireNonNull(value, "value").setScale(EXCHANGE_RATE_SCALE, ROUNDING);
+    }
+
+    /**
+     * Làm tròn số tiền ngoại tệ về số chữ số lẻ của loại tiền ({@code minorUnits}: USD 2, JPY 0; {@code HALF_UP}).
+     *
+     * @throws IllegalArgumentException khi {@code minorUnits} ngoài khoảng 0 đến 3
+     */
+    public static BigDecimal foreign(BigDecimal value, int minorUnits) {
+        Objects.requireNonNull(value, "value");
+        if (minorUnits < 0 || minorUnits > 3) {
+            throw new IllegalArgumentException("minorUnits phải từ 0 đến 3: " + minorUnits);
+        }
+        return value.setScale(minorUnits, ROUNDING);
+    }
+
+    /**
+     * Quy đổi số tiền ngoại tệ sang VND: {@code số ngoại tệ × tỷ giá}, làm tròn VND một lần ở cuối; hai thừa số được nhân
+     * đúng như nhận vào, không làm tròn trước (ADR 0041).
+     */
+    public static BigDecimal vndOfForeign(BigDecimal foreignAmount, BigDecimal rate) {
+        Objects.requireNonNull(foreignAmount, "foreignAmount");
+        Objects.requireNonNull(rate, "rate");
+        return vnd(foreignAmount.multiply(rate));
     }
 
     /**

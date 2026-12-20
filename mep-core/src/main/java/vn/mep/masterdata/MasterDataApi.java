@@ -50,4 +50,25 @@ public interface MasterDataApi {
      * kiểm lại, người dùng đã có quyền của chứng từ đó. Không có tài khoản của nhà cung cấp này thì rỗng.
      */
     Optional<SupplierBankAccountInfo> supplierBankAccount(UUID supplierId, UUID accountId);
+
+    /**
+     * Ngoại tệ có trong tenant hiện tại và đang {@code ACTIVE} (ADR 0041), kèm số chữ số lẻ của loại tiền; đọc kèm khóa chia
+     * sẻ. Mã không có trong danh mục (kể cả VND, đồng tiền ghi sổ) thì rỗng.
+     */
+    Optional<CurrencyInfo> usableCurrency(String code);
+
+    /**
+     * Ngoại tệ có trong tenant hiện tại ở mọi trạng thái (không khóa dòng), kèm số chữ số lẻ. Chỉ dùng khi tham chiếu đã được ghi
+     * trước đó và chỉ được lặp lại, như bút toán đảo hay đánh giá lại số dư của loại tiền đã ngừng dùng (ADR 0041); tham chiếu
+     * mới luôn dùng {@link #usableCurrency}.
+     */
+    Optional<CurrencyInfo> currency(String code);
+
+    /**
+     * Tỷ giá hiệu lực của ngoại tệ {@code code} ở {@code onDate} (ADR 0041): dòng có ngày lớn nhất không sau ngày hỏi, đọc ở
+     * mọi trạng thái của ngoại tệ.
+     *
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-MD-EXCHANGE-RATE-NOT-FOUND} (422) khi chưa có tỷ giá
+     */
+    ExchangeRateInfo exchangeRate(String code, LocalDate onDate);
 }

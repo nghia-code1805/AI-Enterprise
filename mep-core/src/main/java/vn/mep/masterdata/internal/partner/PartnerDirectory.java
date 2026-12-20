@@ -6,12 +6,16 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.CurrencyInfo;
+import vn.mep.masterdata.ExchangeRateInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.SupplierBankAccountInfo;
 import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.masterdata.internal.currency.CurrencyReader;
 
 /**
- * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng. Mẫu như
+ * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng; ngoại tệ và tỷ giá
+ * ủy quyền cho {@code CurrencyReader} (ADR 0041). Mẫu như
  * {@code OrgUnitDirectoryImpl}: tham gia transaction của người gọi (không {@code readOnly}: PostgreSQL từ chối khóa trong
  * transaction chỉ đọc) và đọc {@code FOR SHARE}, nên {@code deactivate} (khóa dòng {@code FOR UPDATE}) chờ người đang ghi bút
  * toán cho đối tượng này và ngược lại.
@@ -20,9 +24,11 @@ import vn.mep.masterdata.internal.MasterStatus;
 class PartnerDirectory implements MasterDataApi {
 
     private final JdbcClient jdbc;
+    private final CurrencyReader currencies;
 
-    PartnerDirectory(JdbcClient jdbc) {
+    PartnerDirectory(JdbcClient jdbc, CurrencyReader currencies) {
         this.jdbc = jdbc;
+        this.currencies = currencies;
     }
 
     @Transactional
@@ -88,6 +94,22 @@ class PartnerDirectory implements MasterDataApi {
                         MasterStatus.ACTIVE.name().equals(rs.getString("status")),
                         rs.getTimestamp("details_changed_at").toInstant()))
                 .optional();
+    }
+
+    /** Ủy quyền cho {@link CurrencyReader}: {@code MasterDataApi} chỉ có một bean cài đặt (ADR 0041). */
+    @Override
+    public Optional<CurrencyInfo> usableCurrency(String code) {
+        return currencies.usableCurrency(code);
+    }
+
+    @Override
+    public Optional<CurrencyInfo> currency(String code) {
+        return currencies.currency(code);
+    }
+
+    @Override
+    public ExchangeRateInfo exchangeRate(String code, LocalDate onDate) {
+        return currencies.exchangeRate(code, onDate);
     }
 
     private boolean exists(String sql, UUID id) {

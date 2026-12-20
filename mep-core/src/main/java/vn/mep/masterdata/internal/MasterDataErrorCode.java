@@ -48,7 +48,13 @@ public enum MasterDataErrorCode implements ErrorCode {
     LINK_EXISTS("MEP-MD-LINK-EXISTS", 409, "Đã có liên kết bù trừ"),
 
     /** Khách hàng và nhà cung cấp không cùng mã số thuế gốc (10 chữ số đầu), hoặc một bên chưa có mã số thuế. */
-    LINK_TAX_CODE_MISMATCH("MEP-MD-LINK-TAX-CODE-MISMATCH", 422, "Hai bên không cùng mã số thuế");
+    LINK_TAX_CODE_MISMATCH("MEP-MD-LINK-TAX-CODE-MISMATCH", 422, "Hai bên không cùng mã số thuế"),
+
+    /** Chưa có tỷ giá của ngoại tệ từ ngày hỏi trở về trước (ADR 0041); không có tỷ giá mặc định. */
+    EXCHANGE_RATE_NOT_FOUND("MEP-MD-EXCHANGE-RATE-NOT-FOUND", 422, "Chưa có tỷ giá"),
+
+    /** Tỷ giá không dương, quá bốn chữ số lẻ hoặc giá bán nhỏ hơn giá mua (ADR 0041). */
+    EXCHANGE_RATE_INVALID("MEP-MD-EXCHANGE-RATE-INVALID", 422, "Tỷ giá không hợp lệ");
 
     private final String code;
     private final int httpStatus;

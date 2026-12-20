@@ -159,6 +159,8 @@ Do `vn.mep.masterdata.internal.MasterDataErrorCode` khai ([ADR 0028](../adr/0028
 | `MEP-MD-CONVERSION-INVALID` | 422 | Quy đổi đơn vị tính không hợp lệ | Đơn vị quy đổi trùng đơn vị cơ sở của mặt hàng (ADR 0028, lát 3). Hệ số không dương hoặc quá 13 chữ số nguyên, 6 chữ số lẻ bị chặn sớm hơn ở kiểm dữ liệu vào (400 `MEP-API-VALIDATION`, field `factor`). | Hiển thị `detail` ở ô đơn vị; lỗi hệ số hiện ở ô hệ số theo `errors[]`. |
 | `MEP-MD-LINK-EXISTS` | 409 | Đã có liên kết bù trừ | Khách hàng hoặc nhà cung cấp đã có liên kết bù trừ đang chờ duyệt hoặc đang hiệu lực (mỗi bên tối đa một; ADR 0028, mục "Cập nhật 2026-12-15"). | Hiển thị `detail`; mở liên kết đang có để duyệt, hủy hoặc ngừng trước. |
 | `MEP-MD-LINK-TAX-CODE-MISMATCH` | 422 | Hai bên không cùng mã số thuế | Khách hàng và nhà cung cấp không cùng mã số thuế gốc (10 chữ số đầu), hoặc một bên chưa có mã số thuế: liên kết bù trừ chỉ nối hai mặt của cùng một công ty. | Hiển thị `detail`. |
+| `MEP-MD-EXCHANGE-RATE-NOT-FOUND` | 422 | Chưa có tỷ giá | Ngoại tệ chưa có tỷ giá nào từ ngày hỏi trở về trước (ADR 0041); không có tỷ giá mặc định: nhập tỷ giá ở `/api/exchange-rates` trước. |
+| `MEP-MD-EXCHANGE-RATE-INVALID` | 422 | Tỷ giá không hợp lệ | Tỷ giá không dương, quá bốn chữ số lẻ hoặc giá bán nhỏ hơn giá mua (ADR 0041); `errors[]` nêu trường sai. |
 
 ## Mã lỗi của hệ thống tài khoản kế toán (nhóm `ACC`)
 

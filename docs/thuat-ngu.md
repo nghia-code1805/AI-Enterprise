@@ -60,6 +60,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Trạng thái dữ liệu chủ (`ACTIVE`, `INACTIVE` = ngừng dùng, không xóa) | `MasterStatus` | cột `status` của bảng `md` | masterdata |
 | Tra đơn vị tổ chức cho `platform` (đảo phụ thuộc) | `OrgUnitDirectory` | — | platform (`kernel`), cài ở masterdata |
 | Quy đổi đơn vị tính | `UomConversion` | `md.uom_conversion` | masterdata |
+| Ngoại tệ (mã ISO 4217, số chữ số lẻ; VND là đồng tiền ghi sổ nên không có dòng, [ADR 0041](adr/0041-ngoai-te-ty-gia-va-danh-gia-lai-acc-fx.md)) | `Currency` | `md.currency` | masterdata |
+| Tỷ giá (VND cho một đơn vị ngoại tệ, giá mua và giá bán, chỉ thêm) | `ExchangeRate` | `md.exchange_rate` | masterdata |
 | Kho / vị trí (khu, kệ, ô) | `Warehouse` / `Location` | `md.warehouse`, `md.location` | masterdata |
 | Bảng giá | `PriceList` | `sal.price_list` | sales |
 | Báo giá | `Quotation` | `sal.quotation` | sales |

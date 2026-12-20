@@ -89,6 +89,9 @@ mep:
         - accounting.allocation:create
         - accounting.vat-deduction:read
         - accounting.vat-deduction:create
+        - masterdata.currency:read
+        - masterdata.exchange-rate:read
+        - masterdata.exchange-rate:create
         - finance.cash-account:read
         - finance.cash-account:create
         - finance.cash-account:update
@@ -140,6 +143,11 @@ mep:
         - accounting.allocation:approve
         - accounting.vat-deduction:read
         - accounting.vat-deduction:approve
+        - masterdata.currency:read
+        - masterdata.currency:create
+        - masterdata.currency:update
+        - masterdata.exchange-rate:read
+        - masterdata.exchange-rate:create
         - finance.cash-account:read
         - finance.receipt:read
         - finance.receipt:approve
