@@ -283,6 +283,277 @@
         ],
         "type" : "object"
       },
+      "AllocationRunApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "AllocationRunCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "AllocationRunCreateRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "month" : {
+            "format" : "int32",
+            "maximum" : 12,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "maximum" : 2999,
+            "minimum" : 2000,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "month",
+          "orgUnitId",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "AllocationRunLineView" : {
+        "properties" : {
+          "allocatedBefore" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "deferredAccount" : {
+            "type" : "string"
+          },
+          "deferredExpenseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "allocatedBefore",
+          "amount",
+          "deferredAccount",
+          "deferredExpenseId",
+          "expenseAccount",
+          "lineNo",
+          "orgUnitId"
+        ],
+        "type" : "object"
+      },
+      "AllocationRunReverseRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "description",
+          "docDate"
+        ],
+        "type" : "object"
+      },
+      "AllocationRunSummaryView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "AllocationRunView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AllocationRunLineView"
+            },
+            "type" : "array"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "lines",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
       "AppUserStatus" : {
         "enum" : [
           "ACTIVE",
@@ -1606,6 +1877,354 @@
           "status",
           "taxCode",
           "updatedBy"
+        ],
+        "type" : "object"
+      },
+      "DeferredExpenseRecognitionApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "DeferredExpenseRecognitionCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "DeferredExpenseRecognitionView" : {
+        "properties" : {
+          "allocationStart" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "cardCode" : {
+            "type" : "string"
+          },
+          "cardName" : {
+            "type" : "string"
+          },
+          "cardOrgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "deferredAccount" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "invoiceDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periods" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "vatAccount" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "vatAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "allocationStart",
+          "amount",
+          "cardCode",
+          "cardName",
+          "cardOrgUnitId",
+          "deferredAccount",
+          "description",
+          "docDate",
+          "docNo",
+          "expenseAccount",
+          "id",
+          "invoiceDate",
+          "invoiceNo",
+          "orgUnitId",
+          "periods",
+          "status",
+          "supplierId",
+          "vatAccount",
+          "vatAmount",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "DeferredExpenseRecognitionWriteRequest" : {
+        "properties" : {
+          "allocationStart" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "cardCode" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "cardName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "cardOrgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "deferredAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "invoiceDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periods" : {
+            "format" : "int32",
+            "maximum" : 1200,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "vatAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "vatAmount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "allocationStart",
+          "amount",
+          "cardCode",
+          "cardName",
+          "cardOrgUnitId",
+          "deferredAccount",
+          "description",
+          "docDate",
+          "expenseAccount",
+          "invoiceDate",
+          "invoiceNo",
+          "orgUnitId",
+          "periods",
+          "supplierId",
+          "vatAccount",
+          "vatAmount"
+        ],
+        "type" : "object"
+      },
+      "DeferredExpenseUpdateRequest" : {
+        "properties" : {
+          "expenseAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "expenseAccount",
+          "name",
+          "orgUnitId"
+        ],
+        "type" : "object"
+      },
+      "DeferredExpenseView" : {
+        "properties" : {
+          "allocatedAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "allocationStart" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "deferredAccount" : {
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periods" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "recognitionId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "remainingAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "totalAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "allocatedAmount",
+          "allocationStart",
+          "code",
+          "deferredAccount",
+          "expenseAccount",
+          "id",
+          "name",
+          "orgUnitId",
+          "periods",
+          "recognitionId",
+          "remainingAmount",
+          "totalAmount",
+          "version"
         ],
         "type" : "object"
       },
@@ -4469,6 +5088,40 @@
         ],
         "type" : "object"
       },
+      "PageResultAllocationRunSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AllocationRunSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultAssetAcquisitionView" : {
         "properties" : {
           "items" : {
@@ -4712,6 +5365,74 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/CustomerView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultDeferredExpenseRecognitionView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultDeferredExpenseView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DeferredExpenseView"
             },
             "type" : "array"
           },
@@ -7816,7 +8537,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_20",
+        "operationId" : "list_22",
         "parameters" : [
           {
             "in" : "query",
@@ -7862,7 +8583,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_19",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7983,7 +8704,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_23",
+        "operationId" : "get_26",
         "parameters" : [
           {
             "in" : "path",
@@ -8024,7 +8745,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_19",
+        "operationId" : "list_21",
         "parameters" : [
           {
             "in" : "query",
@@ -8074,7 +8795,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_18",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8114,7 +8835,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_17",
+        "operationId" : "get_19",
         "parameters" : [
           {
             "in" : "path",
@@ -8153,7 +8874,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_19",
+        "operationId" : "update_21",
         "parameters" : [
           {
             "in" : "path",
@@ -8213,6 +8934,512 @@
         ]
       }
     },
+    "/api/allocation-runs" : {
+      "get" : {
+        "operationId" : "list_20",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultAllocationRunSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_19",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AllocationRunCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
+    "/api/allocation-runs/{id}" : {
+      "delete" : {
+        "operationId" : "delete_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_25",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
+    "/api/allocation-runs/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_9",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AllocationRunApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
+    "/api/allocation-runs/{id}/history" : {
+      "get" : {
+        "operationId" : "history_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
+    "/api/allocation-runs/{id}/recalculate" : {
+      "post" : {
+        "operationId" : "recalculate_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
+    "/api/allocation-runs/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AllocationRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
+    "/api/allocation-runs/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AllocationRunReverseRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
+    "/api/allocation-runs/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AllocationRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "allocation-run-controller"
+        ]
+      }
+    },
     "/api/approval-flows" : {
       "get" : {
         "operationId" : "flows",
@@ -8264,7 +9491,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_17",
+        "operationId" : "create_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8343,7 +9570,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_18",
+        "operationId" : "update_20",
         "parameters" : [
           {
             "in" : "path",
@@ -8405,7 +9632,7 @@
     },
     "/api/asset-acquisitions" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [
           {
             "in" : "query",
@@ -8469,7 +9696,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_16",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8509,7 +9736,7 @@
     },
     "/api/asset-acquisitions/{id}" : {
       "delete" : {
-        "operationId" : "delete_4",
+        "operationId" : "delete_5",
         "parameters" : [
           {
             "in" : "path",
@@ -8552,7 +9779,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_16",
+        "operationId" : "get_18",
         "parameters" : [
           {
             "in" : "path",
@@ -8591,7 +9818,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_17",
+        "operationId" : "update_19",
         "parameters" : [
           {
             "in" : "path",
@@ -8653,7 +9880,7 @@
     },
     "/api/asset-acquisitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_7",
+        "operationId" : "approve_8",
         "parameters" : [
           {
             "in" : "path",
@@ -8714,7 +9941,7 @@
     },
     "/api/asset-acquisitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_5",
+        "operationId" : "history_6",
         "parameters" : [
           {
             "in" : "path",
@@ -8758,7 +9985,7 @@
     },
     "/api/asset-acquisitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_5",
+        "operationId" : "returnToDraft_6",
         "parameters" : [
           {
             "in" : "path",
@@ -8819,7 +10046,7 @@
     },
     "/api/asset-acquisitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_5",
+        "operationId" : "submit_6",
         "parameters" : [
           {
             "in" : "path",
@@ -8869,7 +10096,7 @@
     },
     "/api/bank-statements" : {
       "get" : {
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "parameters" : [
           {
             "in" : "query",
@@ -8959,7 +10186,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_22",
+        "operationId" : "get_24",
         "parameters" : [
           {
             "in" : "path",
@@ -9363,7 +10590,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [
           {
             "in" : "query",
@@ -9409,7 +10636,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_15",
+        "operationId" : "create_16",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9449,7 +10676,7 @@
     },
     "/api/cash-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_15",
+        "operationId" : "get_17",
         "parameters" : [
           {
             "in" : "path",
@@ -9488,7 +10715,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_16",
+        "operationId" : "update_18",
         "parameters" : [
           {
             "in" : "path",
@@ -9897,7 +11124,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "parameters" : [
           {
             "in" : "query",
@@ -9943,7 +11170,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_13",
+        "operationId" : "create_14",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9983,7 +11210,7 @@
     },
     "/api/customers/{customerId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [
           {
             "in" : "path",
@@ -10030,7 +11257,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "parameters" : [
           {
             "in" : "path",
@@ -10081,7 +11308,7 @@
     },
     "/api/customers/{customerId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_14",
+        "operationId" : "get_16",
         "parameters" : [
           {
             "in" : "path",
@@ -10129,7 +11356,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_15",
+        "operationId" : "update_17",
         "parameters" : [
           {
             "in" : "path",
@@ -10200,7 +11427,7 @@
     },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_13",
+        "operationId" : "get_15",
         "parameters" : [
           {
             "in" : "path",
@@ -10239,7 +11466,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_14",
+        "operationId" : "update_16",
         "parameters" : [
           {
             "in" : "path",
@@ -10301,7 +11528,7 @@
     },
     "/api/customers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_6",
+        "operationId" : "approve_7",
         "parameters" : [
           {
             "in" : "path",
@@ -10569,6 +11796,623 @@
         ]
       }
     },
+    "/api/deferred-expense-recognitions" : {
+      "get" : {
+        "operationId" : "list_14",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultDeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_13",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeferredExpenseRecognitionWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      }
+    },
+    "/api/deferred-expense-recognitions/{id}" : {
+      "delete" : {
+        "operationId" : "delete_4",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_14",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_15",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeferredExpenseRecognitionWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      }
+    },
+    "/api/deferred-expense-recognitions/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeferredExpenseRecognitionApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      }
+    },
+    "/api/deferred-expense-recognitions/{id}/history" : {
+      "get" : {
+        "operationId" : "history_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      }
+    },
+    "/api/deferred-expense-recognitions/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeferredExpenseRecognitionCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      }
+    },
+    "/api/deferred-expense-recognitions/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeferredExpenseRecognitionCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      }
+    },
+    "/api/deferred-expenses" : {
+      "get" : {
+        "operationId" : "list_28",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultDeferredExpenseView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-controller"
+        ]
+      }
+    },
+    "/api/deferred-expenses/{id}" : {
+      "get" : {
+        "operationId" : "get_13",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_14",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeferredExpenseUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-controller"
+        ]
+      }
+    },
     "/api/depreciation-runs" : {
       "get" : {
         "operationId" : "list_13",
@@ -10675,7 +12519,7 @@
     },
     "/api/depreciation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_5",
+        "operationId" : "delete_6",
         "parameters" : [
           {
             "in" : "path",
@@ -10718,7 +12562,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_21",
+        "operationId" : "get_23",
         "parameters" : [
           {
             "in" : "path",
@@ -11077,7 +12921,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_25",
+        "operationId" : "list_27",
         "parameters" : [
           {
             "in" : "query",
@@ -11121,7 +12965,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_20",
+        "operationId" : "get_22",
         "parameters" : [
           {
             "in" : "path",
@@ -11319,7 +13163,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_24",
+        "operationId" : "list_26",
         "parameters" : [
           {
             "in" : "query",
@@ -11561,7 +13405,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_19",
+        "operationId" : "get_21",
         "parameters" : [
           {
             "in" : "path",
@@ -12235,7 +14079,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_23",
+        "operationId" : "list_25",
         "parameters" : [
           {
             "in" : "query",
@@ -12301,7 +14145,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_18",
+        "operationId" : "get_20",
         "parameters" : [
           {
             "in" : "path",
@@ -14005,7 +15849,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_22",
+        "operationId" : "list_24",
         "parameters" : [
           {
             "in" : "query",
@@ -16989,7 +18833,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_23",
         "parameters" : [
           {
             "in" : "query",

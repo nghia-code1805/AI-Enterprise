@@ -1,0 +1,383 @@
+package vn.mep.accounting.internal.allocation;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.accounting.internal.AccountingErrorCode;
+import vn.mep.accounting.internal.AccountingLocks;
+import vn.mep.accounting.internal.gl.GeneralLedger;
+import vn.mep.accounting.internal.gl.LedgerLine;
+import vn.mep.accounting.internal.gl.LedgerPosting;
+import vn.mep.accounting.internal.gl.LedgerSource;
+import vn.mep.accounting.internal.gl.PartnerType;
+import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
+import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
+
+/**
+ * Chứng từ ghi nhận chi phí chờ phân bổ (ADR 0039): lập, sửa, xóa nháp, trình ({@code accounting.expense-recognition:create}),
+ * duyệt và trả về ({@code :approve}), xem ({@code :read}). Duyệt đủ cấp thì cùng transaction: tạo thẻ, ghi bút toán {@code MANUAL}
+ * Nợ 242 (và thuế GTGT được khấu trừ) / Có 331 của nhà cung cấp, rồi {@code POSTED}; lỗi nào cũng hỏng cả lần duyệt. Chưa có phiếu
+ * đảo: ghi nhận sai thì xử lý bằng phiếu kế toán điều chỉnh (ADR 0039).
+ */
+@Service
+public class DeferredExpenseRecognitionService {
+
+    static final String TOPIC = "acc.deferred_expense_recognition";
+    static final int MAX_PERIODS = 1200;
+
+    /** Tài khoản phải trả người bán; số hiệu cấp 1, danh mục TT99 không có tài khoản con. */
+    private static final String PAYABLE_ACCOUNT = "331";
+
+    private final DeferredExpenseRecognitionRepository recognitions;
+    private final DeferredExpenseRepository cards;
+    private final DocumentLifecycle lifecycle;
+    private final GeneralLedger ledger;
+    private final AccountingLocks locks;
+    private final PlatformApi platform;
+
+    DeferredExpenseRecognitionService(
+            DeferredExpenseRecognitionRepository recognitions,
+            DeferredExpenseRepository cards,
+            DocumentLifecycle lifecycle,
+            GeneralLedger ledger,
+            AccountingLocks locks,
+            PlatformApi platform) {
+        this.recognitions = recognitions;
+        this.cards = cards;
+        this.lifecycle = lifecycle;
+        this.ledger = ledger;
+        this.locks = locks;
+        this.platform = platform;
+    }
+
+    /**
+     * Chứng từ có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
+     *
+     * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:read')")
+    @Transactional(readOnly = true)
+    public Page<DeferredExpenseRecognition> page(
+            LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+        if (from.isAfter(to)) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER,
+                    "Khoảng ngày không hợp lệ.",
+                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
+        }
+        return status == null
+                ? recognitions.findByDocDateBetween(from, to, pageable)
+                : recognitions.findByDocDateBetweenAndStatus(from, to, status, pageable);
+    }
+
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:read')")
+    @Transactional(readOnly = true)
+    public DeferredExpenseRecognition get(UUID id) {
+        return find(id);
+    }
+
+    /**
+     * Lập chứng từ nháp; kiểm dạng và mã thẻ ngay (kiểm tài khoản, đối tượng và kỳ lúc trình).
+     *
+     * @throws BusinessException {@code DEFERRED_EXPENSE_INVALID}, {@code DEFERRED_EXPENSE_CODE_TAKEN}
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
+    @Transactional
+    public DeferredExpenseRecognition create(DeferredExpenseRecognition.Content content) {
+        DeferredExpenseRecognition.Content checked = checked(content);
+        locks.exclusiveRecord(codeLock(checked.cardCode()));
+        requireCodeFree(checked.cardCode(), new UUID(0, 0));
+        DeferredExpenseRecognition saved = recognitions.saveAndFlush(new DeferredExpenseRecognition(checked));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
+    }
+
+    /**
+     * Sửa chứng từ nháp (thay cả nội dung).
+     *
+     * @throws BusinessException {@code DEFERRED_EXPENSE_INVALID}, {@code DEFERRED_EXPENSE_CODE_TAKEN}, {@code CONFLICT},
+     *     {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
+    @Transactional
+    public DeferredExpenseRecognition update(
+            UUID id, long expectedVersion, DeferredExpenseRecognition.Content content) {
+        DeferredExpenseRecognition recognition = find(id);
+        ETags.requireVersion(recognition, expectedVersion);
+        requireDraft(recognition, "Chỉ sửa được chứng từ ghi nhận còn nháp.");
+        DeferredExpenseRecognition.Content checked = checked(content);
+        locks.exclusiveRecord(codeLock(checked.cardCode()));
+        requireCodeFree(checked.cardCode(), id);
+        recognition.change(checked);
+        DeferredExpenseRecognition saved = recognitions.saveAndFlush(recognition);
+        platform.notifyChange(TOPIC, id);
+        return saved;
+    }
+
+    /**
+     * Xóa chứng từ nháp (database cũng chặn xóa chứng từ khác nháp, {@code MEP01}).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
+    @Transactional
+    public void delete(UUID id, long expectedVersion) {
+        DeferredExpenseRecognition recognition = find(id);
+        ETags.requireVersion(recognition, expectedVersion);
+        requireDraft(recognition, "Chỉ xóa được chứng từ ghi nhận còn nháp.");
+        recognitions.delete(recognition);
+        recognitions.flush();
+        platform.notifyChange(TOPIC, id);
+    }
+
+    /**
+     * Trình duyệt: kiểm như lúc ghi sổ (tài khoản hạch toán được, nhà cung cấp dùng được, kỳ đang mở) rồi chuyển sang chờ duyệt.
+     *
+     * @throws BusinessException các lỗi của sổ cái, {@code DEFERRED_EXPENSE_CODE_TAKEN}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
+    @Transactional
+    public DeferredExpenseRecognition submit(UUID id, @Nullable String comment) {
+        DeferredExpenseRecognition recognition = find(id);
+        requireCodeFree(recognition.getCardCode(), id);
+        ledger.check(recognition.getOrgUnitId(), recognition.getDocDate(), ledgerLines(recognition), false);
+        requireAllocationPostable(recognition);
+        lifecycle.submit(recognition, comment);
+        DeferredExpenseRecognition saved = recognitions.saveAndFlush(recognition);
+        platform.notifyChange(TOPIC, id);
+        return saved;
+    }
+
+    /**
+     * Duyệt một cấp. Duyệt đủ cấp thì tạo thẻ, ghi bút toán và chuyển {@code POSTED} trong cùng transaction.
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code DEFERRED_EXPENSE_CODE_TAKEN}, các lỗi của khung chứng từ và của sổ cái
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:approve')")
+    @Transactional
+    public DeferredExpenseRecognition approve(
+            UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
+        DeferredExpenseRecognition recognition = find(id);
+        ETags.requireVersion(recognition, expectedVersion);
+        DocumentStatus status = lifecycle.approve(recognition, comment, exceptionReason);
+        DeferredExpenseRecognition saved = recognitions.saveAndFlush(recognition);
+        if (status == DocumentStatus.APPROVED) {
+            // Thứ tự khóa của AccountingLocks: cây tài khoản (chia sẻ) trước khóa bản ghi, rồi mới ghi sổ.
+            locks.shared(AccountingLocks.ACCOUNT_TREE);
+            requireAllocationPostable(saved);
+            locks.exclusiveRecord(codeLock(saved.getCardCode()));
+            if (cards.existsByCodeIgnoreCase(saved.getCardCode())) {
+                throw codeTaken(saved.getCardCode());
+            }
+            DeferredExpense card = cards.saveAndFlush(new DeferredExpense(new DeferredExpense.Content(
+                    saved.getCardCode(),
+                    saved.getCardName(),
+                    saved.getCardOrgUnitId(),
+                    saved.getDeferredAccount(),
+                    saved.getExpenseAccount(),
+                    saved.getAmount(),
+                    BigDecimal.ZERO,
+                    saved.getPeriods(),
+                    saved.getAllocationStart(),
+                    saved.requireId())));
+            ledger.post(posting(saved));
+            lifecycle.markPosted(saved);
+            saved = recognitions.saveAndFlush(saved);
+            platform.notifyChange(DeferredExpenseService.TOPIC, card.requireId());
+        }
+        platform.notifyChange(TOPIC, id);
+        return saved;
+    }
+
+    /**
+     * Trả chứng từ đang chờ duyệt về nháp; ý kiến bắt buộc (ADR 0026).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code VALIDATION}, {@code DOCUMENT_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:approve')")
+    @Transactional
+    public DeferredExpenseRecognition returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
+        DeferredExpenseRecognition recognition = find(id);
+        ETags.requireVersion(recognition, expectedVersion);
+        lifecycle.returnToDraft(recognition, comment);
+        DeferredExpenseRecognition saved = recognitions.saveAndFlush(recognition);
+        platform.notifyChange(TOPIC, id);
+        return saved;
+    }
+
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:read')")
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> history(UUID id) {
+        return lifecycle.history(find(id));
+    }
+
+    /** Tài khoản chi phí được phân bổ vào: 627, 641 hoặc 642. */
+    static boolean isExpenseAccount(String account) {
+        return account.startsWith("627") || account.startsWith("641") || account.startsWith("642");
+    }
+
+    /** Kiểm dạng; trả nội dung đã chuẩn hóa. */
+    private static DeferredExpenseRecognition.Content checked(DeferredExpenseRecognition.Content content) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!isPositiveVnd(content.amount())) {
+            violations.add(new FieldViolation("amount", "Số tiền là số VND nguyên dương."));
+        }
+        if (content.vatAmount().signum() < 0
+                || content.vatAmount().stripTrailingZeros().scale() > 0) {
+            violations.add(new FieldViolation("vatAmount", "Thuế GTGT là số VND nguyên không âm."));
+        }
+        if (content.periods() < 1 || content.periods() > MAX_PERIODS) {
+            violations.add(new FieldViolation("periods", "Số tháng phân bổ từ 1 đến " + MAX_PERIODS + "."));
+        }
+        if (YearMonth.from(content.allocationStart()).isBefore(YearMonth.from(content.docDate()))) {
+            violations.add(new FieldViolation(
+                    "allocationStart", "Tháng bắt đầu phân bổ không được trước tháng của ngày chứng từ."));
+        }
+        if (!content.deferredAccount().startsWith("242")) {
+            violations.add(
+                    new FieldViolation("deferredAccount", "Chi phí chờ phân bổ phải là tài khoản bắt đầu bằng 242."));
+        }
+        if (!isExpenseAccount(content.expenseAccount())) {
+            violations.add(new FieldViolation(
+                    "expenseAccount", "Chi phí phân bổ phải là tài khoản bắt đầu bằng 627, 641, 642."));
+        }
+        String vatAccount = content.vatAccount();
+        if (content.vatAmount().signum() > 0 && vatAccount == null) {
+            violations.add(
+                    new FieldViolation("vatAccount", "Có thuế GTGT thì phải chọn tài khoản thuế được khấu trừ."));
+        }
+        if (vatAccount != null && !vatAccount.startsWith("133")) {
+            violations.add(
+                    new FieldViolation("vatAccount", "Thuế GTGT được khấu trừ phải là tài khoản bắt đầu bằng 133."));
+        }
+        if (content.invoiceDate() != null && content.invoiceDate().isAfter(content.docDate())) {
+            violations.add(new FieldViolation("invoiceDate", "Ngày hóa đơn không được sau ngày chứng từ."));
+        }
+        if (content.invoiceDate() != null && content.invoiceNo() == null) {
+            violations.add(new FieldViolation("invoiceNo", "Có ngày hóa đơn thì phải có số hóa đơn."));
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    AccountingErrorCode.DEFERRED_EXPENSE_INVALID,
+                    "Chứng từ ghi nhận chi phí chờ phân bổ không hợp lệ.",
+                    violations);
+        }
+        return content;
+    }
+
+    /**
+     * Tài khoản chi phí của thẻ phải hạch toán được và bộ phận chịu chi phí phải dùng được: kiểm bằng một bút toán thử (Nợ chi phí,
+     * Có 242). Không kiểm ở đây thì thẻ tạo ra không phân bổ được và tài khoản 242 của thẻ không có đường sửa, làm hỏng mọi chứng từ
+     * phân bổ về sau của thẻ (ADR 0039).
+     */
+    private void requireAllocationPostable(DeferredExpenseRecognition recognition) {
+        ledger.check(
+                recognition.getOrgUnitId(),
+                recognition.getDocDate(),
+                List.of(
+                        new LedgerLine(
+                                recognition.getExpenseAccount(),
+                                BigDecimal.ONE,
+                                BigDecimal.ZERO,
+                                null,
+                                null,
+                                null,
+                                recognition.getCardOrgUnitId()),
+                        new LedgerLine(
+                                recognition.getDeferredAccount(),
+                                BigDecimal.ZERO,
+                                BigDecimal.ONE,
+                                null,
+                                null,
+                                null,
+                                null)),
+                false);
+    }
+
+    private static boolean isPositiveVnd(BigDecimal amount) {
+        return amount.signum() > 0 && amount.stripTrailingZeros().scale() <= 0;
+    }
+
+    private void requireCodeFree(String code, UUID self) {
+        if (cards.existsByCodeIgnoreCase(code)
+                || recognitions.existsOtherUnpostedWithCode(code, self, DocumentStatus.POSTED)) {
+            throw codeTaken(code);
+        }
+    }
+
+    private static BusinessException codeTaken(String code) {
+        return new BusinessException(
+                AccountingErrorCode.DEFERRED_EXPENSE_CODE_TAKEN,
+                "Mã thẻ " + code + " đã có hoặc đang được chứng từ ghi nhận khác giữ.",
+                List.of(new FieldViolation("cardCode", "Mã thẻ đã được dùng.")));
+    }
+
+    private static String codeLock(String code) {
+        return "acc.deferred_expense.code:" + code.toLowerCase(Locale.ROOT);
+    }
+
+    private static void requireDraft(DeferredExpenseRecognition recognition, String message) {
+        if (recognition.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, message);
+        }
+    }
+
+    /** Nợ 242, Nợ thuế GTGT được khấu trừ (nếu có), Có 331 của nhà cung cấp theo tổng thanh toán. */
+    private static List<LedgerLine> ledgerLines(DeferredExpenseRecognition recognition) {
+        List<LedgerLine> lines = new ArrayList<>();
+        String text = recognition.getDescription();
+        lines.add(new LedgerLine(
+                recognition.getDeferredAccount(), recognition.getAmount(), BigDecimal.ZERO, text, null, null, null));
+        String vatAccount = recognition.getVatAccount();
+        if (vatAccount != null && recognition.getVatAmount().signum() > 0) {
+            lines.add(new LedgerLine(vatAccount, recognition.getVatAmount(), BigDecimal.ZERO, text, null, null, null));
+        }
+        lines.add(new LedgerLine(
+                PAYABLE_ACCOUNT,
+                BigDecimal.ZERO,
+                recognition.payable(),
+                text,
+                PartnerType.SUPPLIER,
+                recognition.getSupplierId(),
+                null));
+        return lines;
+    }
+
+    private static LedgerPosting posting(DeferredExpenseRecognition recognition) {
+        return new LedgerPosting(
+                recognition.getOrgUnitId(),
+                recognition.getDocDate(),
+                LedgerSource.MANUAL,
+                DeferredExpenseRecognition.DOCUMENT_TYPE,
+                recognition.requireId(),
+                recognition.getDocNo(),
+                null,
+                null,
+                recognition.getDescription(),
+                ledgerLines(recognition));
+    }
+
+    private DeferredExpenseRecognition find(UUID id) {
+        return recognitions
+                .findById(id)
+                .orElseThrow(() -> new BusinessException(
+                        CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ ghi nhận chi phí chờ phân bổ " + id));
+    }
+}

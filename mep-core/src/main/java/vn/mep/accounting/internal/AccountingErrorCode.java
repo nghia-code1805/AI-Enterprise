@@ -97,7 +97,26 @@ public enum AccountingErrorCode implements ErrorCode {
      * Hao mòn lũy kế của một thẻ đã đổi so với lúc tính chứng từ khấu hao (có chứng từ khấu hao khác ghi sổ, hoặc chạy sai thứ
      * tháng): tính lại chứng từ rồi trình duyệt lại (ADR 0038).
      */
-    DEPRECIATION_STALE("MEP-ACC-DEPRECIATION-STALE", 409, "Khấu hao đã tính lại cần làm mới");
+    DEPRECIATION_STALE("MEP-ACC-DEPRECIATION-STALE", 409, "Khấu hao đã tính lại cần làm mới"),
+
+    /**
+     * Chứng từ ghi nhận chi phí chờ phân bổ hoặc thẻ không hợp lệ (ADR 0039): tài khoản sai nhóm (chờ phân bổ 242, chi phí 627/641/642,
+     * thuế 133), thiếu tài khoản thuế khi có thuế, số tháng ngoài khoảng cho phép.
+     */
+    DEFERRED_EXPENSE_INVALID(
+            "MEP-ACC-DEFERRED-EXPENSE-INVALID", 422, "Chứng từ ghi nhận chi phí chờ phân bổ không hợp lệ"),
+
+    /** Mã thẻ chi phí chờ phân bổ đã có, hoặc đang được giữ bởi chứng từ ghi nhận chưa ghi sổ khác (ADR 0039). */
+    DEFERRED_EXPENSE_CODE_TAKEN("MEP-ACC-DEFERRED-EXPENSE-CODE-TAKEN", 409, "Mã thẻ chi phí chờ phân bổ đã được dùng"),
+
+    /** Chứng từ phân bổ không hợp lệ: tháng đã có chứng từ phân bổ còn hiệu lực, hoặc không có thẻ nào đến hạn phân bổ (ADR 0039). */
+    ALLOCATION_INVALID("MEP-ACC-ALLOCATION-INVALID", 422, "Chứng từ phân bổ không hợp lệ"),
+
+    /**
+     * Số đã phân bổ của một thẻ đã đổi so với lúc tính chứng từ phân bổ (có chứng từ phân bổ khác ghi sổ, hoặc chạy sai thứ tự
+     * tháng): tính lại chứng từ rồi trình duyệt lại (ADR 0039).
+     */
+    ALLOCATION_STALE("MEP-ACC-ALLOCATION-STALE", 409, "Phân bổ đã tính lại cần làm mới");
 
     private final String code;
     private final int httpStatus;

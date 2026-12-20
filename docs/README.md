@@ -65,6 +65,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0036](adr/0036-phieu-chi-va-tai-khoan-ngan-hang-doi-tac.md) | Phiếu chi và tài khoản ngân hàng đối tác (GĐ 1): `md.supplier_bank_account`/`customer_bank_account` (quyền nhạy cảm, mốc `details_changed_at`), phiếu chi FIN-PAY có bản chụp tài khoản nhận kiểm lại lúc trình và duyệt, cấp duyệt thêm khi tài khoản đổi trong 7 ngày (`DocumentEntity.extraApprovalLevels`), `SOD-CASH-REQUEST` đổi sang `receipt:create` đối với `payment:create` |
 | [0037](adr/0037-sao-ke-ngan-hang-va-doi-chieu.md) | Sao kê ngân hàng và đối chiếu (GĐ 1): `fin.bank_statement`/`bank_statement_line` nhập qua API, khớp tay có gợi ý một–một với phiếu thu và phiếu chi đã duyệt của cùng quỹ, bỏ qua dòng ngoài hệ thống kèm lý do, không tạo bút toán, không MFA |
 | [0038](adr/0038-tai-san-co-dinh-va-khau-hao.md) | Tài sản cố định và khấu hao (GĐ 1): thẻ `acc.fixed_asset` sinh khi duyệt chứng từ ghi tăng FA-ACQ, chạy khấu hao ACC-DEP đường thẳng theo tháng do người dùng lập có duyệt, chặn khấu hao hai lần bằng hao mòn lũy kế lúc tính, đảo cần MFA |
+| [0039](adr/0039-chi-phi-cho-phan-bo-242.md) | Chi phí chờ phân bổ TK 242 (GĐ 1): thẻ `acc.deferred_expense` sinh khi duyệt chứng từ ghi nhận (Nợ 242 / Có 331), chạy phân bổ ACC-ALLOC đường thẳng theo tháng do người dùng lập có duyệt, dùng lại công thức và cách chặn phân bổ hai lần của khấu hao, đảo cần MFA |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

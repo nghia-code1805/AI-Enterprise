@@ -12,9 +12,9 @@ import vn.mep.platform.kernel.Amounts;
  * ({@link Amounts#divide}); hao mòn lũy kế theo lịch sau {@code k} tháng là {@code mức × k}, tháng cuối của thời gian sử dụng
  * lấy đủ phần còn lại để tổng bằng đúng nguyên giá. Khấu hao của một tháng là chênh giữa hao mòn lũy kế theo lịch tới hết tháng đó
  * và hao mòn đã ghi sổ, nên tháng nào bị bỏ qua sẽ được bù ở lần chạy sau, và thẻ nhập số dư đầu kỳ khớp lịch thì không bị tính lại.
- * Lớp thuần, không truy cập dữ liệu.
+ * Lớp thuần, không truy cập dữ liệu. Phân bổ chi phí chờ phân bổ (ADR 0039) dùng lại chính công thức này với tháng bắt đầu do người dùng chọn.
  */
-final class DepreciationSchedule {
+public final class DepreciationSchedule {
 
     private DepreciationSchedule() {}
 
@@ -46,7 +46,7 @@ final class DepreciationSchedule {
      * Khấu hao của tháng {@code period}: hao mòn theo lịch tới hết tháng đó trừ hao mòn đã ghi sổ ({@code accumulated}), không
      * âm. Bằng 0 khi chưa tới tháng bắt đầu khấu hao hoặc đã khấu hao đủ.
      */
-    static BigDecimal amountFor(
+    public static BigDecimal amountFor(
             BigDecimal originalCost,
             BigDecimal accumulated,
             int usefulLifeMonths,

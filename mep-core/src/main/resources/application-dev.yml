@@ -81,6 +81,12 @@ mep:
         - accounting.asset-acquisition:create
         - accounting.depreciation:read
         - accounting.depreciation:create
+        - accounting.deferred-expense:read
+        - accounting.deferred-expense:update
+        - accounting.expense-recognition:read
+        - accounting.expense-recognition:create
+        - accounting.allocation:read
+        - accounting.allocation:create
         - finance.cash-account:read
         - finance.cash-account:create
         - finance.cash-account:update
@@ -125,6 +131,11 @@ mep:
         - accounting.asset-acquisition:approve
         - accounting.depreciation:read
         - accounting.depreciation:approve
+        - accounting.deferred-expense:read
+        - accounting.expense-recognition:read
+        - accounting.expense-recognition:approve
+        - accounting.allocation:read
+        - accounting.allocation:approve
         - finance.cash-account:read
         - finance.receipt:read
         - finance.receipt:approve
