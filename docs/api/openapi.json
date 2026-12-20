@@ -3519,11 +3519,31 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "debit" : {
             "format" : "decimal",
             "type" : "string"
           },
           "description" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fxAmount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fxRate" : {
+            "format" : "decimal",
             "type" : [
               "string",
               "null"
@@ -3564,8 +3584,11 @@
         "required" : [
           "accountCode",
           "credit",
+          "currency",
           "debit",
           "description",
+          "fxAmount",
+          "fxRate",
           "lineNo",
           "orgUnitId",
           "partnerId",
@@ -3705,6 +3728,13 @@
               "null"
             ]
           },
+          "currency" : {
+            "pattern" : "[A-Z]{3}",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "debit" : {
             "format" : "decimal",
             "type" : [
@@ -3715,6 +3745,20 @@
           "description" : {
             "maxLength" : 1000,
             "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fxAmount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fxRate" : {
+            "format" : "decimal",
             "type" : [
               "string",
               "null"
@@ -3748,8 +3792,11 @@
         "required" : [
           "accountCode",
           "credit",
+          "currency",
           "debit",
           "description",
+          "fxAmount",
+          "fxRate",
           "orgUnitId",
           "partnerId",
           "partnerType"
@@ -3765,11 +3812,31 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "debit" : {
             "format" : "decimal",
             "type" : "string"
           },
           "description" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fxAmount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fxRate" : {
+            "format" : "decimal",
             "type" : [
               "string",
               "null"
@@ -3807,8 +3874,11 @@
         "required" : [
           "accountCode",
           "credit",
+          "currency",
           "debit",
           "description",
+          "fxAmount",
+          "fxRate",
           "lineNo",
           "orgUnitId",
           "partnerId",

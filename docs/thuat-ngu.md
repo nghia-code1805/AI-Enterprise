@@ -98,6 +98,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Nguồn bút toán (`MANUAL`, `EVENT`, `OPENING`, `CLOSING`) | `LedgerSource` | cột `acc.journal_entry.source_type` | accounting |
 | Sổ cái (cửa ghi sổ duy nhất: kiểm cân, tài khoản, kỳ rồi ghi bút toán; ADR 0032) | `GeneralLedger` | `acc.journal_entry`, `acc.journal_line` | accounting |
 | Loại đối tượng công nợ trên dòng bút toán (`CUSTOMER`, `SUPPLIER`) | `PartnerType` | cột `partner_type` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
+| Chiều ngoại tệ của dòng bút toán (số ngoại tệ gốc và tỷ giá; Nợ/Có vẫn là VND; ADR 0041) | `ForeignAmount` | cột `currency`, `fx_amount`, `fx_rate` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
 | Thẻ tài sản cố định (sinh khi duyệt chứng từ ghi tăng, hao mòn lũy kế đổi khi chứng từ khấu hao ghi sổ; không phải chứng từ; ADR 0038) | `FixedAsset` | `acc.fixed_asset` | accounting |
 | Chứng từ ghi tăng tài sản cố định (FA-ACQ của chính accounting, `ASSET_ACQUISITION`, số `TSCD-…`; duyệt đủ cấp thì tạo thẻ và ghi sổ; ADR 0038) | `AssetAcquisition` | `acc.asset_acquisition` | accounting |
 | Chứng từ chạy khấu hao tháng (ACC-DEP, `DEPRECIATION_RUN`, số `KH-…`; hệ thống tính dòng, duyệt đủ cấp thì cộng hao mòn và ghi sổ, có phiếu đảo; ADR 0038) | `DepreciationRun`, `DepreciationRunLine` | `acc.depreciation_run`, `acc.depreciation_run_line` | accounting |

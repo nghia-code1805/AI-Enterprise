@@ -111,4 +111,40 @@ final class LedgerTestData {
             return null;
         });
     }
+
+    /** Ngoại tệ {@code code} ({@code status} {@code ACTIVE} hoặc {@code INACTIVE}) của {@code tenant}. */
+    static void currency(UUID tenant, String code, int minorUnits, String status) {
+        MepPostgres.jdbcAs(MepPostgres.OWNER).execute((Connection connection) -> {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement setTenant =
+                        connection.prepareStatement("select set_config('app.tenant_id', ?, true)")) {
+                    setTenant.setString(1, tenant.toString());
+                    setTenant.execute();
+                }
+                try (PreparedStatement insert = connection.prepareStatement("""
+                        insert into md.currency (id, tenant_id, code, name, minor_units, status, version, created_at,
+                                                 created_by, updated_at, updated_by)
+                        values (?, ?, ?, 'Ngoại tệ thử', ?, ?, 0, now(), ?, now(), ?)
+                        on conflict (tenant_id, code) do update set status = excluded.status
+                        """)) {
+                    insert.setObject(1, UUID.randomUUID());
+                    insert.setObject(2, tenant);
+                    insert.setString(3, code);
+                    insert.setInt(4, minorUnits);
+                    insert.setString(5, status);
+                    insert.setObject(6, TenantContext.SYSTEM_USER_ID);
+                    insert.setObject(7, TenantContext.SYSTEM_USER_ID);
+                    insert.executeUpdate();
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+            return null;
+        });
+    }
 }

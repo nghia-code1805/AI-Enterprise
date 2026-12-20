@@ -1,12 +1,15 @@
 package vn.mep.accounting.internal.voucher;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -24,11 +27,15 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.accounting.internal.gl.ForeignAmount;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
@@ -143,20 +150,43 @@ public class JournalVoucherController {
     }
 
     private static JournalVoucherService.VoucherContent content(JournalVoucherWriteRequest request) {
+        List<LedgerLine> lines = new ArrayList<>(request.lines().size());
+        for (int index = 0; index < request.lines().size(); index++) {
+            JournalVoucherLineRequest line = request.lines().get(index);
+            lines.add(new LedgerLine(
+                    line.accountCode(),
+                    line.debit() == null ? BigDecimal.ZERO : line.debit(),
+                    line.credit() == null ? BigDecimal.ZERO : line.credit(),
+                    line.description(),
+                    line.partnerType(),
+                    line.partnerId(),
+                    line.orgUnitId(),
+                    null,
+                    foreignOf(index, line)));
+        }
         return new JournalVoucherService.VoucherContent(
                 Objects.requireNonNull(request.orgUnitId(), "orgUnitId"),
                 Objects.requireNonNull(request.docDate(), "docDate"),
                 request.description().strip(),
-                request.lines().stream()
-                        .map(line -> new LedgerLine(
-                                line.accountCode(),
-                                line.debit() == null ? BigDecimal.ZERO : line.debit(),
-                                line.credit() == null ? BigDecimal.ZERO : line.credit(),
-                                line.description(),
-                                line.partnerType(),
-                                line.partnerId(),
-                                line.orgUnitId()))
-                        .toList());
+                lines);
+    }
+
+    /** Chiều ngoại tệ của dòng: cả ba trường {@code currency}, {@code fxAmount}, {@code fxRate} cùng có hoặc cùng trống. */
+    private static @Nullable ForeignAmount foreignOf(int index, JournalVoucherLineRequest line) {
+        String currency = line.currency();
+        BigDecimal amount = line.fxAmount();
+        BigDecimal rate = line.fxRate();
+        if (currency == null && amount == null && rate == null) {
+            return null;
+        }
+        if (currency == null || amount == null || rate == null) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION,
+                    "Dòng ngoại tệ cần đủ mã ngoại tệ, số ngoại tệ và tỷ giá, hoặc bỏ trống cả ba.",
+                    List.of(new FieldViolation(
+                            "lines[" + index + "].currency", "Thiếu một trong currency, fxAmount, fxRate.")));
+        }
+        return new ForeignAmount(currency, amount, rate);
     }
 
     private static ResponseEntity<JournalVoucherView> withETag(JournalVoucher voucher) {
@@ -194,7 +224,10 @@ public class JournalVoucherController {
                                 line.getDescription(),
                                 line.getPartnerType(),
                                 line.getPartnerId(),
-                                line.getOrgUnitId()))
+                                line.getOrgUnitId(),
+                                line.getCurrency(),
+                                line.getFxAmount(),
+                                line.getFxRate()))
                         .toList(),
                 Objects.requireNonNull(voucher.getVersion(), "version"));
     }
@@ -206,7 +239,10 @@ public class JournalVoucherController {
             @NotBlank @Size(max = 1000) String description,
             @NotNull @Size(max = 500) List<@NotNull @Valid JournalVoucherLineRequest> lines) {}
 
-    /** Một dòng: đúng một trong {@code debit}, {@code credit} lớn hơn 0 (bỏ trống là 0). */
+    /**
+     * Một dòng: đúng một trong {@code debit}, {@code credit} lớn hơn 0 (bỏ trống là 0), là số VND. Dòng ngoại tệ (ADR 0041) khai
+     * thêm {@code currency}, {@code fxAmount}, {@code fxRate} sao cho VND = làm tròn (fxAmount × fxRate).
+     */
     public record JournalVoucherLineRequest(
             @NotBlank @Size(max = 20) String accountCode,
             @Nullable BigDecimal debit,
@@ -214,7 +250,10 @@ public class JournalVoucherController {
             @Nullable @Size(max = 1000) String description,
             @Nullable PartnerType partnerType,
             @Nullable UUID partnerId,
-            @Nullable UUID orgUnitId) {}
+            @Nullable UUID orgUnitId,
+            @Nullable @Pattern(regexp = "[A-Z]{3}") String currency,
+            @Nullable @Digits(integer = 16, fraction = 10) BigDecimal fxAmount,
+            @Nullable @Digits(integer = 15, fraction = 10) BigDecimal fxRate) {}
 
     /** Ý kiến của người trình hoặc người trả về. */
     public record JournalVoucherCommentRequest(@Nullable String comment) {}
@@ -246,7 +285,10 @@ public class JournalVoucherController {
             @Nullable String description,
             @Nullable PartnerType partnerType,
             @Nullable UUID partnerId,
-            @Nullable UUID orgUnitId) {}
+            @Nullable UUID orgUnitId,
+            @Nullable String currency,
+            @Nullable BigDecimal fxAmount,
+            @Nullable BigDecimal fxRate) {}
 
     public record JournalVoucherView(
             UUID id,

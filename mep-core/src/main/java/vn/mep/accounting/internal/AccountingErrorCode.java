@@ -82,6 +82,12 @@ public enum AccountingErrorCode implements ErrorCode {
     NETTING_INVALID("MEP-ACC-NETTING-INVALID", 422, "Chứng từ bù trừ không hợp lệ"),
 
     /**
+     * Dòng mang ngoại tệ chưa được hỗ trợ (ADR 0041): dòng tài khoản 131/331 chưa theo dõi ngoại tệ (đợi hóa đơn ngoại tệ ở
+     * GĐ 2), hoặc ngoại tệ không có, đã ngừng dùng (bút toán mới) hay số lẻ vượt số chữ số lẻ của loại tiền.
+     */
+    FX_NOT_SUPPORTED("MEP-ACC-FX-NOT-SUPPORTED", 422, "Ngoại tệ của dòng không được hỗ trợ"),
+
+    /**
      * Chứng từ ghi tăng TSCĐ không hợp lệ (ADR 0038): tài khoản sai nhóm (nguyên giá 211/213, hao mòn 214, chi phí 627/641/642),
      * thiếu tài khoản thuế khi có thuế, số tháng ngoài khoảng cho phép.
      */

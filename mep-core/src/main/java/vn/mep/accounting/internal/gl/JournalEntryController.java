@@ -80,7 +80,10 @@ public class JournalEntryController {
                 line.getDescription(),
                 line.getPartnerType(),
                 line.getPartnerId(),
-                line.getOrgUnitId());
+                line.getOrgUnitId(),
+                line.getCurrency(),
+                line.getFxAmount(),
+                line.getFxRate());
     }
 
     public record JournalEntryView(
@@ -108,7 +111,10 @@ public class JournalEntryController {
             @Nullable String description,
             @Nullable PartnerType partnerType,
             @Nullable UUID partnerId,
-            @Nullable UUID orgUnitId) {}
+            @Nullable UUID orgUnitId,
+            @Nullable String currency,
+            @Nullable BigDecimal fxAmount,
+            @Nullable BigDecimal fxRate) {}
 
     public record JournalEntryDetailView(JournalEntryView entry, List<JournalEntryLineView> lines) {}
 }

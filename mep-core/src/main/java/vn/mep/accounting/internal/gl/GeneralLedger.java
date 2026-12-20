@@ -16,8 +16,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.accounting.internal.AccountingLocks;
+import vn.mep.masterdata.CurrencyInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
@@ -133,6 +135,7 @@ public class GeneralLedger {
             requirePartners(resolved);
         }
         requireReferences(orgUnitId, lines, reversal);
+        requireForeign(resolved, reversal);
         // openPeriod trả lý do thay vì ném qua proxy của FiscalPeriodService: lỗi nghiệp vụ chỉ ném ở chính lớp này, để
         // problemsOf bắt được mà không đánh dấu transaction của người gọi phải rollback (ADR 0033).
         FiscalPeriodService.OpenPeriod open = periods.openPeriod(entryDate);
@@ -208,12 +211,14 @@ public class GeneralLedger {
         for (ResolvedLine line : checked.lines()) {
             lineNo++;
             PartnerType partnerType = line.line().partnerType();
+            ForeignAmount foreign = line.line().foreign();
             UUID lineId = Ids.newId();
             jdbc.sql("""
                             insert into acc.journal_line (id, tenant_id, journal_entry_id, line_no, account_code, system_code,
-                                debit, credit, description, partner_type, partner_id, org_unit_id, created_at, created_by)
+                                debit, credit, description, partner_type, partner_id, org_unit_id, currency, fx_amount, fx_rate,
+                                created_at, created_by)
                             values (:id, :tenant, :entry, :lineNo, :account, :system, :debit, :credit, :description,
-                                :partnerType, :partnerId, :orgUnit, :now, :actor)
+                                :partnerType, :partnerId, :orgUnit, :currency, :fxAmount, :fxRate, :now, :actor)
                             """)
                     .param("id", lineId)
                     .param("tenant", tenant)
@@ -227,6 +232,9 @@ public class GeneralLedger {
                     .param("partnerType", partnerType == null ? null : partnerType.name())
                     .param("partnerId", line.line().partnerId())
                     .param("orgUnit", line.line().orgUnitId())
+                    .param("currency", foreign == null ? null : foreign.currency())
+                    .param("fxAmount", foreign == null ? null : foreign.amount())
+                    .param("fxRate", foreign == null ? null : foreign.rate())
                     .param("now", now)
                     .param("actor", actor)
                     .update();
@@ -252,6 +260,9 @@ public class GeneralLedger {
                 .query(UUID.class)
                 .optional();
     }
+
+    /** Số chữ số lẻ tối đa của số ngoại tệ (khớp {@code numeric(19,3)}). */
+    private static final int MAX_FOREIGN_SCALE = 3;
 
     /** Số lớn nhất vừa cột tiền VND {@code numeric(19,0)}: dòng và tổng vượt số này thì database tràn số (22003). */
     private static final BigDecimal MAX_VND = new BigDecimal("9999999999999999999");
@@ -287,6 +298,7 @@ public class GeneralLedger {
             if (line.credit().compareTo(MAX_VND) > 0) {
                 violations.add(new FieldViolation(field(i, "credit"), "Số tiền tối đa 19 chữ số."));
             }
+            requireForeignShape(i, line, violations);
             if ((line.partnerType() == null) != (line.partnerId() == null)) {
                 violations.add(new FieldViolation(
                         field(i, "partnerId"), "Đối tượng công nợ cần đủ loại và mã, hoặc bỏ trống cả hai."));
@@ -335,7 +347,7 @@ public class GeneralLedger {
                 .orElseThrow(() -> new IllegalStateException("Không có bút toán gốc " + originalEntryId));
         List<String> original = jdbc
                 .sql("""
-                        select lower(account_code), credit, debit, partner_type, partner_id, org_unit_id
+                        select lower(account_code), credit, debit, partner_type, partner_id, org_unit_id, currency, fx_amount, fx_rate
                         from acc.journal_line where journal_entry_id = :id
                         """)
                 .param("id", originalEntryId)
@@ -345,7 +357,10 @@ public class GeneralLedger {
                         row.getBigDecimal(3),
                         row.getString(4),
                         row.getObject(5, UUID.class),
-                        row.getObject(6, UUID.class)))
+                        row.getObject(6, UUID.class),
+                        row.getString(7),
+                        row.getBigDecimal(8),
+                        row.getBigDecimal(9)))
                 .list()
                 .stream()
                 .sorted()
@@ -359,7 +374,10 @@ public class GeneralLedger {
                             line.credit(),
                             type == null ? null : type.name(),
                             line.partnerId(),
-                            line.orgUnitId());
+                            line.orgUnitId(),
+                            line.foreign() == null ? null : line.foreign().currency(),
+                            line.foreign() == null ? null : line.foreign().amount(),
+                            line.foreign() == null ? null : line.foreign().rate());
                 })
                 .sorted()
                 .toList();
@@ -374,7 +392,10 @@ public class GeneralLedger {
             BigDecimal credit,
             @Nullable String partnerType,
             @Nullable UUID partnerId,
-            @Nullable UUID orgUnit) {
+            @Nullable UUID orgUnit,
+            @Nullable String currency,
+            @Nullable BigDecimal fxAmount,
+            @Nullable BigDecimal fxRate) {
         return String.join(
                 "|",
                 account,
@@ -382,7 +403,10 @@ public class GeneralLedger {
                 credit.stripTrailingZeros().toPlainString(),
                 String.valueOf(partnerType),
                 String.valueOf(partnerId),
-                String.valueOf(orgUnit));
+                String.valueOf(orgUnit),
+                String.valueOf(currency),
+                fxAmount == null ? "null" : fxAmount.stripTrailingZeros().toPlainString(),
+                fxRate == null ? "null" : fxRate.stripTrailingZeros().toPlainString());
     }
 
     private void requireReferences(UUID orgUnitId, List<LedgerLine> lines, boolean reversal) {
@@ -409,6 +433,78 @@ public class GeneralLedger {
         if (!violations.isEmpty()) {
             throw new BusinessException(
                     CommonErrorCode.VALIDATION, "Bút toán tham chiếu dữ liệu không dùng được.", violations);
+        }
+    }
+
+    /**
+     * Dạng của chiều ngoại tệ (ADR 0041): mã ISO viết hoa không phải VND, số ngoại tệ lớn hơn 0 tối đa ba số lẻ, tỷ giá dương tối
+     * đa bốn số lẻ, và số VND của dòng bằng số ngoại tệ nhân tỷ giá làm tròn một lần. Số ngoại tệ 0 (dòng điều chỉnh chênh
+     * lệch tỷ giá của ACC-FX, bước 4c) <b>không</b> được nhận ở đây: nếu không, phiếu tay nhập được VND tùy ý cho một cặp
+     * (tài khoản, ngoại tệ) mà không đổi số ngoại tệ, tức tự đánh giá lại ngoài mọi kiểm soát của ACC-FX; 4c mở đường riêng
+     * cho chứng từ đó.
+     */
+    private static void requireForeignShape(int index, LedgerLine line, List<FieldViolation> violations) {
+        ForeignAmount foreign = line.foreign();
+        if (foreign == null) {
+            return;
+        }
+        List<FieldViolation> own = new ArrayList<>();
+        if (!foreign.currency().matches("[A-Z]{3}") || foreign.currency().equals("VND")) {
+            own.add(new FieldViolation(
+                    field(index, "currency"), "Mã ngoại tệ gồm ba chữ cái viết hoa, không phải VND."));
+        }
+        if (foreign.amount().signum() <= 0
+                || foreign.amount().stripTrailingZeros().scale() > MAX_FOREIGN_SCALE) {
+            own.add(new FieldViolation(field(index, "fxAmount"), "Số ngoại tệ lớn hơn 0, tối đa 3 chữ số lẻ."));
+        }
+        if (foreign.rate().signum() <= 0 || foreign.rate().stripTrailingZeros().scale() > Amounts.EXCHANGE_RATE_SCALE) {
+            own.add(new FieldViolation(field(index, "fxRate"), "Tỷ giá lớn hơn 0, tối đa 4 chữ số lẻ."));
+        }
+        if (!own.isEmpty()) {
+            violations.addAll(own);
+            return;
+        }
+        BigDecimal vnd = line.debit().signum() > 0 ? line.debit() : line.credit();
+        if (foreign.vnd().compareTo(vnd) != 0) {
+            violations.add(new FieldViolation(
+                    field(index, "fxAmount"),
+                    "Số VND " + vnd.toPlainString() + " lệch số ngoại tệ nhân tỷ giá ("
+                            + foreign.vnd().toPlainString() + ")."));
+        }
+    }
+
+    /**
+     * Dòng mang ngoại tệ: không trên tài khoản 131/331 (chưa theo dõi công nợ ngoại tệ, ADR 0041), ngoại tệ có thật và đang
+     * dùng (bút toán đảo chỉ cần có: loại tiền đã ngừng dùng vẫn đảo được) và số lẻ không vượt số chữ số lẻ của loại tiền.
+     */
+    private void requireForeign(List<ResolvedLine> lines, boolean reversal) {
+        List<FieldViolation> violations = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            ResolvedLine resolved = lines.get(i);
+            ForeignAmount foreign = resolved.line().foreign();
+            if (foreign == null) {
+                continue;
+            }
+            if (receivablePartnerOf(resolved.systemCode()) != null) {
+                violations.add(
+                        new FieldViolation(field(i, "currency"), "Công nợ 131/331 bằng ngoại tệ chưa được hỗ trợ."));
+                continue;
+            }
+            Optional<CurrencyInfo> info =
+                    reversal ? masterData.currency(foreign.currency()) : masterData.usableCurrency(foreign.currency());
+            if (info.isEmpty()) {
+                violations.add(new FieldViolation(field(i, "currency"), "Ngoại tệ không có hoặc đã ngừng dùng."));
+            } else if (foreign.amount().stripTrailingZeros().scale()
+                    > info.get().minorUnits()) {
+                violations.add(new FieldViolation(
+                        field(i, "fxAmount"),
+                        "Số ngoại tệ tối đa " + info.get().minorUnits() + " chữ số lẻ với " + foreign.currency()
+                                + "."));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    AccountingErrorCode.FX_NOT_SUPPORTED, "Dòng ngoại tệ không hợp lệ.", violations);
         }
     }
 

@@ -57,6 +57,14 @@ Làm theo ba bước, mỗi bước một commit: 4a dữ liệu chủ tiền t�
 3. **Giá mua cho tài sản, giá bán cho nợ phải trả**, theo thông lệ chuẩn mực kế toán về ảnh hưởng của thay đổi tỷ giá (chưa đối chiếu văn bản gốc).
 4. **Tỷ giá nhập tay không cần duyệt**, chỉ ghi nhật ký thay đổi (`@AuditTrail`); quyền `masterdata.exchange-rate:create` đủ.
 
+## Cập nhật 2026-12-22 (bước 4b, sau review)
+
+- **Kiểu cột thực tế:** `currency varchar(3)` (kèm check `^[A-Z]{3}$`, khác VND), `fx_amount numeric(19,3)` (scale 3 là số lẻ lớn nhất của `minor_units`), `fx_rate numeric(19,4)`.
+- **VND do người lập gửi, sổ cái kiểm:** thân dòng phiếu kế toán vẫn gửi `debit`/`credit` (VND) cùng `currency`, `fxAmount`, `fxRate`; `GeneralLedger` từ chối khi VND lệch `Amounts.vndOfForeign(fxAmount, fxRate)`. Làm vậy để số VND hiện trên phiếu là số người duyệt thấy và duyệt, không bị hệ thống đổi lúc ghi sổ; thay cho câu "VND do hệ thống tính" ở mục 4.
+- **`fx_amount` = 0 không nhận ở 4b:** nếu nhận, phiếu tay nhập được VND tùy ý cho một cặp (tài khoản, ngoại tệ) mà không đổi số ngoại tệ, tức tự đánh giá lại ngoài kiểm soát của ACC-FX. `GeneralLedger` chỉ nhận số ngoại tệ dương; ràng buộc database cho phép 0 để bước 4c mở đường riêng (cờ do chính chứng từ ACC-FX đặt) cho dòng điều chỉnh.
+- **Tài khoản được đánh giá lại:** dòng ngoại tệ có thể gắn vào tài khoản bất kỳ (trừ 131/331) vì chiều này chỉ mô tả giá trị gốc; ACC-FX (4c) chỉ đánh giá lại theo danh sách số hiệu khoản mục tiền tệ, danh sách đó chốt ở 4c cùng ý kiến chuyên môn kế toán, nên dòng ngoại tệ trên hàng tồn kho, TSCĐ, chi phí trả trước không bị đánh giá lại.
+- **Mã băm:** `contentForHash` của dòng phiếu chỉ thêm `currency`, `fxAmount`, `fxRate` khi dòng có ngoại tệ, để băm của phiếu VND đã ghi sổ không đổi.
+
 ## Hệ quả
 
 - `Amounts` thêm `EXCHANGE_RATE_SCALE` và hàm `foreign`; `acc.journal_line` và `acc.journal_voucher_line` thêm ba cột (migration thêm cột, không sửa migration cũ); `GeneralLedger` kiểm thêm chiều ngoại tệ; `MasterDataApi` thêm `usableCurrency` (ngoại tệ đang dùng), `currency` (mọi trạng thái, cho bút toán đảo và đánh giá lại loại tiền đã ngừng dùng) và `exchangeRate`; `ModularityTests` giữ nguyên chiều phụ thuộc.

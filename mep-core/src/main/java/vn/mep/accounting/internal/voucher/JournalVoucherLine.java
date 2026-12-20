@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.accounting.internal.gl.ForeignAmount;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.platform.kernel.Amounts;
@@ -59,6 +60,15 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
     @Column(name = "org_unit_id")
     private @Nullable UUID orgUnitId;
 
+    @Column(name = "currency", length = 3)
+    private @Nullable String currency;
+
+    @Column(name = "fx_amount", precision = 19, scale = 3)
+    private @Nullable BigDecimal fxAmount;
+
+    @Column(name = "fx_rate", precision = 19, scale = 4)
+    private @Nullable BigDecimal fxRate;
+
     /** Dành cho JPA: Hibernate gán {@code journalVoucher} từ cột {@code journal_voucher_id} khi nạp. */
     protected JournalVoucherLine() {
         this.accountCode = "";
@@ -94,11 +104,22 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
         this.partnerType = line.partnerType();
         this.partnerId = line.partnerId();
         this.orgUnitId = line.orgUnitId();
+        ForeignAmount foreign = line.foreign();
+        this.currency = foreign == null ? null : foreign.currency();
+        // Chuẩn hóa scale như cột (dạng đã được GeneralLedger.requireWellFormed kiểm nên không cần làm tròn).
+        this.fxAmount = foreign == null ? null : foreign.amount().setScale(3);
+        this.fxRate = foreign == null ? null : foreign.rate().setScale(4);
     }
 
     /** Dòng dưới dạng đầu vào của sổ cái. */
     public LedgerLine toLedgerLine() {
-        return new LedgerLine(accountCode, debit, credit, description, partnerType, partnerId, orgUnitId);
+        String code = currency;
+        BigDecimal amount = fxAmount;
+        BigDecimal rate = fxRate;
+        ForeignAmount foreign =
+                code == null || amount == null || rate == null ? null : new ForeignAmount(code, amount, rate);
+        return new LedgerLine(
+                accountCode, debit, credit, description, partnerType, partnerId, orgUnitId, null, foreign);
     }
 
     public int getLineNo() {
@@ -133,6 +154,18 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
         return orgUnitId;
     }
 
+    public @Nullable String getCurrency() {
+        return currency;
+    }
+
+    public @Nullable BigDecimal getFxAmount() {
+        return fxAmount;
+    }
+
+    public @Nullable BigDecimal getFxRate() {
+        return fxRate;
+    }
+
     /** Nội dung của dòng trong mã băm của phiếu (giá trị đã chuẩn hóa scale như cột). */
     Map<String, @Nullable Object> contentForHash() {
         Map<String, @Nullable Object> content = new LinkedHashMap<>();
@@ -144,6 +177,12 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
         content.put("partnerType", partnerType);
         content.put("partnerId", partnerId);
         content.put("orgUnitId", orgUnitId);
+        if (currency != null) {
+            // Chỉ dòng ngoại tệ mới có ba khóa: băm của phiếu VND đã ghi sổ trước ADR 0041 không đổi.
+            content.put("currency", currency);
+            content.put("fxAmount", fxAmount);
+            content.put("fxRate", fxRate);
+        }
         return content;
     }
 }

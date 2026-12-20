@@ -55,6 +55,15 @@ public class JournalLine {
     @Column(name = "org_unit_id")
     private @Nullable UUID orgUnitId;
 
+    @Column(name = "currency", length = 3)
+    private @Nullable String currency;
+
+    @Column(name = "fx_amount", precision = 19, scale = 3)
+    private @Nullable BigDecimal fxAmount;
+
+    @Column(name = "fx_rate", precision = 19, scale = 4)
+    private @Nullable BigDecimal fxRate;
+
     /** Dành cho JPA: Hibernate ghi đè các giá trị tạm này khi nạp. */
     protected JournalLine() {
         UUID none = new UUID(0L, 0L);
@@ -108,5 +117,18 @@ public class JournalLine {
 
     public @Nullable UUID getOrgUnitId() {
         return orgUnitId;
+    }
+
+    /** Ngoại tệ gốc của dòng (ADR 0041), trống nếu dòng chỉ có VND. */
+    public @Nullable String getCurrency() {
+        return currency;
+    }
+
+    public @Nullable BigDecimal getFxAmount() {
+        return fxAmount;
+    }
+
+    public @Nullable BigDecimal getFxRate() {
+        return fxRate;
     }
 }

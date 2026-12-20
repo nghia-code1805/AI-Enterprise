@@ -796,8 +796,11 @@ export type JournalEntryDetailView = {
 export type JournalEntryLineView = {
     accountCode: string;
     credit: string;
+    currency: string | null;
     debit: string;
     description: string | null;
+    fxAmount: string | null;
+    fxRate: string | null;
     lineNo: number;
     orgUnitId: string | null;
     partnerId: string | null;
@@ -834,8 +837,11 @@ export type JournalVoucherCommentRequest = {
 export type JournalVoucherLineRequest = {
     accountCode: string;
     credit: string | null;
+    currency: string | null;
     debit: string | null;
     description: string | null;
+    fxAmount: string | null;
+    fxRate: string | null;
     orgUnitId: string | null;
     partnerId: string | null;
     partnerType: PartnerType | null;
@@ -844,8 +850,11 @@ export type JournalVoucherLineRequest = {
 export type JournalVoucherLineView = {
     accountCode: string;
     credit: string;
+    currency: string | null;
     debit: string;
     description: string | null;
+    fxAmount: string | null;
+    fxRate: string | null;
     lineNo: number;
     orgUnitId: string | null;
     partnerId: string | null;
