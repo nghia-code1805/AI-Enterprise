@@ -8,9 +8,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.MasterDataKind;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
+import vn.mep.masterdata.internal.MasterDataUsageGuard;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.masterdata.internal.org.OrgScope;
 import vn.mep.platform.PlatformApi;
@@ -33,13 +35,16 @@ public class LocationService {
     private final MasterDataLocks locks;
     private final OrgScope scope;
     private final PlatformApi platform;
+    private final MasterDataUsageGuard usage;
 
     LocationService(
             LocationRepository locations,
             WarehouseRepository warehouses,
             MasterDataLocks locks,
             OrgScope scope,
-            PlatformApi platform) {
+            PlatformApi platform,
+            MasterDataUsageGuard usage) {
+        this.usage = usage;
         this.locations = locations;
         this.warehouses = warehouses;
         this.locks = locks;
@@ -105,6 +110,11 @@ public class LocationService {
             throw new BusinessException(
                     MasterDataErrorCode.HAS_ACTIVE_CHILDREN,
                     "Vị trí \"" + location.getName() + "\" còn vị trí con đang dùng; ngừng dùng các vị trí con trước");
+        }
+        if (status == MasterStatus.INACTIVE && location.getStatus() == MasterStatus.ACTIVE) {
+            // Khóa dòng vị trí trước khi hỏi: phiếu kho chọn vị trí giữ khóa chia sẻ trên dòng này.
+            locations.findForUpdate(id);
+            usage.requireDeactivatable(MasterDataKind.LOCATION, id, "vị trí \"" + location.getName() + "\"");
         }
         location.update(name, parentId, status);
         Location saved = locations.saveAndFlush(location);

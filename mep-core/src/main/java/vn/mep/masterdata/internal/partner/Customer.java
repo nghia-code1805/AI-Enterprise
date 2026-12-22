@@ -45,15 +45,21 @@ public class Customer extends Partner {
 
     /**
      * Đặt hạn mức công nợ: quyền riêng ({@code masterdata.customer-credit-limit:update}), tách khỏi sửa thông tin thường. Đặt
-     * được khi còn nháp hoặc đang dùng; không duyệt lại vì quyền này vốn thuộc người có thẩm quyền về hạn mức.
+     * được khi còn nháp hoặc đang dùng. Service chỉ gọi thẳng khi giảm (hoặc giữ) hạn mức; tăng hạn mức là đề nghị chờ người
+     * khác duyệt và chỉ đặt lúc duyệt ({@code CustomerCreditLimitChange}, ADR 0050).
      */
     public void changeCreditLimit(BigDecimal newCreditLimit) {
+        requireCreditLimitSettable();
+        this.creditLimit = Objects.requireNonNull(newCreditLimit, "newCreditLimit");
+    }
+
+    /** Hạn mức chỉ đặt cho khách hàng còn nháp hoặc đang dùng. */
+    public void requireCreditLimitSettable() {
         PartnerStatus current = getStatus();
         if (current != PartnerStatus.DRAFT && current != PartnerStatus.ACTIVE) {
             throw new BusinessException(
                     MasterDataErrorCode.INVALID_STATE,
                     "Chỉ đặt hạn mức cho khách hàng chờ duyệt hoặc đang dùng (" + getCode() + ")");
         }
-        this.creditLimit = Objects.requireNonNull(newCreditLimit, "newCreditLimit");
     }
 }

@@ -54,7 +54,13 @@ public enum MasterDataErrorCode implements ErrorCode {
     EXCHANGE_RATE_NOT_FOUND("MEP-MD-EXCHANGE-RATE-NOT-FOUND", 422, "Chưa có tỷ giá"),
 
     /** Tỷ giá không dương, quá bốn chữ số lẻ hoặc giá bán nhỏ hơn giá mua (ADR 0041). */
-    EXCHANGE_RATE_INVALID("MEP-MD-EXCHANGE-RATE-INVALID", 422, "Tỷ giá không hợp lệ");
+    EXCHANGE_RATE_INVALID("MEP-MD-EXCHANGE-RATE-INVALID", 422, "Tỷ giá không hợp lệ"),
+
+    /** Khách hàng đã có một đề nghị tăng hạn mức đang chờ duyệt (ADR 0050): duyệt, từ chối hoặc hủy đề nghị đó trước. */
+    CREDIT_LIMIT_CHANGE_PENDING("MEP-MD-CREDIT-LIMIT-CHANGE-PENDING", 409, "Đã có đề nghị tăng hạn mức đang chờ duyệt"),
+
+    /** Hạn mức của khách hàng đã đổi kể từ lúc đề nghị tăng (ADR 0050): đề nghị không còn hợp lệ, lập đề nghị mới. */
+    CREDIT_LIMIT_CHANGE_STALE("MEP-MD-CREDIT-LIMIT-CHANGE-STALE", 409, "Hạn mức đã đổi kể từ lúc đề nghị");
 
     private final String code;
     private final int httpStatus;

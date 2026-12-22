@@ -9,9 +9,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.MasterDataKind;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
+import vn.mep.masterdata.internal.MasterDataUsageGuard;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
@@ -32,7 +34,18 @@ public class CustomerService {
     private final Clock clock;
     private final PlatformApi platform;
 
-    CustomerService(CustomerRepository customers, MasterDataLocks locks, Clock clock, PlatformApi platform) {
+    private final MasterDataUsageGuard usage;
+    private final CustomerCreditLimitChangeRepository changes;
+
+    CustomerService(
+            CustomerRepository customers,
+            MasterDataLocks locks,
+            Clock clock,
+            PlatformApi platform,
+            MasterDataUsageGuard usage,
+            CustomerCreditLimitChangeRepository changes) {
+        this.usage = usage;
+        this.changes = changes;
         this.customers = customers;
         this.locks = locks;
         this.clock = clock;
@@ -86,13 +99,36 @@ public class CustomerService {
         return save(customer);
     }
 
-    /** Đặt hạn mức công nợ: quyền riêng, không đi qua {@code update} (ADR 0028). */
+    /** Kết quả đặt hạn mức: {@code change} khác {@code null} khi hạn mức tăng và thành đề nghị chờ duyệt. */
+    public record CreditLimitResult(
+            Customer customer, @Nullable CustomerCreditLimitChange change) {}
+
+    /**
+     * Đặt hạn mức công nợ: quyền riêng, không đi qua {@code update} (ADR 0028). Giảm hoặc giữ thì có hiệu lực ngay; tăng thì tạo
+     * đề nghị chờ người khác duyệt, hạn mức chưa đổi, lý do bắt buộc (ADR 0050). Khách hàng khóa dòng {@code FOR UPDATE} trước,
+     * nên hai lần đặt đồng thời xếp hàng và chỉ một đề nghị chờ.
+     */
     @PreAuthorize("hasAuthority('masterdata.customer-credit-limit:update')")
     @Transactional
-    public Customer setCreditLimit(UUID id, long expectedVersion, BigDecimal creditLimit) {
+    public CreditLimitResult setCreditLimit(
+            UUID id, long expectedVersion, BigDecimal creditLimit, @Nullable String reason) {
         Customer customer = load(id, expectedVersion);
-        customer.changeCreditLimit(Amounts.vnd(creditLimit));
-        return save(customer);
+        BigDecimal limit = Amounts.vnd(creditLimit);
+        if (limit.compareTo(customer.getCreditLimit()) <= 0) {
+            customer.changeCreditLimit(limit);
+            return new CreditLimitResult(save(customer), null);
+        }
+        customer.requireCreditLimitSettable();
+        String why = CustomerCreditLimitChangeService.requireNote(reason, "reason", "Lý do tăng hạn mức");
+        if (changes.existsByCustomerIdAndStatus(id, CreditLimitChangeStatus.PENDING)) {
+            throw new BusinessException(
+                    MasterDataErrorCode.CREDIT_LIMIT_CHANGE_PENDING,
+                    "Khách hàng " + customer.getCode() + " đã có đề nghị tăng hạn mức đang chờ duyệt");
+        }
+        CustomerCreditLimitChange change =
+                changes.saveAndFlush(new CustomerCreditLimitChange(id, customer.getCreditLimit(), limit, why));
+        platform.notifyChange(CustomerCreditLimitChangeService.TOPIC, change.requireId());
+        return new CreditLimitResult(customer, change);
     }
 
     /** Duyệt khách hàng {@code DRAFT}: người duyệt khác người tạo và người sửa cuối (kiểm ở {@link Partner#approve}). */
@@ -117,6 +153,10 @@ public class CustomerService {
     @Transactional
     public Customer deactivate(UUID id, long expectedVersion) {
         Customer customer = load(id, expectedVersion);
+        // GĐ 2 (thiết kế mục 2.6): còn đơn chưa đóng, công nợ đang theo dõi ở chứng từ chưa ghi sổ… thì không ngừng
+        // dùng.
+        usage.requireDeactivatable(
+                MasterDataKind.CUSTOMER, customer.requireId(), "khách hàng \"" + customer.getCode() + "\"");
         customer.deactivate();
         return save(customer);
     }

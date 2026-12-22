@@ -41,6 +41,9 @@ class PartnerApiIT {
     private static final String[] CANCELLER = {"masterdata.customer:read", "masterdata.customer:cancel"};
     private static final String[] LIMIT_SETTER = {"masterdata.customer:read", "masterdata.customer-credit-limit:update"
     };
+    private static final String[] LIMIT_APPROVER = {
+        "masterdata.customer:read", "masterdata.customer-credit-limit:approve"
+    };
 
     @Autowired
     MockMvc mvc;
@@ -227,33 +230,90 @@ class PartnerApiIT {
     void theCreditLimitIsSetOnItsOwnEndpointWithItsOwnPermission() throws Exception {
         UUID tenant = TenantFixtures.newTenant();
         UUID maker = UUID.randomUUID();
+        UUID approver = UUID.randomUUID();
         String id = idOf(mvc.perform(
                         postJson("/api/customers", body("KH092", "null", "0")).with(user(tenant, maker, MAKER)))
                 .andReturn());
-        String limit = "{\"creditLimit\":\"50000000\"}";
+        String raise = "{\"creditLimit\":\"50000000\",\"reason\":\"Khách lâu năm, tăng đơn hàng\"}";
 
         mvc.perform(put("/api/customers/" + id + "/credit-limit")
                         .header("If-Match", "\"0\"")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(limit)
+                        .content(raise)
                         .with(user(tenant, maker, MAKER)))
                 .andExpect(status().isForbidden());
         mvc.perform(put("/api/customers/" + id + "/credit-limit")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(limit)
+                        .content(raise)
                         .with(user(tenant, maker, LIMIT_SETTER)))
                 .andExpect(status().isPreconditionRequired());
+        // tăng mà thiếu lý do
         mvc.perform(put("/api/customers/" + id + "/credit-limit")
                         .header("If-Match", "\"0\"")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(limit)
+                        .content("{\"creditLimit\":\"50000000\"}")
                         .with(user(tenant, maker, LIMIT_SETTER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEP-API-VALIDATION"))
+                .andExpect(jsonPath("$.errors[0].field").value("reason"));
+        // tăng hạn mức: 202, đề nghị chờ duyệt, hạn mức chưa đổi (ADR 0050)
+        MvcResult accepted = mvc.perform(put("/api/customers/" + id + "/credit-limit")
+                        .header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(raise)
+                        .with(user(tenant, maker, LIMIT_SETTER)))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("ETag", "\"0\""))
+                .andExpect(header().string(
+                                "Location", org.hamcrest.Matchers.startsWith("/api/customer-credit-limit-changes/")))
+                .andExpect(jsonPath("$.creditLimit").value("0"))
+                .andReturn();
+        String changeUri = accepted.getResponse().getHeader("Location");
+        mvc.perform(put("/api/customers/" + id + "/credit-limit")
+                        .header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(raise)
+                        .with(user(tenant, maker, LIMIT_SETTER)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEP-MD-CREDIT-LIMIT-CHANGE-PENDING"));
+
+        mvc.perform(get(changeUri).with(user(tenant, maker, LIMIT_SETTER)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"0\""))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.previousLimit").value("0"))
+                .andExpect(jsonPath("$.requestedLimit").value("50000000"))
+                .andExpect(jsonPath("$.requestedBy").value(maker.toString()));
+        mvc.perform(get("/api/customer-credit-limit-changes?status=PENDING&customerId=" + id)
+                        .with(user(tenant, approver, LIMIT_APPROVER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1));
+        mvc.perform(postJson(changeUri + "/approve", "{}").with(user(tenant, approver, LIMIT_APPROVER)))
+                .andExpect(status().isPreconditionRequired());
+        mvc.perform(postJson(changeUri + "/approve", "{\"note\":\"Đồng ý\"}")
+                        .header("If-Match", "\"0\"")
+                        .with(user(tenant, approver, LIMIT_APPROVER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.decidedBy").value(approver.toString()))
+                .andExpect(jsonPath("$.decisionNote").value("Đồng ý"));
+        mvc.perform(get("/api/customers/" + id).with(user(tenant, maker, MAKER)))
                 .andExpect(status().isOk())
                 .andExpect(header().string("ETag", "\"1\""))
                 .andExpect(jsonPath("$.creditLimit").value("50000000"));
+
+        // giảm hạn mức có hiệu lực ngay, không cần lý do
+        mvc.perform(put("/api/customers/" + id + "/credit-limit")
+                        .header("If-Match", "\"1\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"creditLimit\":\"20000000\"}")
+                        .with(user(tenant, maker, LIMIT_SETTER)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"2\""))
+                .andExpect(jsonPath("$.creditLimit").value("20000000"));
         for (String bad : new String[] {"{\"creditLimit\":\"-1\"}", "{\"creditLimit\":\"1.5\"}", "{}"}) {
             mvc.perform(put("/api/customers/" + id + "/credit-limit")
-                            .header("If-Match", "\"1\"")
+                            .header("If-Match", "\"2\"")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(bad)
                             .with(user(tenant, maker, LIMIT_SETTER)))

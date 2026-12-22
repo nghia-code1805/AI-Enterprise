@@ -1823,6 +1823,15 @@
         ],
         "type" : "object"
       },
+      "CreditLimitChangeStatus" : {
+        "enum" : [
+          "PENDING",
+          "APPROVED",
+          "REJECTED",
+          "CANCELLED"
+        ],
+        "type" : "string"
+      },
       "CurrencyCreateRequest" : {
         "properties" : {
           "code" : {
@@ -2026,15 +2035,114 @@
         ],
         "type" : "object"
       },
+      "CustomerCreditLimitChangeDecisionRequest" : {
+        "properties" : {
+          "note" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "note"
+        ],
+        "type" : "object"
+      },
+      "CustomerCreditLimitChangeView" : {
+        "properties" : {
+          "customerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "decisionNote" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "previousLimit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "requestedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "requestedLimit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/CreditLimitChangeStatus"
+          }
+        },
+        "required" : [
+          "customerId",
+          "decidedAt",
+          "decidedBy",
+          "decisionNote",
+          "id",
+          "previousLimit",
+          "reason",
+          "requestedAt",
+          "requestedBy",
+          "requestedLimit",
+          "status"
+        ],
+        "type" : "object"
+      },
       "CustomerCreditLimitRequest" : {
         "properties" : {
           "creditLimit" : {
             "format" : "decimal",
             "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
-          "creditLimit"
+          "creditLimit",
+          "reason"
         ],
         "type" : "object"
       },
@@ -4233,6 +4341,16 @@
                 "type" : "null"
               }
             ]
+          },
+          "vatCategory" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/VatCategory"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -4243,7 +4361,8 @@
           "itemType",
           "name",
           "shelfLifeDays",
-          "tracking"
+          "tracking",
+          "vatCategory"
         ],
         "type" : "object"
       },
@@ -4294,13 +4413,24 @@
           },
           "status" : {
             "$ref" : "#/components/schemas/MasterStatus"
+          },
+          "vatCategory" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/VatCategory"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
           "accountingGroup",
           "name",
           "shelfLifeDays",
-          "status"
+          "status",
+          "vatCategory"
         ],
         "type" : "object"
       },
@@ -4341,6 +4471,9 @@
           },
           "tracking" : {
             "$ref" : "#/components/schemas/ItemTracking"
+          },
+          "vatCategory" : {
+            "$ref" : "#/components/schemas/VatCategory"
           }
         },
         "required" : [
@@ -4353,7 +4486,8 @@
           "name",
           "shelfLifeDays",
           "status",
-          "tracking"
+          "tracking",
+          "vatCategory"
         ],
         "type" : "object"
       },
@@ -6782,6 +6916,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/CustomerBankAccountView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultCustomerCreditLimitChangeView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CustomerCreditLimitChangeView"
             },
             "type" : "array"
           },
@@ -10199,6 +10367,16 @@
         ],
         "type" : "object"
       },
+      "VatCategory" : {
+        "enum" : [
+          "STANDARD",
+          "REDUCED",
+          "ZERO",
+          "EXEMPT",
+          "NOT_DECLARED"
+        ],
+        "type" : "string"
+      },
       "VatDeductionRunApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -13511,6 +13689,282 @@
         },
         "tags" : [
           "currency-controller"
+        ]
+      }
+    },
+    "/api/customer-credit-limit-changes" : {
+      "get" : {
+        "operationId" : "listCustomerCreditLimitChanges",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/CreditLimitChangeStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultCustomerCreditLimitChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-credit-limit-change-controller"
+        ]
+      }
+    },
+    "/api/customer-credit-limit-changes/{id}" : {
+      "get" : {
+        "operationId" : "getCustomerCreditLimitChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerCreditLimitChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-credit-limit-change-controller"
+        ]
+      }
+    },
+    "/api/customer-credit-limit-changes/{id}/approve" : {
+      "post" : {
+        "operationId" : "approveCustomerCreditLimitChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomerCreditLimitChangeDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerCreditLimitChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-credit-limit-change-controller"
+        ]
+      }
+    },
+    "/api/customer-credit-limit-changes/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancelCustomerCreditLimitChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerCreditLimitChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-credit-limit-change-controller"
+        ]
+      }
+    },
+    "/api/customer-credit-limit-changes/{id}/reject" : {
+      "post" : {
+        "operationId" : "rejectCustomerCreditLimitChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomerCreditLimitChangeDecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerCreditLimitChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "customer-credit-limit-change-controller"
         ]
       }
     },

@@ -166,8 +166,8 @@ class ImportApiIT {
                 .contains("4,base_uom_code,\"không có đơn vị tính mã \"\"cai\"\"\"");
 
         byte[] fixed = xlsx(
-                new String[] {"code", "name", "item_type", "base_uom_code"},
-                new String[] {"VT1", "Ván gỗ", "RAW_MATERIAL", "KG"});
+                new String[] {"code", "name", "item_type", "base_uom_code", "vat_category"},
+                new String[] {"VT1", "Ván gỗ", "RAW_MATERIAL", "KG", "REDUCED"});
         JsonView ok = uploadBytes(tenant, "ITEM", fixed, XLSX)
                 .andExpect(status().isCreated())
                 .andReturn()
@@ -177,7 +177,8 @@ class ImportApiIT {
                 .andExpect(jsonPath("$.status").value("COMMITTED"));
         mvc.perform(get("/api/items").with(user(tenant, "masterdata.item:read")))
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].code").value("VT1"));
+                .andExpect(jsonPath("$.items[0].code").value("VT1"))
+                .andExpect(jsonPath("$.items[0].vatCategory").value("REDUCED"));
 
         String warehouses = "code,name,org_unit_code\nK1,Kho một," + orgCode + "\nK2,Kho hai,KHONG-CO\n";
         JsonView wh = upload(tenant, "WAREHOUSE", warehouses)

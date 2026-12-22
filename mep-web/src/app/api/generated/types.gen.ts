@@ -394,6 +394,8 @@ export type CreateFlowRequest = {
     roleIds: Array<string>;
 };
 
+export type CreditLimitChangeStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
 export type CurrencyCreateRequest = {
     code: string;
     minorUnits: number;
@@ -443,8 +445,27 @@ export type CustomerCreateRequest = {
     taxCode: string | null;
 };
 
+export type CustomerCreditLimitChangeDecisionRequest = {
+    note: string | null;
+};
+
+export type CustomerCreditLimitChangeView = {
+    customerId: string;
+    decidedAt: string | null;
+    decidedBy: string | null;
+    decisionNote: string | null;
+    id: string;
+    previousLimit: string;
+    reason: string;
+    requestedAt: string | null;
+    requestedBy: string | null;
+    requestedLimit: string;
+    status: CreditLimitChangeStatus;
+};
+
 export type CustomerCreditLimitRequest = {
     creditLimit: string;
+    reason: string | null;
 };
 
 export type CustomerSupplierLinkCreateRequest = {
@@ -944,6 +965,7 @@ export type ItemCreateRequest = {
     name: string;
     shelfLifeDays: number | null;
     tracking: ItemTracking | null;
+    vatCategory: VatCategory | null;
 };
 
 export type ItemSide = 'DEBIT' | 'CREDIT';
@@ -957,6 +979,7 @@ export type ItemUpdateRequest = {
     name: string;
     shelfLifeDays: number | null;
     status: MasterStatus;
+    vatCategory: VatCategory | null;
 };
 
 export type ItemView = {
@@ -970,6 +993,7 @@ export type ItemView = {
     shelfLifeDays: number | null;
     status: MasterStatus;
     tracking: ItemTracking;
+    vatCategory: VatCategory;
 };
 
 export type JournalEntryDetailView = {
@@ -1509,6 +1533,14 @@ export type PageResultCurrencyView = {
 
 export type PageResultCustomerBankAccountView = {
     items: Array<CustomerBankAccountView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultCustomerCreditLimitChangeView = {
+    items: Array<CustomerCreditLimitChangeView>;
     page: number;
     size: number;
     totalItems: number;
@@ -2310,6 +2342,8 @@ export type UserView = {
     status: AppUserStatus;
     version: number;
 };
+
+export type VatCategory = 'STANDARD' | 'REDUCED' | 'ZERO' | 'EXEMPT' | 'NOT_DECLARED';
 
 export type VatDeductionRunApproveRequest = {
     comment: string | null;
@@ -4038,6 +4072,152 @@ export type Update18Responses = {
 };
 
 export type Update18Response = Update18Responses[keyof Update18Responses];
+
+export type ListCustomerCreditLimitChangesData = {
+    body?: never;
+    path?: never;
+    query: {
+        pageQuery: PageQuery;
+        status?: CreditLimitChangeStatus;
+        customerId?: string | null;
+    };
+    url: '/api/customer-credit-limit-changes';
+};
+
+export type ListCustomerCreditLimitChangesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListCustomerCreditLimitChangesError = ListCustomerCreditLimitChangesErrors[keyof ListCustomerCreditLimitChangesErrors];
+
+export type ListCustomerCreditLimitChangesResponses = {
+    /**
+     * OK
+     */
+    200: PageResultCustomerCreditLimitChangeView;
+};
+
+export type ListCustomerCreditLimitChangesResponse = ListCustomerCreditLimitChangesResponses[keyof ListCustomerCreditLimitChangesResponses];
+
+export type GetCustomerCreditLimitChangeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-credit-limit-changes/{id}';
+};
+
+export type GetCustomerCreditLimitChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetCustomerCreditLimitChangeError = GetCustomerCreditLimitChangeErrors[keyof GetCustomerCreditLimitChangeErrors];
+
+export type GetCustomerCreditLimitChangeResponses = {
+    /**
+     * OK
+     */
+    200: CustomerCreditLimitChangeView;
+};
+
+export type GetCustomerCreditLimitChangeResponse = GetCustomerCreditLimitChangeResponses[keyof GetCustomerCreditLimitChangeResponses];
+
+export type ApproveCustomerCreditLimitChangeData = {
+    body?: CustomerCreditLimitChangeDecisionRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-credit-limit-changes/{id}/approve';
+};
+
+export type ApproveCustomerCreditLimitChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ApproveCustomerCreditLimitChangeError = ApproveCustomerCreditLimitChangeErrors[keyof ApproveCustomerCreditLimitChangeErrors];
+
+export type ApproveCustomerCreditLimitChangeResponses = {
+    /**
+     * OK
+     */
+    200: CustomerCreditLimitChangeView;
+};
+
+export type ApproveCustomerCreditLimitChangeResponse = ApproveCustomerCreditLimitChangeResponses[keyof ApproveCustomerCreditLimitChangeResponses];
+
+export type CancelCustomerCreditLimitChangeData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-credit-limit-changes/{id}/cancel';
+};
+
+export type CancelCustomerCreditLimitChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CancelCustomerCreditLimitChangeError = CancelCustomerCreditLimitChangeErrors[keyof CancelCustomerCreditLimitChangeErrors];
+
+export type CancelCustomerCreditLimitChangeResponses = {
+    /**
+     * OK
+     */
+    200: CustomerCreditLimitChangeView;
+};
+
+export type CancelCustomerCreditLimitChangeResponse = CancelCustomerCreditLimitChangeResponses[keyof CancelCustomerCreditLimitChangeResponses];
+
+export type RejectCustomerCreditLimitChangeData = {
+    body: CustomerCreditLimitChangeDecisionRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customer-credit-limit-changes/{id}/reject';
+};
+
+export type RejectCustomerCreditLimitChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RejectCustomerCreditLimitChangeError = RejectCustomerCreditLimitChangeErrors[keyof RejectCustomerCreditLimitChangeErrors];
+
+export type RejectCustomerCreditLimitChangeResponses = {
+    /**
+     * OK
+     */
+    200: CustomerCreditLimitChangeView;
+};
+
+export type RejectCustomerCreditLimitChangeResponse = RejectCustomerCreditLimitChangeResponses[keyof RejectCustomerCreditLimitChangeResponses];
 
 export type ListCustomerSupplierLinksData = {
     body?: never;

@@ -25,6 +25,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cài đặt của tenant | `TenantSetting` / `TenantSettingKey` | `plt.tenant_setting` | platform |
 | Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
 | Mã loại đứng đầu số chứng từ | `numberPrefix` | — (`DocumentEntity.numberPrefix()`) | platform |
+| Loại luồng duyệt của chứng từ (chọn `plt.approval_flow` theo loại này thay cho loại chứng từ, ví dụ đơn bán vượt hạn mức đi luồng ngoại lệ) và cờ bắt buộc có luồng đã cấu hình (thiếu thì `MEP-PLT-APPROVAL-FLOW-MISSING`; GĐ 2, D-9) | `approvalFlowType`, `requiresConfiguredFlow` | — (`DocumentEntity`) | platform (`kernel`) |
 | Ý kiến của người trình, trả về, duyệt | `comment` | `plt.document_event.comment` | platform |
 | Cổng đặt "Đã ghi sổ" cho chứng từ nguồn, module nguồn cài, bộ hạch toán gọi cùng transaction ghi sổ (ADR 0033) | `DocumentPostingTarget` | — | platform (`kernel`) |
 | Các trường chung mà sự kiện mang bút toán phải có (`documentType`, `documentId`, `docNo`, `docDate`, `orgUnitId`; ADR 0033) | `PostableEvent` | — | platform (`kernel`) |
@@ -50,12 +51,14 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Đơn vị tổ chức (pháp nhân, chi nhánh, nhà máy, phân xưởng, phòng ban, trung tâm chi phí) | `OrgUnit` | `md.org_unit` | masterdata |
 | Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
 | Đề nghị tăng hạn mức công nợ chờ duyệt (ADR 0050) | `CustomerCreditLimitChange` | `md.customer_credit_limit_change` | masterdata |
+| Trạng thái đề nghị tăng hạn mức (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`; ba trạng thái sau là cuối) | `CreditLimitChangeStatus` | cột `md.customer_credit_limit_change.status` | masterdata |
 | Phần chung của khách hàng và nhà cung cấp (lớp nền `@MappedSuperclass`, **không phải bảng**: hai bảng vẫn riêng, ADR 0008) | `Partner` | — | masterdata |
 | Trạng thái của khách hàng, nhà cung cấp (`DRAFT` chờ duyệt, `ACTIVE`, `INACTIVE` = ngừng dùng, `CANCELLED` = bản nháp đã hủy; khác `MasterStatus` vì có bước duyệt) | `PartnerStatus` | cột `status` của `md.customer`, `md.supplier` | masterdata |
 | Liên kết bù trừ khách hàng – nhà cung cấp | `CustomerSupplierLink` | `md.customer_supplier_link` | masterdata |
 | Mặt hàng | `Item` | `md.item` | masterdata |
 | Loại mặt hàng (NVL, bán thành phẩm, sản phẩm, hàng hóa, CCDC, dịch vụ; không đổi sau khi tạo) | `ItemType` | cột `md.item.item_type` | masterdata |
 | Nhóm hạch toán của mặt hàng (nhãn để `acc.posting_rule` chọn TK 152/153/155/156; mặc định theo loại, nhóm dịch vụ chỉ cho dịch vụ) | `AccountingGroup` | cột `md.item.accounting_group` | masterdata |
+| Loại thuế GTGT của mặt hàng (`STANDARD`, `REDUCED`, `ZERO`, `EXEMPT` không chịu thuế, `NOT_DECLARED` không kê khai tính nộp; thuế suất tra `vat.rate.*` ở `plt.legal_param` theo ngày, `MasterDataApi.vatRate`; GĐ 2, D-19) | `VatCategory` | cột `md.item.vat_category` | masterdata |
 | Cách theo dõi tồn kho của mặt hàng (không, theo lô, theo số seri) | `ItemTracking` | cột `md.item.tracking` | masterdata |
 | Hạn dùng của mặt hàng (có hạn dùng, số ngày mặc định; cần theo dõi theo lô) | `Item.hasExpiry`, `Item.shelfLifeDays` | `md.item.has_expiry`, `shelf_life_days` | masterdata |
 | Đơn vị tính (kg, cái, hộp…; mặt hàng và quy đổi trỏ tới đây, [ADR 0028](adr/0028-du-lieu-chu-md.md)) | `Uom` | `md.uom` | masterdata |
@@ -64,6 +67,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Loại vị trí trong kho (`ZONE` khu, `RACK` kệ, `BIN` ô) | `LocationType` | cột `md.location.location_type` | masterdata |
 | Trạng thái dữ liệu chủ (`ACTIVE`, `INACTIVE` = ngừng dùng, không xóa) | `MasterStatus` | cột `status` của bảng `md` | masterdata |
 | Tra đơn vị tổ chức cho `platform` (đảo phụ thuộc) | `OrgUnitDirectory` | — | platform (`kernel`), cài ở masterdata |
+| Báo bản ghi dữ liệu chủ đang được dùng (module khác cài, `masterdata` hỏi trước khi ngừng dùng hoặc đổi nhóm hạch toán; lý do thành `errors[]` của `MEP-MD-IN-USE`; GĐ 2, thiết kế mục 2.6, 2.7) | `MasterDataUsage` (`UsageCheck`), `MasterDataKind` | — | masterdata (API), cài ở inventory, sales, purchasing |
 | Quy đổi đơn vị tính | `UomConversion` | `md.uom_conversion` | masterdata |
 | Ngoại tệ (mã ISO 4217, số chữ số lẻ; VND là đồng tiền ghi sổ nên không có dòng, [ADR 0041](adr/0041-ngoai-te-ty-gia-va-danh-gia-lai-acc-fx.md)) | `Currency` | `md.currency` | masterdata |
 | Tỷ giá (VND cho một đơn vị ngoại tệ, giá mua và giá bán, chỉ thêm) | `ExchangeRate` | `md.exchange_rate` | masterdata |

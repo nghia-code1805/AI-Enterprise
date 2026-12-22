@@ -22,6 +22,8 @@ import vn.mep.platform.kernel.SeparationLevel;
  * @param amount          giá trị để chọn luồng theo hạn mức ({@link DocumentEntity#approvalAmount()}), {@code null} khi không có
  * @param approvedLevels  số cấp đã duyệt xong trong lượt trình hiện tại (cấp đang chờ là {@code approvedLevels + 1})
  * @param extraLevels     số cấp duyệt thêm sau luồng ({@link DocumentEntity#extraApprovalLevels()}, ADR 0036)
+ * @param approvalFlowType loại luồng duyệt để chọn {@code plt.approval_flow} ({@link DocumentEntity#approvalFlowType()})
+ * @param requiresConfiguredFlow không có luồng khớp thì từ chối ({@link DocumentEntity#requiresConfiguredFlow()})
  */
 public record DocumentRef(
         UUID tenantId,
@@ -33,7 +35,9 @@ public record DocumentRef(
         SeparationLevel separationLevel,
         @Nullable BigDecimal amount,
         int approvedLevels,
-        int extraLevels) {
+        int extraLevels,
+        String approvalFlowType,
+        boolean requiresConfiguredFlow) {
 
     public DocumentRef {
         Objects.requireNonNull(tenantId, "tenantId");
@@ -43,6 +47,7 @@ public record DocumentRef(
         Objects.requireNonNull(orgUnitId, "orgUnitId");
         Objects.requireNonNull(docDate, "docDate");
         Objects.requireNonNull(separationLevel, "separationLevel");
+        Objects.requireNonNull(approvalFlowType, "approvalFlowType");
         if (approvedLevels < 0) {
             throw new IllegalArgumentException("Số cấp đã duyệt không âm, nhận " + approvedLevels + ".");
         }
@@ -53,12 +58,28 @@ public record DocumentRef(
             throw new IllegalArgumentException("Mã loại chứng từ phải khớp " + DocumentEntity.DOCUMENT_TYPE_FORMAT
                     + " (chữ hoa, số, gạch dưới, 2–30 ký tự), nhận \"" + documentType + "\".");
         }
+        if (!DocumentEntity.DOCUMENT_TYPE_FORMAT.matcher(approvalFlowType).matches()) {
+            throw new IllegalArgumentException("Loại luồng duyệt phải khớp " + DocumentEntity.DOCUMENT_TYPE_FORMAT
+                    + ", nhận \"" + approvalFlowType + "\".");
+        }
     }
 
     /** Chứng từ mức tách nhiệm mặc định ({@link SeparationLevel#FULL}), không có giá trị, chưa cấp nào được duyệt. */
     public DocumentRef(
             UUID tenantId, String documentType, UUID documentId, UUID createdBy, UUID orgUnitId, LocalDate docDate) {
-        this(tenantId, documentType, documentId, createdBy, orgUnitId, docDate, SeparationLevel.FULL, null, 0, 0);
+        this(
+                tenantId,
+                documentType,
+                documentId,
+                createdBy,
+                orgUnitId,
+                docDate,
+                SeparationLevel.FULL,
+                null,
+                0,
+                0,
+                documentType,
+                false);
     }
 
     /** Cấp đang chờ duyệt (bắt đầu từ 1). */
@@ -78,6 +99,8 @@ public record DocumentRef(
                 separationLevel,
                 amount,
                 levels,
-                extraLevels);
+                extraLevels,
+                approvalFlowType,
+                requiresConfiguredFlow);
     }
 }

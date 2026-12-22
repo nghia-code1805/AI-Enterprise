@@ -7,9 +7,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.MasterDataKind;
+import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
+import vn.mep.masterdata.internal.MasterDataUsageGuard;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.masterdata.internal.uom.Uom;
 import vn.mep.masterdata.internal.uom.UomRepository;
@@ -33,7 +36,15 @@ public class ItemService {
     private final MasterDataLocks locks;
     private final PlatformApi platform;
 
-    ItemService(ItemRepository items, UomRepository uoms, MasterDataLocks locks, PlatformApi platform) {
+    private final MasterDataUsageGuard usage;
+
+    ItemService(
+            ItemRepository items,
+            UomRepository uoms,
+            MasterDataLocks locks,
+            PlatformApi platform,
+            MasterDataUsageGuard usage) {
+        this.usage = usage;
         this.items = items;
         this.uoms = uoms;
         this.locks = locks;
@@ -63,6 +74,22 @@ public class ItemService {
             ItemTracking tracking,
             boolean hasExpiry,
             @Nullable Integer shelfLifeDays) {
+        return create(code, name, type, accountingGroup, baseUomId, tracking, hasExpiry, shelfLifeDays, null);
+    }
+
+    /** Như trên, kèm loại thuế GTGT ({@code null} là {@link VatCategory#STANDARD}; GĐ 2, D-19). */
+    @PreAuthorize("hasAuthority('masterdata.item:create')")
+    @Transactional
+    public Item create(
+            String code,
+            String name,
+            ItemType type,
+            @Nullable AccountingGroup accountingGroup,
+            UUID baseUomId,
+            ItemTracking tracking,
+            boolean hasExpiry,
+            @Nullable Integer shelfLifeDays,
+            @Nullable VatCategory vatCategory) {
         locks.lock(LOCK);
         if (items.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(MasterDataErrorCode.CODE_TAKEN, "Mã mặt hàng \"" + code + "\" đã được dùng");
@@ -71,8 +98,16 @@ public class ItemService {
         AccountingGroup group = accountingGroup == null ? type.defaultAccountingGroup() : accountingGroup;
         requireGroupFits(type, group);
         requireActiveUomShared(baseUomId);
-        Item saved =
-                items.saveAndFlush(new Item(code, name, type, group, baseUomId, tracking, hasExpiry, shelfLifeDays));
+        Item saved = items.saveAndFlush(new Item(
+                code,
+                name,
+                type,
+                group,
+                baseUomId,
+                tracking,
+                hasExpiry,
+                shelfLifeDays,
+                vatCategory == null ? VatCategory.STANDARD : vatCategory));
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
     }
@@ -86,15 +121,43 @@ public class ItemService {
             AccountingGroup accountingGroup,
             @Nullable Integer shelfLifeDays,
             MasterStatus status) {
+        return update(id, expectedVersion, name, accountingGroup, shelfLifeDays, status, null);
+    }
+
+    /**
+     * Như trên, kèm loại thuế GTGT ({@code null} là giữ nguyên). Đổi nhóm hạch toán của mặt hàng đã có tồn hay phiếu kho, hoặc
+     * ngừng dùng mặt hàng còn đang được dùng, bị chặn (GĐ 2, thiết kế mục 2.6, 2.7).
+     */
+    @PreAuthorize("hasAuthority('masterdata.item:update')")
+    @Transactional
+    public Item update(
+            UUID id,
+            long expectedVersion,
+            String name,
+            AccountingGroup accountingGroup,
+            @Nullable Integer shelfLifeDays,
+            MasterStatus status,
+            @Nullable VatCategory vatCategory) {
         Item item = items.findForUpdate(id).orElseThrow(() -> MasterDataNotFound.of("mặt hàng", id));
         ETags.requireVersion(item, expectedVersion);
+        if (accountingGroup != item.getAccountingGroup()) {
+            usage.requireAccountingGroupChangeable(id);
+        }
+        if (status == MasterStatus.INACTIVE && item.getStatus() == MasterStatus.ACTIVE) {
+            usage.requireDeactivatable(MasterDataKind.ITEM, id, "mặt hàng \"" + item.getCode() + "\"");
+        }
         requireTrackingFits(item.getItemType(), item.getTracking(), item.isHasExpiry(), shelfLifeDays);
         requireGroupFits(item.getItemType(), accountingGroup);
         if (status == MasterStatus.ACTIVE && item.getStatus() == MasterStatus.INACTIVE) {
             // Bật lại thì đơn vị cơ sở phải còn dùng được, như lúc tạo.
             requireActiveUomShared(item.getBaseUomId());
         }
-        item.update(name, accountingGroup, shelfLifeDays, status);
+        item.update(
+                name,
+                accountingGroup,
+                shelfLifeDays,
+                status,
+                vatCategory == null ? item.getVatCategory() : vatCategory);
         Item saved = items.saveAndFlush(item);
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;

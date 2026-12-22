@@ -39,7 +39,11 @@ class ConfiguredApprovalFlowResolver implements ApprovalFlowResolver {
 
     @Override
     public ApprovalOutcome onSubmit(DocumentRef ref) {
-        // Luồng nào cũng có ít nhất một cấp (service từ chối luồng rỗng) và không luồng nào thì dùng một cấp mặc định.
+        // Luồng nào cũng có ít nhất một cấp (service từ chối luồng rỗng) và không luồng nào thì dùng một cấp mặc định,
+        // trừ chứng từ đòi luồng đã cấu hình (GĐ 2, D-9).
+        if (ref.requiresConfiguredFlow() && select(ref).isEmpty()) {
+            throw missingFlow(ref);
+        }
         return ApprovalOutcome.PENDING;
     }
 
@@ -47,6 +51,10 @@ class ConfiguredApprovalFlowResolver implements ApprovalFlowResolver {
     public ApprovalOutcome onApprove(DocumentRef ref, UUID approverId) {
         Optional<ApprovalFlow> flow = select(ref);
         if (flow.isEmpty()) {
+            if (ref.requiresConfiguredFlow()) {
+                // Luồng bị ngừng dùng hoặc đổi khoảng giá trị sau lúc trình: không rơi về một cấp không kiểm vai trò.
+                throw missingFlow(ref);
+            }
             // Không luồng nào khớp: một cấp không kiểm vai trò, cộng các cấp thêm của chứng từ (ADR 0036).
             return ref.currentLevel() > ref.extraLevels() ? ApprovalOutcome.APPROVED : ApprovalOutcome.PENDING;
         }
@@ -74,11 +82,19 @@ class ConfiguredApprovalFlowResolver implements ApprovalFlowResolver {
         }
     }
 
-    /** Luồng áp dụng cho chứng từ; rỗng khi tenant chưa cấu hình luồng nào khớp. */
+    private static BusinessException missingFlow(DocumentRef ref) {
+        return new BusinessException(
+                DocumentErrorCode.APPROVAL_FLOW_MISSING,
+                "Chứng từ phải duyệt theo luồng loại \"" + ref.approvalFlowType()
+                        + "\" nhưng doanh nghiệp chưa có luồng nào đang dùng khớp loại và giá trị của chứng từ: cấu hình ở"
+                        + " /api/approval-flows rồi trình lại.");
+    }
+
+    /** Luồng áp dụng cho chứng từ (theo loại luồng); rỗng khi tenant chưa cấu hình luồng nào khớp. */
     Optional<ApprovalFlow> select(DocumentRef ref) {
         List<ApprovalFlow> matching = ref.amount() == null
-                ? flows.matchingWithoutAmount(ref.documentType())
-                : flows.matching(ref.documentType(), ref.amount());
+                ? flows.matchingWithoutAmount(ref.approvalFlowType())
+                : flows.matching(ref.approvalFlowType(), ref.amount());
         return matching.stream().findFirst();
     }
 

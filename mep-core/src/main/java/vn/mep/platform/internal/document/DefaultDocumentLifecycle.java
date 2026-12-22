@@ -389,7 +389,9 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
                 document.separationLevel(),
                 document.approvalAmount(),
                 0,
-                document.extraApprovalLevels());
+                document.extraApprovalLevels(),
+                document.approvalFlowType(),
+                document.requiresConfiguredFlow());
     }
 
     /** Người thực hiện hành động: người dùng của phiên, hoặc người dùng hệ thống khi chạy ngoài phạm vi người dùng (job). */

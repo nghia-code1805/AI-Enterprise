@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
@@ -43,6 +44,10 @@ public class Item extends TenantEntity {
     @Column(name = "tracking", nullable = false, updatable = false)
     private ItemTracking tracking;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vat_category", nullable = false)
+    private VatCategory vatCategory;
+
     @Column(name = "has_expiry", nullable = false, updatable = false)
     private boolean hasExpiry;
 
@@ -61,6 +66,7 @@ public class Item extends TenantEntity {
         this.accountingGroup = AccountingGroup.MERCHANDISE;
         this.baseUomId = new UUID(0L, 0L);
         this.tracking = ItemTracking.NONE;
+        this.vatCategory = VatCategory.STANDARD;
         this.status = MasterStatus.ACTIVE;
     }
 
@@ -72,7 +78,8 @@ public class Item extends TenantEntity {
             UUID baseUomId,
             ItemTracking tracking,
             boolean hasExpiry,
-            @Nullable Integer shelfLifeDays) {
+            @Nullable Integer shelfLifeDays,
+            VatCategory vatCategory) {
         this.code = Objects.requireNonNull(code, "code");
         this.name = Objects.requireNonNull(name, "name");
         this.itemType = Objects.requireNonNull(itemType, "itemType");
@@ -81,6 +88,7 @@ public class Item extends TenantEntity {
         this.tracking = Objects.requireNonNull(tracking, "tracking");
         this.hasExpiry = hasExpiry;
         this.shelfLifeDays = shelfLifeDays;
+        this.vatCategory = Objects.requireNonNull(vatCategory, "vatCategory");
         this.status = MasterStatus.ACTIVE;
     }
 
@@ -116,13 +124,22 @@ public class Item extends TenantEntity {
         return shelfLifeDays;
     }
 
+    public VatCategory getVatCategory() {
+        return vatCategory;
+    }
+
     public MasterStatus getStatus() {
         return status;
     }
 
     public void update(
-            String newName, AccountingGroup newGroup, @Nullable Integer newShelfLifeDays, MasterStatus newStatus) {
+            String newName,
+            AccountingGroup newGroup,
+            @Nullable Integer newShelfLifeDays,
+            MasterStatus newStatus,
+            VatCategory newVatCategory) {
         this.name = Objects.requireNonNull(newName, "newName");
+        this.vatCategory = Objects.requireNonNull(newVatCategory, "newVatCategory");
         this.accountingGroup = Objects.requireNonNull(newGroup, "newGroup");
         this.shelfLifeDays = newShelfLifeDays;
         this.status = Objects.requireNonNull(newStatus, "newStatus");

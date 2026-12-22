@@ -27,6 +27,12 @@ public enum DocumentErrorCode implements ErrorCode {
     /** Người duyệt không giữ vai trò của cấp duyệt hiện tại theo luồng duyệt của doanh nghiệp (ADR 0022). */
     APPROVER_NOT_ELIGIBLE("MEP-PLT-APPROVER-NOT-ELIGIBLE", 403, "Người duyệt không giữ vai trò của cấp duyệt hiện tại"),
 
+    /**
+     * Chứng từ đòi một luồng duyệt đã cấu hình ({@link DocumentEntity#requiresConfiguredFlow()}) mà tenant chưa có luồng nào
+     * khớp loại luồng ({@link DocumentEntity#approvalFlowType()}) và giá trị của nó (GĐ 2, D-9).
+     */
+    APPROVAL_FLOW_MISSING("MEP-PLT-APPROVAL-FLOW-MISSING", 422, "Chưa cấu hình luồng duyệt cho chứng từ này"),
+
     /** Chưa cấp được số chứng từ (chưa cấu hình bộ cấp số, hoặc loại chứng từ chưa có quy tắc đánh số). */
     NUMBERING_UNAVAILABLE("MEP-PLT-NUMBERING-UNAVAILABLE", 503, "Chưa cấp được số chứng từ");
 

@@ -8,9 +8,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.MasterDataKind;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
+import vn.mep.masterdata.internal.MasterDataUsageGuard;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CurrentUser;
@@ -30,7 +32,15 @@ public class SupplierService {
     private final Clock clock;
     private final PlatformApi platform;
 
-    SupplierService(SupplierRepository suppliers, MasterDataLocks locks, Clock clock, PlatformApi platform) {
+    private final MasterDataUsageGuard usage;
+
+    SupplierService(
+            SupplierRepository suppliers,
+            MasterDataLocks locks,
+            Clock clock,
+            PlatformApi platform,
+            MasterDataUsageGuard usage) {
+        this.usage = usage;
         this.suppliers = suppliers;
         this.locks = locks;
         this.clock = clock;
@@ -115,6 +125,10 @@ public class SupplierService {
     @Transactional
     public Supplier deactivate(UUID id, long expectedVersion) {
         Supplier supplier = load(id, expectedVersion);
+        // GĐ 2 (thiết kế mục 2.6): còn đơn chưa đóng, công nợ đang theo dõi ở chứng từ chưa ghi sổ… thì không ngừng
+        // dùng.
+        usage.requireDeactivatable(
+                MasterDataKind.SUPPLIER, supplier.requireId(), "nhà cung cấp \"" + supplier.getCode() + "\"");
         supplier.deactivate();
         return save(supplier);
     }

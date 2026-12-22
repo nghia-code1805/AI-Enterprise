@@ -44,6 +44,15 @@ public class SampleVoucher extends DocumentEntity {
     /** Mã loại chứng từ của khung (khóa của bộ cấp số). */
     public static final String DOCUMENT_TYPE = "SAMPLE_VOUCHER";
 
+    /**
+     * Loại luồng của phiếu "ngoại lệ" (mã bắt đầu bằng {@link #EXCEPTION_CODE_PREFIX}): duyệt theo luồng riêng và chỉ theo luồng
+     * đã cấu hình ({@code approvalFlowType}, {@code requiresConfiguredFlow}; GĐ 2 D-9). Mã là cột đã lưu nên ổn định suốt lượt
+     * trình.
+     */
+    public static final String EXCEPTION_FLOW_TYPE = "SAMPLE_VOUCHER_EXCEPTION";
+
+    public static final String EXCEPTION_CODE_PREFIX = "EXC";
+
     @Column(name = "code", nullable = false, length = 30)
     private String code;
 
@@ -74,6 +83,20 @@ public class SampleVoucher extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "SV";
+    }
+
+    @Override
+    public String approvalFlowType() {
+        return isException() ? EXCEPTION_FLOW_TYPE : DOCUMENT_TYPE;
+    }
+
+    @Override
+    public boolean requiresConfiguredFlow() {
+        return isException();
+    }
+
+    private boolean isException() {
+        return code.startsWith(EXCEPTION_CODE_PREFIX);
     }
 
     /** Giá trị để chọn luồng duyệt theo hạn mức: chính số tiền của chứng từ. */

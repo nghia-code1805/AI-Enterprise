@@ -66,10 +66,10 @@ accounting ─► masterdata, platform,
    - dòng `inv.stock_location_balance` theo (item, warehouse, location, lot);
    - dòng `inv.cost_layer` theo thứ tự nhập.
 6. **Kiểm "đang được dùng" khi ngừng dùng dữ liệu chủ** (ADR 0028):
-   - `masterdata` khai interface `MasterDataUsage` ở gói gốc: `List<String> usages(MasterDataKind kind, UUID id)`, với `kind` là `CUSTOMER`, `SUPPLIER`, `ITEM`, `WAREHOUSE`, `LOCATION`.
+   - `masterdata` khai interface `MasterDataUsage` ở gói gốc: `List<String> usages(MasterDataKind kind, UUID id, UsageCheck check)`, với `kind` là `CUSTOMER`, `SUPPLIER`, `ITEM`, `WAREHOUSE`, `LOCATION` và `check` là `DEACTIVATE` hoặc `CHANGE_ACCOUNTING_GROUP` (lát 0 thêm `check`: một module có thể chặn ngừng dùng mà không chặn đổi nhóm, ví dụ đơn bán còn mở).
    - `inventory`, `purchasing`, `sales` cài: còn tồn, còn giữ hàng, còn đơn chưa đóng, còn phiếu nháp.
-   - `deactivate` gọi mọi bean; có lý do nào thì `422 MEP-MD-IN-USE` kèm lý do. Chiều phụ thuộc vẫn đúng: module nghiệp vụ cài cổng của `masterdata`.
-7. **Đổi nhóm hạch toán của mặt hàng đã có tồn hoặc đã có phiếu kho** bị chặn (`422 MEP-MD-FIELD-LOCKED`, qua `MasterDataUsage`). Đóng điểm mở của ADR 0028.
+   - Ngừng dùng gọi mọi bean (qua `MasterDataUsageGuard`); có lý do nào thì `409 MEP-MD-IN-USE` (mã đã có từ GĐ 0, giữ 409), mỗi lý do một dòng `errors[]` ở trường `status`. Chiều phụ thuộc vẫn đúng: module nghiệp vụ cài cổng của `masterdata`.
+7. **Đổi nhóm hạch toán của mặt hàng đã có tồn hoặc đã có phiếu kho** bị chặn (`409 MEP-MD-IN-USE` ở trường `accountingGroup`, qua `MasterDataUsage` với `CHANGE_ACCOUNTING_GROUP`). Lát 0 đổi từ `422 MEP-MD-FIELD-LOCKED` ban đầu: mã đó là "khóa sau khi duyệt" của khách hàng, nhà cung cấp (409), còn ở đây lý do là bản ghi đang được dùng. Đóng điểm mở của ADR 0028.
 8. **Change feed:** mọi chỗ ghi gọi `notifyChange` với topic bằng tên bảng gốc (`inv.stock_move`, `pur.purchase_order`, `sal.sales_order`, `sal.invoice`…). Trạng thái hóa đơn điện tử đổi cũng báo `sal.invoice` (C-8).
 9. **Lỗi:** mỗi module một enum mã lỗi (`InventoryErrorCode` `MEP-INV-*`, `PurchasingErrorCode` `MEP-PUR-*`, `SalesErrorCode` `MEP-SAL-*`). Thêm mã nào thì thêm cùng lúc vào `ma-loi.md`, `ErrorCodeCatalogTest` và `ERROR_POLICY`.
 
@@ -80,7 +80,7 @@ accounting ─► masterdata, platform,
 | Hook chọn luồng duyệt `DocumentEntity.approvalFlowType()` | `platform.kernel` | Mặc định `documentType()`. `ApprovalFlowResolver` chọn luồng theo giá trị này thay cho `documentType()`. Giá trị phải ổn định suốt một lượt trình, như `extraApprovalLevels()`: tính lúc trình, lưu cột. D-9 |
 | Từ chối trình khi chứng từ đòi luồng ngoại lệ mà tenant chưa cấu hình | `platform` | Hiện tại không luồng nào khớp thì rơi về một cấp. Thêm `DocumentEntity.requiresConfiguredFlow()` (mặc định `false`); `true` mà không có luồng thì `422 MEP-PLT-APPROVAL-FLOW-MISSING` |
 | `md.item.vat_category`, `VatCategory` | `masterdata` | Migration thêm cột `not null default 'STANDARD'`; nhập danh mục thêm cột |
-| Tham số pháp lý `vat.rate.standard`, `vat.rate.reduced`, `vat.rate.zero` | bên vận hành ghi | Test và dev nạp bằng migration `tst` và `DevTenantSeeder`. [CM] mức giảm 8% theo từng thời kỳ |
+| Tham số pháp lý `vat.rate.standard`, `vat.rate.reduced`, `vat.rate.zero` | bên vận hành ghi | Test nạp bằng migration `tst`, dev bằng `DevVatRateSeeder` (profile `api & dev`, khóa đã có thì bỏ qua). [CM] mức giảm 8% theo từng thời kỳ |
 | `MasterDataUsage` và kiểm khi ngừng dùng | `masterdata` | Mục 2.6 |
 | Đề nghị tăng hạn mức `md.customer_credit_limit_change` | `masterdata` | ADR 0050; API `/api/customer-credit-limit-changes`; quyền `masterdata.customer-credit-limit:approve` |
 

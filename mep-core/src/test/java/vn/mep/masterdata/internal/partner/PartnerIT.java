@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +56,9 @@ class PartnerIT {
 
     @Autowired
     CustomerService customers;
+
+    @Autowired
+    CustomerCreditLimitChangeService changes;
 
     @Autowired
     SupplierService suppliers;
@@ -482,50 +486,69 @@ class PartnerIT {
         Customer draft =
                 AsTenantUser.call(tenant, () -> customers.create("KH80", "Hạn mức", null, null, 0), CUSTOMER_MAKER);
         String[] limitOnly = {"masterdata.customer:read", "masterdata.customer-credit-limit:update"};
+        String[] limitApprover = {"masterdata.customer:read", "masterdata.customer-credit-limit:approve"};
+        String reason = "Khách hàng lâu năm, tăng sản lượng";
 
         // người có quyền sửa khách hàng (kể cả duyệt) vẫn không đặt được hạn mức
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant,
                         () -> customers.setCreditLimit(
-                                draft.requireId(), draft.getVersion(), new BigDecimal("1000000")),
+                                draft.requireId(), draft.getVersion(), new BigDecimal("1000000"), reason),
                         CUSTOMER_MAKER))
                 .isInstanceOf(AccessDeniedException.class);
 
-        Customer set = AsTenantUser.call(
+        // tăng hạn mức là đề nghị chờ duyệt (ADR 0050): hạn mức của khách hàng chưa đổi
+        CustomerService.CreditLimitResult proposed = AsTenantUser.call(
                 tenant,
-                () -> customers.setCreditLimit(draft.requireId(), draft.getVersion(), new BigDecimal("50000000")),
+                () -> customers.setCreditLimit(
+                        draft.requireId(), draft.getVersion(), new BigDecimal("50000000"), reason),
                 limitOnly);
+        CustomerCreditLimitChange change = Objects.requireNonNull(proposed.change());
+        assertThat(proposed.customer().getCreditLimit()).isEqualByComparingTo("0");
+        assertThat(change.getStatus()).isEqualTo(CreditLimitChangeStatus.PENDING);
+
+        CustomerCreditLimitChange approved = AsTenantUser.callAsUser(
+                tenant,
+                UUID.randomUUID(),
+                () -> changes.approve(change.requireId(), change.getVersion(), null),
+                limitApprover);
+        assertThat(approved.getStatus()).isEqualTo(CreditLimitChangeStatus.APPROVED);
+        Customer set = AsTenantUser.call(tenant, () -> customers.get(draft.requireId()), CUSTOMER_MAKER);
         assertThat(set.getCreditLimit()).isEqualByComparingTo("50000000");
         assertThat(set.getVersion()).as("ETag tăng theo").isGreaterThan(draft.getVersion());
         assertThat(set.getStatus()).as("đặt hạn mức không đổi trạng thái").isEqualTo(PartnerStatus.DRAFT);
 
-        // đang dùng thì đổi được, không duyệt lại
+        // đang dùng thì giảm được ngay, không cần duyệt
         Customer active = AsTenantUser.callAsUser(
                 tenant,
                 UUID.randomUUID(),
                 () -> customers.approve(set.requireId(), set.getVersion()),
                 CUSTOMER_APPROVER);
-        Customer raised = AsTenantUser.call(
+        CustomerService.CreditLimitResult lowered = AsTenantUser.call(
                 tenant,
-                () -> customers.setCreditLimit(active.requireId(), active.getVersion(), new BigDecimal("80000000")),
+                () -> customers.setCreditLimit(
+                        active.requireId(), active.getVersion(), new BigDecimal("30000000"), null),
                 limitOnly);
-        assertThat(raised.getStatus()).isEqualTo(PartnerStatus.ACTIVE);
-        assertThat(raised.getCreditLimit()).isEqualByComparingTo("80000000");
+        assertThat(lowered.change()).isNull();
+        assertThat(lowered.customer().getStatus()).isEqualTo(PartnerStatus.ACTIVE);
+        assertThat(lowered.customer().getCreditLimit()).isEqualByComparingTo("30000000");
 
         // phiên bản cũ: 409 do khóa lạc quan
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant,
-                        () -> customers.setCreditLimit(active.requireId(), active.getVersion(), BigDecimal.ONE),
+                        () -> customers.setCreditLimit(active.requireId(), active.getVersion(), BigDecimal.ONE, null),
                         limitOnly))
                 .isInstanceOf(BusinessException.class);
 
         // ngừng dùng thì không đặt nữa
+        Customer current = lowered.customer();
         Customer inactive = AsTenantUser.call(
-                tenant, () -> customers.deactivate(raised.requireId(), raised.getVersion()), CUSTOMER_MAKER);
+                tenant, () -> customers.deactivate(current.requireId(), current.getVersion()), CUSTOMER_MAKER);
         assertCode(
                 () -> AsTenantUser.call(
                         tenant,
-                        () -> customers.setCreditLimit(inactive.requireId(), inactive.getVersion(), BigDecimal.ONE),
+                        () -> customers.setCreditLimit(
+                                inactive.requireId(), inactive.getVersion(), BigDecimal.ONE, null),
                         limitOnly),
                 MasterDataErrorCode.INVALID_STATE);
     }

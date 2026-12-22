@@ -180,6 +180,28 @@ public abstract class DocumentEntity extends TenantEntity {
         return 0;
     }
 
+    /**
+     * Loại luồng duyệt dùng để chọn {@code plt.approval_flow} (cột {@code doc_type}), khớp {@link #DOCUMENT_TYPE_FORMAT}. Mặc
+     * định là {@link #documentType()}. Chứng từ có trường hợp phải duyệt theo luồng khác (ví dụ đơn bán vượt hạn mức công nợ
+     * đi luồng {@code SALES_ORDER_EXCEPTION}, GĐ 2 D-9) trả loại luồng riêng; bộ cấp số và lịch sử vẫn theo
+     * {@link #documentType()}.
+     * <p>
+     * Như {@link #extraApprovalLevels()}, giá trị phải <b>ổn định suốt một lượt trình</b>: tính một lần lúc trình rồi lưu vào
+     * cột của chứng từ, vì luồng được chọn lại ở mỗi lần duyệt.
+     */
+    public String approvalFlowType() {
+        return documentType();
+    }
+
+    /**
+     * {@code true} khi chứng từ chỉ được trình và duyệt theo một luồng đã cấu hình: tenant chưa có luồng nào khớp
+     * {@link #approvalFlowType()} và giá trị thì {@code 422 MEP-PLT-APPROVAL-FLOW-MISSING}, thay vì rơi về một cấp duyệt
+     * không kiểm vai trò. Mặc định {@code false}. Cũng phải ổn định suốt một lượt trình.
+     */
+    public boolean requiresConfiguredFlow() {
+        return false;
+    }
+
     public UUID getOrgUnitId() {
         return orgUnitId;
     }

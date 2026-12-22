@@ -57,9 +57,11 @@ class ItemApiIT {
                 .andExpect(jsonPath("$.accountingGroup").value("RAW_MATERIAL"))
                 .andExpect(jsonPath("$.tracking").value("NONE"))
                 .andExpect(jsonPath("$.hasExpiry").value(false))
+                .andExpect(jsonPath("$.vatCategory").value("STANDARD"))
                 .andReturn());
 
-        String update = "{\"name\":\"Thép tấm 2mm\",\"accountingGroup\":\"MERCHANDISE\",\"status\":\"ACTIVE\"}";
+        String update = "{\"name\":\"Thép tấm 2mm\",\"accountingGroup\":\"MERCHANDISE\",\"status\":\"ACTIVE\","
+                + "\"vatCategory\":\"REDUCED\"}";
         mvc.perform(put("/api/items/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update)
@@ -72,7 +74,8 @@ class ItemApiIT {
                         .with(user(tenant)))
                 .andExpect(status().isOk())
                 .andExpect(header().string("ETag", "\"1\""))
-                .andExpect(jsonPath("$.accountingGroup").value("MERCHANDISE"));
+                .andExpect(jsonPath("$.accountingGroup").value("MERCHANDISE"))
+                .andExpect(jsonPath("$.vatCategory").value("REDUCED"));
         mvc.perform(put("/api/items/" + id)
                         .header("If-Match", "\"0\"")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -89,6 +92,15 @@ class ItemApiIT {
                         .with(user(tenant)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MEP-API-MALFORMED-BODY"));
+        // bỏ trống loại thuế khi sửa là giữ nguyên (GĐ 2, D-19)
+        mvc.perform(put("/api/items/" + id)
+                        .header("If-Match", "\"1\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"name\":\"Thép tấm 3mm\",\"accountingGroup\":\"MERCHANDISE\",\"status\":\"ACTIVE\"}")
+                        .with(user(tenant)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vatCategory").value("REDUCED"));
 
         mvc.perform(get("/api/items?status=INACTIVE").with(user(tenant)))
                 .andExpect(jsonPath("$.items.length()").value(0));

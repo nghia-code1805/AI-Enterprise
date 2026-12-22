@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
@@ -70,7 +71,8 @@ public class ItemController {
                 request.baseUomId(),
                 request.tracking() == null ? ItemTracking.NONE : request.tracking(),
                 Boolean.TRUE.equals(request.hasExpiry()),
-                request.shelfLifeDays());
+                request.shelfLifeDays(),
+                request.vatCategory());
         return ResponseEntity.created(URI.create("/api/items/" + item.requireId()))
                 .eTag(ETags.of(item))
                 .body(view(item));
@@ -87,7 +89,8 @@ public class ItemController {
                 request.name().strip(),
                 request.accountingGroup(),
                 request.shelfLifeDays(),
-                request.status());
+                request.status(),
+                request.vatCategory());
         return ResponseEntity.ok().eTag(ETags.of(item)).body(view(item));
     }
 
@@ -102,6 +105,7 @@ public class ItemController {
                 item.getTracking(),
                 item.isHasExpiry(),
                 item.getShelfLifeDays(),
+                item.getVatCategory(),
                 item.getStatus());
     }
 
@@ -115,13 +119,15 @@ public class ItemController {
             @NotNull UUID baseUomId,
             @Nullable ItemTracking tracking,
             @Nullable Boolean hasExpiry,
-            @Nullable @Min(1) @Max(36500) Integer shelfLifeDays) {}
+            @Nullable @Min(1) @Max(36500) Integer shelfLifeDays,
+            @Nullable VatCategory vatCategory) {}
 
     public record ItemUpdateRequest(
             @NotBlank @Size(max = 200) String name,
             @NotNull AccountingGroup accountingGroup,
             @Nullable @Min(1) @Max(36500) Integer shelfLifeDays,
-            @NotNull MasterStatus status) {}
+            @NotNull MasterStatus status,
+            @Nullable VatCategory vatCategory) {}
 
     public record ItemView(
             UUID id,
@@ -133,5 +139,6 @@ public class ItemController {
             ItemTracking tracking,
             boolean hasExpiry,
             @Nullable Integer shelfLifeDays,
+            VatCategory vatCategory,
             MasterStatus status) {}
 }

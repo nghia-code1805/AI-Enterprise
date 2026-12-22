@@ -200,6 +200,7 @@ class MepSecurityPropertiesTest {
                         "masterdata.supplier:approve",
                         "masterdata.customer:cancel",
                         "masterdata.customer-credit-limit:update",
+                        "masterdata.customer-credit-limit:approve",
                         "masterdata.supplier:cancel",
                         "masterdata.customer-supplier-link:read",
                         "masterdata.customer-supplier-link:approve",

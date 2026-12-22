@@ -8,9 +8,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.MasterDataKind;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;
+import vn.mep.masterdata.internal.MasterDataUsageGuard;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
@@ -33,13 +35,16 @@ public class WarehouseService {
     private final OrgUnitDirectory orgUnits;
     private final MasterDataLocks locks;
     private final PlatformApi platform;
+    private final MasterDataUsageGuard usage;
 
     WarehouseService(
             WarehouseRepository warehouses,
             LocationRepository locations,
             OrgUnitDirectory orgUnits,
             MasterDataLocks locks,
-            PlatformApi platform) {
+            PlatformApi platform,
+            MasterDataUsageGuard usage) {
+        this.usage = usage;
         this.warehouses = warehouses;
         this.locations = locations;
         this.orgUnits = orgUnits;
@@ -90,6 +95,9 @@ public class WarehouseService {
             throw new BusinessException(
                     MasterDataErrorCode.HAS_ACTIVE_CHILDREN,
                     "Kho \"" + warehouse.getName() + "\" còn vị trí đang dùng; ngừng dùng các vị trí trước");
+        }
+        if (status == MasterStatus.INACTIVE && warehouse.getStatus() == MasterStatus.ACTIVE) {
+            usage.requireDeactivatable(MasterDataKind.WAREHOUSE, id, "kho \"" + warehouse.getName() + "\"");
         }
         warehouse.update(name, orgUnitId, address, status);
         Warehouse saved = warehouses.saveAndFlush(warehouse);

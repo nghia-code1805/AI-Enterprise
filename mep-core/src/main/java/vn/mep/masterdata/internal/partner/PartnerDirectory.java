@@ -1,5 +1,6 @@
 package vn.mep.masterdata.internal.partner;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
@@ -10,8 +11,10 @@ import vn.mep.masterdata.CurrencyInfo;
 import vn.mep.masterdata.ExchangeRateInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.SupplierBankAccountInfo;
+import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.masterdata.internal.currency.CurrencyReader;
+import vn.mep.masterdata.internal.item.VatRates;
 
 /**
  * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng; ngoại tệ và tỷ giá
@@ -26,7 +29,10 @@ class PartnerDirectory implements MasterDataApi {
     private final JdbcClient jdbc;
     private final CurrencyReader currencies;
 
-    PartnerDirectory(JdbcClient jdbc, CurrencyReader currencies) {
+    private final VatRates vatRates;
+
+    PartnerDirectory(JdbcClient jdbc, CurrencyReader currencies, VatRates vatRates) {
+        this.vatRates = vatRates;
         this.jdbc = jdbc;
         this.currencies = currencies;
     }
@@ -128,6 +134,11 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public ExchangeRateInfo exchangeRate(String code, LocalDate onDate) {
         return currencies.exchangeRate(code, onDate);
+    }
+
+    @Override
+    public BigDecimal vatRate(VatCategory category, LocalDate onDate) {
+        return vatRates.rate(category, onDate);
     }
 
     private boolean exists(String sql, UUID id) {

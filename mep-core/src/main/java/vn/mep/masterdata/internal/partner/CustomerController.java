@@ -92,13 +92,26 @@ public class CustomerController {
                 request.paymentTermDays()));
     }
 
-    /** Đặt hạn mức công nợ: quyền riêng {@code masterdata.customer-credit-limit:update}, kiểm ở service. */
+    /**
+     * Đặt hạn mức công nợ: quyền riêng {@code masterdata.customer-credit-limit:update}, kiểm ở service. Giảm hoặc giữ thì có hiệu
+     * lực ngay ({@code 200}). Tăng thì thành đề nghị chờ người khác duyệt (ADR 0050): {@code 202}, hạn mức trong thân chưa đổi,
+     * {@code Location} trỏ tới đề nghị ở {@code /api/customer-credit-limit-changes/{id}}.
+     */
     @PutMapping("/{id}/credit-limit")
     public ResponseEntity<CustomerView> setCreditLimit(
             @PathVariable UUID id,
             @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
             @Valid @RequestBody CustomerCreditLimitRequest request) {
-        return ok(service.setCreditLimit(id, ETags.parseIfMatch(ifMatch), request.creditLimit()));
+        CustomerService.CreditLimitResult result = service.setCreditLimit(
+                id, ETags.parseIfMatch(ifMatch), request.creditLimit(), blankToNull(request.reason()));
+        CustomerCreditLimitChange change = result.change();
+        if (change == null) {
+            return ok(result.customer());
+        }
+        return ResponseEntity.accepted()
+                .location(URI.create("/api/customer-credit-limit-changes/" + change.requireId()))
+                .eTag(ETags.of(result.customer()))
+                .body(view(result.customer()));
     }
 
     @PostMapping("/{id}/cancel")
@@ -171,10 +184,15 @@ public class CustomerController {
             @Nullable @Size(max = 500) String address,
             @NotNull @Min(0) @Max(365) Integer paymentTermDays) {}
 
-    /** Hạn mức công nợ phải thu, VND scale 0 (chuỗi trên dây). */
+    /**
+     * Hạn mức công nợ phải thu, VND scale 0 (chuỗi trên dây). {@code reason} bắt buộc (10–500 ký tự) khi tăng hạn mức, bỏ qua khi
+     * giảm.
+     */
     public record CustomerCreditLimitRequest(
             @NotNull @DecimalMin("0") @Digits(integer = 19, fraction = 0)
-            BigDecimal creditLimit) {}
+            BigDecimal creditLimit,
+
+            @Nullable @Size(max = 500) String reason) {}
 
     public record CustomerView(
             UUID id,

@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
+import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.masterdata.internal.item.AccountingGroup;
 import vn.mep.masterdata.internal.item.ItemRepository;
@@ -56,7 +57,12 @@ class ItemImportTarget implements ImportTarget {
                     "Có hạn dùng: yes hoặc no (bỏ trống là no); có hạn dùng thì phải theo dõi theo lô",
                     "no"),
             new ImportColumn(
-                    "shelf_life_days", false, "Số ngày hạn dùng, 1 đến 36500; chỉ cho mặt hàng có hạn dùng", ""));
+                    "shelf_life_days", false, "Số ngày hạn dùng, 1 đến 36500; chỉ cho mặt hàng có hạn dùng", ""),
+            new ImportColumn(
+                    "vat_category",
+                    false,
+                    "Loại thuế GTGT (bỏ trống là STANDARD): STANDARD, REDUCED, ZERO, EXEMPT hoặc NOT_DECLARED",
+                    "STANDARD"));
 
     private final ItemRepository items;
     private final UomRepository uoms;
@@ -130,7 +136,8 @@ class ItemImportTarget implements ImportTarget {
                     uom.requireId(),
                     parsed.tracking(),
                     parsed.hasExpiry(),
-                    parsed.shelfLifeDays());
+                    parsed.shelfLifeDays(),
+                    parsed.vatCategory());
         }
     }
 
@@ -172,10 +179,11 @@ class ItemImportTarget implements ImportTarget {
         ItemTracking tracking = row.enumValue("tracking", ItemTracking.class, ItemTracking.NONE);
         boolean hasExpiry = row.bool("has_expiry", false);
         Integer shelfLife = row.optionalInteger("shelf_life_days", 1, 36500);
+        VatCategory vatCategory = row.optionalEnum("vat_category", VatCategory.class);
         if (!row.ok() || code == null || name == null || type == null || uomCode == null || tracking == null) {
             return null;
         }
-        return new Parsed(code, name, type, group, uomCode, tracking, hasExpiry, shelfLife);
+        return new Parsed(code, name, type, group, uomCode, tracking, hasExpiry, shelfLife, vatCategory);
     }
 
     private record Parsed(
@@ -186,5 +194,6 @@ class ItemImportTarget implements ImportTarget {
             String baseUomCode,
             ItemTracking tracking,
             boolean hasExpiry,
-            @Nullable Integer shelfLifeDays) {}
+            @Nullable Integer shelfLifeDays,
+            @Nullable VatCategory vatCategory) {}
 }

@@ -1,5 +1,6 @@
 package vn.mep.masterdata;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
@@ -81,4 +82,14 @@ public interface MasterDataApi {
      * @throws vn.mep.platform.kernel.BusinessException {@code MEP-MD-EXCHANGE-RATE-NOT-FOUND} (422) khi chưa có tỷ giá
      */
     ExchangeRateInfo exchangeRate(String code, LocalDate onDate);
+
+    /**
+     * Thuế suất GTGT (phần trăm, {@code 10} là 10%) của loại thuế {@code category} ở ngày chứng từ {@code onDate}: tra
+     * {@link VatCategory#legalParamKey()} ở {@code plt.legal_param}; loại không tính thuế ({@code EXEMPT}, {@code NOT_DECLARED})
+     * trả {@code 0} mà không tra. Đưa thẳng vào {@code Amounts.vndPercentOf}.
+     *
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-PLT-LEGAL-PARAM-NOT-FOUND} (422) khi chưa có thuế suất có hiệu
+     *     lực ở ngày đó (không có thuế suất mặc định)
+     */
+    BigDecimal vatRate(VatCategory category, LocalDate onDate);
 }

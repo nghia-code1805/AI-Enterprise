@@ -25,7 +25,9 @@ class SingleStepApprovalFlowResolverTest {
                 SeparationLevel.FULL,
                 null,
                 approvedLevels,
-                extraLevels);
+                extraLevels,
+                "PAYMENT",
+                false);
     }
 
     @Test

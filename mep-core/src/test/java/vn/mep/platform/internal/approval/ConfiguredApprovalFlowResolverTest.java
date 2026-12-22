@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import vn.mep.platform.internal.document.ApprovalOutcome;
 import vn.mep.platform.internal.document.DocumentRef;
 import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.SeparationLevel;
 
 /**
@@ -34,6 +35,10 @@ class ConfiguredApprovalFlowResolverTest {
     private final UUID lastRole = UUID.randomUUID();
 
     private static DocumentRef ref(int approvedLevels, int extraLevels) {
+        return ref(approvedLevels, extraLevels, "PAYMENT", false);
+    }
+
+    private static DocumentRef ref(int approvedLevels, int extraLevels, String flowType, boolean requiresFlow) {
         return new DocumentRef(
                 UUID.randomUUID(),
                 "PAYMENT",
@@ -44,7 +49,9 @@ class ConfiguredApprovalFlowResolverTest {
                 SeparationLevel.FULL,
                 new BigDecimal("1000000"),
                 approvedLevels,
-                extraLevels);
+                extraLevels,
+                flowType,
+                requiresFlow);
     }
 
     private void twoLevelFlow() {
@@ -114,5 +121,41 @@ class ConfiguredApprovalFlowResolverTest {
 
         assertThat(resolver.onApprove(ref(0, 1), approver)).isEqualTo(ApprovalOutcome.PENDING);
         assertThat(resolver.onApprove(ref(1, 1), approver)).isEqualTo(ApprovalOutcome.APPROVED);
+    }
+
+    @Test
+    void theFlowIsSelectedByTheApprovalFlowTypeNotTheDocumentType() {
+        ApprovalFlow flow = mock(ApprovalFlow.class);
+        when(flow.requireId()).thenReturn(UUID.randomUUID());
+        when(flow.getName()).thenReturn("Đơn ngoại lệ");
+        when(flows.matching(eq("PAYMENT_EXCEPTION"), any())).thenReturn(List.of(flow));
+        ApprovalFlowLevel one = mock(ApprovalFlowLevel.class);
+        when(one.getRoleId()).thenReturn(firstRole);
+        ApprovalFlowLevel two = mock(ApprovalFlowLevel.class);
+        when(two.getRoleId()).thenReturn(lastRole);
+        when(levels.findByFlowIdOrderByLevelNo(any())).thenReturn(List.of(one, two));
+        approverHolds(firstRole, lastRole);
+
+        DocumentRef first = ref(0, 0, "PAYMENT_EXCEPTION", true);
+        assertThat(resolver.onSubmit(first)).isEqualTo(ApprovalOutcome.PENDING);
+        assertThat(resolver.onApprove(first, approver)).isEqualTo(ApprovalOutcome.PENDING);
+        assertThat(resolver.onApprove(ref(1, 0, "PAYMENT_EXCEPTION", true), approver))
+                .isEqualTo(ApprovalOutcome.APPROVED);
+    }
+
+    @Test
+    void aDocumentRequiringAConfiguredFlowIsRefusedWhenNoFlowMatches() {
+        when(flows.matching(eq("PAYMENT_EXCEPTION"), any())).thenReturn(List.of());
+
+        DocumentRef ref = ref(0, 0, "PAYMENT_EXCEPTION", true);
+        assertThatThrownBy(() -> resolver.onSubmit(ref))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(DocumentErrorCode.APPROVAL_FLOW_MISSING));
+        // Luồng bị ngừng dùng sau lúc trình: lần duyệt cũng bị từ chối, không rơi về một cấp.
+        assertThatThrownBy(() -> resolver.onApprove(ref, approver))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(DocumentErrorCode.APPROVAL_FLOW_MISSING));
     }
 }

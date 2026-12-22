@@ -306,6 +306,76 @@ class ApprovalFlowIT {
     }
 
     @Test
+    void exceptionVoucherFollowsTheFlowOfItsOwnFlowType() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID normalRole = role(tenant);
+        UUID managerRole = role(tenant);
+        UUID directorRole = role(tenant);
+        UUID normalApprover = userWithRole(tenant, normalRole, null);
+        UUID manager = userWithRole(tenant, managerRole, null);
+        UUID director = userWithRole(tenant, directorRole, null);
+        createFlow(tenant, "Thường", null, null, 1, normalRole);
+        asFlowAdmin(
+                tenant,
+                () -> flows.create(
+                        SampleVoucher.EXCEPTION_FLOW_TYPE,
+                        "Ngoại lệ",
+                        null,
+                        null,
+                        1,
+                        true,
+                        List.of(managerRole, directorRole)));
+        UUID normal = pendingVoucher(tenant, "5000", "SV");
+        UUID exception = pendingVoucher(tenant, "5000", SampleVoucher.EXCEPTION_CODE_PREFIX);
+
+        BusinessException normalApproverRefused =
+                thrown(() -> as(tenant, normalApprover, () -> vouchers.approve(exception)), BusinessException.class);
+        assertThat(normalApproverRefused.errorCode()).isEqualTo(DocumentErrorCode.APPROVER_NOT_ELIGIBLE);
+        assertThat(as(tenant, manager, () -> vouchers.approve(exception))).isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        assertThat(as(tenant, director, () -> vouchers.approve(exception))).isEqualTo(DocumentStatus.APPROVED);
+        // Số chứng từ vẫn theo loại chứng từ, không theo loại luồng.
+        assertThat(docNoOf(tenant, exception)).startsWith("SV-");
+        assertThat(as(tenant, normalApprover, () -> vouchers.approve(normal))).isEqualTo(DocumentStatus.APPROVED);
+    }
+
+    @Test
+    void exceptionVoucherCannotBeSubmittedWithoutAConfiguredFlow() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID creator = UUID.randomUUID();
+        SampleVoucher voucher = as(
+                tenant,
+                creator,
+                () -> vouchers.create(ORG_UNIT, LocalDate.of(2026, 3, 15), "EXC-NOFLOW", new BigDecimal("5000")));
+
+        BusinessException refused =
+                thrown(() -> as(tenant, creator, () -> vouchers.submit(voucher.requireId())), BusinessException.class);
+
+        assertThat(refused.errorCode()).isEqualTo(DocumentErrorCode.APPROVAL_FLOW_MISSING);
+        assertThat(statusOf(tenant, voucher.requireId())).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void deactivatingTheExceptionFlowAfterSubmitBlocksTheApproval() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID managerRole = role(tenant);
+        UUID manager = userWithRole(tenant, managerRole, null);
+        ApprovalFlowService.FlowDetail flow = asFlowAdmin(
+                tenant,
+                () -> flows.create(
+                        SampleVoucher.EXCEPTION_FLOW_TYPE, "Ngoại lệ", null, null, 1, true, List.of(managerRole)));
+        UUID exception = pendingVoucher(tenant, "5000", SampleVoucher.EXCEPTION_CODE_PREFIX);
+        asFlowAdmin(
+                tenant,
+                () -> flows.update(flow.flow().requireId(), 0, "Ngoại lệ", null, null, 1, false, List.of(managerRole)));
+
+        BusinessException refused =
+                thrown(() -> as(tenant, manager, () -> vouchers.approve(exception)), BusinessException.class);
+
+        assertThat(refused.errorCode()).isEqualTo(DocumentErrorCode.APPROVAL_FLOW_MISSING);
+        assertThat(statusOf(tenant, exception)).isEqualTo("PENDING_APPROVAL");
+    }
+
+    @Test
     void inactiveFlowIsIgnored() {
         UUID tenant = TenantFixtures.newTenant();
         UUID roleOne = role(tenant);
@@ -603,6 +673,10 @@ class ApprovalFlowIT {
     }
 
     private UUID pendingVoucher(UUID tenant, String amount) {
+        return pendingVoucher(tenant, amount, "SV");
+    }
+
+    private UUID pendingVoucher(UUID tenant, String amount, String codePrefix) {
         UUID creator = UUID.randomUUID();
         SampleVoucher voucher = as(
                 tenant,
@@ -610,7 +684,7 @@ class ApprovalFlowIT {
                 () -> vouchers.create(
                         ORG_UNIT,
                         LocalDate.of(2026, 3, 15),
-                        "SV" + UUID.randomUUID().toString().substring(0, 8),
+                        codePrefix + UUID.randomUUID().toString().substring(0, 8),
                         new BigDecimal(amount)));
         as(tenant, creator, () -> vouchers.submit(voucher.requireId()));
         return voucher.requireId();

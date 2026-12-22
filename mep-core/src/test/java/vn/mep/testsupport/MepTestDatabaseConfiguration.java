@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistrar;
+import vn.mep.testsupport.sample.MasterDataUsageProbe;
 import vn.mep.testsupport.sample.SampleVoucherController;
 import vn.mep.testsupport.sample.SampleVoucherService;
 
@@ -29,10 +30,11 @@ import vn.mep.testsupport.sample.SampleVoucherService;
  * Cũng nạp sẵn service/controller của chứng từ mẫu ({@link SampleVoucherService}, {@link SampleVoucherController}): khung
  * chứng từ cần một endpoint để kiểm lỗi đầu–cuối, mà thêm bằng {@code @Import} ở từng test sẽ tách context Spring (mỗi context
  * giữ một pool kết nối). Số chứng từ do bộ cấp số thật của {@code platform} cấp ({@code plt.doc_sequence}); controller
- * {@code @Hidden} nên không vào {@code openapi.json}.
+ * {@code @Hidden} nên không vào {@code openapi.json}. Cùng lý do, nạp sẵn {@link MasterDataUsageProbe} (cổng
+ * {@code MasterDataUsage} của test, mặc định không báo bản ghi nào đang được dùng).
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({SampleVoucherService.class, SampleVoucherController.class})
+@Import({SampleVoucherService.class, SampleVoucherController.class, MasterDataUsageProbe.class})
 public class MepTestDatabaseConfiguration {
 
     /** Thư mục migration của test (schema {@code tst}); không nằm trong JAR chạy thật. */
