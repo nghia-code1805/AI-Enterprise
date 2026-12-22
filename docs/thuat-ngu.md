@@ -30,6 +30,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Các trường chung mà sự kiện mang bút toán phải có (`documentType`, `documentId`, `docNo`, `docDate`, `orgUnitId`; ADR 0033) | `PostableEvent` | — | platform (`kernel`) |
 | Dòng lịch sử chứng từ trả cho module nghiệp vụ | `DocumentHistoryEntry` | `plt.document_event` (`DocumentLifecycle.history`) | platform |
 | Cổng đòi đăng nhập hai lớp trong code nghiệp vụ | `StepUp` | `platform.kernel.StepUp` (cài ở `internal.security`) | platform |
+| Việc gửi sang hệ thống ngoài qua integration-gateway và kết quả gateway ghi về (ADR 0049) | `IntegrationJob`, `IntegrationResult` | `plt.integration_job`, `plt.integration_result` | platform |
+| Cổng áp kết quả tích hợp của một loại việc, module nghiệp vụ cài (ADR 0049) | `IntegrationResultHandler` | — | platform (`kernel`) |
+| Cổng gọi nhà cung cấp hóa đơn điện tử ở gateway (ADR 0049) | `EInvoiceProvider` | — | integration-gateway |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý có ngày hiệu lực (chỉ bên vận hành thêm dòng, ADR 0027) | `LegalParamValue` (kết quả tra), `LegalParamService` | `plt.legal_param` | platform |
 | Tra tham số pháp lý theo ngày nghiệp vụ | `PlatformApi.legalParam` | — | platform |
@@ -46,6 +49,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Loại danh mục nhập hàng loạt (cổng cắm do module làm chủ cài: `CUSTOMER`, `SUPPLIER`, `ITEM`, `WAREHOUSE`) | `ImportTarget` | — | platform (`kernel`), cài ở masterdata |
 | Đơn vị tổ chức (pháp nhân, chi nhánh, nhà máy, phân xưởng, phòng ban, trung tâm chi phí) | `OrgUnit` | `md.org_unit` | masterdata |
 | Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
+| Đề nghị tăng hạn mức công nợ chờ duyệt (ADR 0050) | `CustomerCreditLimitChange` | `md.customer_credit_limit_change` | masterdata |
 | Phần chung của khách hàng và nhà cung cấp (lớp nền `@MappedSuperclass`, **không phải bảng**: hai bảng vẫn riêng, ADR 0008) | `Partner` | — | masterdata |
 | Trạng thái của khách hàng, nhà cung cấp (`DRAFT` chờ duyệt, `ACTIVE`, `INACTIVE` = ngừng dùng, `CANCELLED` = bản nháp đã hủy; khác `MasterStatus` vì có bước duyệt) | `PartnerStatus` | cột `status` của `md.customer`, `md.supplier` | masterdata |
 | Liên kết bù trừ khách hàng – nhà cung cấp | `CustomerSupplierLink` | `md.customer_supplier_link` | masterdata |
@@ -69,11 +73,13 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Đơn bán hàng | `SalesOrder`, `SalesOrderLine` | `sal.sales_order`, `sal.sales_order_line` | sales |
 | Hóa đơn bán (GTGT, điện tử) | `Invoice`, `InvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
 | Hàng bán bị trả lại | `SalesReturn` | `sal.sales_return` | sales |
+| Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |
 | Đề nghị mua | `Requisition` | `pur.requisition` | purchasing |
 | Yêu cầu báo giá | `Rfq` | `pur.rfq` | purchasing |
 | Đơn mua (PO) | `PurchaseOrder`, `PurchaseOrderLine` | `pur.purchase_order`, `pur.purchase_order_line` | purchasing |
 | Hóa đơn mua vào | `SupplierInvoice` | `pur.supplier_invoice` | purchasing |
-| Phiếu kho (nhập, xuất, chuyển, kiểm kê) | `StockMove` | `inv.stock_move` | inventory |
+| Phiếu kho (nhập, xuất, chuyển, kiểm kê; thủ kho lập, ADR 0046) | `StockMove`, `StockMoveLine` | `inv.stock_move`, `inv.stock_move_line` | inventory |
+| Cổng chứng từ nguồn của phiếu kho (đơn mua, đơn bán), module nguồn cài (ADR 0046) | `StockMoveSource` | — | inventory (khai), purchasing, sales (cài) |
 | Tồn kho | `StockBalance` | `inv.stock_balance` | inventory |
 | Lô hàng | `Lot` | `inv.lot` | inventory |
 | Giữ hàng | `Reservation` | `inv.reservation` | inventory |

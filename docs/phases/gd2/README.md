@@ -1,7 +1,8 @@
 # GĐ 2 · Mua – Bán – Kho (MVP)
 
-- **Trạng thái:** Chưa bắt đầu (chờ qua cổng GĐ 1)
+- **Trạng thái:** Đang làm: tài liệu trước khi code (GĐ 1 đã qua cổng)
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.1, 4.2](../../spec/04-quy-trinh.md), [mục 6](../../spec/06-hach-toan.md), [mục 9.7](../../spec/09-kien-truc.md)
+- **Tài liệu trước khi code:** [bản yêu cầu](yeu-cau.md) (đã duyệt 2026-12-22) và [ADR 0046](../../adr/0046-phieu-kho-va-gia-xuat-kho.md)–[0050](../../adr/0050-tang-han-muc-cong-no-can-duyet.md); [bản thiết kế](thiet-ke.md) (đã duyệt 2026-12-22); [bộ số liệu cổng](data/README.md)
 - **Module chạm tới:** purchasing (`pur`), sales (`sal`), inventory (`inv`), integration-gateway (hóa đơn điện tử)
 
 ## Phạm vi (theo lộ trình)
@@ -14,21 +15,24 @@
 - [ ] Mua: đề nghị mua, RFQ, đơn mua duyệt theo hạn mức, nhận hàng + IQC, hóa đơn mua vào, đối chiếu 3 chiều; sự kiện PUR-GR, PUR-INV, PUR-SVC, FA-ACQ
 - [ ] Bán: bảng giá, báo giá, đơn bán (hạn mức công nợ + ATP), giao hàng, hóa đơn điện tử qua gateway (trạng thái "chờ phát hành" khi lỗi), hàng trả lại; sự kiện SAL-DLV, SAL-INV, SAL-RET
 - [ ] Kiểm kê: INV-ADJ (duyệt bởi kế toán trưởng và giám đốc), INV-OH
-- [ ] **Quyết định cần chốt:** sales đọc dư nợ phải thu để kiểm tra hạn mức mà không tạo vòng phụ thuộc với accounting — viết ADR mới (xem hệ quả của [ADR 0003](../../adr/0003-hach-toan-qua-su-kien-va-posting-rule.md))
-- [ ] **Quyết định cần chốt:** sửa hạn mức công nợ (và tên, mã số thuế) của khách hàng đã `ACTIVE` có cần duyệt lại hoặc quyền riêng không; thủ kho có ghi được vị trí của kho khác không ([ADR 0028](../../adr/0028-du-lieu-chu-md.md))
+- [x] **Quyết định cần chốt:** sales đọc dư nợ phải thu để kiểm tra hạn mức mà không tạo vòng phụ thuộc với accounting — viết ADR mới (xem hệ quả của [ADR 0003](../../adr/0003-hach-toan-qua-su-kien-va-posting-rule.md)). Chốt ở [ADR 0047](../../adr/0047-han-muc-cong-no-dao-phu-thuoc.md): đảo phụ thuộc, `sales` khai `ReceivableExposure`, `accounting` cài
+- [x] **Quyết định cần chốt:** sửa hạn mức công nợ (và tên, mã số thuế) của khách hàng đã `ACTIVE` có cần duyệt lại hoặc quyền riêng không; thủ kho có ghi được vị trí của kho khác không ([ADR 0028](../../adr/0028-du-lieu-chu-md.md)). Chốt ở [ADR 0050](../../adr/0050-tang-han-muc-cong-no-can-duyet.md): tăng hạn mức cần người khác duyệt, giảm có hiệu lực ngay; tên và mã số thuế giữ khóa sau duyệt; ghi vị trí lọc theo đơn vị của kho (ADR 0028, đã cài)
 - [ ] `GET /api/updates?since=` cho thông báo chờ duyệt, trạng thái hóa đơn điện tử ([ADR 0007](../../adr/0007-polling-15-giay.md))
 - [ ] Nhập tồn kho đầu kỳ và đơn hàng đang dở ([mục 11.1](../../spec/11-so-du-dau-ky.md))
 
 ## Cổng kiểm tra (Cổng MVP — có thể bán sau cổng này)
 
 - [ ] Chạy hết vòng bán và vòng mua
-- [ ] Tồn trên sổ kho bằng số dư TK 152, 155, 156
+- [ ] Tồn trên sổ kho bằng số dư TK 152, 155, 156 (mở rộng thêm 153, 157 theo Q-14 của [bản yêu cầu](yeu-cau.md))
 
 ## Bộ số liệu mẫu để qua cổng
 
-Chưa có. Đặt kịch bản vòng bán/mua và bảng đối chiếu tồn – sổ cái vào `docs/phases/gd2/data/`.
+[`data/README.md`](data/README.md): 26 nghiệp vụ quý 1/2027 (vòng mua, vòng bán, gửi đại lý, trả lại, xuất dùng chung, kiểm kê), bút toán, tồn, công nợ và đối chiếu tồn – sổ cái mong đợi, tính tay cho bình quân di động và FIFO. Test cổng `Gd2GateIT` (lát 6).
 
 ## Nhật ký
 
 | Ngày | Việc đã làm | Ghi chú |
 |---|---|---|
+| 2026-12-22 | Bản yêu cầu [`yeu-cau.md`](yeu-cau.md) (mã yêu cầu K/M/B/C, 20 điểm cần chốt Q-1…Q-20); người dùng chốt cả 20 phương án đề xuất; ghi năm ADR 0046–0050 | Chưa có code |
+| 2026-12-22 | Bản thiết kế [`thiet-ke.md`](thiet-ke.md): module và phụ thuộc, bảng, vòng đời, khóa, giá xuất, quy tắc hạch toán mặc định, quyền, bảy lát (0–6) và 19 quyết định thiết kế D-1…D-19; chỉnh ADR 0046, 0048, 0049 (chưa commit) theo D-1, D-3, D-4, D-10 | Người dùng duyệt (cả D-1…D-19). Chưa có code |
+| 2026-12-22 | Bộ số liệu cổng [`data/README.md`](data/README.md): 26 nghiệp vụ, số tính tay kiểm lại bằng `Decimal` (bình quân di động: tồn 38.500.000, 632 80.400.000; FIFO: tồn 38.800.000, 632 80.100.000) | Tài liệu 4/4 xong. Kế tiếp: lát 0 |
