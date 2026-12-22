@@ -73,8 +73,14 @@ public class AccountService {
      */
     @PreAuthorize("hasAuthority('accounting.account:create')")
     @Transactional
-    public Account create(String code, String name, String catalogCode, @Nullable UUID parentId) {
+    public Account create(
+            String code,
+            String name,
+            String catalogCode,
+            @Nullable UUID parentId,
+            @Nullable AccountReportTag reportTag) {
         requireExtends(code, catalogCode);
+        requireTagAllowed(reportTag, catalogCode);
         locks.exclusive(AccountingLocks.ACCOUNT_TREE);
         String systemCode = requireOpenLeaf(catalogCode);
         Ancestor ancestor = nearestAncestor(code);
@@ -107,7 +113,7 @@ public class AccountService {
                     "Đã có tài khoản chi tiết mang số hiệu bắt đầu bằng \"" + code
                             + "\"; tài khoản tổng hợp phải tạo trước các tài khoản con của nó");
         }
-        Account saved = accounts.saveAndFlush(new Account(code, name, catalogCode, systemCode, parentId));
+        Account saved = accounts.saveAndFlush(new Account(code, name, catalogCode, systemCode, parentId, reportTag));
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
     }
@@ -117,15 +123,17 @@ public class AccountService {
      * tài khoản cha đang dùng. Khóa cây tài khoản <b>trước</b> khi khóa dòng, cùng thứ tự với {@link #create}, để hai thao tác
      * không chờ nhau vòng tròn.
      *
-     * @throws BusinessException {@code HAS_ACTIVE_CHILDREN}, {@code ACCOUNT_HAS_BALANCE}, {@code PARENT_INVALID}, hoặc 409 khi
+     * @throws BusinessException {@code HAS_ACTIVE_CHILDREN}, {@code ACCOUNT_HAS_BALANCE}, {@code PARENT_INVALID}, {@code REPORT_TAG_INVALID}, hoặc 409 khi
      *     {@code expectedVersion} lệch
      */
     @PreAuthorize("hasAuthority('accounting.account:update')")
     @Transactional
-    public Account update(UUID id, long expectedVersion, String name, AccountStatus status) {
+    public Account update(
+            UUID id, long expectedVersion, String name, AccountStatus status, @Nullable AccountReportTag reportTag) {
         locks.exclusive(AccountingLocks.ACCOUNT_TREE);
         Account account = accounts.findForUpdate(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(account, expectedVersion);
+        requireTagAllowed(reportTag, account.getCatalogCode());
         if (status == AccountStatus.INACTIVE && account.getStatus() == AccountStatus.ACTIVE) {
             if (accounts.countByParentIdAndStatus(id, AccountStatus.ACTIVE) > 0) {
                 throw new BusinessException(
@@ -155,10 +163,20 @@ public class AccountService {
                 }
             }
         }
-        account.update(name, status);
+        account.update(name, status, reportTag);
         Account saved = accounts.saveAndFlush(account);
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
+    }
+
+    /** Nhãn báo cáo tài chính chỉ đặt được dưới các nút danh mục của nhãn đó (ADR 0043). */
+    private static void requireTagAllowed(@Nullable AccountReportTag reportTag, String catalogCode) {
+        if (reportTag != null && !reportTag.allowedFor(catalogCode)) {
+            throw new BusinessException(
+                    AccountingErrorCode.REPORT_TAG_INVALID,
+                    "Nhãn " + reportTag + " không đặt được cho tài khoản dưới \"" + catalogCode + "\"; chỉ dưới "
+                            + String.join(", ", reportTag.allowedPrefixes()));
+        }
     }
 
     private record Ancestor(UUID id, String code) {}

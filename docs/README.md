@@ -69,6 +69,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0040](adr/0040-khau-tru-thue-gtgt.md) | Khấu trừ thuế GTGT cuối tháng ACC-VAT (GĐ 1): chứng từ chạy tháng do người dùng lập có duyệt, hệ thống tính số khấu trừ (số nhỏ hơn giữa dư Nợ 133 và dư Có 33311) từ số dư sổ cái, ghi Nợ 33311 / Có 133; đúng thứ tự tháng, đảo cần MFA |
 | [0041](adr/0041-ngoai-te-ty-gia-va-danh-gia-lai-acc-fx.md) | Ngoại tệ, tỷ giá và đánh giá lại ACC-FX (GĐ 1): `md.currency`/`md.exchange_rate`, tỷ giá VND/1 ngoại tệ scale 4, chiều ngoại tệ trên dòng sổ cái và phiếu kế toán, chứng từ chạy tháng đánh giá lại Nợ/Có 413 rồi kết chuyển 515/635; công nợ 131/331 ngoại tệ để GĐ 2 |
 | [0042](adr/0042-ket-chuyen-xac-dinh-ket-qua-acc-close.md) | Kết chuyển xác định kết quả kinh doanh ACC-CLOSE (GĐ 1): chứng từ chạy tháng 521 → 511, doanh thu và chi phí → 911, 911 → 4212, bút toán nguồn `CLOSING`, chứng từ bổ sung thay cho đảo, khóa kỳ chặn khi còn số dư chưa kết chuyển; 4212 → 4211 đầu năm để việc riêng |
+| [0043](adr/0043-bao-cao-tai-chinh-tt99.md) | Báo cáo tài chính B01, B02, B03 theo TT99 (GĐ 1): tính từ sổ cái lúc xem (không lưu bản), mẫu chỉ tiêu là dữ liệu trong code với phép đọc số dư theo số hiệu hoặc theo đối tượng, nhãn báo cáo trên tài khoản chi tiết (dài hạn, tương đương tiền, lãi vay), LCTT trực tiếp suy từ đối ứng, xuất PDF (PDFBox) và Excel; lưu bản ký để việc riêng |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

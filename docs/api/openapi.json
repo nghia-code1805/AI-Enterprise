@@ -25,15 +25,34 @@
               "string",
               "null"
             ]
+          },
+          "reportTag" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/AccountReportTag"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
           "catalogCode",
           "code",
           "name",
-          "parentId"
+          "parentId",
+          "reportTag"
         ],
         "type" : "object"
+      },
+      "AccountReportTag" : {
+        "enum" : [
+          "LONG_TERM",
+          "CASH_EQUIVALENT",
+          "INTEREST"
+        ],
+        "type" : "string"
       },
       "AccountRequestStatus" : {
         "enum" : [
@@ -149,12 +168,23 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "reportTag" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/AccountReportTag"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/AccountStatus"
           }
         },
         "required" : [
           "name",
+          "reportTag",
           "status"
         ],
         "type" : "object"
@@ -181,6 +211,16 @@
               "null"
             ]
           },
+          "reportTag" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/AccountReportTag"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/AccountStatus"
           },
@@ -194,6 +234,7 @@
           "id",
           "name",
           "parentId",
+          "reportTag",
           "status",
           "systemCode"
         ],
@@ -3144,6 +3185,135 @@
         },
         "required" : [
           "field",
+          "message"
+        ],
+        "type" : "object"
+      },
+      "FinancialStatement" : {
+        "properties" : {
+          "companyName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "currentLabel" : {
+            "type" : "string"
+          },
+          "form" : {
+            "$ref" : "#/components/schemas/FinancialStatementForm"
+          },
+          "formCode" : {
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FinancialStatementLine"
+            },
+            "type" : "array"
+          },
+          "official" : {
+            "type" : "boolean"
+          },
+          "previousLabel" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "warnings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FinancialStatementWarning"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "companyName",
+          "currentLabel",
+          "form",
+          "formCode",
+          "from",
+          "lines",
+          "official",
+          "previousLabel",
+          "title",
+          "to",
+          "warnings"
+        ],
+        "type" : "object"
+      },
+      "FinancialStatementForm" : {
+        "enum" : [
+          "B01",
+          "B02",
+          "B03"
+        ],
+        "type" : "string"
+      },
+      "FinancialStatementLine" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "current" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "level" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "previous" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "code",
+          "current",
+          "level",
+          "name",
+          "previous"
+        ],
+        "type" : "object"
+      },
+      "FinancialStatementWarning" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "entryIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "entryIds",
           "message"
         ],
         "type" : "object"
@@ -8855,6 +9025,13 @@
         },
         "type" : "object"
       },
+      "StatementFileFormat" : {
+        "enum" : [
+          "PDF",
+          "XLSX"
+        ],
+        "type" : "string"
+      },
       "SupplierBankAccountCreateRequest" : {
         "properties" : {
           "accountHolder" : {
@@ -10022,7 +10199,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_31",
+        "operationId" : "get_32",
         "parameters" : [
           {
             "in" : "path",
@@ -10401,7 +10578,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_30",
+        "operationId" : "get_31",
         "parameters" : [
           {
             "in" : "path",
@@ -11504,7 +11681,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_30",
         "parameters" : [
           {
             "in" : "path",
@@ -12242,7 +12419,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_29",
         "parameters" : [
           {
             "in" : "path",
@@ -14565,7 +14742,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_28",
         "parameters" : [
           {
             "in" : "path",
@@ -15063,7 +15240,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [
           {
             "in" : "path",
@@ -15099,6 +15276,131 @@
         },
         "tags" : [
           "exchange-rate-controller"
+        ]
+      }
+    },
+    "/api/financial-statements/{form}" : {
+      "get" : {
+        "operationId" : "get_26",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "form",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/FinancialStatementForm"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinancialStatement"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "financial-statement-controller"
+        ]
+      }
+    },
+    "/api/financial-statements/{form}/export" : {
+      "get" : {
+        "operationId" : "export",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "form",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/FinancialStatementForm"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "format",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/StatementFileFormat"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "financial-statement-controller"
         ]
       }
     },

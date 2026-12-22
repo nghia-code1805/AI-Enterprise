@@ -9,7 +9,10 @@ export type AccountCreateRequest = {
     code: string;
     name: string;
     parentId: string | null;
+    reportTag: AccountReportTag | null;
 };
+
+export type AccountReportTag = 'LONG_TERM' | 'CASH_EQUIVALENT' | 'INTEREST';
 
 export type AccountRequestStatus = 'PENDING' | 'CLAIMED' | 'DONE' | 'REJECTED';
 
@@ -34,6 +37,7 @@ export type AccountStatus = 'ACTIVE' | 'INACTIVE';
 
 export type AccountUpdateRequest = {
     name: string;
+    reportTag: AccountReportTag | null;
     status: AccountStatus;
 };
 
@@ -43,6 +47,7 @@ export type AccountView = {
     id: string;
     name: string;
     parentId: string | null;
+    reportTag: AccountReportTag | null;
     status: AccountStatus;
     systemCode: string;
 };
@@ -702,6 +707,36 @@ export type FieldViolation = {
     /**
      * Câu tiếng Việt hiển thị được cho người dùng
      */
+    message: string;
+};
+
+export type FinancialStatement = {
+    companyName: string | null;
+    currentLabel: string;
+    form: FinancialStatementForm;
+    formCode: string;
+    from: string;
+    lines: Array<FinancialStatementLine>;
+    official: boolean;
+    previousLabel: string;
+    title: string;
+    to: string;
+    warnings: Array<FinancialStatementWarning>;
+};
+
+export type FinancialStatementForm = 'B01' | 'B02' | 'B03';
+
+export type FinancialStatementLine = {
+    code: string;
+    current: string | null;
+    level: number;
+    name: string;
+    previous: string | null;
+};
+
+export type FinancialStatementWarning = {
+    code: string;
+    entryIds: Array<string>;
     message: string;
 };
 
@@ -1998,6 +2033,8 @@ export type SortObject = {
     unsorted?: boolean;
 };
 
+export type StatementFileFormat = 'PDF' | 'XLSX';
+
 export type SupplierBankAccountCreateRequest = {
     accountHolder: string;
     accountNo: string;
@@ -2326,7 +2363,7 @@ export type ImportCsvResponses = {
 
 export type ImportCsvResponse = ImportCsvResponses[keyof ImportCsvResponses];
 
-export type Get31Data = {
+export type Get32Data = {
     body?: never;
     path: {
         id: string;
@@ -2335,23 +2372,23 @@ export type Get31Data = {
     url: '/api/account-requests/{id}';
 };
 
-export type Get31Errors = {
+export type Get32Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get31Error = Get31Errors[keyof Get31Errors];
+export type Get32Error = Get32Errors[keyof Get32Errors];
 
-export type Get31Responses = {
+export type Get32Responses = {
     /**
      * OK
      */
     200: AccountRequestView;
 };
 
-export type Get31Response = Get31Responses[keyof Get31Responses];
+export type Get32Response = Get32Responses[keyof Get32Responses];
 
 export type List26Data = {
     body?: never;
@@ -2546,7 +2583,7 @@ export type Delete10Responses = {
     200: unknown;
 };
 
-export type Get30Data = {
+export type Get31Data = {
     body?: never;
     path: {
         id: string;
@@ -2555,23 +2592,23 @@ export type Get30Data = {
     url: '/api/allocation-runs/{id}';
 };
 
-export type Get30Errors = {
+export type Get31Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get30Error = Get30Errors[keyof Get30Errors];
+export type Get31Error = Get31Errors[keyof Get31Errors];
 
-export type Get30Responses = {
+export type Get31Responses = {
     /**
      * OK
      */
     200: AllocationRunView;
 };
 
-export type Get30Response = Get30Responses[keyof Get30Responses];
+export type Get31Response = Get31Responses[keyof Get31Responses];
 
 export type Approve12Data = {
     body?: AllocationRunApproveRequest;
@@ -3161,7 +3198,7 @@ export type ImportStatementResponses = {
 
 export type ImportStatementResponse = ImportStatementResponses[keyof ImportStatementResponses];
 
-export type Get29Data = {
+export type Get30Data = {
     body?: never;
     path: {
         id: string;
@@ -3170,23 +3207,23 @@ export type Get29Data = {
     url: '/api/bank-statements/{id}';
 };
 
-export type Get29Errors = {
+export type Get30Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get29Error = Get29Errors[keyof Get29Errors];
+export type Get30Error = Get30Errors[keyof Get30Errors];
 
-export type Get29Responses = {
+export type Get30Responses = {
     /**
      * OK
      */
     200: BankStatementView;
 };
 
-export type Get29Response = Get29Responses[keyof Get29Responses];
+export type Get30Response = Get30Responses[keyof Get30Responses];
 
 export type LinesData = {
     body?: never;
@@ -3560,7 +3597,7 @@ export type Delete9Responses = {
     200: unknown;
 };
 
-export type Get28Data = {
+export type Get29Data = {
     body?: never;
     path: {
         id: string;
@@ -3569,23 +3606,23 @@ export type Get28Data = {
     url: '/api/closing-runs/{id}';
 };
 
-export type Get28Errors = {
+export type Get29Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get28Error = Get28Errors[keyof Get28Errors];
+export type Get29Error = Get29Errors[keyof Get29Errors];
 
-export type Get28Responses = {
+export type Get29Responses = {
     /**
      * OK
      */
     200: ClosingRunView;
 };
 
-export type Get28Response = Get28Responses[keyof Get28Responses];
+export type Get29Response = Get29Responses[keyof Get29Responses];
 
 export type Approve10Data = {
     body?: ClosingRunApproveRequest;
@@ -4863,7 +4900,7 @@ export type Delete8Responses = {
     200: unknown;
 };
 
-export type Get27Data = {
+export type Get28Data = {
     body?: never;
     path: {
         id: string;
@@ -4872,23 +4909,23 @@ export type Get27Data = {
     url: '/api/depreciation-runs/{id}';
 };
 
-export type Get27Errors = {
+export type Get28Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get27Error = Get27Errors[keyof Get27Errors];
+export type Get28Error = Get28Errors[keyof Get28Errors];
 
-export type Get27Responses = {
+export type Get28Responses = {
     /**
      * OK
      */
     200: DepreciationRunView;
 };
 
-export type Get27Response = Get27Responses[keyof Get27Responses];
+export type Get28Response = Get28Responses[keyof Get28Responses];
 
 export type Approve7Data = {
     body?: DepreciationRunApproveRequest;
@@ -5142,13 +5179,43 @@ export type EffectiveResponses = {
 
 export type EffectiveResponse = EffectiveResponses[keyof EffectiveResponses];
 
-export type Get26Data = {
+export type Get27Data = {
     body?: never;
     path: {
         id: string;
     };
     query?: never;
     url: '/api/exchange-rates/{id}';
+};
+
+export type Get27Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Get27Error = Get27Errors[keyof Get27Errors];
+
+export type Get27Responses = {
+    /**
+     * OK
+     */
+    200: ExchangeRateView;
+};
+
+export type Get27Response = Get27Responses[keyof Get27Responses];
+
+export type Get26Data = {
+    body?: never;
+    path: {
+        form: FinancialStatementForm;
+    };
+    query: {
+        from: string;
+        to: string;
+    };
+    url: '/api/financial-statements/{form}';
 };
 
 export type Get26Errors = {
@@ -5164,10 +5231,41 @@ export type Get26Responses = {
     /**
      * OK
      */
-    200: ExchangeRateView;
+    200: FinancialStatement;
 };
 
 export type Get26Response = Get26Responses[keyof Get26Responses];
+
+export type ExportData = {
+    body?: never;
+    path: {
+        form: FinancialStatementForm;
+    };
+    query: {
+        from: string;
+        to: string;
+        format: StatementFileFormat;
+    };
+    url: '/api/financial-statements/{form}/export';
+};
+
+export type ExportErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportError = ExportErrors[keyof ExportErrors];
+
+export type ExportResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportResponse = ExportResponses[keyof ExportResponses];
 
 export type List32Data = {
     body?: never;

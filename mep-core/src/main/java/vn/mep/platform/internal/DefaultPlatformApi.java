@@ -10,6 +10,7 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.internal.changefeed.ChangeFeedStore;
 import vn.mep.platform.internal.legalparam.LegalParamService;
 import vn.mep.platform.internal.outbox.OutboxStore;
+import vn.mep.platform.internal.tenant.TenantInfo;
 
 /**
  * Cài đặt {@link PlatformApi}. Phần việc nằm ở các gói con của {@code internal}: {@code publish} ủy quyền cho
@@ -22,11 +23,17 @@ class DefaultPlatformApi implements PlatformApi {
     private final OutboxStore outboxStore;
     private final ChangeFeedStore changeFeedStore;
     private final LegalParamService legalParams;
+    private final TenantInfo tenantInfo;
 
-    DefaultPlatformApi(OutboxStore outboxStore, ChangeFeedStore changeFeedStore, LegalParamService legalParams) {
+    DefaultPlatformApi(
+            OutboxStore outboxStore,
+            ChangeFeedStore changeFeedStore,
+            LegalParamService legalParams,
+            TenantInfo tenantInfo) {
         this.outboxStore = outboxStore;
         this.changeFeedStore = changeFeedStore;
         this.legalParams = legalParams;
+        this.tenantInfo = tenantInfo;
     }
 
     @Override
@@ -47,5 +54,10 @@ class DefaultPlatformApi implements PlatformApi {
     @Override
     public long unhandledEventCount(Map<String, String> handlerByEventType) {
         return outboxStore.unhandledCount(handlerByEventType);
+    }
+
+    @Override
+    public @Nullable String tenantName() {
+        return tenantInfo.currentName();
     }
 }

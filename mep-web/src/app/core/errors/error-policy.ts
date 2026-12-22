@@ -109,6 +109,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-ACC-HAS-ACTIVE-CHILDREN': 'show-detail',
   'MEP-ACC-ACCOUNT-HAS-ENTRIES': 'show-detail',
   'MEP-ACC-ACCOUNT-HAS-BALANCE': 'show-detail',
+  'MEP-ACC-REPORT-TAG-INVALID': 'show-detail',
   'MEP-ACC-ACCOUNT-NOT-POSTABLE': 'show-detail',
   'MEP-ACC-UNBALANCED': 'show-detail',
   'MEP-ACC-PERIOD-NOT-OPEN': 'show-detail',

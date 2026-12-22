@@ -57,8 +57,8 @@ public class AccountController {
 
     @PostMapping
     public ResponseEntity<AccountView> create(@Valid @RequestBody AccountCreateRequest request) {
-        Account account =
-                service.create(request.code(), request.name().strip(), request.catalogCode(), request.parentId());
+        Account account = service.create(
+                request.code(), request.name().strip(), request.catalogCode(), request.parentId(), request.reportTag());
         return ResponseEntity.created(URI.create("/api/accounts/" + account.requireId()))
                 .eTag(ETags.of(account))
                 .body(view(account));
@@ -69,8 +69,8 @@ public class AccountController {
             @PathVariable UUID id,
             @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
             @Valid @RequestBody AccountUpdateRequest request) {
-        Account account =
-                service.update(id, ETags.parseIfMatch(ifMatch), request.name().strip(), request.status());
+        Account account = service.update(
+                id, ETags.parseIfMatch(ifMatch), request.name().strip(), request.status(), request.reportTag());
         return ResponseEntity.ok().eTag(ETags.of(account)).body(view(account));
     }
 
@@ -82,7 +82,8 @@ public class AccountController {
                 account.getCatalogCode(),
                 account.getSystemCode(),
                 account.getParentId(),
-                account.getStatus());
+                account.getStatus(),
+                account.getReportTag());
     }
 
     public record AccountCreateRequest(
@@ -93,10 +94,16 @@ public class AccountController {
 
             @NotBlank @Pattern(regexp = "^[0-9]{3,10}$") String catalogCode,
 
-            @Nullable UUID parentId) {}
+            @Nullable UUID parentId,
 
+            /** Nhãn báo cáo tài chính (ADR 0043); trống là ngắn hạn. */
+            @Nullable AccountReportTag reportTag) {}
+
+    /** {@code PUT} thay cả nhãn: bỏ trống {@code reportTag} là gỡ nhãn. */
     public record AccountUpdateRequest(
-            @NotBlank @Size(max = 200) String name, @NotNull AccountStatus status) {}
+            @NotBlank @Size(max = 200) String name,
+            @NotNull AccountStatus status,
+            @Nullable AccountReportTag reportTag) {}
 
     public record AccountView(
             UUID id,
@@ -105,5 +112,6 @@ public class AccountController {
             String catalogCode,
             String systemCode,
             @Nullable UUID parentId,
-            AccountStatus status) {}
+            AccountStatus status,
+            @Nullable AccountReportTag reportTag) {}
 }

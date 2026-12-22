@@ -13,7 +13,7 @@ import vn.mep.platform.kernel.TenantEntity;
 
 /**
  * Tài khoản kế toán chi tiết của tenant, ánh xạ {@code acc.account}. Số hiệu, nút danh mục, tài khoản cấp 1 và tài khoản cha không đổi
- * sau khi tạo (bút toán tham chiếu theo số hiệu); chỉ tên và trạng thái sửa được.
+ * sau khi tạo (bút toán tham chiếu theo số hiệu); chỉ tên, trạng thái và nhãn báo cáo tài chính sửa được.
  */
 @Entity
 @Table(schema = "acc", name = "account")
@@ -39,6 +39,10 @@ public class Account extends TenantEntity {
     @Column(name = "status", nullable = false)
     private AccountStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "report_tag")
+    private @Nullable AccountReportTag reportTag;
+
     /** Dành cho JPA. */
     protected Account() {
         this.code = "";
@@ -48,13 +52,20 @@ public class Account extends TenantEntity {
         this.status = AccountStatus.ACTIVE;
     }
 
-    public Account(String code, String name, String catalogCode, String systemCode, @Nullable UUID parentId) {
+    public Account(
+            String code,
+            String name,
+            String catalogCode,
+            String systemCode,
+            @Nullable UUID parentId,
+            @Nullable AccountReportTag reportTag) {
         this.code = Objects.requireNonNull(code, "code");
         this.name = Objects.requireNonNull(name, "name");
         this.catalogCode = Objects.requireNonNull(catalogCode, "catalogCode");
         this.systemCode = Objects.requireNonNull(systemCode, "systemCode");
         this.parentId = parentId;
         this.status = AccountStatus.ACTIVE;
+        this.reportTag = reportTag;
     }
 
     public String getCode() {
@@ -81,8 +92,14 @@ public class Account extends TenantEntity {
         return status;
     }
 
-    public void update(String newName, AccountStatus newStatus) {
+    /** Nhãn trình bày báo cáo tài chính (ADR 0043); {@code null} là ngắn hạn. */
+    public @Nullable AccountReportTag getReportTag() {
+        return reportTag;
+    }
+
+    public void update(String newName, AccountStatus newStatus, @Nullable AccountReportTag newReportTag) {
         this.name = Objects.requireNonNull(newName, "newName");
         this.status = Objects.requireNonNull(newStatus, "newStatus");
+        this.reportTag = newReportTag;
     }
 }

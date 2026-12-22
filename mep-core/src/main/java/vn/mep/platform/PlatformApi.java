@@ -110,4 +110,11 @@ public interface PlatformApi {
      * @param handlerByEventType loại sự kiện ({@code <module>.<Tên>}) → tên handler cần đã xử lý xong
      */
     long unhandledEventCount(Map<String, String> handlerByEventType);
+
+    /**
+     * Tên doanh nghiệp của tenant của phiên hiện tại ({@code plt.tenant}), {@code null} khi không có dòng. {@code accounting} ghi
+     * tên này ở đầu báo cáo tài chính (ADR 0043). Không kiểm quyền: tenant chỉ đọc được dòng của chính mình (RLS).
+     */
+    @Nullable
+    String tenantName();
 }

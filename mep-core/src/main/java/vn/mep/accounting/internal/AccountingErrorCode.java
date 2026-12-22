@@ -26,6 +26,9 @@ public enum AccountingErrorCode implements ErrorCode {
     /** Không ngừng dùng tài khoản còn số dư (ADR 0032). */
     ACCOUNT_HAS_BALANCE("MEP-ACC-ACCOUNT-HAS-BALANCE", 409, "Tài khoản còn số dư"),
 
+    /** Nhãn trình bày báo cáo tài chính không áp được cho nút danh mục của tài khoản chi tiết (ADR 0043). */
+    REPORT_TAG_INVALID("MEP-ACC-REPORT-TAG-INVALID", 422, "Nhãn báo cáo không hợp lệ cho tài khoản"),
+
     /** Tài khoản không hạch toán được: không có, tổng hợp, ngừng dùng hoặc chưa (hết) hiệu lực tại ngày hạch toán (ADR 0032). */
     ACCOUNT_NOT_POSTABLE("MEP-ACC-ACCOUNT-NOT-POSTABLE", 422, "Tài khoản không hạch toán được"),
 

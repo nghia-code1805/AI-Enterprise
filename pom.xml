@@ -41,6 +41,8 @@
         <shedlock.version>7.11.0</shedlock.version>
         <!-- Đọc và sinh mẫu .xlsx của nhập danh mục (ADR 0030); Spring Boot không quản lý -->
         <fastexcel.version>0.20.4</fastexcel.version>
+        <!-- Xuất báo cáo tài chính ra PDF (ADR 0043); Spring Boot không quản lý -->
+        <pdfbox.version>3.0.5</pdfbox.version>
         <!-- Bỏ qua unit test (surefire): mvnw verify -DskipUTs. Test tích hợp (*IT, failsafe) bỏ qua bằng -DskipITs. -->
         <!-- skipUTs lấy mặc định từ skipTests: khi pom đặt giá trị tường minh cho <skipTests> của surefire, Maven bỏ qua cờ dòng lệnh -DskipTests;
              đi qua skipUTs thì -DskipTests vẫn bỏ qua cả unit lẫn IT như quen thuộc (dev-up, CI), còn -DskipUTs chỉ bỏ qua unit. -->
@@ -73,6 +75,11 @@
                 <groupId>org.dhatim</groupId>
                 <artifactId>fastexcel-reader</artifactId>
                 <version>${fastexcel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springdoc</groupId>

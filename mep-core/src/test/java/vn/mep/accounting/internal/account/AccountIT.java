@@ -178,15 +178,42 @@ class AccountIT {
 
         Account renamed = as(
                 tenant,
-                () -> accounts.update(account.requireId(), account.getVersion(), "Tên mới", AccountStatus.ACTIVE));
+                () -> accounts.update(
+                        account.requireId(), account.getVersion(), "Tên mới", AccountStatus.ACTIVE, null));
         assertThat(renamed.getName()).isEqualTo("Tên mới");
         assertThat(renamed.getCode()).isEqualTo("991400");
         assertThatThrownBy(() -> as(
                         tenant,
                         () -> accounts.update(
-                                account.requireId(), account.getVersion(), "Quá cũ", AccountStatus.ACTIVE)))
+                                account.requireId(), account.getVersion(), "Quá cũ", AccountStatus.ACTIVE, null)))
                 .isInstanceOfSatisfying(
                         BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(CommonErrorCode.CONFLICT));
+    }
+
+    @Test
+    void reportTagIsCheckedOnCreateAndUpdateAndCanBeRemoved() {
+        // Nhãn báo cáo chỉ dưới tài khoản danh mục được phép (ADR 0043, mục 4); PUT thay cả nhãn, bỏ trống là gỡ.
+        UUID tenant = TenantFixtures.newTenant();
+        assertCode(
+                () -> as(tenant, () -> accounts.create("511T1", "Doanh thu", "511", null, AccountReportTag.INTEREST)),
+                AccountingErrorCode.REPORT_TAG_INVALID);
+        Account loan = as(tenant, () -> accounts.create("3411T1", "Vay", "3411", null, AccountReportTag.LONG_TERM));
+        assertThat(loan.getReportTag()).isEqualTo(AccountReportTag.LONG_TERM);
+
+        assertCode(
+                () -> as(
+                        tenant,
+                        () -> accounts.update(
+                                loan.requireId(),
+                                loan.getVersion(),
+                                loan.getName(),
+                                AccountStatus.ACTIVE,
+                                AccountReportTag.CASH_EQUIVALENT)),
+                AccountingErrorCode.REPORT_TAG_INVALID);
+        Account untagged = as(
+                tenant,
+                () -> accounts.update(loan.requireId(), loan.getVersion(), loan.getName(), AccountStatus.ACTIVE, null));
+        assertThat(untagged.getReportTag()).isNull();
     }
 
     @Test
@@ -199,7 +226,8 @@ class AccountIT {
         assertCode(
                 () -> as(
                         b,
-                        () -> accounts.update(account.requireId(), account.getVersion(), "X", AccountStatus.INACTIVE)),
+                        () -> accounts.update(
+                                account.requireId(), account.getVersion(), "X", AccountStatus.INACTIVE, null)),
                 CommonErrorCode.NOT_FOUND);
         assertThat(as(b, () -> accounts.page(null, Pageable.unpaged()).getTotalElements()))
                 .isZero();
@@ -387,11 +415,12 @@ class AccountIT {
         assertThatThrownBy(() -> AsTenantUser.call(tenant, () -> accounts.get(account.requireId())))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(
-                        tenant, () -> accounts.create("9919001", "X", "991", null), "accounting.account:read"))
+                        tenant, () -> accounts.create("9919001", "X", "991", null, null), "accounting.account:read"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant,
-                        () -> accounts.update(account.requireId(), account.getVersion(), "X", AccountStatus.ACTIVE),
+                        () -> accounts.update(
+                                account.requireId(), account.getVersion(), "X", AccountStatus.ACTIVE, null),
                         "accounting.account:read",
                         "accounting.account:create"))
                 .isInstanceOf(AccessDeniedException.class);
@@ -409,12 +438,15 @@ class AccountIT {
     }
 
     private Account create(UUID tenant, String code, String name, String systemCode, UUID parentId) {
-        return as(tenant, () -> accounts.create(code, name, systemCode, parentId));
+        return as(tenant, () -> accounts.create(code, name, systemCode, parentId, null));
     }
 
     private Account setStatus(UUID tenant, Account account, AccountStatus status) {
         Account current = as(tenant, () -> accounts.get(account.requireId()));
-        return as(tenant, () -> accounts.update(current.requireId(), current.getVersion(), current.getName(), status));
+        return as(
+                tenant,
+                () -> accounts.update(
+                        current.requireId(), current.getVersion(), current.getName(), status, current.getReportTag()));
     }
 
     private static <T> T as(UUID tenant, Supplier<T> action) {
