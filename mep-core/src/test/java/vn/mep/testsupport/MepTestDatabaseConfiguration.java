@@ -21,6 +21,7 @@ import org.springframework.test.context.DynamicPropertyRegistrar;
 import vn.mep.testsupport.sample.MasterDataUsageProbe;
 import vn.mep.testsupport.sample.SampleVoucherController;
 import vn.mep.testsupport.sample.SampleVoucherService;
+import vn.mep.testsupport.sample.TestStockMoveSources;
 
 /**
  * Cấu hình dùng chung cho test tích hợp, nạp bởi {@link MepIntegrationTest}: trỏ ứng dụng vào PostgreSQL của
@@ -34,7 +35,13 @@ import vn.mep.testsupport.sample.SampleVoucherService;
  * {@code MasterDataUsage} của test, mặc định không báo bản ghi nào đang được dùng).
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({SampleVoucherService.class, SampleVoucherController.class, MasterDataUsageProbe.class})
+@Import({
+    SampleVoucherService.class,
+    SampleVoucherController.class,
+    MasterDataUsageProbe.class,
+    TestStockMoveSources.Receipt.class,
+    TestStockMoveSources.Issue.class
+})
 public class MepTestDatabaseConfiguration {
 
     /** Thư mục migration của test (schema {@code tst}); không nằm trong JAR chạy thật. */

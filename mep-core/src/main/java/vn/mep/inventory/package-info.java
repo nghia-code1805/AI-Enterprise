@@ -5,11 +5,13 @@
  * <p>
  * Chứng từ chính: phiếu nhập, xuất, chuyển kho, kiểm kê.<br>
  * Bảng dữ liệu cốt lõi: {@code stock_move, stock_balance, lot, reservation, cost_layer}.<br>
- * Gói con (trong {@code internal}): movement, balance, lot, reservation, valuation.
+ * Gói con (trong {@code internal}): movement (phiếu kho), stock (tồn, lớp giá, giữ hàng), lot, costing.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
-@ApplicationModule(displayName = "Kho")
+@ApplicationModule(
+        displayName = "Kho",
+        allowedDependencies = {"platform", "platform :: kernel", "masterdata"})
 @NullMarked
 package vn.mep.inventory;
 

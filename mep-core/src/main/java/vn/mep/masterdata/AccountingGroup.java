@@ -1,4 +1,4 @@
-package vn.mep.masterdata.internal.item;
+package vn.mep.masterdata;
 
 /**
  * Nhóm hạch toán của mặt hàng (mục 3, ADR 0028 mục 6): nhãn để {@code acc.posting_rule} chọn tài khoản (152, 153, 155, 156…).

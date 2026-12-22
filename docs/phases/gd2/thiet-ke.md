@@ -589,3 +589,22 @@ Giao diện của GĐ 2 không nằm trong các lát này (GĐ 0–1 cũng chỉ
 - Chênh lệch giá phần đã xuất luôn vào 632.
 - Tồn đầu kỳ không tự đối chiếu với chứng từ số dư đầu kỳ lúc duyệt, chỉ qua màn đối chiếu.
 - Chưa có giao diện cho GĐ 2.
+
+## 15. Cập nhật khi cài lát 1 (2026-12-22)
+
+Điểm làm khác hoặc chi tiết hơn bản thiết kế ở trên:
+
+- **Ba lớp con trên một bảng ngay từ đầu** (mục 4.2): `StockMove` trừu tượng, `@Inheritance(SINGLE_TABLE)`, cột phân biệt `direction`, lớp con `StockReceipt`, `StockIssue`, `StockTransfer`. Lý do: `documentType()` phải ổn định với khung (job toàn vẹn đọc loại từ metamodel JPA và truy vấn theo thực thể). Job `document-integrity` bỏ qua thực thể trừu tượng, nên mỗi lớp con được băm riêng. `@AuditTrail` gắn trên từng lớp con, vì annotation không kế thừa.
+- **Quyền xem giá vốn là `inventory.cost:read`**, không phải `inventory.stock-cost:read`. Mã này đã có từ GĐ 0, là quyền nhạy cảm, đã nằm trong vai trò mẫu. Ẩn giá trị làm ở controller (`CostVisibility`), service vẫn trả thực thể đủ số.
+- **Khóa của `byGroup` là camelCase**: `rawMaterial`, `semiFinished`, `finishedGoods`, `merchandise`, `tools` (mục 2.4). Đường dẫn trường của quy tắc (`FieldPaths`) không nhận dấu gạch dưới. Record dùng chung là `vn.mep.inventory.events.GroupAmounts`; sự kiện mua, bán của lát sau dùng lại nó.
+- **Mã sự kiện ba phần** (INV-CSG-OUT, và sau này PUR-GR-REV, SAL-DLV-REV, SAL-RET-GR): mẫu mã ở `PostingEventHandler`, `PostingRuleController` và ràng buộc của `acc.posting_rule` nới thành `^[A-Z]{2,4}(-[A-Z]{2,6}){1,2}$` bằng migration mới `V202612241120`.
+- **Một record cho ba sự kiện chuyển kho**: `StockTransferred` với ba loại outbox (`inv.StockTransferred`, `inv.ConsignmentGoodsSent`, `inv.ConsignmentGoodsReturned`), mỗi loại một handler. Loại chọn theo chiều thực của hàng: phiếu đảo của phiếu gửi bán phát INV-CSG-IN, vì kho đi và kho đến đổi chỗ. Giá trị 0 thì không phát.
+- **Phiếu lập tay chỉ có `OPENING` và `TRANSFER`.** `PURCHASE`, `SALES_RETURN`, `SALES` chỉ lập từ nguồn. `OVERHEAD` (lát 5) và `PRODUCTION` (GĐ 3) bị từ chối `422 MEP-INV-STOCK-MOVE-INVALID`. Nhập thẳng vào kho `CONSIGNMENT` bị từ chối: hàng vào đó chỉ qua phiếu chuyển kho, để luôn có Nợ 157.
+- **Đơn giá:** dòng nhập lấy đơn giá từ nguồn, hoặc do người lập nhập với `OPENING`. Dòng xuất và dòng chuyển không nhận đơn giá; giá do kho tính lúc ghi sổ.
+- **Lô** tạo khi lưu dòng nhập (`Lots.findOrCreate`). Dòng xuất và dòng chuyển phải trỏ một lô đã có. `/api/lots` chỉ có đọc.
+- **Phạm vi đơn vị** kiểm theo kho đi (đơn vị của phiếu) ở mọi thao tác ghi (`MasterDataApi.requireWriteScope`). Phiếu chuyển sang kho của đơn vị khác không cần quyền ở đơn vị đến.
+- **Lúc trình** chỉ kiểm dữ liệu và gọi `StockMoveSource.check`, không cảnh báo sớm thiếu tồn. Tồn kiểm thật lúc ghi sổ, dưới khóa dòng.
+- **Phiếu đảo không gọi `check` của nguồn.** Nguồn muốn chặn đảo (ví dụ phiếu xuất đã lập hóa đơn) thì ném lỗi trong `reversed`: lỗi đó rollback cả lần duyệt.
+- **Phương pháp giá:** `inv.costing_policy` không có `locked_year`. Đổi phương pháp kiểm thẳng "năm hiện tại có phiếu `POSTED` nào không". Chưa có dòng thì phiên bản (`ETag`) là 0.
+- **Giới hạn đã biết:** tenant chưa từng có dòng `inv.costing_policy` thì lần đổi phương pháp đầu tiên không khóa được dòng nào. Nếu nó trùng lúc với phiếu kho ghi sổ đầu tiên của năm, cả hai có thể cùng qua (phiếu ghi theo bình quân, rồi lớp FIFO dựng từ tồn sau phiếu đó). Cách sửa nếu cần: nạp sẵn một dòng `MOVING_AVERAGE` khi khởi tạo tenant.
+- **Chưa làm ở lát 1:** `adjustCost` (lát 2), `valuation` (lát 6), kiểm kê (lát 5), xuất dùng chung (lát 5).

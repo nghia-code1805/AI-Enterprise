@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.MasterDataKind;
+import vn.mep.masterdata.WarehouseType;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterDataLocks;
 import vn.mep.masterdata.internal.MasterDataNotFound;

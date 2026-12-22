@@ -1,4 +1,4 @@
-package vn.mep.masterdata.internal.warehouse;
+package vn.mep.masterdata;
 
 /** Loại kho (mục 3): kho thường, kho hàng gửi bán, kho dở dang tại xưởng, kho hàng lỗi. */
 public enum WarehouseType {

@@ -1,0 +1,806 @@
+package vn.mep.inventory.internal.movement;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.inventory.CheckPhase;
+import vn.mep.inventory.MoveDirection;
+import vn.mep.inventory.MoveType;
+import vn.mep.inventory.PostedLine;
+import vn.mep.inventory.SourceDraft;
+import vn.mep.inventory.StockMoveSource;
+import vn.mep.inventory.StockMoveView;
+import vn.mep.inventory.internal.InventoryErrorCode;
+import vn.mep.inventory.internal.stock.Lot;
+import vn.mep.inventory.internal.stock.Lots;
+import vn.mep.masterdata.ItemInfo;
+import vn.mep.masterdata.ItemTracking;
+import vn.mep.masterdata.LocationInfo;
+import vn.mep.masterdata.MasterDataApi;
+import vn.mep.masterdata.WarehouseInfo;
+import vn.mep.masterdata.WarehouseType;
+import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
+import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.StepUp;
+
+/**
+ * Phiếu kho (ADR 0046, thiết kế GĐ 2 mục 4): lập, sửa, trình, duyệt (duyệt đủ cấp là ghi sổ tồn, {@link StockMovePosting}),
+ * trả về, đảo. Phiếu lập tay chỉ có nhập tồn đầu kỳ và chuyển kho; nhập mua, xuất bán… lập từ chứng từ nguồn qua cổng
+ * {@link StockMoveSource} của module nguồn, đơn giá nhập lấy từ nguồn. Mọi thao tác ghi kiểm phạm vi đơn vị của kho (thủ kho chỉ
+ * làm ở kho được giao, {@code MasterDataApi.requireWriteScope}). Giá trị dòng ẩn ở controller khi thiếu quyền xem giá vốn.
+ */
+@Service
+public class StockMoveService {
+
+    /** Chủ đề change feed và loại aggregate của outbox. */
+    static final String TOPIC = "inv.stock_move";
+
+    private static final int MAX_LINES = 500;
+
+    private final StockMoveRepository moves;
+    private final StockMovePosting posting;
+    private final StockMoveSources sources;
+    private final MasterDataApi masterData;
+    private final Lots lots;
+    private final DocumentLifecycle lifecycle;
+    private final PlatformApi platform;
+    private final StepUp stepUp;
+    private final Clock clock;
+
+    StockMoveService(
+            StockMoveRepository moves,
+            StockMovePosting posting,
+            StockMoveSources sources,
+            MasterDataApi masterData,
+            Lots lots,
+            DocumentLifecycle lifecycle,
+            PlatformApi platform,
+            StepUp stepUp,
+            Clock clock) {
+        this.moves = moves;
+        this.posting = posting;
+        this.sources = sources;
+        this.masterData = masterData;
+        this.lots = lots;
+        this.lifecycle = lifecycle;
+        this.platform = platform;
+        this.stepUp = stepUp;
+        this.clock = clock;
+    }
+
+    /**
+     * Một dòng do người dùng gửi. Phiếu lập tay: {@code itemId}, {@code uomId} bắt buộc, {@code sourceLineId} trống; phiếu lập
+     * từ nguồn: {@code sourceLineId} bắt buộc, mặt hàng, đơn vị và đơn giá lấy từ nguồn (gửi kèm thì bị từ chối).
+     *
+     * @param unitCost chỉ cho dòng nhập tồn đầu kỳ
+     * @param lotNo    số lô hoặc serial; dòng nhập tạo lô mới khi chưa có, dòng xuất và chuyển phải trỏ lô đã có
+     */
+    public record LineInput(
+            @Nullable UUID sourceLineId,
+            @Nullable UUID itemId,
+            @Nullable UUID uomId,
+            BigDecimal quantity,
+            @Nullable BigDecimal unitCost,
+            @Nullable UUID locationId,
+            @Nullable UUID toLocationId,
+            @Nullable String lotNo,
+            @Nullable LocalDate expiryDate,
+            @Nullable LocalDate manufacturedOn) {}
+
+    /** Phiếu lập tay. */
+    public record ManualInput(
+            MoveType moveType,
+            LocalDate docDate,
+            UUID warehouseId,
+            @Nullable UUID toWarehouseId,
+            @Nullable String note,
+            List<LineInput> lines) {}
+
+    /** Phiếu lập từ chứng từ nguồn; {@code lines} trống là lấy mọi dòng nguồn còn lại. */
+    public record SourceInput(
+            String sourceDocType,
+            UUID sourceDocId,
+            LocalDate docDate,
+            @Nullable String note,
+            @Nullable List<LineInput> lines) {}
+
+    /** Sửa phiếu nháp: thay ngày, ghi chú, kho (phiếu lập tay) và cả bộ dòng. */
+    public record UpdateInput(
+            LocalDate docDate,
+            @Nullable UUID warehouseId,
+            @Nullable UUID toWarehouseId,
+            @Nullable String note,
+            List<LineInput> lines) {}
+
+    @PreAuthorize("hasAuthority('inventory.stock-move:read')")
+    @Transactional(readOnly = true)
+    public Page<StockMove> page(
+            LocalDate from,
+            LocalDate to,
+            @Nullable MoveDirection direction,
+            @Nullable DocumentStatus status,
+            @Nullable UUID warehouseId,
+            Pageable pageable) {
+        if (to.isBefore(from)) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION,
+                    "Khoảng ngày không hợp lệ.",
+                    List.of(new FieldViolation("to", "Ngày cuối phải không trước ngày đầu.")));
+        }
+        return moves.page(from, to, direction == null ? null : direction.name(), status, warehouseId, pageable);
+    }
+
+    @PreAuthorize("hasAuthority('inventory.stock-move:read')")
+    @Transactional(readOnly = true)
+    public StockMove get(UUID id) {
+        return loaded(find(id));
+    }
+
+    /**
+     * Lập phiếu tay: nhập tồn đầu kỳ ({@code OPENING}, đơn giá do người lập nhập) hoặc chuyển kho ({@code TRANSFER}).
+     *
+     * @throws BusinessException {@code STOCK_MOVE_INVALID}, {@code FORBIDDEN} (kho ngoài phạm vi)
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:create')")
+    @Transactional
+    public StockMove create(ManualInput input) {
+        List<FieldViolation> violations = new ArrayList<>();
+        MoveType moveType = input.moveType();
+        if (moveType != MoveType.OPENING && moveType != MoveType.TRANSFER) {
+            violations.add(new FieldViolation("moveType", manualTypeMessage(moveType)));
+            throw invalid(violations);
+        }
+        Warehouses warehouses =
+                warehouses(moveType.direction(), input.warehouseId(), input.toWarehouseId(), violations);
+        throwIfAny(violations);
+        masterData.requireWriteScope(
+                "inventory.stock-move:create",
+                warehouses.from().orgUnitId(),
+                "kho " + warehouses.from().code());
+        List<StockMoveLine.Content> lines =
+                resolveLines(moveType.direction(), warehouses, null, input.lines(), violations);
+        throwIfAny(violations);
+        StockMove move = StockMove.create(
+                new StockMove.Header(
+                        warehouses.from().orgUnitId(),
+                        input.docDate(),
+                        moveType,
+                        warehouses.from().id(),
+                        warehouses.to() == null ? null : warehouses.to().id(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        blankToNull(input.note())),
+                lines);
+        StockMove saved = moves.saveAndFlush(move);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /**
+     * Lập phiếu từ chứng từ nguồn: loại phiếu, kho và đối tác theo nguồn; mỗi dòng trỏ một dòng nguồn, số lượng không vượt
+     * phần còn lại.
+     *
+     * @throws BusinessException {@code SOURCE_UNAVAILABLE}, {@code STOCK_MOVE_INVALID}, {@code FORBIDDEN}, lỗi của nguồn
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:create')")
+    @Transactional
+    public StockMove createFromSource(SourceInput input) {
+        StockMoveSource source = sources.require(input.sourceDocType());
+        SourceDraft draft = source.draft(input.sourceDocId());
+        MoveType moveType = source.moveType();
+        if (moveType.direction() == MoveDirection.TRANSFER) {
+            throw new IllegalStateException("Nguồn " + input.sourceDocType() + " không được lập phiếu chuyển kho.");
+        }
+        List<FieldViolation> violations = new ArrayList<>();
+        Warehouses warehouses = warehouses(moveType.direction(), draft.warehouseId(), null, violations);
+        throwIfAny(violations);
+        masterData.requireWriteScope(
+                "inventory.stock-move:create",
+                warehouses.from().orgUnitId(),
+                "kho " + warehouses.from().code());
+        List<LineInput> requested = input.lines() == null || input.lines().isEmpty()
+                ? draft.lines().stream()
+                        .filter(line -> line.quantity().signum() > 0)
+                        .map(line -> new LineInput(
+                                line.sourceLineId(), null, null, line.quantity(), null, null, null, null, null, null))
+                        .toList()
+                : input.lines();
+        List<StockMoveLine.Content> lines =
+                resolveLines(moveType.direction(), warehouses, draft, requested, violations);
+        throwIfAny(violations);
+        StockMove move = StockMove.create(
+                new StockMove.Header(
+                        warehouses.from().orgUnitId(),
+                        input.docDate(),
+                        moveType,
+                        warehouses.from().id(),
+                        null,
+                        input.sourceDocType(),
+                        input.sourceDocId(),
+                        draft.partnerType(),
+                        draft.partnerId(),
+                        blankToNull(input.note())),
+                lines);
+        StockMove saved = moves.saveAndFlush(move);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /**
+     * Sửa phiếu nháp: thay ngày, ghi chú, kho (chỉ phiếu lập tay) và cả bộ dòng. Phiếu đảo không sửa được.
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code STOCK_MOVE_INVALID}, {@code DOCUMENT_INVALID_STATE}, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:update')")
+    @Transactional
+    public StockMove update(UUID id, long expectedVersion, UpdateInput input) {
+        StockMove move = moves.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(move, expectedVersion + 1);
+        if (move.isReversal()) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE, "Phiếu đảo chép dòng của phiếu gốc, không sửa được.");
+        }
+        if (move.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa được phiếu kho nháp.");
+        }
+        requireScope("inventory.stock-move:update", move);
+        List<FieldViolation> violations = new ArrayList<>();
+        String sourceDocType = move.getSourceDocType();
+        SourceDraft draft = null;
+        UUID warehouseId = input.warehouseId() == null ? move.getWarehouseId() : input.warehouseId();
+        UUID toWarehouseId = input.toWarehouseId() == null ? move.getToWarehouseId() : input.toWarehouseId();
+        if (sourceDocType != null) {
+            draft = sources.require(sourceDocType).draft(Objects.requireNonNull(move.getSourceDocId(), "sourceDocId"));
+            if (!warehouseId.equals(move.getWarehouseId())) {
+                violations.add(new FieldViolation("warehouseId", "Kho của phiếu lập từ chứng từ nguồn theo nguồn."));
+            }
+        }
+        Warehouses warehouses = warehouses(move.direction(), warehouseId, toWarehouseId, violations);
+        throwIfAny(violations);
+        masterData.requireWriteScope(
+                "inventory.stock-move:update",
+                warehouses.from().orgUnitId(),
+                "kho " + warehouses.from().code());
+        List<StockMoveLine.Content> lines =
+                resolveLines(move.direction(), warehouses, draft, input.lines(), violations);
+        throwIfAny(violations);
+        move.changeHeader(
+                warehouses.from().orgUnitId(),
+                input.docDate(),
+                warehouses.from().id(),
+                warehouses.to() == null ? null : warehouses.to().id(),
+                blankToNull(input.note()));
+        move.replaceLines(lines);
+        StockMove saved = moves.saveAndFlush(move);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Xóa phiếu nháp (lô đã tạo khi lưu dòng nhập vẫn còn, không xóa).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE}, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:create')")
+    @Transactional
+    public void delete(UUID id, long expectedVersion) {
+        StockMove move = moves.findForUpdate(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(move, expectedVersion);
+        if (move.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ xóa được phiếu kho nháp.");
+        }
+        requireScope("inventory.stock-move:create", move);
+        moves.delete(move);
+        moves.flush();
+        platform.notifyChange(TOPIC, id);
+    }
+
+    /**
+     * Trình phiếu: kiểm lại mặt hàng và kho còn dùng, chứng từ nguồn kiểm phần còn lại, rồi chuyển sang chờ duyệt.
+     *
+     * @throws BusinessException {@code STOCK_MOVE_INVALID}, lỗi của nguồn, {@code DOCUMENT_INVALID_STATE}, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:create')")
+    @Transactional
+    public StockMove submit(UUID id, @Nullable String comment) {
+        StockMove move = find(id);
+        requireScope("inventory.stock-move:create", move);
+        if (!move.isReversal()) {
+            requireUsable(move);
+            source(move).ifPresent(source -> source.check(view(move), CheckPhase.SUBMIT));
+        }
+        lifecycle.submit(move, comment);
+        StockMove saved = moves.saveAndFlush(move);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Duyệt (xác nhận) một cấp. Duyệt đủ cấp thì ghi sổ tồn, báo chứng từ nguồn và chuyển phiếu sang {@code POSTED} trong cùng
+     * transaction (lỗi ghi sổ hỏng cả lần duyệt). Duyệt phiếu đảo đòi đăng nhập hai lớp ở mọi cấp (không có quyền riêng cho
+     * việc đảo, như phiếu kế toán).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code INSUFFICIENT_STOCK}, {@code REVERSAL_NOT_POSSIBLE},
+     *     {@code LOT_INVALID}, lỗi của khung chứng từ và của nguồn, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:approve')")
+    @Transactional
+    public StockMove approve(
+            UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
+        StockMove move = find(id);
+        ETags.requireVersion(move, expectedVersion);
+        requireScope("inventory.stock-move:approve", move);
+        if (move.isReversal()) {
+            stepUp.require();
+        } else {
+            source(move).ifPresent(source -> source.check(view(move), CheckPhase.APPROVE));
+        }
+        DocumentStatus status = lifecycle.approve(move, comment, exceptionReason);
+        StockMove saved = moves.saveAndFlush(move);
+        if (status == DocumentStatus.APPROVED) {
+            if (!saved.isReversal()) {
+                requireUsable(saved);
+            }
+            List<PostedLine> posted = posting.post(saved);
+            saved = moves.saveAndFlush(saved);
+            StockMove done = saved;
+            source(done).ifPresent(source -> {
+                if (done.isReversal()) {
+                    source.reversed(view(done), posted);
+                } else {
+                    source.posted(view(done), posted);
+                }
+            });
+            lifecycle.markPosted(saved);
+            saved = moves.saveAndFlush(saved);
+        }
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Trả phiếu chờ duyệt về nháp; ý kiến bắt buộc (ADR 0026).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code VALIDATION}, {@code DOCUMENT_INVALID_STATE}, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:approve')")
+    @Transactional
+    public StockMove returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
+        StockMove move = find(id);
+        ETags.requireVersion(move, expectedVersion);
+        requireScope("inventory.stock-move:approve", move);
+        lifecycle.returnToDraft(move, comment);
+        StockMove saved = moves.saveAndFlush(move);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Lập phiếu đảo nháp của phiếu đã ghi sổ: cùng loại, cùng kho, dòng chép dòng gốc, ngày {@code docDate} (mặc định hôm nay).
+     * Ghi sổ phiếu đảo hoàn đúng số lượng và giá trị của phiếu gốc; bị chặn khi hàng đã xuất ({@code REVERSAL_NOT_POSSIBLE}).
+     *
+     * @throws BusinessException {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:create')")
+    @Transactional
+    public StockMove reverse(UUID id, @Nullable LocalDate docDate, @Nullable String note) {
+        StockMove original = moves.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope("inventory.stock-move:create", original);
+        if (original.getStatus() != DocumentStatus.POSTED) {
+            throw new BusinessException(InventoryErrorCode.NOT_REVERSIBLE, "Chỉ đảo được phiếu kho đã ghi sổ.");
+        }
+        if (original.isReversal()) {
+            throw new BusinessException(
+                    InventoryErrorCode.NOT_REVERSIBLE,
+                    "Phiếu " + original.getDocNo() + " là phiếu đảo; không đảo phiếu đảo.");
+        }
+        moves.findByReversalOfId(id).ifPresent(existing -> {
+            throw new BusinessException(
+                    InventoryErrorCode.ALREADY_REVERSED,
+                    "Phiếu " + original.getDocNo() + " đã có phiếu đảo " + existing.requireId() + ".");
+        });
+        String text = note == null || note.isBlank() ? "Đảo phiếu " + original.getDocNo() : note.strip();
+        StockMove saved = moves.saveAndFlush(
+                StockMove.reversalOf(original, docDate == null ? LocalDate.now(clock) : docDate, text));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /** Lịch sử sửa, trình, trả về và duyệt của phiếu. */
+    @PreAuthorize("hasAuthority('inventory.stock-move:read')")
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> history(UUID id) {
+        return lifecycle.history(find(id));
+    }
+
+    /** Số lô theo id của các dòng, cho phản hồi. */
+    @PreAuthorize("hasAuthority('inventory.stock-move:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, String> lotNumbers(StockMove move) {
+        Map<UUID, String> numbers = new HashMap<>();
+        for (StockMoveLine line : move.sortedLines()) {
+            UUID lotId = line.getLotId();
+            if (lotId != null && !numbers.containsKey(lotId)) {
+                lots.byId(lotId).ifPresent(lot -> numbers.put(lotId, lot.getLotNo()));
+            }
+        }
+        return numbers;
+    }
+
+    private record Warehouses(WarehouseInfo from, @Nullable WarehouseInfo to) {}
+
+    private Warehouses warehouses(
+            MoveDirection direction, UUID warehouseId, @Nullable UUID toWarehouseId, List<FieldViolation> violations) {
+        WarehouseInfo from = usableWarehouse(warehouseId, "warehouseId", violations);
+        WarehouseInfo to = null;
+        if (direction == MoveDirection.TRANSFER) {
+            if (toWarehouseId == null) {
+                violations.add(new FieldViolation("toWarehouseId", "Phiếu chuyển kho cần kho đến."));
+            } else if (toWarehouseId.equals(warehouseId)) {
+                violations.add(new FieldViolation("toWarehouseId", "Kho đến phải khác kho đi."));
+            } else {
+                to = usableWarehouse(toWarehouseId, "toWarehouseId", violations);
+            }
+            if (from != null
+                    && to != null
+                    && from.type() == WarehouseType.CONSIGNMENT
+                    && to.type() == WarehouseType.CONSIGNMENT) {
+                violations.add(new FieldViolation(
+                        "toWarehouseId", "Không chuyển thẳng giữa hai kho hàng gửi bán: chuyển về kho thường trước."));
+            }
+        } else {
+            if (toWarehouseId != null) {
+                violations.add(new FieldViolation("toWarehouseId", "Chỉ phiếu chuyển kho có kho đến."));
+            }
+            if (direction == MoveDirection.RECEIPT && from != null && from.type() == WarehouseType.CONSIGNMENT) {
+                violations.add(new FieldViolation(
+                        "warehouseId", "Hàng vào kho hàng gửi bán chỉ qua phiếu chuyển kho (tài khoản 157)."));
+            }
+        }
+        if (from == null) {
+            return new Warehouses(placeholder(warehouseId), null);
+        }
+        return new Warehouses(from, to);
+    }
+
+    private @Nullable WarehouseInfo usableWarehouse(UUID id, String field, List<FieldViolation> violations) {
+        Optional<WarehouseInfo> warehouse = masterData.warehouse(id);
+        if (warehouse.isEmpty()) {
+            violations.add(new FieldViolation(field, "Không có kho này."));
+            return null;
+        }
+        if (!warehouse.get().active()) {
+            violations.add(new FieldViolation(field, "Kho " + warehouse.get().code() + " đã ngừng dùng."));
+            return null;
+        }
+        return warehouse.get();
+    }
+
+    private static WarehouseInfo placeholder(UUID id) {
+        return new WarehouseInfo(id, "", WarehouseType.STANDARD, new UUID(0, 0), false);
+    }
+
+    /**
+     * Kiểm và quy đổi các dòng. Dòng nhập tạo lô mới khi cần (trong transaction đang chạy; lỗi ở dòng sau thì lô bị rollback
+     * cùng).
+     */
+    private List<StockMoveLine.Content> resolveLines(
+            MoveDirection direction,
+            Warehouses warehouses,
+            @Nullable SourceDraft draft,
+            List<LineInput> inputs,
+            List<FieldViolation> violations) {
+        if (inputs.isEmpty()) {
+            violations.add(new FieldViolation("lines", "Phiếu kho cần ít nhất một dòng."));
+            return List.of();
+        }
+        if (inputs.size() > MAX_LINES) {
+            violations.add(new FieldViolation("lines", "Phiếu kho tối đa " + MAX_LINES + " dòng."));
+            return List.of();
+        }
+        Map<UUID, SourceDraft.Line> sourceLines = new HashMap<>();
+        if (draft != null) {
+            for (SourceDraft.Line line : draft.lines()) {
+                sourceLines.put(line.sourceLineId(), line);
+            }
+        }
+        List<StockMoveLine.Content> result = new ArrayList<>();
+        for (int i = 0; i < inputs.size(); i++) {
+            StockMoveLine.Content content = resolveLine(
+                    "lines[" + i + "].", direction, warehouses, draft, sourceLines, inputs.get(i), violations);
+            if (content != null) {
+                result.add(content);
+            }
+        }
+        return result;
+    }
+
+    private StockMoveLine.@Nullable Content resolveLine(
+            String path,
+            MoveDirection direction,
+            Warehouses warehouses,
+            @Nullable SourceDraft draft,
+            Map<UUID, SourceDraft.Line> sourceLines,
+            LineInput input,
+            List<FieldViolation> violations) {
+        int before = violations.size();
+        UUID itemId = input.itemId();
+        UUID uomId = input.uomId();
+        BigDecimal unitCost = input.unitCost();
+        UUID sourceLineId = input.sourceLineId();
+        if (draft != null) {
+            SourceDraft.Line sourceLine = sourceLineId == null ? null : sourceLines.get(sourceLineId);
+            if (sourceLine == null) {
+                violations.add(new FieldViolation(path + "sourceLineId", "Không có dòng này trên chứng từ nguồn."));
+                return null;
+            }
+            if (itemId != null || uomId != null || unitCost != null) {
+                violations.add(new FieldViolation(
+                        path + "itemId", "Mặt hàng, đơn vị tính và đơn giá của dòng lấy từ chứng từ nguồn."));
+            }
+            if (input.quantity().compareTo(sourceLine.quantity()) > 0) {
+                violations.add(new FieldViolation(
+                        path + "quantity",
+                        "Vượt phần còn lại của dòng nguồn ("
+                                + sourceLine.quantity().toPlainString() + ")."));
+            }
+            itemId = sourceLine.itemId();
+            uomId = sourceLine.uomId();
+            unitCost = sourceLine.unitCost();
+            if (direction == MoveDirection.RECEIPT && unitCost == null) {
+                violations.add(new FieldViolation(path + "sourceLineId", "Chứng từ nguồn chưa có đơn giá nhập."));
+            }
+        } else {
+            if (sourceLineId != null) {
+                violations.add(new FieldViolation(path + "sourceLineId", "Phiếu lập tay không trỏ dòng nguồn."));
+            }
+            if (itemId == null) {
+                violations.add(new FieldViolation(path + "itemId", "Chọn mặt hàng."));
+            }
+            if (uomId == null) {
+                violations.add(new FieldViolation(path + "uomId", "Chọn đơn vị tính."));
+            }
+            if (direction == MoveDirection.RECEIPT) {
+                if (unitCost == null || unitCost.signum() < 0) {
+                    violations.add(new FieldViolation(path + "unitCost", "Nhập đơn giá không âm."));
+                }
+            } else if (unitCost != null) {
+                violations.add(new FieldViolation(
+                        path + "unitCost", "Giá xuất và giá chuyển do kho tính lúc ghi sổ, không nhập."));
+            }
+        }
+        if (input.quantity().signum() <= 0) {
+            violations.add(new FieldViolation(path + "quantity", "Số lượng phải lớn hơn 0."));
+        }
+        if (itemId == null || uomId == null) {
+            return null;
+        }
+        ItemInfo item = masterData.item(itemId).orElse(null);
+        if (item == null) {
+            violations.add(new FieldViolation(path + "itemId", "Không có mặt hàng này."));
+            return null;
+        }
+        if (!item.active()) {
+            violations.add(new FieldViolation(path + "itemId", "Mặt hàng " + item.code() + " đã ngừng dùng."));
+        }
+        if (!item.stocked()) {
+            violations.add(new FieldViolation(path + "itemId", "Dịch vụ " + item.code() + " không nhập xuất kho."));
+        }
+        BigDecimal factor = masterData.uomFactor(itemId, uomId).orElse(null);
+        BigDecimal baseQuantity = BigDecimal.ZERO;
+        if (factor == null) {
+            violations.add(new FieldViolation(
+                    path + "uomId", "Đơn vị tính không quy đổi được về đơn vị cơ sở của " + item.code() + "."));
+        } else {
+            baseQuantity = Amounts.quantity(input.quantity().multiply(factor));
+            if (baseQuantity.signum() <= 0) {
+                violations.add(new FieldViolation(path + "quantity", "Số lượng quy đổi về đơn vị cơ sở bằng 0."));
+            }
+        }
+        UUID locationId = input.locationId();
+        if (locationId != null) {
+            checkLocation(path + "locationId", locationId, warehouses.from(), violations);
+        }
+        UUID toLocationId = input.toLocationId();
+        if (toLocationId != null) {
+            if (direction != MoveDirection.TRANSFER || warehouses.to() == null) {
+                violations.add(new FieldViolation(path + "toLocationId", "Chỉ phiếu chuyển kho có vị trí đến."));
+            } else {
+                checkLocation(path + "toLocationId", toLocationId, warehouses.to(), violations);
+            }
+        }
+        UUID lotId = resolveLot(path, direction, item, baseQuantity, input, violations);
+        if (violations.size() > before) {
+            return null;
+        }
+        BigDecimal amount = direction == MoveDirection.RECEIPT
+                ? Amounts.lineAmount(input.quantity(), Objects.requireNonNull(unitCost, "unitCost"))
+                : null;
+        return new StockMoveLine.Content(
+                itemId,
+                uomId,
+                input.quantity(),
+                baseQuantity,
+                locationId,
+                toLocationId,
+                lotId,
+                direction == MoveDirection.RECEIPT ? unitCost : null,
+                amount,
+                sourceLineId,
+                null);
+    }
+
+    private @Nullable UUID resolveLot(
+            String path,
+            MoveDirection direction,
+            ItemInfo item,
+            BigDecimal baseQuantity,
+            LineInput input,
+            List<FieldViolation> violations) {
+        String lotNo = blankToNull(input.lotNo());
+        if (item.tracking() == ItemTracking.NONE) {
+            if (lotNo != null) {
+                violations.add(new FieldViolation(path + "lotNo", "Mặt hàng " + item.code() + " không theo dõi lô."));
+            }
+            return null;
+        }
+        if (lotNo == null) {
+            violations.add(new FieldViolation(
+                    path + "lotNo", item.tracking() == ItemTracking.SERIAL ? "Nhập số serial." : "Nhập số lô."));
+            return null;
+        }
+        if (lotNo.length() > 100) {
+            violations.add(new FieldViolation(path + "lotNo", "Số lô tối đa 100 ký tự."));
+            return null;
+        }
+        if (item.tracking() == ItemTracking.SERIAL && baseQuantity.compareTo(BigDecimal.ONE) != 0) {
+            violations.add(new FieldViolation(path + "quantity", "Mỗi dòng một serial: số lượng cơ sở phải là 1."));
+            return null;
+        }
+        Optional<Lot> existing = lots.find(item.id(), lotNo);
+        if (direction != MoveDirection.RECEIPT) {
+            if (existing.isEmpty()) {
+                violations.add(
+                        new FieldViolation(path + "lotNo", "Không có lô " + lotNo + " của " + item.code() + "."));
+                return null;
+            }
+            return existing.get().requireId();
+        }
+        if (existing.isPresent()) {
+            Lot lot = existing.get();
+            LocalDate expiry = input.expiryDate();
+            LocalDate manufactured = input.manufacturedOn();
+            if ((expiry != null && !expiry.equals(lot.getExpiryDate()))
+                    || (manufactured != null && !manufactured.equals(lot.getManufacturedOn()))) {
+                violations.add(new FieldViolation(path + "expiryDate", "Lô " + lotNo + " đã có với ngày khác."));
+                return null;
+            }
+            return lot.requireId();
+        }
+        if (item.hasExpiry() && input.expiryDate() == null) {
+            violations.add(
+                    new FieldViolation(path + "expiryDate", "Mặt hàng " + item.code() + " cần hạn dùng của lô."));
+            return null;
+        }
+        return lots.findOrCreate(item.id(), item.tracking(), lotNo, input.expiryDate(), input.manufacturedOn())
+                .requireId();
+    }
+
+    private void checkLocation(
+            String field, UUID locationId, WarehouseInfo warehouse, List<FieldViolation> violations) {
+        LocationInfo location = masterData.location(locationId).orElse(null);
+        if (location == null || !location.warehouseId().equals(warehouse.id())) {
+            violations.add(new FieldViolation(field, "Vị trí không thuộc kho " + warehouse.code() + "."));
+        } else if (!location.active()) {
+            violations.add(new FieldViolation(field, "Vị trí " + location.code() + " đã ngừng dùng."));
+        }
+    }
+
+    /** Mặt hàng và kho của phiếu còn dùng (kiểm lại lúc trình và lúc ghi sổ). */
+    private void requireUsable(StockMove move) {
+        List<FieldViolation> violations = new ArrayList<>();
+        warehouses(move.direction(), move.getWarehouseId(), move.getToWarehouseId(), violations);
+        List<StockMoveLine> lines = move.sortedLines();
+        for (int i = 0; i < lines.size(); i++) {
+            ItemInfo item = masterData.item(lines.get(i).getItemId()).orElse(null);
+            if (item == null || !item.active()) {
+                violations.add(new FieldViolation("lines[" + i + "].itemId", "Mặt hàng đã ngừng dùng."));
+            }
+        }
+        throwIfAny(violations);
+    }
+
+    private void requireScope(String permission, StockMove move) {
+        WarehouseInfo warehouse = masterData.warehouse(move.getWarehouseId()).orElse(null);
+        String what = warehouse == null ? "kho của phiếu" : "kho " + warehouse.code();
+        masterData.requireWriteScope(permission, move.getOrgUnitId(), what);
+    }
+
+    private Optional<StockMoveSource> source(StockMove move) {
+        String type = move.getSourceDocType();
+        return type == null ? Optional.empty() : Optional.of(sources.require(type));
+    }
+
+    private static StockMoveView view(StockMove move) {
+        return new StockMoveView(
+                move.requireId(),
+                move.documentType(),
+                move.getDocNo(),
+                move.getDocDate(),
+                move.getMoveType(),
+                move.getWarehouseId(),
+                Objects.requireNonNull(move.getSourceDocType(), "sourceDocType"),
+                Objects.requireNonNull(move.getSourceDocId(), "sourceDocId"),
+                move.getReversalOfId(),
+                Objects.requireNonNull(move.getCreatedBy(), "createdBy"),
+                move.sortedLines().stream()
+                        .map(line -> new StockMoveView.Line(
+                                line.requireId(),
+                                line.getLineNo(),
+                                Objects.requireNonNull(line.getSourceLineId(), "sourceLineId"),
+                                line.getItemId(),
+                                line.getUomId(),
+                                line.getQuantity(),
+                                line.getBaseQuantity()))
+                        .toList());
+    }
+
+    private StockMove find(UUID id) {
+        return moves.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    /** Nạp dòng trong transaction (controller dựng phản hồi ngoài transaction ở {@code GET}). */
+    private static StockMove loaded(StockMove move) {
+        var unused = move.sortedLines().size();
+        return move;
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy phiếu kho " + id + ".");
+    }
+
+    private static BusinessException invalid(List<FieldViolation> violations) {
+        return new BusinessException(
+                InventoryErrorCode.STOCK_MOVE_INVALID, "Phiếu kho có " + violations.size() + " lỗi.", violations);
+    }
+
+    private static void throwIfAny(List<FieldViolation> violations) {
+        if (!violations.isEmpty()) {
+            throw invalid(violations);
+        }
+    }
+
+    private static String manualTypeMessage(MoveType type) {
+        return switch (type) {
+            case PURCHASE, SALES_RETURN, SALES -> "Phiếu loại " + type + " chỉ lập từ chứng từ nguồn.";
+            default -> "Phiếu loại " + type + " chưa làm ở bản này.";
+        };
+    }
+
+    private static @Nullable String blankToNull(@Nullable String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+}

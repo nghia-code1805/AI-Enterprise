@@ -17,6 +17,9 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | MFG-ISS | Xuất NVL cho lệnh sản xuất | 621 | 152 | Chi tiết theo mã lệnh |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | 627 | 152, 153 | CCDC giá trị lớn: qua 242 rồi phân bổ |
 | INV-ADJ | Kiểm kê: thiếu hoặc thừa so với sổ | Thiếu: 138 · Thừa: 152, 155 | Thiếu: 152, 155 · Thừa: 338 | Chờ xử lý theo biên bản kiểm kê, sau đó kết chuyển theo quyết định xử lý |
+| INV-TRF | Chuyển kho giữa hai đơn vị | 152, 153, 154, 155, 156 (đơn vị đến) | 152, 153, 154, 155, 156 (đơn vị đi) | Theo nhóm hạch toán của mặt hàng, giá xuất kho; chuyển giữa hai kho cùng đơn vị không có bút toán |
+| INV-CSG-OUT | Chuyển hàng vào kho gửi bán (đại lý) | 157 | 155, 156 (theo nhóm của mặt hàng) | Giá xuất kho; hàng vào kho gửi bán chỉ qua phiếu chuyển kho |
+| INV-CSG-IN | Nhận hàng gửi bán về kho thường | 155, 156 (theo nhóm của mặt hàng) | 157 | Đảo phiếu chuyển hàng gửi bán cũng ghi theo sự kiện này |
 | MFG-RCV | Nhập kho sản phẩm | 155 | 154 | Giá tạm tính, điều chỉnh ở MFG-CLOSE |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành | 154 | 621, 622, 627 | Chênh lệch giá thực tế so với tạm tính: điều chỉnh 155 và 632 |
 | HR-PAY | Lương phải trả | 622, 627, 641, 642 | 334 | Theo bộ phận của nhân viên; 622 chi tiết theo lệnh |

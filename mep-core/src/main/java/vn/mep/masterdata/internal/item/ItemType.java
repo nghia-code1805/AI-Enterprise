@@ -1,5 +1,7 @@
 package vn.mep.masterdata.internal.item;
 
+import vn.mep.masterdata.AccountingGroup;
+
 /** Loại mặt hàng (mục 3): quyết định nhóm hạch toán mặc định. Không đổi sau khi tạo. */
 public enum ItemType {
     RAW_MATERIAL(AccountingGroup.RAW_MATERIAL),

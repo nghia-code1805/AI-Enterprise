@@ -47,10 +47,15 @@ class DocumentIntegrityChecker {
     /** Kết quả một lô: id cuối đã xét ({@code null} khi lô rỗng), số chứng từ đã xét và số sự cố mới ghi. */
     record Batch(@Nullable UUID lastId, int checked, int newIssues) {}
 
-    /** Tên thực thể (JPQL) của mọi loại chứng từ, sắp theo tên để thứ tự chạy ổn định. */
+    /** Tên thực thể (JPQL) của mọi loại chứng từ không trừu tượng, sắp theo tên để thứ tự chạy ổn định. */
     List<String> documentEntities() {
         return entityManager.getMetamodel().getEntities().stream()
                 .filter(type -> DocumentEntity.class.isAssignableFrom(type.getJavaType()))
+                // Lớp gốc trừu tượng của single table (phiếu kho): truy vấn nó trả cả chứng từ của các lớp con, mà lớp
+                // con đã
+                // được xét riêng, nên bỏ để mỗi chứng từ chỉ băm một lần.
+                .filter(type -> !java.lang.reflect.Modifier.isAbstract(
+                        type.getJavaType().getModifiers()))
                 .map(EntityType::getName)
                 .sorted(Comparator.naturalOrder())
                 .toList();

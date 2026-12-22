@@ -230,6 +230,19 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-FIN-MATCH-INVALID` | 422 | Không khớp được dòng sao kê | Khớp, bỏ qua hoặc bỏ khớp sai trạng thái dòng, phiếu thuộc quỹ khác, sai chiều (thu khớp tiền vào, chi khớp tiền ra), khác số tiền, chưa duyệt, hoặc đã khớp dòng khác (ADR 0037). | Chọn phiếu từ gợi ý của dòng; bỏ khớp dòng cũ trước khi khớp lại. |
 | `MEP-FIN-PAYEE-CHANGED` | 409 | Tài khoản nhận tiền đã đổi từ lúc lập phiếu chi | Tài khoản ngân hàng của nhà cung cấp được đổi (ngân hàng, số tài khoản, chủ tài khoản) sau khi phiếu chi chép bản chụp; kiểm lúc trình và lúc duyệt (ADR 0036). | Trả phiếu về nháp, lưu lại phiếu để chép tài khoản mới (người duyệt nên xác minh với nhà cung cấp) rồi trình lại. |
 
+## Mã lỗi của kho (nhóm `INV`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-INV-STOCK-MOVE-INVALID` | 422 | Phiếu kho không hợp lệ | Lập, sửa hoặc trình phiếu kho sai: loại phiếu không lập tay được (chỉ tồn đầu kỳ và chuyển kho), kho hay mặt hàng không có hoặc đã ngừng dùng, đơn vị tính không quy đổi được, số lượng không dương, dòng serial khác 1, đơn giá nhập thiếu hoặc nhập cho dòng xuất, vượt phần còn lại của dòng nguồn, hàng vào kho gửi bán không qua chuyển kho (ADR 0046; `errors[]` nêu từng trường). | Sửa các trường được nêu. |
+| `MEP-INV-LOT-INVALID` | 422 | Lô hoặc serial không hợp lệ | Mặt hàng theo dõi lô hoặc serial mà thiếu số lô, lô không có (dòng xuất, chuyển), lô đã có với ngày khác, thiếu hạn dùng, hoặc nhập một serial đang có trong kho. | Chọn đúng lô hoặc serial. |
+| `MEP-INV-INSUFFICIENT-STOCK` | 409 | Không đủ tồn kho | Lúc ghi sổ, số xuất vượt tồn trừ phần đang giữ của chứng từ khác ở kho, vị trí hoặc lô (kiểm dưới khóa dòng tồn). | Xem tồn ở `/api/stock-balances`, giảm số lượng hoặc chờ nhập hàng. |
+| `MEP-INV-REVERSAL-NOT-POSSIBLE` | 409 | Không đảo được phiếu kho | Ghi sổ phiếu đảo của phiếu nhập (hoặc phía kho đến của phiếu chuyển) khi hàng đã xuất, đang giữ, hoặc giá trị tồn đã đổi sau lần nhập. | Đảo các phiếu xuất sau đó trước, hoặc lập phiếu điều chỉnh. |
+| `MEP-INV-NOT-REVERSIBLE` | 422 | Phiếu kho không đảo được | Đảo phiếu chưa ghi sổ hoặc đảo một phiếu đảo. | Chỉ đảo phiếu đã ghi sổ. |
+| `MEP-INV-ALREADY-REVERSED` | 409 | Phiếu kho đã được đảo | Phiếu đã có phiếu đảo (một phiếu một phiếu đảo). | Mở phiếu đảo đã có. |
+| `MEP-INV-SOURCE-UNAVAILABLE` | 422 | Chứng từ nguồn không dùng được | Lập phiếu từ một loại chứng từ nguồn chưa có cổng `StockMoveSource` ở bản đang chạy. | Lập phiếu từ màn hình của chứng từ nguồn. |
+| `MEP-INV-COSTING-POLICY-LOCKED` | 409 | Không đổi được phương pháp giá xuất kho | Đổi giữa bình quân di động và FIFO khi năm hiện tại đã có phiếu kho ghi sổ (nhất quán trong niên độ). | Đổi từ đầu năm sau, trước phiếu kho đầu tiên. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.

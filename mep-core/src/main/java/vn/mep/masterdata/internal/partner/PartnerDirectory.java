@@ -9,12 +9,17 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.CurrencyInfo;
 import vn.mep.masterdata.ExchangeRateInfo;
+import vn.mep.masterdata.ItemInfo;
+import vn.mep.masterdata.LocationInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.SupplierBankAccountInfo;
 import vn.mep.masterdata.VatCategory;
+import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.masterdata.internal.StockReferences;
 import vn.mep.masterdata.internal.currency.CurrencyReader;
 import vn.mep.masterdata.internal.item.VatRates;
+import vn.mep.masterdata.internal.org.OrgScope;
 
 /**
  * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng; ngoại tệ và tỷ giá
@@ -30,9 +35,14 @@ class PartnerDirectory implements MasterDataApi {
     private final CurrencyReader currencies;
 
     private final VatRates vatRates;
+    private final StockReferences stock;
+    private final OrgScope scope;
 
-    PartnerDirectory(JdbcClient jdbc, CurrencyReader currencies, VatRates vatRates) {
+    PartnerDirectory(
+            JdbcClient jdbc, CurrencyReader currencies, VatRates vatRates, StockReferences stock, OrgScope scope) {
         this.vatRates = vatRates;
+        this.stock = stock;
+        this.scope = scope;
         this.jdbc = jdbc;
         this.currencies = currencies;
     }
@@ -139,6 +149,32 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public BigDecimal vatRate(VatCategory category, LocalDate onDate) {
         return vatRates.rate(category, onDate);
+    }
+
+    @Override
+    public Optional<ItemInfo> item(UUID itemId) {
+        return stock.item(itemId);
+    }
+
+    @Override
+    public Optional<WarehouseInfo> warehouse(UUID warehouseId) {
+        return stock.warehouse(warehouseId);
+    }
+
+    @Override
+    public Optional<LocationInfo> location(UUID locationId) {
+        return stock.location(locationId);
+    }
+
+    @Override
+    public Optional<BigDecimal> uomFactor(UUID itemId, UUID uomId) {
+        return stock.uomFactor(itemId, uomId);
+    }
+
+    @Transactional
+    @Override
+    public void requireWriteScope(String permission, UUID orgUnitId, String what) {
+        scope.requireWriteScope(permission, orgUnitId, what);
     }
 
     private boolean exists(String sql, UUID id) {

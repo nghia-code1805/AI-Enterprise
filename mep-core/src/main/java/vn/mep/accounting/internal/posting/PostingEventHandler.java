@@ -19,7 +19,7 @@ import vn.mep.platform.OutboxMessage;
  */
 public abstract class PostingEventHandler implements OutboxHandler<JsonNode> {
 
-    private static final Pattern EVENT_CODE = Pattern.compile("^[A-Z]{2,4}-[A-Z]{2,6}$");
+    private static final Pattern EVENT_CODE = Pattern.compile("^[A-Z]{2,4}(-[A-Z]{2,6}){1,2}$");
 
     private final String eventType;
     private final String eventCode;

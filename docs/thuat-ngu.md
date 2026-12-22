@@ -83,6 +83,11 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Đơn mua (PO) | `PurchaseOrder`, `PurchaseOrderLine` | `pur.purchase_order`, `pur.purchase_order_line` | purchasing |
 | Hóa đơn mua vào | `SupplierInvoice` | `pur.supplier_invoice` | purchasing |
 | Phiếu kho (nhập, xuất, chuyển, kiểm kê; thủ kho lập, ADR 0046) | `StockMove`, `StockMoveLine` | `inv.stock_move`, `inv.stock_move_line` | inventory |
+| Phiếu nhập kho, phiếu xuất kho, phiếu chuyển kho (lớp con của `StockMove`, một bảng, cột `direction`; số `PNK-`, `PXK-`, `PCK-`) | `StockReceipt`, `StockIssue`, `StockTransfer` | `inv.stock_move` | inventory |
+| Hướng của phiếu kho; loại nghiệp vụ của phiếu kho | `MoveDirection`, `MoveType` | `inv.stock_move.direction`, `move_type` | inventory |
+| Tồn theo vị trí và lô | `StockLocationBalanceRow` | `inv.stock_location_balance` | inventory |
+| Phương pháp giá xuất kho (bình quân di động, FIFO) | `CostingPolicy`, `CostingMethod` | `inv.costing_policy` | inventory |
+| Sổ tồn (nơi duy nhất đổi tồn, giá trị, lớp giá, giữ hàng) | `StockLedger` | — | inventory |
 | Cổng chứng từ nguồn của phiếu kho (đơn mua, đơn bán), module nguồn cài (ADR 0046) | `StockMoveSource` | — | inventory (khai), purchasing, sales (cài) |
 | Tồn kho | `StockBalance` | `inv.stock_balance` | inventory |
 | Lô hàng | `Lot` | `inv.lot` | inventory |
@@ -162,6 +167,9 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FA-ACQ | Mua tài sản cố định (sự kiện của purchasing, GĐ 2; ghi tăng ở GĐ 1 là chứng từ `AssetAcquisition` của chính accounting, ADR 0038) | purchasing | `FixedAssetPurchased` |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |
 | INV-ADJ | Kiểm kê thừa/thiếu | inventory | `StockCountAdjusted` |
+| INV-TRF | Chuyển kho giữa hai đơn vị (thiết kế GĐ 2 mục 10, D-7) | inventory | `StockTransferred` (loại `inv.StockTransferred`) |
+| INV-CSG-OUT | Chuyển hàng vào kho gửi bán (Nợ 157) | inventory | `StockTransferred` (loại `inv.ConsignmentGoodsSent`) |
+| INV-CSG-IN | Nhận hàng gửi bán về kho thường (Có 157) | inventory | `StockTransferred` (loại `inv.ConsignmentGoodsReturned`) |
 | MFG-ISS | Xuất NVL cho lệnh sản xuất | manufacturing | `MaterialIssued` |
 | MFG-RCV | Nhập kho sản phẩm | manufacturing | `FinishedGoodsReceived` |
 | HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved` |

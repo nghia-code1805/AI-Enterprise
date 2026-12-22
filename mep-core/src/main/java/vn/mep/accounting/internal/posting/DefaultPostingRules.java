@@ -80,7 +80,58 @@ class DefaultPostingRules implements TenantInitializer {
                     new PostingRuleLineSpec(
                             PostingSide.CREDIT, null, "cashAccountCode", "amount", null, null, null, null)));
 
-    private static final List<DefaultRule> DEFAULTS = List.of(FIN_RCV, FIN_PAY);
+    /**
+     * Tài khoản của năm nhóm hạch toán lưu kho theo thứ tự khóa của {@code byGroup} (thiết kế GĐ 2 mục 10): 152 nguyên vật liệu,
+     * 154 bán thành phẩm [CM: kế toán đối chiếu TT99], 155 thành phẩm, 156 hàng hóa, 153 công cụ dụng cụ. Khóa viết kiểu
+     * camelCase vì đường dẫn trường không nhận dấu gạch dưới ({@link FieldPaths}).
+     */
+    static final List<GroupAccount> GROUP_ACCOUNTS = List.of(
+            new GroupAccount("rawMaterial", "152"),
+            new GroupAccount("semiFinished", "154"),
+            new GroupAccount("finishedGoods", "155"),
+            new GroupAccount("merchandise", "156"),
+            new GroupAccount("tools", "153"));
+
+    /** Khóa của nhóm trong {@code byGroup} và số hiệu tài khoản của nhóm. */
+    record GroupAccount(String field, String accountCode) {}
+
+    /** INV-TRF: Nợ tài khoản của nhóm ở đơn vị đến / Có tài khoản của nhóm ở đơn vị đi. */
+    static final DefaultRule INV_TRF = new DefaultRule(
+            "INV-TRF",
+            "Chuyển kho giữa hai đơn vị: Nợ tài khoản của nhóm hàng ở đơn vị đến / Có tài khoản của nhóm hàng ở đơn vị đi "
+                    + "(thiết kế GĐ 2 mục 10)",
+            concat(groupLines(PostingSide.DEBIT, "toOrgUnitId"), groupLines(PostingSide.CREDIT, "fromOrgUnitId")));
+
+    /** INV-CSG-OUT: Nợ 157 ở đơn vị đến / Có tài khoản của nhóm ở đơn vị đi. */
+    static final DefaultRule INV_CSG_OUT = new DefaultRule(
+            "INV-CSG-OUT",
+            "Chuyển hàng vào kho gửi bán: Nợ 157 / Có tài khoản của nhóm hàng (ADR 0048, thiết kế GĐ 2 mục 10)",
+            concat(
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.DEBIT, "157", null, "total", null, null, null, "toOrgUnitId")),
+                    groupLines(PostingSide.CREDIT, "fromOrgUnitId")));
+
+    /** INV-CSG-IN: Nợ tài khoản của nhóm ở đơn vị đến / Có 157 ở đơn vị đi. */
+    static final DefaultRule INV_CSG_IN = new DefaultRule(
+            "INV-CSG-IN",
+            "Nhận hàng gửi bán về kho thường: Nợ tài khoản của nhóm hàng / Có 157 (thiết kế GĐ 2 mục 10)",
+            concat(
+                    groupLines(PostingSide.DEBIT, "toOrgUnitId"),
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.CREDIT, "157", null, "total", null, null, null, "fromOrgUnitId"))));
+
+    private static final List<DefaultRule> DEFAULTS = List.of(FIN_RCV, FIN_PAY, INV_TRF, INV_CSG_OUT, INV_CSG_IN);
+
+    private static List<PostingRuleLineSpec> groupLines(PostingSide side, String orgUnitField) {
+        return GROUP_ACCOUNTS.stream()
+                .map(group -> new PostingRuleLineSpec(
+                        side, group.accountCode(), null, "byGroup." + group.field(), null, null, null, orgUnitField))
+                .toList();
+    }
+
+    private static List<PostingRuleLineSpec> concat(List<PostingRuleLineSpec> first, List<PostingRuleLineSpec> second) {
+        return java.util.stream.Stream.concat(first.stream(), second.stream()).toList();
+    }
 
     /** Một quy tắc mặc định: mã sự kiện, diễn giải và các dòng. */
     record DefaultRule(String eventCode, String description, List<PostingRuleLineSpec> lines) {}

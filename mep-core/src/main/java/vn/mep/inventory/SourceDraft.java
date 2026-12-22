@@ -1,0 +1,43 @@
+package vn.mep.inventory;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Gợi ý phiếu kho từ chứng từ nguồn ({@link StockMoveSource#draft}): kho, đối tác và phần còn lại của từng dòng nguồn.
+ *
+ * @param warehouseId kho nhập hoặc xuất theo chứng từ nguồn
+ * @param partnerType loại đối tác ghi trên phiếu (thông tin); trống nếu không có
+ * @param partnerId   đối tác
+ * @param lines       các dòng còn lại
+ */
+public record SourceDraft(
+        UUID warehouseId,
+        @Nullable StockPartnerType partnerType,
+        @Nullable UUID partnerId,
+        List<Line> lines) {
+
+    public SourceDraft {
+        Objects.requireNonNull(warehouseId, "warehouseId");
+        lines = List.copyOf(lines);
+    }
+
+    /**
+     * Một dòng nguồn còn phần chưa nhập hoặc chưa xuất.
+     *
+     * @param sourceLineId id dòng nguồn
+     * @param itemId       mặt hàng
+     * @param uomId        đơn vị của dòng nguồn
+     * @param quantity     phần còn lại theo đơn vị đó
+     * @param unitCost     đơn giá nhập theo đơn vị đó (VND, scale 4) cho phiếu nhập; trống với phiếu xuất (giá do kho tính)
+     */
+    public record Line(
+            UUID sourceLineId,
+            UUID itemId,
+            UUID uomId,
+            BigDecimal quantity,
+            @Nullable BigDecimal unitCost) {}
+}

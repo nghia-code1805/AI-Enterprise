@@ -8,6 +8,8 @@ import jakarta.persistence.Table;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.masterdata.AccountingGroup;
+import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.AuditTrail;

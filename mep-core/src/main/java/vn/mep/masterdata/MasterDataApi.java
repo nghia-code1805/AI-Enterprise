@@ -92,4 +92,33 @@ public interface MasterDataApi {
      *     lực ở ngày đó (không có thuế suất mặc định)
      */
     BigDecimal vatRate(VatCategory category, LocalDate onDate);
+
+    /**
+     * Mặt hàng của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ ({@code FOR SHARE}) tới hết transaction của người gọi:
+     * ngừng dùng mặt hàng (khóa dòng {@code FOR UPDATE}) xếp hàng sau người đang ghi phiếu kho cho nó. Gọi trong transaction
+     * không chỉ đọc.
+     */
+    Optional<ItemInfo> item(UUID itemId);
+
+    /** Kho của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
+    Optional<WarehouseInfo> warehouse(UUID warehouseId);
+
+    /** Vị trí của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
+    Optional<LocationInfo> location(UUID locationId);
+
+    /**
+     * Hệ số quy đổi {@code uomId} sang đơn vị cơ sở của mặt hàng: 1 {@code uomId} = hệ số đơn vị cơ sở. Đơn vị cơ sở trả 1;
+     * đơn vị có quy đổi đang dùng trả hệ số của nó; còn lại rỗng.
+     */
+    Optional<BigDecimal> uomFactor(UUID itemId, UUID uomId);
+
+    /**
+     * Bảo đảm người dùng hiện tại giữ {@code permission} ở một phạm vi chứa {@code orgUnitId} (đơn vị đó hoặc đơn vị cha của
+     * nó; quyền giao toàn tenant thì luôn qua). Không có người dùng (job, client dịch vụ) thì không lọc. Dùng cho thao tác ghi
+     * theo phạm vi đơn vị như phiếu kho của thủ kho (ADR 0020, 0028).
+     *
+     * @param what tên dữ liệu trong câu lỗi, ví dụ "kho KHO-01"
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-API-FORBIDDEN} khi mọi lần giao quyền đều ở đơn vị khác
+     */
+    void requireWriteScope(String permission, UUID orgUnitId, String what);
 }

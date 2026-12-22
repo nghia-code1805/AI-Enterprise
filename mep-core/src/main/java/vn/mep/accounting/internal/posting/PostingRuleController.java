@@ -98,7 +98,7 @@ public class PostingRuleController {
         return withETag(service.reactivate(id, ETags.parseIfMatch(ifMatch)));
     }
 
-    static final String EVENT_CODE = "^[A-Z]{2,4}-[A-Z]{2,6}$";
+    static final String EVENT_CODE = "^[A-Z]{2,4}(-[A-Z]{2,6}){1,2}$";
 
     private static List<PostingRuleLineSpec> specs(List<PostingRuleLineRequest> lines) {
         return lines.stream()
