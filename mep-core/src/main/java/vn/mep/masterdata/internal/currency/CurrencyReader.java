@@ -55,7 +55,7 @@ public class CurrencyReader {
     @Transactional
     public ExchangeRateInfo exchangeRate(String code, LocalDate onDate) {
         return jdbc.sql("""
-                        select c.code, r.rate_date, r.buy_rate, r.sell_rate
+                        select c.code, r.rate_date, r.seq, r.buy_rate, r.sell_rate
                         from md.exchange_rate r join md.currency c on c.tenant_id = r.tenant_id and c.id = r.currency_id
                         where c.code = :code and r.rate_date <= :onDate
                         order by r.rate_date desc, r.seq desc
@@ -66,6 +66,7 @@ public class CurrencyReader {
                 .query((rs, rowNum) -> new ExchangeRateInfo(
                         rs.getString("code"),
                         rs.getObject("rate_date", LocalDate.class),
+                        rs.getLong("seq"),
                         rs.getBigDecimal("buy_rate"),
                         rs.getBigDecimal("sell_rate")))
                 .optional()

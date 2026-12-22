@@ -134,7 +134,20 @@ public enum AccountingErrorCode implements ErrorCode {
      * Số dư thuế GTGT của sổ cái đã đổi so với lúc tính chứng từ khấu trừ (có bút toán 133 hay 33311 mới, hoặc chứng từ khác đã ghi
      * sổ trước): tính lại chứng từ rồi trình duyệt lại (ADR 0040).
      */
-    VAT_DEDUCTION_STALE("MEP-ACC-VAT-DEDUCTION-STALE", 409, "Số khấu trừ thuế GTGT đã tính lại cần làm mới");
+    VAT_DEDUCTION_STALE("MEP-ACC-VAT-DEDUCTION-STALE", 409, "Số khấu trừ thuế GTGT đã tính lại cần làm mới"),
+
+    /**
+     * Chứng từ đánh giá lại ngoại tệ không hợp lệ: tháng đã có chứng từ còn hiệu lực, tháng sau đã có chứng từ còn hiệu lực (đánh giá
+     * theo số dư lũy kế nên phải đi đúng thứ tự), phiếu đảo khác ngày chứng từ gốc, hoặc không có số dư ngoại tệ nào chênh lệch để
+     * đánh giá lại (ADR 0041).
+     */
+    FX_REVALUATION_INVALID("MEP-ACC-FX-REVALUATION-INVALID", 422, "Chứng từ đánh giá lại ngoại tệ không hợp lệ"),
+
+    /**
+     * Số dư ngoại tệ của sổ cái hoặc tỷ giá cuối tháng đã đổi so với lúc tính chứng từ đánh giá lại (có bút toán ngoại tệ mới, tỷ giá
+     * nhập lại, hoặc chứng từ khác đã ghi sổ trước): tính lại chứng từ rồi trình duyệt lại (ADR 0041).
+     */
+    FX_REVALUATION_STALE("MEP-ACC-FX-REVALUATION-STALE", 409, "Chứng từ đánh giá lại ngoại tệ đã tính lại cần làm mới");
 
     private final String code;
     private final int httpStatus;

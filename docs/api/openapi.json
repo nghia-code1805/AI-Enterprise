@@ -3157,6 +3157,351 @@
         ],
         "type" : "object"
       },
+      "FxRevaluationRunApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "FxRevaluationRunCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "FxRevaluationRunCreateRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "differenceAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "gainAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lossAccount" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "month" : {
+            "format" : "int32",
+            "maximum" : 12,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "maximum" : 2999,
+            "minimum" : 2000,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "differenceAccount",
+          "gainAccount",
+          "lossAccount",
+          "month",
+          "orgUnitId",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "FxRevaluationRunLineView" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "appliedRate" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "bookAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "buyRate" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "difference" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "fxBalance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rateDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "rateSeq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "revaluedAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "sellRate" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "appliedRate",
+          "bookAmount",
+          "buyRate",
+          "currency",
+          "difference",
+          "fxBalance",
+          "lineNo",
+          "rateDate",
+          "rateSeq",
+          "revaluedAmount",
+          "sellRate"
+        ],
+        "type" : "object"
+      },
+      "FxRevaluationRunReverseRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "description",
+          "docDate"
+        ],
+        "type" : "object"
+      },
+      "FxRevaluationRunSummaryView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalGain" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "totalLoss" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalGain",
+          "totalLoss",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "FxRevaluationRunView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "differenceAccount" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "gainAccount" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FxRevaluationRunLineView"
+            },
+            "type" : "array"
+          },
+          "lossAccount" : {
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "periodYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalGain" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "totalLoss" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "description",
+          "differenceAccount",
+          "docDate",
+          "docNo",
+          "gainAccount",
+          "id",
+          "lines",
+          "lossAccount",
+          "orgUnitId",
+          "periodMonth",
+          "periodYear",
+          "reversalOfId",
+          "status",
+          "totalGain",
+          "totalLoss",
+          "version"
+        ],
+        "type" : "object"
+      },
       "GrantResponse" : {
         "properties" : {
           "orgUnitId" : {
@@ -5880,6 +6225,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/FlowSummary"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultFxRevaluationRunSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FxRevaluationRunSummaryView"
             },
             "type" : "array"
           },
@@ -9138,7 +9517,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_25",
+        "operationId" : "list_26",
         "parameters" : [
           {
             "in" : "query",
@@ -9184,7 +9563,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_24",
+        "operationId" : "create_25",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9305,7 +9684,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_30",
         "parameters" : [
           {
             "in" : "path",
@@ -9346,7 +9725,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_24",
+        "operationId" : "list_25",
         "parameters" : [
           {
             "in" : "query",
@@ -9396,7 +9775,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_23",
+        "operationId" : "create_24",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9537,7 +9916,7 @@
     },
     "/api/allocation-runs" : {
       "get" : {
-        "operationId" : "list_23",
+        "operationId" : "list_24",
         "parameters" : [
           {
             "in" : "query",
@@ -9601,7 +9980,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_22",
+        "operationId" : "create_23",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9641,7 +10020,7 @@
     },
     "/api/allocation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_8",
+        "operationId" : "delete_9",
         "parameters" : [
           {
             "in" : "path",
@@ -9684,7 +10063,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_29",
         "parameters" : [
           {
             "in" : "path",
@@ -9725,7 +10104,7 @@
     },
     "/api/allocation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_10",
+        "operationId" : "approve_11",
         "parameters" : [
           {
             "in" : "path",
@@ -9786,7 +10165,7 @@
     },
     "/api/allocation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_8",
+        "operationId" : "history_9",
         "parameters" : [
           {
             "in" : "path",
@@ -9830,7 +10209,7 @@
     },
     "/api/allocation-runs/{id}/recalculate" : {
       "post" : {
-        "operationId" : "recalculate_2",
+        "operationId" : "recalculate_3",
         "parameters" : [
           {
             "in" : "path",
@@ -9882,7 +10261,7 @@
     },
     "/api/allocation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_8",
+        "operationId" : "returnToDraft_9",
         "parameters" : [
           {
             "in" : "path",
@@ -9943,7 +10322,7 @@
     },
     "/api/allocation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_4",
+        "operationId" : "reverse_5",
         "parameters" : [
           {
             "in" : "path",
@@ -9993,7 +10372,7 @@
     },
     "/api/allocation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_8",
+        "operationId" : "submit_9",
         "parameters" : [
           {
             "in" : "path",
@@ -10092,7 +10471,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_21",
+        "operationId" : "create_22",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10233,7 +10612,7 @@
     },
     "/api/asset-acquisitions" : {
       "get" : {
-        "operationId" : "list_22",
+        "operationId" : "list_23",
         "parameters" : [
           {
             "in" : "query",
@@ -10297,7 +10676,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_20",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10481,7 +10860,7 @@
     },
     "/api/asset-acquisitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_9",
+        "operationId" : "approve_10",
         "parameters" : [
           {
             "in" : "path",
@@ -10542,7 +10921,7 @@
     },
     "/api/asset-acquisitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_7",
+        "operationId" : "history_8",
         "parameters" : [
           {
             "in" : "path",
@@ -10586,7 +10965,7 @@
     },
     "/api/asset-acquisitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_7",
+        "operationId" : "returnToDraft_8",
         "parameters" : [
           {
             "in" : "path",
@@ -10647,7 +11026,7 @@
     },
     "/api/asset-acquisitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_7",
+        "operationId" : "submit_8",
         "parameters" : [
           {
             "in" : "path",
@@ -10697,7 +11076,7 @@
     },
     "/api/bank-statements" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_22",
         "parameters" : [
           {
             "in" : "query",
@@ -10787,7 +11166,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_28",
         "parameters" : [
           {
             "in" : "path",
@@ -11191,7 +11570,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_20",
+        "operationId" : "list_21",
         "parameters" : [
           {
             "in" : "query",
@@ -11237,7 +11616,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_19",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11378,7 +11757,7 @@
     },
     "/api/currencies" : {
       "get" : {
-        "operationId" : "list_19",
+        "operationId" : "list_20",
         "parameters" : [
           {
             "in" : "query",
@@ -11416,7 +11795,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_18",
+        "operationId" : "create_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11904,7 +12283,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "parameters" : [
           {
             "in" : "query",
@@ -11950,7 +12329,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_16",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11990,7 +12369,7 @@
     },
     "/api/customers/{customerId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [
           {
             "in" : "path",
@@ -12037,7 +12416,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_17",
+        "operationId" : "create_18",
         "parameters" : [
           {
             "in" : "path",
@@ -12308,7 +12687,7 @@
     },
     "/api/customers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_8",
+        "operationId" : "approve_9",
         "parameters" : [
           {
             "in" : "path",
@@ -12578,7 +12957,7 @@
     },
     "/api/deferred-expense-recognitions" : {
       "get" : {
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [
           {
             "in" : "query",
@@ -12642,7 +13021,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_15",
+        "operationId" : "create_16",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12826,7 +13205,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_7",
+        "operationId" : "approve_8",
         "parameters" : [
           {
             "in" : "path",
@@ -12887,7 +13266,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_6",
+        "operationId" : "history_7",
         "parameters" : [
           {
             "in" : "path",
@@ -12931,7 +13310,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_6",
+        "operationId" : "returnToDraft_7",
         "parameters" : [
           {
             "in" : "path",
@@ -12992,7 +13371,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_6",
+        "operationId" : "submit_7",
         "parameters" : [
           {
             "in" : "path",
@@ -13042,7 +13421,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_31",
+        "operationId" : "list_32",
         "parameters" : [
           {
             "in" : "query",
@@ -13195,7 +13574,7 @@
     },
     "/api/depreciation-runs" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [
           {
             "in" : "query",
@@ -13259,7 +13638,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13299,7 +13678,7 @@
     },
     "/api/depreciation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_7",
+        "operationId" : "delete_8",
         "parameters" : [
           {
             "in" : "path",
@@ -13342,7 +13721,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [
           {
             "in" : "path",
@@ -13383,7 +13762,7 @@
     },
     "/api/depreciation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_6",
+        "operationId" : "approve_7",
         "parameters" : [
           {
             "in" : "path",
@@ -13444,7 +13823,7 @@
     },
     "/api/depreciation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_5",
+        "operationId" : "history_6",
         "parameters" : [
           {
             "in" : "path",
@@ -13488,7 +13867,7 @@
     },
     "/api/depreciation-runs/{id}/recalculate" : {
       "post" : {
-        "operationId" : "recalculate_1",
+        "operationId" : "recalculate_2",
         "parameters" : [
           {
             "in" : "path",
@@ -13540,7 +13919,7 @@
     },
     "/api/depreciation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_5",
+        "operationId" : "returnToDraft_6",
         "parameters" : [
           {
             "in" : "path",
@@ -13601,7 +13980,7 @@
     },
     "/api/depreciation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_3",
+        "operationId" : "reverse_4",
         "parameters" : [
           {
             "in" : "path",
@@ -13651,7 +14030,7 @@
     },
     "/api/depreciation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_5",
+        "operationId" : "submit_6",
         "parameters" : [
           {
             "in" : "path",
@@ -13701,7 +14080,7 @@
     },
     "/api/exchange-rates" : {
       "get" : {
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "parameters" : [
           {
             "in" : "query",
@@ -13751,7 +14130,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_13",
+        "operationId" : "create_14",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13840,7 +14219,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_26",
         "parameters" : [
           {
             "in" : "path",
@@ -13881,7 +14260,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_30",
+        "operationId" : "list_31",
         "parameters" : [
           {
             "in" : "query",
@@ -13925,7 +14304,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_24",
+        "operationId" : "get_25",
         "parameters" : [
           {
             "in" : "path",
@@ -14123,7 +14502,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_29",
+        "operationId" : "list_30",
         "parameters" : [
           {
             "in" : "query",
@@ -14271,6 +14650,512 @@
         },
         "tags" : [
           "fixed-asset-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs" : {
+      "get" : {
+        "operationId" : "list_14",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultFxRevaluationRunSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_13",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FxRevaluationRunCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FxRevaluationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs/{id}" : {
+      "delete" : {
+        "operationId" : "delete_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_24",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FxRevaluationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_6",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FxRevaluationRunApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FxRevaluationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs/{id}/history" : {
+      "get" : {
+        "operationId" : "history_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs/{id}/recalculate" : {
+      "post" : {
+        "operationId" : "recalculate_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FxRevaluationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FxRevaluationRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FxRevaluationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FxRevaluationRunReverseRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FxRevaluationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
+        ]
+      }
+    },
+    "/api/fx-revaluation-runs/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FxRevaluationRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FxRevaluationRunView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "fx-revaluation-run-controller"
         ]
       }
     },
@@ -15039,7 +15924,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_28",
+        "operationId" : "list_29",
         "parameters" : [
           {
             "in" : "query",
@@ -16809,7 +17694,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_27",
+        "operationId" : "list_28",
         "parameters" : [
           {
             "in" : "query",
@@ -19793,7 +20678,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_26",
+        "operationId" : "list_27",
         "parameters" : [
           {
             "in" : "query",

@@ -6,11 +6,12 @@ import vn.mep.platform.kernel.Amounts;
 
 /**
  * Chiều ngoại tệ của một dòng sổ cái (ADR 0041): số ngoại tệ gốc và tỷ giá đã dùng. Số tiền Nợ/Có của dòng vẫn là VND và
- * bằng {@link Amounts#vndOfForeign} của hai số này; dòng điều chỉnh chênh lệch tỷ giá của chứng từ ACC-FX (bước 4c) sẽ mang
- * {@code amount = 0} qua đường riêng; {@link GeneralLedger} hiện chỉ nhận {@code amount > 0}.
+ * bằng {@link Amounts#vndOfForeign} của hai số này. Riêng dòng điều chỉnh chênh lệch tỷ giá của chứng từ ACC-FX mang
+ * {@code amount = 0} và tỷ giá đánh giá lại, chỉ qua {@link GeneralLedger#postFxRevaluation}; đường thường chỉ nhận
+ * {@code amount > 0}.
  *
  * @param currency mã ngoại tệ ISO 4217 viết hoa, không phải VND
- * @param amount   số ngoại tệ không âm (số chữ số lẻ theo loại tiền, kiểm ở {@link GeneralLedger})
+ * @param amount   số ngoại tệ không âm (0 chỉ ở dòng điều chỉnh của ACC-FX) (số chữ số lẻ theo loại tiền, kiểm ở {@link GeneralLedger})
  * @param rate     VND cho một đơn vị ngoại tệ, tối đa bốn số lẻ
  */
 public record ForeignAmount(String currency, BigDecimal amount, BigDecimal rate) {

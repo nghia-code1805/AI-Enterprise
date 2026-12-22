@@ -108,7 +108,22 @@ public class GeneralLedger {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Checked check(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal) {
-        requireWellFormed(lines);
+        return check(orgUnitId, entryDate, lines, reversal, false);
+    }
+
+    /**
+     * Như {@link #check} cho bút toán của chứng từ đánh giá lại ngoại tệ ACC-FX (ADR 0041, bước 4c): mọi dòng mang ngoại tệ là
+     * dòng điều chỉnh, số ngoại tệ bằng 0 (VND đổi mà số ngoại tệ không đổi) và tỷ giá là tỷ giá đánh giá lại; ngoại tệ chỉ cần có
+     * (loại tiền đã ngừng dùng vẫn phải đánh giá lại được số dư còn lại). Chỉ chứng từ ACC-FX gọi đường này.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Checked checkFxRevaluation(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal) {
+        return check(orgUnitId, entryDate, lines, reversal, true);
+    }
+
+    private Checked check(
+            UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal, boolean fxRevaluation) {
+        requireWellFormed(lines, fxRevaluation);
         requireBalanced(lines);
         locks.shared(AccountingLocks.ACCOUNT_TREE);
         List<ResolvedLine> resolved = new ArrayList<>(lines.size());
@@ -135,7 +150,7 @@ public class GeneralLedger {
             requirePartners(resolved);
         }
         requireReferences(orgUnitId, lines, reversal);
-        requireForeign(resolved, reversal);
+        requireForeign(resolved, reversal || fxRevaluation);
         // openPeriod trả lý do thay vì ném qua proxy của FiscalPeriodService: lỗi nghiệp vụ chỉ ném ở chính lớp này, để
         // problemsOf bắt được mà không đánh dấu transaction của người gọi phải rollback (ADR 0033).
         FiscalPeriodService.OpenPeriod open = periods.openPeriod(entryDate);
@@ -171,11 +186,39 @@ public class GeneralLedger {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID post(LedgerPosting posting) {
+        return post(posting, false);
+    }
+
+    /**
+     * Ghi bút toán của chứng từ đánh giá lại ngoại tệ ACC-FX (kể cả phiếu đảo của nó): như {@link #post} nhưng kiểm dòng ngoại tệ
+     * theo {@link #checkFxRevaluation}. Chỉ nhận bút toán {@code MANUAL} của loại chứng từ {@value #FX_REVALUATION_DOCUMENT_TYPE}:
+     * nguồn khác gọi nhầm đường này là lỗi lập trình, không phải lỗi nghiệp vụ.
+     *
+     * @throws IllegalStateException khi bút toán không phải của chứng từ đánh giá lại ngoại tệ
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID postFxRevaluation(LedgerPosting posting) {
+        if (posting.source() != LedgerSource.MANUAL || !FX_REVALUATION_DOCUMENT_TYPE.equals(posting.sourceDocType())) {
+            throw new IllegalStateException(
+                    "Chỉ chứng từ đánh giá lại ngoại tệ ghi được dòng điều chỉnh số ngoại tệ 0; nhận "
+                            + posting.source() + " " + posting.sourceDocType() + ".");
+        }
+        return post(posting, true);
+    }
+
+    /**
+     * Loại chứng từ duy nhất được ghi qua {@link #postFxRevaluation} ({@code FxRevaluationRun.DOCUMENT_TYPE}; chép chuỗi để gói
+     * {@code gl} không phụ thuộc gói {@code fx}).
+     */
+    public static final String FX_REVALUATION_DOCUMENT_TYPE = "FX_REVALUATION_RUN";
+
+    private UUID post(LedgerPosting posting, boolean fxRevaluation) {
         UUID reversalOf = posting.reversalOfEntryId();
         if (reversalOf != null) {
             requireMirrorOf(reversalOf, posting);
         }
-        Checked checked = check(posting.orgUnitId(), posting.entryDate(), posting.lines(), reversalOf != null);
+        Checked checked =
+                check(posting.orgUnitId(), posting.entryDate(), posting.lines(), reversalOf != null, fxRevaluation);
         UUID tenant = TenantContext.requireTenantId();
         UUID actor = TenantContext.currentUserId().orElse(TenantContext.SYSTEM_USER_ID);
         Timestamp now = Timestamp.from(clock.instant());
@@ -274,6 +317,10 @@ public class GeneralLedger {
      * @throws BusinessException {@code VALIDATION} kèm lỗi theo dòng
      */
     public static void requireWellFormed(List<LedgerLine> lines) {
+        requireWellFormed(lines, false);
+    }
+
+    private static void requireWellFormed(List<LedgerLine> lines, boolean fxRevaluation) {
         List<FieldViolation> violations = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             LedgerLine line = lines.get(i);
@@ -298,7 +345,7 @@ public class GeneralLedger {
             if (line.credit().compareTo(MAX_VND) > 0) {
                 violations.add(new FieldViolation(field(i, "credit"), "Số tiền tối đa 19 chữ số."));
             }
-            requireForeignShape(i, line, violations);
+            requireForeignShape(i, line, fxRevaluation, violations);
             if ((line.partnerType() == null) != (line.partnerId() == null)) {
                 violations.add(new FieldViolation(
                         field(i, "partnerId"), "Đối tượng công nợ cần đủ loại và mã, hoặc bỏ trống cả hai."));
@@ -438,12 +485,14 @@ public class GeneralLedger {
 
     /**
      * Dạng của chiều ngoại tệ (ADR 0041): mã ISO viết hoa không phải VND, số ngoại tệ lớn hơn 0 tối đa ba số lẻ, tỷ giá dương tối
-     * đa bốn số lẻ, và số VND của dòng bằng số ngoại tệ nhân tỷ giá làm tròn một lần. Số ngoại tệ 0 (dòng điều chỉnh chênh
-     * lệch tỷ giá của ACC-FX, bước 4c) <b>không</b> được nhận ở đây: nếu không, phiếu tay nhập được VND tùy ý cho một cặp
-     * (tài khoản, ngoại tệ) mà không đổi số ngoại tệ, tức tự đánh giá lại ngoài mọi kiểm soát của ACC-FX; 4c mở đường riêng
-     * cho chứng từ đó.
+     * đa bốn số lẻ, và số VND của dòng bằng số ngoại tệ nhân tỷ giá làm tròn một lần. Số ngoại tệ 0 chỉ có ở dòng điều chỉnh
+     * chênh lệch tỷ giá của chứng từ ACC-FX ({@code fxRevaluation}), và ở đường đó <b>mọi</b> dòng ngoại tệ phải là dòng điều
+     * chỉnh. Phiếu tay không nhận số 0 để không ghi thẳng được một dòng "chỉ đổi VND" của một cặp (tài khoản, ngoại tệ); điều chỉnh
+     * tay vẫn làm được bằng hai dòng cùng cặp khác tỷ giá (tỷ giá trên phiếu không đối chiếu bảng tỷ giá) và chỉ dựa vào luồng
+     * duyệt của phiếu kế toán (ADR 0041, cập nhật 4c).
      */
-    private static void requireForeignShape(int index, LedgerLine line, List<FieldViolation> violations) {
+    private static void requireForeignShape(
+            int index, LedgerLine line, boolean fxRevaluation, List<FieldViolation> violations) {
         ForeignAmount foreign = line.foreign();
         if (foreign == null) {
             return;
@@ -453,7 +502,12 @@ public class GeneralLedger {
             own.add(new FieldViolation(
                     field(index, "currency"), "Mã ngoại tệ gồm ba chữ cái viết hoa, không phải VND."));
         }
-        if (foreign.amount().signum() <= 0
+        if (fxRevaluation) {
+            if (foreign.amount().signum() != 0) {
+                own.add(new FieldViolation(
+                        field(index, "fxAmount"), "Dòng điều chỉnh chênh lệch tỷ giá không đổi số ngoại tệ."));
+            }
+        } else if (foreign.amount().signum() <= 0
                 || foreign.amount().stripTrailingZeros().scale() > MAX_FOREIGN_SCALE) {
             own.add(new FieldViolation(field(index, "fxAmount"), "Số ngoại tệ lớn hơn 0, tối đa 3 chữ số lẻ."));
         }
@@ -462,6 +516,9 @@ public class GeneralLedger {
         }
         if (!own.isEmpty()) {
             violations.addAll(own);
+            return;
+        }
+        if (fxRevaluation) {
             return;
         }
         BigDecimal vnd = line.debit().signum() > 0 ? line.debit() : line.credit();
@@ -475,9 +532,9 @@ public class GeneralLedger {
 
     /**
      * Dòng mang ngoại tệ: không trên tài khoản 131/331 (chưa theo dõi công nợ ngoại tệ, ADR 0041), ngoại tệ có thật và đang
-     * dùng (bút toán đảo chỉ cần có: loại tiền đã ngừng dùng vẫn đảo được) và số lẻ không vượt số chữ số lẻ của loại tiền.
+     * dùng (bút toán đảo và bút toán đánh giá lại chỉ cần có: loại tiền đã ngừng dùng vẫn đảo, đánh giá lại được) và số lẻ không vượt số chữ số lẻ của loại tiền.
      */
-    private void requireForeign(List<ResolvedLine> lines, boolean reversal) {
+    private void requireForeign(List<ResolvedLine> lines, boolean anyStatus) {
         List<FieldViolation> violations = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             ResolvedLine resolved = lines.get(i);
@@ -491,7 +548,7 @@ public class GeneralLedger {
                 continue;
             }
             Optional<CurrencyInfo> info =
-                    reversal ? masterData.currency(foreign.currency()) : masterData.usableCurrency(foreign.currency());
+                    anyStatus ? masterData.currency(foreign.currency()) : masterData.usableCurrency(foreign.currency());
             if (info.isEmpty()) {
                 violations.add(new FieldViolation(field(i, "currency"), "Ngoại tệ không có hoặc đã ngừng dùng."));
             } else if (foreign.amount().stripTrailingZeros().scale()

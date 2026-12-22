@@ -89,6 +89,8 @@ mep:
         - accounting.allocation:create
         - accounting.vat-deduction:read
         - accounting.vat-deduction:create
+        - accounting.fx-revaluation:read
+        - accounting.fx-revaluation:create
         - masterdata.currency:read
         - masterdata.exchange-rate:read
         - masterdata.exchange-rate:create
@@ -143,6 +145,8 @@ mep:
         - accounting.allocation:approve
         - accounting.vat-deduction:read
         - accounting.vat-deduction:approve
+        - accounting.fx-revaluation:read
+        - accounting.fx-revaluation:approve
         - masterdata.currency:read
         - masterdata.currency:create
         - masterdata.currency:update

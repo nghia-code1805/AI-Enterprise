@@ -106,6 +106,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Chứng từ ghi nhận chi phí chờ phân bổ (`DEFERRED_EXPENSE_RECOGNITION`, số `CPCPB-…`; Nợ 242 / Có 331, duyệt đủ cấp thì tạo thẻ; ADR 0039) | `DeferredExpenseRecognition` | `acc.deferred_expense_recognition` | accounting |
 | Chứng từ chạy phân bổ tháng (ACC-ALLOC, `ALLOCATION_RUN`, số `PBCP-…`; hệ thống tính dòng, Nợ 627/641/642 / Có 242, có phiếu đảo; ADR 0039) | `AllocationRun`, `AllocationRunLine` | `acc.allocation_run`, `acc.allocation_run_line` | accounting |
 | Chứng từ khấu trừ thuế GTGT tháng (ACC-VAT, `VAT_DEDUCTION_RUN`, số `KTVAT-…`; hệ thống tính dòng từ số dư sổ cái, Nợ 33311 / Có 133, có phiếu đảo; ADR 0040) | `VatDeductionRun`, `VatDeductionRunLine` | `acc.vat_deduction_run`, `acc.vat_deduction_run_line` | accounting |
+| Chứng từ đánh giá lại số dư ngoại tệ tháng (ACC-FX, `FX_REVALUATION_RUN`, số `DGNT-…`; hệ thống tính dòng theo cặp tài khoản tiền tệ – ngoại tệ và tỷ giá cuối tháng, chênh lệch qua 413 rồi kết chuyển 515/635, có phiếu đảo; ADR 0041) | `FxRevaluationRun`, `FxRevaluationRunLine` | `acc.fx_revaluation_run`, `acc.fx_revaluation_run_line` | accounting |
 | Lịch khấu hao đường thẳng theo tháng (công thức thuần, ADR 0038) | `DepreciationSchedule` | — | accounting |
 | Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |
 | Dòng công nợ mở (mỗi dòng sổ cái 131/331 có đối tượng; số còn mở giảm khi khớp; ADR 0034) | `OpenItem` | `acc.open_item` | accounting |
@@ -154,7 +155,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FIN-SAL | Chi lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành | accounting (job giá thành) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
-| ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038; ACC-ALLOC đã làm: `AllocationRun`, ADR 0039; ACC-VAT đã làm: `VatDeductionRun`, ADR 0040) | accounting | — (nội bộ) |
+| ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038; ACC-ALLOC đã làm: `AllocationRun`, ADR 0039; ACC-VAT đã làm: `VatDeductionRun`, ADR 0040; ACC-FX đã làm: `FxRevaluationRun`, ADR 0041) | accounting | — (nội bộ) |
 
 Phiếu kho của SAL-DLV, PUR-GR, MFG-ISS, MFG-RCV vẫn do module inventory ghi (nguyên tắc 3: tồn chỉ đổi qua phiếu kho); module nghiệp vụ gọi `InventoryApi` rồi phát sự kiện của mình.
 
