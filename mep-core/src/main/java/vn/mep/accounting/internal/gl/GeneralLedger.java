@@ -294,10 +294,20 @@ public class GeneralLedger {
     /** Bút toán đã ghi cho chứng từ nguồn {@code (docType, docId)} của nguồn {@link LedgerSource#MANUAL}, nếu có. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<UUID> manualEntryOf(String docType, UUID docId) {
+        return entryOf(LedgerSource.MANUAL, docType, docId);
+    }
+
+    /**
+     * Bút toán đã ghi cho chứng từ nguồn {@code (docType, docId)} của nguồn {@code source} ({@link LedgerSource#MANUAL} hoặc
+     * {@link LedgerSource#CLOSING}; mỗi chứng từ một bút toán, chỉ mục duy nhất theo nguồn), nếu có.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<UUID> entryOf(LedgerSource source, String docType, UUID docId) {
         return jdbc.sql("""
                         select id from acc.journal_entry
-                        where source_type = 'MANUAL' and source_doc_type = :docType and source_doc_id = :docId
+                        where source_type = :source and source_doc_type = :docType and source_doc_id = :docId
                         """)
+                .param("source", source.name())
                 .param("docType", docType)
                 .param("docId", docId)
                 .query(UUID.class)

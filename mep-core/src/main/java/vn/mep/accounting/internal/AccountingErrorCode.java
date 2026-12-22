@@ -41,7 +41,7 @@ public enum AccountingErrorCode implements ErrorCode {
     /** Khóa kỳ không theo thứ tự (kỳ trước chưa khóa) hoặc mở lại không ngược thứ tự (kỳ sau đã khóa); ADR 0032. */
     PERIOD_ORDER("MEP-ACC-PERIOD-ORDER", 409, "Sai thứ tự khóa hoặc mở lại kỳ"),
 
-    /** Còn phiếu kế toán chưa ghi sổ có ngày trong kỳ cần khóa (ADR 0032). */
+    /** Kỳ cần khóa còn việc dở do các {@code PeriodCloseCheck} báo: chứng từ chưa ghi sổ, sự kiện hạch toán, số dư chưa kết chuyển (ADR 0032, 0042). */
     PERIOD_HAS_PENDING("MEP-ACC-PERIOD-HAS-PENDING", 409, "Kỳ còn chứng từ chưa ghi sổ"),
 
     /** Phiếu không đảo được: chưa ghi sổ, hoặc chính nó là phiếu đảo (ADR 0032). */
@@ -147,7 +147,19 @@ public enum AccountingErrorCode implements ErrorCode {
      * Số dư ngoại tệ của sổ cái hoặc tỷ giá cuối tháng đã đổi so với lúc tính chứng từ đánh giá lại (có bút toán ngoại tệ mới, tỷ giá
      * nhập lại, hoặc chứng từ khác đã ghi sổ trước): tính lại chứng từ rồi trình duyệt lại (ADR 0041).
      */
-    FX_REVALUATION_STALE("MEP-ACC-FX-REVALUATION-STALE", 409, "Chứng từ đánh giá lại ngoại tệ đã tính lại cần làm mới");
+    FX_REVALUATION_STALE("MEP-ACC-FX-REVALUATION-STALE", 409, "Chứng từ đánh giá lại ngoại tệ đã tính lại cần làm mới"),
+
+    /**
+     * Chứng từ kết chuyển không hợp lệ: tháng đã có một chứng từ kết chuyển chưa ghi sổ, cuối tháng trước còn số dư chưa kết chuyển
+     * (kết chuyển phải đi đúng thứ tự tháng), phiếu đảo khác ngày chứng từ gốc, hoặc không có số dư nào để kết chuyển (ADR 0042).
+     */
+    CLOSING_INVALID("MEP-ACC-CLOSING-INVALID", 422, "Chứng từ kết chuyển không hợp lệ"),
+
+    /**
+     * Số dư cuối tháng của sổ cái đã đổi so với lúc tính chứng từ kết chuyển (có bút toán mới trong tháng, hoặc chứng từ khác đã ghi
+     * sổ trước): tính lại chứng từ rồi trình duyệt lại (ADR 0042).
+     */
+    CLOSING_STALE("MEP-ACC-CLOSING-STALE", 409, "Chứng từ kết chuyển đã tính lại cần làm mới");
 
     private final String code;
     private final int httpStatus;

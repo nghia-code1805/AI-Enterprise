@@ -139,6 +139,8 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-ACC-VAT-DEDUCTION-STALE': 'conflict-reload',
   'MEP-ACC-FX-REVALUATION-INVALID': 'show-detail',
   'MEP-ACC-FX-REVALUATION-STALE': 'conflict-reload',
+  'MEP-ACC-CLOSING-INVALID': 'show-detail',
+  'MEP-ACC-CLOSING-STALE': 'conflict-reload',
   'MEP-FIN-CODE-TAKEN': 'show-detail',
   'MEP-FIN-IN-USE': 'show-detail',
   'MEP-FIN-REFERENCE-INVALID': 'show-detail',

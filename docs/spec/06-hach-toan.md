@@ -27,7 +27,7 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
 | ACC-VAT | Khấu trừ thuế GTGT cuối tháng | 3331 | 133 | |
 | ACC-FX | Đánh giá lại ngoại tệ | 413 | 515 hoặc 635 | Kết chuyển chênh lệch sau khi đánh giá lại |
-| ACC-CLOSE | Kết chuyển xác định kết quả | 511, 515, 711 → 911; 911 → 632, 635, 641, 642, 811, 821 | | Lãi/lỗ cuối cùng vào 421 |
+| ACC-CLOSE | Kết chuyển xác định kết quả | 521 → 511; 511, 515, 711 → 911; 911 → 632, 635, 641, 642, 811, 821 | | Lãi/lỗ cuối cùng vào 4212 (lợi nhuận chưa phân phối năm nay) |
 
 **Không dùng TK 611 và 631:** Thông tư 99 đã bỏ hai tài khoản này, nên hệ thống chỉ hỗ trợ kê khai thường xuyên.
 

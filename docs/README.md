@@ -68,6 +68,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0039](adr/0039-chi-phi-cho-phan-bo-242.md) | Chi phí chờ phân bổ TK 242 (GĐ 1): thẻ `acc.deferred_expense` sinh khi duyệt chứng từ ghi nhận (Nợ 242 / Có 331), chạy phân bổ ACC-ALLOC đường thẳng theo tháng do người dùng lập có duyệt, dùng lại công thức và cách chặn phân bổ hai lần của khấu hao, đảo cần MFA |
 | [0040](adr/0040-khau-tru-thue-gtgt.md) | Khấu trừ thuế GTGT cuối tháng ACC-VAT (GĐ 1): chứng từ chạy tháng do người dùng lập có duyệt, hệ thống tính số khấu trừ (số nhỏ hơn giữa dư Nợ 133 và dư Có 33311) từ số dư sổ cái, ghi Nợ 33311 / Có 133; đúng thứ tự tháng, đảo cần MFA |
 | [0041](adr/0041-ngoai-te-ty-gia-va-danh-gia-lai-acc-fx.md) | Ngoại tệ, tỷ giá và đánh giá lại ACC-FX (GĐ 1): `md.currency`/`md.exchange_rate`, tỷ giá VND/1 ngoại tệ scale 4, chiều ngoại tệ trên dòng sổ cái và phiếu kế toán, chứng từ chạy tháng đánh giá lại Nợ/Có 413 rồi kết chuyển 515/635; công nợ 131/331 ngoại tệ để GĐ 2 |
+| [0042](adr/0042-ket-chuyen-xac-dinh-ket-qua-acc-close.md) | Kết chuyển xác định kết quả kinh doanh ACC-CLOSE (GĐ 1): chứng từ chạy tháng 521 → 511, doanh thu và chi phí → 911, 911 → 4212, bút toán nguồn `CLOSING`, chứng từ bổ sung thay cho đảo, khóa kỳ chặn khi còn số dư chưa kết chuyển; 4212 → 4211 đầu năm để việc riêng |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
