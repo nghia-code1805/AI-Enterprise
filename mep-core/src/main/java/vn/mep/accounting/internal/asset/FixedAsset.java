@@ -75,6 +75,14 @@ public class FixedAsset extends TenantEntity {
     @Column(name = "accumulated_depreciation", nullable = false, precision = 19, scale = 0)
     private BigDecimal accumulatedDepreciation;
 
+    /**
+     * Hao mòn lũy kế lúc nhập số dư đầu kỳ (ADR 0045), 0 với thẻ của chứng từ ghi tăng. Lịch khấu hao chia đều phần còn lại
+     * (nguyên giá trừ số này) cho {@link #usefulLifeMonths} tháng kể từ {@link #depreciationStart}.
+     */
+    @Column(name = "opening_accumulated", nullable = false, updatable = false, precision = 19, scale = 0)
+    private BigDecimal openingAccumulated;
+
+    /** Số tháng khấu hao kể từ {@link #depreciationStart}: thời gian sử dụng, hoặc số tháng còn lại với thẻ đầu kỳ. */
     @Column(name = "useful_life_months", nullable = false, updatable = false)
     private int usefulLifeMonths;
 
@@ -97,6 +105,7 @@ public class FixedAsset extends TenantEntity {
         this.expenseAccount = "";
         this.originalCost = BigDecimal.ZERO;
         this.accumulatedDepreciation = BigDecimal.ZERO;
+        this.openingAccumulated = BigDecimal.ZERO;
         this.inServiceDate = LocalDate.EPOCH;
         this.depreciationStart = LocalDate.EPOCH;
     }
@@ -110,10 +119,22 @@ public class FixedAsset extends TenantEntity {
         this.expenseAccount = content.expenseAccount();
         this.originalCost = Amounts.vnd(content.originalCost());
         this.accumulatedDepreciation = Amounts.vnd(content.accumulatedDepreciation());
+        this.openingAccumulated = BigDecimal.ZERO;
         this.usefulLifeMonths = content.usefulLifeMonths();
         this.inServiceDate = content.inServiceDate();
         this.depreciationStart = DepreciationSchedule.startOf(content.inServiceDate());
         this.acquisitionId = content.acquisitionId();
+    }
+
+    /**
+     * Thẻ nhập số dư đầu kỳ (ADR 0045): hao mòn lũy kế của hệ thống cũ là mốc, {@code usefulLifeMonths} của {@code content} là số
+     * tháng khấu hao còn lại, khấu hao bắt đầu từ tháng chuyển đổi.
+     */
+    static FixedAsset opening(Content content, LocalDate conversionDate) {
+        FixedAsset asset = new FixedAsset(content);
+        asset.openingAccumulated = asset.accumulatedDepreciation;
+        asset.depreciationStart = YearMonth.from(conversionDate).atDay(1);
+        return asset;
     }
 
     /** Đổi tên, bộ phận sử dụng và tài khoản chi phí khấu hao; chỉ ảnh hưởng các chứng từ khấu hao lập sau. */
@@ -132,11 +153,11 @@ public class FixedAsset extends TenantEntity {
         this.accumulatedDepreciation = updated;
     }
 
-    /** Trừ khấu hao khi đảo chứng từ khấu hao; không xuống dưới 0. */
+    /** Trừ khấu hao khi đảo chứng từ khấu hao; không xuống dưới hao mòn lúc nhập số dư đầu kỳ (0 với thẻ ghi tăng). */
     void removeDepreciation(BigDecimal amount) {
         BigDecimal updated = accumulatedDepreciation.subtract(amount);
-        if (updated.signum() < 0) {
-            throw new IllegalStateException("Hao mòn lũy kế của thẻ " + code + " âm sau khi đảo.");
+        if (updated.compareTo(openingAccumulated) < 0) {
+            throw new IllegalStateException("Hao mòn lũy kế của thẻ " + code + " xuống dưới mốc đầu kỳ sau khi đảo.");
         }
         this.accumulatedDepreciation = updated;
     }
@@ -144,7 +165,11 @@ public class FixedAsset extends TenantEntity {
     /** Khấu hao của tháng {@code period} theo lịch, trừ phần đã ghi sổ. */
     BigDecimal depreciationFor(YearMonth period) {
         return DepreciationSchedule.amountFor(
-                originalCost, accumulatedDepreciation, usefulLifeMonths, depreciationStart, period);
+                originalCost.subtract(openingAccumulated),
+                accumulatedDepreciation.subtract(openingAccumulated),
+                usefulLifeMonths,
+                depreciationStart,
+                period);
     }
 
     public String getCode() {
@@ -173,6 +198,10 @@ public class FixedAsset extends TenantEntity {
 
     public BigDecimal getOriginalCost() {
         return originalCost;
+    }
+
+    public BigDecimal getOpeningAccumulated() {
+        return openingAccumulated;
     }
 
     public BigDecimal getAccumulatedDepreciation() {

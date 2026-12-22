@@ -1,6 +1,8 @@
 package vn.mep.testsupport.schemalint;
 
 import static vn.mep.testsupport.schemalint.LintRule.CROSS_SCHEMA_FOREIGN_KEY;
+import static vn.mep.testsupport.schemalint.LintRule.DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER;
+import static vn.mep.testsupport.schemalint.LintRule.DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER;
 import static vn.mep.testsupport.schemalint.LintRule.ENUM_TYPE;
 import static vn.mep.testsupport.schemalint.LintRule.FLOATING_POINT_OR_MONEY_COLUMN;
 import static vn.mep.testsupport.schemalint.LintRule.FOREIGN_KEY_WITHOUT_INDEX;
@@ -136,6 +138,8 @@ public final class SchemaLinter {
         violations.addAll(definerFunctionsWithoutSafeSearchPath(scope));
         violations.addAll(definerFunctionsExecutableByPublic(scope));
         violations.addAll(definerFunctionsWithWrongOwner(scope));
+        violations.addAll(documentTablesWithoutGuardTriggers(scope));
+        violations.addAll(documentLinesWithoutGuardTrigger(scope));
         return violations;
     }
 
@@ -377,6 +381,53 @@ public final class SchemaLinter {
                 scope::bindSchemas);
     }
 
+    private List<SchemaViolation> documentTablesWithoutGuardTriggers(Scope scope) {
+        // Mỗi hàm thiếu một vi phạm. tgtype: bit 1 = for each row, 2 = before, 8 = delete, 16 = update.
+        return query(
+                DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER,
+                "bảng chứng từ phải gắn ba trigger dùng chung của plt (before … for each row, đang bật): chặn xóa khi không còn"
+                        + " là nháp, chặn sửa khi đã ghi sổ, chặn lùi trạng thái (mục 12.2, docs/db/quy-uoc.md)",
+                "select " + TABLE_NAME + " as obj, 'thiếu ' || g.fn || ' ở ' || g.event as extra" + FROM_TABLES
+                        + " cross join (values ('plt.forbid_delete_unless_draft()', 'delete', 8),"
+                        + " ('plt.forbid_change_when_posted()', 'update', 16),"
+                        + " ('plt.forbid_status_regression()', 'update', 16)) as g(fn, event, bit)"
+                        + TABLE_SCOPE + " and " + isDocument("c")
+                        + " and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal"
+                        + " and t.tgenabled <> 'D' and t.tgfoid = to_regprocedure(g.fn)"
+                        + " and (t.tgtype & 3) = 3 and (t.tgtype & g.bit) = g.bit)"
+                        + " order by obj, extra",
+                scope::bindTables);
+    }
+
+    private List<SchemaViolation> documentLinesWithoutGuardTrigger(Scope scope) {
+        // Dòng = khóa ngoại một – nhiều sang bảng chứng từ khác chính nó (khóa ngoại tự trỏ là phiếu đảo; khóa ngoại có
+        // chỉ
+        // mục duy nhất đúng các cột của nó là thẻ một – một). Trigger phải nhận đúng bảng chứng từ đó làm tham số đầu
+        // (tgargs là các tham số nối bằng byte 0) và chạy before insert, update, delete (bit 4, 8, 16) cho từng dòng.
+        return query(
+                DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER,
+                "bảng dòng của chứng từ phải gắn plt.forbid_line_change_when_header_posted('<bảng chứng từ>', '<cột>')"
+                        + " before insert or update or delete … for each row (mục 12.2, docs/db/quy-uoc.md)",
+                "select " + TABLE_NAME + " as obj, 'ràng buộc ' || k.conname || ' trỏ sang ' || rn.nspname || '.'"
+                        + " || rc.relname as extra" + FROM_TABLES
+                        + " join pg_constraint k on k.conrelid = c.oid and k.contype = 'f'"
+                        + " join pg_class rc on rc.oid = k.confrelid"
+                        + " join pg_namespace rn on rn.oid = rc.relnamespace"
+                        + TABLE_SCOPE + " and rc.oid <> c.oid and " + isDocument("rc")
+                        + " and not exists (select 1 from pg_index i where i.indrelid = k.conrelid and i.indisunique"
+                        + " and i.indpred is null and i.indnkeyatts = cardinality(k.conkey)"
+                        + " and (i.indkey::int2[])[0:i.indnkeyatts - 1] @> k.conkey"
+                        + " and (i.indkey::int2[])[0:i.indnkeyatts - 1] <@ k.conkey)"
+                        + " and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal"
+                        + " and t.tgenabled <> 'D'"
+                        + " and t.tgfoid = to_regprocedure('plt.forbid_line_change_when_header_posted()')"
+                        + " and (t.tgtype & 31) = 31"
+                        + " and position(convert_to(rn.nspname || '.' || rc.relname, 'UTF8') || '\\x00'::bytea"
+                        + " in t.tgargs) = 1)"
+                        + " order by obj, k.conname",
+                scope::bindTables);
+    }
+
     private List<SchemaViolation> query(LintRule rule, String message, String sql, PreparedStatementSetter binder) {
         return jdbc.query(
                 sql,
@@ -388,6 +439,13 @@ public final class SchemaLinter {
     private static String hasTenantId(String alias) {
         return "exists (select 1 from pg_attribute t where t.attrelid = " + alias + ".oid"
                 + " and t.attname = 'tenant_id' and t.attnum > 0 and not t.attisdropped)";
+    }
+
+    /** Điều kiện "bảng có bí danh {@code alias} là bảng chứng từ": có đủ sáu cột của khung chứng từ ({@code DocumentEntity}). */
+    private static String isDocument(String alias) {
+        return "(select count(*) from pg_attribute d where d.attrelid = " + alias + ".oid and d.attnum > 0"
+                + " and not d.attisdropped and d.attname in ('status', 'doc_no', 'doc_date', 'retention_class',"
+                + " 'retention_until', 'content_hash')) = 6";
     }
 
     /** Biểu thức policy ({@code polqual} hoặc {@code polwithcheck}) đã deparse, chuẩn hóa: viết thường, gộp khoảng trắng. */

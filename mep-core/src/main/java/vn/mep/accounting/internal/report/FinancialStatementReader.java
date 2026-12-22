@@ -40,18 +40,23 @@ class FinancialStatementReader {
         return new ReportTags(tagged);
     }
 
-    /** Số dư khác 0 theo cặp (số hiệu, đối tượng) của mọi bút toán (mọi nguồn) hạch toán không muộn hơn {@code asOf}. */
+    /**
+     * Số dư khác 0 theo cặp (số hiệu, đối tượng) cuối ngày {@code asOf}: mọi bút toán (mọi nguồn) hạch toán không muộn hơn
+     * {@code asOf}, cộng bút toán số dư đầu kỳ ({@code OPENING}) ghi ngày hôm sau, vì nó là số cuối ngày trước ngày chuyển đổi của
+     * hệ thống cũ (ADR 0045): chuyển đổi ngày 01/01 thì cột "đầu năm" của B01 và số 4212 chuyển sang năm nay đọc được số đó.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     List<LedgerRows.Balance> balances(LocalDate asOf) {
         return jdbc.sql("""
                         select l.account_code, l.partner_id, sum(l.debit) - sum(l.credit) as net
                         %s
-                        where e.entry_date <= :asOf
+                        where e.entry_date <= :asOf or (e.source_type = 'OPENING' and e.entry_date = :nextDay)
                         group by l.account_code, l.partner_id
                         having sum(l.debit) - sum(l.credit) <> 0
                         order by l.account_code, l.partner_id
                         """.formatted(LINES_OF_ENTRIES))
                 .param("asOf", asOf)
+                .param("nextDay", asOf.plusDays(1))
                 .query((rs, row) -> new LedgerRows.Balance(
                         rs.getString("account_code"), rs.getObject("partner_id", UUID.class), rs.getBigDecimal("net")))
                 .list();
@@ -89,7 +94,7 @@ class FinancialStatementReader {
                                    sum(case when l.account_code like '4211%%' then l.debit else 0 end) as d4211,
                                    sum(case when l.account_code like '4211%%' then l.credit else 0 end) as c4211
                             %s
-                            where e.entry_date between :from and :to
+                            where e.entry_date between :from and :to and e.source_type <> 'OPENING'
                               and (l.account_code like '4211%%' or l.account_code like '4212%%')
                             group by e.id) t
                         """.formatted(LINES_OF_ENTRIES))
@@ -136,13 +141,16 @@ class FinancialStatementReader {
                 .list();
     }
 
-    /** Biến động tiền của bút toán số dư đầu kỳ ({@code OPENING}) ghi trong kỳ: B03 coi nó như số dư trước kỳ. */
+    /**
+     * Biến động tiền của bút toán số dư đầu kỳ ({@code OPENING}) ghi sau ngày đầu kỳ, không quá {@code to}: B03 coi nó như số dư
+     * trước kỳ. Bút toán ghi đúng ngày {@code from} đã nằm trong {@link #balances} của ngày hôm trước.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     BigDecimal openingCashMovement(LocalDate from, LocalDate to, ReportTags tags) {
         List<LedgerRows.Turnover> rows = jdbc.sql("""
                         select l.account_code, sum(l.debit) - sum(l.credit) as net
                         %s
-                        where e.entry_date between :from and :to and e.source_type = 'OPENING'
+                        where e.entry_date > :from and e.entry_date <= :to and e.source_type = 'OPENING'
                         group by l.account_code
                         """.formatted(LINES_OF_ENTRIES))
                 .param("from", from)

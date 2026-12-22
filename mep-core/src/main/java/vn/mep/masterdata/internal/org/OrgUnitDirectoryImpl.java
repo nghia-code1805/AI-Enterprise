@@ -1,5 +1,6 @@
 package vn.mep.masterdata.internal.org;
 
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -43,5 +44,14 @@ class OrgUnitDirectoryImpl implements OrgUnitDirectory {
                 .query(Integer.class)
                 .list()
                 .isEmpty();
+    }
+
+    @Transactional
+    @Override
+    public Optional<UUID> idByCode(String code) {
+        return jdbc.sql("select id from md.org_unit where lower(code) = lower(:code)")
+                .param("code", code)
+                .query(UUID.class)
+                .optional();
     }
 }

@@ -30,7 +30,7 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
  *       theo lịch giữa các test; test gọi thẳng {@code run()} của job;</li>
  *   <li>{@code spring.flyway.enabled=true}: {@code application-worker.yml} tắt Flyway, nhưng test có thể chạy một mình trên
  *       database còn trống;</li>
- *   <li>{@code mep.jobs.<tên>.lock-at-least-for=PT0S} cho bốn job: ShedLock mặc định giữ khóa tối thiểu 30 giây sau khi job
+ *   <li>{@code mep.jobs.<tên>.lock-at-least-for=PT0S} cho mọi job: ShedLock mặc định giữ khóa tối thiểu 30 giây sau khi job
  *       xong (chống bản worker khác chạy lại ngay), nên không gọi được {@code run()} lần hai trong cùng một lượt test;
  *       đặt {@code PT0S} thì gọi thoải mái, còn khóa vẫn là khóa thật ({@code WorkerProfileIT} kiểm nó vẫn chặn khi có
  *       bản khác đang giữ);</li>
@@ -67,6 +67,7 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
             "mep.jobs.job-run-purge.lock-at-least-for=PT0S",
             "mep.jobs.tenant-provisioning.lock-at-least-for=PT0S",
             "mep.jobs.account-provisioning.lock-at-least-for=PT0S",
+            "mep.jobs.document-integrity.lock-at-least-for=PT0S",
             "mep.jobs.outbox-purge.lock-at-least-for=PT0S",
             "mep.jobs.change-feed-purge.lock-at-least-for=PT0S"
         })

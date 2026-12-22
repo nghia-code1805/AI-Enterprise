@@ -38,6 +38,16 @@ public interface MasterDataApi {
     boolean supplierExists(UUID supplierId);
 
     /**
+     * Id của khách hàng có mã {@code code} (không phân biệt hoa thường) trong tenant hiện tại, ở mọi trạng thái trừ
+     * bản nháp đã hủy (đã nhả mã), không khóa dòng. Dùng cho mẫu nhập ghi mã thay cho id (số dư đầu kỳ, ADR 0045); người gọi vẫn kiểm {@link #customerUsable} trước khi
+     * ghi.
+     */
+    Optional<UUID> customerIdByCode(String code);
+
+    /** Như {@link #customerIdByCode} cho nhà cung cấp. */
+    Optional<UUID> supplierIdByCode(String code);
+
+    /**
      * Khách hàng và nhà cung cấp có liên kết bù trừ {@code ACTIVE} nối đúng hai bên, hiệu lực từ trước hoặc đúng {@code onDate}
      * (ADR 0008, ADR 0028), dùng cho chứng từ bù trừ công nợ (ADR 0034). Đọc kèm khóa chia sẻ: liên kết không bị ngừng giữa lúc
      * kiểm và lúc ghi sổ.

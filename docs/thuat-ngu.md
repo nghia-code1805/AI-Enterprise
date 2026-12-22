@@ -18,6 +18,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Vai trò mẫu | `DefaultRoleTemplates` / `DefaultRoleProvisioner` | — | platform |
 | Luồng phê duyệt / cấp duyệt | `ApprovalFlow` / `ApprovalFlowLevel` | `plt.approval_flow`, `plt.approval_flow_level` | platform |
 | Lịch sử hành động trên chứng từ (sửa, trình, trả về, duyệt) | `DocumentEvent` / `DocumentAction` | `plt.document_event` | platform |
+| Sự cố toàn vẹn chứng từ (chứng từ đã ghi sổ có mã băm tính lại khác mã lưu lúc ghi sổ; job `document-integrity` hằng tháng; ADR 0044) | `DocumentIntegrityIssue`, `DocumentIntegrityJob` | `plt.document_integrity_issue` | platform |
 | Mức tách nhiệm của người duyệt | `SeparationLevel` (`CREATOR`/`WORKFLOW`/`FULL`) | — | platform |
 | Dòng con của chứng từ (đánh dấu để ghi lịch sử sửa) | `DocumentLine` | — | platform |
 | Ngoại lệ tách nhiệm của Giám đốc (người duyệt đã sửa hoặc trình) | `SeparationException` | `plt.separation_exception` | platform |
@@ -110,6 +111,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Chứng từ kết chuyển xác định kết quả kinh doanh tháng (ACC-CLOSE, `CLOSING_RUN`, số `KC-…`; hệ thống tính dòng từ số dư cuối tháng: 521 → doanh thu, doanh thu và chi phí → 911, 911 → 4212; bút toán nguồn `CLOSING`, một tháng nhiều chứng từ (bổ sung), có phiếu đảo; ADR 0042) | `ClosingRun`, `ClosingRunLine` | `acc.closing_run`, `acc.closing_run_line` | accounting |
 | Báo cáo tài chính đã tính (B01-DN tình hình tài chính, B02-DN kết quả hoạt động kinh doanh, B03-DN lưu chuyển tiền tệ trực tiếp; tính từ sổ cái lúc xem, không lưu; ADR 0043) | `FinancialStatement`, `FinancialStatementForm`, `StatementTemplates`, `CashFlowClassifier` | — | accounting |
 | Nhãn báo cáo của tài khoản chi tiết (`LONG_TERM` dài hạn, `CASH_EQUIVALENT` tương đương tiền, `INTEREST` lãi vay; ADR 0043) | `AccountReportTag` | cột `acc.account.report_tag` | accounting |
+| Chứng từ số dư đầu kỳ (`OPENING_BALANCE`, số `SDDK-…`; bốn phần: số dư tài khoản loại 1–4, công nợ theo hóa đơn còn mở, thẻ TSCĐ, thẻ chi phí chờ phân bổ; nạp qua khung nhập, duyệt thì ghi bút toán nguồn `OPENING` ngày chuyển đổi; ADR 0045) | `OpeningBalance`, `OpeningAccountLine`, `OpeningOpenItemLine`, `OpeningAssetLine`, `OpeningDeferredLine`, `OpeningReconciliation` | `acc.opening_balance`, `acc.opening_balance_account_line`, `acc.opening_balance_open_item_line`, `acc.opening_balance_asset_line`, `acc.opening_balance_deferred_line` | accounting |
 | Lịch khấu hao đường thẳng theo tháng (công thức thuần, ADR 0038) | `DepreciationSchedule` | — | accounting |
 | Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |
 | Dòng công nợ mở (mỗi dòng sổ cái 131/331 có đối tượng; số còn mở giảm khi khớp; ADR 0034) | `OpenItem` | `acc.open_item` | accounting |

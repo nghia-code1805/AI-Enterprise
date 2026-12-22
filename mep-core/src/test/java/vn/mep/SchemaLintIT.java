@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static vn.mep.testsupport.MepSchemas.MODULE_SCHEMAS;
 import static vn.mep.testsupport.schemalint.LintRule.CROSS_SCHEMA_FOREIGN_KEY;
+import static vn.mep.testsupport.schemalint.LintRule.DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER;
+import static vn.mep.testsupport.schemalint.LintRule.DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER;
 import static vn.mep.testsupport.schemalint.LintRule.ENUM_TYPE;
 import static vn.mep.testsupport.schemalint.LintRule.FLOATING_POINT_OR_MONEY_COLUMN;
 import static vn.mep.testsupport.schemalint.LintRule.FOREIGN_KEY_WITHOUT_INDEX;
@@ -118,7 +120,17 @@ class SchemaLintIT {
                         tuple(SECURITY_DEFINER_WITHOUT_SEARCH_PATH, "lint_bad.definer_weak_search_path"),
                         tuple(SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC, "lint_bad.definer_default_acl"),
                         tuple(SECURITY_DEFINER_EXECUTABLE_BY_PUBLIC, "lint_bad.definer_granted_to_public"),
-                        tuple(SECURITY_DEFINER_WRONG_OWNER, "lint_bad.definer_wrong_owner"));
+                        tuple(SECURITY_DEFINER_WRONG_OWNER, "lint_bad.definer_wrong_owner"),
+                        tuple(DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER, "lint_bad.doc_unguarded"),
+                        tuple(DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER, "lint_bad.doc_line_unguarded"),
+                        tuple(DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER, "lint_bad.doc_line_wrong_header"));
+        assertThat(violations)
+                .filteredOn(violation -> violation.rule() == DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER)
+                .extracting(SchemaViolation::detail)
+                .hasSize(3)
+                .anySatisfy(detail -> assertThat(detail).contains("plt.forbid_delete_unless_draft()"))
+                .anySatisfy(detail -> assertThat(detail).contains("plt.forbid_change_when_posted()"))
+                .anySatisfy(detail -> assertThat(detail).contains("plt.forbid_status_regression()"));
         assertThat(violations).extracting(SchemaViolation::rule).containsAll(Arrays.asList(LintRule.values()));
     }
 

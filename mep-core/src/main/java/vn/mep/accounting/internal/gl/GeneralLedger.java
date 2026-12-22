@@ -158,6 +158,7 @@ public class GeneralLedger {
         if (period == null) {
             throw new BusinessException(AccountingErrorCode.PERIOD_NOT_OPEN, String.valueOf(open.problem()));
         }
+        requireNotBeforeOpening(entryDate);
         return new Checked(period, resolved);
     }
 
@@ -289,6 +290,41 @@ public class GeneralLedger {
         }
         platform.notifyChange(TOPIC, entryId);
         return entryId;
+    }
+
+    /**
+     * Ngày chuyển đổi của số dư đầu kỳ đã ghi sổ (ngày của bút toán {@code OPENING}, mỗi tenant tối đa một, chỉ mục
+     * {@code journal_entry_opening_uq}), nếu có (ADR 0045).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<LocalDate> openingDate() {
+        return jdbc.sql("select entry_date from acc.journal_entry where source_type = 'OPENING'")
+                .query(LocalDate.class)
+                .optional();
+    }
+
+    /** Sổ cái đã có bút toán (mọi nguồn) hạch toán trước ngày {@code date} (ADR 0045: số dư đầu kỳ không đứng sau bút toán nào). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean hasEntriesBefore(LocalDate date) {
+        return jdbc.sql("select exists (select 1 from acc.journal_entry where entry_date < :date)")
+                .param("date", date)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Sổ cái của tenant bắt đầu từ ngày chuyển đổi: không ghi bút toán trước ngày đó, nếu không số dư đầu kỳ (số cuối ngày hôm
+     * trước của hệ thống cũ) bị cộng thêm và báo cáo sai (ADR 0045). Duyệt số dư đầu kỳ giữ khóa độc quyền {@code ACCOUNT_TREE}
+     * nên bút toán đang ghi (khóa chia sẻ) không lọt giữa lúc kiểm và lúc ghi.
+     */
+    private void requireNotBeforeOpening(LocalDate entryDate) {
+        Optional<LocalDate> opening = openingDate();
+        if (opening.isPresent() && entryDate.isBefore(opening.get())) {
+            throw new BusinessException(
+                    AccountingErrorCode.ENTRY_BEFORE_OPENING,
+                    "Ngày hạch toán " + entryDate + " trước ngày chuyển đổi số dư đầu kỳ " + opening.get()
+                            + ": sổ cái bắt đầu từ ngày chuyển đổi.");
+        }
     }
 
     /** Bút toán đã ghi cho chứng từ nguồn {@code (docType, docId)} của nguồn {@link LedgerSource#MANUAL}, nếu có. */

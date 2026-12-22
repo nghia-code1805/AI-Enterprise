@@ -95,3 +95,65 @@ reset role;
 create function lint_good.plain_invoker() returns integer
     language sql
     as 'select 1';
+
+-- Chứng từ đúng khung (mục 12.2): ba trigger dùng chung của bảng đầu; khóa ngoại tự trỏ của phiếu đảo không phải dòng.
+create table lint_good.voucher (
+    id uuid primary key,
+    tenant_id uuid not null,
+    status text not null check (status in ('DRAFT', 'POSTED')),
+    doc_no varchar(30),
+    doc_date date not null,
+    retention_class varchar(4) not null,
+    retention_until date,
+    content_hash char(64),
+    reversal_of_id uuid,
+    unique (tenant_id, id),
+    constraint voucher_reversal_fk foreign key (tenant_id, reversal_of_id) references lint_good.voucher (tenant_id, id)
+);
+create index voucher_reversal_idx on lint_good.voucher (tenant_id, reversal_of_id);
+comment on table lint_good.voucher is 'Chứng từ hợp lệ: đủ ba trigger chặn của khung chứng từ';
+alter table lint_good.voucher enable row level security;
+alter table lint_good.voucher force row level security;
+create policy voucher_tenant_isolation on lint_good.voucher
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+create trigger voucher_forbid_delete before delete on lint_good.voucher
+    for each row execute function plt.forbid_delete_unless_draft();
+create trigger voucher_forbid_change_when_posted before update on lint_good.voucher
+    for each row execute function plt.forbid_change_when_posted();
+create trigger voucher_forbid_status_regression before update on lint_good.voucher
+    for each row execute function plt.forbid_status_regression();
+
+-- Dòng của chứng từ: trigger bảo vệ dòng nhận đúng bảng chứng từ.
+create table lint_good.voucher_line (
+    id uuid primary key,
+    tenant_id uuid not null,
+    voucher_id uuid not null,
+    constraint voucher_line_voucher_fk foreign key (tenant_id, voucher_id) references lint_good.voucher (tenant_id, id)
+);
+create index voucher_line_voucher_idx on lint_good.voucher_line (tenant_id, voucher_id);
+comment on table lint_good.voucher_line is 'Dòng chứng từ hợp lệ';
+alter table lint_good.voucher_line enable row level security;
+alter table lint_good.voucher_line force row level security;
+create policy voucher_line_tenant_isolation on lint_good.voucher_line
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+create trigger voucher_line_forbid_change_when_header_posted
+    before insert or update or delete on lint_good.voucher_line
+    for each row execute function plt.forbid_line_change_when_header_posted('lint_good.voucher', 'voucher_id');
+
+-- Thẻ một – một sinh từ chứng từ (như acc.fixed_asset): chỉ mục duy nhất trên khóa ngoại nên không phải dòng, sửa được sau
+-- khi chứng từ đã ghi sổ.
+create table lint_good.voucher_card (
+    id uuid primary key,
+    tenant_id uuid not null,
+    voucher_id uuid,
+    constraint voucher_card_voucher_fk foreign key (tenant_id, voucher_id) references lint_good.voucher (tenant_id, id)
+);
+create unique index voucher_card_voucher_uq on lint_good.voucher_card (tenant_id, voucher_id);
+comment on table lint_good.voucher_card is 'Thẻ một – một sinh từ chứng từ, không phải dòng';
+alter table lint_good.voucher_card enable row level security;
+alter table lint_good.voucher_card force row level security;
+create policy voucher_card_tenant_isolation on lint_good.voucher_card
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);

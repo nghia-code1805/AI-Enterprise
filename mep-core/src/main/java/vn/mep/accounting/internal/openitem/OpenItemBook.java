@@ -22,6 +22,7 @@ import vn.mep.accounting.internal.AccountingLocks;
 import vn.mep.accounting.internal.gl.GeneralLedger;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
+import vn.mep.accounting.internal.gl.OpenItemOrigin;
 import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.accounting.internal.gl.PostedEntryListener;
 import vn.mep.accounting.internal.gl.SettledDocument;
@@ -101,7 +102,9 @@ public class OpenItemBook implements PostedEntryListener {
     public void posted(PostedEntry entry) {
         LedgerPosting posting = entry.posting();
         List<PostedLine> tracked = new ArrayList<>();
-        for (PostedLine line : entry.lines()) {
+        List<@Nullable OpenItemOrigin> origins = new ArrayList<>();
+        for (int index = 0; index < entry.lines().size(); index++) {
+            PostedLine line = entry.lines().get(index);
             PartnerType expected = GeneralLedger.receivablePartnerOf(line.systemCode());
             LedgerLine ledgerLine = line.line();
             // Bút toán thường đã bị GeneralLedger buộc có đối tượng đúng loại; bút toán đảo của bút toán ghi trước ADR
@@ -109,6 +112,7 @@ public class OpenItemBook implements PostedEntryListener {
             // có thể không có, khi đó dòng không sinh khoản mở.
             if (expected != null && ledgerLine.partnerId() != null && ledgerLine.partnerType() == expected) {
                 tracked.add(line);
+                origins.add(posting.lineOrigins().get(index));
             }
         }
         if (tracked.isEmpty()) {
@@ -117,7 +121,7 @@ public class OpenItemBook implements PostedEntryListener {
         lockPartners(tracked.stream().map(line -> requirePartner(line.line())).toList());
         List<Row> items = new ArrayList<>(tracked.size());
         for (PostedLine line : tracked) {
-            items.add(insertItem(entry.entryId(), posting, line));
+            items.add(insertItem(entry.entryId(), posting, line, origins.get(items.size())));
         }
         UUID reversalOf = posting.reversalOfEntryId();
         if (reversalOf != null) {
@@ -513,7 +517,7 @@ public class OpenItemBook implements PostedEntryListener {
         platform.notifyChange(CLEARING_TOPIC, clearingId);
     }
 
-    private Row insertItem(UUID entryId, LedgerPosting posting, PostedLine line) {
+    private Row insertItem(UUID entryId, LedgerPosting posting, PostedLine line, @Nullable OpenItemOrigin origin) {
         LedgerLine ledgerLine = line.line();
         boolean debit = ledgerLine.debit().signum() > 0;
         BigDecimal amount = debit ? ledgerLine.debit() : ledgerLine.credit();
@@ -543,11 +547,11 @@ public class OpenItemBook implements PostedEntryListener {
                 .param("orgUnit", posting.orgUnitId())
                 .param("side", debit ? "DEBIT" : "CREDIT")
                 .param("amount", amount)
-                .param("docDate", posting.entryDate())
-                .param("dueDate", posting.dueDate())
+                .param("docDate", origin == null ? posting.entryDate() : origin.docDate())
+                .param("dueDate", origin == null ? posting.dueDate() : origin.dueDate())
                 .param("docType", posting.sourceDocType())
                 .param("docId", posting.sourceDocId())
-                .param("docNo", posting.sourceDocNo())
+                .param("docNo", origin == null ? posting.sourceDocNo() : origin.docNo())
                 .param("settlesType", settles == null ? null : settles.docType())
                 .param("settlesId", settles == null ? null : settles.docId())
                 .param("now", now)

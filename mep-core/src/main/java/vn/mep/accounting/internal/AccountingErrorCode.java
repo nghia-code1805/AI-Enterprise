@@ -162,7 +162,22 @@ public enum AccountingErrorCode implements ErrorCode {
      * Số dư cuối tháng của sổ cái đã đổi so với lúc tính chứng từ kết chuyển (có bút toán mới trong tháng, hoặc chứng từ khác đã ghi
      * sổ trước): tính lại chứng từ rồi trình duyệt lại (ADR 0042).
      */
-    CLOSING_STALE("MEP-ACC-CLOSING-STALE", 409, "Chứng từ kết chuyển đã tính lại cần làm mới");
+    CLOSING_STALE("MEP-ACC-CLOSING-STALE", 409, "Chứng từ kết chuyển đã tính lại cần làm mới"),
+
+    /**
+     * Chứng từ số dư đầu kỳ không hợp lệ: ngày chuyển đổi không phải ngày đầu tháng, tenant đã có chứng từ số dư đầu kỳ, sổ cái đã
+     * có bút toán trước ngày chuyển đổi, chưa có chứng từ nháp để nạp tệp, dòng sai dạng (ADR 0045).
+     */
+    OPENING_BALANCE_INVALID("MEP-ACC-OPENING-BALANCE-INVALID", 422, "Chứng từ số dư đầu kỳ không hợp lệ"),
+
+    /**
+     * Số chi tiết của chứng từ số dư đầu kỳ chưa khớp số dư tài khoản (Nợ ≠ Có, công nợ theo hóa đơn ≠ 131/331, thẻ TSCĐ ≠
+     * 211/213/214, thẻ 242 ≠ 242): còn một chỗ lệch là chưa trình, chưa duyệt được (mục 11.2 bước 3, ADR 0045).
+     */
+    OPENING_BALANCE_MISMATCH("MEP-ACC-OPENING-BALANCE-MISMATCH", 422, "Số dư đầu kỳ chưa khớp"),
+
+    /** Ngày hạch toán trước ngày chuyển đổi của số dư đầu kỳ đã ghi sổ: sổ cái của MEP bắt đầu từ ngày đó (ADR 0045). */
+    ENTRY_BEFORE_OPENING("MEP-ACC-ENTRY-BEFORE-OPENING", 422, "Ngày hạch toán trước ngày chuyển đổi số dư đầu kỳ");
 
     private final String code;
     private final int httpStatus;

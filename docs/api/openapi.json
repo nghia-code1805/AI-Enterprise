@@ -2968,6 +2968,47 @@
         ],
         "type" : "object"
       },
+      "DocumentIntegrityIssue" : {
+        "properties" : {
+          "computedHash" : {
+            "type" : "string"
+          },
+          "detectedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "documentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "storedHash" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "computedHash",
+          "detectedAt",
+          "docNo",
+          "documentId",
+          "documentType",
+          "id",
+          "storedHash"
+        ],
+        "type" : "object"
+      },
       "DocumentStatus" : {
         "enum" : [
           "DRAFT",
@@ -3482,6 +3523,10 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "openingAccumulated" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -3511,6 +3556,7 @@
           "inServiceDate",
           "name",
           "netBookValue",
+          "openingAccumulated",
           "orgUnitId",
           "originalCost",
           "usefulLifeMonths",
@@ -5930,6 +5976,349 @@
         ],
         "type" : "object"
       },
+      "OpeningAccountLineView" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "debit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "credit",
+          "debit",
+          "description",
+          "lineNo"
+        ],
+        "type" : "object"
+      },
+      "OpeningAssetLineView" : {
+        "properties" : {
+          "accumulatedAccount" : {
+            "type" : "string"
+          },
+          "accumulatedDepreciation" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "assetAccount" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "inServiceDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "originalCost" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "remainingMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "accumulatedAccount",
+          "accumulatedDepreciation",
+          "assetAccount",
+          "code",
+          "expenseAccount",
+          "inServiceDate",
+          "lineNo",
+          "name",
+          "orgUnitId",
+          "originalCost",
+          "remainingMonths"
+        ],
+        "type" : "object"
+      },
+      "OpeningBalanceApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "OpeningBalanceCheckView" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "area" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "ledger" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "matches" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "area",
+          "detail",
+          "ledger",
+          "matches"
+        ],
+        "type" : "object"
+      },
+      "OpeningBalanceCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "OpeningBalanceCreateRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "orgUnitId"
+        ],
+        "type" : "object"
+      },
+      "OpeningBalanceView" : {
+        "properties" : {
+          "checks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningBalanceCheckView"
+            },
+            "type" : "array"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lineCounts" : {
+            "additionalProperties" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "object"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reconciled" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "checks",
+          "description",
+          "docDate",
+          "docNo",
+          "id",
+          "lineCounts",
+          "orgUnitId",
+          "reconciled",
+          "status",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "OpeningDeferredLineView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "deferredAccount" : {
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "remainingAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "remainingPeriods" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "code",
+          "deferredAccount",
+          "expenseAccount",
+          "lineNo",
+          "name",
+          "orgUnitId",
+          "remainingAmount",
+          "remainingPeriods"
+        ],
+        "type" : "object"
+      },
+      "OpeningOpenItemLineView" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "debit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "invoiceNo" : {
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "partnerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "partnerType" : {
+            "$ref" : "#/components/schemas/PartnerType"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "credit",
+          "debit",
+          "description",
+          "dueDate",
+          "invoiceDate",
+          "invoiceNo",
+          "lineNo",
+          "partnerId",
+          "partnerType"
+        ],
+        "type" : "object"
+      },
       "OrgUnitCreateRequest" : {
         "properties" : {
           "code" : {
@@ -6626,6 +7015,40 @@
         ],
         "type" : "object"
       },
+      "PageResultDocumentIntegrityIssue" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DocumentIntegrityIssue"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultEntry" : {
         "properties" : {
           "items" : {
@@ -7039,6 +7462,142 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/OpenItemView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultOpeningAccountLineView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningAccountLineView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultOpeningAssetLineView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningAssetLineView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultOpeningDeferredLineView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningDeferredLineView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultOpeningOpenItemLineView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningOpenItemLineView"
             },
             "type" : "array"
           },
@@ -10078,7 +10637,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_26",
+        "operationId" : "create_27",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10199,7 +10758,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_32",
+        "operationId" : "get_33",
         "parameters" : [
           {
             "in" : "path",
@@ -10290,7 +10849,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_25",
+        "operationId" : "create_26",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10495,7 +11054,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_24",
+        "operationId" : "create_25",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10535,7 +11094,7 @@
     },
     "/api/allocation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_10",
+        "operationId" : "delete_11",
         "parameters" : [
           {
             "in" : "path",
@@ -10578,7 +11137,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_31",
+        "operationId" : "get_32",
         "parameters" : [
           {
             "in" : "path",
@@ -10619,7 +11178,7 @@
     },
     "/api/allocation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_12",
+        "operationId" : "approve_13",
         "parameters" : [
           {
             "in" : "path",
@@ -10680,7 +11239,7 @@
     },
     "/api/allocation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_10",
+        "operationId" : "history_11",
         "parameters" : [
           {
             "in" : "path",
@@ -10776,7 +11335,7 @@
     },
     "/api/allocation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_10",
+        "operationId" : "returnToDraft_11",
         "parameters" : [
           {
             "in" : "path",
@@ -10887,7 +11446,7 @@
     },
     "/api/allocation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_10",
+        "operationId" : "submit_11",
         "parameters" : [
           {
             "in" : "path",
@@ -10986,7 +11545,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_23",
+        "operationId" : "create_24",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11191,7 +11750,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_22",
+        "operationId" : "create_23",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11375,7 +11934,7 @@
     },
     "/api/asset-acquisitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_11",
+        "operationId" : "approve_12",
         "parameters" : [
           {
             "in" : "path",
@@ -11436,7 +11995,7 @@
     },
     "/api/asset-acquisitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_9",
+        "operationId" : "history_10",
         "parameters" : [
           {
             "in" : "path",
@@ -11480,7 +12039,7 @@
     },
     "/api/asset-acquisitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_9",
+        "operationId" : "returnToDraft_10",
         "parameters" : [
           {
             "in" : "path",
@@ -11541,7 +12100,7 @@
     },
     "/api/asset-acquisitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_9",
+        "operationId" : "submit_10",
         "parameters" : [
           {
             "in" : "path",
@@ -11681,7 +12240,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_30",
+        "operationId" : "get_31",
         "parameters" : [
           {
             "in" : "path",
@@ -12131,7 +12690,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_21",
+        "operationId" : "create_22",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12336,7 +12895,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_20",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12376,7 +12935,7 @@
     },
     "/api/closing-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_9",
+        "operationId" : "delete_10",
         "parameters" : [
           {
             "in" : "path",
@@ -12419,7 +12978,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_30",
         "parameters" : [
           {
             "in" : "path",
@@ -12460,7 +13019,7 @@
     },
     "/api/closing-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_10",
+        "operationId" : "approve_11",
         "parameters" : [
           {
             "in" : "path",
@@ -12521,7 +13080,7 @@
     },
     "/api/closing-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_8",
+        "operationId" : "history_9",
         "parameters" : [
           {
             "in" : "path",
@@ -12617,7 +13176,7 @@
     },
     "/api/closing-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_8",
+        "operationId" : "returnToDraft_9",
         "parameters" : [
           {
             "in" : "path",
@@ -12728,7 +13287,7 @@
     },
     "/api/closing-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_8",
+        "operationId" : "submit_9",
         "parameters" : [
           {
             "in" : "path",
@@ -12816,7 +13375,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_19",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13350,7 +13909,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_17",
+        "operationId" : "create_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13437,7 +13996,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_18",
+        "operationId" : "create_19",
         "parameters" : [
           {
             "in" : "path",
@@ -13708,7 +14267,7 @@
     },
     "/api/customers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_9",
+        "operationId" : "approve_10",
         "parameters" : [
           {
             "in" : "path",
@@ -14042,7 +14601,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_16",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -14226,7 +14785,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_8",
+        "operationId" : "approve_9",
         "parameters" : [
           {
             "in" : "path",
@@ -14287,7 +14846,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_7",
+        "operationId" : "history_8",
         "parameters" : [
           {
             "in" : "path",
@@ -14331,7 +14890,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_7",
+        "operationId" : "returnToDraft_8",
         "parameters" : [
           {
             "in" : "path",
@@ -14392,7 +14951,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_7",
+        "operationId" : "submit_8",
         "parameters" : [
           {
             "in" : "path",
@@ -14659,7 +15218,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_15",
+        "operationId" : "create_16",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -14699,7 +15258,7 @@
     },
     "/api/depreciation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_8",
+        "operationId" : "delete_9",
         "parameters" : [
           {
             "in" : "path",
@@ -14742,7 +15301,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_29",
         "parameters" : [
           {
             "in" : "path",
@@ -14783,7 +15342,7 @@
     },
     "/api/depreciation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_7",
+        "operationId" : "approve_8",
         "parameters" : [
           {
             "in" : "path",
@@ -14844,7 +15403,7 @@
     },
     "/api/depreciation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_6",
+        "operationId" : "history_7",
         "parameters" : [
           {
             "in" : "path",
@@ -14940,7 +15499,7 @@
     },
     "/api/depreciation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_6",
+        "operationId" : "returnToDraft_7",
         "parameters" : [
           {
             "in" : "path",
@@ -15051,7 +15610,7 @@
     },
     "/api/depreciation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_6",
+        "operationId" : "submit_7",
         "parameters" : [
           {
             "in" : "path",
@@ -15096,6 +15655,57 @@
         },
         "tags" : [
           "depreciation-run-controller"
+        ]
+      }
+    },
+    "/api/document-integrity-issues" : {
+      "get" : {
+        "operationId" : "issues",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "documentType",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultDocumentIntegrityIssue"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "document-integrity-controller"
         ]
       }
     },
@@ -15151,7 +15761,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -15240,7 +15850,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_28",
         "parameters" : [
           {
             "in" : "path",
@@ -15281,7 +15891,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [
           {
             "in" : "path",
@@ -15450,7 +16060,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_26",
         "parameters" : [
           {
             "in" : "path",
@@ -15865,7 +16475,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_13",
+        "operationId" : "create_14",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -15905,7 +16515,7 @@
     },
     "/api/fx-revaluation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_7",
+        "operationId" : "delete_8",
         "parameters" : [
           {
             "in" : "path",
@@ -15948,7 +16558,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_24",
+        "operationId" : "get_25",
         "parameters" : [
           {
             "in" : "path",
@@ -15989,7 +16599,7 @@
     },
     "/api/fx-revaluation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_6",
+        "operationId" : "approve_7",
         "parameters" : [
           {
             "in" : "path",
@@ -16050,7 +16660,7 @@
     },
     "/api/fx-revaluation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_5",
+        "operationId" : "history_6",
         "parameters" : [
           {
             "in" : "path",
@@ -16146,7 +16756,7 @@
     },
     "/api/fx-revaluation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_5",
+        "operationId" : "returnToDraft_6",
         "parameters" : [
           {
             "in" : "path",
@@ -16257,7 +16867,7 @@
     },
     "/api/fx-revaluation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_5",
+        "operationId" : "submit_6",
         "parameters" : [
           {
             "in" : "path",
@@ -16396,7 +17006,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_23",
+        "operationId" : "get_24",
         "parameters" : [
           {
             "in" : "path",
@@ -16712,7 +17322,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_11",
+        "operationId" : "create_12",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -16900,7 +17510,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_12",
+        "operationId" : "create_13",
         "parameters" : [
           {
             "in" : "path",
@@ -17136,7 +17746,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_22",
+        "operationId" : "get_23",
         "parameters" : [
           {
             "in" : "path",
@@ -17241,7 +17851,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_10",
+        "operationId" : "create_11",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -17425,7 +18035,7 @@
     },
     "/api/journal-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_5",
+        "operationId" : "approve_6",
         "parameters" : [
           {
             "in" : "path",
@@ -17486,7 +18096,7 @@
     },
     "/api/journal-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_4",
+        "operationId" : "history_5",
         "parameters" : [
           {
             "in" : "path",
@@ -17530,7 +18140,7 @@
     },
     "/api/journal-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_4",
+        "operationId" : "returnToDraft_5",
         "parameters" : [
           {
             "in" : "path",
@@ -17641,7 +18251,7 @@
     },
     "/api/journal-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_4",
+        "operationId" : "submit_5",
         "parameters" : [
           {
             "in" : "path",
@@ -17842,7 +18452,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_9",
+        "operationId" : "create_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18077,7 +18687,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_8",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18261,7 +18871,7 @@
     },
     "/api/netting-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_4",
+        "operationId" : "approve_5",
         "parameters" : [
           {
             "in" : "path",
@@ -18322,7 +18932,7 @@
     },
     "/api/netting-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_3",
+        "operationId" : "history_4",
         "parameters" : [
           {
             "in" : "path",
@@ -18366,7 +18976,7 @@
     },
     "/api/netting-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_3",
+        "operationId" : "returnToDraft_4",
         "parameters" : [
           {
             "in" : "path",
@@ -18477,7 +19087,7 @@
     },
     "/api/netting-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_3",
+        "operationId" : "submit_4",
         "parameters" : [
           {
             "in" : "path",
@@ -18835,6 +19445,572 @@
         },
         "tags" : [
           "open-item-controller"
+        ]
+      }
+    },
+    "/api/opening-balances" : {
+      "post" : {
+        "operationId" : "create_8",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpeningBalanceCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningBalanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/current" : {
+      "get" : {
+        "operationId" : "current",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningBalanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}" : {
+      "delete" : {
+        "operationId" : "delete_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_22",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningBalanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/account-lines" : {
+      "get" : {
+        "operationId" : "accountLines",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultOpeningAccountLineView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_4",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpeningBalanceApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningBalanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/asset-lines" : {
+      "get" : {
+        "operationId" : "assetLines",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultOpeningAssetLineView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/deferred-lines" : {
+      "get" : {
+        "operationId" : "deferredLines",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultOpeningDeferredLineView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/history" : {
+      "get" : {
+        "operationId" : "history_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/open-item-lines" : {
+      "get" : {
+        "operationId" : "openItemLines",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultOpeningOpenItemLineView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpeningBalanceCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningBalanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpeningBalanceCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningBalanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
         ]
       }
     },

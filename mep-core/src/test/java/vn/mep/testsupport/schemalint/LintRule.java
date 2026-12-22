@@ -78,5 +78,22 @@ public enum LintRule {
      * {@code mep_owner} thì hàm vẫn chịu RLS (thấy 0 dòng của tenant khác), chủ là role khác thì quyền rộng hơn dự định
      * (ADR 0016).
      */
-    SECURITY_DEFINER_WRONG_OWNER
+    SECURITY_DEFINER_WRONG_OWNER,
+
+    /**
+     * Bảng chứng từ (có đủ sáu cột của khung chứng từ: {@code status}, {@code doc_no}, {@code doc_date},
+     * {@code retention_class}, {@code retention_until}, {@code content_hash}) thiếu một trong ba trigger dùng chung của
+     * {@code plt}, gắn {@code before … for each row} và đang bật: {@code plt.forbid_delete_unless_draft()} ở {@code delete},
+     * {@code plt.forbid_change_when_posted()} và {@code plt.forbid_status_regression()} ở {@code update}. Thiếu thì chứng từ
+     * đã ghi sổ xóa hoặc sửa được bằng SQL của {@code mep_app} (mục 12.2).
+     */
+    DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER,
+
+    /**
+     * Bảng dòng của chứng từ (khóa ngoại sang bảng chứng từ khác chính nó mà các cột khóa ngoại không có chỉ mục duy nhất, tức
+     * quan hệ một – nhiều; thẻ một – một như {@code acc.fixed_asset} không phải dòng) thiếu trigger
+     * {@code plt.forbid_line_change_when_header_posted('<bảng chứng từ>', …)} ở {@code before insert or update or delete …
+     * for each row}. Thiếu thì dòng của chứng từ đã ghi sổ sửa được và mã băm chứng từ không còn khớp (mục 12.2).
+     */
+    DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER
 }

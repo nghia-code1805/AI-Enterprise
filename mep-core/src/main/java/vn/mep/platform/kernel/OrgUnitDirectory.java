@@ -1,5 +1,6 @@
 package vn.mep.platform.kernel;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -21,4 +22,10 @@ public interface OrgUnitDirectory {
      * chỉ được lặp lại, như dòng của bút toán đảo (ADR 0032); tham chiếu mới luôn dùng {@link #existsActive}.
      */
     boolean exists(UUID orgUnitId);
+
+    /**
+     * Id của đơn vị có mã {@code code} (không phân biệt hoa thường) trong tenant hiện tại, ở mọi trạng thái, không khóa dòng.
+     * Dùng cho mẫu nhập ghi mã thay cho id (số dư đầu kỳ, ADR 0045); người gọi vẫn kiểm {@link #existsActive} trước khi ghi.
+     */
+    Optional<UUID> idByCode(String code);
 }

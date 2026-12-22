@@ -392,3 +392,61 @@ create function lint_bad.definer_everything_wrong() returns integer
 create function lint_bad.invoker_unprotected() returns integer
     language sql
     as 'select 1';
+
+-- DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER: bảng chứng từ (đủ sáu cột của khung) mà trigger chặn xóa gắn after thay vì before,
+-- trigger chặn sửa khi đã ghi sổ bị tắt, và thiếu hẳn trigger chặn lùi trạng thái: cả ba hàm đều bị báo.
+create table lint_bad.doc_unguarded (
+    id uuid primary key,
+    tenant_id uuid not null,
+    status text not null,
+    doc_no varchar(30),
+    doc_date date not null,
+    retention_class varchar(4) not null,
+    retention_until date,
+    content_hash char(64),
+    unique (tenant_id, id)
+);
+comment on table lint_bad.doc_unguarded is 'Bảng chứng từ thiếu trigger chặn';
+alter table lint_bad.doc_unguarded enable row level security;
+alter table lint_bad.doc_unguarded force row level security;
+create policy doc_unguarded_tenant_isolation on lint_bad.doc_unguarded
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+create trigger doc_unguarded_forbid_delete after delete on lint_bad.doc_unguarded
+    for each row execute function plt.forbid_delete_unless_draft();
+create trigger doc_unguarded_forbid_change_when_posted before update on lint_bad.doc_unguarded
+    for each row execute function plt.forbid_change_when_posted();
+alter table lint_bad.doc_unguarded disable trigger doc_unguarded_forbid_change_when_posted;
+
+-- DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER: dòng (khóa ngoại một – nhiều sang bảng chứng từ) không có trigger bảo vệ dòng.
+create table lint_bad.doc_line_unguarded (
+    id uuid primary key,
+    tenant_id uuid not null,
+    doc_id uuid not null,
+    constraint doc_line_unguarded_doc_fk foreign key (tenant_id, doc_id) references lint_bad.doc_unguarded (tenant_id, id)
+);
+create index doc_line_unguarded_doc_idx on lint_bad.doc_line_unguarded (tenant_id, doc_id);
+comment on table lint_bad.doc_line_unguarded is 'Dòng chứng từ thiếu trigger bảo vệ dòng';
+alter table lint_bad.doc_line_unguarded enable row level security;
+alter table lint_bad.doc_line_unguarded force row level security;
+create policy doc_line_unguarded_tenant_isolation on lint_bad.doc_line_unguarded
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+
+-- DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER: có trigger nhưng tham số đầu là bảng chứng từ khác, và không chặn insert.
+create table lint_bad.doc_line_wrong_header (
+    id uuid primary key,
+    tenant_id uuid not null,
+    doc_id uuid not null,
+    constraint doc_line_wrong_header_doc_fk foreign key (tenant_id, doc_id) references lint_bad.doc_unguarded (tenant_id, id)
+);
+create index doc_line_wrong_header_doc_idx on lint_bad.doc_line_wrong_header (tenant_id, doc_id);
+comment on table lint_bad.doc_line_wrong_header is 'Dòng chứng từ có trigger trỏ sai bảng chứng từ';
+alter table lint_bad.doc_line_wrong_header enable row level security;
+alter table lint_bad.doc_line_wrong_header force row level security;
+create policy doc_line_wrong_header_tenant_isolation on lint_bad.doc_line_wrong_header
+    using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+create trigger doc_line_wrong_header_forbid_change_when_header_posted
+    before update or delete on lint_bad.doc_line_wrong_header
+    for each row execute function plt.forbid_line_change_when_header_posted('lint_bad.other_document', 'doc_id');

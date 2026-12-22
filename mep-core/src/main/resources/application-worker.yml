@@ -53,6 +53,9 @@ mep:
     account-provisioning:
       cron: "30 * * * * *" # mỗi phút: tạo hồ sơ người dùng cho tài khoản bên vận hành đã tạo xong ở Keycloak (ADR 0024)
       lock-at-least-for: PT30S
+    document-integrity:
+      cron: "0 0 4 1 * *" # 04:00 ngày 1 hằng tháng: tính lại mã băm của chứng từ đã ghi sổ (mục 12.2, ADR 0044)
+      lock-at-least-for: PT30S
 
 # Cổng quản lý riêng cho số liệu Prometheus, health và probe (xem application-api.yml): không mở ra ngoài mạng nội bộ.
 management:

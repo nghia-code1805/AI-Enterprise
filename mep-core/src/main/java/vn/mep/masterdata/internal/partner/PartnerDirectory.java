@@ -58,6 +58,24 @@ class PartnerDirectory implements MasterDataApi {
 
     @Transactional
     @Override
+    public Optional<UUID> customerIdByCode(String code) {
+        return jdbc.sql("select id from md.customer where lower(code) = lower(:code) and status <> 'CANCELLED'")
+                .param("code", code)
+                .query(UUID.class)
+                .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<UUID> supplierIdByCode(String code) {
+        return jdbc.sql("select id from md.supplier where lower(code) = lower(:code) and status <> 'CANCELLED'")
+                .param("code", code)
+                .query(UUID.class)
+                .optional();
+    }
+
+    @Transactional
+    @Override
     public boolean customerSupplierLinked(UUID customerId, UUID supplierId, LocalDate onDate) {
         return !jdbc.sql("""
                         select 1 from md.customer_supplier_link
