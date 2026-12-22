@@ -2,6 +2,7 @@ package vn.mep.accounting.internal.posting;
 
 import java.time.LocalDate;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.gl.PartnerType;
@@ -51,10 +52,11 @@ class DefaultPostingRules implements TenantInitializer {
                             "customerId",
                             null)));
 
-    /** FIN-PAY: Nợ 331 theo nhà cung cấp, đóng từng phiếu kế toán nêu ở dòng (phần chưa phân bổ là tiền ứng trước) / Có tài khoản quỹ. */
+    /** FIN-PAY: Nợ 331 theo nhà cung cấp, đóng từng phiếu kế toán và hóa đơn mua nêu ở dòng (phần chưa phân bổ là tiền ứng trước) / Có tài khoản quỹ. */
     static final DefaultRule FIN_PAY = new DefaultRule(
             "FIN-PAY",
-            "Chi tiền nhà cung cấp: Nợ 331 theo nhà cung cấp, đóng công nợ của chứng từ được chỉ đích danh; phần chưa phân bổ "
+            "Chi tiền nhà cung cấp: Nợ 331 theo nhà cung cấp, đóng công nợ của chứng từ được chỉ đích danh (phiếu kế toán, hóa đơn "
+                    + "mua); phần chưa phân bổ "
                     + "nằm lại làm khoản ứng trước bên Nợ 331 / Có tài khoản quỹ (mục 6)",
             List.of(
                     new PostingRuleLineSpec(
@@ -67,6 +69,17 @@ class DefaultPostingRules implements TenantInitializer {
                             "supplierId",
                             null,
                             "JOURNAL_VOUCHER",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "331",
+                            null,
+                            "line.amount",
+                            "supplierInvoiceLines",
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null,
+                            "SUPPLIER_INVOICE",
                             "line.settleDocId"),
                     new PostingRuleLineSpec(
                             PostingSide.DEBIT,
@@ -120,12 +133,92 @@ class DefaultPostingRules implements TenantInitializer {
                     List.of(new PostingRuleLineSpec(
                             PostingSide.CREDIT, "157", null, "total", null, null, null, "fromOrgUnitId"))));
 
-    private static final List<DefaultRule> DEFAULTS = List.of(FIN_RCV, FIN_PAY, INV_TRF, INV_CSG_OUT, INV_CSG_IN);
+    /** PUR-GR: Nợ tài khoản của nhóm hàng theo giá tạm / Có 3388 theo nhà cung cấp (ADR 0048). */
+    static final DefaultRule PUR_GR = new DefaultRule(
+            "PUR-GR",
+            "Nhận hàng mua: Nợ tài khoản của nhóm hàng theo giá tạm của đơn mua / Có 3388 hàng về chưa có hóa đơn (ADR 0048, "
+                    + "thiết kế GĐ 2 mục 10)",
+            concat(
+                    groupLines(PostingSide.DEBIT, "byGroup", "orgUnitId"),
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "3388",
+                            null,
+                            "total",
+                            null,
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            "orgUnitId"))));
+
+    /** PUR-GR-REV: ngược PUR-GR, Nợ 3388 / Có tài khoản của nhóm hàng. */
+    static final DefaultRule PUR_GR_REV = new DefaultRule(
+            "PUR-GR-REV",
+            "Đảo phiếu nhập mua: Nợ 3388 / Có tài khoản của nhóm hàng đúng số của phiếu gốc (thiết kế GĐ 2 mục 10)",
+            concat(
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "3388",
+                            null,
+                            "total",
+                            null,
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            "orgUnitId")),
+                    groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId")));
+
+    /**
+     * PUR-INV: Nợ 3388 theo giá tạm, Nợ 1331, Nợ phần giá tăng (tài khoản của nhóm còn tồn và 632 phần đã xuất) / Có 331 theo
+     * nhà cung cấp, Có phần giá giảm (ADR 0048, thiết kế GĐ 2 mục 5.3).
+     */
+    static final DefaultRule PUR_INV = new DefaultRule(
+            "PUR-INV",
+            "Hóa đơn mua hàng hóa: Nợ 3388 theo giá tạm, Nợ 1331 thuế GTGT được khấu trừ, chênh lệch giá vào tài khoản của nhóm "
+                    + "hàng còn tồn và 632 phần đã xuất / Có 331 theo nhà cung cấp (ADR 0048, thiết kế GĐ 2 mục 10)",
+            concat(
+                    concat(
+                            List.of(
+                                    new PostingRuleLineSpec(
+                                            PostingSide.DEBIT,
+                                            "3388",
+                                            null,
+                                            "grClearing",
+                                            null,
+                                            PartnerType.SUPPLIER,
+                                            "supplierId",
+                                            null),
+                                    new PostingRuleLineSpec(
+                                            PostingSide.DEBIT, "1331", null, "vatAmount", null, null, null, null),
+                                    new PostingRuleLineSpec(
+                                            PostingSide.DEBIT, "632", null, "cogsIncrease", null, null, null, null)),
+                            groupLines(PostingSide.DEBIT, "priceIncreaseByGroup", null)),
+                    concat(
+                            List.of(
+                                    new PostingRuleLineSpec(
+                                            PostingSide.CREDIT,
+                                            "331",
+                                            null,
+                                            "payable",
+                                            null,
+                                            PartnerType.SUPPLIER,
+                                            "supplierId",
+                                            null),
+                                    new PostingRuleLineSpec(
+                                            PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
+                            groupLines(PostingSide.CREDIT, "priceDecreaseByGroup", null))));
+
+    private static final List<DefaultRule> DEFAULTS =
+            List.of(FIN_RCV, FIN_PAY, INV_TRF, INV_CSG_OUT, INV_CSG_IN, PUR_GR, PUR_GR_REV, PUR_INV);
 
     private static List<PostingRuleLineSpec> groupLines(PostingSide side, String orgUnitField) {
+        return groupLines(side, "byGroup", orgUnitField);
+    }
+
+    /** Một dòng mỗi nhóm hạch toán, số tiền ở {@code <prefix>.<nhóm>}; {@code orgUnitField} trống là đơn vị của chứng từ. */
+    private static List<PostingRuleLineSpec> groupLines(
+            PostingSide side, String prefix, @Nullable String orgUnitField) {
         return GROUP_ACCOUNTS.stream()
                 .map(group -> new PostingRuleLineSpec(
-                        side, group.accountCode(), null, "byGroup." + group.field(), null, null, null, orgUnitField))
+                        side, group.accountCode(), null, prefix + "." + group.field(), null, null, null, orgUnitField))
                 .toList();
     }
 

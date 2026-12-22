@@ -110,6 +110,15 @@ class PartnerDirectory implements MasterDataApi {
 
     @Transactional
     @Override
+    public Optional<Integer> supplierPaymentTermDays(UUID supplierId) {
+        return jdbc.sql("select payment_term_days from md.supplier where id = :id")
+                .param("id", supplierId)
+                .query(Integer.class)
+                .optional();
+    }
+
+    @Transactional
+    @Override
     public Optional<SupplierBankAccountInfo> supplierBankAccount(UUID supplierId, UUID accountId) {
         return jdbc.sql("""
                         select id, supplier_id, bank_name, account_no, account_holder, status, details_changed_at

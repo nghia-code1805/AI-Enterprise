@@ -69,7 +69,7 @@ public final class TestStockMoveSources {
 
         @Override
         public void check(StockMoveView move, CheckPhase phase) {
-            if (rejected.contains(move.sourceDocId())) {
+            if (phase != CheckPhase.REVERSE && rejected.contains(move.sourceDocId())) {
                 throw new BusinessException(CommonErrorCode.VALIDATION, "Chứng từ nguồn đã đóng (" + phase + ").");
             }
         }

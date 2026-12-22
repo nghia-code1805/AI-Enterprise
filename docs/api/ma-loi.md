@@ -243,6 +243,22 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-INV-SOURCE-UNAVAILABLE` | 422 | Chứng từ nguồn không dùng được | Lập phiếu từ một loại chứng từ nguồn chưa có cổng `StockMoveSource` ở bản đang chạy. | Lập phiếu từ màn hình của chứng từ nguồn. |
 | `MEP-INV-COSTING-POLICY-LOCKED` | 409 | Không đổi được phương pháp giá xuất kho | Đổi giữa bình quân di động và FIFO khi năm hiện tại đã có phiếu kho ghi sổ (nhất quán trong niên độ). | Đổi từ đầu năm sau, trước phiếu kho đầu tiên. |
 
+## Mã lỗi của mua hàng (nhóm `PUR`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-PUR-REQUISITION-INVALID` | 422 | Đề nghị mua không hợp lệ | Lập, sửa hoặc trình đề nghị mua sai: không có dòng, mặt hàng không có, đã ngừng dùng hoặc không lưu kho, đơn vị tính không quy đổi được, số lượng không dương (thiết kế GĐ 2 mục 5.1; `errors[]` nêu từng trường). | Sửa các trường được nêu. |
+| `MEP-PUR-REQUISITION-USED` | 409 | Đề nghị mua đã có đơn mua | Lập đơn mua từ một đề nghị mua đã được chuyển thành đơn mua khác (một đề nghị một đơn). | Mở đơn mua đã có. |
+| `MEP-PUR-ORDER-INVALID` | 422 | Đơn mua không hợp lệ | Lập, sửa hoặc trình đơn mua sai: không có dòng, số lượng không dương, đơn giá âm hoặc quá bốn chữ số lẻ, chiết khấu âm hoặc lớn hơn thành tiền. | Sửa các trường được nêu. |
+| `MEP-PUR-REFERENCE-INVALID` | 422 | Tham chiếu không dùng được | Đơn vị, nhà cung cấp (chưa duyệt hoặc đã ngừng dùng), kho (đã ngừng dùng hoặc là kho gửi bán), mặt hàng hay đơn vị tính của đơn mua không dùng được lúc lập, sửa hoặc trình; phiếu nhập mua không khớp đơn mua (kho, mặt hàng của dòng). | Chọn bản ghi khác. |
+| `MEP-PUR-ORDER-NOT-OPEN` | 409 | Đơn mua không còn mở | Nhận hàng hoặc đóng đơn mua chưa duyệt hoặc đã đóng. | Tải lại đơn mua. |
+| `MEP-PUR-RECEIPT-EXCEEDS-ORDER` | 409 | Nhận vượt đơn mua | Lúc trình hoặc duyệt phiếu nhập mua, số nhận đạt cộng số không đạt vượt phần còn lại của dòng đơn mua (kiểm dưới khóa đơn mua, nên hai phiếu nhập đồng thời không vượt). | Giảm số lượng hoặc lập đơn mua bổ sung. |
+| `MEP-PUR-SELF-RECEIPT` | 422 | Người lập đơn mua không xác nhận nhận hàng | Người lập đơn mua duyệt phiếu nhập kho của chính đơn đó (mục 10.3, cặp `SOD-PURCHASE-RECEIPT`). | Để thủ kho khác duyệt. |
+| `MEP-PUR-RECEIPT-INVOICED` | 409 | Phiếu nhập đã có hóa đơn mua | Duyệt phiếu đảo của một phiếu nhập mua mà một dòng đã nằm trên hóa đơn mua. | Điều chỉnh bằng phiếu kế toán hoặc hàng trả lại nhà cung cấp. |
+| `MEP-PUR-INVOICE-INVALID` | 422 | Hóa đơn mua không hợp lệ | Lập, sửa hoặc trình hóa đơn mua sai: không có dòng, dòng nhận hàng không có, đã đảo, của nhà cung cấp hay đơn vị khác, trùng dòng, số lượng hoặc đơn giá sai dạng, số hóa đơn của nhà cung cấp đã nhập (`errors[]` nêu từng trường). | Sửa các trường được nêu. |
+| `MEP-PUR-INVOICE-QUANTITY-EXCEEDED` | 409 | Vượt số đã nhận chưa lập hóa đơn | Số lập hóa đơn của một dòng vượt phần đã nhận chưa lập hóa đơn của dòng nhận hàng (kiểm lại dưới khóa lúc duyệt, nên cùng một dòng nhận hàng không lập hóa đơn hai lần). | Giảm số lượng; xem `/api/receipt-lines`. |
+| `MEP-PUR-INVOICE-STALE` | 409 | Hóa đơn mua cần tính lại | Lúc duyệt, giá tạm của một dòng đã khác lúc trình vì một hóa đơn khác của cùng dòng nhận hàng vừa được ghi. | Trả hóa đơn về nháp rồi trình lại. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.

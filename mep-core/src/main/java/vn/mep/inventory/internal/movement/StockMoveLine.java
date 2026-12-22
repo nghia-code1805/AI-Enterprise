@@ -40,6 +40,9 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
      * @param amount         giá trị dòng (VND): dòng nhập lúc lưu, dòng xuất lúc ghi sổ, dòng đảo chép dòng gốc
      * @param sourceLineId   dòng chứng từ nguồn
      * @param originalLineId dòng của phiếu gốc (dòng phiếu đảo)
+     * @param rejectedQuantity     số không đạt kiểm tra đầu vào theo đơn vị của dòng (chỉ dòng nhập mua): không vào kho
+     * @param rejectedBaseQuantity số không đạt theo đơn vị cơ sở
+     * @param inspectionNote       ghi chú kiểm tra đầu vào
      */
     record Content(
             UUID itemId,
@@ -52,7 +55,10 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
             @Nullable BigDecimal unitCost,
             @Nullable BigDecimal amount,
             @Nullable UUID sourceLineId,
-            @Nullable UUID originalLineId) {
+            @Nullable UUID originalLineId,
+            @Nullable BigDecimal rejectedQuantity,
+            @Nullable BigDecimal rejectedBaseQuantity,
+            @Nullable String inspectionNote) {
 
         Content {
             Objects.requireNonNull(itemId, "itemId");
@@ -61,6 +67,8 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
             baseQuantity = Amounts.quantity(Objects.requireNonNull(baseQuantity, "baseQuantity"));
             unitCost = unitCost == null ? null : Amounts.unitPrice(unitCost);
             amount = amount == null ? null : Amounts.vnd(amount);
+            rejectedQuantity = rejectedQuantity == null ? null : Amounts.quantity(rejectedQuantity);
+            rejectedBaseQuantity = rejectedBaseQuantity == null ? null : Amounts.quantity(rejectedBaseQuantity);
         }
     }
 
@@ -103,6 +111,15 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
 
     @Column(name = "original_line_id", updatable = false)
     private @Nullable UUID originalLineId;
+
+    @Column(name = "rejected_quantity", precision = 19, scale = 4)
+    private @Nullable BigDecimal rejectedQuantity;
+
+    @Column(name = "rejected_base_quantity", precision = 19, scale = 4)
+    private @Nullable BigDecimal rejectedBaseQuantity;
+
+    @Column(name = "inspection_note")
+    private @Nullable String inspectionNote;
 
     protected StockMoveLine() {
         this.itemId = new UUID(0, 0);
@@ -150,9 +167,12 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
         this.unitCost = content.unitCost();
         this.amount = content.amount();
         this.sourceLineId = content.sourceLineId();
+        this.rejectedQuantity = content.rejectedQuantity();
+        this.rejectedBaseQuantity = content.rejectedBaseQuantity();
+        this.inspectionNote = content.inspectionNote();
     }
 
-    /** Nội dung dòng của phiếu đảo: cùng số lượng, vị trí, lô, giá trị; trỏ về dòng này. */
+    /** Nội dung dòng của phiếu đảo: cùng số lượng, vị trí, lô, giá trị; trỏ về dòng này. Số không đạt không chép (không vào kho). */
     Content reversalContent() {
         return new Content(
                 itemId,
@@ -165,7 +185,10 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
                 unitCost,
                 amount,
                 sourceLineId,
-                requireId());
+                requireId(),
+                null,
+                null,
+                null);
     }
 
     /**
@@ -225,6 +248,18 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
         return originalLineId;
     }
 
+    public @Nullable BigDecimal getRejectedQuantity() {
+        return rejectedQuantity;
+    }
+
+    public @Nullable BigDecimal getRejectedBaseQuantity() {
+        return rejectedBaseQuantity;
+    }
+
+    public @Nullable String getInspectionNote() {
+        return inspectionNote;
+    }
+
     Map<String, @Nullable Object> contentForHash() {
         Map<String, @Nullable Object> content = new LinkedHashMap<>();
         content.put("lineNo", lineNo);
@@ -239,6 +274,12 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
         content.put("amount", amount);
         content.put("sourceLineId", sourceLineId);
         content.put("originalLineId", originalLineId);
+        if (rejectedQuantity != null) {
+            // Chỉ thêm khi có, để mã băm của phiếu ghi sổ trước lát 2 không đổi (ADR 0044).
+            content.put("rejectedQuantity", rejectedQuantity);
+            content.put("rejectedBaseQuantity", rejectedBaseQuantity);
+            content.put("inspectionNote", inspectionNote);
+        }
         return content;
     }
 }

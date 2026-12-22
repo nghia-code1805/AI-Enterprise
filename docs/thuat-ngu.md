@@ -78,10 +78,14 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Hóa đơn bán (GTGT, điện tử) | `Invoice`, `InvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
 | Hàng bán bị trả lại | `SalesReturn` | `sal.sales_return` | sales |
 | Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |
-| Đề nghị mua | `Requisition` | `pur.requisition` | purchasing |
+| Đề nghị mua (số `DNM-…`) | `Requisition`, `RequisitionLine` | `pur.requisition`, `pur.requisition_line` | purchasing |
 | Yêu cầu báo giá | `Rfq` | `pur.rfq` | purchasing |
-| Đơn mua (PO) | `PurchaseOrder`, `PurchaseOrderLine` | `pur.purchase_order`, `pur.purchase_order_line` | purchasing |
-| Hóa đơn mua vào | `SupplierInvoice` | `pur.supplier_invoice` | purchasing |
+| Đơn mua (PO, số `DMH-…`; dòng nhớ số đã nhận và số không đạt) | `PurchaseOrder`, `PurchaseOrderLine` | `pur.purchase_order`, `pur.purchase_order_line` | purchasing |
+| Dòng nhận hàng: một dòng phiếu nhập mua đã ghi sổ, nhớ số và giá tạm đã lập hóa đơn (không phải chứng từ; GĐ 2 lát 2) | `GoodsReceiptLine` | `pur.receipt_line` | purchasing |
+| Cài đặt mua hàng (dung sai giá của hóa đơn mua) | `PurchasingSetting` | `pur.purchasing_setting` | purchasing |
+| Hóa đơn mua vào (số `HDMV-…`; loại `GOODS`, lệch giá quá dung sai thì thêm một cấp duyệt) | `SupplierInvoice`, `SupplierInvoiceLine`, `SupplierInvoiceKind` | `pur.supplier_invoice`, `pur.supplier_invoice_line` | purchasing |
+| Giá tạm: giá trị nhập kho theo đơn giá đơn mua, ghi Có 3388 lúc nhận hàng, xóa khi có hóa đơn (ADR 0048) | `provisionalAmount` | `pur.receipt_line.amount`, `pur.supplier_invoice_line.provisional_amount` | purchasing |
+| Điều chỉnh giá trị tồn theo hóa đơn mua: chênh lệch chia phần còn tồn và phần đã xuất (632) | `InventoryApi.adjustCost`, `CostAdjustment`, `CostAdjusted` | `inv.cost_adjustment` | inventory |
 | Phiếu kho (nhập, xuất, chuyển, kiểm kê; thủ kho lập, ADR 0046) | `StockMove`, `StockMoveLine` | `inv.stock_move`, `inv.stock_move_line` | inventory |
 | Phiếu nhập kho, phiếu xuất kho, phiếu chuyển kho (lớp con của `StockMove`, một bảng, cột `direction`; số `PNK-`, `PXK-`, `PCK-`) | `StockReceipt`, `StockIssue`, `StockTransfer` | `inv.stock_move` | inventory |
 | Hướng của phiếu kho; loại nghiệp vụ của phiếu kho | `MoveDirection`, `MoveType` | `inv.stock_move.direction`, `move_type` | inventory |
@@ -161,8 +165,9 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | SAL-DLV | Xuất kho giao hàng | sales | `GoodsDelivered` |
 | SAL-INV | Hóa đơn bán hàng | sales | `SalesInvoiceIssued` |
 | SAL-RET | Hàng bán bị trả lại | sales | `SalesReturned` |
-| PUR-GR | Nhập kho hàng mua | purchasing | `GoodsReceived` |
-| PUR-INV | Hóa đơn mua vào | purchasing | `SupplierInvoiceRecorded` |
+| PUR-GR | Nhập kho hàng mua: Nợ tài khoản của nhóm hàng / Có 3388 theo giá tạm (ADR 0048) | purchasing | `GoodsReceived` |
+| PUR-GR-REV | Đảo phiếu nhập mua chưa có hóa đơn: Nợ 3388 / Có tài khoản của nhóm hàng | purchasing | `GoodsReceived` (`reversal = true`) |
+| PUR-INV | Hóa đơn mua vào: Nợ 3388 (giá tạm), 1331, chênh lệch vào nhóm hàng và 632 / Có 331 | purchasing | `SupplierInvoiceRecorded` |
 | PUR-SVC | Hóa đơn dịch vụ mua ngoài | purchasing | `ServiceInvoiceRecorded` |
 | FA-ACQ | Mua tài sản cố định (sự kiện của purchasing, GĐ 2; ghi tăng ở GĐ 1 là chứng từ `AssetAcquisition` của chính accounting, ADR 0038) | purchasing | `FixedAssetPurchased` |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |

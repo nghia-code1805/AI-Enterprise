@@ -1,9 +1,9 @@
 /**
- * Sự kiện công khai của module <b>Mua hàng</b> (record bất biến, phát khi chứng từ được duyệt).
+ * Sự kiện công khai của module <b>Mua hàng</b> (record bất biến, phát khi chứng từ được duyệt hoặc phiếu nhập ghi sổ).
  * <p>
- * Sự kiện hạch toán: PUR-GR ({@code GoodsReceived}), PUR-INV ({@code SupplierInvoiceRecorded}), PUR-SVC ({@code ServiceInvoiceRecorded}), FA-ACQ ({@code FixedAssetPurchased}).
- * <p>
- * Tên record là dự kiến, chốt khi làm GĐ 2; bảng mã sự kiện ở docs/thuat-ngu.md.
+ * Sự kiện hạch toán: PUR-GR và PUR-GR-REV ({@link vn.mep.purchasing.events.GoodsReceived}), PUR-INV
+ * ({@link vn.mep.purchasing.events.SupplierInvoiceRecorded}), GĐ 2 lát 2; PUR-SVC ({@code ServiceInvoiceRecorded}), FA-ACQ
+ * ({@code FixedAssetPurchased}) làm ở lát 5. Bảng mã sự kiện ở docs/thuat-ngu.md.
  */
 @NamedInterface("events")
 @NullMarked

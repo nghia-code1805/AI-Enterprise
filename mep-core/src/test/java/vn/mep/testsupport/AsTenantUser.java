@@ -61,13 +61,15 @@ public final class AsTenantUser {
     }
 
     private static <T> T withPrincipal(MepAuthenticationToken principal, Supplier<T> action) {
+        // Trả lại context cũ (không xóa trắng) để lời gọi lồng nhau không làm mất người dùng của lời gọi ngoài.
+        SecurityContext previous = SecurityContextHolder.getContext();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(principal);
         SecurityContextHolder.setContext(context);
         try {
             return action.get();
         } finally {
-            SecurityContextHolder.clearContext();
+            SecurityContextHolder.setContext(previous);
         }
     }
 

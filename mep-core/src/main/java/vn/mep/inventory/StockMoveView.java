@@ -51,6 +51,8 @@ public record StockMoveView(
      * @param uomId        đơn vị của dòng
      * @param quantity     số lượng theo đơn vị của dòng
      * @param baseQuantity số lượng theo đơn vị cơ sở
+     * @param rejectedBaseQuantity số không đạt kiểm tra đầu vào theo đơn vị cơ sở (dòng nhập mua; 0 khi không có): không vào
+     *     kho, nguồn trừ vào phần còn lại
      */
     public record Line(
             UUID lineId,
@@ -59,5 +61,6 @@ public record StockMoveView(
             UUID itemId,
             UUID uomId,
             BigDecimal quantity,
-            BigDecimal baseQuantity) {}
+            BigDecimal baseQuantity,
+            BigDecimal rejectedBaseQuantity) {}
 }

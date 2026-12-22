@@ -95,6 +95,9 @@ public class StockMoveService {
      *
      * @param unitCost chỉ cho dòng nhập tồn đầu kỳ
      * @param lotNo    số lô hoặc serial; dòng nhập tạo lô mới khi chưa có, dòng xuất và chuyển phải trỏ lô đã có
+     * @param rejectedQuantity số không đạt kiểm tra đầu vào theo đơn vị của dòng, chỉ dòng nhập mua (D-8): không vào kho, chứng
+     *     từ nguồn trừ vào phần còn lại
+     * @param inspectionNote   ghi chú kiểm tra đầu vào
      */
     public record LineInput(
             @Nullable UUID sourceLineId,
@@ -106,7 +109,37 @@ public class StockMoveService {
             @Nullable UUID toLocationId,
             @Nullable String lotNo,
             @Nullable LocalDate expiryDate,
-            @Nullable LocalDate manufacturedOn) {}
+            @Nullable LocalDate manufacturedOn,
+            @Nullable BigDecimal rejectedQuantity,
+            @Nullable String inspectionNote) {
+
+        /** Dòng không có kiểm tra đầu vào. */
+        public LineInput(
+                @Nullable UUID sourceLineId,
+                @Nullable UUID itemId,
+                @Nullable UUID uomId,
+                BigDecimal quantity,
+                @Nullable BigDecimal unitCost,
+                @Nullable UUID locationId,
+                @Nullable UUID toLocationId,
+                @Nullable String lotNo,
+                @Nullable LocalDate expiryDate,
+                @Nullable LocalDate manufacturedOn) {
+            this(
+                    sourceLineId,
+                    itemId,
+                    uomId,
+                    quantity,
+                    unitCost,
+                    locationId,
+                    toLocationId,
+                    lotNo,
+                    expiryDate,
+                    manufacturedOn,
+                    null,
+                    null);
+        }
+    }
 
     /** Phiếu lập tay. */
     public record ManualInput(
@@ -178,8 +211,7 @@ public class StockMoveService {
                 "inventory.stock-move:create",
                 warehouses.from().orgUnitId(),
                 "kho " + warehouses.from().code());
-        List<StockMoveLine.Content> lines =
-                resolveLines(moveType.direction(), warehouses, null, input.lines(), violations);
+        List<StockMoveLine.Content> lines = resolveLines(moveType, warehouses, null, input.lines(), violations);
         throwIfAny(violations);
         StockMove move = StockMove.create(
                 new StockMove.Header(
@@ -228,8 +260,7 @@ public class StockMoveService {
                                 line.sourceLineId(), null, null, line.quantity(), null, null, null, null, null, null))
                         .toList()
                 : input.lines();
-        List<StockMoveLine.Content> lines =
-                resolveLines(moveType.direction(), warehouses, draft, requested, violations);
+        List<StockMoveLine.Content> lines = resolveLines(moveType, warehouses, draft, requested, violations);
         throwIfAny(violations);
         StockMove move = StockMove.create(
                 new StockMove.Header(
@@ -285,7 +316,7 @@ public class StockMoveService {
                 warehouses.from().orgUnitId(),
                 "kho " + warehouses.from().code());
         List<StockMoveLine.Content> lines =
-                resolveLines(move.direction(), warehouses, draft, input.lines(), violations);
+                resolveLines(move.getMoveType(), warehouses, draft, input.lines(), violations);
         throwIfAny(violations);
         move.changeHeader(
                 warehouses.from().orgUnitId(),
@@ -355,6 +386,7 @@ public class StockMoveService {
         requireScope("inventory.stock-move:approve", move);
         if (move.isReversal()) {
             stepUp.require();
+            source(move).ifPresent(source -> source.check(view(move), CheckPhase.REVERSE));
         } else {
             source(move).ifPresent(source -> source.check(view(move), CheckPhase.APPROVE));
         }
@@ -508,7 +540,7 @@ public class StockMoveService {
      * cùng).
      */
     private List<StockMoveLine.Content> resolveLines(
-            MoveDirection direction,
+            MoveType moveType,
             Warehouses warehouses,
             @Nullable SourceDraft draft,
             List<LineInput> inputs,
@@ -530,7 +562,7 @@ public class StockMoveService {
         List<StockMoveLine.Content> result = new ArrayList<>();
         for (int i = 0; i < inputs.size(); i++) {
             StockMoveLine.Content content = resolveLine(
-                    "lines[" + i + "].", direction, warehouses, draft, sourceLines, inputs.get(i), violations);
+                    "lines[" + i + "].", moveType, warehouses, draft, sourceLines, inputs.get(i), violations);
             if (content != null) {
                 result.add(content);
             }
@@ -540,12 +572,13 @@ public class StockMoveService {
 
     private StockMoveLine.@Nullable Content resolveLine(
             String path,
-            MoveDirection direction,
+            MoveType moveType,
             Warehouses warehouses,
             @Nullable SourceDraft draft,
             Map<UUID, SourceDraft.Line> sourceLines,
             LineInput input,
             List<FieldViolation> violations) {
+        MoveDirection direction = moveType.direction();
         int before = violations.size();
         UUID itemId = input.itemId();
         UUID uomId = input.uomId();
@@ -633,6 +666,34 @@ public class StockMoveService {
             }
         }
         UUID lotId = resolveLot(path, direction, item, baseQuantity, input, violations);
+        BigDecimal rejected = input.rejectedQuantity();
+        BigDecimal rejectedBase = null;
+        String inspectionNote = blankToNull(input.inspectionNote());
+        if (rejected != null && rejected.signum() == 0) {
+            rejected = null;
+        }
+        if (rejected != null || inspectionNote != null) {
+            if (draft == null || moveType != MoveType.PURCHASE) {
+                violations.add(new FieldViolation(
+                        path + "rejectedQuantity", "Chỉ dòng nhập mua ghi số không đạt kiểm tra đầu vào."));
+            } else if (rejected != null) {
+                if (rejected.signum() < 0) {
+                    violations.add(new FieldViolation(path + "rejectedQuantity", "Số không đạt không được âm."));
+                } else if (factor != null) {
+                    rejectedBase = Amounts.quantity(rejected.multiply(factor));
+                    SourceDraft.Line sourceLine = sourceLines.get(sourceLineId);
+                    if (sourceLine != null && input.quantity().add(rejected).compareTo(sourceLine.quantity()) > 0) {
+                        violations.add(new FieldViolation(
+                                path + "rejectedQuantity",
+                                "Số đạt cộng số không đạt vượt phần còn lại của dòng nguồn ("
+                                        + sourceLine.quantity().toPlainString() + ")."));
+                    }
+                }
+            }
+            if (inspectionNote != null && inspectionNote.length() > 500) {
+                violations.add(new FieldViolation(path + "inspectionNote", "Ghi chú kiểm tra tối đa 500 ký tự."));
+            }
+        }
         if (violations.size() > before) {
             return null;
         }
@@ -650,7 +711,10 @@ public class StockMoveService {
                 direction == MoveDirection.RECEIPT ? unitCost : null,
                 amount,
                 sourceLineId,
-                null);
+                null,
+                rejected,
+                rejectedBase,
+                inspectionNote);
     }
 
     private @Nullable UUID resolveLot(
@@ -764,7 +828,10 @@ public class StockMoveService {
                                 line.getItemId(),
                                 line.getUomId(),
                                 line.getQuantity(),
-                                line.getBaseQuantity()))
+                                line.getBaseQuantity(),
+                                line.getRejectedBaseQuantity() == null
+                                        ? BigDecimal.ZERO
+                                        : line.getRejectedBaseQuantity()))
                         .toList());
     }
 

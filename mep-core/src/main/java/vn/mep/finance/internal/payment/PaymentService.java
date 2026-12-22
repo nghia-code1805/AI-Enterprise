@@ -62,10 +62,13 @@ public class PaymentService {
     /** Số ngày sau khi tài khoản nhận được thêm hoặc đổi mà phiếu chi trả vào đó đòi thêm một cấp duyệt (mục 10.3). */
     static final int RECENT_CHANGE_DAYS = 7;
 
-    /** Loại chứng từ công nợ mà phiếu chi được đóng: hiện chỉ có phiếu kế toán; hóa đơn mua hàng thêm ở GĐ 2. */
+    /** Loại chứng từ công nợ mà phiếu chi được đóng: phiếu kế toán (công nợ nhập tay). */
     static final String JOURNAL_VOUCHER = "JOURNAL_VOUCHER";
 
-    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER);
+    /** Hóa đơn mua hàng (GĐ 2 lát 2): mỗi hóa đơn một khoản mở 331 mang hạn thanh toán. */
+    static final String SUPPLIER_INVOICE = "SUPPLIER_INVOICE";
+
+    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER, SUPPLIER_INVOICE);
 
     private final PaymentRepository payments;
     private final CashAccountRepository cashAccounts;
@@ -440,9 +443,16 @@ public class PaymentService {
                 cashAccount.getLedgerAccountCode(),
                 payment.getAmount(),
                 payment.unallocatedAmount(),
-                payment.sortedLines().stream()
-                        .map(line -> new SettledLine(line.getSettleDocId(), line.getAmount()))
-                        .toList());
+                settled(payment, JOURNAL_VOUCHER),
+                settled(payment, SUPPLIER_INVOICE));
+    }
+
+    /** Dòng đóng chứng từ của một loại: dòng quy tắc chỉ định loại cố định nên mỗi loại một danh sách trong sự kiện. */
+    private static List<SettledLine> settled(Payment payment, String settleDocType) {
+        return payment.sortedLines().stream()
+                .filter(line -> line.getSettleDocType().equals(settleDocType))
+                .map(line -> new SettledLine(line.getSettleDocId(), line.getAmount()))
+                .toList();
     }
 
     private static boolean isPositiveVnd(BigDecimal value) {

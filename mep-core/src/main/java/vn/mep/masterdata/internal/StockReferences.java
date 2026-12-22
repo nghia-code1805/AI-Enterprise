@@ -10,6 +10,7 @@ import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.LocationInfo;
+import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.WarehouseType;
 
@@ -31,7 +32,8 @@ public class StockReferences {
     @Transactional
     public Optional<ItemInfo> item(UUID itemId) {
         return jdbc.sql("""
-                        select id, code, name, item_type, accounting_group, base_uom_id, tracking, has_expiry, status
+                        select id, code, name, item_type, accounting_group, base_uom_id, tracking, has_expiry, status,
+                            vat_category
                         from md.item where id = :id for share
                         """)
                 .param("id", itemId)
@@ -44,7 +46,8 @@ public class StockReferences {
                         ItemTracking.valueOf(rs.getString("tracking")),
                         rs.getBoolean("has_expiry"),
                         !"SERVICE".equals(rs.getString("item_type")),
-                        MasterStatus.ACTIVE.name().equals(rs.getString("status"))))
+                        MasterStatus.ACTIVE.name().equals(rs.getString("status")),
+                        VatCategory.valueOf(rs.getString("vat_category"))))
                 .optional();
     }
 

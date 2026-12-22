@@ -15,6 +15,7 @@ import java.util.UUID;
  * @param hasExpiry       lô có hạn dùng bắt buộc
  * @param stocked         {@code false} với dịch vụ: không nhập, không xuất kho
  * @param active          đang dùng ({@code ACTIVE})
+ * @param vatCategory     loại thuế GTGT (thuế suất tra bằng {@link MasterDataApi#vatRate})
  */
 public record ItemInfo(
         UUID id,
@@ -25,4 +26,5 @@ public record ItemInfo(
         ItemTracking tracking,
         boolean hasExpiry,
         boolean stocked,
-        boolean active) {}
+        boolean active,
+        VatCategory vatCategory) {}

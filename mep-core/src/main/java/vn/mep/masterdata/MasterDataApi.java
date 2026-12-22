@@ -39,6 +39,12 @@ public interface MasterDataApi {
     boolean supplierExists(UUID supplierId);
 
     /**
+     * Số ngày được nợ của nhà cung cấp ({@code md.supplier.payment_term_days}), ở mọi trạng thái, không khóa dòng: hạn trả của
+     * hóa đơn mua vào là ngày hóa đơn cộng số ngày này (GĐ 2 mục 5.1). Không có nhà cung cấp thì rỗng.
+     */
+    Optional<Integer> supplierPaymentTermDays(UUID supplierId);
+
+    /**
      * Id của khách hàng có mã {@code code} (không phân biệt hoa thường) trong tenant hiện tại, ở mọi trạng thái trừ
      * bản nháp đã hủy (đã nhả mã), không khóa dòng. Dùng cho mẫu nhập ghi mã thay cho id (số dư đầu kỳ, ADR 0045); người gọi vẫn kiểm {@link #customerUsable} trước khi
      * ghi.

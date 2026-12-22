@@ -1,0 +1,11 @@
+package vn.mep.purchasing.internal.supplierinvoice;
+
+/** Loại hóa đơn mua vào (thiết kế GĐ 2 mục 5.3). Lát 2 chỉ có {@link #GOODS}; hai loại còn lại làm ở lát 5. */
+public enum SupplierInvoiceKind {
+    /** Hàng hóa nhập kho theo đơn mua: đối chiếu 3 chiều (PUR-INV). */
+    GOODS,
+    /** Dịch vụ (PUR-SVC). */
+    SERVICE,
+    /** Tài sản cố định (FA-ACQ). */
+    ASSET
+}

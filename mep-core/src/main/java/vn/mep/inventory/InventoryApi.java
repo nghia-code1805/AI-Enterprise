@@ -1,9 +1,11 @@
 package vn.mep.inventory;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import vn.mep.masterdata.AccountingGroup;
 
 /**
  * API công khai của module <b>Kho</b>: module khác chỉ được dùng interface này, các kiểu ở gói gốc và gói {@code events},
@@ -28,6 +30,52 @@ public interface InventoryApi {
 
     /** Nhả mọi phần còn giữ của chứng từ nguồn (đóng hoặc hủy đơn). Không có gì đang giữ thì không làm gì. */
     void releaseReservation(String sourceDocType, UUID sourceDocId);
+
+    /**
+     * Điều chỉnh giá trị tồn theo chênh lệch giá của chứng từ nguồn (hóa đơn mua so với giá tạm của phiếu nhập; thiết kế GĐ 2
+     * mục 4.3, D-4, ADR 0048): khóa dòng tồn theo thứ tự (mặt hàng, kho), mỗi dòng chia chênh lệch thành phần còn tồn (cộng vào
+     * giá trị tồn, FIFO cộng cả vào lớp giá của dòng nhập) và phần của hàng đã xuất (bên gọi ghi 632), rồi ghi
+     * {@code inv.cost_adjustment}. Mỗi dòng chứng từ nguồn chỉ điều chỉnh một lần.
+     *
+     * @param date ngày chứng từ nguồn
+     * @return kết quả từng dòng theo thứ tự {@code lines}
+     * @throws IllegalArgumentException khi một dòng không trỏ dòng nhập của phiếu đã ghi sổ (bên gọi đã kiểm)
+     */
+    List<CostAdjusted> adjustCost(String sourceDocType, UUID sourceDocId, LocalDate date, List<CostAdjustment> lines);
+
+    /**
+     * Một dòng điều chỉnh giá trị.
+     *
+     * @param sourceLineId    dòng của chứng từ nguồn (dòng hóa đơn)
+     * @param stockMoveLineId dòng phiếu nhập đã ghi sổ được điều chỉnh
+     * @param delta           chênh lệch VND (âm hoặc dương)
+     */
+    record CostAdjustment(UUID sourceLineId, UUID stockMoveLineId, BigDecimal delta) {
+
+        public CostAdjustment {
+            Objects.requireNonNull(sourceLineId, "sourceLineId");
+            Objects.requireNonNull(stockMoveLineId, "stockMoveLineId");
+            Objects.requireNonNull(delta, "delta");
+        }
+    }
+
+    /**
+     * Kết quả điều chỉnh một dòng.
+     *
+     * @param sourceLineId    dòng của chứng từ nguồn
+     * @param itemId          mặt hàng
+     * @param accountingGroup nhóm hạch toán của mặt hàng
+     * @param warehouseId     kho của dòng nhập
+     * @param stockAmount     phần vào giá trị tồn (tài khoản của nhóm)
+     * @param issuedAmount    phần của hàng đã xuất (632)
+     */
+    record CostAdjusted(
+            UUID sourceLineId,
+            UUID itemId,
+            AccountingGroup accountingGroup,
+            UUID warehouseId,
+            BigDecimal stockAmount,
+            BigDecimal issuedAmount) {}
 
     /**
      * Một dòng xin giữ hàng.

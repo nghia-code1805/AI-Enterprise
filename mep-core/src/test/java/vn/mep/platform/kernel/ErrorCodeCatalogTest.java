@@ -25,6 +25,7 @@ import vn.mep.platform.internal.iam.AccessErrorCode;
 import vn.mep.platform.internal.importing.ImportErrorCode;
 import vn.mep.platform.internal.legalparam.LegalParamErrorCode;
 import vn.mep.platform.internal.tenant.TenantErrorCode;
+import vn.mep.purchasing.internal.PurchasingErrorCode;
 
 /**
  * Mã lỗi dùng chung ở {@code kernel} ({@link CommonErrorCode}, nhóm {@code API}, và {@link DocumentErrorCode}, nhóm {@code PLT})
@@ -38,7 +39,7 @@ class ErrorCodeCatalogTest {
 
     /** Dòng bảng của mã dùng chung: ô đầu là mã trong dấu backtick, thuộc nhóm {@code API} hoặc {@code PLT}. */
     private static final Pattern CATALOG_ROW =
-            Pattern.compile("^\\| `(MEP-(?:API|PLT|MD|ACC|FIN|INV)-[A-Z0-9-]+)` \\|");
+            Pattern.compile("^\\| `(MEP-(?:API|PLT|MD|ACC|FIN|INV|PUR)-[A-Z0-9-]+)` \\|");
 
     /** Mọi mã của hai enum, theo thứ tự khai báo. */
     private static List<ErrorCode> allCodes() {
@@ -54,7 +55,8 @@ class ErrorCodeCatalogTest {
                         MasterDataErrorCode.values(),
                         AccountingErrorCode.values(),
                         FinanceErrorCode.values(),
-                        InventoryErrorCode.values())
+                        InventoryErrorCode.values(),
+                        PurchasingErrorCode.values())
                 .flatMap(Stream::of)
                 .toList();
     }
@@ -132,6 +134,11 @@ class ErrorCodeCatalogTest {
                     .as("mã của %s bắt đầu bằng nhóm INV", errorCode)
                     .startsWith("MEP-INV-");
         }
+        for (PurchasingErrorCode errorCode : PurchasingErrorCode.values()) {
+            assertThat(errorCode.code())
+                    .as("mã của %s bắt đầu bằng nhóm PUR", errorCode)
+                    .startsWith("MEP-PUR-");
+        }
     }
 
     @Test
@@ -196,7 +203,7 @@ class ErrorCodeCatalogTest {
                 .isNotEmpty();
         assertThat(cataloged)
                 .as(
-                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode/ImportErrorCode/MasterDataErrorCode/AccountingErrorCode/FinanceErrorCode/InventoryErrorCode",
+                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode/ImportErrorCode/MasterDataErrorCode/AccountingErrorCode/FinanceErrorCode/InventoryErrorCode/PurchasingErrorCode",
                         catalog)
                 .allMatch(inEnums::contains);
         assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-PLT-")))
@@ -223,6 +230,11 @@ class ErrorCodeCatalogTest {
                 .as("mã nhóm INV ở bảng")
                 .containsExactlyInAnyOrderElementsOf(inEnums.stream()
                         .filter(code -> code.startsWith("MEP-INV-"))
+                        .toList());
+        assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-PUR-")))
+                .as("mã nhóm PUR ở bảng")
+                .containsExactlyInAnyOrderElementsOf(inEnums.stream()
+                        .filter(code -> code.startsWith("MEP-PUR-"))
                         .toList());
     }
 

@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -192,7 +193,9 @@ public class StockMoveController {
                         line.toLocationId(),
                         line.lotNo(),
                         line.expiryDate(),
-                        line.manufacturedOn()))
+                        line.manufacturedOn(),
+                        line.rejectedQuantity(),
+                        line.inspectionNote()))
                 .toList();
     }
 
@@ -231,7 +234,9 @@ public class StockMoveController {
                                 cost ? line.getUnitCost() : null,
                                 cost ? line.getAmount() : null,
                                 line.getSourceLineId(),
-                                line.getOriginalLineId()))
+                                line.getOriginalLineId(),
+                                line.getRejectedQuantity(),
+                                line.getInspectionNote()))
                         .toList());
     }
 
@@ -252,7 +257,8 @@ public class StockMoveController {
 
     /**
      * Một dòng gửi lên. Phiếu lập tay: {@code itemId}, {@code uomId} bắt buộc; phiếu từ nguồn: {@code sourceLineId} bắt buộc,
-     * mặt hàng, đơn vị, đơn giá theo nguồn. {@code unitCost} chỉ cho nhập tồn đầu kỳ.
+     * mặt hàng, đơn vị, đơn giá theo nguồn. {@code unitCost} chỉ cho nhập tồn đầu kỳ. {@code rejectedQuantity} (số không đạt
+     * kiểm tra đầu vào, không vào kho) và {@code inspectionNote} chỉ cho dòng nhập mua.
      */
     public record StockMoveLineRequest(
             @Nullable UUID sourceLineId,
@@ -264,7 +270,9 @@ public class StockMoveController {
             @Nullable UUID toLocationId,
             @Nullable @Size(max = 100) String lotNo,
             @Nullable LocalDate expiryDate,
-            @Nullable LocalDate manufacturedOn) {}
+            @Nullable LocalDate manufacturedOn,
+            @Nullable @PositiveOrZero BigDecimal rejectedQuantity,
+            @Nullable @Size(max = 500) String inspectionNote) {}
 
     /** Phiếu lập tay: {@code moveType} là {@code OPENING} (tồn đầu kỳ) hoặc {@code TRANSFER} (chuyển kho). */
     public record StockMoveCreateRequest(
@@ -316,7 +324,9 @@ public class StockMoveController {
             @Nullable BigDecimal unitCost,
             @Nullable BigDecimal amount,
             @Nullable UUID sourceLineId,
-            @Nullable UUID originalLineId) {}
+            @Nullable UUID originalLineId,
+            @Nullable BigDecimal rejectedQuantity,
+            @Nullable String inspectionNote) {}
 
     public record StockMoveDetailView(
             UUID id,

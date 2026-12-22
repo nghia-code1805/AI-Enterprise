@@ -409,7 +409,8 @@ class FinancePaymentIT {
                         company,
                         "select count(*) from acc.posting_rule_line l join acc.posting_rule r on r.id = l.posting_rule_id"
                                 + " where r.event_code = 'FIN-PAY'"))
-                .isEqualTo(3);
+                // Có quỹ, Nợ 331 phần ứng trước, Nợ 331 theo phiếu kế toán, Nợ 331 theo hóa đơn mua (GĐ 2 lát 2).
+                .isEqualTo(4);
         assertThat(count(company, "select count(*) from acc.posting_rule where event_code = 'FIN-RCV'"))
                 .isEqualTo(1);
     }

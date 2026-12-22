@@ -10,12 +10,12 @@ import vn.mep.platform.kernel.PostableEvent;
 /**
  * Sự kiện <b>FIN-PAY</b> (mục 6 của đặc tả): phiếu chi trả tiền nhà cung cấp được duyệt đủ cấp. Bộ hạch toán ghi Nợ 331 theo
  * nhà cung cấp ({@link #supplierId}) / Có tài khoản của quỹ ({@link #cashAccountCode}), đóng khoản công nợ mở của từng chứng từ
- * nêu ở {@link #journalVoucherLines} và để phần chưa phân bổ ({@link #unallocatedAmount}, tiền ứng trước cho nhà cung cấp) nằm
+ * nêu ở {@link #journalVoucherLines} và {@link #supplierInvoiceLines} và để phần chưa phân bổ ({@link #unallocatedAmount}, tiền ứng trước cho nhà cung cấp) nằm
  * lại làm khoản mở bên Nợ.
  * <p>
  * Số tiền (VND nguyên) ra JSON thành chuỗi. Quy tắc hạch toán trỏ tới các trường bằng đường dẫn tên trường, nên tên thành phần
  * của record là hợp đồng với {@code acc.posting_rule} (đổi tên là đổi hợp đồng). Chứng từ được đóng phân theo loại vì dòng quy tắc
- * chỉ định loại chứng từ cố định: hiện chỉ có phiếu kế toán ({@code JOURNAL_VOUCHER}); hóa đơn mua hàng thêm danh sách riêng ở GĐ 2.
+ * chỉ định loại chứng từ cố định: phiếu kế toán ({@code JOURNAL_VOUCHER}) và hóa đơn mua ({@code SUPPLIER_INVOICE}, GĐ 2).
  *
  * @param documentType       luôn là {@value #DOCUMENT_TYPE}
  * @param documentId         id phiếu chi
@@ -28,6 +28,7 @@ import vn.mep.platform.kernel.PostableEvent;
  * @param amount             tổng tiền chi
  * @param unallocatedAmount  phần chưa phân bổ vào chứng từ nào
  * @param journalVoucherLines các phiếu kế toán (công nợ nhập tay) được đóng
+ * @param supplierInvoiceLines các hóa đơn mua được đóng
  */
 public record SupplierPaymentMade(
         String documentType,
@@ -40,7 +41,8 @@ public record SupplierPaymentMade(
         String cashAccountCode,
         BigDecimal amount,
         BigDecimal unallocatedAmount,
-        List<SettledLine> journalVoucherLines)
+        List<SettledLine> journalVoucherLines,
+        List<SettledLine> supplierInvoiceLines)
         implements PostableEvent {
 
     /** Loại chứng từ nguồn của sự kiện (khóa của bộ cấp số, luồng duyệt và cổng {@code DocumentPostingTarget}). */

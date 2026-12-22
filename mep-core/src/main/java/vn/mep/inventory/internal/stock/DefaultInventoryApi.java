@@ -1,6 +1,7 @@
 package vn.mep.inventory.internal.stock;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -8,6 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.inventory.InventoryApi;
+import vn.mep.masterdata.AccountingGroup;
+import vn.mep.masterdata.ItemInfo;
+import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.kernel.Amounts;
 
 /** Cài {@link InventoryApi}: giữ hàng và số có thể bán qua {@link StockLedger}, trong transaction của người gọi. */
@@ -16,8 +20,11 @@ class DefaultInventoryApi implements InventoryApi {
 
     private final StockLedger ledger;
 
-    DefaultInventoryApi(StockLedger ledger) {
+    private final MasterDataApi masterData;
+
+    DefaultInventoryApi(StockLedger ledger, MasterDataApi masterData) {
         this.ledger = ledger;
+        this.masterData = masterData;
     }
 
     @Override
@@ -59,5 +66,39 @@ class DefaultInventoryApi implements InventoryApi {
         }
         ledger.lock(keys);
         ledger.releaseAll(sourceDocType, sourceDocId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<CostAdjusted> adjustCost(
+            String sourceDocType, UUID sourceDocId, LocalDate date, List<CostAdjustment> lines) {
+        List<StockLedger.ReceiptLine> receipts = new ArrayList<>();
+        for (CostAdjustment line : lines) {
+            receipts.add(ledger.postedReceiptLine(line.stockMoveLineId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Dòng " + line.stockMoveLineId() + " không phải dòng nhập của phiếu kho đã ghi sổ.")));
+        }
+        CostingMethod method = ledger.method();
+        ledger.lock(receipts.stream().map(StockLedger.ReceiptLine::key).toList());
+        List<CostAdjusted> result = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            CostAdjustment line = lines.get(i);
+            StockLedger.ReceiptLine receipt = receipts.get(i);
+            StockLedger.Split split = ledger.adjustValue(
+                    receipt, Amounts.vnd(line.delta()), method, sourceDocType, sourceDocId, line.sourceLineId(), date);
+            AccountingGroup group = masterData
+                    .item(receipt.key().itemId())
+                    .map(ItemInfo::accountingGroup)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Không có mặt hàng " + receipt.key().itemId() + "."));
+            result.add(new CostAdjusted(
+                    line.sourceLineId(),
+                    receipt.key().itemId(),
+                    group,
+                    receipt.key().warehouseId(),
+                    split.stockAmount(),
+                    split.issuedAmount()));
+        }
+        return List.copyOf(result);
     }
 }

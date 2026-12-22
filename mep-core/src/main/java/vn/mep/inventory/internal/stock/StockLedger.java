@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeSet;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -381,6 +382,121 @@ public class StockLedger {
             Balance balance = balance(key);
             insertLayer(key, null, new Chunk(date, balance.quantity(), balance.value()));
         }
+    }
+
+    /**
+     * Một dòng phiếu nhập đã ghi sổ, cho điều chỉnh giá trị: mặt hàng, kho và số lượng cơ sở. Rỗng khi dòng không phải dòng nhập
+     * của phiếu đã ghi sổ (phiếu đảo, phiếu chưa duyệt, dòng xuất).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<ReceiptLine> postedReceiptLine(UUID stockMoveLineId) {
+        return jdbc.sql("""
+                        select l.id, l.item_id, m.warehouse_id, l.base_quantity
+                        from inv.stock_move_line l join inv.stock_move m on m.id = l.stock_move_id
+                        where l.id = :id and m.status = 'POSTED' and m.direction = 'RECEIPT' and m.reversal_of_id is null
+                        """)
+                .param("id", stockMoveLineId)
+                .query((rs, n) -> new ReceiptLine(
+                        rs.getObject("id", UUID.class),
+                        new BalanceKey(rs.getObject("item_id", UUID.class), rs.getObject("warehouse_id", UUID.class)),
+                        rs.getBigDecimal("base_quantity")))
+                .optional();
+    }
+
+    /** Dòng phiếu nhập đã ghi sổ ({@link #postedReceiptLine}). */
+    public record ReceiptLine(UUID id, BalanceKey key, BigDecimal baseQuantity) {}
+
+    /** Kết quả chia một chênh lệch giá: phần vào giá trị tồn và phần của hàng đã xuất. */
+    public record Split(BigDecimal stockAmount, BigDecimal issuedAmount) {}
+
+    /**
+     * Điều chỉnh giá trị tồn theo chênh lệch {@code delta} của dòng phiếu nhập {@code line} (thiết kế GĐ 2 mục 4.3, D-4); dòng tồn
+     * phải đã khóa ({@link #lock}). Phần còn tồn {@code s}: bình quân di động {@code delta × min(Q, qL) / qL} với {@code Q} là tồn
+     * hiện tại; FIFO {@code delta × còn lại của lớp do dòng tạo / qL}, cộng cả vào lớp đó. Phần giảm không đưa giá trị (tồn hoặc
+     * lớp) xuống dưới 0: phần thừa dồn sang hàng đã xuất. Ghi một dòng {@code inv.cost_adjustment} (mỗi dòng chứng từ nguồn một
+     * lần).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Split adjustValue(
+            ReceiptLine line,
+            BigDecimal delta,
+            CostingMethod method,
+            String sourceDocType,
+            UUID sourceDocId,
+            UUID sourceLineId,
+            LocalDate date) {
+        Balance balance = balance(line.key());
+        BigDecimal stockAmount = BigDecimal.ZERO;
+        if (delta.signum() != 0 && line.baseQuantity().signum() > 0) {
+            if (method == CostingMethod.FIFO) {
+                List<Layer> layers = jdbc.sql("""
+                                select id, received_at, quantity, value, remaining_quantity, remaining_value
+                                from inv.cost_layer
+                                where item_id = :item and warehouse_id = :warehouse and source_line_id = :line
+                                  and remaining_quantity > 0
+                                order by seq for update
+                                """)
+                        .param("item", line.key().itemId())
+                        .param("warehouse", line.key().warehouseId())
+                        .param("line", line.id())
+                        .query(StockLedger::layer)
+                        .list();
+                if (!layers.isEmpty()) {
+                    Layer layer = layers.get(0);
+                    BigDecimal share = Amounts.divide(
+                            delta.multiply(layer.remaining().min(line.baseQuantity())),
+                            line.baseQuantity(),
+                            Amounts.VND_SCALE);
+                    stockAmount = share.max(layer.remainingValue().negate());
+                    jdbc.sql("""
+                                    update inv.cost_layer
+                                    set value = value + :amount, remaining_value = remaining_value + :amount,
+                                        version = version + 1, updated_at = :now, updated_by = :actor
+                                    where id = :id
+                                    """)
+                            .param("amount", stockAmount)
+                            .param("now", now())
+                            .param("actor", actor())
+                            .param("id", layer.id())
+                            .update();
+                }
+            } else {
+                BigDecimal share = Amounts.divide(
+                        delta.multiply(balance.quantity().min(line.baseQuantity())),
+                        line.baseQuantity(),
+                        Amounts.VND_SCALE);
+                stockAmount = share.max(balance.value().negate());
+            }
+        }
+        if (stockAmount.signum() != 0) {
+            write(balance.id(), balance.quantity(), balance.value().add(stockAmount), balance.reserved());
+        }
+        BigDecimal issuedAmount = delta.subtract(stockAmount);
+        Timestamp now = now();
+        jdbc.sql("""
+                        insert into inv.cost_adjustment (id, tenant_id, item_id, warehouse_id, stock_move_line_id,
+                            source_doc_type, source_doc_id, source_line_id, costing_method, adjusted_on, delta, stock_amount,
+                            issued_amount, version, created_at, created_by, updated_at, updated_by)
+                        values (:id, :tenant, :item, :warehouse, :line, :docType, :docId, :sourceLine, :method, :date, :delta,
+                            :stock, :issued, 0, :now, :actor, :now, :actor)
+                        """)
+                .param("id", Ids.newId())
+                .param("tenant", TenantContext.requireTenantId())
+                .param("item", line.key().itemId())
+                .param("warehouse", line.key().warehouseId())
+                .param("line", line.id())
+                .param("docType", sourceDocType)
+                .param("docId", sourceDocId)
+                .param("sourceLine", sourceLineId)
+                .param("method", method.name())
+                .param("date", date)
+                .param("delta", delta)
+                .param("stock", stockAmount)
+                .param("issued", issuedAmount)
+                .param("now", now)
+                .param("actor", actor())
+                .update();
+        return new Split(stockAmount, issuedAmount);
     }
 
     private void releasePart(Reservation reservation, BigDecimal release) {
