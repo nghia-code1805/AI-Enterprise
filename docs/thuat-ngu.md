@@ -72,9 +72,13 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Ngoại tệ (mã ISO 4217, số chữ số lẻ; VND là đồng tiền ghi sổ nên không có dòng, [ADR 0041](adr/0041-ngoai-te-ty-gia-va-danh-gia-lai-acc-fx.md)) | `Currency` | `md.currency` | masterdata |
 | Tỷ giá (VND cho một đơn vị ngoại tệ, giá mua và giá bán, chỉ thêm) | `ExchangeRate` | `md.exchange_rate` | masterdata |
 | Kho / vị trí (khu, kệ, ô) | `Warehouse` / `Location` | `md.warehouse`, `md.location` | masterdata |
-| Bảng giá | `PriceList` | `sal.price_list` | sales |
-| Báo giá | `Quotation` | `sal.quotation` | sales |
-| Đơn bán hàng | `SalesOrder`, `SalesOrderLine` | `sal.sales_order`, `sal.sales_order_line` | sales |
+| Bảng giá (chung hoặc riêng một khách hàng; giá gợi ý khi dòng chứng từ bán không có đơn giá) | `PriceList`, `PriceListLine`, `PriceLookup` | `sal.price_list`, `sal.price_list_line` | sales |
+| Báo giá (số `BG-…`; một báo giá thành một đơn bán) | `Quotation`, `QuotationLine` | `sal.quotation`, `sal.quotation_line` | sales |
+| Đơn bán hàng (số `DBH-…`; dòng nhớ số đang giữ, đã giao, đã lập hóa đơn) | `SalesOrder`, `SalesOrderLine` | `sal.sales_order`, `sal.sales_order_line` | sales |
+| Lý do đơn bán đi luồng duyệt ngoại lệ `SALES_ORDER_EXCEPTION` (vượt hạn mức công nợ, vượt chiết khấu) | `ExceptionReason` | `sal.sales_order.exception_reason` | sales |
+| Dòng giao hàng: một dòng phiếu xuất bán đã ghi sổ, nhớ giá vốn và số đã lập hóa đơn (không phải chứng từ; GĐ 2 lát 3) | `DeliveryLine` | `sal.delivery_line` | sales |
+| Cài đặt bán hàng (chiết khấu tối đa không cần luồng ngoại lệ) | `SalesSetting` | `sal.sales_setting` | sales |
+| Luồng duyệt mẫu khi khởi tạo tenant (đơn bán, đơn bán ngoại lệ, báo giá) | `DefaultApprovalFlows` | `plt.approval_flow`, `plt.approval_flow_level` | platform |
 | Hóa đơn bán (GTGT, điện tử) | `Invoice`, `InvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
 | Hàng bán bị trả lại | `SalesReturn` | `sal.sales_return` | sales |
 | Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |
@@ -162,7 +166,8 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 
 | Mã | Nghiệp vụ | Module phát | Record (dự kiến) |
 |---|---|---|---|
-| SAL-DLV | Xuất kho giao hàng | sales | `GoodsDelivered` |
+| SAL-DLV | Xuất kho giao hàng: Nợ 632 / Có tài khoản của nhóm hàng (kho thường) hoặc 157 (kho gửi bán) | sales | `GoodsDelivered` (loại `sal.GoodsDelivered`) |
+| SAL-DLV-REV | Đảo phiếu xuất bán chưa có hóa đơn: Nợ tài khoản của nhóm hàng hoặc 157 / Có 632 | sales | `GoodsDelivered` (`reversal = true`, loại `sal.GoodsDeliveryReversed`) |
 | SAL-INV | Hóa đơn bán hàng | sales | `SalesInvoiceIssued` |
 | SAL-RET | Hàng bán bị trả lại | sales | `SalesReturned` |
 | PUR-GR | Nhập kho hàng mua: Nợ tài khoản của nhóm hàng / Có 3388 theo giá tạm (ADR 0048) | purchasing | `GoodsReceived` |

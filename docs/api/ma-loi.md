@@ -259,6 +259,21 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-PUR-INVOICE-QUANTITY-EXCEEDED` | 409 | Vượt số đã nhận chưa lập hóa đơn | Số lập hóa đơn của một dòng vượt phần đã nhận chưa lập hóa đơn của dòng nhận hàng (kiểm lại dưới khóa lúc duyệt, nên cùng một dòng nhận hàng không lập hóa đơn hai lần). | Giảm số lượng; xem `/api/receipt-lines`. |
 | `MEP-PUR-INVOICE-STALE` | 409 | Hóa đơn mua cần tính lại | Lúc duyệt, giá tạm của một dòng đã khác lúc trình vì một hóa đơn khác của cùng dòng nhận hàng vừa được ghi. | Trả hóa đơn về nháp rồi trình lại. |
 
+## Mã lỗi của bán hàng (nhóm `SAL`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-SAL-PRICE-LIST-INVALID` | 422 | Bảng giá không hợp lệ | Lập hoặc sửa bảng giá sai: tên trống, hết hiệu lực trước ngày bắt đầu, khách hàng chưa duyệt hoặc đã ngừng dùng, không có dòng, mặt hàng không có hoặc đã ngừng dùng, đơn vị tính không quy đổi được, đơn giá âm hoặc quá bốn chữ số lẻ, hai dòng cùng mặt hàng và đơn vị tính (thiết kế GĐ 2 mục 6.1; `errors[]` nêu từng trường). | Sửa các trường được nêu. |
+| `MEP-SAL-PRICE-LIST-CODE-TAKEN` | 409 | Mã bảng giá đã có | Mã bảng giá trùng một bảng giá khác của doanh nghiệp (không phân biệt hoa thường). | Chọn mã khác. |
+| `MEP-SAL-QUOTATION-INVALID` | 422 | Báo giá không hợp lệ | Lập, sửa hoặc trình báo giá sai: không có dòng, số lượng không dương, chiết khấu ngoài 0–100%, mặt hàng không lưu kho, không có đơn giá và không có bảng giá, hạn hiệu lực trước ngày báo giá. | Sửa các trường được nêu. |
+| `MEP-SAL-QUOTATION-USED` | 409 | Báo giá đã có đơn bán | Lập đơn bán từ một báo giá đã được chuyển thành đơn bán khác (một báo giá một đơn). | Mở đơn bán đã có. |
+| `MEP-SAL-ORDER-INVALID` | 422 | Đơn bán không hợp lệ | Lập, sửa hoặc trình đơn bán sai: không có dòng, số lượng không dương, chiết khấu ngoài 0–100%, không có đơn giá và không có bảng giá, ngày đơn ngoài hiệu lực của báo giá. | Sửa các trường được nêu. |
+| `MEP-SAL-REFERENCE-INVALID` | 422 | Tham chiếu không dùng được | Đơn vị, khách hàng (chưa duyệt hoặc đã ngừng dùng), kho (đã ngừng dùng), mặt hàng hoặc đơn vị tính của chứng từ bán không dùng được; phiếu xuất từ đơn bán chọn kho khác kho của đơn hoặc dòng không thuộc đơn. | Chọn bản ghi khác. |
+| `MEP-SAL-CREDIT-LIMIT-EXCEEDED` | 409 | Vượt hạn mức công nợ | Lúc duyệt cấp cuối, đơn bán đi luồng thường mà mức dùng hạn mức (công nợ 131 còn mở + đơn đã duyệt chưa lập hóa đơn + đơn này) nay vượt hạn mức của khách hàng (ADR 0047). | Trả đơn về nháp và trình lại: đơn đi luồng ngoại lệ (Trưởng phòng kinh doanh rồi Giám đốc). |
+| `MEP-SAL-ORDER-NOT-OPEN` | 409 | Đơn bán không còn mở | Lập hoặc duyệt phiếu xuất từ đơn bán chưa duyệt hoặc đã đóng; đóng một đơn chưa duyệt hoặc đã đóng. | Tải lại đơn bán. |
+| `MEP-SAL-DELIVERY-EXCEEDS-ORDER` | 409 | Giao vượt đơn bán | Lúc trình hoặc duyệt phiếu xuất từ đơn bán, số xuất của một dòng vượt phần chưa giao của dòng đơn (đổi về đơn vị cơ sở). | Giảm số xuất hoặc tải lại đơn bán. |
+| `MEP-SAL-DELIVERY-INVOICED` | 409 | Phiếu xuất đã có hóa đơn bán | Duyệt phiếu đảo của một phiếu xuất bán mà một dòng đã nằm trên hóa đơn bán. | Lập hàng bán bị trả lại thay vì đảo phiếu xuất. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.

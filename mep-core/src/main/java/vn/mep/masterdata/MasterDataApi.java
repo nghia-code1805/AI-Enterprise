@@ -45,6 +45,13 @@ public interface MasterDataApi {
     Optional<Integer> supplierPaymentTermDays(UUID supplierId);
 
     /**
+     * Hạn mức công nợ phải thu của khách hàng ({@code md.customer.credit_limit}, VND; 0 là không cho nợ), ở mọi trạng thái,
+     * không khóa dòng: đơn bán đọc sau {@link #customerUsable}, khóa chia sẻ của dòng khách hàng giữ tới hết transaction nên việc
+     * đổi hạn mức xếp hàng sau đơn đang kiểm (ADR 0047). Không có khách hàng thì rỗng.
+     */
+    Optional<BigDecimal> customerCreditLimit(UUID customerId);
+
+    /**
      * Id của khách hàng có mã {@code code} (không phân biệt hoa thường) trong tenant hiện tại, ở mọi trạng thái trừ
      * bản nháp đã hủy (đã nhả mã), không khóa dòng. Dùng cho mẫu nhập ghi mã thay cho id (số dư đầu kỳ, ADR 0045); người gọi vẫn kiểm {@link #customerUsable} trước khi
      * ghi.

@@ -23,7 +23,8 @@ Quy tắc bắt buộc ở `CLAUDE.md` gốc ("Quy tắc module"); file này nó
 ## Phụ thuộc hiện khai báo (`package-info.java`)
 
 - `platform`: không phụ thuộc gì. `masterdata`: chỉ `platform`.
-- `accounting`: `platform`, `masterdata`, `<module> :: events` của sales, purchasing, inventory, manufacturing, hr, finance.
+- `accounting`: `platform`, `masterdata`, `<module> :: events` của sales, purchasing, inventory, manufacturing, hr, finance, và gói gốc `sales` chỉ để cài cổng `ReceivableExposure` (đảo phụ thuộc, ADR 0047).
+- `purchasing`, `sales`: `platform`, `platform :: kernel`, `masterdata`, `inventory`, `inventory :: events`; không khai `accounting`.
 - Các module còn lại chưa giới hạn bằng `allowedDependencies`, nhưng vẫn theo chiều nghiệp vụ → masterdata → platform và không tạo vòng.
 - `"sales"` trong `allowedDependencies` chỉ mở gói gốc; gói events cần ghi riêng `"sales :: events"`.
 

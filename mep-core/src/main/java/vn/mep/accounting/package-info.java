@@ -14,7 +14,8 @@
  * (đích danh, khi đảo, bằng tay; gói con {@code internal.openitem}, ghi qua {@code OpenItemBook}).<br>
  * Gói con làm tiếp (trong {@code internal}): receivable, payable, asset, costing, tax.
  * <p>
- * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
+ * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales} (chỉ để cài cổng
+ * {@code ReceivableExposure}, ADR 0047), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
@@ -24,6 +25,7 @@
             "platform",
             "platform :: kernel",
             "masterdata",
+            "sales",
             "sales :: events",
             "purchasing :: events",
             "inventory :: events",

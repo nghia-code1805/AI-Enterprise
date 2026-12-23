@@ -1,9 +1,8 @@
 /**
  * Sự kiện công khai của module <b>Bán hàng</b> (record bất biến, phát khi chứng từ được duyệt).
  * <p>
- * Sự kiện hạch toán: SAL-DLV ({@code GoodsDelivered}), SAL-INV ({@code SalesInvoiceIssued}), SAL-RET ({@code SalesReturned}).
- * <p>
- * Tên record là dự kiến, chốt khi làm GĐ 2; bảng mã sự kiện ở docs/thuat-ngu.md.
+ * Sự kiện hạch toán: SAL-DLV và SAL-DLV-REV ({@link vn.mep.sales.events.GoodsDelivered}, lát 3 của GĐ 2); SAL-INV
+ * ({@code SalesInvoiceIssued}) và SAL-RET ({@code SalesReturned}) làm ở lát sau. Bảng mã sự kiện ở docs/thuat-ngu.md.
  */
 @NamedInterface("events")
 @NullMarked

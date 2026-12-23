@@ -63,6 +63,20 @@ class TenantProvisioningJobIT {
         assertThat(finRcvRules)
                 .as("khởi tạo tenant nạp quy tắc hạch toán mặc định qua TenantInitializer (ADR 0035)")
                 .isEqualTo(1L);
+        List<String> flows = asTenant(
+                tenant, () -> tx.execute(s -> jdbc.sql("""
+                                select f.doc_type || ':' || string_agg(r.name, '>' order by l.level_no)
+                                from plt.approval_flow f
+                                join plt.approval_flow_level l on l.flow_id = f.id
+                                join plt.role r on r.id = l.role_id
+                                group by f.doc_type order by f.doc_type
+                                """).query(String.class).list()));
+        assertThat(flows)
+                .as("luồng duyệt mẫu của đơn bán, đơn bán ngoại lệ và báo giá (thiết kế GĐ 2 mục 6.3)")
+                .containsExactly(
+                        "QUOTATION:Trưởng phòng kinh doanh",
+                        "SALES_ORDER:Trưởng phòng kinh doanh",
+                        "SALES_ORDER_EXCEPTION:Trưởng phòng kinh doanh>Giám đốc");
         String displayName = asTenant(
                 tenant,
                 () -> tx.execute(s -> jdbc.sql("select display_name from plt.app_user where id = :id")

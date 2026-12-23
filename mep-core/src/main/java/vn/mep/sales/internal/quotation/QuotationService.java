@@ -1,0 +1,239 @@
+package vn.mep.sales.internal.quotation;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.MasterDataApi;
+import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
+import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.pricelist.SalesLinePricing;
+
+/**
+ * Báo giá (thiết kế GĐ 2 mục 6.2): lập, sửa, xóa nháp, trình ({@code sales.quote:create}), duyệt và trả về
+ * ({@code sales.quote:approve}, luồng của loại {@code QUOTATION} theo tổng sau thuế; không có luồng nào khớp thì một cấp), xem
+ * ({@code sales.quote:read}). Khách hàng đang dùng, đơn vị đang dùng; dòng tính bằng {@link SalesLinePricing} (giá trống thì lấy
+ * bảng giá). Báo giá dừng ở {@code APPROVED}, không bút toán; lập đơn bán từ báo giá ở service đơn bán. Báo giá không kiểm mức
+ * chiết khấu tối đa: đơn bán lập từ nó mới kiểm, và vượt thì đơn đi luồng ngoại lệ.
+ */
+@Service
+public class QuotationService {
+
+    static final String TOPIC = "sal.quotation";
+
+    private final QuotationRepository quotations;
+    private final DocumentLifecycle lifecycle;
+    private final SalesLinePricing pricing;
+    private final MasterDataApi masterData;
+    private final OrgUnitDirectory orgUnits;
+    private final PlatformApi platform;
+
+    QuotationService(
+            QuotationRepository quotations,
+            DocumentLifecycle lifecycle,
+            SalesLinePricing pricing,
+            MasterDataApi masterData,
+            OrgUnitDirectory orgUnits,
+            PlatformApi platform) {
+        this.quotations = quotations;
+        this.lifecycle = lifecycle;
+        this.pricing = pricing;
+        this.masterData = masterData;
+        this.orgUnits = orgUnits;
+        this.platform = platform;
+    }
+
+    /** Nội dung báo giá khi lập hoặc sửa. */
+    public record QuotationContent(
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID customerId,
+            @Nullable LocalDate validUntil,
+            String description,
+            List<SalesLinePricing.LineInput> lines) {
+
+        public QuotationContent {
+            Objects.requireNonNull(orgUnitId, "orgUnitId");
+            Objects.requireNonNull(docDate, "docDate");
+            Objects.requireNonNull(customerId, "customerId");
+            Objects.requireNonNull(description, "description");
+            lines = List.copyOf(lines);
+        }
+    }
+
+    @PreAuthorize("hasAuthority('sales.quote:read')")
+    @Transactional(readOnly = true)
+    public Page<Quotation> page(LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+        if (from.isAfter(to)) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER,
+                    "Khoảng ngày không hợp lệ.",
+                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
+        }
+        return status == null
+                ? quotations.findByDocDateBetween(from, to, pageable)
+                : quotations.findByDocDateBetweenAndStatus(from, to, status, pageable);
+    }
+
+    @PreAuthorize("hasAuthority('sales.quote:read')")
+    @Transactional(readOnly = true)
+    public Quotation get(UUID id) {
+        return loaded(find(id));
+    }
+
+    /** @throws BusinessException {@code QUOTATION_INVALID}, {@code REFERENCE_INVALID} */
+    @PreAuthorize("hasAuthority('sales.quote:create')")
+    @Transactional
+    public Quotation create(QuotationContent content) {
+        List<SalesLinePricing.Computed> lines = checked(content);
+        Quotation saved = quotations.saveAndFlush(new Quotation(header(content), lines));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /** @throws BusinessException {@code QUOTATION_INVALID}, {@code REFERENCE_INVALID}, {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE} */
+    @PreAuthorize("hasAuthority('sales.quote:create')")
+    @Transactional
+    public Quotation update(UUID id, long expectedVersion, QuotationContent content) {
+        Quotation quotation = quotations.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(quotation, expectedVersion + 1);
+        requireDraft(quotation);
+        List<SalesLinePricing.Computed> lines = checked(content);
+        quotation.changeHeader(header(content));
+        quotation.replaceLines(lines);
+        Quotation saved = quotations.saveAndFlush(quotation);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('sales.quote:create')")
+    @Transactional
+    public void delete(UUID id, long expectedVersion) {
+        Quotation quotation = find(id);
+        ETags.requireVersion(quotation, expectedVersion);
+        requireDraft(quotation);
+        quotations.delete(quotation);
+        quotations.flush();
+        platform.notifyChange(TOPIC, id);
+    }
+
+    /** Trình: kiểm lại khách hàng và đơn vị còn dùng được. */
+    @PreAuthorize("hasAuthority('sales.quote:create')")
+    @Transactional
+    public Quotation submit(UUID id, @Nullable String comment) {
+        Quotation quotation = loaded(find(id));
+        requireUsable(quotation.getOrgUnitId(), quotation.getCustomerId());
+        lifecycle.submit(quotation, comment);
+        Quotation saved = quotations.saveAndFlush(quotation);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('sales.quote:approve')")
+    @Transactional
+    public Quotation approve(
+            UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
+        Quotation quotation = find(id);
+        ETags.requireVersion(quotation, expectedVersion);
+        loaded(quotation);
+        requireUsable(quotation.getOrgUnitId(), quotation.getCustomerId());
+        lifecycle.approve(quotation, comment, exceptionReason);
+        Quotation saved = quotations.saveAndFlush(quotation);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('sales.quote:approve')")
+    @Transactional
+    public Quotation returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
+        Quotation quotation = find(id);
+        ETags.requireVersion(quotation, expectedVersion);
+        lifecycle.returnToDraft(quotation, comment);
+        Quotation saved = quotations.saveAndFlush(quotation);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('sales.quote:read')")
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> history(UUID id) {
+        return lifecycle.history(find(id));
+    }
+
+    private List<SalesLinePricing.Computed> checked(QuotationContent content) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (content.lines().isEmpty()) {
+            violations.add(new FieldViolation("lines", "Báo giá cần ít nhất một dòng."));
+        }
+        if (content.validUntil() != null && content.validUntil().isBefore(content.docDate())) {
+            violations.add(new FieldViolation("validUntil", "Ngày hết hiệu lực không trước ngày báo giá."));
+        }
+        List<SalesLinePricing.Computed> lines =
+                pricing.compute(content.customerId(), content.docDate(), content.lines(), violations);
+        if (!violations.isEmpty()) {
+            throw new BusinessException(SalesErrorCode.QUOTATION_INVALID, "Báo giá không hợp lệ.", violations);
+        }
+        requireUsable(content.orgUnitId(), content.customerId());
+        return lines;
+    }
+
+    private void requireUsable(UUID orgUnitId, UUID customerId) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!orgUnits.existsActive(orgUnitId)) {
+            violations.add(new FieldViolation("orgUnitId", "Đơn vị đã ngừng dùng hoặc không có trong doanh nghiệp."));
+        }
+        if (!masterData.customerUsable(customerId)) {
+            violations.add(
+                    new FieldViolation("customerId", "Khách hàng chưa được duyệt, đã ngừng dùng hoặc không có."));
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    SalesErrorCode.REFERENCE_INVALID, "Báo giá có tham chiếu không dùng được.", violations);
+        }
+    }
+
+    private static Quotation.Header header(QuotationContent content) {
+        return new Quotation.Header(
+                content.orgUnitId(),
+                content.docDate(),
+                content.customerId(),
+                content.validUntil(),
+                content.description());
+    }
+
+    private static void requireDraft(Quotation quotation) {
+        if (quotation.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa, xóa được báo giá còn nháp.");
+        }
+    }
+
+    private Quotation find(UUID id) {
+        return quotations.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static Quotation loaded(Quotation quotation) {
+        quotation.sortedLines();
+        return quotation;
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy báo giá " + id);
+    }
+}

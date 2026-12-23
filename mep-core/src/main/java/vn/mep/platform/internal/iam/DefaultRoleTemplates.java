@@ -21,6 +21,9 @@ public final class DefaultRoleTemplates {
     /** Tên vai trò Quản trị doanh nghiệp: người đầu tiên của tenant mới được giao vai trò này lúc khởi tạo (ADR 0021). */
     public static final String ENTERPRISE_ADMIN = "Quản trị doanh nghiệp";
 
+    /** Tên vai trò Trưởng phòng kinh doanh: cấp duyệt của các luồng mẫu của đơn bán và báo giá. */
+    public static final String SALES_MANAGER = "Trưởng phòng kinh doanh";
+
     /** Tên vai trò Giám đốc: người xác nhận ngoại lệ tách nhiệm. */
     public static final String DIRECTOR = "Giám đốc";
 
@@ -79,6 +82,8 @@ public final class DefaultRoleTemplates {
                     "Nhân viên bán hàng",
                     "Báo giá, đơn bán; không xem giá vốn, không duyệt đơn vượt hạn mức",
                     List.of(
+                            "sales.price-list:read",
+                            "sales.quote:read",
                             "sales.quote:create",
                             "sales.order:read",
                             "sales.order:create",
@@ -92,14 +97,25 @@ public final class DefaultRoleTemplates {
                             "masterdata.customer:cancel",
                             "masterdata.org-unit:read",
                             "masterdata.uom:read",
+                            "masterdata.warehouse:read",
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read")),
             new Template(
-                    "Trưởng phòng kinh doanh",
+                    SALES_MANAGER,
                     "Duyệt đơn bán, chiết khấu trong hạn mức; không sửa hóa đơn đã phát hành",
                     List.of(
+                            "sales.price-list:read",
+                            "sales.price-list:create",
+                            "sales.price-list:update",
+                            "sales.quote:read",
+                            "sales.quote:approve",
                             "sales.order:read",
                             "sales.order:approve",
+                            "sales.order:cancel",
+                            "sales.setting:read",
+                            "inventory.stock-balance:read",
+                            "masterdata.item:read",
+                            "masterdata.warehouse:read",
                             "masterdata.customer:read",
                             "masterdata.customer:approve",
                             "masterdata.customer:cancel",
@@ -331,8 +347,12 @@ public final class DefaultRoleTemplates {
                             "platform.separation-exception:read",
                             "platform.separation-exception:approve",
                             "platform.approval-flow:read",
+                            "sales.price-list:read",
+                            "sales.quote:read",
                             "sales.order:read",
                             "sales.order:approve",
+                            "sales.setting:read",
+                            "sales.setting:update",
                             "accounting.account:read",
                             "accounting.journal:read",
                             "accounting.period:read",

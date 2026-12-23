@@ -206,8 +206,50 @@ class DefaultPostingRules implements TenantInitializer {
                                             PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
                             groupLines(PostingSide.CREDIT, "priceDecreaseByGroup", null))));
 
-    private static final List<DefaultRule> DEFAULTS =
-            List.of(FIN_RCV, FIN_PAY, INV_TRF, INV_CSG_OUT, INV_CSG_IN, PUR_GR, PUR_GR_REV, PUR_INV);
+    /**
+     * SAL-DLV: Nợ 632 giá vốn / Có tài khoản của nhóm hàng (xuất từ kho thường) và Có 157 (xuất từ kho hàng gửi bán), ở đơn vị
+     * của kho xuất (ADR 0048: giá vốn ghi lúc giao, thiết kế GĐ 2 mục 10).
+     */
+    static final DefaultRule SAL_DLV = new DefaultRule(
+            "SAL-DLV",
+            "Giao hàng bán: Nợ 632 giá vốn / Có tài khoản của nhóm hàng, Có 157 phần xuất từ kho hàng gửi bán (ADR 0048, "
+                    + "thiết kế GĐ 2 mục 10)",
+            concat(
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.DEBIT, "632", null, "totalCost", null, null, null, "orgUnitId")),
+                    concat(
+                            groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId"),
+                            List.of(new PostingRuleLineSpec(
+                                    PostingSide.CREDIT,
+                                    "157",
+                                    null,
+                                    "consignmentAmount",
+                                    null,
+                                    null,
+                                    null,
+                                    "orgUnitId")))));
+
+    /** SAL-DLV-REV: ngược SAL-DLV, Nợ tài khoản của nhóm hàng và 157 / Có 632. */
+    static final DefaultRule SAL_DLV_REV = new DefaultRule(
+            "SAL-DLV-REV",
+            "Đảo phiếu xuất bán: Nợ tài khoản của nhóm hàng, Nợ 157 / Có 632 đúng số của phiếu gốc (thiết kế GĐ 2 mục 10)",
+            concat(
+                    concat(
+                            groupLines(PostingSide.DEBIT, "byGroup", "orgUnitId"),
+                            List.of(new PostingRuleLineSpec(
+                                    PostingSide.DEBIT,
+                                    "157",
+                                    null,
+                                    "consignmentAmount",
+                                    null,
+                                    null,
+                                    null,
+                                    "orgUnitId"))),
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.CREDIT, "632", null, "totalCost", null, null, null, "orgUnitId"))));
+
+    private static final List<DefaultRule> DEFAULTS = List.of(
+            FIN_RCV, FIN_PAY, INV_TRF, INV_CSG_OUT, INV_CSG_IN, PUR_GR, PUR_GR_REV, PUR_INV, SAL_DLV, SAL_DLV_REV);
 
     private static List<PostingRuleLineSpec> groupLines(PostingSide side, String orgUnitField) {
         return groupLines(side, "byGroup", orgUnitField);

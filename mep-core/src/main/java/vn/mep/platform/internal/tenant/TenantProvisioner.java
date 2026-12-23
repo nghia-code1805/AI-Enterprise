@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.platform.internal.approval.DefaultApprovalFlows;
 import vn.mep.platform.internal.iam.AppUser;
 import vn.mep.platform.internal.iam.AppUserRepository;
 import vn.mep.platform.internal.iam.DefaultRoleProvisioner;
@@ -17,7 +18,8 @@ import vn.mep.platform.kernel.TenantContext;
 import vn.mep.platform.kernel.TenantInitializer;
 
 /**
- * Khởi tạo tenant hiện tại (ADR 0021): mười một vai trò mẫu, hồ sơ và vai trò Quản trị doanh nghiệp (toàn tenant) cho quản
+ * Khởi tạo tenant hiện tại (ADR 0021): mười một vai trò mẫu, luồng duyệt mẫu của đơn bán và báo giá
+ * ({@link DefaultApprovalFlows}), hồ sơ và vai trò Quản trị doanh nghiệp (toàn tenant) cho quản
  * trị viên đầu tiên nếu bên vận hành đã nêu, dữ liệu mặc định của từng module ({@link TenantInitializer}, ADR 0035), rồi đặt
  * {@code provisioned_at}. Chạy trong <b>một</b> transaction của tenant:
  * lỗi giữa chừng thì không có gì được ghi và job thử lại ở lần sau; chạy lại trên tenant đã khởi tạo không làm gì.
@@ -30,6 +32,7 @@ public class TenantProvisioner {
 
     private final TenantRepository tenants;
     private final DefaultRoleProvisioner defaultRoles;
+    private final DefaultApprovalFlows defaultFlows;
     private final List<TenantInitializer> initializers;
     private final AppUserRepository users;
     private final RoleRepository roles;
@@ -39,6 +42,7 @@ public class TenantProvisioner {
     TenantProvisioner(
             TenantRepository tenants,
             DefaultRoleProvisioner defaultRoles,
+            DefaultApprovalFlows defaultFlows,
             List<TenantInitializer> initializers,
             AppUserRepository users,
             RoleRepository roles,
@@ -46,6 +50,7 @@ public class TenantProvisioner {
             Clock clock) {
         this.tenants = tenants;
         this.defaultRoles = defaultRoles;
+        this.defaultFlows = defaultFlows;
         this.initializers = initializers;
         this.users = users;
         this.roles = roles;
@@ -67,6 +72,7 @@ public class TenantProvisioner {
             return false;
         }
         defaultRoles.provision();
+        defaultFlows.provision();
         UUID adminId = tenant.getInitialAdminId();
         String adminName = tenant.getInitialAdminName();
         if (adminId != null && adminName != null) {

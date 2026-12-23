@@ -17,6 +17,8 @@ public interface ApprovalFlowRepository extends JpaRepository<ApprovalFlow, UUID
 
     boolean existsByDocTypeAndName(String docType, String name);
 
+    boolean existsByDocType(String docType);
+
     Optional<ApprovalFlow> findByDocTypeAndName(String docType, String name);
 
     Page<ApprovalFlow> findByDocType(String docType, Pageable pageable);

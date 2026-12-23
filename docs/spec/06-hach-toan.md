@@ -4,7 +4,8 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 
 | Mã sự kiện | Nghiệp vụ | Nợ | Có | Ghi chú |
 |---|---|---|---|---|
-| SAL-DLV | Xuất kho giao hàng | 632 | 155 (156 nếu là hàng hóa) | Giá xuất kho; gửi đại lý thì Nợ 157 |
+| SAL-DLV | Xuất kho giao hàng | 632 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng); 157 khi xuất từ kho gửi bán | Giá xuất kho, theo đơn bán; hàng gửi đại lý đã vào 157 bằng INV-CSG-OUT, giao cho khách thì Có 157 |
+| SAL-DLV-REV | Đảo phiếu xuất bán chưa có hóa đơn | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng); 157 | 632 | Đúng số của phiếu gốc; phiếu đã có hóa đơn bán thì không đảo được |
 | SAL-INV | Hóa đơn bán hàng | 131 | 511, 3331 | Sinh một dòng công nợ mở (`open_item`) cho hóa đơn |
 | SAL-RET | Hàng bán bị trả lại | 521, 3331 | 131 | Kèm nhập lại kho: Nợ 155 / Có 632 |
 | FIN-RCV | Thu tiền khách hàng | 111, 112 | 131 | Đóng dòng công nợ mở của hóa đơn |

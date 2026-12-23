@@ -119,6 +119,15 @@ class PartnerDirectory implements MasterDataApi {
 
     @Transactional
     @Override
+    public Optional<BigDecimal> customerCreditLimit(UUID customerId) {
+        return jdbc.sql("select credit_limit from md.customer where id = :id")
+                .param("id", customerId)
+                .query(BigDecimal.class)
+                .optional();
+    }
+
+    @Transactional
+    @Override
     public Optional<SupplierBankAccountInfo> supplierBankAccount(UUID supplierId, UUID accountId) {
         return jdbc.sql("""
                         select id, supplier_id, bank_name, account_no, account_holder, status, details_changed_at
