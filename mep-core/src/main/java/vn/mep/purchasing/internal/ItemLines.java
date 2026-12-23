@@ -43,7 +43,8 @@ public final class ItemLines {
         }
         if (!item.stocked()) {
             violations.add(new FieldViolation(
-                    path + "itemId", "Dịch vụ " + item.code() + " không mua qua đơn mua hàng hóa (làm ở lát sau)."));
+                    path + "itemId",
+                    "Dịch vụ " + item.code() + " không qua đơn mua và kho; lập hóa đơn mua loại dịch vụ."));
         }
         BigDecimal factor = masterData.uomFactor(itemId, uomId).orElse(null);
         BigDecimal baseQuantity = BigDecimal.ZERO;

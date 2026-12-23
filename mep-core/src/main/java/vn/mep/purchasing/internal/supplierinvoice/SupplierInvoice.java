@@ -17,6 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
@@ -77,6 +80,43 @@ public class SupplierInvoice extends DocumentEntity {
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SupplierInvoiceLine> lines = new ArrayList<>();
 
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<SupplierInvoiceServiceLine> serviceLines = new ArrayList<>();
+
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<SupplierInvoiceAssetLine> assetLines = new ArrayList<>();
+
+    /** Các dòng đã kiểm của hóa đơn; chỉ danh sách của đúng loại hóa đơn có phần tử. */
+    record Details(
+            List<SupplierInvoiceLine.Content> goods,
+            List<SupplierInvoiceServiceLine.Content> services,
+            List<SupplierInvoiceAssetLine.Content> assets) {
+
+        Details {
+            goods = List.copyOf(goods);
+            services = List.copyOf(services);
+            assets = List.copyOf(assets);
+        }
+
+        BigDecimal amount() {
+            return Stream.of(
+                            goods.stream().map(SupplierInvoiceLine.Content::amount),
+                            services.stream().map(SupplierInvoiceServiceLine.Content::amount),
+                            assets.stream().map(SupplierInvoiceAssetLine.Content::amount))
+                    .flatMap(amounts -> amounts)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        BigDecimal vatAmount() {
+            return Stream.of(
+                            goods.stream().map(SupplierInvoiceLine.Content::vatAmount),
+                            services.stream().map(SupplierInvoiceServiceLine.Content::vatAmount),
+                            assets.stream().map(SupplierInvoiceAssetLine.Content::vatAmount))
+                    .flatMap(amounts -> amounts)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+    }
+
     /** Phần đầu của hóa đơn khi lập hoặc sửa. */
     record Header(
             UUID orgUnitId,
@@ -112,9 +152,9 @@ public class SupplierInvoice extends DocumentEntity {
         this.totalAmount = BigDecimal.ZERO;
     }
 
-    SupplierInvoice(Header header, List<SupplierInvoiceLine.Content> lines) {
+    SupplierInvoice(SupplierInvoiceKind kind, Header header, Details details) {
         super(header.orgUnitId(), header.docDate(), RetentionClass.R10);
-        this.kind = SupplierInvoiceKind.GOODS;
+        this.kind = Objects.requireNonNull(kind, "kind");
         this.provisionalAmount = BigDecimal.ZERO;
         this.amount = BigDecimal.ZERO;
         this.vatAmount = BigDecimal.ZERO;
@@ -125,7 +165,7 @@ public class SupplierInvoice extends DocumentEntity {
         this.dueDate = header.dueDate();
         this.description = header.description();
         applyHeader(header);
-        replaceLines(lines);
+        replaceDetails(details);
     }
 
     @Override
@@ -169,6 +209,21 @@ public class SupplierInvoice extends DocumentEntity {
         content.put(
                 "lines",
                 sortedLines().stream().map(SupplierInvoiceLine::contentForHash).toList());
+        // Chỉ thêm khóa khi có dòng: mã băm của hóa đơn hàng hóa đã ghi sổ không đổi (ADR 0044).
+        if (!serviceLines.isEmpty()) {
+            content.put(
+                    "serviceLines",
+                    sortedServiceLines().stream()
+                            .map(SupplierInvoiceServiceLine::contentForHash)
+                            .toList());
+        }
+        if (!assetLines.isEmpty()) {
+            content.put(
+                    "assetLines",
+                    sortedAssetLines().stream()
+                            .map(SupplierInvoiceAssetLine::contentForHash)
+                            .toList());
+        }
         return content;
     }
 
@@ -226,6 +281,18 @@ public class SupplierInvoice extends DocumentEntity {
         return Collections.unmodifiableList(sorted);
     }
 
+    public List<SupplierInvoiceServiceLine> sortedServiceLines() {
+        List<SupplierInvoiceServiceLine> sorted = new ArrayList<>(serviceLines);
+        sorted.sort(Comparator.comparingInt(SupplierInvoiceServiceLine::getLineNo));
+        return Collections.unmodifiableList(sorted);
+    }
+
+    public List<SupplierInvoiceAssetLine> sortedAssetLines() {
+        List<SupplierInvoiceAssetLine> sorted = new ArrayList<>(assetLines);
+        sorted.sort(Comparator.comparingInt(SupplierInvoiceAssetLine::getLineNo));
+        return Collections.unmodifiableList(sorted);
+    }
+
     void changeHeader(Header header) {
         requireDraft();
         changeOrgUnit(header.orgUnitId());
@@ -251,27 +318,50 @@ public class SupplierInvoice extends DocumentEntity {
         this.description = header.description();
     }
 
-    /** Thay cả bộ dòng của bản nháp rồi tính lại tổng. */
-    void replaceLines(List<SupplierInvoiceLine.Content> newLines) {
+    /** Thay cả bộ dòng của bản nháp (theo vị trí) rồi tính lại tổng. */
+    void replaceDetails(Details details) {
         requireDraft();
-        List<SupplierInvoiceLine> current = new ArrayList<>(sortedLines());
-        for (int i = 0; i < newLines.size(); i++) {
-            if (i < current.size()) {
-                current.get(i).change(newLines.get(i));
-            } else {
-                lines.add(new SupplierInvoiceLine(this, i + 1, newLines.get(i)));
-            }
-        }
-        for (int i = newLines.size(); i < current.size(); i++) {
-            lines.remove(current.get(i));
-        }
-        this.provisionalAmount = Amounts.vnd(newLines.stream()
+        replace(
+                lines,
+                sortedLines(),
+                details.goods(),
+                SupplierInvoiceLine::change,
+                (no, content) -> new SupplierInvoiceLine(this, no, content));
+        replace(
+                serviceLines,
+                sortedServiceLines(),
+                details.services(),
+                SupplierInvoiceServiceLine::change,
+                (no, content) -> new SupplierInvoiceServiceLine(this, no, content));
+        replace(
+                assetLines,
+                sortedAssetLines(),
+                details.assets(),
+                SupplierInvoiceAssetLine::change,
+                (no, content) -> new SupplierInvoiceAssetLine(this, no, content));
+        this.provisionalAmount = Amounts.vnd(details.goods().stream()
                 .map(SupplierInvoiceLine.Content::provisionalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
-        this.amount = Amounts.vnd(
-                newLines.stream().map(SupplierInvoiceLine.Content::amount).reduce(BigDecimal.ZERO, BigDecimal::add));
-        this.vatAmount = Amounts.vnd(
-                newLines.stream().map(SupplierInvoiceLine.Content::vatAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        this.amount = Amounts.vnd(details.amount());
+        this.vatAmount = Amounts.vnd(details.vatAmount());
         this.totalAmount = amount.add(vatAmount);
+    }
+
+    private static <L, C> void replace(
+            List<L> owned,
+            List<L> current,
+            List<C> contents,
+            BiConsumer<L, C> change,
+            BiFunction<Integer, C, L> create) {
+        for (int i = 0; i < contents.size(); i++) {
+            if (i < current.size()) {
+                change.accept(current.get(i), contents.get(i));
+            } else {
+                owned.add(create.apply(i + 1, contents.get(i)));
+            }
+        }
+        for (int i = contents.size(); i < current.size(); i++) {
+            owned.remove(current.get(i));
+        }
     }
 }

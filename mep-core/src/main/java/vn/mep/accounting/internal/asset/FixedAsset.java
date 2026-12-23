@@ -24,6 +24,9 @@ import vn.mep.platform.kernel.TenantEntity;
 @AuditTrail
 public class FixedAsset extends TenantEntity {
 
+    /** Chứng từ của module khác sinh ra thẻ (hóa đơn mua tài sản, FA-ACQ). */
+    record Source(String docType, UUID docId) {}
+
     /** Nội dung thẻ khi tạo. */
     record Content(
             String code,
@@ -36,7 +39,8 @@ public class FixedAsset extends TenantEntity {
             BigDecimal accumulatedDepreciation,
             int usefulLifeMonths,
             LocalDate inServiceDate,
-            @Nullable UUID acquisitionId) {
+            @Nullable UUID acquisitionId,
+            @Nullable Source source) {
 
         Content {
             Objects.requireNonNull(code, "code");
@@ -95,6 +99,12 @@ public class FixedAsset extends TenantEntity {
     @Column(name = "acquisition_id", updatable = false)
     private @Nullable UUID acquisitionId;
 
+    @Column(name = "source_doc_type", updatable = false, length = 30)
+    private @Nullable String sourceDocType;
+
+    @Column(name = "source_doc_id", updatable = false)
+    private @Nullable UUID sourceDocId;
+
     /** Dành cho JPA. */
     protected FixedAsset() {
         this.code = "";
@@ -124,6 +134,9 @@ public class FixedAsset extends TenantEntity {
         this.inServiceDate = content.inServiceDate();
         this.depreciationStart = DepreciationSchedule.startOf(content.inServiceDate());
         this.acquisitionId = content.acquisitionId();
+        Source source = content.source();
+        this.sourceDocType = source == null ? null : source.docType();
+        this.sourceDocId = source == null ? null : source.docId();
     }
 
     /**
@@ -227,5 +240,14 @@ public class FixedAsset extends TenantEntity {
 
     public @Nullable UUID getAcquisitionId() {
         return acquisitionId;
+    }
+
+    /** Loại chứng từ của module khác sinh ra thẻ (hóa đơn mua tài sản), nếu có. */
+    public @Nullable String getSourceDocType() {
+        return sourceDocType;
+    }
+
+    public @Nullable UUID getSourceDocId() {
+        return sourceDocId;
     }
 }

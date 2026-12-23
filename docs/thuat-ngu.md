@@ -87,14 +87,16 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Hàng trả lại đã về kho | — | `sal.return_receipt_line` | sales |
 | Biên bản kiểm kê kho (`STOCK_COUNT`, số `KK`; duyệt đủ hai cấp thì tự điều chỉnh tồn; GĐ 2 lát 5) | `StockCount`, `StockCountLine` | `inv.stock_count`, `inv.stock_count_line` | inventory |
 | Nơi chịu chi phí của dòng xuất dùng chung (tài khoản, đơn vị, lịch phân bổ khi qua 242) | `OverheadUse` | cột `expense_*`, `allocation_*` của `inv.stock_move_line` | inventory |
-| Việc làm thêm cùng transaction với bút toán của một sự kiện (tạo thẻ) | `PostingFollowUp` (mẫu `OverheadIssueCards`) | — | accounting |
+| Việc làm thêm cùng transaction với bút toán của một sự kiện (tạo thẻ) | `PostingFollowUp` (`OverheadIssueCards` cho thẻ 242, `PurchasedAssetCards` cho thẻ TSCĐ) | — | accounting |
 | Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |
 | Đề nghị mua (số `DNM-…`) | `Requisition`, `RequisitionLine` | `pur.requisition`, `pur.requisition_line` | purchasing |
-| Yêu cầu báo giá | `Rfq` | `pur.rfq` | purchasing |
+| Yêu cầu báo giá (không phải chứng từ, mã do người lập đặt; đóng thì chọn một nhà cung cấp và sinh đơn mua nháp; GĐ 2 lát 5) | `Rfq`, `RfqLine`, `RfqStatus` | `pur.rfq`, `pur.rfq_line` | purchasing |
+| Nhà cung cấp được hỏi giá và đơn giá họ báo | `RfqSupplier`, `RfqQuoteLine` | `pur.rfq_supplier`, `pur.rfq_quote_line` | purchasing |
 | Đơn mua (PO, số `DMH-…`; dòng nhớ số đã nhận và số không đạt) | `PurchaseOrder`, `PurchaseOrderLine` | `pur.purchase_order`, `pur.purchase_order_line` | purchasing |
 | Dòng nhận hàng: một dòng phiếu nhập mua đã ghi sổ, nhớ số và giá tạm đã lập hóa đơn (không phải chứng từ; GĐ 2 lát 2) | `GoodsReceiptLine` | `pur.receipt_line` | purchasing |
 | Cài đặt mua hàng (dung sai giá của hóa đơn mua) | `PurchasingSetting` | `pur.purchasing_setting` | purchasing |
-| Hóa đơn mua vào (số `HDMV-…`; loại `GOODS`, lệch giá quá dung sai thì thêm một cấp duyệt) | `SupplierInvoice`, `SupplierInvoiceLine`, `SupplierInvoiceKind` | `pur.supplier_invoice`, `pur.supplier_invoice_line` | purchasing |
+| Hóa đơn mua vào (số `HDMV-…`; loại `GOODS`, `SERVICE`, `ASSET`; hóa đơn hàng hóa lệch giá quá dung sai thì thêm một cấp duyệt) | `SupplierInvoice`, `SupplierInvoiceLine`, `SupplierInvoiceKind` | `pur.supplier_invoice`, `pur.supplier_invoice_line` | purchasing |
+| Dòng dịch vụ và dòng tài sản cố định của hóa đơn mua (không qua kho; mỗi dòng tài sản một thẻ) | `SupplierInvoiceServiceLine`, `SupplierInvoiceAssetLine` | `pur.supplier_invoice_service_line`, `pur.supplier_invoice_asset_line` | purchasing |
 | Giá tạm: giá trị nhập kho theo đơn giá đơn mua, ghi Có 3388 lúc nhận hàng, xóa khi có hóa đơn (ADR 0048) | `provisionalAmount` | `pur.receipt_line.amount`, `pur.supplier_invoice_line.provisional_amount` | purchasing |
 | Điều chỉnh giá trị tồn theo hóa đơn mua: chênh lệch chia phần còn tồn và phần đã xuất (632) | `InventoryApi.adjustCost`, `CostAdjustment`, `CostAdjusted` | `inv.cost_adjustment` | inventory |
 | Phiếu kho (nhập, xuất, chuyển, kiểm kê; thủ kho lập, ADR 0046) | `StockMove`, `StockMoveLine` | `inv.stock_move`, `inv.stock_move_line` | inventory |
@@ -182,7 +184,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | PUR-GR | Nhập kho hàng mua: Nợ tài khoản của nhóm hàng / Có 3388 theo giá tạm (ADR 0048) | purchasing | `GoodsReceived` |
 | PUR-GR-REV | Đảo phiếu nhập mua chưa có hóa đơn: Nợ 3388 / Có tài khoản của nhóm hàng | purchasing | `GoodsReceived` (`reversal = true`) |
 | PUR-INV | Hóa đơn mua vào: Nợ 3388 (giá tạm), 1331, chênh lệch vào nhóm hàng và 632 / Có 331 | purchasing | `SupplierInvoiceRecorded` |
-| PUR-SVC | Hóa đơn dịch vụ mua ngoài | purchasing | `ServiceInvoiceRecorded` |
+| PUR-SVC | Hóa đơn dịch vụ mua ngoài: Nợ tài khoản chi phí theo dòng, Nợ 1331 / Có 331 | purchasing | `ServiceInvoiceRecorded` |
 | FA-ACQ | Mua tài sản cố định (sự kiện của purchasing, GĐ 2; ghi tăng ở GĐ 1 là chứng từ `AssetAcquisition` của chính accounting, ADR 0038) | purchasing | `FixedAssetPurchased` |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |
 | INV-OH-REV | Đảo phiếu xuất dùng chung | inventory | `OverheadMaterialIssued` (`inv.OverheadMaterialIssueReversed`) |

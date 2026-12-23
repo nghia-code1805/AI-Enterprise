@@ -30,4 +30,8 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
             LocalDate from, LocalDate to, DocumentStatus status, Pageable pageable);
 
     boolean existsByRequisitionId(UUID requisitionId);
+
+    /** Đơn mua sinh từ yêu cầu báo giá, nếu có. */
+    @Query("select o.id from PurchaseOrder o where o.rfqId = :rfqId")
+    Optional<UUID> findIdByRfqId(@Param("rfqId") UUID rfqId);
 }

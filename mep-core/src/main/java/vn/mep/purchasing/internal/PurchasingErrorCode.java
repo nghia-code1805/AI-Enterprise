@@ -38,7 +38,16 @@ public enum PurchasingErrorCode implements ErrorCode {
     INVOICE_QUANTITY_EXCEEDED("MEP-PUR-INVOICE-QUANTITY-EXCEEDED", 409, "Vượt số đã nhận chưa lập hóa đơn"),
 
     /** Giá tạm của dòng hóa đơn đã khác lúc trình (hóa đơn khác của cùng dòng nhận hàng vừa ghi): trả về nháp rồi trình lại. */
-    INVOICE_STALE("MEP-PUR-INVOICE-STALE", 409, "Hóa đơn mua cần tính lại");
+    INVOICE_STALE("MEP-PUR-INVOICE-STALE", 409, "Hóa đơn mua cần tính lại"),
+
+    /** Yêu cầu báo giá sai dạng hoặc tham chiếu (dòng hỏi giá, nhà cung cấp, đơn giá), hoặc nhà cung cấp được chọn chưa báo giá đủ. */
+    RFQ_INVALID("MEP-PUR-RFQ-INVALID", 422, "Yêu cầu báo giá không hợp lệ"),
+
+    /** Mã yêu cầu báo giá đã có (không phân biệt hoa thường). */
+    RFQ_CODE_TAKEN("MEP-PUR-RFQ-CODE-TAKEN", 409, "Mã yêu cầu báo giá đã có"),
+
+    /** Yêu cầu báo giá đã đóng, đã hủy hoặc đã sinh đơn mua. */
+    RFQ_NOT_OPEN("MEP-PUR-RFQ-NOT-OPEN", 409, "Yêu cầu báo giá không còn mở");
 
     private final String code;
     private final int httpStatus;

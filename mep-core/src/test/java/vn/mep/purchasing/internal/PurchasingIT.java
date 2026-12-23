@@ -36,6 +36,7 @@ import vn.mep.inventory.internal.stock.CostingMethod;
 import vn.mep.inventory.internal.stock.CostingPolicyService;
 import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.WarehouseType;
+import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.item.ItemService;
 import vn.mep.masterdata.internal.item.ItemType;
 import vn.mep.masterdata.internal.partner.SupplierService;
@@ -48,6 +49,7 @@ import vn.mep.platform.internal.outbox.OutboxProcessor;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ErrorCode;
+import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.TenantInitializer;
 import vn.mep.purchasing.internal.order.PurchaseOrder;
 import vn.mep.purchasing.internal.order.PurchaseOrderService;
@@ -437,6 +439,21 @@ class PurchasingIT {
         processor.processBatch();
         assertThat((BigDecimal) openItemOf(c, invoice.requireId()).get("open_amount"))
                 .isEqualByComparingTo("0");
+
+        long supplierVersion = as(c, UUID.randomUUID(), () -> suppliers.get(c.supplier()), "masterdata.supplier:read")
+                .getVersion();
+        assertThatThrownBy(() -> as(
+                        c,
+                        UUID.randomUUID(),
+                        () -> suppliers.deactivate(c.supplier(), supplierVersion),
+                        "masterdata.supplier:update"))
+                .as("đơn đã nhận đủ nhưng còn hàng chưa có hóa đơn: ngừng dùng nhà cung cấp thì 3388 bị treo")
+                .satisfies(e -> {
+                    assertCode(e, MasterDataErrorCode.IN_USE);
+                    assertThat(((BusinessException) e).violations())
+                            .extracting(FieldViolation::message)
+                            .containsExactly("Nhà cung cấp còn hàng đã nhận chưa có hóa đơn.");
+                });
 
         // Giá ẩn với người thiếu purchasing.price:read.
         mvc.perform(get("/api/supplier-invoices/" + invoice.requireId())

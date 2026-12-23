@@ -259,7 +259,10 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-PUR-RECEIPT-INVOICED` | 409 | Phiếu nhập đã có hóa đơn mua | Duyệt phiếu đảo của một phiếu nhập mua mà một dòng đã nằm trên hóa đơn mua. | Điều chỉnh bằng phiếu kế toán hoặc hàng trả lại nhà cung cấp. |
 | `MEP-PUR-INVOICE-INVALID` | 422 | Hóa đơn mua không hợp lệ | Lập, sửa hoặc trình hóa đơn mua sai: không có dòng, dòng nhận hàng không có, đã đảo, của nhà cung cấp hay đơn vị khác, trùng dòng, số lượng hoặc đơn giá sai dạng, số hóa đơn của nhà cung cấp đã nhập (`errors[]` nêu từng trường). | Sửa các trường được nêu. |
 | `MEP-PUR-INVOICE-QUANTITY-EXCEEDED` | 409 | Vượt số đã nhận chưa lập hóa đơn | Số lập hóa đơn của một dòng vượt phần đã nhận chưa lập hóa đơn của dòng nhận hàng (kiểm lại dưới khóa lúc duyệt, nên cùng một dòng nhận hàng không lập hóa đơn hai lần). | Giảm số lượng; xem `/api/receipt-lines`. |
-| `MEP-PUR-INVOICE-STALE` | 409 | Hóa đơn mua cần tính lại | Lúc duyệt, giá tạm của một dòng đã khác lúc trình vì một hóa đơn khác của cùng dòng nhận hàng vừa được ghi. | Trả hóa đơn về nháp rồi trình lại. |
+| `MEP-PUR-INVOICE-STALE` | 409 | Hóa đơn mua cần tính lại | Lúc duyệt, giá tạm của một dòng đã khác lúc trình vì một hóa đơn khác của cùng dòng nhận hàng vừa được ghi, hoặc thuế suất đã đổi sau lúc trình. | Trả hóa đơn về nháp rồi trình lại. |
+| `MEP-PUR-RFQ-INVALID` | 422 | Yêu cầu báo giá không hợp lệ | Dòng hỏi giá, nhà cung cấp hoặc đơn giá sai; bỏ nhà cung cấp đã báo giá; hoặc chọn nhà cung cấp chưa báo giá đủ mọi dòng. | Sửa theo `errors[]`. |
+| `MEP-PUR-RFQ-CODE-TAKEN` | 409 | Mã yêu cầu báo giá đã có | Mã trùng (không phân biệt hoa thường) với một yêu cầu báo giá khác của doanh nghiệp. | Đặt mã khác. |
+| `MEP-PUR-RFQ-NOT-OPEN` | 409 | Yêu cầu báo giá không còn mở | Sửa, ghi giá, đóng hoặc hủy một yêu cầu đã đóng, đã hủy hoặc đã sinh đơn mua. | Xem đơn mua ở `purchaseOrderId`; muốn chọn lại nhà cung cấp thì xóa đơn mua còn nháp rồi đóng lại. |
 
 ## Mã lỗi của bán hàng (nhóm `SAL`)
 

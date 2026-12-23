@@ -85,6 +85,8 @@ public class FixedAssetController {
                 asset.getInServiceDate(),
                 asset.getDepreciationStart(),
                 asset.getAcquisitionId(),
+                asset.getSourceDocType(),
+                asset.getSourceDocId(),
                 Objects.requireNonNull(asset.getVersion(), "version"));
     }
 
@@ -110,5 +112,7 @@ public class FixedAssetController {
             LocalDate inServiceDate,
             LocalDate depreciationStart,
             @Nullable UUID acquisitionId,
+            @Nullable String sourceDocType,
+            @Nullable UUID sourceDocId,
             long version) {}
 }

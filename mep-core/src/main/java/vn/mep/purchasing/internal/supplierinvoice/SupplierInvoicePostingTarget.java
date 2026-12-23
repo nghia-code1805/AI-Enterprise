@@ -9,7 +9,8 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.purchasing.events.SupplierInvoiceRecorded;
 
 /**
- * Cổng "Đã ghi sổ" của hóa đơn mua vào (ADR 0033): bộ hạch toán gọi trong cùng transaction ghi bút toán PUR-INV. Khóa hóa đơn,
+ * Cổng "Đã ghi sổ" của hóa đơn mua vào (ADR 0033): bộ hạch toán gọi trong cùng transaction ghi bút toán PUR-INV, PUR-SVC
+ * hoặc FA-ACQ. Khóa hóa đơn,
  * đặt {@code APPROVED → POSTED}; đã {@code POSTED} thì bỏ qua. Không đòi quyền: bộ hạch toán đã kiểm.
  */
 @Component

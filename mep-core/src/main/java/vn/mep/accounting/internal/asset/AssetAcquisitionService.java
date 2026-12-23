@@ -195,7 +195,8 @@ public class AssetAcquisitionService {
                     BigDecimal.ZERO,
                     saved.getUsefulLifeMonths(),
                     saved.getInServiceDate(),
-                    saved.requireId())));
+                    saved.requireId(),
+                    null)));
             ledger.post(posting(saved));
             lifecycle.markPosted(saved);
             saved = acquisitions.saveAndFlush(saved);
@@ -323,7 +324,8 @@ public class AssetAcquisitionService {
                 List.of(new FieldViolation("assetCode", "Mã thẻ đã được dùng.")));
     }
 
-    private static String codeLock(String code) {
+    /** Khóa advisory theo mã thẻ: chứng từ ghi tăng và hóa đơn mua tài sản cùng xếp hàng ở đây. */
+    static String codeLock(String code) {
         return "acc.fixed_asset.code:" + code.toLowerCase(Locale.ROOT);
     }
 

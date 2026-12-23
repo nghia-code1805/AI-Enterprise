@@ -44,6 +44,9 @@ public class PurchaseOrder extends DocumentEntity {
     @Column(name = "requisition_id", updatable = false)
     private @Nullable UUID requisitionId;
 
+    @Column(name = "rfq_id", updatable = false)
+    private @Nullable UUID rfqId;
+
     @Column(name = "description", nullable = false)
     private String description;
 
@@ -89,12 +92,14 @@ public class PurchaseOrder extends DocumentEntity {
         this.totalAmount = BigDecimal.ZERO;
     }
 
-    PurchaseOrder(Header header, @Nullable UUID requisitionId, List<PurchaseOrderLine.Content> lines) {
+    PurchaseOrder(
+            Header header, @Nullable UUID requisitionId, @Nullable UUID rfqId, List<PurchaseOrderLine.Content> lines) {
         super(header.orgUnitId(), header.docDate(), RetentionClass.R10);
         this.supplierId = header.supplierId();
         this.warehouseId = header.warehouseId();
         this.description = header.description();
         this.requisitionId = requisitionId;
+        this.rfqId = rfqId;
         this.amount = BigDecimal.ZERO;
         this.vatAmount = BigDecimal.ZERO;
         this.totalAmount = BigDecimal.ZERO;
@@ -126,6 +131,9 @@ public class PurchaseOrder extends DocumentEntity {
         content.put("supplierId", supplierId);
         content.put("warehouseId", warehouseId);
         content.put("requisitionId", requisitionId);
+        if (rfqId != null) {
+            content.put("rfqId", rfqId);
+        }
         content.put("description", description);
         content.put("amount", amount);
         content.put("vatAmount", vatAmount);
@@ -146,6 +154,10 @@ public class PurchaseOrder extends DocumentEntity {
 
     public @Nullable UUID getRequisitionId() {
         return requisitionId;
+    }
+
+    public @Nullable UUID getRfqId() {
+        return rfqId;
     }
 
     public String getDescription() {

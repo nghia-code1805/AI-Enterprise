@@ -31,6 +31,7 @@ class OpeningFixedAssetTest {
                         new BigDecimal(accumulated),
                         remainingMonths,
                         LocalDate.of(2024, 4, 10),
+                        null,
                         null),
                 CONVERSION);
     }

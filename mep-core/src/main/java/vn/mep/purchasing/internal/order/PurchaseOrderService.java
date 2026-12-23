@@ -153,7 +153,7 @@ public class PurchaseOrderService {
     @Transactional
     public PurchaseOrder create(OrderContent content) {
         List<PurchaseOrderLine.Content> lines = checked(content);
-        PurchaseOrder saved = orders.saveAndFlush(new PurchaseOrder(header(content), null, lines));
+        PurchaseOrder saved = orders.saveAndFlush(new PurchaseOrder(header(content), null, null, lines));
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
     }
@@ -167,18 +167,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:create')")
     @Transactional
     public PurchaseOrder createFromRequisition(FromRequisitionInput input) {
-        Requisition requisition = requisitions
-                .findForUpdate(input.requisitionId())
-                .orElseThrow(() -> new BusinessException(
-                        CommonErrorCode.NOT_FOUND, "Không tìm thấy đề nghị mua " + input.requisitionId()));
-        if (requisition.getStatus() != DocumentStatus.APPROVED) {
-            throw new BusinessException(
-                    DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ đề nghị mua đã duyệt mới lập được đơn mua.");
-        }
-        if (orders.existsByRequisitionId(input.requisitionId())) {
-            throw new BusinessException(
-                    PurchasingErrorCode.REQUISITION_USED, "Đề nghị mua này đã được chuyển thành đơn mua.");
-        }
+        Requisition requisition = unusedRequisition(input.requisitionId());
         List<LineInput> lines = new ArrayList<>();
         for (RequisitionLine line : requisition.sortedLines()) {
             lines.add(new LineInput(line.getItemId(), line.getUomId(), line.getQuantity(), BigDecimal.ZERO, null));
@@ -193,9 +182,43 @@ public class PurchaseOrderService {
                 lines);
         List<PurchaseOrderLine.Content> checkedLines = checked(content);
         PurchaseOrder saved =
-                orders.saveAndFlush(new PurchaseOrder(header(content), requisition.requireId(), checkedLines));
+                orders.saveAndFlush(new PurchaseOrder(header(content), requisition.requireId(), null, checkedLines));
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
+    }
+
+    /**
+     * Lập đơn nháp theo báo giá được chọn; yêu cầu báo giá có đề nghị mua gốc thì đơn cũng là đơn của đề nghị đó.
+     *
+     * @throws BusinessException {@code REQUISITION_USED}, {@code DOCUMENT_INVALID_STATE}, {@code ORDER_INVALID}, {@code REFERENCE_INVALID}
+     */
+    @PreAuthorize("hasAuthority('purchasing.order:create')")
+    @Transactional
+    public PurchaseOrder createFromRfq(OrderContent content, UUID rfqId, @Nullable UUID requisitionId) {
+        if (requisitionId != null) {
+            unusedRequisition(requisitionId);
+        }
+        List<PurchaseOrderLine.Content> lines = checked(content);
+        PurchaseOrder saved = orders.saveAndFlush(new PurchaseOrder(header(content), requisitionId, rfqId, lines));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /** Khóa đề nghị mua đã duyệt và chưa thành đơn mua nào. */
+    private Requisition unusedRequisition(UUID requisitionId) {
+        Requisition requisition = requisitions
+                .findForUpdate(requisitionId)
+                .orElseThrow(() -> new BusinessException(
+                        CommonErrorCode.NOT_FOUND, "Không tìm thấy đề nghị mua " + requisitionId));
+        if (requisition.getStatus() != DocumentStatus.APPROVED) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ đề nghị mua đã duyệt mới lập được đơn mua.");
+        }
+        if (orders.existsByRequisitionId(requisitionId)) {
+            throw new BusinessException(
+                    PurchasingErrorCode.REQUISITION_USED, "Đề nghị mua này đã được chuyển thành đơn mua.");
+        }
+        return requisition;
     }
 
     /** @throws BusinessException {@code ORDER_INVALID}, {@code REFERENCE_INVALID}, {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE} */

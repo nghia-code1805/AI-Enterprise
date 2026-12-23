@@ -128,6 +128,7 @@ public class SupplierInvoiceController {
 
     private static SupplierInvoiceService.InvoiceContent content(SupplierInvoiceWriteRequest request) {
         return new SupplierInvoiceService.InvoiceContent(
+                request.kind() == null ? SupplierInvoiceKind.GOODS : request.kind(),
                 Objects.requireNonNull(request.orgUnitId(), "orgUnitId"),
                 Objects.requireNonNull(request.docDate(), "docDate"),
                 Objects.requireNonNull(request.supplierId(), "supplierId"),
@@ -135,12 +136,36 @@ public class SupplierInvoiceController {
                 request.invoiceNo(),
                 Objects.requireNonNull(request.invoiceDate(), "invoiceDate"),
                 request.description().strip(),
-                request.lines().stream()
+                orEmpty(request.lines()).stream()
                         .map(line -> new SupplierInvoiceService.LineInput(
                                 Objects.requireNonNull(line.receiptLineId(), "receiptLineId"),
                                 Objects.requireNonNull(line.quantity(), "quantity"),
                                 Objects.requireNonNull(line.unitPrice(), "unitPrice")))
+                        .toList(),
+                orEmpty(request.serviceLines()).stream()
+                        .map(line -> new SupplierInvoiceService.ServiceInput(
+                                line.description(),
+                                line.expenseAccount(),
+                                Objects.requireNonNull(line.expenseOrgUnitId(), "expenseOrgUnitId"),
+                                Objects.requireNonNull(line.amount(), "amount"),
+                                Objects.requireNonNull(line.vatCategory(), "vatCategory")))
+                        .toList(),
+                orEmpty(request.assetLines()).stream()
+                        .map(line -> new SupplierInvoiceService.AssetInput(
+                                line.assetName(),
+                                Objects.requireNonNull(line.assetOrgUnitId(), "assetOrgUnitId"),
+                                line.assetAccount(),
+                                line.accumulatedAccount(),
+                                line.expenseAccount(),
+                                Objects.requireNonNull(line.usefulLifeMonths(), "usefulLifeMonths"),
+                                Objects.requireNonNull(line.inServiceDate(), "inServiceDate"),
+                                Objects.requireNonNull(line.amount(), "amount"),
+                                Objects.requireNonNull(line.vatCategory(), "vatCategory")))
                         .toList());
+    }
+
+    private static <T> List<T> orEmpty(@Nullable List<T> lines) {
+        return lines == null ? List.of() : lines;
     }
 
     private static ResponseEntity<SupplierInvoiceView> withETag(SupplierInvoice invoice) {
@@ -158,6 +183,7 @@ public class SupplierInvoiceController {
                 invoice.getDocDate(),
                 invoice.getOrgUnitId(),
                 invoice.getStatus(),
+                invoice.getKind(),
                 invoice.getSupplierId(),
                 invoice.getInvoiceSeries(),
                 invoice.getInvoiceNo(),
@@ -206,10 +232,40 @@ public class SupplierInvoiceController {
                                 shown(line.getStockAdjustment(), price),
                                 shown(line.getIssuedAdjustment(), price)))
                         .toList(),
+                invoice.sortedServiceLines().stream()
+                        .map(line -> new SupplierInvoiceServiceLineView(
+                                line.requireId(),
+                                line.getLineNo(),
+                                line.getDescription(),
+                                line.getExpenseAccount(),
+                                line.getExpenseOrgUnitId(),
+                                shown(line.getAmount(), price),
+                                line.getVatCategory(),
+                                line.getVatRate(),
+                                shown(line.getVatAmount(), price)))
+                        .toList(),
+                invoice.sortedAssetLines().stream()
+                        .map(line -> new SupplierInvoiceAssetLineView(
+                                line.requireId(),
+                                line.getLineNo(),
+                                line.getAssetName(),
+                                line.getAssetOrgUnitId(),
+                                line.getAssetAccount(),
+                                line.getAccumulatedAccount(),
+                                line.getExpenseAccount(),
+                                line.getUsefulLifeMonths(),
+                                line.getInServiceDate(),
+                                shown(line.getAmount(), price),
+                                line.getVatCategory(),
+                                line.getVatRate(),
+                                shown(line.getVatAmount(), price)))
+                        .toList(),
                 Objects.requireNonNull(invoice.getVersion(), "version"));
     }
 
+    /** {@code kind} trống là {@code GOODS}; chỉ gửi danh sách dòng của đúng loại hóa đơn. */
     public record SupplierInvoiceWriteRequest(
+            @Nullable SupplierInvoiceKind kind,
             @NotNull UUID orgUnitId,
             @NotNull LocalDate docDate,
             @NotNull UUID supplierId,
@@ -217,7 +273,29 @@ public class SupplierInvoiceController {
             @NotBlank @Size(max = 50) String invoiceNo,
             @NotNull LocalDate invoiceDate,
             @NotBlank @Size(max = 1000) String description,
-            @NotNull @Size(max = 200) List<@NotNull @Valid SupplierInvoiceLineRequest> lines) {}
+            @Nullable @Size(max = 200) List<@NotNull @Valid SupplierInvoiceLineRequest> lines,
+            @Nullable @Size(max = 200) List<@NotNull @Valid SupplierInvoiceServiceLineRequest> serviceLines,
+            @Nullable @Size(max = 50) List<@NotNull @Valid SupplierInvoiceAssetLineRequest> assetLines) {}
+
+    /** Một dòng dịch vụ: tiền là VND nguyên trước thuế, thuế suất hệ thống tra theo ngày hóa đơn. */
+    public record SupplierInvoiceServiceLineRequest(
+            @NotBlank @Size(max = 500) String description,
+            @NotBlank @Size(max = 20) String expenseAccount,
+            @NotNull UUID expenseOrgUnitId,
+            @NotNull BigDecimal amount,
+            @NotNull VatCategory vatCategory) {}
+
+    /** Một tài sản cố định: mỗi dòng thành một thẻ khi hóa đơn ghi sổ. */
+    public record SupplierInvoiceAssetLineRequest(
+            @NotBlank @Size(max = 200) String assetName,
+            @NotNull UUID assetOrgUnitId,
+            @NotBlank @Size(max = 20) String assetAccount,
+            @NotBlank @Size(max = 20) String accumulatedAccount,
+            @NotBlank @Size(max = 20) String expenseAccount,
+            @NotNull Integer usefulLifeMonths,
+            @NotNull LocalDate inServiceDate,
+            @NotNull BigDecimal amount,
+            @NotNull VatCategory vatCategory) {}
 
     /** Số lượng theo đơn vị cơ sở của mặt hàng; đơn giá trước thuế cho một đơn vị cơ sở. */
     public record SupplierInvoiceLineRequest(
@@ -237,6 +315,7 @@ public class SupplierInvoiceController {
             LocalDate docDate,
             UUID orgUnitId,
             DocumentStatus status,
+            SupplierInvoiceKind kind,
             UUID supplierId,
             @Nullable String invoiceSeries,
             String invoiceNo,
@@ -263,6 +342,32 @@ public class SupplierInvoiceController {
             @Nullable BigDecimal stockAdjustment,
             @Nullable BigDecimal issuedAdjustment) {}
 
+    public record SupplierInvoiceServiceLineView(
+            UUID id,
+            int lineNo,
+            String description,
+            String expenseAccount,
+            UUID expenseOrgUnitId,
+            @Nullable BigDecimal amount,
+            VatCategory vatCategory,
+            BigDecimal vatRate,
+            @Nullable BigDecimal vatAmount) {}
+
+    public record SupplierInvoiceAssetLineView(
+            UUID id,
+            int lineNo,
+            String assetName,
+            UUID assetOrgUnitId,
+            String assetAccount,
+            String accumulatedAccount,
+            String expenseAccount,
+            int usefulLifeMonths,
+            LocalDate inServiceDate,
+            @Nullable BigDecimal amount,
+            VatCategory vatCategory,
+            BigDecimal vatRate,
+            @Nullable BigDecimal vatAmount) {}
+
     public record SupplierInvoiceView(
             UUID id,
             @Nullable String docNo,
@@ -283,5 +388,7 @@ public class SupplierInvoiceController {
             @Nullable BigDecimal vatAmount,
             @Nullable BigDecimal totalAmount,
             List<SupplierInvoiceLineView> lines,
+            List<SupplierInvoiceServiceLineView> serviceLines,
+            List<SupplierInvoiceAssetLineView> assetLines,
             long version) {}
 }

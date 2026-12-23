@@ -81,6 +81,7 @@ public class OpeningAssetCards {
                             asset.accumulatedDepreciation(),
                             asset.remainingMonths(),
                             asset.inServiceDate(),
+                            null,
                             null),
                     conversionDate));
             ids.add(card.requireId());

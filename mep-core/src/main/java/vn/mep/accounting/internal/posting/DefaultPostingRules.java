@@ -217,6 +217,58 @@ class DefaultPostingRules implements TenantInitializer {
                                             PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
                             groupLines(PostingSide.CREDIT, "priceDecreaseByGroup", null))));
 
+    /** PUR-SVC: Nợ tài khoản chi phí của từng dòng ở đơn vị chịu chi phí, Nợ 1331 / Có 331 (không qua 3388, ADR 0048). */
+    static final DefaultRule PUR_SVC = new DefaultRule(
+            "PUR-SVC",
+            "Hóa đơn mua dịch vụ: Nợ tài khoản chi phí theo từng dòng, Nợ 1331 thuế GTGT được khấu trừ / Có 331 theo nhà cung cấp "
+                    + "(thiết kế GĐ 2 mục 10)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            null,
+                            "line.expenseAccountCode",
+                            "line.amount",
+                            "expenseLines",
+                            null,
+                            null,
+                            "line.expenseOrgUnitId"),
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "1331", null, "vatAmount", null, null, null, null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "331",
+                            null,
+                            "payable",
+                            null,
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null)));
+
+    /** FA-ACQ: Nợ tài khoản nguyên giá của từng tài sản, Nợ 1332 / Có 331; thẻ tạo cùng transaction (D-17). */
+    static final DefaultRule FA_ACQ = new DefaultRule(
+            "FA-ACQ",
+            "Hóa đơn mua tài sản cố định: Nợ tài khoản nguyên giá theo từng tài sản, Nợ 1332 thuế GTGT được khấu trừ / Có 331 theo "
+                    + "nhà cung cấp (thiết kế GĐ 2 mục 10)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            null,
+                            "line.assetAccountCode",
+                            "line.amount",
+                            "assetLines",
+                            null,
+                            null,
+                            null),
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "1332", null, "vatAmount", null, null, null, null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "331",
+                            null,
+                            "payable",
+                            null,
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null)));
+
     /**
      * SAL-DLV: Nợ 632 giá vốn / Có tài khoản của nhóm hàng (xuất từ kho thường) và Có 157 (xuất từ kho hàng gửi bán), ở đơn vị
      * của kho xuất (ADR 0048: giá vốn ghi lúc giao, thiết kế GĐ 2 mục 10).
@@ -365,6 +417,8 @@ class DefaultPostingRules implements TenantInitializer {
             PUR_GR,
             PUR_GR_REV,
             PUR_INV,
+            PUR_SVC,
+            FA_ACQ,
             SAL_DLV,
             SAL_DLV_REV,
             SAL_INV,

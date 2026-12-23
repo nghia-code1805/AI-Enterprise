@@ -34,6 +34,8 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.purchasing.events.FixedAssetPurchased;
+import vn.mep.purchasing.events.ServiceInvoiceRecorded;
 import vn.mep.purchasing.events.SupplierInvoiceRecorded;
 import vn.mep.purchasing.internal.ItemLines;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
@@ -45,7 +47,7 @@ import vn.mep.purchasing.internal.receipt.GoodsReceiptLineRepository;
 import vn.mep.purchasing.internal.setting.PurchasingSettingService;
 
 /**
- * Hóa đơn mua vào loại hàng hóa (thiết kế GĐ 2 mục 5.3, M-7 đối chiếu 3 chiều, ADR 0048): lập, sửa, xóa nháp, trình
+ * Hóa đơn mua vào (thiết kế GĐ 2 mục 5.3, M-7 đối chiếu 3 chiều, ADR 0048): lập, sửa, xóa nháp, trình
  * ({@code purchasing.supplier-invoice:create}), duyệt và trả về ({@code :approve}), xem ({@code :read}).
  * <ul>
  *   <li>Mỗi dòng trỏ một dòng nhận hàng chưa đảo của đơn mua cùng nhà cung cấp, cùng đơn vị với hóa đơn; số lượng (đơn vị cơ
@@ -59,6 +61,8 @@ import vn.mep.purchasing.internal.setting.PurchasingSettingService;
  *       nhận hàng, gọi {@code InventoryApi.adjustCost} cho dòng có chênh lệch, ghi phần chia vào dòng và phát PUR-INV cùng
  *       transaction. Bút toán và {@code POSTED} do bộ hạch toán. Chưa có phiếu đảo: sai thì phiếu kế toán điều chỉnh.</li>
  * </ul>
+ * Hóa đơn dịch vụ ({@code SERVICE}) và tài sản cố định ({@code ASSET}) đi cùng vòng đời nhưng không đụng kho: dòng kiểm ở
+ * {@link DirectInvoiceLines}, mỗi lần duyệt kiểm lại tham chiếu và thuế suất, duyệt đủ cấp phát PUR-SVC hoặc FA-ACQ.
  */
 @Service
 public class SupplierInvoiceService {
@@ -72,6 +76,7 @@ public class SupplierInvoiceService {
     private final DocumentLifecycle lifecycle;
     private final MasterDataApi masterData;
     private final InventoryApi inventory;
+    private final DirectInvoiceLines directLines;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
@@ -85,6 +90,7 @@ public class SupplierInvoiceService {
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
             InventoryApi inventory,
+            DirectInvoiceLines directLines,
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
             JdbcClient jdbc,
@@ -96,6 +102,7 @@ public class SupplierInvoiceService {
         this.lifecycle = lifecycle;
         this.masterData = masterData;
         this.inventory = inventory;
+        this.directLines = directLines;
         this.orgUnits = orgUnits;
         this.platform = platform;
         this.jdbc = jdbc;
@@ -112,8 +119,50 @@ public class SupplierInvoiceService {
         }
     }
 
-    /** Nội dung hóa đơn khi lập hoặc sửa. */
+    /** Một dòng dịch vụ: chi phí vào tài khoản nào, đơn vị nào chịu, tiền trước thuế. */
+    public record ServiceInput(
+            String description,
+            String expenseAccount,
+            UUID expenseOrgUnitId,
+            BigDecimal amount,
+            VatCategory vatCategory) {
+
+        public ServiceInput {
+            Objects.requireNonNull(description, "description");
+            Objects.requireNonNull(expenseAccount, "expenseAccount");
+            Objects.requireNonNull(expenseOrgUnitId, "expenseOrgUnitId");
+            Objects.requireNonNull(amount, "amount");
+            Objects.requireNonNull(vatCategory, "vatCategory");
+        }
+    }
+
+    /** Một tài sản cố định mua về: thông tin của thẻ sẽ tạo và nguyên giá trước thuế. */
+    public record AssetInput(
+            String assetName,
+            UUID assetOrgUnitId,
+            String assetAccount,
+            String accumulatedAccount,
+            String expenseAccount,
+            int usefulLifeMonths,
+            LocalDate inServiceDate,
+            BigDecimal amount,
+            VatCategory vatCategory) {
+
+        public AssetInput {
+            Objects.requireNonNull(assetName, "assetName");
+            Objects.requireNonNull(assetOrgUnitId, "assetOrgUnitId");
+            Objects.requireNonNull(assetAccount, "assetAccount");
+            Objects.requireNonNull(accumulatedAccount, "accumulatedAccount");
+            Objects.requireNonNull(expenseAccount, "expenseAccount");
+            Objects.requireNonNull(inServiceDate, "inServiceDate");
+            Objects.requireNonNull(amount, "amount");
+            Objects.requireNonNull(vatCategory, "vatCategory");
+        }
+    }
+
+    /** Nội dung hóa đơn khi lập hoặc sửa; chỉ danh sách dòng của đúng {@code kind} được có phần tử. */
     public record InvoiceContent(
+            SupplierInvoiceKind kind,
             UUID orgUnitId,
             LocalDate docDate,
             UUID supplierId,
@@ -121,9 +170,12 @@ public class SupplierInvoiceService {
             String invoiceNo,
             LocalDate invoiceDate,
             String description,
-            List<LineInput> lines) {
+            List<LineInput> lines,
+            List<ServiceInput> serviceLines,
+            List<AssetInput> assetLines) {
 
         public InvoiceContent {
+            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(orgUnitId, "orgUnitId");
             Objects.requireNonNull(docDate, "docDate");
             Objects.requireNonNull(supplierId, "supplierId");
@@ -131,6 +183,32 @@ public class SupplierInvoiceService {
             Objects.requireNonNull(invoiceDate, "invoiceDate");
             Objects.requireNonNull(description, "description");
             lines = List.copyOf(lines);
+            serviceLines = List.copyOf(serviceLines);
+            assetLines = List.copyOf(assetLines);
+        }
+
+        /** Hóa đơn hàng hóa. */
+        public InvoiceContent(
+                UUID orgUnitId,
+                LocalDate docDate,
+                UUID supplierId,
+                @Nullable String invoiceSeries,
+                String invoiceNo,
+                LocalDate invoiceDate,
+                String description,
+                List<LineInput> lines) {
+            this(
+                    SupplierInvoiceKind.GOODS,
+                    orgUnitId,
+                    docDate,
+                    supplierId,
+                    invoiceSeries,
+                    invoiceNo,
+                    invoiceDate,
+                    description,
+                    lines,
+                    List.of(),
+                    List.of());
         }
     }
 
@@ -167,8 +245,8 @@ public class SupplierInvoiceService {
     @Transactional
     public SupplierInvoice create(InvoiceContent content) {
         SupplierInvoice.Header header = header(content, null);
-        List<SupplierInvoiceLine.Content> lines = lines(content, Map.of());
-        SupplierInvoice saved = invoices.saveAndFlush(new SupplierInvoice(header, lines));
+        SupplierInvoice.Details details = details(content, Map.of());
+        SupplierInvoice saved = invoices.saveAndFlush(new SupplierInvoice(content.kind(), header, details));
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
     }
@@ -180,10 +258,16 @@ public class SupplierInvoiceService {
         SupplierInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(invoice, expectedVersion + 1);
         requireDraft(invoice);
+        if (content.kind() != invoice.getKind()) {
+            throw new BusinessException(
+                    PurchasingErrorCode.INVOICE_INVALID,
+                    "Hóa đơn mua không hợp lệ.",
+                    List.of(new FieldViolation("kind", "Không đổi được loại hóa đơn; xóa bản nháp rồi lập lại.")));
+        }
         SupplierInvoice.Header header = header(content, id);
-        List<SupplierInvoiceLine.Content> lines = lines(content, Map.of());
+        SupplierInvoice.Details details = details(content, Map.of());
         invoice.changeHeader(header);
-        invoice.replaceLines(lines);
+        invoice.replaceDetails(details);
         SupplierInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -213,9 +297,9 @@ public class SupplierInvoiceService {
         requireDraft(invoice);
         InvoiceContent content = contentOf(invoice);
         header(content, id);
-        List<SupplierInvoiceLine.Content> lines = lines(content, Map.of());
-        invoice.replaceLines(lines);
-        invoice.decidePriceVariance(hasPriceVariance(lines, settings.priceTolerancePercent()));
+        SupplierInvoice.Details details = details(content, Map.of());
+        invoice.replaceDetails(details);
+        invoice.decidePriceVariance(hasPriceVariance(details.goods(), settings.priceTolerancePercent()));
         lifecycle.submit(invoice, comment);
         SupplierInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
@@ -223,7 +307,8 @@ public class SupplierInvoiceService {
     }
 
     /**
-     * Duyệt một cấp. Duyệt đủ cấp (kể cả cấp thêm khi lệch giá) thì điều chỉnh giá trị tồn và phát PUR-INV.
+     * Duyệt một cấp. Duyệt đủ cấp (kể cả cấp thêm khi lệch giá) thì hóa đơn hàng hóa điều chỉnh giá trị tồn và phát PUR-INV, hóa đơn
+     * dịch vụ phát PUR-SVC, hóa đơn tài sản phát FA-ACQ.
      *
      * @throws BusinessException {@code CONFLICT}, {@code INVOICE_INVALID}, {@code INVOICE_QUANTITY_EXCEEDED},
      *     {@code INVOICE_STALE}, các lỗi của khung chứng từ
@@ -236,7 +321,8 @@ public class SupplierInvoiceService {
         ETags.requireVersion(invoice, expectedVersion);
         loaded(invoice);
         Map<UUID, GoodsReceiptLine> locked = lockReceipts(invoice);
-        List<SupplierInvoiceLine.Content> recomputed = lines(contentOf(invoice), locked);
+        SupplierInvoice.Details details = details(contentOf(invoice), locked);
+        List<SupplierInvoiceLine.Content> recomputed = details.goods();
         List<SupplierInvoiceLine> current = invoice.sortedLines();
         for (int i = 0; i < current.size(); i++) {
             if (current.get(i)
@@ -250,12 +336,23 @@ public class SupplierInvoiceService {
                                 + " trình lại.");
             }
         }
+        if (details.vatAmount().compareTo(invoice.getVatAmount()) != 0) {
+            throw new BusinessException(
+                    PurchasingErrorCode.INVOICE_STALE,
+                    "Thuế suất đã đổi sau khi trình. Trả hóa đơn về nháp rồi trình lại.");
+        }
         DocumentStatus status = lifecycle.approve(invoice, comment, exceptionReason);
         SupplierInvoice saved = invoices.saveAndFlush(invoice);
         if (status == DocumentStatus.APPROVED) {
-            SupplierInvoiceRecorded event = record(saved, locked);
-            entityManager.refresh(saved);
-            platform.publish(SupplierInvoiceRecorded.EVENT_TYPE, TOPIC, id, event);
+            switch (saved.getKind()) {
+                case GOODS -> {
+                    SupplierInvoiceRecorded event = record(saved, locked);
+                    entityManager.refresh(saved);
+                    platform.publish(SupplierInvoiceRecorded.EVENT_TYPE, TOPIC, id, event);
+                }
+                case SERVICE -> platform.publish(ServiceInvoiceRecorded.EVENT_TYPE, TOPIC, id, serviceEvent(saved));
+                case ASSET -> platform.publish(FixedAssetPurchased.EVENT_TYPE, TOPIC, id, assetEvent(saved));
+            }
         }
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -348,6 +445,58 @@ public class SupplierInvoiceService {
                 issued.signum() < 0 ? issued.negate() : BigDecimal.ZERO);
     }
 
+    private static ServiceInvoiceRecorded serviceEvent(SupplierInvoice invoice) {
+        return new ServiceInvoiceRecorded(
+                SupplierInvoiceRecorded.DOCUMENT_TYPE,
+                invoice.requireId(),
+                invoice.getDocNo(),
+                invoice.getDocDate(),
+                invoice.getOrgUnitId(),
+                invoice.getSupplierId(),
+                invoice.getInvoiceSeries(),
+                invoice.getInvoiceNo(),
+                invoice.getInvoiceDate(),
+                invoice.getDueDate(),
+                invoice.sortedServiceLines().stream()
+                        .map(line -> new ServiceInvoiceRecorded.Line(
+                                line.getLineNo(),
+                                line.getDescription(),
+                                line.getExpenseAccount(),
+                                line.getExpenseOrgUnitId(),
+                                line.getAmount()))
+                        .toList(),
+                invoice.getVatAmount(),
+                invoice.getTotalAmount());
+    }
+
+    private static FixedAssetPurchased assetEvent(SupplierInvoice invoice) {
+        return new FixedAssetPurchased(
+                SupplierInvoiceRecorded.DOCUMENT_TYPE,
+                invoice.requireId(),
+                invoice.getDocNo(),
+                invoice.getDocDate(),
+                invoice.getOrgUnitId(),
+                invoice.getSupplierId(),
+                invoice.getInvoiceSeries(),
+                invoice.getInvoiceNo(),
+                invoice.getInvoiceDate(),
+                invoice.getDueDate(),
+                invoice.sortedAssetLines().stream()
+                        .map(line -> new FixedAssetPurchased.Line(
+                                line.getLineNo(),
+                                line.getAssetName(),
+                                line.getAssetOrgUnitId(),
+                                line.getAssetAccount(),
+                                line.getAccumulatedAccount(),
+                                line.getExpenseAccount(),
+                                line.getUsefulLifeMonths(),
+                                line.getInServiceDate(),
+                                line.getAmount()))
+                        .toList(),
+                invoice.getVatAmount(),
+                invoice.getTotalAmount());
+    }
+
     /** Khóa các đơn mua của hóa đơn (theo id) rồi các dòng nhận hàng (theo id): cùng thứ tự với nhận hàng và đảo phiếu nhập. */
     private Map<UUID, GoodsReceiptLine> lockReceipts(SupplierInvoice invoice) {
         Set<UUID> receiptIds = new HashSet<>();
@@ -369,8 +518,35 @@ public class SupplierInvoiceService {
         return locked;
     }
 
+    /** Kiểm và dựng dòng theo loại hóa đơn; dòng của loại khác bị từ chối chứ không bỏ qua. */
+    private SupplierInvoice.Details details(InvoiceContent content, Map<UUID, GoodsReceiptLine> locked) {
+        List<FieldViolation> misplaced = new ArrayList<>();
+        if (content.kind() != SupplierInvoiceKind.GOODS && !content.lines().isEmpty()) {
+            misplaced.add(new FieldViolation("lines", "Chỉ hóa đơn hàng hóa có dòng nhận hàng."));
+        }
+        if (content.kind() != SupplierInvoiceKind.SERVICE
+                && !content.serviceLines().isEmpty()) {
+            misplaced.add(new FieldViolation("serviceLines", "Chỉ hóa đơn dịch vụ có dòng dịch vụ."));
+        }
+        if (content.kind() != SupplierInvoiceKind.ASSET && !content.assetLines().isEmpty()) {
+            misplaced.add(new FieldViolation("assetLines", "Chỉ hóa đơn tài sản có dòng tài sản."));
+        }
+        if (!misplaced.isEmpty()) {
+            throw new BusinessException(PurchasingErrorCode.INVOICE_INVALID, "Hóa đơn mua không hợp lệ.", misplaced);
+        }
+        return switch (content.kind()) {
+            case GOODS -> new SupplierInvoice.Details(lines(content, locked), List.of(), List.of());
+            case SERVICE ->
+                new SupplierInvoice.Details(
+                        List.of(), directLines.services(content.serviceLines(), content.invoiceDate()), List.of());
+            case ASSET ->
+                new SupplierInvoice.Details(
+                        List.of(), List.of(), directLines.assets(content.assetLines(), content.invoiceDate()));
+        };
+    }
+
     /**
-     * Kiểm và dựng các dòng. {@code locked} là dòng nhận hàng đã khóa (lúc duyệt); trống thì đọc thường.
+     * Kiểm và dựng các dòng nhận hàng. {@code locked} là dòng nhận hàng đã khóa (lúc duyệt); trống thì đọc thường.
      *
      * @throws BusinessException {@code INVOICE_INVALID}, {@code INVOICE_QUANTITY_EXCEEDED}
      */
@@ -533,6 +709,7 @@ public class SupplierInvoiceService {
 
     private static InvoiceContent contentOf(SupplierInvoice invoice) {
         return new InvoiceContent(
+                invoice.getKind(),
                 invoice.getOrgUnitId(),
                 invoice.getDocDate(),
                 invoice.getSupplierId(),
@@ -542,6 +719,26 @@ public class SupplierInvoiceService {
                 invoice.getDescription(),
                 invoice.sortedLines().stream()
                         .map(line -> new LineInput(line.getReceiptLineId(), line.getQuantity(), line.getUnitPrice()))
+                        .toList(),
+                invoice.sortedServiceLines().stream()
+                        .map(line -> new ServiceInput(
+                                line.getDescription(),
+                                line.getExpenseAccount(),
+                                line.getExpenseOrgUnitId(),
+                                line.getAmount(),
+                                line.getVatCategory()))
+                        .toList(),
+                invoice.sortedAssetLines().stream()
+                        .map(line -> new AssetInput(
+                                line.getAssetName(),
+                                line.getAssetOrgUnitId(),
+                                line.getAssetAccount(),
+                                line.getAccumulatedAccount(),
+                                line.getExpenseAccount(),
+                                line.getUsefulLifeMonths(),
+                                line.getInServiceDate(),
+                                line.getAmount(),
+                                line.getVatCategory()))
                         .toList());
     }
 
@@ -558,6 +755,8 @@ public class SupplierInvoiceService {
 
     private static SupplierInvoice loaded(SupplierInvoice invoice) {
         invoice.sortedLines();
+        invoice.sortedServiceLines();
+        invoice.sortedAssetLines();
         return invoice;
     }
 
