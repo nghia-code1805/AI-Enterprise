@@ -30,4 +30,8 @@ interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
             LocalDate from, LocalDate to, DocumentStatus status, Pageable pageable);
 
     boolean existsByQuotationId(UUID quotationId);
+
+    /** Đơn đầu kỳ đã nạp từ số đơn này của sổ cũ (kể cả bản nháp), không phân biệt hoa thường. */
+    @Query("select count(o) > 0 from SalesOrder o where lower(o.openingRef) = lower(:ref)")
+    boolean existsByOpeningRef(@Param("ref") String ref);
 }

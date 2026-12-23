@@ -249,7 +249,7 @@ class ImportApiIT {
                 .andExpect(status().isOk())
                 // Bốn loại danh mục của masterdata, bốn phần số dư đầu kỳ của accounting (ADR 0045), tồn đầu kỳ của
                 // inventory.
-                .andExpect(jsonPath("$.length()").value(9))
+                .andExpect(jsonPath("$.length()").value(11))
                 .andExpect(jsonPath("$[?(@.kind=='ITEM')].columns[0].name").value("code"));
         mvc.perform(get("/api/import-templates/CUSTOMER?format=csv").with(user(tenant)))
                 .andExpect(status().isOk())

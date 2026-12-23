@@ -47,6 +47,9 @@ public class PurchaseOrder extends DocumentEntity {
     @Column(name = "rfq_id", updatable = false)
     private @Nullable UUID rfqId;
 
+    @Column(name = "opening_ref", updatable = false)
+    private @Nullable String openingRef;
+
     @Column(name = "description", nullable = false)
     private String description;
 
@@ -106,6 +109,13 @@ public class PurchaseOrder extends DocumentEntity {
         replaceLines(lines);
     }
 
+    /** Đơn đang dở đầu kỳ: phần chưa nhận của đơn số {@code openingRef} ở sổ cũ. */
+    static PurchaseOrder opening(Header header, String openingRef, List<PurchaseOrderLine.Content> lines) {
+        PurchaseOrder order = new PurchaseOrder(header, null, null, lines);
+        order.openingRef = openingRef;
+        return order;
+    }
+
     @Override
     public String documentType() {
         return DOCUMENT_TYPE;
@@ -134,6 +144,9 @@ public class PurchaseOrder extends DocumentEntity {
         if (rfqId != null) {
             content.put("rfqId", rfqId);
         }
+        if (openingRef != null) {
+            content.put("openingRef", openingRef);
+        }
         content.put("description", description);
         content.put("amount", amount);
         content.put("vatAmount", vatAmount);
@@ -158,6 +171,15 @@ public class PurchaseOrder extends DocumentEntity {
 
     public @Nullable UUID getRfqId() {
         return rfqId;
+    }
+
+    /** Số đơn ở sổ cũ khi là đơn đang dở đầu kỳ (mục 11.1), {@code null} với đơn lập trên hệ thống. */
+    public @Nullable String getOpeningRef() {
+        return openingRef;
+    }
+
+    public boolean isOpening() {
+        return openingRef != null;
     }
 
     public String getDescription() {

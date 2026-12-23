@@ -2441,6 +2441,7 @@ export type PurchaseOrderSummaryView = {
     docDate: string;
     docNo: string | null;
     id: string;
+    openingRef: string | null;
     orgUnitId: string;
     status: DocumentStatus;
     supplierId: string;
@@ -2459,6 +2460,7 @@ export type PurchaseOrderView = {
     docNo: string | null;
     id: string;
     lines: Array<PurchaseOrderLineView>;
+    openingRef: string | null;
     orgUnitId: string;
     requisitionId: string | null;
     rfqId: string | null;
@@ -2967,6 +2969,7 @@ export type SalesOrderSummaryView = {
     docNo: string | null;
     exceptionReason: ExceptionReason | null;
     id: string;
+    openingRef: string | null;
     orgUnitId: string;
     status: DocumentStatus;
     totalAmount: string;
@@ -2989,6 +2992,7 @@ export type SalesOrderView = {
     exceptionReason: ExceptionReason | null;
     id: string;
     lines: Array<SalesOrderLineView>;
+    openingRef: string | null;
     orgUnitId: string;
     quotationId: string | null;
     status: DocumentStatus;

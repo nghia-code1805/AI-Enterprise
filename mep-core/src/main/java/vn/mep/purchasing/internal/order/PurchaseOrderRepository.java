@@ -34,4 +34,8 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
     /** Đơn mua sinh từ yêu cầu báo giá, nếu có. */
     @Query("select o.id from PurchaseOrder o where o.rfqId = :rfqId")
     Optional<UUID> findIdByRfqId(@Param("rfqId") UUID rfqId);
+
+    /** Đơn đầu kỳ đã nạp từ số đơn này của sổ cũ (kể cả bản nháp), không phân biệt hoa thường. */
+    @Query("select count(o) > 0 from PurchaseOrder o where lower(o.openingRef) = lower(:ref)")
+    boolean existsByOpeningRef(@Param("ref") String ref);
 }

@@ -10822,6 +10822,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "openingRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -10855,6 +10861,7 @@
           "docDate",
           "docNo",
           "id",
+          "openingRef",
           "orgUnitId",
           "status",
           "supplierId",
@@ -10916,6 +10923,12 @@
             },
             "type" : "array"
           },
+          "openingRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -10974,6 +10987,7 @@
           "docNo",
           "id",
           "lines",
+          "openingRef",
           "orgUnitId",
           "requisitionId",
           "rfqId",
@@ -13245,6 +13259,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "openingRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -13273,6 +13293,7 @@
           "docNo",
           "exceptionReason",
           "id",
+          "openingRef",
           "orgUnitId",
           "status",
           "totalAmount",
@@ -13365,6 +13386,12 @@
             },
             "type" : "array"
           },
+          "openingRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -13411,6 +13438,7 @@
           "exceptionReason",
           "id",
           "lines",
+          "openingRef",
           "orgUnitId",
           "quotationId",
           "status",

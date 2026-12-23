@@ -727,3 +727,16 @@ Lát 6 làm theo ba phần: 6a tồn đầu kỳ và đối chiếu tồn – s�
 - `MasterDataApi` thêm tra mặt hàng, kho, vị trí, đơn vị tính theo mã (`itemIdByCode`…) và `accountingGroups`; `platform.kernel` thêm `ImportRowReader` cho mẫu nhập của module nghiệp vụ.
 - Tenant đã có phải giao tay quyền `accounting.inventory-reconciliation:read`. Không có loại sự kiện mới.
 - Giới hạn: phần chi phí dở dang của sản xuất trên 154 (GĐ 3) sẽ hiện thành chênh lệch; tenant đổi quy tắc sang tài khoản cấp 1 khác cho một nhóm hàng thì đối chiếu cũng lệch.
+
+**6b. Đơn bán và đơn mua đang dở (mục 9):**
+
+- **Hai mẫu nhập** `OPENING_SALES_ORDER` (`OpeningSalesOrderImportTarget`, `sales`) và `OPENING_PURCHASE_ORDER` (`OpeningPurchaseOrderImportTarget`, `purchasing`). Mỗi dòng tệp là một dòng đơn, chỉ phần còn lại; các dòng cùng số đơn ở sổ cũ thành một đơn nháp, tối đa 200 dòng. Quyền `sales.order:create`, `purchasing.order:create`.
+- **Cột `opening_ref` thay cho cờ `opening`:** giữ số đơn ở sổ cũ, có số là đơn đầu kỳ. Số này duy nhất trong tenant (không phân biệt hoa thường), nên một đơn cũ chỉ nạp một lần; xóa bản nháp thì nạp lại được. API trả `openingRef` ở đơn bán và đơn mua.
+- **Ngày đơn là ngày chuyển đổi** (cột của tệp, ngày đầu tháng, giống nhau ở mọi dòng), không phải ngày ở sổ cũ: số chứng từ và thuế suất theo ngày đơn. Đơn bán đã trễ hẹn giao thì để trống ngày giao.
+- **Đơn bán đầu kỳ không kiểm hạn mức công nợ** lúc trình và lúc duyệt, và không ghi mức dùng hạn mức. Đơn đã duyệt vẫn chiếm hạn mức của các đơn sau, và giữ hàng khi duyệt như thường. Chiết khấu vẫn kiểm theo mức tối đa: vượt thì đi luồng ngoại lệ.
+- **Bản nháp đơn bán đầu kỳ không sửa được** (`422 MEP-SAL-ORDER-INVALID`): nếu sửa được thì ai có `sales.order:create` cũng bán vượt hạn mức qua nó. Sai thì xóa bản nháp và nhập lại tệp. Đơn mua đầu kỳ sửa như đơn thường.
+- Mẫu nhập không khóa theo thời gian: ai có quyền nhập tệp và quyền lập đơn bán thì sau này vẫn nạp được đơn không kiểm hạn mức. Chặn bằng quyền (`platform.import-batch:*` chỉ có ở vai trò mẫu Quản trị doanh nghiệp) và người duyệt thấy `openingRef` trên đơn.
+- Đơn vị của đơn lấy theo `org_unit_code`, trống thì là đơn vị của kho.
+- Phần tính dòng đơn mua tách ra `PurchaseOrderPricing`, để mẫu nhập và đơn lập tay kiểm như nhau (bán đã có `SalesLinePricing`).
+- Không có quyền mới, loại sự kiện mới hay việc làm tay cho tenant đã có.
+- Chưa làm: hàng đã nhận hoặc đã giao trước ngày chuyển đổi mà chưa có hóa đơn (nằm ở số dư 3388, 131 đầu kỳ, xử lý bằng phiếu kế toán).

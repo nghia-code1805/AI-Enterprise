@@ -19,7 +19,6 @@ import vn.mep.masterdata.WarehouseType;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
-import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
@@ -53,6 +52,7 @@ public class PurchaseOrderService {
     private final PurchaseOrderRepository orders;
     private final RequisitionRepository requisitions;
     private final DocumentLifecycle lifecycle;
+    private final PurchaseOrderPricing pricing;
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
@@ -62,6 +62,7 @@ public class PurchaseOrderService {
             PurchaseOrderRepository orders,
             RequisitionRepository requisitions,
             DocumentLifecycle lifecycle,
+            PurchaseOrderPricing pricing,
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
@@ -69,6 +70,7 @@ public class PurchaseOrderService {
         this.orders = orders;
         this.requisitions = requisitions;
         this.lifecycle = lifecycle;
+        this.pricing = pricing;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.platform = platform;
@@ -154,6 +156,26 @@ public class PurchaseOrderService {
     public PurchaseOrder create(OrderContent content) {
         List<PurchaseOrderLine.Content> lines = checked(content);
         PurchaseOrder saved = orders.saveAndFlush(new PurchaseOrder(header(content), null, null, lines));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /**
+     * Lập đơn nháp cho phần chưa nhận của một đơn ở sổ cũ (mẫu nhập {@code OPENING_PURCHASE_ORDER}, thiết kế GĐ 2 mục 9).
+     *
+     * @throws BusinessException {@code ORDER_INVALID}, {@code REFERENCE_INVALID}
+     */
+    @PreAuthorize("hasAuthority('purchasing.order:create')")
+    @Transactional
+    public PurchaseOrder createOpening(OrderContent content, String openingRef) {
+        if (orders.existsByOpeningRef(openingRef)) {
+            throw new BusinessException(
+                    PurchasingErrorCode.ORDER_INVALID,
+                    "Đơn mua không hợp lệ.",
+                    List.of(new FieldViolation("openingRef", "Đơn " + openingRef + " của sổ cũ đã được nạp.")));
+        }
+        List<PurchaseOrderLine.Content> lines = checked(content);
+        PurchaseOrder saved = orders.saveAndFlush(PurchaseOrder.opening(header(content), openingRef, lines));
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
     }
@@ -324,43 +346,7 @@ public class PurchaseOrderService {
         if (content.lines().isEmpty()) {
             violations.add(new FieldViolation("lines", "Đơn mua cần ít nhất một dòng."));
         }
-        List<PurchaseOrderLine.Content> lines = new ArrayList<>();
-        for (int i = 0; i < content.lines().size(); i++) {
-            LineInput line = content.lines().get(i);
-            String path = "lines[" + i + "].";
-            int before = violations.size();
-            ItemLines.Checked item =
-                    ItemLines.check(masterData, path, line.itemId(), line.uomId(), line.quantity(), violations);
-            BigDecimal discount = line.discountAmount() == null ? BigDecimal.ZERO : line.discountAmount();
-            if (line.unitPrice().signum() < 0
-                    || line.unitPrice().stripTrailingZeros().scale() > Amounts.UNIT_PRICE_SCALE) {
-                violations.add(new FieldViolation(path + "unitPrice", "Đơn giá không âm, tối đa bốn chữ số lẻ."));
-            }
-            if (discount.signum() < 0 || discount.stripTrailingZeros().scale() > 0) {
-                violations.add(new FieldViolation(path + "discountAmount", "Chiết khấu là số VND nguyên không âm."));
-            }
-            if (item == null || violations.size() > before) {
-                continue;
-            }
-            BigDecimal gross = Amounts.lineAmount(line.quantity(), line.unitPrice());
-            BigDecimal amount = gross.subtract(discount);
-            if (amount.signum() < 0) {
-                violations.add(new FieldViolation(path + "discountAmount", "Chiết khấu vượt thành tiền của dòng."));
-                continue;
-            }
-            BigDecimal rate = masterData.vatRate(item.item().vatCategory(), content.docDate());
-            lines.add(new PurchaseOrderLine.Content(
-                    line.itemId(),
-                    line.uomId(),
-                    line.quantity(),
-                    item.baseQuantity(),
-                    line.unitPrice(),
-                    discount,
-                    amount,
-                    item.item().vatCategory(),
-                    rate,
-                    Amounts.vndPercentOf(amount, rate)));
-        }
+        List<PurchaseOrderLine.Content> lines = pricing.compute(content.docDate(), content.lines(), violations);
         if (!violations.isEmpty()) {
             throw new BusinessException(PurchasingErrorCode.ORDER_INVALID, "Đơn mua không hợp lệ.", violations);
         }

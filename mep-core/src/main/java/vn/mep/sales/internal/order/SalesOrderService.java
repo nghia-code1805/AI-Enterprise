@@ -193,6 +193,27 @@ public class SalesOrderService {
     }
 
     /**
+     * Lập đơn nháp cho phần chưa giao của một đơn ở sổ cũ (mẫu nhập {@code OPENING_SALES_ORDER}, thiết kế GĐ 2 mục 9). Đơn này
+     * không kiểm hạn mức công nợ vì đã thỏa thuận trước khi chuyển đổi, nên bản nháp không sửa được ({@link #update}).
+     *
+     * @throws BusinessException {@code ORDER_INVALID}, {@code REFERENCE_INVALID}
+     */
+    @PreAuthorize("hasAuthority('sales.order:create')")
+    @Transactional
+    public SalesOrder createOpening(OrderContent content, String openingRef) {
+        if (orders.existsByOpeningRef(openingRef)) {
+            throw new BusinessException(
+                    SalesErrorCode.ORDER_INVALID,
+                    "Đơn bán không hợp lệ.",
+                    List.of(new FieldViolation("openingRef", "Đơn " + openingRef + " của sổ cũ đã được nạp.")));
+        }
+        List<SalesLinePricing.Computed> lines = checked(content);
+        SalesOrder saved = orders.saveAndFlush(SalesOrder.opening(header(content), openingRef, lines));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /**
      * Lập đơn nháp từ báo giá đã duyệt; mỗi báo giá một đơn, ngày đơn không sau ngày hết hiệu lực của báo giá. Đơn giá và chiết
      * khấu giữ như báo giá, thuế suất tra lại ở ngày đơn.
      *
@@ -257,6 +278,12 @@ public class SalesOrderService {
         SalesOrder order = orders.findForLineEdit(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(order, expectedVersion + 1);
         requireDraft(order);
+        if (order.isOpening()) {
+            // Đơn đầu kỳ được miễn kiểm hạn mức: cho sửa thì ai lập được đơn cũng bán vượt hạn mức qua nó.
+            throw new BusinessException(
+                    SalesErrorCode.ORDER_INVALID,
+                    "Đơn bán đang dở đầu kỳ không sửa được: xóa bản nháp rồi nhập lại từ tệp.");
+        }
         if (order.getQuotationId() != null && !order.getCustomerId().equals(content.customerId())) {
             throw new BusinessException(
                     SalesErrorCode.ORDER_INVALID,
@@ -294,12 +321,15 @@ public class SalesOrderService {
         SalesOrder order = loaded(find(id));
         locks.customer(order.getCustomerId());
         requireUsable(order.getOrgUnitId(), order.getCustomerId(), order.getWarehouseId());
-        CreditCheck.Result result = credit.evaluate(order.getCustomerId(), id, order.getTotalAmount());
+        CreditCheck.Result result =
+                order.isOpening() ? null : credit.evaluate(order.getCustomerId(), id, order.getTotalAmount());
+        boolean exceeded = result != null && result.exceeded();
         BigDecimal maxDiscount = settings.maxDiscountPercent();
         boolean discount = order.sortedLines().stream()
                 .anyMatch(line -> line.getDiscountPercent().compareTo(maxDiscount) > 0);
-        ExceptionReason reason = result.exceeded() || discount ? ExceptionReason.of(result.exceeded(), discount) : null;
-        order.recordSubmitCheck(reason, result.limit(), result.exposure());
+        ExceptionReason reason = exceeded || discount ? ExceptionReason.of(exceeded, discount) : null;
+        order.recordSubmitCheck(
+                reason, result == null ? null : result.limit(), result == null ? null : result.exposure());
         lifecycle.submit(order, comment);
         SalesOrder saved = orders.saveAndFlush(order);
         platform.notifyChange(TOPIC, id);
@@ -323,15 +353,8 @@ public class SalesOrderService {
         requireUsable(order.getOrgUnitId(), order.getCustomerId(), order.getWarehouseId());
         lifecycle.approve(order, comment, exceptionReason);
         if (order.getStatus() == DocumentStatus.APPROVED) {
-            CreditCheck.Result result = credit.evaluate(order.getCustomerId(), id, order.getTotalAmount());
-            ExceptionReason reason = order.getExceptionReason();
-            if (result.exceeded() && (reason == null || !reason.coversCredit())) {
-                throw new BusinessException(
-                        SalesErrorCode.CREDIT_LIMIT_EXCEEDED,
-                        "Mức dùng hạn mức công nợ của khách hàng nay là "
-                                + result.exposure().toPlainString()
-                                + " đồng, vượt hạn mức " + result.limit().toPlainString()
-                                + " đồng: trả đơn về nháp rồi trình lại để đi luồng duyệt vượt hạn mức.");
+            if (!order.isOpening()) {
+                requireWithinLimit(order);
             }
             reserve(order);
         }
@@ -384,6 +407,19 @@ public class SalesOrderService {
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
         return lifecycle.history(find(id));
+    }
+
+    private void requireWithinLimit(SalesOrder order) {
+        CreditCheck.Result result = credit.evaluate(order.getCustomerId(), order.requireId(), order.getTotalAmount());
+        ExceptionReason reason = order.getExceptionReason();
+        if (result.exceeded() && (reason == null || !reason.coversCredit())) {
+            throw new BusinessException(
+                    SalesErrorCode.CREDIT_LIMIT_EXCEEDED,
+                    "Mức dùng hạn mức công nợ của khách hàng nay là "
+                            + result.exposure().toPlainString()
+                            + " đồng, vượt hạn mức " + result.limit().toPlainString()
+                            + " đồng: trả đơn về nháp rồi trình lại để đi luồng duyệt vượt hạn mức.");
+        }
     }
 
     private void reserve(SalesOrder order) {

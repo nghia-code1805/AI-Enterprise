@@ -51,6 +51,9 @@ public class SalesOrder extends DocumentEntity {
     @Column(name = "quotation_id", updatable = false)
     private @Nullable UUID quotationId;
 
+    @Column(name = "opening_ref", updatable = false)
+    private @Nullable String openingRef;
+
     @Column(name = "delivery_date")
     private @Nullable LocalDate deliveryDate;
 
@@ -128,6 +131,13 @@ public class SalesOrder extends DocumentEntity {
         replaceLines(lines);
     }
 
+    /** Đơn đang dở đầu kỳ: phần còn lại của đơn số {@code openingRef} ở sổ cũ. */
+    static SalesOrder opening(Header header, String openingRef, List<SalesLinePricing.Computed> lines) {
+        SalesOrder order = new SalesOrder(header, null, lines);
+        order.openingRef = openingRef;
+        return order;
+    }
+
     @Override
     public String documentType() {
         return DOCUMENT_TYPE;
@@ -165,6 +175,9 @@ public class SalesOrder extends DocumentEntity {
         content.put("warehouseId", warehouseId);
         content.put("quotationId", quotationId);
         content.put("deliveryDate", deliveryDate);
+        if (openingRef != null) {
+            content.put("openingRef", openingRef);
+        }
         content.put("description", description);
         content.put("amount", amount);
         content.put("vatAmount", vatAmount);
@@ -186,6 +199,15 @@ public class SalesOrder extends DocumentEntity {
 
     public @Nullable UUID getQuotationId() {
         return quotationId;
+    }
+
+    /** Số đơn ở sổ cũ khi là đơn đang dở đầu kỳ (mục 11.1), {@code null} với đơn lập trên hệ thống. */
+    public @Nullable String getOpeningRef() {
+        return openingRef;
+    }
+
+    public boolean isOpening() {
+        return openingRef != null;
     }
 
     public @Nullable LocalDate getDeliveryDate() {
