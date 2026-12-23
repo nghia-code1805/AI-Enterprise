@@ -196,7 +196,8 @@ public class StockMoveController {
                         line.manufacturedOn(),
                         line.rejectedQuantity(),
                         line.inspectionNote(),
-                        overhead(line)))
+                        overhead(line),
+                        line.amount()))
                 .toList();
     }
 
@@ -296,7 +297,8 @@ public class StockMoveController {
             @Nullable UUID expenseOrgUnitId,
             @Nullable Integer allocationMonths,
             @Nullable LocalDate allocationStart,
-            @Nullable @Size(max = 20) String allocationExpenseAccountCode) {}
+            @Nullable @Size(max = 20) String allocationExpenseAccountCode,
+            @Nullable @PositiveOrZero BigDecimal amount) {}
 
     /** Phiếu lập tay: {@code moveType} là {@code OPENING} (tồn đầu kỳ), {@code TRANSFER} (chuyển kho) hoặc {@code OVERHEAD} (xuất dùng chung). */
     public record StockMoveCreateRequest(

@@ -2,6 +2,7 @@ package vn.mep.accounting.internal.posting;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -32,4 +33,14 @@ interface PostingEventRepository extends JpaRepository<PostingEvent, UUID> {
               and (e.docDate is null or e.docDate between :from and :to)
             """)
     long countErrorsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Sự kiện ở {@code status} của các mã đã cho, ngày chứng từ không sau {@code asOf} hoặc chưa đọc được ngày. */
+    @Query("""
+            select count(e) from PostingEvent e
+            where e.status = :status and e.eventCode in :codes and (e.docDate is null or e.docDate <= :asOf)
+            """)
+    long countOf(
+            @Param("status") PostingEventStatus status,
+            @Param("codes") Collection<String> codes,
+            @Param("asOf") LocalDate asOf);
 }

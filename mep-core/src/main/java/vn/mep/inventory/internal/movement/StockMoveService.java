@@ -105,6 +105,8 @@ public class StockMoveService {
      *     từ nguồn trừ vào phần còn lại
      * @param inspectionNote   ghi chú kiểm tra đầu vào
      * @param overhead         nơi chịu chi phí, bắt buộc và chỉ có ở dòng xuất dùng chung
+     * @param amount           giá trị dòng (VND) nhập thẳng thay cho đơn giá, chỉ dòng tồn đầu kỳ: giá trị sổ cũ giữ đúng tới đồng,
+     *     đơn giá suy ra
      */
     public record LineInput(
             @Nullable UUID sourceLineId,
@@ -119,7 +121,40 @@ public class StockMoveService {
             @Nullable LocalDate manufacturedOn,
             @Nullable BigDecimal rejectedQuantity,
             @Nullable String inspectionNote,
-            @Nullable OverheadUse overhead) {
+            @Nullable OverheadUse overhead,
+            @Nullable BigDecimal amount) {
+
+        /** Dòng theo đơn giá (không nhập thẳng giá trị). */
+        public LineInput(
+                @Nullable UUID sourceLineId,
+                @Nullable UUID itemId,
+                @Nullable UUID uomId,
+                BigDecimal quantity,
+                @Nullable BigDecimal unitCost,
+                @Nullable UUID locationId,
+                @Nullable UUID toLocationId,
+                @Nullable String lotNo,
+                @Nullable LocalDate expiryDate,
+                @Nullable LocalDate manufacturedOn,
+                @Nullable BigDecimal rejectedQuantity,
+                @Nullable String inspectionNote,
+                @Nullable OverheadUse overhead) {
+            this(
+                    sourceLineId,
+                    itemId,
+                    uomId,
+                    quantity,
+                    unitCost,
+                    locationId,
+                    toLocationId,
+                    lotNo,
+                    expiryDate,
+                    manufacturedOn,
+                    rejectedQuantity,
+                    inspectionNote,
+                    overhead,
+                    null);
+        }
 
         /** Dòng không có kiểm tra đầu vào. */
         public LineInput(
@@ -606,6 +641,18 @@ public class StockMoveService {
         UUID uomId = input.uomId();
         BigDecimal unitCost = input.unitCost();
         UUID sourceLineId = input.sourceLineId();
+        BigDecimal givenAmount = input.amount();
+        if (givenAmount != null) {
+            if (moveType != MoveType.OPENING) {
+                violations.add(new FieldViolation(path + "amount", "Chỉ dòng tồn đầu kỳ nhập thẳng giá trị."));
+            } else if (unitCost != null) {
+                violations.add(
+                        new FieldViolation(path + "amount", "Nhập đơn giá hoặc giá trị của dòng, không nhập cả hai."));
+            } else if (givenAmount.signum() < 0
+                    || givenAmount.stripTrailingZeros().scale() > 0) {
+                violations.add(new FieldViolation(path + "amount", "Giá trị là số VND nguyên không âm."));
+            }
+        }
         if (draft != null) {
             SourceDraft.Line sourceLine = sourceLineId == null ? null : sourceLines.get(sourceLineId);
             if (sourceLine == null) {
@@ -639,7 +686,7 @@ public class StockMoveService {
                 violations.add(new FieldViolation(path + "uomId", "Chọn đơn vị tính."));
             }
             if (direction == MoveDirection.RECEIPT) {
-                if (unitCost == null || unitCost.signum() < 0) {
+                if (givenAmount == null && (unitCost == null || unitCost.signum() < 0)) {
                     violations.add(new FieldViolation(path + "unitCost", "Nhập đơn giá không âm."));
                 }
             } else if (unitCost != null) {
@@ -726,9 +773,13 @@ public class StockMoveService {
         if (violations.size() > before) {
             return null;
         }
-        BigDecimal amount = direction == MoveDirection.RECEIPT
-                ? Amounts.lineAmount(input.quantity(), Objects.requireNonNull(unitCost, "unitCost"))
-                : null;
+        BigDecimal amount = null;
+        if (givenAmount != null) {
+            amount = givenAmount;
+            unitCost = Amounts.divide(givenAmount, input.quantity(), Amounts.UNIT_PRICE_SCALE);
+        } else if (direction == MoveDirection.RECEIPT) {
+            amount = Amounts.lineAmount(input.quantity(), Objects.requireNonNull(unitCost, "unitCost"));
+        }
         return new StockMoveLine.Content(
                 itemId,
                 uomId,

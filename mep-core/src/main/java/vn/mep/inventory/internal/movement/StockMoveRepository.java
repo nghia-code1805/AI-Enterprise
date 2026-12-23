@@ -2,6 +2,7 @@ package vn.mep.inventory.internal.movement;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +26,30 @@ interface StockMoveRepository extends JpaRepository<StockMove, UUID> {
     Optional<StockMove> findForUpdate(@Param("id") UUID id);
 
     Optional<StockMove> findByReversalOfId(UUID reversalOfId);
+
+    /** Khóa của một dòng tồn đầu kỳ: mặt hàng, kho, vị trí, lô. */
+    interface OpeningLine {
+        UUID getItemId();
+
+        UUID getWarehouseId();
+
+        @Nullable
+        UUID getLocationId();
+
+        @Nullable
+        UUID getLotId();
+    }
+
+    /** Dòng của mọi phiếu tồn đầu kỳ còn hiệu lực (kể cả nháp, trừ phiếu đã bị đảo): chặn nạp trùng (thiết kế GĐ 2 mục 20). */
+    @Query("""
+            select l.itemId as itemId, m.warehouseId as warehouseId, l.locationId as locationId, l.lotId as lotId
+            from StockMoveLine l join l.stockMove m
+            where m.moveType = 'OPENING' and m.reversalOfId is null
+              and not exists (
+                  select r.id from StockMove r
+                  where r.reversalOfId = m.id and r.status = vn.mep.platform.kernel.DocumentStatus.POSTED)
+            """)
+    List<OpeningLine> openingLines();
 
     @Query("""
             select m from StockMove m

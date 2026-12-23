@@ -1,6 +1,7 @@
 package vn.mep.accounting.internal.posting;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -428,6 +429,17 @@ class DefaultPostingRules implements TenantInitializer {
             INV_OH,
             INV_OH_REV,
             INV_ADJ);
+
+    /** Mã sự kiện của các quy tắc mặc định có dòng ở một trong các tài khoản đã cho. */
+    static List<String> codesTouching(Collection<String> accounts) {
+        return DEFAULTS.stream()
+                .filter(rule -> rule.lines().stream().anyMatch(line -> {
+                    String account = line.accountCode();
+                    return account != null && accounts.contains(account);
+                }))
+                .map(DefaultRule::eventCode)
+                .toList();
+    }
 
     private static List<PostingRuleLineSpec> groupLines(PostingSide side, String orgUnitField) {
         return groupLines(side, "byGroup", orgUnitField);

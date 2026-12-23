@@ -3,7 +3,11 @@ package vn.mep.inventory.internal.stock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -12,6 +16,8 @@ import vn.mep.inventory.InventoryApi;
 import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.MasterDataApi;
+import vn.mep.masterdata.WarehouseInfo;
+import vn.mep.masterdata.WarehouseType;
 import vn.mep.platform.kernel.Amounts;
 
 /** Cài {@link InventoryApi}: giữ hàng và số có thể bán qua {@link StockLedger}, trong transaction của người gọi. */
@@ -66,6 +72,39 @@ class DefaultInventoryApi implements InventoryApi {
         }
         ledger.lock(keys);
         ledger.releaseAll(sourceDocType, sourceDocId);
+    }
+
+    private record ValueKey(AccountingGroup group, UUID orgUnitId, boolean consignment) {}
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<StockValue> valuation(LocalDate date) {
+        List<StockLedger.ValueAt> values = ledger.valuesAt(date);
+        Map<UUID, AccountingGroup> groups = masterData.accountingGroups(
+                values.stream().map(value -> value.key().itemId()).distinct().toList());
+        Map<UUID, WarehouseInfo> warehouses = new HashMap<>();
+        Map<ValueKey, BigDecimal> totals = new LinkedHashMap<>();
+        for (StockLedger.ValueAt value : values) {
+            WarehouseInfo warehouse = warehouses.computeIfAbsent(
+                    value.key().warehouseId(),
+                    id -> masterData
+                            .warehouse(id)
+                            .orElseThrow(() -> new IllegalStateException("Không có kho " + id + ".")));
+            AccountingGroup group =
+                    Objects.requireNonNull(groups.get(value.key().itemId()), "accountingGroup");
+            totals.merge(
+                    new ValueKey(group, warehouse.orgUnitId(), warehouse.type() == WarehouseType.CONSIGNMENT),
+                    value.value(),
+                    BigDecimal::add);
+        }
+        return totals.entrySet().stream()
+                .filter(total -> total.getValue().signum() != 0)
+                .map(total -> new StockValue(
+                        total.getKey().group(),
+                        total.getKey().orgUnitId(),
+                        total.getKey().consignment(),
+                        total.getValue()))
+                .toList();
     }
 
     @Override

@@ -12,10 +12,11 @@
  * (gói con {@code internal.posting}: mỗi loại sự kiện một bean {@code PostingEventHandler}).<br>
  * Đã có (ADR 0034): công nợ mở {@code open_item} (mỗi dòng sổ cái 131/331 có đối tượng) và lần khớp {@code clearing}/{@code clearing_line}
  * (đích danh, khi đảo, bằng tay; gói con {@code internal.openitem}, ghi qua {@code OpenItemBook}).<br>
+ * Đã có (thiết kế GĐ 2 mục 8): đối chiếu tồn kho với sổ cái, gói con {@code internal.reconciliation} (không có bảng).<br>
  * Gói con làm tiếp (trong {@code internal}): receivable, payable, asset, costing, tax.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales} (chỉ để cài cổng
- * {@code ReceivableExposure}, ADR 0047), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
+ * {@code ReceivableExposure}, ADR 0047), {@code inventory} (chỉ để đọc giá trị tồn cho đối chiếu tồn – sổ cái, thiết kế GĐ 2 D-18), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
@@ -28,6 +29,7 @@
             "sales",
             "sales :: events",
             "purchasing :: events",
+            "inventory",
             "inventory :: events",
             "manufacturing :: events",
             "hr :: events",

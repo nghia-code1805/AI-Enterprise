@@ -2,11 +2,14 @@ package vn.mep.masterdata.internal.partner;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.CurrencyInfo;
 import vn.mep.masterdata.CustomerBillingInfo;
 import vn.mep.masterdata.ExchangeRateInfo;
@@ -213,6 +216,31 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public Optional<ItemInfo> item(UUID itemId) {
         return stock.item(itemId);
+    }
+
+    @Override
+    public Optional<UUID> itemIdByCode(String code) {
+        return stock.itemIdByCode(code);
+    }
+
+    @Override
+    public Optional<UUID> warehouseIdByCode(String code) {
+        return stock.warehouseIdByCode(code);
+    }
+
+    @Override
+    public Optional<UUID> locationIdByCode(UUID warehouseId, String code) {
+        return stock.locationIdByCode(warehouseId, code);
+    }
+
+    @Override
+    public Optional<UUID> uomIdByCode(String code) {
+        return stock.uomIdByCode(code);
+    }
+
+    @Override
+    public Map<UUID, AccountingGroup> accountingGroups(Collection<UUID> itemIds) {
+        return stock.accountingGroups(itemIds);
     }
 
     @Override

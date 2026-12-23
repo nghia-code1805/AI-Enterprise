@@ -2,6 +2,8 @@ package vn.mep.masterdata;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -74,6 +76,24 @@ public interface MasterDataApi {
 
     /** Như {@link #customerIdByCode} cho nhà cung cấp. */
     Optional<UUID> supplierIdByCode(String code);
+
+    /**
+     * Id của mặt hàng có mã {@code code} (không phân biệt hoa thường) ở mọi trạng thái, không khóa dòng: cho tệp nhập ghi mã thay cho
+     * id (ADR 0030). Người gọi đọc {@link #item} để biết còn dùng không.
+     */
+    Optional<UUID> itemIdByCode(String code);
+
+    /** Như {@link #itemIdByCode} cho kho. */
+    Optional<UUID> warehouseIdByCode(String code);
+
+    /** Như {@link #itemIdByCode} cho vị trí trong một kho. */
+    Optional<UUID> locationIdByCode(UUID warehouseId, String code);
+
+    /** Như {@link #itemIdByCode} cho đơn vị tính. */
+    Optional<UUID> uomIdByCode(String code);
+
+    /** Nhóm hạch toán của nhiều mặt hàng trong một truy vấn, không khóa dòng (báo cáo, đối chiếu). Id không có thì không có khóa. */
+    Map<UUID, AccountingGroup> accountingGroups(Collection<UUID> itemIds);
 
     /**
      * Khách hàng và nhà cung cấp có liên kết bù trừ {@code ACTIVE} nối đúng hai bên, hiệu lực từ trước hoặc đúng {@code onDate}

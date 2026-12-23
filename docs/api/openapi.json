@@ -4633,6 +4633,104 @@
         ],
         "type" : "object"
       },
+      "InventoryReconciliation" : {
+        "properties" : {
+          "accounts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InventoryReconciliationAccount"
+            },
+            "type" : "array"
+          },
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "errorEvents" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "ignoredEvents" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "matched" : {
+            "type" : "boolean"
+          },
+          "waitingEvents" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "accounts",
+          "date",
+          "errorEvents",
+          "ignoredEvents",
+          "matched",
+          "waitingEvents"
+        ],
+        "type" : "object"
+      },
+      "InventoryReconciliationAccount" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "difference" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "ledgerBalance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "stockValue" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "units" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InventoryReconciliationUnit"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "difference",
+          "ledgerBalance",
+          "stockValue",
+          "units"
+        ],
+        "type" : "object"
+      },
+      "InventoryReconciliationUnit" : {
+        "properties" : {
+          "difference" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "ledgerBalance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "stockValue" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "difference",
+          "ledgerBalance",
+          "orgUnitId",
+          "stockValue"
+        ],
+        "type" : "object"
+      },
       "ItemCreateRequest" : {
         "properties" : {
           "accountingGroup" : {
@@ -14606,6 +14704,13 @@
               "null"
             ]
           },
+          "amount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "expenseAccountCode" : {
             "maxLength" : 20,
             "minLength" : 0,
@@ -14709,6 +14814,7 @@
           "allocationExpenseAccountCode",
           "allocationMonths",
           "allocationStart",
+          "amount",
           "expenseAccountCode",
           "expenseOrgUnitId",
           "expiryDate",
@@ -16899,7 +17005,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_46",
+        "operationId" : "get_47",
         "parameters" : [
           {
             "in" : "path",
@@ -17278,7 +17384,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_45",
+        "operationId" : "get_46",
         "parameters" : [
           {
             "in" : "path",
@@ -18381,7 +18487,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_44",
+        "operationId" : "get_45",
         "parameters" : [
           {
             "in" : "path",
@@ -19119,7 +19225,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_43",
+        "operationId" : "get_44",
         "parameters" : [
           {
             "in" : "path",
@@ -21848,7 +21954,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_42",
+        "operationId" : "get_43",
         "parameters" : [
           {
             "in" : "path",
@@ -22397,7 +22503,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_41",
+        "operationId" : "get_42",
         "parameters" : [
           {
             "in" : "path",
@@ -22438,7 +22544,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_40",
+        "operationId" : "get_41",
         "parameters" : [
           {
             "in" : "path",
@@ -22607,7 +22713,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_39",
+        "operationId" : "get_40",
         "parameters" : [
           {
             "in" : "path",
@@ -23105,7 +23211,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_38",
+        "operationId" : "get_39",
         "parameters" : [
           {
             "in" : "path",
@@ -23553,7 +23659,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_37",
+        "operationId" : "get_38",
         "parameters" : [
           {
             "in" : "path",
@@ -23910,6 +24016,47 @@
         },
         "tags" : [
           "integration-callback-controller"
+        ]
+      }
+    },
+    "/api/inventory-reconciliation" : {
+      "get" : {
+        "operationId" : "get_37",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "date",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InventoryReconciliation"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "inventory-reconciliation-controller"
         ]
       }
     },

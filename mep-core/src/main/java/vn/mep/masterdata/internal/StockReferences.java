@@ -1,6 +1,9 @@
 package vn.mep.masterdata.internal;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -98,5 +101,48 @@ public class StockReferences {
                 .param("status", MasterStatus.ACTIVE.name())
                 .query(BigDecimal.class)
                 .optional();
+    }
+
+    @Transactional
+    public Optional<UUID> itemIdByCode(String code) {
+        return idByCode("select id from md.item where lower(code) = lower(:code)", code);
+    }
+
+    @Transactional
+    public Optional<UUID> warehouseIdByCode(String code) {
+        return idByCode("select id from md.warehouse where lower(code) = lower(:code)", code);
+    }
+
+    @Transactional
+    public Optional<UUID> uomIdByCode(String code) {
+        return idByCode("select id from md.uom where lower(code) = lower(:code)", code);
+    }
+
+    @Transactional
+    public Optional<UUID> locationIdByCode(UUID warehouseId, String code) {
+        return jdbc.sql("select id from md.location where warehouse_id = :warehouse and lower(code) = lower(:code)")
+                .param("warehouse", warehouseId)
+                .param("code", code)
+                .query(UUID.class)
+                .optional();
+    }
+
+    @Transactional
+    public Map<UUID, AccountingGroup> accountingGroups(Collection<UUID> itemIds) {
+        Map<UUID, AccountingGroup> groups = new HashMap<>();
+        if (itemIds.isEmpty()) {
+            return groups;
+        }
+        jdbc.sql("select id, accounting_group from md.item where id = any(:ids)")
+                .param("ids", itemIds.toArray(UUID[]::new))
+                .query(rs -> {
+                    groups.put(
+                            rs.getObject("id", UUID.class), AccountingGroup.valueOf(rs.getString("accounting_group")));
+                });
+        return groups;
+    }
+
+    private Optional<UUID> idByCode(String sql, String code) {
+        return jdbc.sql(sql).param("code", code).query(UUID.class).optional();
     }
 }

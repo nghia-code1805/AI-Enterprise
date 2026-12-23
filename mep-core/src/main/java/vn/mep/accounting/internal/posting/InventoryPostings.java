@@ -1,0 +1,90 @@
+package vn.mep.accounting.internal.posting;
+
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.masterdata.AccountingGroup;
+import vn.mep.platform.PlatformApi;
+
+/**
+ * Phía hạch toán của tồn kho cho màn đối chiếu (thiết kế GĐ 2 D-18): tài khoản của từng nhóm hạch toán và những sự kiện làm đổi các
+ * tài khoản đó mà sổ cái chưa có. Suy ra từ {@link DefaultPostingRules}, nên thêm quy tắc mới đụng tài khoản tồn kho thì tự vào đây.
+ */
+@Component
+public class InventoryPostings {
+
+    /** Tài khoản hàng gửi đi bán: hàng ở kho gửi bán nằm ở đây thay cho tài khoản của nhóm. */
+    public static final String CONSIGNMENT_ACCOUNT = "157";
+
+    private static final Map<AccountingGroup, String> GROUP_ACCOUNTS = Map.of(
+            AccountingGroup.RAW_MATERIAL, account("rawMaterial"),
+            AccountingGroup.SEMI_FINISHED, account("semiFinished"),
+            AccountingGroup.FINISHED_GOODS, account("finishedGoods"),
+            AccountingGroup.MERCHANDISE, account("merchandise"),
+            AccountingGroup.TOOLS, account("tools"));
+
+    private final PostingEventRepository events;
+    private final ObjectProvider<PostingEventHandler> handlers;
+    private final PlatformApi platform;
+
+    InventoryPostings(
+            PostingEventRepository events, ObjectProvider<PostingEventHandler> handlers, PlatformApi platform) {
+        this.events = events;
+        this.handlers = handlers;
+        this.platform = platform;
+    }
+
+    /**
+     * Sự kiện kho mà sổ cái chưa có.
+     *
+     * @param waiting sự kiện bộ hạch toán chưa nhận, mọi ngày (outbox không mang ngày chứng từ)
+     * @param errors  sự kiện ở hàng đợi lỗi có ngày không sau ngày đối chiếu
+     * @param ignored sự kiện kế toán đã bỏ qua có ngày không sau ngày đối chiếu: chênh lệch phải bù bằng phiếu kế toán
+     */
+    public record Unposted(long waiting, long errors, long ignored) {}
+
+    /** Tài khoản cấp 1 của nhóm hạch toán lưu kho. */
+    public static String accountOf(AccountingGroup group) {
+        String account = GROUP_ACCOUNTS.get(group);
+        if (account == null) {
+            throw new IllegalStateException("Nhóm " + group + " không có tài khoản tồn kho.");
+        }
+        return account;
+    }
+
+    /** Mọi tài khoản cấp 1 chứa giá trị tồn kho, tăng dần. */
+    public static Set<String> accounts() {
+        Set<String> accounts = new TreeSet<>(GROUP_ACCOUNTS.values());
+        accounts.add(CONSIGNMENT_ACCOUNT);
+        return accounts;
+    }
+
+    /** Sự kiện kho chưa vào sổ cái tính tới {@code asOf}; gọi trong transaction của người gọi. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Unposted unposted(LocalDate asOf) {
+        List<String> codes = DefaultPostingRules.codesTouching(accounts());
+        Map<String, String> handlerByEventType = new LinkedHashMap<>();
+        handlers.orderedStream()
+                .filter(handler -> codes.contains(handler.eventCode()))
+                .forEach(handler -> handlerByEventType.put(handler.eventType(), handler.name()));
+        return new Unposted(
+                platform.unhandledEventCount(handlerByEventType),
+                events.countOf(PostingEventStatus.ERROR, codes, asOf),
+                events.countOf(PostingEventStatus.IGNORED, codes, asOf));
+    }
+
+    private static String account(String field) {
+        return DefaultPostingRules.GROUP_ACCOUNTS.stream()
+                .filter(group -> group.field().equals(field))
+                .map(DefaultPostingRules.GroupAccount::accountCode)
+                .findFirst()
+                .orElseThrow();
+    }
+}

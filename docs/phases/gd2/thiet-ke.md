@@ -709,3 +709,21 @@ Lát 5 làm theo ba phần, mỗi phần một commit: **5a** hàng bán bị tr
 - **`purchasing` cài `MasterDataUsage`** (`PurchasingMasterDataUsage`; mục 2.6, sót ở lát 2): chặn ngừng dùng nhà cung cấp còn đơn mua dở, còn hàng đã nhận chưa có hóa đơn, còn hóa đơn mua chưa ghi sổ hoặc còn trong yêu cầu báo giá đang mở; mặt hàng, kho còn trên đơn mua dở; mặt hàng còn trong yêu cầu báo giá đang mở.
 - Quyền `purchasing.rfq:read|create|update` (NV mua hàng đủ ba, người duyệt đơn mua được đọc). Ba mã `MEP-PUR-RFQ-*`. Tenant đã có làm tay quyền và hai quy tắc PUR-SVC, FA-ACQ; hai loại sự kiện mới nên dừng core-worker cũ trước.
 - Chưa làm: một hóa đơn lẫn hàng hóa với dịch vụ, chi phí mua (vận chuyển) cộng vào giá trị tồn, phiếu đảo hóa đơn mua, gửi yêu cầu báo giá qua email.
+
+## 20. Cài đặt lát 6: khác và bổ sung so với thiết kế
+
+Lát 6 làm theo ba phần: 6a tồn đầu kỳ và đối chiếu tồn – sổ cái, 6b đơn mua và đơn bán đang dở, 6c cổng GĐ 2.
+
+**6a. Tồn đầu kỳ và đối chiếu tồn – sổ cái (mục 8, 9):**
+
+- **Mẫu nhập `OPENING_STOCK`** (`OpeningStockImportTarget`, `inventory`): ngày chuyển đổi là một cột của tệp, vì khung nhập không có tham số nào ngoài tệp. Ngày phải là ngày đầu tháng và giống nhau ở mọi dòng. Số lượng theo đơn vị cơ sở, mỗi serial một dòng. Quyền `inventory.stock-move:create`, và phạm vi đơn vị của kho được kiểm khi ghi.
+- **Nhập tổng giá trị, không nhập đơn giá:** dòng phiếu tồn đầu kỳ nhận thêm `amount` (cả ở `POST /api/stock-moves`), đơn giá suy ra. Nhập theo đơn giá bốn số lẻ thì tổng lệch vài đồng so với số dư tài khoản. Chỉ dòng `OPENING` nhận `amount`, và không nhận cùng `unitCost`.
+- Mỗi kho một phiếu nháp; kho có hơn 500 dòng thì chia thành nhiều phiếu, vì một phiếu tối đa 500 dòng.
+- **Chặn nạp trùng:** cùng mặt hàng, kho, vị trí, lô đã có trên một phiếu tồn đầu kỳ khác (kể cả nháp, trừ phiếu đã bị đảo) thì dòng báo lỗi. Muốn nạp lại thì xóa bản nháp hoặc đảo phiếu cũ.
+- **Đối chiếu** `GET /api/inventory-reconciliation?date=` (`accounting.internal.reconciliation`, quyền `accounting.inventory-reconciliation:read`): sáu tài khoản cấp 1 là 152–157. Thiết kế liệt kê năm; 154 thêm vào vì nhóm bán thành phẩm hạch toán vào 154. So theo tài khoản cấp 1, nên quy tắc dùng tài khoản chi tiết (1521) vẫn khớp.
+- Mỗi tài khoản có tổng và phần chia theo đơn vị; `matched` xét trên tổng. Số dư đầu kỳ của sổ cái ghi ở đơn vị của chứng từ số dư đầu kỳ, còn tồn nằm ở đơn vị của kho, nên hai đơn vị có thể lệch ngược nhau trong khi tài khoản khớp.
+- Kèm số sự kiện kho chưa hạch toán: `waitingEvents` (chưa nhận, tính mọi ngày vì outbox không mang ngày chứng từ), `errorEvents`, `ignoredEvents` (tới ngày đối chiếu). Danh sách mã sự kiện suy từ quy tắc mặc định có dòng ở sáu tài khoản đó.
+- `InventoryApi.valuation(date)` lấy tồn hiện tại trừ phiếu kho, điều chỉnh giá trị và biên bản kiểm kê đã ghi sổ có ngày sau `date`.
+- `MasterDataApi` thêm tra mặt hàng, kho, vị trí, đơn vị tính theo mã (`itemIdByCode`…) và `accountingGroups`; `platform.kernel` thêm `ImportRowReader` cho mẫu nhập của module nghiệp vụ.
+- Tenant đã có phải giao tay quyền `accounting.inventory-reconciliation:read`. Không có loại sự kiện mới.
+- Giới hạn: phần chi phí dở dang của sản xuất trên 154 (GĐ 3) sẽ hiện thành chênh lệch; tenant đổi quy tắc sang tài khoản cấp 1 khác cho một nhóm hàng thì đối chiếu cũng lệch.

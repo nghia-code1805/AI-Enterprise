@@ -44,6 +44,24 @@ public interface InventoryApi {
     List<CostAdjusted> adjustCost(String sourceDocType, UUID sourceDocId, LocalDate date, List<CostAdjustment> lines);
 
     /**
+     * Giá trị tồn ở cuối ngày {@code date} theo nhóm hạch toán, đơn vị của kho và có phải kho hàng gửi bán không (thiết kế GĐ 2 D-18):
+     * tồn hiện tại trừ lùi mọi phiếu kho, điều chỉnh giá trị và biên bản kiểm kê đã ghi sổ có ngày chứng từ sau {@code date}. Nhóm bằng
+     * 0 không có mặt. {@code accounting} dùng để đối chiếu tồn với sổ cái; không kiểm quyền xem giá vốn, người gọi đã kiểm quyền của
+     * mình. Gọi trong transaction không chỉ đọc (đọc kho kèm khóa chia sẻ).
+     */
+    List<StockValue> valuation(LocalDate date);
+
+    /**
+     * Giá trị tồn của một nhóm hạch toán ở một đơn vị.
+     *
+     * @param accountingGroup nhóm hạch toán của mặt hàng
+     * @param orgUnitId       đơn vị của kho
+     * @param consignment     hàng đang ở kho hàng gửi bán (tài khoản 157 thay cho tài khoản của nhóm)
+     * @param value           giá trị (VND)
+     */
+    record StockValue(AccountingGroup accountingGroup, UUID orgUnitId, boolean consignment, BigDecimal value) {}
+
+    /**
      * Một dòng điều chỉnh giá trị.
      *
      * @param sourceLineId    dòng của chứng từ nguồn (dòng hóa đơn)

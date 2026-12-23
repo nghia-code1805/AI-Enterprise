@@ -86,6 +86,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Hàng bán bị trả lại, giảm giá sau bán (`SALES_RETURN`, số `TL`; GĐ 2 lát 5) | `SalesReturn`, `SalesReturnLine` | `sal.sales_return`, `sal.sales_return_line` | sales |
 | Hàng trả lại đã về kho | — | `sal.return_receipt_line` | sales |
 | Biên bản kiểm kê kho (`STOCK_COUNT`, số `KK`; duyệt đủ hai cấp thì tự điều chỉnh tồn; GĐ 2 lát 5) | `StockCount`, `StockCountLine` | `inv.stock_count`, `inv.stock_count_line` | inventory |
+| Đối chiếu tồn kho – sổ cái (giá trị tồn theo nhóm hàng so với số dư 152–157, tính lúc xem; GĐ 2 lát 6) | `InventoryReconciliation`, `InventoryApi.valuation` | (không có bảng) | accounting |
 | Nơi chịu chi phí của dòng xuất dùng chung (tài khoản, đơn vị, lịch phân bổ khi qua 242) | `OverheadUse` | cột `expense_*`, `allocation_*` của `inv.stock_move_line` | inventory |
 | Việc làm thêm cùng transaction với bút toán của một sự kiện (tạo thẻ) | `PostingFollowUp` (`OverheadIssueCards` cho thẻ 242, `PurchasedAssetCards` cho thẻ TSCĐ) | — | accounting |
 | Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |

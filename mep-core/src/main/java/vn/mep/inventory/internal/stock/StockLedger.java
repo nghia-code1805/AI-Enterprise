@@ -787,4 +787,50 @@ public class StockLedger {
             return quantity.subtract(released);
         }
     }
+
+    /** Giá trị tồn của một mặt hàng ở một kho tại một ngày. */
+    public record ValueAt(BalanceKey key, BigDecimal value) {}
+
+    /**
+     * Giá trị tồn cuối ngày {@code date} của từng (mặt hàng, kho), khác 0: tồn hiện tại trừ phần đổi của chứng từ đã ghi sổ có ngày sau
+     * đó. Một câu lệnh nên tồn và chứng từ cùng một ảnh chụp dữ liệu.
+     */
+    public List<ValueAt> valuesAt(LocalDate date) {
+        return jdbc.sql("""
+                        with later as (
+                            select l.item_id, m.warehouse_id,
+                                case when (m.direction = 'RECEIPT') = (m.reversal_of_id is null) then l.amount
+                                    else -l.amount end as value
+                            from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                            where m.status = 'POSTED' and m.doc_date > :date
+                            union all
+                            select l.item_id, m.to_warehouse_id,
+                                case when m.reversal_of_id is null then l.amount else -l.amount end
+                            from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                            where m.status = 'POSTED' and m.doc_date > :date and m.direction = 'TRANSFER'
+                            union all
+                            select a.item_id, a.warehouse_id, a.stock_amount
+                            from inv.cost_adjustment a where a.adjusted_on > :date
+                            union all
+                            select l.item_id, c.warehouse_id,
+                                case when l.counted_quantity > l.system_quantity then l.amount else -l.amount end
+                            from inv.stock_count c join inv.stock_count_line l on l.stock_count_id = c.id
+                            where c.status = 'POSTED' and c.doc_date > :date and l.amount is not null
+                        )
+                        select item_id, warehouse_id, sum(value) as value
+                        from (
+                            select item_id, warehouse_id, value from inv.stock_balance
+                            union all
+                            select item_id, warehouse_id, -value from later
+                        ) t
+                        group by item_id, warehouse_id
+                        having sum(value) <> 0
+                        order by item_id, warehouse_id
+                        """)
+                .param("date", date)
+                .query((rs, n) -> new ValueAt(
+                        new BalanceKey(rs.getObject("item_id", UUID.class), rs.getObject("warehouse_id", UUID.class)),
+                        rs.getBigDecimal("value")))
+                .list();
+    }
 }
