@@ -115,6 +115,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Định mức (BOM) | `Bom`, `BomLine` | `mfg.bom`, `mfg.bom_line` | manufacturing |
 | Quy trình công nghệ, công đoạn | `Routing`, `RoutingOp` | `mfg.routing`, `mfg.routing_op` | manufacturing |
 | Trung tâm công việc / máy | `WorkCenter` | `mfg.work_center` | manufacturing |
+| Phiên bản BOM, quy trình (nháp, đang dùng, đã ngừng) | `DefinitionVersion`, `VersionStatus` (`DRAFT`, `ACTIVE`, `INACTIVE`) | cột `version_no`, `effective_from`, `status` | manufacturing |
+| Loại dòng BOM: vật tư, phế liệu thu hồi | `BomLineKind` (`MATERIAL`, `SCRAP`) | `mfg.bom_line.kind` | manufacturing |
+| Thông số hoạch định của mặt hàng (tự làm hoặc mua, thời gian chờ, tồn an toàn, bội số lô) | `ItemPlanning`, `ProcurementType` (`MAKE`, `BUY`) | `mfg.item_planning` | manufacturing |
+| Giá kế hoạch (giá tạm khi nhập kho sản phẩm) | `PlannedCost` | `mfg.planned_cost` | manufacturing |
 | Lần chạy MRP | `MrpRun` | `mfg.mrp_run` | manufacturing |
 | Lệnh sản xuất | `ProductionOrder` | `mfg.production_order` | manufacturing |
 | Phiếu báo cáo công đoạn | `OperationReport` | `mfg.operation_report` | manufacturing |

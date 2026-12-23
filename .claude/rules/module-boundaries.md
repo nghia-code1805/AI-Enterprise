@@ -25,6 +25,7 @@ Quy tắc bắt buộc ở `CLAUDE.md` gốc ("Quy tắc module"); file này nó
 - `platform`: không phụ thuộc gì. `masterdata`: chỉ `platform`.
 - `accounting`: `platform`, `masterdata`, `<module> :: events` của sales, purchasing, inventory, manufacturing, hr, finance, gói gốc `sales` chỉ để cài cổng `ReceivableExposure` (đảo phụ thuộc, ADR 0047), và gói gốc `inventory` chỉ để đọc `InventoryApi.valuation` cho đối chiếu tồn – sổ cái (thiết kế GĐ 2 D-18).
 - `purchasing`, `sales`: `platform`, `platform :: kernel`, `masterdata`, `inventory`, `inventory :: events`; không khai `accounting`.
+- `hr`: `platform`, `platform :: kernel`, `masterdata`; không bao giờ khai `manufacturing` (ADR 0054). `manufacturing`: hiện như `hr`; các lát sau của GĐ 3 thêm `inventory`, `sales`, `purchasing`, `hr` và `events` của chúng theo thiết kế GĐ 3 mục 1; không khai `accounting`.
 - Các module còn lại chưa giới hạn bằng `allowedDependencies`, nhưng vẫn theo chiều nghiệp vụ → masterdata → platform và không tạo vòng.
 - `"sales"` trong `allowedDependencies` chỉ mở gói gốc; gói events cần ghi riêng `"sales :: events"`.
 

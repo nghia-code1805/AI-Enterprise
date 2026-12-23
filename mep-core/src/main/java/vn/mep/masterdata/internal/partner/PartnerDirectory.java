@@ -244,6 +244,11 @@ class PartnerDirectory implements MasterDataApi {
     }
 
     @Override
+    public boolean workshopUsable(UUID orgUnitId) {
+        return stock.workshopUsable(orgUnitId);
+    }
+
+    @Override
     public Optional<WarehouseInfo> warehouse(UUID warehouseId) {
         return stock.warehouse(warehouseId);
     }

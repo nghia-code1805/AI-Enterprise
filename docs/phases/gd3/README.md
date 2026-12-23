@@ -1,6 +1,6 @@
 # GĐ 3 · Sản xuất và giá thành
 
-- **Trạng thái:** Đang làm: viết tài liệu, chưa có code ([bản yêu cầu](yeu-cau.md) đã duyệt; [bản thiết kế](thiet-ke.md) đã duyệt)
+- **Trạng thái:** Đang làm: lát 0, nền ([bản yêu cầu](yeu-cau.md) đã duyệt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md))
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.3](../../spec/04-quy-trinh.md), [mục 7](../../spec/07-gia-thanh.md)
 - **Module chạm tới:** manufacturing (`mfg`), quality (`qms`), accounting (giá thành, `acc.cost_sheet`)
 
@@ -24,11 +24,13 @@ BOM nhiều cấp, routing, MPS, MRP, lệnh sản xuất, cấp phát NVL, báo
 
 ## Bộ số liệu mẫu để qua cổng
 
-Chưa có. Đặt BOM/routing ghế G01 và bảng tính tay vào `docs/phases/gd3/data/`.
+[`data/README.md`](data/README.md): ba lệnh, hai cấp BOM, hai tháng giá thành, tính tay.
 
 ## Nhật ký
 
 | Ngày | Việc đã làm | Ghi chú |
 |---|---|---|
 | 2026-12-23 | Viết bản yêu cầu [`yeu-cau.md`](yeu-cau.md): yêu cầu theo đặc tả, việc phải sửa ở phần đã có, 24 điểm cần chốt kèm đề xuất | Chờ người dùng chốt; sau đó tới ADR 0051–0055, thiết kế, bộ số liệu cổng |
-| 2026-12-23 | Người dùng chốt 24 điểm; viết ADR 0051–0055 và bản thiết kế [`thiet-ke.md`](thiet-ke.md); sửa đặc tả mục 6, 7, 10.2 (md và docx) | Người dùng duyệt thiết kế cùng ngày, kể cả TK-1…TK-16; chưa có bộ số liệu cổng |
+| 2026-12-23 | Người dùng chốt 24 điểm; viết ADR 0051–0055 và bản thiết kế [`thiet-ke.md`](thiet-ke.md); sửa đặc tả mục 6, 7, 10.2 (md và docx) | Người dùng duyệt thiết kế cùng ngày, kể cả TK-1…TK-16 |
+| 2026-12-23 | Viết bộ số liệu cổng [`data/README.md`](data/README.md), kiểm lại bằng phép tính độc lập | Phần vượt mức của giá thành phải nêu số hiệu tài khoản (bổ sung thiết kế mục 9.2) |
+| 2026-12-23 | Lát 0 (nền): nhân viên `hr.employee` và `HrApi`; trung tâm công việc, BOM, quy trình công đoạn theo phiên bản có ngày hiệu lực, thông số hoạch định, giá kế hoạch; mẫu nhập `EMPLOYEE`, `BOM`, `ROUTING` | `ManufacturingDefinitionsIT`, `EmployeeIT`. Khác thiết kế: `HrApi` không có `employeeUsable` riêng (`employee(id)` trả cả trạng thái). Việc BOM và routing trong danh sách chưa đánh dấu tới khi lệnh sản xuất dùng tỷ lệ hao hụt ở lát 1. Tenant đã có phải giao tay quyền |

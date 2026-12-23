@@ -287,10 +287,32 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-SAL-RETURN-NOT-OPEN` | 409 | Chứng từ trả lại không nhận hàng | Lập, trình hoặc duyệt phiếu nhập kho từ chứng từ chưa duyệt, hoặc từ chứng từ chỉ giảm giá. | Duyệt chứng từ trả lại trước. |
 | `MEP-SAL-RETURN-RECEIPT-EXCEEDS` | 409 | Nhập vượt số trả lại | Số nhập kho vượt số trả lại chưa về kho. | Giảm số lượng của phiếu nhập. |
 
+## Mã lỗi của sản xuất (nhóm `MFG`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-MFG-WORK-CENTER-INVALID` | 422 | Trung tâm công việc không hợp lệ | Lập hoặc cho dùng lại trung tâm công việc ở một đơn vị không phải phân xưởng đang dùng (thiết kế GĐ 3 mục 4). | Chọn phân xưởng khác. |
+| `MEP-MFG-WORK-CENTER-CODE-TAKEN` | 409 | Mã trung tâm công việc đã có | Mã trùng một trung tâm công việc khác của doanh nghiệp (không phân biệt hoa thường). | Chọn mã khác. |
+| `MEP-MFG-WORK-CENTER-IN-USE` | 409 | Trung tâm công việc đang được dùng | Ngừng dùng trung tâm công việc còn trên một quy trình công đoạn đang dùng. | Đưa phiên bản quy trình mới vào dùng và ngừng bản cũ trước. |
+| `MEP-MFG-BOM-INVALID` | 422 | BOM không hợp lệ | Lập, sửa hoặc đưa vào dùng BOM sai: mặt hàng không phải bán thành phẩm hay sản phẩm đang dùng, không có dòng vật tư, trùng dòng, đơn vị tính không quy đổi được, hao hụt ngoài 0–100%, dòng phế liệu thiếu giá ước tính (`errors[]` nêu từng trường). | Sửa các trường được nêu. |
+| `MEP-MFG-BOM-CYCLE` | 422 | BOM tạo thành vòng | Đưa BOM vào dùng làm mặt hàng trở thành vật tư của chính nó, trực tiếp hoặc qua BOM đang dùng ở cấp dưới. | Xem lại vật tư của BOM này và các cấp dưới. |
+| `MEP-MFG-ROUTING-INVALID` | 422 | Quy trình công đoạn không hợp lệ | Lập, sửa hoặc đưa vào dùng quy trình sai: mặt hàng không phải bán thành phẩm hay sản phẩm đang dùng, không có công đoạn, trung tâm công việc không có hoặc đã ngừng dùng, giờ chuẩn hoặc đơn giá khoán âm. | Sửa các trường được nêu. |
+| `MEP-MFG-VERSION-INVALID-STATE` | 409 | Trạng thái phiên bản không cho phép | Sửa, xóa hoặc đưa vào dùng lần nữa một phiên bản BOM, quy trình đã đưa vào dùng; ngừng dùng một bản không ở trạng thái đang dùng. | Tải lại; muốn đổi nội dung thì chép thành phiên bản mới. |
+| `MEP-MFG-EFFECTIVE-DATE-TAKEN` | 409 | Ngày hiệu lực đã có phiên bản khác | Đưa vào dùng một phiên bản có cùng ngày hiệu lực với phiên bản đang dùng khác của mặt hàng. | Đổi ngày hiệu lực hoặc ngừng dùng bản kia. |
+| `MEP-MFG-ITEM-PLANNING-INVALID` | 422 | Thông số hoạch định không hợp lệ | Lập hoặc sửa thông số sai: mặt hàng không lưu kho hoặc đã ngừng dùng, mặt hàng đã có thông số, thời gian chờ ngoài 0–1000 ngày, tồn an toàn âm, bội số lô không dương. | Sửa trường được nêu; mặt hàng đã có thì sửa dòng đó. |
+| `MEP-MFG-PLANNED-COST-INVALID` | 422 | Giá kế hoạch không hợp lệ | Nhập giá kế hoạch cho mặt hàng không phải bán thành phẩm hay sản phẩm đang dùng, hoặc giá không dương. | Sửa trường được nêu. |
+
+## Mã lỗi của nhân sự (nhóm `HR`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-HR-EMPLOYEE-INVALID` | 422 | Nhân viên không hợp lệ | Tạo nhân viên, chuyển đơn vị hoặc cho làm lại với đơn vị không có hoặc đã ngừng dùng (ADR 0054). | Chọn đơn vị khác. |
+| `MEP-HR-EMPLOYEE-CODE-TAKEN` | 409 | Mã nhân viên đã có | Mã trùng một nhân viên khác của doanh nghiệp (không phân biệt hoa thường), kể cả người đã nghỉ. | Chọn mã khác. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.
-- Nhóm `API` dành cho lỗi chung ở trên. Module nghiệp vụ dùng nhóm theo **schema** của mình (`SAL`, `PUR`, `INV`, `ACC`, `PLT`, `MD`…), ví dụ `MEP-SAL-CREDIT-LIMIT-EXCEEDED`.
+- Nhóm `API` dành cho lỗi chung ở trên. Module nghiệp vụ dùng nhóm theo **schema** của mình (`SAL`, `PUR`, `INV`, `ACC`, `PLT`, `MD`, `MFG`, `HR`…), ví dụ `MEP-SAL-CREDIT-LIMIT-EXCEEDED`.
 - Mỗi module khai mã lỗi bằng một `enum` cài đặt `vn.mep.platform.kernel.ErrorCode`, đặt trong `internal` của module đó: chỉ module đó ném lỗi này, module khác không phụ thuộc kiểu Java của nó. Hợp đồng công khai là **chuỗi mã** ở file này (và ở `openapi.json`), không phải kiểu Java: giao diện và module khác so khớp chuỗi.
 - **Thêm dòng vào bảng của file này cùng lúc với enum của module** (một mục riêng cho nhóm, cùng cột như bảng trên). Mã đã công bố không đổi tên và không đổi nghĩa; hết dùng thì giữ lại và ghi "không còn dùng".
 - `title` là tiêu đề chung của loại lỗi; câu cụ thể cho người dùng (có tên đơn hàng, số tiền…) ở `detail` của `BusinessException`.

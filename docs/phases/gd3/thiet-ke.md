@@ -1,6 +1,6 @@
 # GĐ 3 · Bản thiết kế: Sản xuất và giá thành
 
-- **Trạng thái:** Đã duyệt (2026-12-23), kể cả 16 quyết định `TK-1`…`TK-16` ở mục 13. Tài liệu 3/4 của GĐ 3; tiếp theo là bộ số liệu cổng (`data/`) rồi code theo lát.
+- **Trạng thái:** Đã duyệt (2026-12-23), kể cả 16 quyết định `TK-1`…`TK-16` ở mục 13. Tài liệu 3/4 của GĐ 3; [bộ số liệu cổng](data/README.md) đã có, tiếp theo là code theo lát.
 - **Đầu vào:** [bản yêu cầu](yeu-cau.md) (mã `D-`, `H-`, `L-`, `CL-`, `G-`, `C-`, `Q-`), [ADR 0051](../../adr/0051-lenh-san-xuat-va-phieu-kho-cua-lenh.md) (lệnh và phiếu kho), [ADR 0052](../../adr/0052-gia-thanh-theo-lenh.md) (giá thành), [ADR 0053](../../adr/0053-mps-mrp-chay-theo-yeu-cau.md) (MPS, MRP), [ADR 0054](../../adr/0054-nguoi-lam-o-xuong-va-nhan-vien-toi-thieu.md) (người làm, nhân viên), [ADR 0055](../../adr/0055-kiem-tra-chat-luong-chan-nhap-kho.md) (chất lượng).
 - **Cách đọc:** mục 1–2 là khung chung; mục 3–8 từng phần; mục 9 là giá thành, phần khó nhất, có ví dụ tính tay; mục 12 chia lát; mục 13 là các quyết định ADR chưa nói, người dùng đã duyệt. Tên bảng và lớp mới thêm vào [`docs/thuat-ngu.md`](../../thuat-ngu.md) ở lát tương ứng.
 
@@ -40,7 +40,7 @@ Không module nghiệp vụ nào gọi `accounting`. Kho và sản xuất hỏi 
 
 ## 3. Nhân viên (`hr`)
 
-Bảng `hr.employee`: `code` (duy nhất, không phân biệt hoa thường, không đổi), `full_name`, `org_unit_id`, `status`. `@AuditTrail`, không xóa. API `/api/employees`; mẫu nhập `EMPLOYEE`. `HrApi`: `employee(id)`, `employeeUsable(id)`, `employeeIdByCode(code)`.
+Bảng `hr.employee`: `code` (duy nhất, không phân biệt hoa thường, không đổi), `full_name`, `org_unit_id`, `status`. `@AuditTrail`, không xóa. API `/api/employees`; mẫu nhập `EMPLOYEE`. `HrApi`: `employee(id)` (trả cả trạng thái, giữ `FOR SHARE`), `employeeIdByCode(code)`.
 
 ## 4. Định mức (`mfg`)
 
@@ -153,7 +153,7 @@ Lúc ghi sổ phiếu nhập: giá kế hoạch hiệu lực ở ngày phiếu; 
 | `acc.cost_allocation_basis` | Đơn vị, khoản mục (`LABOR`, `OVERHEAD`), tiêu thức (`LABOR_HOURS`, `MACHINE_HOURS`, `PIECEWORK`, `MATERIAL_COST`). Thiếu thì theo giờ công |
 | `acc.costing_run` | Chứng từ `COSTING_RUN`: tháng, phương pháp dở dang (`MATERIAL`, `EQUIVALENT_UNITS`), tổng |
 | `acc.cost_sheet` | Một dòng mỗi lệnh: cấp BOM; dở dang đầu và cuối, mỗi số chia ba phần (NVL, nhân công, chung); 621, 622, 627; phần vượt mức; phế liệu; số nhập; số dở dang tương đương; tổng và đơn giá thực tế; giá tạm; chênh lệch |
-| `acc.costing_exclusion` | Phần vượt mức kế toán nhập: lệnh hoặc đơn vị, khoản mục, số tiền, lý do |
+| `acc.costing_exclusion` | Phần vượt mức kế toán nhập: lệnh hoặc đơn vị, **số hiệu tài khoản** (621, 622, 627…), số tiền, lý do. Cần số hiệu để biết ghi Có tài khoản nào |
 | `acc.costing_wip_override` | Dở dang nhập tay: lệnh, số dở dang hoặc số tiền NVL, lý do |
 | `acc.costing_run_allocation` | Chia 622, 627: đơn vị, tài khoản, lệnh, tiêu thức, số tiền |
 | `acc.costing_run_variance` | Chênh lệch theo mặt hàng, kho, nơi đi, số tiền |

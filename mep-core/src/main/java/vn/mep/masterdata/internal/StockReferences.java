@@ -69,6 +69,13 @@ public class StockReferences {
     }
 
     @Transactional
+    public boolean workshopUsable(UUID orgUnitId) {
+        return !jdbc.sql("""
+                        select 1 from md.org_unit where id = :id and unit_type = 'WORKSHOP' and status = 'ACTIVE' for share
+                        """).param("id", orgUnitId).query(Integer.class).list().isEmpty();
+    }
+
+    @Transactional
     public Optional<LocationInfo> location(UUID locationId) {
         return jdbc.sql("select id, warehouse_id, code, status from md.location where id = :id for share")
                 .param("id", locationId)

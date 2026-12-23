@@ -4,12 +4,16 @@
  * BOM, routing, kế hoạch tổng (MPS), MRP, lệnh sản xuất, cấp phát NVL, báo cáo công đoạn, tiến độ, hiệu suất thiết bị (OEE) cơ bản.
  * <p>
  * Chứng từ chính: lệnh sản xuất, phiếu báo công đoạn.<br>
- * Bảng dữ liệu cốt lõi: {@code bom, bom_line, routing, routing_op, work_center, mrp_run, production_order, operation_report}.<br>
- * Gói con (trong {@code internal}): bom, routing, mrp, order, shopfloor.
+ * Bảng dữ liệu cốt lõi: {@code work_center, bom, bom_line, routing, routing_op, item_planning, planned_cost, mrp_run, production_order, operation_report}.<br>
+ * Gói con (trong {@code internal}): workcenter, bom, routing, planning (thông số hoạch định, giá kế hoạch); mrp, order, shopfloor làm ở các lát sau.
+ * <p>
+ * Phụ thuộc thêm {@code inventory}, {@code sales}, {@code purchasing}, {@code hr} khi các lát sau dùng tới (thiết kế GĐ 3 mục 1).
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
-@ApplicationModule(displayName = "Kế hoạch & Sản xuất")
+@ApplicationModule(
+        displayName = "Kế hoạch & Sản xuất",
+        allowedDependencies = {"platform", "platform :: kernel", "masterdata"})
 @NullMarked
 package vn.mep.manufacturing;
 

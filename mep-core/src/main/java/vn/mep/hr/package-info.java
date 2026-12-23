@@ -1,5 +1,5 @@
 /**
- * <b>Nhân sự – Tiền lương</b> – schema PostgreSQL {@code hr}, làm ở GĐ 4.
+ * <b>Nhân sự – Tiền lương</b> – schema PostgreSQL {@code hr}, làm ở GĐ 4; nhân viên tối thiểu làm sớm từ GĐ 3 (ADR 0054).
  * <p>
  * Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thời gian và lương sản phẩm, bảo hiểm, thuế TNCN.
  * <p>
@@ -9,7 +9,9 @@
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
-@ApplicationModule(displayName = "Nhân sự – Tiền lương")
+@ApplicationModule(
+        displayName = "Nhân sự – Tiền lương",
+        allowedDependencies = {"platform", "platform :: kernel", "masterdata"})
 @NullMarked
 package vn.mep.hr;
 

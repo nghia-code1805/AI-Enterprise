@@ -150,6 +150,12 @@ public interface MasterDataApi {
     /** Kho của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
     Optional<WarehouseInfo> warehouse(UUID warehouseId);
 
+    /**
+     * Đơn vị có trong tenant hiện tại, loại phân xưởng ({@code WORKSHOP}) và đang dùng; đọc kèm khóa chia sẻ như {@link #item}. Dùng cho
+     * trung tâm công việc và lệnh sản xuất (GĐ 3).
+     */
+    boolean workshopUsable(UUID orgUnitId);
+
     /** Vị trí của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
     Optional<LocationInfo> location(UUID locationId);
 
