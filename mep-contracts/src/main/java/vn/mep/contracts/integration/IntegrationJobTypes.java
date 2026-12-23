@@ -6,5 +6,11 @@ public final class IntegrationJobTypes {
     /** Phát hành một hóa đơn GTGT điện tử; nội dung là {@link EInvoiceIssueRequest}, kết quả là {@link EInvoiceIssued}. */
     public static final String EINVOICE_ISSUE = "EINVOICE_ISSUE";
 
+    /**
+     * Phát hành một hóa đơn điều chỉnh giảm cho hóa đơn đã phát hành; nội dung là {@link EInvoiceAdjustRequest}, kết quả là
+     * {@link EInvoiceIssued} của hóa đơn điều chỉnh.
+     */
+    public static final String EINVOICE_ADJUST = "EINVOICE_ADJUST";
+
     private IntegrationJobTypes() {}
 }

@@ -1,6 +1,7 @@
 package vn.mep.integration.einvoice;
 
 import java.util.UUID;
+import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
 import vn.mep.contracts.integration.EInvoiceIssued;
 
@@ -19,6 +20,12 @@ public interface EInvoiceProvider {
      * @throws EInvoiceUnavailableException không biết chắc kết quả hoặc nhà cung cấp tạm thời không dùng được: gateway thử lại
      */
     Outcome issue(UUID requestId, UUID tenantId, EInvoiceIssueRequest request);
+
+    /**
+     * Phát hành hóa đơn điều chỉnh giảm cho một hóa đơn đã phát hành (hàng bán bị trả lại, giảm giá). Cùng quy tắc với {@link #issue}:
+     * chống trùng theo {@code requestId}, chỉ từ chối khi chắc chắn chưa phát hành gì.
+     */
+    Outcome adjust(UUID requestId, UUID tenantId, EInvoiceAdjustRequest request);
 
     /** Kết quả cuối của một lần phát hành. */
     sealed interface Outcome {

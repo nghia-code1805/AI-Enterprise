@@ -276,6 +276,11 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-SAL-INVOICE-INVALID` | 422 | Hóa đơn bán không hợp lệ | Lập, sửa, trình hoặc duyệt hóa đơn bán: thiếu dòng, dòng giao hàng không có, bị đảo, của khách hàng hay đơn vị khác, trùng dòng, tổng bằng 0, khách hàng hoặc đơn vị không dùng được, pháp nhân bán hàng chưa có mã số thuế. | Sửa theo `errors[]`; thiếu mã số thuế thì khai ở cây tổ chức. |
 | `MEP-SAL-INVOICE-QUANTITY-EXCEEDED` | 409 | Vượt số đã giao chưa lập hóa đơn | Số lượng của dòng vượt phần đã giao chưa lập hóa đơn, kể cả khi một hóa đơn khác vừa được duyệt trước. | Tải lại danh sách dòng giao hàng, giảm số lượng rồi trình lại. |
 | `MEP-SAL-EINVOICE-INVALID-STATE` | 409 | Trạng thái hóa đơn điện tử không cho phép | Gửi lại hóa đơn điện tử khi nó không ở `FAILED` (đang chờ phát hành hoặc đã phát hành). | Tải lại hóa đơn; đang chờ thì đợi kết quả. |
+| `MEP-SAL-RETURN-INVALID` | 422 | Chứng từ trả lại không hợp lệ | Lập, sửa, trình hoặc duyệt chứng từ hàng trả lại, giảm giá: hóa đơn gốc không có hoặc chưa phát hành, dòng không thuộc hóa đơn, nhập sai số lượng hay số tiền theo loại chứng từ, kho nhận không dùng được, tổng giảm bằng 0. | Sửa theo `errors[]`. |
+| `MEP-SAL-RETURN-EXCEEDS-INVOICE` | 409 | Vượt phần còn lại của hóa đơn | Số lượng trả hoặc số tiền giảm vượt phần còn lại của dòng hóa đơn gốc, kể cả khi một chứng từ khác vừa được duyệt trước. | Xem lại phần còn lại (`GET /api/sales-returns/returnable-lines`), giảm số rồi trình lại. |
+| `MEP-SAL-RETURN-STALE` | 409 | Số liệu trả lại đã cũ | Lúc duyệt, số tiền tính lại khác chứng từ vì phần còn lại của hóa đơn gốc vừa đổi. | Trả chứng từ về nháp rồi trình lại. |
+| `MEP-SAL-RETURN-NOT-OPEN` | 409 | Chứng từ trả lại không nhận hàng | Lập, trình hoặc duyệt phiếu nhập kho từ chứng từ chưa duyệt, hoặc từ chứng từ chỉ giảm giá. | Duyệt chứng từ trả lại trước. |
+| `MEP-SAL-RETURN-RECEIPT-EXCEEDS` | 409 | Nhập vượt số trả lại | Số nhập kho vượt số trả lại chưa về kho. | Giảm số lượng của phiếu nhập. |
 
 ## Quy tắc đặt mã cho module
 

@@ -42,6 +42,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
 
 /**
@@ -111,11 +112,24 @@ class EInvoiceGatewayIT {
         @Bean
         EInvoiceProvider switchableProvider(
                 JdbcClient jdbc, Clock clock, org.springframework.transaction.support.TransactionTemplate tx) {
-            return (requestId, tenantId, request) -> tx.execute(status -> new SimulatedEInvoiceProvider(
+            return new EInvoiceProvider() {
+                private SimulatedEInvoiceProvider current() {
+                    return new SimulatedEInvoiceProvider(
                             jdbc,
                             clock,
-                            new EInvoiceProperties("simulated", new EInvoiceProperties.Simulated(MODE.get(), "TAA")))
-                    .issue(requestId, tenantId, request));
+                            new EInvoiceProperties("simulated", new EInvoiceProperties.Simulated(MODE.get(), "TAA")));
+                }
+
+                @Override
+                public Outcome issue(UUID requestId, UUID tenantId, EInvoiceIssueRequest request) {
+                    return tx.execute(status -> current().issue(requestId, tenantId, request));
+                }
+
+                @Override
+                public Outcome adjust(UUID requestId, UUID tenantId, EInvoiceAdjustRequest request) {
+                    return tx.execute(status -> current().adjust(requestId, tenantId, request));
+                }
+            };
         }
     }
 
@@ -215,6 +229,42 @@ class EInvoiceGatewayIT {
         assertThat(json.readTree(CORE_CALLS.getLast()).path("outcome").asString())
                 .isEqualTo("FAILED");
         assertThat(json.readTree(CORE_CALLS.getLast()).path("error").asString()).isNotBlank();
+    }
+
+    /** Hóa đơn điều chỉnh giảm: cùng dãy số, ghi âm, trỏ về hóa đơn gốc; chống trùng như hóa đơn thường. */
+    @Test
+    void anAdjustmentIsIssuedAsANegativeInvoiceReferringToTheOriginal() throws Exception {
+        UUID job = UUID.randomUUID();
+        String payload = """
+                {"returnId":"0193a000-0000-7000-8000-000000000002","docNo":"TL-2026-000001","docDate":"2026-06-15",
+                 "reason":"Hàng lỗi","original":{"series":"1C26TAA","number":"00000009","issuedOn":"2026-06-10","lookupCode":null},
+                 "seller":{"name":"Công ty A","taxCode":"0101234567","address":null},
+                 "buyer":{"name":"Khách B","taxCode":null,"address":null},
+                 "lines":[{"lineNo":1,"itemCode":"HH01","itemName":"Ghế","unit":"Cái","quantity":"2.0000","amount":"200000",
+                   "vatCategory":"STANDARD","vatRate":"10.0000","vatAmount":"20000"}],
+                 "amount":"200000","vatAmount":"20000","totalAmount":"220000"}
+                """;
+        String body = "{\"jobId\":\"" + job + "\",\"jobType\":\"EINVOICE_ADJUST\",\"tenantId\":\"" + UUID.randomUUID()
+                + "\",\"payload\":" + payload + "}";
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/integration/jobs")
+                            .with(worker())
+                            .header("Idempotency-Key", job.toString())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isAccepted());
+            worker.run();
+        }
+        assertThat(CORE_CALLS).hasSize(1);
+        String xml = new String(
+                Base64.getDecoder()
+                        .decode(json.readTree(CORE_CALLS.getFirst())
+                                .path("documentBase64")
+                                .asString()),
+                StandardCharsets.UTF_8);
+        assertThat(xml)
+                .contains("<SHDCLQuan>00000009</SHDCLQuan>", "<GChu>Hàng lỗi</GChu>")
+                .contains("<SLuong>-2</SLuong>", "<TgTTTBSo>-220000</TgTTTBSo>");
     }
 
     /** Gateway chết sau khi nhà cung cấp đã phát hành mà chưa kịp ghi: gọi lại cùng khóa trả đúng hóa đơn cũ. */

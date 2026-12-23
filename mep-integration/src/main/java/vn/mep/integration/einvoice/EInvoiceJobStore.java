@@ -36,7 +36,7 @@ class EInvoiceJobStore {
     }
 
     /** Việc cần gọi nhà cung cấp. */
-    record ToIssue(UUID id, UUID tenantId, String payload, int attempts) {}
+    record ToIssue(UUID id, UUID tenantId, String jobType, String payload, int attempts) {}
 
     /** Việc đã có kết quả, cần báo lõi. */
     record ToReport(
@@ -67,12 +67,14 @@ class EInvoiceJobStore {
 
     @Transactional
     Optional<ToIssue> claimToIssue() {
-        return jdbc.sql(claim("status = 'RECEIVED'") + " returning id, tenant_id, payload::text as payload, attempts")
+        return jdbc.sql(claim("status = 'RECEIVED'")
+                        + " returning id, tenant_id, job_type, payload::text as payload, attempts")
                 .param("lease", lease())
                 .param("now", now())
                 .query((rs, row) -> new ToIssue(
                         rs.getObject("id", UUID.class),
                         rs.getObject("tenant_id", UUID.class),
+                        rs.getString("job_type"),
                         rs.getString("payload"),
                         rs.getInt("attempts")))
                 .optional();

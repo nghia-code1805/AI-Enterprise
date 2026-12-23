@@ -12,7 +12,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
+import vn.mep.contracts.integration.IntegrationJobTypes;
 import vn.mep.contracts.integration.IntegrationOutcome;
 import vn.mep.contracts.integration.IntegrationResultRequest;
 import vn.mep.integration.core.CoreApiClient;
@@ -70,8 +72,11 @@ public class EInvoiceWorker {
     private void issue(ToIssue job) {
         EInvoiceProvider.Outcome outcome;
         try {
-            EInvoiceIssueRequest request = json.readValue(job.payload(), EInvoiceIssueRequest.class);
-            outcome = provider.issue(job.id(), job.tenantId(), request);
+            outcome = IntegrationJobTypes.EINVOICE_ADJUST.equals(job.jobType())
+                    ? provider.adjust(
+                            job.id(), job.tenantId(), json.readValue(job.payload(), EInvoiceAdjustRequest.class))
+                    : provider.issue(
+                            job.id(), job.tenantId(), json.readValue(job.payload(), EInvoiceIssueRequest.class));
         } catch (EInvoiceUnavailableException e) {
             log.warn(
                     "Nhà cung cấp hóa đơn chưa phát hành được việc {} (lần {}): {}",

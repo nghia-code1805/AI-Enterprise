@@ -1,5 +1,6 @@
 package vn.mep.integration.einvoice;
 
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,9 @@ import vn.mep.contracts.integration.IntegrationJobTypes;
 @RestController
 @RequestMapping("/api/integration/jobs")
 public class IntegrationJobController {
+
+    private static final Set<String> SUPPORTED =
+            Set.of(IntegrationJobTypes.EINVOICE_ISSUE, IntegrationJobTypes.EINVOICE_ADJUST);
 
     private final EInvoiceJobStore store;
 
@@ -47,10 +51,11 @@ public class IntegrationJobController {
         if (!jobId.toString().equals(idempotencyKey)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key phải là id của việc");
         }
-        if (!IntegrationJobTypes.EINVOICE_ISSUE.equals(request.jobType())) {
+        String jobType = request.jobType();
+        if (jobType == null || !SUPPORTED.contains(jobType)) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Loại việc chưa hỗ trợ");
         }
-        store.receive(jobId, tenantId, IntegrationJobTypes.EINVOICE_ISSUE, payload.toString());
+        store.receive(jobId, tenantId, jobType, payload.toString());
         return ResponseEntity.accepted().build();
     }
 }

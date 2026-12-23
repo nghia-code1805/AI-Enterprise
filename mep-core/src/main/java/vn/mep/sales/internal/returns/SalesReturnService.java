@@ -1,0 +1,515 @@
+package vn.mep.sales.internal.returns;
+
+import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.mep.contracts.integration.EInvoiceAdjustRequest;
+import vn.mep.contracts.integration.EInvoiceIssued;
+import vn.mep.contracts.integration.IntegrationJobTypes;
+import vn.mep.masterdata.MasterDataApi;
+import vn.mep.masterdata.WarehouseType;
+import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DocumentErrorCode;
+import vn.mep.platform.kernel.DocumentStatus;
+import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.IntegrationJobs;
+import vn.mep.sales.events.SalesReturned;
+import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.invoice.EInvoiceParties;
+import vn.mep.sales.internal.invoice.EInvoiceState;
+import vn.mep.sales.internal.invoice.EInvoiceStatus;
+import vn.mep.sales.internal.invoice.IssuedInvoices;
+import vn.mep.sales.internal.invoice.SalesInvoice;
+import vn.mep.sales.internal.returns.ReturnBalances.InvoiceLine;
+
+/**
+ * Hàng bán bị trả lại và giảm giá sau bán (thiết kế GĐ 2 mục 6.6, ADR 0048 và 0049): lập, sửa, xóa nháp, trình
+ * ({@code sales.return:create}), duyệt, trả về và gửi lại hóa đơn điều chỉnh ({@code :approve}), xem ({@code :read}).
+ * <ul>
+ *   <li>Của đúng một hóa đơn đã phát hành; mỗi dòng một dòng hóa đơn. Số tiền trả lại do hệ thống tính từ phần còn lại của dòng hóa đơn
+ *       (sau các lần trả, giảm đã duyệt), thuế theo thuế suất gốc.</li>
+ *   <li>Mỗi lần duyệt khóa hóa đơn gốc rồi tính lại: vượt phần còn lại thì {@code RETURN_EXCEEDS_INVOICE}, số tiền đã đổi thì
+ *       {@code RETURN_STALE}.</li>
+ *   <li>Duyệt đủ cấp: tạo việc phát hành hóa đơn điều chỉnh cùng transaction; SAL-RET phát khi đã phát hành
+ *       ({@link EInvoiceAdjustHandler}). Hàng về kho bằng phiếu nhập lập từ chứng từ ({@link SalesReturnStockSource}).</li>
+ * </ul>
+ */
+@Service
+public class SalesReturnService {
+
+    static final String TOPIC = "sal.sales_return";
+
+    private final SalesReturnRepository returns;
+    private final ReturnBalances balances;
+    private final IssuedInvoices invoices;
+    private final EInvoiceState einvoices;
+    private final EInvoiceParties parties;
+    private final IntegrationJobs jobs;
+    private final DocumentLifecycle lifecycle;
+    private final MasterDataApi masterData;
+    private final PlatformApi platform;
+    private final EntityManager entityManager;
+
+    SalesReturnService(
+            SalesReturnRepository returns,
+            ReturnBalances balances,
+            IssuedInvoices invoices,
+            EInvoiceState einvoices,
+            EInvoiceParties parties,
+            IntegrationJobs jobs,
+            DocumentLifecycle lifecycle,
+            MasterDataApi masterData,
+            PlatformApi platform,
+            EntityManager entityManager) {
+        this.returns = returns;
+        this.balances = balances;
+        this.invoices = invoices;
+        this.einvoices = einvoices;
+        this.parties = parties;
+        this.jobs = jobs;
+        this.lifecycle = lifecycle;
+        this.masterData = masterData;
+        this.platform = platform;
+        this.entityManager = entityManager;
+    }
+
+    /** Một dòng: {@code quantity} (đơn vị cơ sở) khi trả lại hàng, {@code amount} (VND trước thuế) khi giảm giá. */
+    public record LineInput(
+            UUID invoiceLineId,
+            @Nullable BigDecimal quantity,
+            @Nullable BigDecimal amount) {
+
+        public LineInput {
+            Objects.requireNonNull(invoiceLineId, "invoiceLineId");
+        }
+    }
+
+    /** Nội dung chứng từ; {@code warehouseId} chỉ khi trả lại hàng. */
+    public record ReturnContent(LocalDate docDate, @Nullable UUID warehouseId, String reason, List<LineInput> lines) {
+
+        public ReturnContent {
+            Objects.requireNonNull(docDate, "docDate");
+            Objects.requireNonNull(reason, "reason");
+            lines = List.copyOf(lines);
+        }
+    }
+
+    /** Dòng hóa đơn còn trả lại hoặc giảm giá được. */
+    public record ReturnableLine(
+            UUID invoiceLineId,
+            int lineNo,
+            UUID itemId,
+            BigDecimal remainingQuantity,
+            BigDecimal remainingAmount,
+            BigDecimal remainingVat) {}
+
+    @PreAuthorize("hasAuthority('sales.return:read')")
+    @Transactional(readOnly = true)
+    public Page<SalesReturn> page(
+            LocalDate from,
+            LocalDate to,
+            @Nullable DocumentStatus status,
+            @Nullable UUID invoiceId,
+            Pageable pageable) {
+        if (from.isAfter(to)) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER,
+                    "Khoảng ngày không hợp lệ.",
+                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
+        }
+        return returns.search(from, to, status, invoiceId, pageable);
+    }
+
+    @PreAuthorize("hasAuthority('sales.return:read')")
+    @Transactional(readOnly = true)
+    public SalesReturn get(UUID id) {
+        return loaded(find(id));
+    }
+
+    /** Phần còn trả lại hoặc giảm giá được của từng dòng hóa đơn đã phát hành. */
+    @PreAuthorize("hasAuthority('sales.return:read')")
+    @Transactional(readOnly = true)
+    public List<ReturnableLine> returnableLines(UUID invoiceId) {
+        invoice(invoiceId);
+        return balances.invoiceLines(invoiceId, null).stream()
+                .map(line -> new ReturnableLine(
+                        line.id(),
+                        line.lineNo(),
+                        line.itemId(),
+                        line.remainingQuantity(),
+                        line.remainingAmount(),
+                        line.remainingVat()))
+                .toList();
+    }
+
+    /** Tệp XML của hóa đơn điều chỉnh đã phát hành. */
+    @PreAuthorize("hasAuthority('sales.return:read')")
+    @Transactional(readOnly = true)
+    public byte[] einvoiceXml(UUID id) {
+        find(id);
+        return einvoices
+                .document(EInvoiceState.Owner.SALES_RETURN, id)
+                .orElseThrow(() -> new BusinessException(
+                        CommonErrorCode.NOT_FOUND, "Chứng từ chưa có tệp hóa đơn điều chỉnh " + id));
+    }
+
+    /** @throws BusinessException {@code RETURN_INVALID}, {@code RETURN_EXCEEDS_INVOICE} */
+    @PreAuthorize("hasAuthority('sales.return:create')")
+    @Transactional
+    public SalesReturn create(SalesReturnKind kind, UUID invoiceId, ReturnContent content) {
+        SalesInvoice invoice = invoice(invoiceId);
+        List<SalesReturnLine.Content> lines = lines(kind, invoiceId, null, content);
+        SalesReturn saved = returns.saveAndFlush(new SalesReturn(
+                new SalesReturn.Origin(kind, invoiceId, invoice.getOrgUnitId(), invoice.getCustomerId()),
+                content.docDate(),
+                content.warehouseId(),
+                content.reason(),
+                lines));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /** @throws BusinessException {@code RETURN_INVALID}, {@code RETURN_EXCEEDS_INVOICE}, {@code CONFLICT} */
+    @PreAuthorize("hasAuthority('sales.return:create')")
+    @Transactional
+    public SalesReturn update(UUID id, long expectedVersion, ReturnContent content) {
+        SalesReturn salesReturn = returns.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(salesReturn, expectedVersion + 1);
+        requireDraft(salesReturn);
+        List<SalesReturnLine.Content> lines = lines(salesReturn.getKind(), salesReturn.getInvoiceId(), id, content);
+        salesReturn.changeHeader(content.docDate(), content.warehouseId(), content.reason());
+        salesReturn.replaceLines(lines);
+        SalesReturn saved = returns.saveAndFlush(salesReturn);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('sales.return:create')")
+    @Transactional
+    public void delete(UUID id, long expectedVersion) {
+        SalesReturn salesReturn = find(id);
+        ETags.requireVersion(salesReturn, expectedVersion);
+        requireDraft(salesReturn);
+        returns.delete(salesReturn);
+        returns.flush();
+        platform.notifyChange(TOPIC, id);
+    }
+
+    /** Trình: tính lại số tiền theo phần còn lại hiện tại của hóa đơn gốc. */
+    @PreAuthorize("hasAuthority('sales.return:create')")
+    @Transactional
+    public SalesReturn submit(UUID id, @Nullable String comment) {
+        SalesReturn salesReturn = returns.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        loaded(salesReturn);
+        requireDraft(salesReturn);
+        salesReturn.replaceLines(lines(salesReturn.getKind(), salesReturn.getInvoiceId(), id, contentOf(salesReturn)));
+        parties.seller(salesReturn.getOrgUnitId());
+        lifecycle.submit(salesReturn, comment);
+        SalesReturn saved = returns.saveAndFlush(salesReturn);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Duyệt một cấp; duyệt đủ cấp thì gửi phát hành hóa đơn điều chỉnh.
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code RETURN_INVALID}, {@code RETURN_EXCEEDS_INVOICE}, {@code RETURN_STALE}, lỗi
+     *     của khung chứng từ
+     */
+    @PreAuthorize("hasAuthority('sales.return:approve')")
+    @Transactional
+    public SalesReturn approve(
+            UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
+        SalesReturn salesReturn = find(id);
+        ETags.requireVersion(salesReturn, expectedVersion);
+        loaded(salesReturn);
+        invoices.lock(salesReturn.getInvoiceId());
+        requireCurrent(
+                salesReturn, lines(salesReturn.getKind(), salesReturn.getInvoiceId(), id, contentOf(salesReturn)));
+        DocumentStatus status = lifecycle.approve(salesReturn, comment, exceptionReason);
+        SalesReturn saved = returns.saveAndFlush(salesReturn);
+        if (status == DocumentStatus.APPROVED) {
+            UUID job =
+                    jobs.create(IntegrationJobTypes.EINVOICE_ADJUST, SalesReturned.DOCUMENT_TYPE, id, payload(saved));
+            einvoices.pending(EInvoiceState.Owner.SALES_RETURN, id, job);
+            entityManager.refresh(saved);
+        }
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    @PreAuthorize("hasAuthority('sales.return:approve')")
+    @Transactional
+    public SalesReturn returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
+        SalesReturn salesReturn = find(id);
+        ETags.requireVersion(salesReturn, expectedVersion);
+        lifecycle.returnToDraft(salesReturn, comment);
+        SalesReturn saved = returns.saveAndFlush(salesReturn);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Gửi lại hóa đơn điều chỉnh phát hành lỗi; cùng quy tắc và thứ tự khóa với hóa đơn bán (việc trước, chứng từ sau).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code EINVOICE_INVALID_STATE}
+     */
+    @PreAuthorize("hasAuthority('sales.return:approve')")
+    @Transactional
+    public SalesReturn reissue(UUID id, long expectedVersion) {
+        SalesReturn salesReturn = find(id);
+        ETags.requireVersion(salesReturn, expectedVersion);
+        requireFailed(salesReturn);
+        UUID job = jobs.resend(
+                Objects.requireNonNull(salesReturn.getEinvoiceJobId(), "einvoiceJobId"), payload(salesReturn));
+        entityManager.detach(salesReturn);
+        SalesReturn locked = returns.findForUpdate(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(locked, expectedVersion);
+        requireFailed(locked);
+        einvoices.pending(EInvoiceState.Owner.SALES_RETURN, id, job);
+        entityManager.refresh(locked);
+        platform.notifyChange(TOPIC, id);
+        return loaded(locked);
+    }
+
+    @PreAuthorize("hasAuthority('sales.return:read')")
+    @Transactional(readOnly = true)
+    public List<DocumentHistoryEntry> history(UUID id) {
+        return lifecycle.history(find(id));
+    }
+
+    /** Kiểm nội dung và tính số tiền từng dòng theo phần còn lại của hóa đơn gốc. */
+    private List<SalesReturnLine.Content> lines(
+            SalesReturnKind kind, UUID invoiceId, @Nullable UUID self, ReturnContent content) {
+        List<FieldViolation> violations = new ArrayList<>();
+        List<FieldViolation> exceeded = new ArrayList<>();
+        checkWarehouse(kind, content.warehouseId(), violations);
+        if (content.lines().isEmpty()) {
+            violations.add(new FieldViolation("lines", "Chứng từ cần ít nhất một dòng."));
+        }
+        Map<UUID, InvoiceLine> invoiceLines = new HashMap<>();
+        for (InvoiceLine line : balances.invoiceLines(invoiceId, self)) {
+            invoiceLines.put(line.id(), line);
+        }
+        Set<UUID> seen = new HashSet<>();
+        List<SalesReturnLine.Content> lines = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (int i = 0; i < content.lines().size(); i++) {
+            LineInput input = content.lines().get(i);
+            String path = "lines[" + i + "].";
+            InvoiceLine line = invoiceLines.get(input.invoiceLineId());
+            if (line == null || !seen.add(input.invoiceLineId())) {
+                violations.add(new FieldViolation(
+                        path + "invoiceLineId", "Không phải dòng của hóa đơn gốc, hoặc đã có ở dòng khác."));
+                continue;
+            }
+            SalesReturnLine.Content computed = kind == SalesReturnKind.RETURN
+                    ? returned(line, input, path, violations, exceeded)
+                    : reduced(line, input, path, violations, exceeded);
+            if (computed != null) {
+                lines.add(computed);
+                total = total.add(computed.amount()).add(computed.vatAmount());
+            }
+        }
+        if (violations.isEmpty() && exceeded.isEmpty() && total.signum() == 0) {
+            violations.add(new FieldViolation("lines", "Tổng giảm phải lớn hơn 0."));
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(SalesErrorCode.RETURN_INVALID, "Chứng từ trả lại không hợp lệ.", violations);
+        }
+        if (!exceeded.isEmpty()) {
+            throw new BusinessException(
+                    SalesErrorCode.RETURN_EXCEEDS_INVOICE, "Vượt phần còn lại của hóa đơn gốc.", exceeded);
+        }
+        return lines;
+    }
+
+    private static SalesReturnLine.@Nullable Content returned(
+            InvoiceLine line,
+            LineInput input,
+            String path,
+            List<FieldViolation> violations,
+            List<FieldViolation> exceeded) {
+        BigDecimal quantity = input.quantity();
+        if (quantity == null
+                || quantity.signum() <= 0
+                || quantity.stripTrailingZeros().scale() > Amounts.QUANTITY_SCALE
+                || input.amount() != null) {
+            violations.add(new FieldViolation(
+                    path + "quantity",
+                    "Trả lại hàng: nhập số lượng lớn hơn 0, tối đa bốn chữ số lẻ; số tiền do hệ thống tính."));
+            return null;
+        }
+        if (quantity.compareTo(line.remainingQuantity()) > 0) {
+            exceeded.add(new FieldViolation(
+                    path + "quantity",
+                    "Hóa đơn chỉ còn "
+                            + line.remainingQuantity().stripTrailingZeros().toPlainString()
+                            + " (đơn vị cơ sở) chưa trả."));
+            return null;
+        }
+        return line.returned(quantity);
+    }
+
+    private static SalesReturnLine.@Nullable Content reduced(
+            InvoiceLine line,
+            LineInput input,
+            String path,
+            List<FieldViolation> violations,
+            List<FieldViolation> exceeded) {
+        BigDecimal amount = input.amount();
+        if (amount == null
+                || amount.signum() <= 0
+                || amount.stripTrailingZeros().scale() > Amounts.VND_SCALE
+                || input.quantity() != null) {
+            violations.add(new FieldViolation(
+                    path + "amount", "Giảm giá: nhập số tiền VND nguyên lớn hơn 0, không nhập số lượng."));
+            return null;
+        }
+        if (amount.compareTo(line.remainingAmount()) > 0) {
+            exceeded.add(new FieldViolation(
+                    path + "amount",
+                    "Dòng hóa đơn chỉ còn " + line.remainingAmount().toPlainString() + " đồng trước thuế."));
+            return null;
+        }
+        return line.reduced(amount);
+    }
+
+    private void checkWarehouse(SalesReturnKind kind, @Nullable UUID warehouseId, List<FieldViolation> violations) {
+        if (kind == SalesReturnKind.ALLOWANCE) {
+            if (warehouseId != null) {
+                violations.add(new FieldViolation("warehouseId", "Giảm giá không có hàng về kho."));
+            }
+            return;
+        }
+        boolean usable = warehouseId != null
+                && masterData
+                        .warehouse(warehouseId)
+                        .filter(warehouse -> warehouse.active() && warehouse.type() != WarehouseType.CONSIGNMENT)
+                        .isPresent();
+        if (!usable) {
+            violations.add(
+                    new FieldViolation("warehouseId", "Chọn kho nhận hàng đang dùng, không phải kho hàng gửi bán."));
+        }
+    }
+
+    /** Số tiền của chứng từ phải bằng số tính lại dưới khóa hóa đơn. */
+    private static void requireCurrent(SalesReturn salesReturn, List<SalesReturnLine.Content> recomputed) {
+        List<SalesReturnLine> current = salesReturn.sortedLines();
+        for (int i = 0; i < current.size(); i++) {
+            if (current.get(i).getAmount().compareTo(recomputed.get(i).amount()) != 0
+                    || current.get(i).getVatAmount().compareTo(recomputed.get(i).vatAmount()) != 0) {
+                throw new BusinessException(
+                        SalesErrorCode.RETURN_STALE,
+                        "Phần còn lại của hóa đơn gốc vừa đổi vì một chứng từ khác được duyệt. Trả chứng từ về nháp rồi trình"
+                                + " lại.");
+            }
+        }
+    }
+
+    private EInvoiceAdjustRequest payload(SalesReturn salesReturn) {
+        SalesInvoice invoice = invoice(salesReturn.getInvoiceId());
+        Map<UUID, String> categories = new HashMap<>();
+        invoice.sortedLines()
+                .forEach(line ->
+                        categories.put(line.requireId(), line.getVatCategory().name()));
+        List<EInvoiceAdjustRequest.Line> lines = new ArrayList<>();
+        for (SalesReturnLine line : salesReturn.sortedLines()) {
+            EInvoiceParties.Item item = parties.item(line.getItemId());
+            lines.add(new EInvoiceAdjustRequest.Line(
+                    line.getLineNo(),
+                    item.code(),
+                    item.name(),
+                    item.unit(),
+                    line.getQuantity(),
+                    line.getAmount(),
+                    Objects.requireNonNull(categories.get(line.getInvoiceLineId()), "vatCategory"),
+                    line.getVatRate(),
+                    line.getVatAmount()));
+        }
+        return new EInvoiceAdjustRequest(
+                salesReturn.requireId(),
+                Objects.requireNonNull(salesReturn.getDocNo(), "docNo"),
+                salesReturn.getDocDate(),
+                salesReturn.getReason(),
+                new EInvoiceIssued(
+                        Objects.requireNonNull(invoice.getEinvoiceSeries(), "einvoiceSeries"),
+                        Objects.requireNonNull(invoice.getEinvoiceNo(), "einvoiceNo"),
+                        Objects.requireNonNull(invoice.getEinvoiceDate(), "einvoiceDate"),
+                        invoice.getEinvoiceLookupCode()),
+                parties.seller(salesReturn.getOrgUnitId()),
+                parties.buyer(salesReturn.getCustomerId()),
+                lines,
+                salesReturn.getAmount(),
+                salesReturn.getVatAmount(),
+                salesReturn.getTotalAmount());
+    }
+
+    private SalesInvoice invoice(UUID invoiceId) {
+        return invoices.find(invoiceId)
+                .orElseThrow(() -> new BusinessException(
+                        SalesErrorCode.RETURN_INVALID,
+                        "Chứng từ trả lại không hợp lệ.",
+                        List.of(new FieldViolation(
+                                "invoiceId", "Không có hóa đơn này, hoặc hóa đơn chưa phát hành."))));
+    }
+
+    private static ReturnContent contentOf(SalesReturn salesReturn) {
+        boolean goods = salesReturn.getKind() == SalesReturnKind.RETURN;
+        return new ReturnContent(
+                salesReturn.getDocDate(),
+                salesReturn.getWarehouseId(),
+                salesReturn.getReason(),
+                salesReturn.sortedLines().stream()
+                        .map(line -> new LineInput(
+                                line.getInvoiceLineId(), line.getQuantity(), goods ? null : line.getAmount()))
+                        .toList());
+    }
+
+    private static void requireDraft(SalesReturn salesReturn) {
+        if (salesReturn.getStatus() != DocumentStatus.DRAFT) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa, xóa được chứng từ trả lại còn nháp.");
+        }
+    }
+
+    private static void requireFailed(SalesReturn salesReturn) {
+        if (salesReturn.getEinvoiceStatus() != EInvoiceStatus.FAILED) {
+            throw new BusinessException(
+                    SalesErrorCode.EINVOICE_INVALID_STATE, "Chỉ gửi lại được hóa đơn điều chỉnh phát hành lỗi.");
+        }
+    }
+
+    private SalesReturn find(UUID id) {
+        return returns.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static SalesReturn loaded(SalesReturn salesReturn) {
+        salesReturn.sortedLines();
+        return salesReturn;
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ trả lại " + id);
+    }
+}

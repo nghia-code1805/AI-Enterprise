@@ -1,7 +1,6 @@
 package vn.mep.sales.internal.invoice;
 
 import jakarta.persistence.EntityManager;
-import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -23,9 +22,9 @@ import vn.mep.sales.internal.SalesErrorCode;
  * hành.
  */
 @Component
-class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIssued> {
+public class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIssued> {
 
-    static final String UNDELIVERED_MESSAGE =
+    public static final String UNDELIVERED_MESSAGE =
             "Chưa gửi được tới cổng hóa đơn điện tử sau nhiều lần thử. Gửi lại khi cổng hoạt động trở lại.";
 
     private final SalesInvoiceRepository invoices;
@@ -65,8 +64,12 @@ class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIssued> {
         }
         switch (result.outcome()) {
             case SUCCEEDED -> issued(invoice, result);
-            case REJECTED -> state.failed(id, Objects.requireNonNullElse(result.error(), "Bị từ chối phát hành."));
-            case UNDELIVERED -> state.failed(id, UNDELIVERED_MESSAGE);
+            case REJECTED ->
+                state.failed(
+                        EInvoiceState.Owner.INVOICE,
+                        id,
+                        Objects.requireNonNullElse(result.error(), "Bị từ chối phát hành."));
+            case UNDELIVERED -> state.failed(EInvoiceState.Owner.INVOICE, id, UNDELIVERED_MESSAGE);
         }
         platform.notifyChange(SalesInvoiceService.TOPIC, id);
     }
@@ -74,12 +77,7 @@ class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIssued> {
     private void issued(SalesInvoice invoice, Result<EInvoiceIssued> result) {
         UUID id = invoice.requireId();
         EInvoiceIssued issued = Objects.requireNonNull(result.data(), "data");
-        LocalDate dueDate = issued.issuedOn().plusDays(invoice.getPaymentTermDays());
-        state.issued(id, issued, dueDate);
-        byte[] document = result.document();
-        if (document != null) {
-            state.storeDocument(id, document, Objects.requireNonNull(result.documentSha256(), "documentSha256"));
-        }
+        state.issued(EInvoiceState.Owner.INVOICE, id, issued, result.document(), result.documentSha256());
         entityManager.refresh(invoice);
         platform.publish(
                 SalesInvoiceIssued.EVENT_TYPE,
@@ -93,7 +91,7 @@ class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIssued> {
                         invoice.getOrgUnitId(),
                         invoice.getCustomerId(),
                         Objects.requireNonNull(invoice.getDocNo(), "docNo"),
-                        dueDate,
+                        Objects.requireNonNull(invoice.getDueDate(), "dueDate"),
                         invoice.getTotalAmount(),
                         invoice.getAmount(),
                         invoice.getVatAmount()));

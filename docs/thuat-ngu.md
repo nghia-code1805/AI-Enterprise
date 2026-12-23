@@ -83,7 +83,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Hóa đơn bán (GTGT, điện tử; `SALES_INVOICE`, số `HDB`; GĐ 2 lát 4) | `SalesInvoice`, `SalesInvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
 | Trạng thái hóa đơn điện tử: chờ phát hành, đã phát hành, lỗi (ADR 0049) | `EInvoiceStatus` (`PENDING_ISSUE`, `ISSUED`, `FAILED`) | `sal.invoice.einvoice_status` | sales |
 | Tệp XML hóa đơn điện tử đã phát hành (chỉ thêm) | — | `sal.einvoice_document` | sales |
-| Hàng bán bị trả lại | `SalesReturn` | `sal.sales_return` | sales |
+| Hàng bán bị trả lại, giảm giá sau bán (`SALES_RETURN`, số `TL`; GĐ 2 lát 5) | `SalesReturn`, `SalesReturnLine` | `sal.sales_return`, `sal.sales_return_line` | sales |
+| Hàng trả lại đã về kho | — | `sal.return_receipt_line` | sales |
 | Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |
 | Đề nghị mua (số `DNM-…`) | `Requisition`, `RequisitionLine` | `pur.requisition`, `pur.requisition_line` | purchasing |
 | Yêu cầu báo giá | `Rfq` | `pur.rfq` | purchasing |
@@ -172,7 +173,9 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | SAL-DLV | Xuất kho giao hàng: Nợ 632 / Có tài khoản của nhóm hàng (kho thường) hoặc 157 (kho gửi bán) | sales | `GoodsDelivered` (loại `sal.GoodsDelivered`) |
 | SAL-DLV-REV | Đảo phiếu xuất bán chưa có hóa đơn: Nợ tài khoản của nhóm hàng hoặc 157 / Có 632 | sales | `GoodsDelivered` (`reversal = true`, loại `sal.GoodsDeliveryReversed`) |
 | SAL-INV | Hóa đơn bán hàng | sales | `SalesInvoiceIssued` |
-| SAL-RET | Hàng bán bị trả lại | sales | `SalesReturned` |
+| SAL-RET | Hàng bán bị trả lại, giảm giá (hóa đơn điều chỉnh đã phát hành) | sales | `SalesReturned` |
+| SAL-RET-GR | Nhập kho hàng bán bị trả lại | sales | `SalesReturnReceived` |
+| SAL-RET-REV | Đảo phiếu nhập kho hàng bán bị trả lại | sales | `SalesReturnReceived` (`sal.SalesReturnReceiptReversed`) |
 | PUR-GR | Nhập kho hàng mua: Nợ tài khoản của nhóm hàng / Có 3388 theo giá tạm (ADR 0048) | purchasing | `GoodsReceived` |
 | PUR-GR-REV | Đảo phiếu nhập mua chưa có hóa đơn: Nợ 3388 / Có tài khoản của nhóm hàng | purchasing | `GoodsReceived` (`reversal = true`) |
 | PUR-INV | Hóa đơn mua vào: Nợ 3388 (giá tạm), 1331, chênh lệch vào nhóm hàng và 632 / Có 331 | purchasing | `SupplierInvoiceRecorded` |

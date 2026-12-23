@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
@@ -16,6 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
 import vn.mep.contracts.integration.EInvoiceIssued;
 
@@ -40,6 +42,17 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
     @Override
     @Transactional
     public Outcome issue(UUID requestId, UUID tenantId, EInvoiceIssueRequest request) {
+        return allocate(requestId, tenantId, invoice -> xml(invoice, request));
+    }
+
+    /** Hóa đơn điều chỉnh dùng chung dãy số với hóa đơn thường của doanh nghiệp. */
+    @Override
+    @Transactional
+    public Outcome adjust(UUID requestId, UUID tenantId, EInvoiceAdjustRequest request) {
+        return allocate(requestId, tenantId, invoice -> xml(invoice, request));
+    }
+
+    private Outcome allocate(UUID requestId, UUID tenantId, Function<EInvoiceIssued, byte[]> render) {
         switch (properties.mode()) {
             case UNAVAILABLE -> throw new EInvoiceUnavailableException("Bản giả lập đang được đặt là không dùng được");
             case REJECT -> {
@@ -69,7 +82,7 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
                 .query(Integer.class)
                 .single();
         EInvoiceIssued invoice = issued(requestId, series, number, today);
-        byte[] document = xml(invoice, request);
+        byte[] document = render.apply(invoice);
         jdbc.sql("""
                         insert into gw.simulated_invoice (job_id, tenant_id, series, number, issued_on, document)
                         values (:job, :tenant, :series, :number, :issuedOn, :document)
@@ -107,6 +120,63 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
     }
 
     private static byte[] xml(EInvoiceIssued invoice, EInvoiceIssueRequest request) {
+        return document(invoice, null, xml -> {
+            party(xml, "NBan", request.seller());
+            party(xml, "NMua", request.buyer());
+            xml.writeStartElement("DSHHDVu");
+            for (EInvoiceIssueRequest.Line line : request.lines()) {
+                xml.writeStartElement("HHDVu");
+                element(xml, "STT", Integer.toString(line.lineNo()));
+                element(xml, "MHHDVu", line.itemCode());
+                element(xml, "THHDVu", line.itemName());
+                element(xml, "DVTinh", line.unit());
+                element(xml, "SLuong", line.quantity());
+                element(xml, "DGia", line.unitPrice());
+                element(xml, "ThTien", line.amount());
+                element(xml, "TSuat", taxRate(line.vatCategory(), line.vatRate()));
+                xml.writeEndElement();
+            }
+            xml.writeEndElement();
+            totals(xml, request.amount(), request.vatAmount(), request.totalAmount());
+        });
+    }
+
+    /** Hóa đơn điều chỉnh giảm: số tiền và số lượng ghi âm, kèm hóa đơn bị điều chỉnh. */
+    private static byte[] xml(EInvoiceIssued invoice, EInvoiceAdjustRequest request) {
+        return document(invoice, request, xml -> {
+            party(xml, "NBan", request.seller());
+            party(xml, "NMua", request.buyer());
+            xml.writeStartElement("DSHHDVu");
+            for (EInvoiceAdjustRequest.Line line : request.lines()) {
+                BigDecimal quantity = line.quantity();
+                xml.writeStartElement("HHDVu");
+                element(xml, "STT", Integer.toString(line.lineNo()));
+                element(xml, "MHHDVu", line.itemCode());
+                element(xml, "THHDVu", line.itemName());
+                element(xml, "DVTinh", line.unit());
+                if (quantity != null) {
+                    element(xml, "SLuong", quantity.negate());
+                }
+                element(xml, "ThTien", line.amount().negate());
+                element(xml, "TSuat", taxRate(line.vatCategory(), line.vatRate()));
+                xml.writeEndElement();
+            }
+            xml.writeEndElement();
+            totals(
+                    xml,
+                    request.amount().negate(),
+                    request.vatAmount().negate(),
+                    request.totalAmount().negate());
+        });
+    }
+
+    /** Phần thân của hóa đơn. */
+    @FunctionalInterface
+    private interface Body {
+        void write(XMLStreamWriter xml) throws XMLStreamException;
+    }
+
+    private static byte[] document(EInvoiceIssued invoice, @Nullable EInvoiceAdjustRequest adjustment, Body body) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
             XMLStreamWriter xml =
@@ -122,29 +192,20 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
             element(xml, "SHDon", invoice.number());
             element(xml, "NLap", invoice.issuedOn().toString());
             element(xml, "DVTTe", "VND");
-            xml.writeEndElement();
-            xml.writeStartElement("NDHDon");
-            party(xml, "NBan", request.seller());
-            party(xml, "NMua", request.buyer());
-            xml.writeStartElement("DSHHDVu");
-            for (EInvoiceIssueRequest.Line line : request.lines()) {
-                xml.writeStartElement("HHDVu");
-                element(xml, "STT", Integer.toString(line.lineNo()));
-                element(xml, "MHHDVu", line.itemCode());
-                element(xml, "THHDVu", line.itemName());
-                element(xml, "DVTinh", line.unit());
-                element(xml, "SLuong", line.quantity());
-                element(xml, "DGia", line.unitPrice());
-                element(xml, "ThTien", line.amount());
-                element(xml, "TSuat", taxRate(line));
+            if (adjustment != null) {
+                EInvoiceIssued original = adjustment.original();
+                xml.writeStartElement("TTHDLQuan");
+                element(xml, "TCHDon", "2"); // 2: hóa đơn điều chỉnh
+                element(xml, "KHMSHDCLQuan", original.series().substring(0, 1));
+                element(xml, "KHHDCLQuan", original.series().substring(1));
+                element(xml, "SHDCLQuan", original.number());
+                element(xml, "NLHDCLQuan", original.issuedOn().toString());
+                element(xml, "GChu", adjustment.reason());
                 xml.writeEndElement();
             }
             xml.writeEndElement();
-            xml.writeStartElement("TToan");
-            element(xml, "TgTCThue", request.amount());
-            element(xml, "TgTThue", request.vatAmount());
-            element(xml, "TgTTTBSo", request.totalAmount());
-            xml.writeEndElement();
+            xml.writeStartElement("NDHDon");
+            body.write(xml);
             xml.writeEndElement();
             xml.writeEndElement();
             xml.writeEndElement();
@@ -156,12 +217,21 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
         return out.toByteArray();
     }
 
+    private static void totals(XMLStreamWriter xml, BigDecimal amount, BigDecimal vatAmount, BigDecimal total)
+            throws XMLStreamException {
+        xml.writeStartElement("TToan");
+        element(xml, "TgTCThue", amount);
+        element(xml, "TgTThue", vatAmount);
+        element(xml, "TgTTTBSo", total);
+        xml.writeEndElement();
+    }
+
     /** KCT: không chịu thuế; KKKNT: không kê khai, nộp thuế; còn lại là phần trăm. */
-    private static String taxRate(EInvoiceIssueRequest.Line line) {
-        return switch (line.vatCategory()) {
+    private static String taxRate(String vatCategory, BigDecimal vatRate) {
+        return switch (vatCategory) {
             case "EXEMPT" -> "KCT";
             case "NOT_DECLARED" -> "KKKNT";
-            default -> line.vatRate().stripTrailingZeros().toPlainString() + "%";
+            default -> vatRate.stripTrailingZeros().toPlainString() + "%";
         };
     }
 

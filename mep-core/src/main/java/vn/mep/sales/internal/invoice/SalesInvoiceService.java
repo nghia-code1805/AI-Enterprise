@@ -19,9 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
 import vn.mep.contracts.integration.IntegrationJobTypes;
-import vn.mep.masterdata.CustomerBillingInfo;
-import vn.mep.masterdata.ItemInfo;
-import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
@@ -63,6 +60,7 @@ public class SalesInvoiceService {
     private final DeliveryLineRepository deliveryLines;
     private final InvoiceableOrders orders;
     private final EInvoiceState einvoices;
+    private final EInvoiceParties parties;
     private final IntegrationJobs jobs;
     private final DocumentLifecycle lifecycle;
     private final MasterDataApi masterData;
@@ -75,6 +73,7 @@ public class SalesInvoiceService {
             DeliveryLineRepository deliveryLines,
             InvoiceableOrders orders,
             EInvoiceState einvoices,
+            EInvoiceParties parties,
             IntegrationJobs jobs,
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
@@ -85,6 +84,7 @@ public class SalesInvoiceService {
         this.deliveryLines = deliveryLines;
         this.orders = orders;
         this.einvoices = einvoices;
+        this.parties = parties;
         this.jobs = jobs;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
@@ -151,7 +151,7 @@ public class SalesInvoiceService {
     public byte[] einvoiceXml(UUID id) {
         find(id);
         return einvoices
-                .document(id)
+                .document(EInvoiceState.Owner.INVOICE, id)
                 .orElseThrow(() ->
                         new BusinessException(CommonErrorCode.NOT_FOUND, "Hóa đơn chưa có tệp hóa đơn điện tử " + id));
     }
@@ -205,7 +205,7 @@ public class SalesInvoiceService {
         InvoiceContent content = contentOf(invoice);
         invoice.changeHeader(header(content));
         invoice.replaceLines(lines(content, Map.of()));
-        seller(invoice.getOrgUnitId());
+        parties.seller(invoice.getOrgUnitId());
         lifecycle.submit(invoice, comment);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
@@ -238,7 +238,7 @@ public class SalesInvoiceService {
             deliveryLines.flush();
             UUID job = jobs.create(
                     IntegrationJobTypes.EINVOICE_ISSUE, SalesInvoiceIssued.DOCUMENT_TYPE, id, payload(saved));
-            einvoices.pending(id, job);
+            einvoices.pending(EInvoiceState.Owner.INVOICE, id, job);
             entityManager.refresh(saved);
         }
         platform.notifyChange(TOPIC, id);
@@ -274,7 +274,7 @@ public class SalesInvoiceService {
         invoice = invoices.findForUpdate(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(invoice, expectedVersion);
         requireFailed(invoice);
-        einvoices.pending(id, job);
+        einvoices.pending(EInvoiceState.Owner.INVOICE, id, job);
         entityManager.refresh(invoice);
         platform.notifyChange(TOPIC, id);
         return loaded(invoice);
@@ -413,25 +413,21 @@ public class SalesInvoiceService {
         if (!violations.isEmpty()) {
             throw invalid(violations);
         }
-        int termDays = customer(content.customerId()).paymentTermDays();
+        int termDays = parties.customer(content.customerId()).paymentTermDays();
         return new SalesInvoice.Header(
                 content.orgUnitId(), content.docDate(), content.customerId(), termDays, content.description());
     }
 
     /** Nội dung gửi phát hành: tự đủ, gateway không đọc ngược dữ liệu của lõi. */
     private EInvoiceIssueRequest payload(SalesInvoice invoice) {
-        LegalEntityInfo seller = seller(invoice.getOrgUnitId());
-        CustomerBillingInfo buyer = customer(invoice.getCustomerId());
         List<EInvoiceIssueRequest.Line> lines = new ArrayList<>();
         for (SalesInvoiceLine line : invoice.sortedLines()) {
-            ItemInfo item = masterData
-                    .item(line.getItemId())
-                    .orElseThrow(() -> new IllegalStateException("Không có mặt hàng " + line.getItemId()));
+            EInvoiceParties.Item item = parties.item(line.getItemId());
             lines.add(new EInvoiceIssueRequest.Line(
                     line.getLineNo(),
                     item.code(),
                     item.name(),
-                    masterData.uomName(item.baseUomId()).orElse(""),
+                    item.unit(),
                     line.getQuantity(),
                     line.getUnitPrice(),
                     line.getAmount(),
@@ -443,31 +439,12 @@ public class SalesInvoiceService {
                 invoice.requireId(),
                 Objects.requireNonNull(invoice.getDocNo(), "docNo"),
                 invoice.getDocDate(),
-                new EInvoiceIssueRequest.Party(seller.name(), seller.taxCode(), null),
-                new EInvoiceIssueRequest.Party(buyer.name(), buyer.taxCode(), buyer.address()),
+                parties.seller(invoice.getOrgUnitId()),
+                parties.buyer(invoice.getCustomerId()),
                 lines,
                 invoice.getAmount(),
                 invoice.getVatAmount(),
                 invoice.getTotalAmount());
-    }
-
-    /** Pháp nhân bán hàng; hóa đơn GTGT bắt buộc có mã số thuế người bán. */
-    private LegalEntityInfo seller(UUID orgUnitId) {
-        LegalEntityInfo seller = masterData
-                .legalEntityOf(orgUnitId)
-                .orElseThrow(() -> new IllegalStateException("Không có đơn vị " + orgUnitId));
-        if (seller.taxCode() == null) {
-            throw invalid(List.of(new FieldViolation(
-                    "orgUnitId",
-                    "Pháp nhân " + seller.name() + " chưa có mã số thuế; khai mã số thuế ở cây tổ chức trước.")));
-        }
-        return seller;
-    }
-
-    private CustomerBillingInfo customer(UUID customerId) {
-        return masterData
-                .customerBilling(customerId)
-                .orElseThrow(() -> new IllegalStateException("Không có khách hàng " + customerId));
     }
 
     private static InvoiceContent contentOf(SalesInvoice invoice) {

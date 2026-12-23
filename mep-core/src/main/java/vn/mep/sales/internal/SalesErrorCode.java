@@ -44,7 +44,22 @@ public enum SalesErrorCode implements ErrorCode {
     INVOICE_QUANTITY_EXCEEDED("MEP-SAL-INVOICE-QUANTITY-EXCEEDED", 409, "Vượt số đã giao chưa lập hóa đơn"),
 
     /** Gửi lại hóa đơn điện tử, hoặc áp kết quả phát hành, khi hóa đơn không ở trạng thái cho phép. */
-    EINVOICE_INVALID_STATE("MEP-SAL-EINVOICE-INVALID-STATE", 409, "Trạng thái hóa đơn điện tử không cho phép");
+    EINVOICE_INVALID_STATE("MEP-SAL-EINVOICE-INVALID-STATE", 409, "Trạng thái hóa đơn điện tử không cho phép"),
+
+    /** Chứng từ trả lại sai dạng (hóa đơn gốc chưa phát hành, dòng, số lượng, số tiền, kho). */
+    RETURN_INVALID("MEP-SAL-RETURN-INVALID", 422, "Chứng từ trả lại không hợp lệ"),
+
+    /** Số lượng hoặc số tiền vượt phần còn lại của dòng hóa đơn gốc. */
+    RETURN_EXCEEDS_INVOICE("MEP-SAL-RETURN-EXCEEDS-INVOICE", 409, "Vượt phần còn lại của hóa đơn"),
+
+    /** Phần còn lại của hóa đơn gốc đã đổi sau khi trình. */
+    RETURN_STALE("MEP-SAL-RETURN-STALE", 409, "Số liệu trả lại đã cũ"),
+
+    /** Nhập kho hàng trả lại từ chứng từ chưa duyệt hoặc chỉ giảm giá. */
+    RETURN_NOT_OPEN("MEP-SAL-RETURN-NOT-OPEN", 409, "Chứng từ trả lại không nhận hàng"),
+
+    /** Số nhập kho vượt số trả lại chưa về. */
+    RETURN_RECEIPT_EXCEEDS("MEP-SAL-RETURN-RECEIPT-EXCEEDS", 409, "Nhập vượt số trả lại");
 
     private final String code;
     private final int httpStatus;

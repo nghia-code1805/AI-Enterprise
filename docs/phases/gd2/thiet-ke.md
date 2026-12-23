@@ -668,3 +668,18 @@ Giao diện của GĐ 2 không nằm trong các lát này (GĐ 0–1 cũng chỉ
 - **Một loại sự kiện mới (SAL-INV)** nên bản phát hành dừng core-worker cũ trước (`STOP_WORKERS_FIRST=1`). Tenant đã có thêm tay quy tắc SAL-INV, dòng `salesInvoiceLines` của FIN-RCV và giao quyền `sales.invoice:*`, `platform.integration-job:read`.
 
 Giới hạn đã biết: chưa hủy được hóa đơn bị từ chối mà không sửa được nguyên nhân (ví dụ mã số thuế người mua sai, đã khóa sau khi duyệt khách hàng), nó ở lại `APPROVED` và giữ số đã lập hóa đơn; làm khi chọn nhà cung cấp thật, vì hủy cần biết chắc nhà cung cấp chưa phát hành. Tệp XML nằm ở cả `plt.integration_result` lẫn `sal.einvoice_document`; bản của `sal` là bản lưu trữ.
+
+## 19. Cập nhật khi cài lát 5 (2026-12-23)
+
+Lát 5 làm theo ba phần, mỗi phần một commit: **5a** hàng bán bị trả lại và giảm giá, **5b** kiểm kê và xuất dùng chung, **5c** mua dịch vụ, tài sản cố định và RFQ.
+
+**5a. Hàng bán bị trả lại và giảm giá (mục 6.6):**
+
+- `sal.sales_return` (`SALES_RETURN`, số `TL-…`, `FULL`, luồng theo tổng giảm), `sal.sales_return_line`, `sal.return_receipt_line`. **Mỗi chứng từ của đúng một hóa đơn đã phát hành**: hóa đơn điều chỉnh trỏ về một hóa đơn gốc và SAL-RET đóng khoản mở của nó.
+- **Số tiền trả lại do hệ thống tính** từ phần còn lại của dòng hóa đơn (sau các lần trả, giảm đã duyệt), chia theo số lượng: lần trả cuối nhận đúng phần dư, tổng giảm không bao giờ lệch hóa đơn. Giảm giá thì người lập nhập số tiền. Thuế theo **thuế suất của hóa đơn gốc**, không tra lại theo ngày.
+- Mỗi lần duyệt khóa hóa đơn gốc rồi tính lại: vượt phần còn lại là `409 MEP-SAL-RETURN-EXCEEDS-INVOICE`, số tiền đã đổi vì chứng từ khác vừa duyệt là `409 MEP-SAL-RETURN-STALE`.
+- **Hóa đơn điều chỉnh** đi cùng đường với hóa đơn bán: loại việc `EINVOICE_ADJUST`, `EInvoiceProvider.adjust`, gửi lại, tệp XML (`sal.einvoice_document` thêm cột `sales_return_id`). Hóa đơn điều chỉnh giả lập ghi số âm và dùng chung dãy số.
+- **Hàng về kho độc lập với hóa đơn điều chỉnh**: phiếu nhập `SALES_RETURN` lập được từ khi chứng từ duyệt đủ cấp, vào kho của chứng từ (không phải kho gửi bán), theo đơn vị cơ sở, giá là giá vốn một đơn vị của lần giao gốc. Số đã về ở bảng riêng `sal.return_receipt_line` chứ không phải cột đếm, vì chứng từ có thể đã ghi sổ (trigger khóa dòng).
+- **Thêm mã `SAL-RET-REV`** (ngoài sáu mã của D-7) cho phiếu đảo của phiếu nhập hàng trả lại: phiếu kho nào cũng đảo được nên phải có bút toán đảo. Mã sự kiện tối đa ba phần nên không đặt được `SAL-RET-GR-REV`.
+- Hóa đơn đã thu đủ tiền rồi mới trả hàng: phần Có 131 không còn gì để đóng, nằm lại làm khoản phải trả khách. Trả tiền lại cho khách bằng phiếu kế toán (phiếu chi chỉ trả nhà cung cấp).
+- Quyền `sales.return:read|create|approve` (NV bán lập, Trưởng phòng kinh doanh duyệt). Tenant đã có làm tay quyền và ba quy tắc SAL-RET, SAL-RET-GR, SAL-RET-REV; ba loại sự kiện mới nên dừng core-worker cũ trước.

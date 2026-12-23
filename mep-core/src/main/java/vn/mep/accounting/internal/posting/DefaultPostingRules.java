@@ -277,6 +277,44 @@ class DefaultPostingRules implements TenantInitializer {
                     new PostingRuleLineSpec(PostingSide.CREDIT, "511", null, "revenue", null, null, null, null),
                     new PostingRuleLineSpec(PostingSide.CREDIT, "33311", null, "vatAmount", null, null, null, null)));
 
+    /** SAL-RET: Nợ 521, Nợ 33311 / Có 131 theo khách hàng, đóng hóa đơn gốc (ADR 0048). */
+    static final DefaultRule SAL_RET = new DefaultRule(
+            "SAL-RET",
+            "Hàng bán bị trả lại, giảm giá: Nợ 521 giảm doanh thu, Nợ 33311 giảm thuế GTGT đầu ra / Có 131 theo khách hàng, đóng "
+                    + "công nợ của hóa đơn gốc (ADR 0048, thiết kế GĐ 2 mục 10)",
+            List.of(
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "521", null, "revenueReduction", null, null, null, null),
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "33311", null, "vatAmount", null, null, null, null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "131",
+                            null,
+                            "total",
+                            null,
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null,
+                            "SALES_INVOICE",
+                            "invoiceId")));
+
+    /** SAL-RET-GR: Nợ tài khoản của nhóm hàng / Có 632 theo giá vốn của lần giao gốc. */
+    static final DefaultRule SAL_RET_GR = new DefaultRule(
+            "SAL-RET-GR",
+            "Nhập kho hàng bán bị trả lại: Nợ tài khoản của nhóm hàng / Có 632 theo giá vốn lần giao gốc (thiết kế GĐ 2 mục 10)",
+            concat(
+                    groupLines(PostingSide.DEBIT, "byGroup", "orgUnitId"),
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.CREDIT, "632", null, "totalCost", null, null, null, "orgUnitId"))));
+
+    /** SAL-RET-REV: ngược SAL-RET-GR. */
+    static final DefaultRule SAL_RET_REV = new DefaultRule(
+            "SAL-RET-REV",
+            "Đảo phiếu nhập hàng bán bị trả lại: Nợ 632 / Có tài khoản của nhóm hàng đúng số của phiếu gốc (thiết kế GĐ 2 mục 19)",
+            concat(
+                    List.of(new PostingRuleLineSpec(
+                            PostingSide.DEBIT, "632", null, "totalCost", null, null, null, "orgUnitId")),
+                    groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId")));
+
     private static final List<DefaultRule> DEFAULTS = List.of(
             FIN_RCV,
             FIN_PAY,
@@ -288,7 +326,10 @@ class DefaultPostingRules implements TenantInitializer {
             PUR_INV,
             SAL_DLV,
             SAL_DLV_REV,
-            SAL_INV);
+            SAL_INV,
+            SAL_RET,
+            SAL_RET_GR,
+            SAL_RET_REV);
 
     private static List<PostingRuleLineSpec> groupLines(PostingSide side, String orgUnitField) {
         return groupLines(side, "byGroup", orgUnitField);
