@@ -19,8 +19,9 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | FIN-PAY | Trả tiền nhà cung cấp | 331 | 111, 112 | |
 | ACC-NET | Bù trừ công nợ giữa khách hàng và nhà cung cấp đã liên kết | 331 | 131 | Số tiền = số nhỏ hơn giữa phải thu và phải trả; đóng dòng công nợ mở ở cả hai bên |
 | MFG-ISS | Xuất NVL cho lệnh sản xuất | 621 | 152 | Chi tiết theo mã lệnh |
-| INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | 627 | 152, 153 | CCDC giá trị lớn: qua 242 rồi phân bổ |
-| INV-ADJ | Kiểm kê: thiếu hoặc thừa so với sổ | Thiếu: 138 · Thừa: 152, 155 | Thiếu: 152, 155 · Thừa: 338 | Chờ xử lý theo biên bản kiểm kê, sau đó kết chuyển theo quyết định xử lý |
+| INV-OH | Xuất vật tư, CCDC dùng chung | 627, 641, 642 (theo dòng), hoặc 242 | 152, 153 | CCDC dùng nhiều kỳ: qua 242, tạo thẻ chi phí chờ phân bổ rồi phân bổ |
+| INV-OH-REV | Đảo phiếu xuất dùng chung | 152, 153 | 627, 641, 642 | Đúng số của phiếu gốc; phiếu có dòng qua 242 không đảo được |
+| INV-ADJ | Kiểm kê: thiếu hoặc thừa so với sổ | Thiếu: 1381 · Thừa: 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Thiếu: 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) · Thừa: 3381 | Chờ xử lý theo biên bản kiểm kê, sau đó kết chuyển theo quyết định xử lý |
 | INV-TRF | Chuyển kho giữa hai đơn vị | 152, 153, 154, 155, 156 (đơn vị đến) | 152, 153, 154, 155, 156 (đơn vị đi) | Theo nhóm hạch toán của mặt hàng, giá xuất kho; chuyển giữa hai kho cùng đơn vị không có bút toán |
 | INV-CSG-OUT | Chuyển hàng vào kho gửi bán (đại lý) | 157 | 155, 156 (theo nhóm của mặt hàng) | Giá xuất kho; hàng vào kho gửi bán chỉ qua phiếu chuyển kho |
 | INV-CSG-IN | Nhận hàng gửi bán về kho thường | 155, 156 (theo nhóm của mặt hàng) | 157 | Đảo phiếu chuyển hàng gửi bán cũng ghi theo sự kiện này |

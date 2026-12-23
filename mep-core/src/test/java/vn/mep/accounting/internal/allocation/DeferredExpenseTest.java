@@ -26,6 +26,7 @@ class DeferredExpenseTest {
                 BigDecimal.ZERO,
                 periods,
                 start,
+                null,
                 null));
     }
 

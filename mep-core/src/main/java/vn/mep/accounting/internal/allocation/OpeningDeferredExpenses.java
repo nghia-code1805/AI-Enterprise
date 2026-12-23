@@ -68,6 +68,7 @@ public class OpeningDeferredExpenses {
                     BigDecimal.ZERO,
                     expense.remainingPeriods(),
                     conversionDate,
+                    null,
                     null)));
             ids.add(card.requireId());
             platform.notifyChange(DeferredExpenseService.TOPIC, card.requireId());

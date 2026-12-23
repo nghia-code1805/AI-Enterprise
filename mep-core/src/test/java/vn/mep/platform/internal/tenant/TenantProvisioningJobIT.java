@@ -72,11 +72,12 @@ class TenantProvisioningJobIT {
                                 group by f.doc_type order by f.doc_type
                                 """).query(String.class).list()));
         assertThat(flows)
-                .as("luồng duyệt mẫu của đơn bán, đơn bán ngoại lệ và báo giá (thiết kế GĐ 2 mục 6.3)")
+                .as("luồng duyệt mẫu của đơn bán, đơn bán ngoại lệ, báo giá và kiểm kê (thiết kế GĐ 2 mục 4.6, 6.3)")
                 .containsExactly(
                         "QUOTATION:Trưởng phòng kinh doanh",
                         "SALES_ORDER:Trưởng phòng kinh doanh",
-                        "SALES_ORDER_EXCEPTION:Trưởng phòng kinh doanh>Giám đốc");
+                        "SALES_ORDER_EXCEPTION:Trưởng phòng kinh doanh>Giám đốc",
+                        "STOCK_COUNT:Kế toán trưởng>Giám đốc");
         String displayName = asTenant(
                 tenant,
                 () -> tx.execute(s -> jdbc.sql("select display_name from plt.app_user where id = :id")

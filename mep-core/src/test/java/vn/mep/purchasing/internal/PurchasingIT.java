@@ -682,7 +682,8 @@ class PurchasingIT {
                 null,
                 null,
                 rejected == null ? null : new BigDecimal(rejected),
-                rejected == null ? null : "Hàng không đạt");
+                rejected == null ? null : "Hàng không đạt",
+                null);
     }
 
     private static StockMoveService.SourceInput receiptInput(PurchaseOrder order, StockMoveService.LineInput... lines) {

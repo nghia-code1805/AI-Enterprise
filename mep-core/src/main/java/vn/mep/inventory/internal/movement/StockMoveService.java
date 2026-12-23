@@ -3,6 +3,7 @@ package vn.mep.inventory.internal.movement;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +27,7 @@ import vn.mep.inventory.StockMoveView;
 import vn.mep.inventory.internal.InventoryErrorCode;
 import vn.mep.inventory.internal.stock.Lot;
 import vn.mep.inventory.internal.stock.Lots;
+import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.LocationInfo;
@@ -42,6 +44,7 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.StepUp;
 
 /**
@@ -66,6 +69,7 @@ public class StockMoveService {
     private final DocumentLifecycle lifecycle;
     private final PlatformApi platform;
     private final StepUp stepUp;
+    private final OrgUnitDirectory orgUnits;
     private final Clock clock;
 
     StockMoveService(
@@ -77,6 +81,7 @@ public class StockMoveService {
             DocumentLifecycle lifecycle,
             PlatformApi platform,
             StepUp stepUp,
+            OrgUnitDirectory orgUnits,
             Clock clock) {
         this.moves = moves;
         this.posting = posting;
@@ -86,6 +91,7 @@ public class StockMoveService {
         this.lifecycle = lifecycle;
         this.platform = platform;
         this.stepUp = stepUp;
+        this.orgUnits = orgUnits;
         this.clock = clock;
     }
 
@@ -98,6 +104,7 @@ public class StockMoveService {
      * @param rejectedQuantity số không đạt kiểm tra đầu vào theo đơn vị của dòng, chỉ dòng nhập mua (D-8): không vào kho, chứng
      *     từ nguồn trừ vào phần còn lại
      * @param inspectionNote   ghi chú kiểm tra đầu vào
+     * @param overhead         nơi chịu chi phí, bắt buộc và chỉ có ở dòng xuất dùng chung
      */
     public record LineInput(
             @Nullable UUID sourceLineId,
@@ -111,7 +118,8 @@ public class StockMoveService {
             @Nullable LocalDate expiryDate,
             @Nullable LocalDate manufacturedOn,
             @Nullable BigDecimal rejectedQuantity,
-            @Nullable String inspectionNote) {
+            @Nullable String inspectionNote,
+            @Nullable OverheadUse overhead) {
 
         /** Dòng không có kiểm tra đầu vào. */
         public LineInput(
@@ -136,6 +144,7 @@ public class StockMoveService {
                     lotNo,
                     expiryDate,
                     manufacturedOn,
+                    null,
                     null,
                     null);
         }
@@ -191,7 +200,8 @@ public class StockMoveService {
     }
 
     /**
-     * Lập phiếu tay: nhập tồn đầu kỳ ({@code OPENING}, đơn giá do người lập nhập) hoặc chuyển kho ({@code TRANSFER}).
+     * Lập phiếu tay: nhập tồn đầu kỳ ({@code OPENING}, đơn giá do người lập nhập), chuyển kho ({@code TRANSFER}) hoặc xuất dùng chung
+     * ({@code OVERHEAD}, mỗi dòng nêu tài khoản và đơn vị chịu chi phí).
      *
      * @throws BusinessException {@code STOCK_MOVE_INVALID}, {@code FORBIDDEN} (kho ngoài phạm vi)
      */
@@ -200,7 +210,7 @@ public class StockMoveService {
     public StockMove create(ManualInput input) {
         List<FieldViolation> violations = new ArrayList<>();
         MoveType moveType = input.moveType();
-        if (moveType != MoveType.OPENING && moveType != MoveType.TRANSFER) {
+        if (moveType != MoveType.OPENING && moveType != MoveType.TRANSFER && moveType != MoveType.OVERHEAD) {
             violations.add(new FieldViolation("moveType", manualTypeMessage(moveType)));
             throw invalid(violations);
         }
@@ -211,7 +221,8 @@ public class StockMoveService {
                 "inventory.stock-move:create",
                 warehouses.from().orgUnitId(),
                 "kho " + warehouses.from().code());
-        List<StockMoveLine.Content> lines = resolveLines(moveType, warehouses, null, input.lines(), violations);
+        List<StockMoveLine.Content> lines =
+                resolveLines(moveType, input.docDate(), warehouses, null, input.lines(), violations);
         throwIfAny(violations);
         StockMove move = StockMove.create(
                 new StockMove.Header(
@@ -260,7 +271,8 @@ public class StockMoveService {
                                 line.sourceLineId(), null, null, line.quantity(), null, null, null, null, null, null))
                         .toList()
                 : input.lines();
-        List<StockMoveLine.Content> lines = resolveLines(moveType, warehouses, draft, requested, violations);
+        List<StockMoveLine.Content> lines =
+                resolveLines(moveType, input.docDate(), warehouses, draft, requested, violations);
         throwIfAny(violations);
         StockMove move = StockMove.create(
                 new StockMove.Header(
@@ -316,7 +328,7 @@ public class StockMoveService {
                 warehouses.from().orgUnitId(),
                 "kho " + warehouses.from().code());
         List<StockMoveLine.Content> lines =
-                resolveLines(move.getMoveType(), warehouses, draft, input.lines(), violations);
+                resolveLines(move.getMoveType(), input.docDate(), warehouses, draft, input.lines(), violations);
         throwIfAny(violations);
         move.changeHeader(
                 warehouses.from().orgUnitId(),
@@ -449,6 +461,14 @@ public class StockMoveService {
                     InventoryErrorCode.NOT_REVERSIBLE,
                     "Phiếu " + original.getDocNo() + " là phiếu đảo; không đảo phiếu đảo.");
         }
+        if (original.sortedLines().stream()
+                .map(StockMoveLine::getOverhead)
+                .anyMatch(overhead -> overhead != null && overhead.deferred())) {
+            throw new BusinessException(
+                    InventoryErrorCode.NOT_REVERSIBLE,
+                    "Phiếu " + original.getDocNo()
+                            + " đã tạo thẻ chi phí chờ phân bổ (242): điều chỉnh bằng phiếu kế toán, không đảo phiếu kho.");
+        }
         moves.findByReversalOfId(id).ifPresent(existing -> {
             throw new BusinessException(
                     InventoryErrorCode.ALREADY_REVERSED,
@@ -541,6 +561,7 @@ public class StockMoveService {
      */
     private List<StockMoveLine.Content> resolveLines(
             MoveType moveType,
+            LocalDate docDate,
             Warehouses warehouses,
             @Nullable SourceDraft draft,
             List<LineInput> inputs,
@@ -562,7 +583,7 @@ public class StockMoveService {
         List<StockMoveLine.Content> result = new ArrayList<>();
         for (int i = 0; i < inputs.size(); i++) {
             StockMoveLine.Content content = resolveLine(
-                    "lines[" + i + "].", moveType, warehouses, draft, sourceLines, inputs.get(i), violations);
+                    "lines[" + i + "].", moveType, docDate, warehouses, draft, sourceLines, inputs.get(i), violations);
             if (content != null) {
                 result.add(content);
             }
@@ -573,6 +594,7 @@ public class StockMoveService {
     private StockMoveLine.@Nullable Content resolveLine(
             String path,
             MoveType moveType,
+            LocalDate docDate,
             Warehouses warehouses,
             @Nullable SourceDraft draft,
             Map<UUID, SourceDraft.Line> sourceLines,
@@ -666,6 +688,13 @@ public class StockMoveService {
             }
         }
         UUID lotId = resolveLot(path, direction, item, baseQuantity, input, violations);
+        OverheadUse overhead = input.overhead();
+        if (moveType == MoveType.OVERHEAD) {
+            checkOverhead(path, docDate, overhead, item, warehouses.from(), violations);
+        } else if (overhead != null) {
+            violations.add(new FieldViolation(
+                    path + "expenseAccountCode", "Chỉ phiếu xuất dùng chung nêu tài khoản và đơn vị chịu chi phí."));
+        }
         BigDecimal rejected = input.rejectedQuantity();
         BigDecimal rejectedBase = null;
         String inspectionNote = blankToNull(input.inspectionNote());
@@ -714,7 +743,65 @@ public class StockMoveService {
                 null,
                 rejected,
                 rejectedBase,
-                inspectionNote);
+                inspectionNote,
+                overhead);
+    }
+
+    /** Dòng xuất dùng chung (thiết kế mục 4.7): vật tư hoặc CCDC từ kho thường, tài khoản chi phí, và lịch phân bổ khi qua 242. */
+    private void checkOverhead(
+            String path,
+            LocalDate docDate,
+            @Nullable OverheadUse overhead,
+            ItemInfo item,
+            WarehouseInfo from,
+            List<FieldViolation> violations) {
+        if (from.type() == WarehouseType.CONSIGNMENT) {
+            violations.add(new FieldViolation("warehouseId", "Không xuất dùng chung từ kho hàng gửi bán."));
+        }
+        if (item.accountingGroup() != AccountingGroup.RAW_MATERIAL && item.accountingGroup() != AccountingGroup.TOOLS) {
+            violations.add(new FieldViolation(
+                    path + "itemId", "Chỉ xuất dùng chung nguyên vật liệu và công cụ dụng cụ: " + item.code() + "."));
+        }
+        if (overhead == null) {
+            violations.add(new FieldViolation(
+                    path + "expenseAccountCode", "Nhập tài khoản và đơn vị chịu chi phí của dòng xuất dùng chung."));
+            return;
+        }
+        if (!overhead.deferred() && !isExpenseAccount(overhead.expenseAccount())) {
+            violations.add(new FieldViolation(
+                    path + "expenseAccountCode", "Tài khoản phải bắt đầu bằng 627, 641, 642, hoặc 242 khi phân bổ."));
+        }
+        if (!orgUnits.existsActive(overhead.orgUnitId())) {
+            violations.add(new FieldViolation(
+                    path + "expenseOrgUnitId", "Đơn vị đã ngừng dùng hoặc không có trong doanh nghiệp."));
+        }
+        Integer months = overhead.allocationMonths();
+        String target = overhead.allocationExpenseAccount();
+        boolean schedule = months != null || overhead.allocationStart() != null || target != null;
+        if (!overhead.deferred()) {
+            if (schedule) {
+                violations.add(new FieldViolation(path + "allocationMonths", "Chỉ dòng xuất qua 242 có lịch phân bổ."));
+            }
+            return;
+        }
+        if (months == null || months < 2 || months > 120 || overhead.allocationStart() == null) {
+            violations.add(new FieldViolation(
+                    path + "allocationMonths", "Xuất qua 242: nhập số tháng phân bổ (2 đến 120) và tháng bắt đầu."));
+        }
+        LocalDate start = overhead.allocationStart();
+        if (start != null && YearMonth.from(start).isBefore(YearMonth.from(docDate))) {
+            violations.add(new FieldViolation(
+                    path + "allocationStart", "Tháng bắt đầu phân bổ không được trước tháng của ngày chứng từ."));
+        }
+        if (target == null || !isExpenseAccount(target)) {
+            violations.add(new FieldViolation(
+                    path + "allocationExpenseAccountCode",
+                    "Xuất qua 242: nhập tài khoản chi phí được phân bổ vào (627, 641, 642)."));
+        }
+    }
+
+    private static boolean isExpenseAccount(String account) {
+        return account.startsWith("627") || account.startsWith("641") || account.startsWith("642");
     }
 
     private @Nullable UUID resolveLot(

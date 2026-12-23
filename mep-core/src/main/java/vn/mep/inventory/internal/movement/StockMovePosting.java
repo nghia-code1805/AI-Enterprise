@@ -13,8 +13,10 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import vn.mep.inventory.MoveDirection;
+import vn.mep.inventory.MoveType;
 import vn.mep.inventory.PostedLine;
 import vn.mep.inventory.events.GroupAmounts;
+import vn.mep.inventory.events.OverheadMaterialIssued;
 import vn.mep.inventory.events.StockTransferred;
 import vn.mep.inventory.internal.stock.CostingMethod;
 import vn.mep.inventory.internal.stock.Lot;
@@ -150,6 +152,9 @@ class StockMovePosting {
         if (move.direction() == MoveDirection.TRANSFER) {
             publishTransfer(move, from, Objects.requireNonNull(to, "to"), lines, items);
         }
+        if (move.getMoveType() == MoveType.OVERHEAD) {
+            publishOverhead(move, lines, items);
+        }
         return List.copyOf(posted);
     }
 
@@ -202,6 +207,43 @@ class StockMovePosting {
                 amounts.total(),
                 move.isReversal());
         platform.publish(eventType, StockMoveService.TOPIC, move.requireId(), event);
+    }
+
+    /** Phát INV-OH (phiếu đảo: INV-OH-REV); phiếu giá trị 0 không có bút toán. */
+    private void publishOverhead(StockMove move, List<StockMoveLine> lines, Map<UUID, ItemInfo> items) {
+        Map<String, BigDecimal> byGroup = new TreeMap<>();
+        List<OverheadMaterialIssued.Line> eventLines = new ArrayList<>();
+        for (StockMoveLine line : lines) {
+            ItemInfo item = Objects.requireNonNull(items.get(line.getItemId()), "item");
+            OverheadUse use = Objects.requireNonNull(line.getOverhead(), "overhead");
+            byGroup.merge(item.accountingGroup().name(), amountOf(line), BigDecimal::add);
+            eventLines.add(new OverheadMaterialIssued.Line(
+                    line.getLineNo(),
+                    item.name(),
+                    use.expenseAccount(),
+                    use.orgUnitId(),
+                    amountOf(line),
+                    use.allocationMonths(),
+                    use.allocationStart(),
+                    use.allocationExpenseAccount()));
+        }
+        GroupAmounts amounts = GroupAmounts.of(byGroup);
+        if (amounts.total().signum() == 0) {
+            return;
+        }
+        platform.publish(
+                move.isReversal() ? OverheadMaterialIssued.EVENT_TYPE_REVERSAL : OverheadMaterialIssued.EVENT_TYPE,
+                StockMoveService.TOPIC,
+                move.requireId(),
+                new OverheadMaterialIssued(
+                        move.documentType(),
+                        move.requireId(),
+                        move.getDocNo(),
+                        move.getDocDate(),
+                        move.getOrgUnitId(),
+                        amounts,
+                        amounts.total(),
+                        eventLines));
     }
 
     private ItemInfo item(UUID itemId) {

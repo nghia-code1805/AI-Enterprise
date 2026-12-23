@@ -21,6 +21,9 @@ public final class DefaultRoleTemplates {
     /** Tên vai trò Quản trị doanh nghiệp: người đầu tiên của tenant mới được giao vai trò này lúc khởi tạo (ADR 0021). */
     public static final String ENTERPRISE_ADMIN = "Quản trị doanh nghiệp";
 
+    /** Vai trò mẫu cấp đầu của luồng duyệt kiểm kê. */
+    public static final String CHIEF_ACCOUNTANT = "Kế toán trưởng";
+
     /** Tên vai trò Trưởng phòng kinh doanh: cấp duyệt của các luồng mẫu của đơn bán và báo giá. */
     public static final String SALES_MANAGER = "Trưởng phòng kinh doanh";
 
@@ -160,6 +163,8 @@ public final class DefaultRoleTemplates {
                             "inventory.stock-move:update",
                             "inventory.stock-move:approve",
                             "inventory.stock-balance:read",
+                            "inventory.stock-count:read",
+                            "inventory.stock-count:create",
                             "masterdata.org-unit:read",
                             "masterdata.uom:read",
                             "masterdata.warehouse:read",
@@ -256,7 +261,7 @@ public final class DefaultRoleTemplates {
                             "masterdata.uom:read",
                             "masterdata.warehouse:read")),
             new Template(
-                    "Kế toán trưởng",
+                    CHIEF_ACCOUNTANT,
                     "Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính; không tự lập rồi tự duyệt cùng một chứng từ",
                     List.of(
                             "purchasing.price:read",
@@ -264,6 +269,8 @@ public final class DefaultRoleTemplates {
                             "purchasing.supplier-invoice:read",
                             "purchasing.supplier-invoice:approve",
                             "sales.invoice:read",
+                            "inventory.stock-count:read",
+                            "inventory.stock-count:approve",
                             "sales.invoice:approve",
                             "sales.return:read",
                             "platform.integration-job:read",
@@ -365,6 +372,8 @@ public final class DefaultRoleTemplates {
                             "sales.quote:read",
                             "sales.order:read",
                             "sales.order:approve",
+                            "inventory.stock-count:read",
+                            "inventory.stock-count:approve",
                             "sales.setting:read",
                             "sales.setting:update",
                             "accounting.account:read",

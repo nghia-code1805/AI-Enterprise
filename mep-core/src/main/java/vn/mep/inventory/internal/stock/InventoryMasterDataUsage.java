@@ -49,6 +49,13 @@ class InventoryMasterDataUsage implements MasterDataUsage {
                         > 0) {
                     reasons.add("Mặt hàng còn phiếu kho chưa ghi sổ.");
                 }
+                if (count(
+                                "select count(distinct l.stock_count_id) from inv.stock_count_line l join inv.stock_count c"
+                                        + " on c.id = l.stock_count_id where l.item_id = :id and c.status in " + OPEN,
+                                id)
+                        > 0) {
+                    reasons.add("Mặt hàng còn biên bản kiểm kê chưa ghi sổ.");
+                }
             }
             case WAREHOUSE -> {
                 if (check != UsageCheck.DEACTIVATE) {
@@ -63,6 +70,10 @@ class InventoryMasterDataUsage implements MasterDataUsage {
                                 id)
                         > 0) {
                     reasons.add("Kho còn phiếu kho chưa ghi sổ.");
+                }
+                if (count("select count(*) from inv.stock_count where warehouse_id = :id and status in " + OPEN, id)
+                        > 0) {
+                    reasons.add("Kho còn biên bản kiểm kê chưa ghi sổ.");
                 }
             }
             case LOCATION -> {
@@ -81,6 +92,14 @@ class InventoryMasterDataUsage implements MasterDataUsage {
                                 id)
                         > 0) {
                     reasons.add("Vị trí còn phiếu kho chưa ghi sổ.");
+                }
+                if (count(
+                                "select count(distinct l.stock_count_id) from inv.stock_count_line l join inv.stock_count c"
+                                        + " on c.id = l.stock_count_id where l.location_id = :id and c.status in "
+                                        + OPEN,
+                                id)
+                        > 0) {
+                    reasons.add("Vị trí còn biên bản kiểm kê chưa ghi sổ.");
                 }
             }
             default -> {

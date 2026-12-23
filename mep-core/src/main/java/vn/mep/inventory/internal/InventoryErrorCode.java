@@ -29,7 +29,13 @@ public enum InventoryErrorCode implements ErrorCode {
     SOURCE_UNAVAILABLE("MEP-INV-SOURCE-UNAVAILABLE", 422, "Chứng từ nguồn không dùng được"),
 
     /** Đổi phương pháp giá xuất kho khi năm hiện tại đã có phiếu kho ghi sổ. */
-    COSTING_POLICY_LOCKED("MEP-INV-COSTING-POLICY-LOCKED", 409, "Không đổi được phương pháp giá xuất kho");
+    COSTING_POLICY_LOCKED("MEP-INV-COSTING-POLICY-LOCKED", 409, "Không đổi được phương pháp giá xuất kho"),
+
+    /** Biên bản kiểm kê sai dạng: kho, dòng, số đếm, thiếu giá của hàng thừa. */
+    STOCK_COUNT_INVALID("MEP-INV-STOCK-COUNT-INVALID", 422, "Biên bản kiểm kê không hợp lệ"),
+
+    /** Tồn hệ thống đã đổi sau khi chép vào biên bản kiểm kê. */
+    STOCK_COUNT_STALE("MEP-INV-STOCK-COUNT-STALE", 409, "Số hệ thống của biên bản kiểm kê đã cũ");
 
     private final String code;
     private final int httpStatus;

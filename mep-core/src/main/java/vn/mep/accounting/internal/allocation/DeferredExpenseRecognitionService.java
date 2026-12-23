@@ -196,7 +196,8 @@ public class DeferredExpenseRecognitionService {
                     BigDecimal.ZERO,
                     saved.getPeriods(),
                     saved.getAllocationStart(),
-                    saved.requireId())));
+                    saved.requireId(),
+                    null)));
             ledger.post(posting(saved));
             lifecycle.markPosted(saved);
             saved = recognitions.saveAndFlush(saved);
@@ -329,7 +330,7 @@ public class DeferredExpenseRecognitionService {
                 List.of(new FieldViolation("cardCode", "Mã thẻ đã được dùng.")));
     }
 
-    private static String codeLock(String code) {
+    static String codeLock(String code) {
         return "acc.deferred_expense.code:" + code.toLowerCase(Locale.ROOT);
     }
 

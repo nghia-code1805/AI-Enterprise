@@ -242,6 +242,8 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-INV-ALREADY-REVERSED` | 409 | Phiếu kho đã được đảo | Phiếu đã có phiếu đảo (một phiếu một phiếu đảo). | Mở phiếu đảo đã có. |
 | `MEP-INV-SOURCE-UNAVAILABLE` | 422 | Chứng từ nguồn không dùng được | Lập phiếu từ một loại chứng từ nguồn chưa có cổng `StockMoveSource` ở bản đang chạy. | Lập phiếu từ màn hình của chứng từ nguồn. |
 | `MEP-INV-COSTING-POLICY-LOCKED` | 409 | Không đổi được phương pháp giá xuất kho | Đổi giữa bình quân di động và FIFO khi năm hiện tại đã có phiếu kho ghi sổ (nhất quán trong niên độ). | Đổi từ đầu năm sau, trước phiếu kho đầu tiên. |
+| `MEP-INV-STOCK-COUNT-INVALID` | 422 | Biên bản kiểm kê không hợp lệ | Lập, nhập số đếm hoặc trình biên bản: kho không dùng được hoặc là kho hàng gửi bán, dòng trùng chỗ để hàng, số đếm sai, còn dòng chưa đếm, hàng thừa của mặt hàng hết tồn thiếu đơn giá. | Sửa theo `errors[]`. |
+| `MEP-INV-STOCK-COUNT-STALE` | 409 | Số hệ thống của biên bản kiểm kê đã cũ | Trình hoặc duyệt biên bản khi tồn đã đổi (có phiếu kho ghi sổ) sau lúc chép số hệ thống. | Trả biên bản về nháp, chép lại (`POST …/recalculate`), đếm lại các dòng nêu ở `errors[]` rồi trình lại. |
 
 ## Mã lỗi của mua hàng (nhóm `PUR`)
 

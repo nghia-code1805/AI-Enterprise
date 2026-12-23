@@ -683,3 +683,16 @@ Lát 5 làm theo ba phần, mỗi phần một commit: **5a** hàng bán bị tr
 - **Thêm mã `SAL-RET-REV`** (ngoài sáu mã của D-7) cho phiếu đảo của phiếu nhập hàng trả lại: phiếu kho nào cũng đảo được nên phải có bút toán đảo. Mã sự kiện tối đa ba phần nên không đặt được `SAL-RET-GR-REV`.
 - Hóa đơn đã thu đủ tiền rồi mới trả hàng: phần Có 131 không còn gì để đóng, nằm lại làm khoản phải trả khách. Trả tiền lại cho khách bằng phiếu kế toán (phiếu chi chỉ trả nhà cung cấp).
 - Quyền `sales.return:read|create|approve` (NV bán lập, Trưởng phòng kinh doanh duyệt). Tenant đã có làm tay quyền và ba quy tắc SAL-RET, SAL-RET-GR, SAL-RET-REV; ba loại sự kiện mới nên dừng core-worker cũ trước.
+
+**5b. Kiểm kê và xuất dùng chung (mục 4.6, 4.7):**
+
+- **Xuất dùng chung** là phiếu xuất `OVERHEAD` lập tay. Nơi chịu chi phí nằm ở năm cột mới của `inv.stock_move_line`. So với mục 4.7 có thêm `allocation_expense_account` (627, 641, 642): dòng qua 242 phải nói trước chi phí sẽ phân bổ vào tài khoản nào, vì thẻ chi phí chờ phân bổ cần nó. Số tháng phân bổ từ 2 đến 120, tháng bắt đầu không trước tháng của phiếu.
+- `PostingFollowUp` (mục 8) có hai bước: `problemsOf` kiểm trước khi ghi bút toán và **trả** lỗi (sự kiện vào hàng đợi lỗi, không có bút toán, không có thẻ), `apply` tạo thẻ sau khi ghi. Thẻ mang mã `<số phiếu>-<số dòng>` và chứng từ nguồn (`acc.deferred_expense.source_doc_type`, `source_doc_id`).
+- **Thêm mã `INV-OH-REV`** (ngoài sáu mã của D-7) cho phiếu đảo của phiếu xuất dùng chung, như SAL-RET-REV. **Phiếu có dòng qua 242 không đảo được** (`422 MEP-INV-NOT-REVERSIBLE`): thẻ không có đường hủy và có thể đã phân bổ; sai thì điều chỉnh bằng phiếu kế toán.
+- **Kiểm kê** `inv.stock_count` (`STOCK_COUNT`, số `KK-…`, `R10`, `FULL`), API `/api/stock-counts`. Dòng là một chỗ để hàng (mặt hàng, vị trí, lô), theo đơn vị cơ sở. Lập thì hệ thống chép mọi chỗ còn tồn của kho hoặc của các mặt hàng chọn; người đếm thêm được dòng cho hàng thấy ở chỗ hệ thống không có. Mặt hàng có hạn dùng chỉ thêm được lô đã có.
+- Trình cần mọi dòng có số đếm. Hàng thừa của mặt hàng không còn tồn ở kho cần đơn giá do người lập nhập.
+- **Bắt buộc có luồng duyệt cấu hình** (`requiresConfiguredFlow`): thiếu luồng thì không trình được, không rơi về một cấp. Luồng mẫu `STOCK_COUNT` hai cấp, Kế toán trưởng rồi Giám đốc.
+- Số hệ thống so lại lúc trình và ở **mỗi** lần duyệt; lệch là `409 MEP-INV-STOCK-COUNT-STALE`. Chỉ các dòng có trên biên bản được so: hàng nhập vào một chỗ mới sau lúc chép không làm biên bản cũ đi.
+- Ghi sổ: hàng thiếu trước, hàng thừa sau (serial để nhầm vị trí thì rời chỗ cũ rồi mới vào chỗ mới). Giá của hàng thừa là giá bình quân chụp trước khi điều chỉnh. Hàng thiếu lấn vào phần đang giữ cho đơn bán là `409 MEP-INV-INSUFFICIENT-STOCK`: đóng đơn để nhả hàng rồi duyệt lại.
+- Không có phiếu đảo: kiểm sai thì kiểm kê lại. Không kiểm kê kho hàng gửi bán (tồn ở 157, đối chiếu với đại lý).
+- Quyền `inventory.stock-count:read|create|approve` (Thủ kho lập; Kế toán trưởng, Giám đốc duyệt). Tenant đã có làm tay quyền, luồng `STOCK_COUNT` và ba quy tắc INV-OH, INV-OH-REV, INV-ADJ; ba loại sự kiện mới nên dừng core-worker cũ trước.

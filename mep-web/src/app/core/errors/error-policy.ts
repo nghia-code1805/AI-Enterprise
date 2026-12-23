@@ -165,6 +165,8 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-INV-ALREADY-REVERSED': 'show-detail',
   'MEP-INV-SOURCE-UNAVAILABLE': 'show-detail',
   'MEP-INV-COSTING-POLICY-LOCKED': 'show-detail',
+  'MEP-INV-STOCK-COUNT-INVALID': 'show-detail',
+  'MEP-INV-STOCK-COUNT-STALE': 'show-detail',
   'MEP-PUR-REQUISITION-INVALID': 'show-detail',
   'MEP-PUR-REQUISITION-USED': 'show-detail',
   'MEP-PUR-ORDER-INVALID': 'show-detail',

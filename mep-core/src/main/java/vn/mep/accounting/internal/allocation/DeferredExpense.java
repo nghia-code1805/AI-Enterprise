@@ -25,6 +25,9 @@ import vn.mep.platform.kernel.TenantEntity;
 @AuditTrail
 public class DeferredExpense extends TenantEntity {
 
+    /** Chứng từ của module khác sinh ra thẻ (phiếu xuất kho dùng chung). */
+    record Source(String docType, UUID docId) {}
+
     /** Nội dung thẻ khi tạo; {@code allocationStart} là ngày bất kỳ trong tháng phân bổ đầu tiên. */
     record Content(
             String code,
@@ -36,7 +39,8 @@ public class DeferredExpense extends TenantEntity {
             BigDecimal allocatedAmount,
             int periods,
             LocalDate allocationStart,
-            @Nullable UUID recognitionId) {
+            @Nullable UUID recognitionId,
+            @Nullable Source source) {
 
         Content {
             Objects.requireNonNull(code, "code");
@@ -80,6 +84,12 @@ public class DeferredExpense extends TenantEntity {
     @Column(name = "recognition_id", updatable = false)
     private @Nullable UUID recognitionId;
 
+    @Column(name = "source_doc_type", updatable = false, length = 30)
+    private @Nullable String sourceDocType;
+
+    @Column(name = "source_doc_id", updatable = false)
+    private @Nullable UUID sourceDocId;
+
     /** Dành cho JPA. */
     protected DeferredExpense() {
         this.code = "";
@@ -103,6 +113,9 @@ public class DeferredExpense extends TenantEntity {
         this.periods = content.periods();
         this.allocationStart = YearMonth.from(content.allocationStart()).atDay(1);
         this.recognitionId = content.recognitionId();
+        Source source = content.source();
+        this.sourceDocType = source == null ? null : source.docType();
+        this.sourceDocId = source == null ? null : source.docId();
     }
 
     /** Đổi tên, bộ phận chịu chi phí và tài khoản chi phí; chỉ ảnh hưởng các chứng từ phân bổ lập sau. */

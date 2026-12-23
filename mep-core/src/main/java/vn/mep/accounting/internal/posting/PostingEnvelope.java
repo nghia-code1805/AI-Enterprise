@@ -18,7 +18,7 @@ import vn.mep.accounting.internal.AccountingErrorCode;
  * @param description  diễn giải của sự kiện, nếu có
  * @param dueDate      hạn thanh toán của khoản công nợ mở mà bút toán sinh ra, nếu có (ADR 0034)
  */
-record PostingEnvelope(
+public record PostingEnvelope(
         String documentType,
         UUID documentId,
         @Nullable String docNo,

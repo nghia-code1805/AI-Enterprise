@@ -79,12 +79,15 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Lý do đơn bán đi luồng duyệt ngoại lệ `SALES_ORDER_EXCEPTION` (vượt hạn mức công nợ, vượt chiết khấu) | `ExceptionReason` | `sal.sales_order.exception_reason` | sales |
 | Dòng giao hàng: một dòng phiếu xuất bán đã ghi sổ, nhớ giá vốn và số đã lập hóa đơn (không phải chứng từ; GĐ 2 lát 3) | `DeliveryLine` | `sal.delivery_line` | sales |
 | Cài đặt bán hàng (chiết khấu tối đa không cần luồng ngoại lệ) | `SalesSetting` | `sal.sales_setting` | sales |
-| Luồng duyệt mẫu khi khởi tạo tenant (đơn bán, đơn bán ngoại lệ, báo giá) | `DefaultApprovalFlows` | `plt.approval_flow`, `plt.approval_flow_level` | platform |
+| Luồng duyệt mẫu khi khởi tạo tenant (đơn bán, đơn bán ngoại lệ, báo giá, kiểm kê) | `DefaultApprovalFlows` | `plt.approval_flow`, `plt.approval_flow_level` | platform |
 | Hóa đơn bán (GTGT, điện tử; `SALES_INVOICE`, số `HDB`; GĐ 2 lát 4) | `SalesInvoice`, `SalesInvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
 | Trạng thái hóa đơn điện tử: chờ phát hành, đã phát hành, lỗi (ADR 0049) | `EInvoiceStatus` (`PENDING_ISSUE`, `ISSUED`, `FAILED`) | `sal.invoice.einvoice_status` | sales |
 | Tệp XML hóa đơn điện tử đã phát hành (chỉ thêm) | — | `sal.einvoice_document` | sales |
 | Hàng bán bị trả lại, giảm giá sau bán (`SALES_RETURN`, số `TL`; GĐ 2 lát 5) | `SalesReturn`, `SalesReturnLine` | `sal.sales_return`, `sal.sales_return_line` | sales |
 | Hàng trả lại đã về kho | — | `sal.return_receipt_line` | sales |
+| Biên bản kiểm kê kho (`STOCK_COUNT`, số `KK`; duyệt đủ hai cấp thì tự điều chỉnh tồn; GĐ 2 lát 5) | `StockCount`, `StockCountLine` | `inv.stock_count`, `inv.stock_count_line` | inventory |
+| Nơi chịu chi phí của dòng xuất dùng chung (tài khoản, đơn vị, lịch phân bổ khi qua 242) | `OverheadUse` | cột `expense_*`, `allocation_*` của `inv.stock_move_line` | inventory |
+| Việc làm thêm cùng transaction với bút toán của một sự kiện (tạo thẻ) | `PostingFollowUp` (mẫu `OverheadIssueCards`) | — | accounting |
 | Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |
 | Đề nghị mua (số `DNM-…`) | `Requisition`, `RequisitionLine` | `pur.requisition`, `pur.requisition_line` | purchasing |
 | Yêu cầu báo giá | `Rfq` | `pur.rfq` | purchasing |
@@ -182,6 +185,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | PUR-SVC | Hóa đơn dịch vụ mua ngoài | purchasing | `ServiceInvoiceRecorded` |
 | FA-ACQ | Mua tài sản cố định (sự kiện của purchasing, GĐ 2; ghi tăng ở GĐ 1 là chứng từ `AssetAcquisition` của chính accounting, ADR 0038) | purchasing | `FixedAssetPurchased` |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |
+| INV-OH-REV | Đảo phiếu xuất dùng chung | inventory | `OverheadMaterialIssued` (`inv.OverheadMaterialIssueReversed`) |
 | INV-ADJ | Kiểm kê thừa/thiếu | inventory | `StockCountAdjusted` |
 | INV-TRF | Chuyển kho giữa hai đơn vị (thiết kế GĐ 2 mục 10, D-7) | inventory | `StockTransferred` (loại `inv.StockTransferred`) |
 | INV-CSG-OUT | Chuyển hàng vào kho gửi bán (Nợ 157) | inventory | `StockTransferred` (loại `inv.ConsignmentGoodsSent`) |

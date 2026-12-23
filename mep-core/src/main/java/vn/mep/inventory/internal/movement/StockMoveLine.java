@@ -7,6 +7,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -58,7 +59,8 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
             @Nullable UUID originalLineId,
             @Nullable BigDecimal rejectedQuantity,
             @Nullable BigDecimal rejectedBaseQuantity,
-            @Nullable String inspectionNote) {
+            @Nullable String inspectionNote,
+            @Nullable OverheadUse overhead) {
 
         Content {
             Objects.requireNonNull(itemId, "itemId");
@@ -121,6 +123,21 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
     @Column(name = "inspection_note")
     private @Nullable String inspectionNote;
 
+    @Column(name = "expense_account", length = 20)
+    private @Nullable String expenseAccount;
+
+    @Column(name = "expense_org_unit_id")
+    private @Nullable UUID expenseOrgUnitId;
+
+    @Column(name = "allocation_months")
+    private @Nullable Integer allocationMonths;
+
+    @Column(name = "allocation_start")
+    private @Nullable LocalDate allocationStart;
+
+    @Column(name = "allocation_expense_account", length = 20)
+    private @Nullable String allocationExpenseAccount;
+
     protected StockMoveLine() {
         this.itemId = new UUID(0, 0);
         this.uomId = new UUID(0, 0);
@@ -170,6 +187,12 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
         this.rejectedQuantity = content.rejectedQuantity();
         this.rejectedBaseQuantity = content.rejectedBaseQuantity();
         this.inspectionNote = content.inspectionNote();
+        OverheadUse overhead = content.overhead();
+        this.expenseAccount = overhead == null ? null : overhead.expenseAccount();
+        this.expenseOrgUnitId = overhead == null ? null : overhead.orgUnitId();
+        this.allocationMonths = overhead == null ? null : overhead.allocationMonths();
+        this.allocationStart = overhead == null ? null : overhead.allocationStart();
+        this.allocationExpenseAccount = overhead == null ? null : overhead.allocationExpenseAccount();
     }
 
     /** Nội dung dòng của phiếu đảo: cùng số lượng, vị trí, lô, giá trị; trỏ về dòng này. Số không đạt không chép (không vào kho). */
@@ -188,7 +211,8 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
                 requireId(),
                 null,
                 null,
-                null);
+                null,
+                getOverhead());
     }
 
     /**
@@ -198,6 +222,14 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
     void valuate(BigDecimal value) {
         this.amount = Amounts.vnd(value);
         this.unitCost = Amounts.divide(this.amount, quantity, Amounts.UNIT_PRICE_SCALE);
+    }
+
+    /** Nơi chịu chi phí; chỉ dòng xuất dùng chung. */
+    public @Nullable OverheadUse getOverhead() {
+        return expenseAccount == null || expenseOrgUnitId == null
+                ? null
+                : new OverheadUse(
+                        expenseAccount, expenseOrgUnitId, allocationMonths, allocationStart, allocationExpenseAccount);
     }
 
     public int getLineNo() {
@@ -279,6 +311,13 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
             content.put("rejectedQuantity", rejectedQuantity);
             content.put("rejectedBaseQuantity", rejectedBaseQuantity);
             content.put("inspectionNote", inspectionNote);
+        }
+        if (expenseAccount != null) {
+            content.put("expenseAccount", expenseAccount);
+            content.put("expenseOrgUnitId", expenseOrgUnitId);
+            content.put("allocationMonths", allocationMonths);
+            content.put("allocationStart", allocationStart);
+            content.put("allocationExpenseAccount", allocationExpenseAccount);
         }
         return content;
     }

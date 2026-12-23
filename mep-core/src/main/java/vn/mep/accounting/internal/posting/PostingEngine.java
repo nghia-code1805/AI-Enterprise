@@ -1,9 +1,12 @@
 package vn.mep.accounting.internal.posting;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
@@ -43,18 +46,25 @@ public class PostingEngine {
     private final GeneralLedger ledger;
     private final PostingTargets targets;
     private final PlatformApi platform;
+    private final Map<String, PostingFollowUp> followUps = new HashMap<>();
 
     PostingEngine(
             PostingEventRepository events,
             PostingRuleRepository rules,
             GeneralLedger ledger,
             PostingTargets targets,
-            PlatformApi platform) {
+            PlatformApi platform,
+            ObjectProvider<PostingFollowUp> followUps) {
         this.events = events;
         this.rules = rules;
         this.ledger = ledger;
         this.targets = targets;
         this.platform = platform;
+        followUps.stream().forEach(followUp -> {
+            if (this.followUps.put(followUp.eventCode(), followUp) != null) {
+                throw new IllegalStateException("Hai PostingFollowUp cùng mã sự kiện " + followUp.eventCode());
+            }
+        });
     }
 
     /**
@@ -114,6 +124,14 @@ public class PostingEngine {
             row.failed(problem.get().errorCode().code(), describe(problem.get()), ruleId);
             return;
         }
+        PostingFollowUp followUp = followUps.get(row.getEventCode());
+        if (followUp != null) {
+            Optional<BusinessException> blocked = followUp.problemsOf(envelope, payload);
+            if (blocked.isPresent()) {
+                row.failed(blocked.get().errorCode().code(), describe(blocked.get()), ruleId);
+                return;
+            }
+        }
         UUID entryId = ledger.post(new LedgerPosting(
                 envelope.orgUnitId(),
                 envelope.docDate(),
@@ -126,6 +144,9 @@ public class PostingEngine {
                 description(row, envelope),
                 lines,
                 envelope.dueDate()));
+        if (followUp != null) {
+            followUp.apply(envelope, payload, entryId);
+        }
         targets.markPosted(envelope.documentType(), envelope.documentId());
         row.posted(entryId, ruleId);
     }

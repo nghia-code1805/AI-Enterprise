@@ -52,6 +52,23 @@ public class StockLedger {
         this.clock = clock;
     }
 
+    /** Tồn và giá trị của một mặt hàng ở một kho. */
+    public record OnHand(BigDecimal quantity, BigDecimal value) {
+
+        /** Giá trị của {@code count} đơn vị theo giá bình quân; gọi khi còn tồn. */
+        public BigDecimal averageValueOf(BigDecimal count) {
+            return Amounts.divide(value.multiply(count), quantity, Amounts.VND_SCALE);
+        }
+    }
+
+    /** Tồn hiện tại của {@code key}, 0 khi mặt hàng chưa từng ở kho này; muốn số không đổi tới hết transaction thì {@link #lock} trước. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public OnHand onHand(BalanceKey key) {
+        return findBalance(key)
+                .map(balance -> new OnHand(balance.quantity(), balance.value()))
+                .orElseGet(() -> new OnHand(BigDecimal.ZERO, BigDecimal.ZERO));
+    }
+
     /** Khóa của một dòng tồn. */
     public record BalanceKey(UUID itemId, UUID warehouseId) {
 
@@ -167,7 +184,7 @@ public class StockLedger {
             BigDecimal quantity,
             BigDecimal value,
             CostingMethod method,
-            UUID sourceLineId,
+            @Nullable UUID sourceLineId,
             LocalDate date,
             List<Chunk> chunks,
             String what) {
@@ -690,6 +707,11 @@ public class StockLedger {
     }
 
     private Balance balance(BalanceKey key) {
+        return findBalance(key)
+                .orElseThrow(() -> new IllegalStateException("Dòng tồn " + key + " chưa được khóa trước khi ghi."));
+    }
+
+    private Optional<Balance> findBalance(BalanceKey key) {
         return jdbc.sql("""
                         select id, quantity, value, reserved_quantity from inv.stock_balance
                         where item_id = :item and warehouse_id = :warehouse
@@ -701,8 +723,7 @@ public class StockLedger {
                         rs.getBigDecimal("quantity"),
                         rs.getBigDecimal("value"),
                         rs.getBigDecimal("reserved_quantity")))
-                .optional()
-                .orElseThrow(() -> new IllegalStateException("Dòng tồn " + key + " chưa được khóa trước khi ghi."));
+                .optional();
     }
 
     private void write(UUID id, BigDecimal quantity, BigDecimal value, BigDecimal reserved) {

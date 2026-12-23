@@ -195,8 +195,25 @@ public class StockMoveController {
                         line.expiryDate(),
                         line.manufacturedOn(),
                         line.rejectedQuantity(),
-                        line.inspectionNote()))
+                        line.inspectionNote(),
+                        overhead(line)))
                 .toList();
+    }
+
+    private static @Nullable OverheadUse overhead(StockMoveLineRequest line) {
+        String account = line.expenseAccountCode();
+        UUID orgUnit = line.expenseOrgUnitId();
+        if (account == null || account.isBlank() || orgUnit == null) {
+            // Thiếu một trong hai: service báo dòng xuất dùng chung chưa có nơi chịu chi phí.
+            return null;
+        }
+        String target = line.allocationExpenseAccountCode();
+        return new OverheadUse(
+                account.strip(),
+                orgUnit,
+                line.allocationMonths(),
+                line.allocationStart(),
+                target == null || target.isBlank() ? null : target.strip());
     }
 
     private StockMoveDetailView view(StockMove move) {
@@ -236,7 +253,8 @@ public class StockMoveController {
                                 line.getSourceLineId(),
                                 line.getOriginalLineId(),
                                 line.getRejectedQuantity(),
-                                line.getInspectionNote()))
+                                line.getInspectionNote(),
+                                line.getOverhead()))
                         .toList());
     }
 
@@ -258,7 +276,8 @@ public class StockMoveController {
     /**
      * Một dòng gửi lên. Phiếu lập tay: {@code itemId}, {@code uomId} bắt buộc; phiếu từ nguồn: {@code sourceLineId} bắt buộc,
      * mặt hàng, đơn vị, đơn giá theo nguồn. {@code unitCost} chỉ cho nhập tồn đầu kỳ. {@code rejectedQuantity} (số không đạt
-     * kiểm tra đầu vào, không vào kho) và {@code inspectionNote} chỉ cho dòng nhập mua.
+     * kiểm tra đầu vào, không vào kho) và {@code inspectionNote} chỉ cho dòng nhập mua. Năm trường cuối chỉ cho
+     * phiếu xuất dùng chung: tài khoản và đơn vị chịu chi phí, và lịch phân bổ khi tài khoản là 242.
      */
     public record StockMoveLineRequest(
             @Nullable UUID sourceLineId,
@@ -272,9 +291,14 @@ public class StockMoveController {
             @Nullable LocalDate expiryDate,
             @Nullable LocalDate manufacturedOn,
             @Nullable @PositiveOrZero BigDecimal rejectedQuantity,
-            @Nullable @Size(max = 500) String inspectionNote) {}
+            @Nullable @Size(max = 500) String inspectionNote,
+            @Nullable @Size(max = 20) String expenseAccountCode,
+            @Nullable UUID expenseOrgUnitId,
+            @Nullable Integer allocationMonths,
+            @Nullable LocalDate allocationStart,
+            @Nullable @Size(max = 20) String allocationExpenseAccountCode) {}
 
-    /** Phiếu lập tay: {@code moveType} là {@code OPENING} (tồn đầu kỳ) hoặc {@code TRANSFER} (chuyển kho). */
+    /** Phiếu lập tay: {@code moveType} là {@code OPENING} (tồn đầu kỳ), {@code TRANSFER} (chuyển kho) hoặc {@code OVERHEAD} (xuất dùng chung). */
     public record StockMoveCreateRequest(
             @NotNull MoveType moveType,
             @NotNull LocalDate docDate,
@@ -326,7 +350,8 @@ public class StockMoveController {
             @Nullable UUID sourceLineId,
             @Nullable UUID originalLineId,
             @Nullable BigDecimal rejectedQuantity,
-            @Nullable String inspectionNote) {}
+            @Nullable String inspectionNote,
+            @Nullable OverheadUse overhead) {}
 
     public record StockMoveDetailView(
             UUID id,

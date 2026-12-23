@@ -315,6 +315,47 @@ class DefaultPostingRules implements TenantInitializer {
                             PostingSide.DEBIT, "632", null, "totalCost", null, null, null, "orgUnitId")),
                     groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId")));
 
+    /** INV-OH: Nợ tài khoản chi phí (hoặc 242) của từng dòng ở đơn vị chịu chi phí / Có tài khoản của nhóm hàng ở đơn vị của kho. */
+    static final DefaultRule INV_OH = new DefaultRule(
+            "INV-OH",
+            "Xuất vật tư, công cụ dụng cụ dùng chung: Nợ tài khoản chi phí hoặc 242 theo từng dòng / Có tài khoản của nhóm hàng "
+                    + "(thiết kế GĐ 2 mục 10)",
+            concat(List.of(overheadLine(PostingSide.DEBIT)), groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId")));
+
+    /** INV-OH-REV: ngược INV-OH. */
+    static final DefaultRule INV_OH_REV = new DefaultRule(
+            "INV-OH-REV",
+            "Đảo phiếu xuất dùng chung: Nợ tài khoản của nhóm hàng / Có tài khoản chi phí đúng số của phiếu gốc (thiết kế GĐ 2 mục "
+                    + "19)",
+            concat(groupLines(PostingSide.DEBIT, "byGroup", "orgUnitId"), List.of(overheadLine(PostingSide.CREDIT))));
+
+    /** INV-ADJ: thiếu Nợ 1381 / Có nhóm hàng; thừa Nợ nhóm hàng / Có 3381 [CM]. */
+    static final DefaultRule INV_ADJ = new DefaultRule(
+            "INV-ADJ",
+            "Chênh lệch kiểm kê chờ xử lý: thiếu Nợ 1381 / Có tài khoản của nhóm hàng; thừa Nợ tài khoản của nhóm hàng / Có 3381 "
+                    + "(thiết kế GĐ 2 mục 10)",
+            concat(
+                    concat(
+                            List.of(new PostingRuleLineSpec(
+                                    PostingSide.DEBIT, "1381", null, "shortageTotal", null, null, null, "orgUnitId")),
+                            groupLines(PostingSide.DEBIT, "surplusByGroup", "orgUnitId")),
+                    concat(
+                            groupLines(PostingSide.CREDIT, "shortageByGroup", "orgUnitId"),
+                            List.of(new PostingRuleLineSpec(
+                                    PostingSide.CREDIT,
+                                    "3381",
+                                    null,
+                                    "surplusTotal",
+                                    null,
+                                    null,
+                                    null,
+                                    "orgUnitId")))));
+
+    private static PostingRuleLineSpec overheadLine(PostingSide side) {
+        return new PostingRuleLineSpec(
+                side, null, "line.expenseAccountCode", "line.amount", "lines", null, null, "line.expenseOrgUnitId");
+    }
+
     private static final List<DefaultRule> DEFAULTS = List.of(
             FIN_RCV,
             FIN_PAY,
@@ -329,7 +370,10 @@ class DefaultPostingRules implements TenantInitializer {
             SAL_INV,
             SAL_RET,
             SAL_RET_GR,
-            SAL_RET_REV);
+            SAL_RET_REV,
+            INV_OH,
+            INV_OH_REV,
+            INV_ADJ);
 
     private static List<PostingRuleLineSpec> groupLines(PostingSide side, String orgUnitField) {
         return groupLines(side, "byGroup", orgUnitField);
