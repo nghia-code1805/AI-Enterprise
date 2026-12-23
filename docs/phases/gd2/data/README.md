@@ -68,7 +68,7 @@ Số mong đợi tính tay và đã kiểm lại bằng phép tính `Decimal` đ
 | 20 | 12/02 | `HDB-3` hóa đơn bán | 6,6tr. Bản giả lập trả lỗi lần đầu ("chờ phát hành"), gửi lại 12/02 thành công; hạn thu 27/02 | Không có bút toán trước khi phát hành |
 | 21 | 15/02 | `TL-1` hàng trả lại KH1 (`RETURN`, của `HDB-2`) | HH01 5 × 1.500.000 = 7,5tr; thuế 0,75tr; hóa đơn điều chỉnh phát hành 15/02 | |
 | 22 | 16/02 | `PNK-3` nhập hàng trả lại (từ `TL-1`) | HH01 5 cái vào `K-HN` | Giá = giá vốn dòng `PXK-2` theo tỷ lệ |
-| 23 | 20/02 | `PXK-4` xuất dùng chung | NVL01 lô `L1` 100 kg, tài khoản 627, đơn vị `DV1` | |
+| 23 | 20/02 | `PXK-4` xuất dùng chung | NVL01 lô `L1` 100 kg, tài khoản 6272 (627 là tài khoản tổng hợp, không hạch toán thẳng được), đơn vị `DV1` | |
 | 24 | 28/02 | `KK-1` kiểm kê `K-HN` | NVL01 `L1` hệ thống 850, thực tế 845; HH01 hệ thống 15, thực tế 15 | Hai cấp duyệt; sửa số hệ thống giữa chừng (một phiếu ghi sổ sau khi lập) thì `MEP-INV-STOCK-COUNT-STALE` |
 | 25 | 01/03 | Đóng `DBH-2` | Nhả 10 cái còn giữ | ATP `K-HN` = 15 |
 | 26 | 10/03 | `PC-2` phiếu chi NCC1 | 46.200.000, đóng `HDMV-2` | |
@@ -108,7 +108,7 @@ Số mong đợi tính tay và đã kiểm lại bằng phép tính `Decimal` đ
 | 20 | SAL-INV | 131 (KH2) | 511 6.000.000; 33311 600.000 | 6.600.000 |
 | 21 | SAL-RET | 521 7.500.000; 33311 750.000 | 131 (KH1), đóng `HDB-2` | 8.250.000 |
 | 22 | SAL-RET-GR | 156 | 632 | 5.142.857 |
-| 23 | INV-OH | 627 (DV1) | 152 | 2.000.000 |
+| 23 | INV-OH | 6272 (DV1) | 152 | 2.000.000 |
 | 24 | INV-ADJ | 1381 | 152 | 100.000 |
 | 26 | FIN-PAY | 331 (NCC1), đóng `HDMV-2` | 112 | 46.200.000 |
 
@@ -127,7 +127,7 @@ Không có bút toán cho: đề nghị mua, báo giá, đơn mua, đơn bán, l
 | 152 | 16.900.000 | 511 | −126.000.000 |
 | 156 | 15.428.571 | 521 | 7.500.000 |
 | 157 | 6.171.429 | 632 | 80.400.000 |
-| 627 | 2.000.000 | | |
+| 6272 | 2.000.000 | | |
 
 **Sổ kho:**
 
@@ -168,7 +168,7 @@ Không có bút toán cho: đề nghị mua, báo giá, đơn mua, đơn bán, l
 
 - Tổng giá mua HH01 = 100.000.000 + 2.000.000 = 102.000.000, bằng giá vốn ròng (632) 80.400.000 cộng tồn 156 15.428.571 cộng 157 6.171.429.
 - 632 = 30.000.000 + 51.428.571 + 4.114.286 − 5.142.857 = 80.400.000.
-- NVL01: 19.000.000 = 627 2.000.000 + 1381 100.000 + tồn 16.900.000.
+- NVL01: 19.000.000 = 6272 2.000.000 + 1381 100.000 + tồn 16.900.000.
 - 33311 = 4.500.000 + 7.500.000 + 600.000 − 750.000 = 11.850.000.
 - 112 = 500.000.000 + 40.000.000 − 86.900.000 − 46.200.000 = 406.900.000.
 

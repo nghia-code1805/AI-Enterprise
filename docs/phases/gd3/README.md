@@ -1,6 +1,6 @@
 # GĐ 3 · Sản xuất và giá thành
 
-- **Trạng thái:** Chưa bắt đầu (chờ qua cổng GĐ 2)
+- **Trạng thái:** Chưa bắt đầu (GĐ 2 đã qua cổng ngày 2026-12-23)
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.3](../../spec/04-quy-trinh.md), [mục 7](../../spec/07-gia-thanh.md)
 - **Module chạm tới:** manufacturing (`mfg`), quality (`qms`), accounting (giá thành, `acc.cost_sheet`)
 

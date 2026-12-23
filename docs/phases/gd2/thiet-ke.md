@@ -740,3 +740,13 @@ Lát 6 làm theo ba phần: 6a tồn đầu kỳ và đối chiếu tồn – s�
 - Phần tính dòng đơn mua tách ra `PurchaseOrderPricing`, để mẫu nhập và đơn lập tay kiểm như nhau (bán đã có `SalesLinePricing`).
 - Không có quyền mới, loại sự kiện mới hay việc làm tay cho tenant đã có.
 - Chưa làm: hàng đã nhận hoặc đã giao trước ngày chuyển đổi mà chưa có hóa đơn (nằm ở số dư 3388, 131 đầu kỳ, xử lý bằng phiếu kế toán).
+
+**6c. Cổng GĐ 2:**
+
+- **`Gd2GateIT`** (`mep-core/src/test/java/vn/mep`) chạy 26 nghiệp vụ của [bộ số liệu](data/README.md) hai lần: bình quân di động và FIFO. Tenant được đăng ký và khởi tạo bằng job thật; mọi thao tác nghiệp vụ đi qua REST, người dùng chỉ có quyền của **vai trò mẫu** đọc từ bảng `plt` (thêm vai trò "Trưởng phòng mua" do quản trị doanh nghiệp tạo).
+- So với số tính tay: từng bút toán, số dư mọi tài khoản, tồn và lô, khoản mở, số đã nhận, đã giao, đã lập hóa đơn của đơn, đối chiếu tồn – sổ cái tại 31/01 và 31/03, không sự kiện nào ở hàng đợi lỗi, mã băm chứng từ còn khớp.
+- **`GET /api/updates`:** mỗi lần trình một chứng từ (mọi loại trong vòng), id của nó có ở lần hỏi kế tiếp; hóa đơn điện tử phát hành xong cũng vậy.
+- **Hóa đơn điện tử trong test này** đi qua gateway giả của `mep-core` (`StubIntegrationGateway`). Bản giả lập `SimulatedEInvoiceProvider` nằm ở tiến trình gateway, do `infra/docker/smoke.sh` chạy.
+- **Bộ số liệu sửa một chỗ:** xuất dùng chung (nghiệp vụ 23) ghi vào 6272, không phải 627. Số tiền không đổi. 627 là tài khoản tổng hợp của danh mục TT99 nên không hạch toán thẳng được.
+- **Giới hạn thấy khi chạy cổng:** phiếu xuất dùng chung nhận 627 mà không báo lỗi, vì `inventory` chỉ kiểm theo nhóm số hiệu và không gọi `accounting`. Phiếu ghi sổ tồn xong, sự kiện mới vào hàng đợi lỗi hạch toán. Khi đó đảo phiếu rồi lập lại với tài khoản chi tiết, và bỏ qua hai sự kiện lỗi (suy từ code, chưa có test cho đường này). Giao diện nên chỉ cho chọn tài khoản hạch toán được.
+- Khi đơn đã nhận đủ, bản nháp phiếu nhập thêm bị từ chối ngay lúc lập (`422 MEP-INV-STOCK-MOVE-INVALID`). `409 MEP-PUR-RECEIPT-EXCEEDS-ORDER` là của phiếu đã lập trước đó mà chưa duyệt. Test kiểm cả hai.

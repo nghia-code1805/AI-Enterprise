@@ -1,6 +1,6 @@
 # GĐ 2 · Mua – Bán – Kho (MVP)
 
-- **Trạng thái:** Đang làm: tài liệu trước khi code (GĐ 1 đã qua cổng)
+- **Trạng thái:** Xong (bắt đầu 2026-12-22, xong 2026-12-23): 8/8 việc chính, hai cổng kiểm tra đã qua (2026-12-23). Trước khi bán thật còn cần nhà cung cấp hóa đơn điện tử thật (mới có bản giả lập, ADR 0049), giao diện nghiệp vụ và kế toán đối chiếu các điểm [CM]
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.1, 4.2](../../spec/04-quy-trinh.md), [mục 6](../../spec/06-hach-toan.md), [mục 9.7](../../spec/09-kien-truc.md)
 - **Tài liệu trước khi code:** [bản yêu cầu](yeu-cau.md) (đã duyệt 2026-12-22) và [ADR 0046](../../adr/0046-phieu-kho-va-gia-xuat-kho.md)–[0050](../../adr/0050-tang-han-muc-cong-no-can-duyet.md); [bản thiết kế](thiet-ke.md) (đã duyệt 2026-12-22); [bộ số liệu cổng](data/README.md)
 - **Module chạm tới:** purchasing (`pur`), sales (`sal`), inventory (`inv`), integration-gateway (hóa đơn điện tử)
@@ -11,19 +11,19 @@
 
 ## Việc chính
 
-- [ ] Kho: `inv.stock_move` là đường duy nhất làm đổi tồn; tồn theo lô, serial, vị trí; giữ hàng bằng khóa dòng; giá xuất (bình quân cuối kỳ, bình quân di động, FIFO)
+- [x] Kho: `inv.stock_move` là đường duy nhất làm đổi tồn (cùng biên bản kiểm kê `inv.stock_count`, D-16); tồn theo lô, serial, vị trí; giữ hàng bằng khóa dòng; giá xuất bình quân di động và FIFO. **Bình quân cuối kỳ không làm** ở MVP theo [ADR 0046](../../adr/0046-phieu-kho-va-gia-xuat-kho.md) (Q-1); khi có khách cần thì là một chứng từ chạy kỳ
 - [x] Mua: đề nghị mua, RFQ, đơn mua duyệt theo hạn mức, nhận hàng + IQC, hóa đơn mua vào, đối chiếu 3 chiều; sự kiện PUR-GR, PUR-INV, PUR-SVC, FA-ACQ
 - [x] Bán: bảng giá, báo giá, đơn bán (hạn mức công nợ + ATP), giao hàng, hóa đơn điện tử qua gateway (trạng thái "chờ phát hành" khi lỗi), hàng trả lại; sự kiện SAL-DLV, SAL-INV, SAL-RET
 - [x] Kiểm kê: INV-ADJ (duyệt bởi kế toán trưởng và giám đốc), INV-OH
 - [x] **Quyết định cần chốt:** sales đọc dư nợ phải thu để kiểm tra hạn mức mà không tạo vòng phụ thuộc với accounting — viết ADR mới (xem hệ quả của [ADR 0003](../../adr/0003-hach-toan-qua-su-kien-va-posting-rule.md)). Chốt ở [ADR 0047](../../adr/0047-han-muc-cong-no-dao-phu-thuoc.md): đảo phụ thuộc, `sales` khai `ReceivableExposure`, `accounting` cài
 - [x] **Quyết định cần chốt:** sửa hạn mức công nợ (và tên, mã số thuế) của khách hàng đã `ACTIVE` có cần duyệt lại hoặc quyền riêng không; thủ kho có ghi được vị trí của kho khác không ([ADR 0028](../../adr/0028-du-lieu-chu-md.md)). Chốt ở [ADR 0050](../../adr/0050-tang-han-muc-cong-no-can-duyet.md): tăng hạn mức cần người khác duyệt, giảm có hiệu lực ngay; tên và mã số thuế giữ khóa sau duyệt; ghi vị trí lọc theo đơn vị của kho (ADR 0028, đã cài)
-- [ ] `GET /api/updates?since=` cho thông báo chờ duyệt, trạng thái hóa đơn điện tử ([ADR 0007](../../adr/0007-polling-15-giay.md))
+- [x] `GET /api/updates?since=` cho thông báo chờ duyệt, trạng thái hóa đơn điện tử ([ADR 0007](../../adr/0007-polling-15-giay.md)): phần lõi; màn hình của giao diện chưa có
 - [x] Nhập tồn kho đầu kỳ và đơn hàng đang dở ([mục 11.1](../../spec/11-so-du-dau-ky.md))
 
 ## Cổng kiểm tra (Cổng MVP — có thể bán sau cổng này)
 
-- [ ] Chạy hết vòng bán và vòng mua
-- [ ] Tồn trên sổ kho bằng số dư TK 152, 155, 156 (mở rộng thêm 153, 157 theo Q-14 của [bản yêu cầu](yeu-cau.md))
+- [x] Chạy hết vòng bán và vòng mua (`Gd2GateIT`: 26 nghiệp vụ, bình quân di động và FIFO)
+- [x] Tồn trên sổ kho bằng số dư TK 152, 155, 156 (mở rộng thêm 153, 157 theo Q-14 của [bản yêu cầu](yeu-cau.md))
 
 ## Bộ số liệu mẫu để qua cổng
 
@@ -46,3 +46,4 @@
 | 2026-12-23 | Lát 5c (mua dịch vụ, tài sản cố định, yêu cầu báo giá, [thiết kế mục 19](thiet-ke.md)), xong lát 5: hóa đơn mua có loại `SERVICE` (PUR-SVC, chi phí theo tài khoản và đơn vị của từng dòng) và `ASSET` (FA-ACQ, mỗi dòng một thẻ TSCĐ tạo cùng transaction với bút toán, `PurchasedAssetCards`); yêu cầu báo giá `pur.rfq` ghi giá từng nhà cung cấp, đóng thì sinh một đơn mua nháp; `purchasing` cài `MasterDataUsage` (sót ở lát 2); 3 quyền, 3 mã `MEP-PUR-RFQ-*`, `DirectInvoiceAndRfqIT` 6 ca | `./mvnw -B verify` xanh (938 unit + 1003 IT của lõi, 54 + 6 của gateway, không test nào bị bỏ qua), các bước của `npm run verify` xanh; không chạy lại `smoke.sh`. Việc "Mua" đánh dấu xong: kiểm tra đầu vào mới là số không đạt trên phiếu nhập (IQC đầy đủ ở GĐ 3), đối chiếu 3 chiều kiểm ở lõi, chưa có giao diện. Khác thiết kế: hóa đơn tài sản có nhiều dòng. Tenant đã có làm tay quyền và hai quy tắc; `STOP_WORKERS_FIRST=1`. Kế tiếp: lát 6 (tồn và đơn hàng dở đầu kỳ, cổng GĐ 2) |
 | 2026-12-23 | Lát 6a (tồn đầu kỳ và đối chiếu tồn – sổ cái, [thiết kế mục 20](thiet-ke.md)): mẫu nhập `OPENING_STOCK` (tổng giá trị thay cho đơn giá, mỗi kho một phiếu nháp, chặn nạp trùng), dòng phiếu tồn đầu kỳ nhận `amount`; `InventoryApi.valuation(date)` và `GET /api/inventory-reconciliation?date=` so giá trị tồn với số dư 152–157 ở một ngày bất kỳ, kèm số sự kiện kho chưa hạch toán; 1 quyền, `OpeningStockReconciliationIT` 4 ca | `./mvnw -B verify` xanh (938 unit + 1007 IT của lõi, 54 + 6 của gateway, không test nào bị bỏ qua), các bước của `npm run verify` xanh; không chạy lại `smoke.sh`. Việc "Nhập tồn kho đầu kỳ và đơn hàng đang dở" chưa đánh dấu: còn đơn hàng đang dở. Khác thiết kế: đối chiếu thêm 154. Tenant đã có giao tay quyền; không có loại sự kiện mới. Kế tiếp: lát 6b (đơn mua, đơn bán đang dở), rồi 6c (cổng GĐ 2) |
 | 2026-12-23 | Lát 6b (đơn bán, đơn mua đang dở đầu kỳ, [thiết kế mục 20](thiet-ke.md)): hai mẫu nhập `OPENING_SALES_ORDER`, `OPENING_PURCHASE_ORDER` (chỉ phần còn lại, các dòng cùng số đơn sổ cũ thành một đơn nháp), cột `opening_ref` duy nhất chặn nạp trùng; đơn bán đầu kỳ không kiểm hạn mức công nợ, bản nháp không sửa được, vẫn giữ hàng và chiếm hạn mức của đơn sau; `PurchaseOrderPricing` tách khỏi service; `OpeningOrdersIT` 3 ca | `./mvnw -B verify` xanh (938 unit + 1010 IT của lõi, 54 + 6 của gateway, không test nào bị bỏ qua), các bước của `npm run verify` xanh; không chạy lại `smoke.sh`. Việc "Nhập tồn kho đầu kỳ và đơn hàng đang dở" đánh dấu xong. Khác thiết kế: `opening_ref` thay cho cờ `opening`. Không có quyền, loại sự kiện hay việc làm tay mới. Kế tiếp: lát 6c (cổng GĐ 2) |
+| 2026-12-23 | Lát 6c (cổng GĐ 2, [thiết kế mục 20](thiet-ke.md)): `Gd2GateIT` chạy 26 nghiệp vụ của bộ số liệu qua REST bằng quyền của vai trò mẫu, hai lần (bình quân di động, FIFO), khớp số tính tay ở từng bút toán, số dư, tồn, công nợ và đối chiếu 31/01, 31/03; mọi lần trình chứng từ và phát hành hóa đơn có ở `GET /api/updates`. Bộ số liệu sửa một chỗ: nghiệp vụ 23 ghi vào 6272 (627 là tài khoản tổng hợp), số tiền không đổi. Không phải sửa code sản phẩm | `./mvnw -B verify` xanh (938 unit + 1012 IT của lõi, 54 + 6 của gateway, không test nào bị bỏ qua), `smoke.sh` xanh (vòng bán đầu–cuối với bản giả lập ở gateway thật). Giao diện không đổi nên không chạy lại `npm run verify`. Việc "Kho", `GET /api/updates` và hai cổng đánh dấu xong. Kế tiếp: GĐ 3 |
