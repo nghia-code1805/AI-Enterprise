@@ -119,6 +119,34 @@
       ]
     },
     {
+      "clientId": "mep-core-worker",
+      "name": "MEP core-worker",
+      "description": "core-worker gửi việc sang integration-gateway (ADR 0049): chỉ client credentials, audience mep-integration, không gọi được lõi. Secret chỉ dành cho dev/test.",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "mep-core-worker-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "mep-integration-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "mep-integration",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "mep-dev-cli",
       "name": "MEP dev CLI",
       "description": "CHỈ dev/test: direct access grant (mật khẩu) để lấy token bằng curl và test tích hợp. Không bật ở môi trường thật.",

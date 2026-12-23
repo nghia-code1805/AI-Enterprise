@@ -145,6 +145,24 @@ class RealmFileContractTest {
         assertThat(mapperNames(client)).doesNotContain("tenant_id");
     }
 
+    /** Client của core-worker chỉ gọi được gateway: audience mep-integration, không có mep-core, không có tenant (ADR 0049). */
+    @Test
+    void mepCoreWorkerIsConfidentialServiceAccountForTheGatewayOnly() {
+        JsonNode client = client("mep-core-worker");
+
+        assertThat(client.path("publicClient").asBoolean()).isFalse();
+        assertThat(client.path("serviceAccountsEnabled").asBoolean()).isTrue();
+        assertThat(client.path("standardFlowEnabled").asBoolean()).isFalse();
+        assertThat(client.path("implicitFlowEnabled").asBoolean()).isFalse();
+        assertThat(client.path("directAccessGrantsEnabled").asBoolean()).isFalse();
+        assertThat(mapperNames(client)).containsExactly("mep-integration-audience");
+        assertThat(mapper(client, "mep-integration-audience")
+                        .path("config")
+                        .path("included.custom.audience")
+                        .asString())
+                .isEqualTo("mep-integration");
+    }
+
     @Test
     void mepDevCliOnlyAllowsDirectGrant() {
         JsonNode client = client("mep-dev-cli");

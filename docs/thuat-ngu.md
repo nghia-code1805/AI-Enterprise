@@ -34,6 +34,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Việc gửi sang hệ thống ngoài qua integration-gateway và kết quả gateway ghi về (ADR 0049) | `IntegrationJob`, `IntegrationResult` | `plt.integration_job`, `plt.integration_result` | platform |
 | Cổng áp kết quả tích hợp của một loại việc, module nghiệp vụ cài (ADR 0049) | `IntegrationResultHandler` | — | platform (`kernel`) |
 | Cổng gọi nhà cung cấp hóa đơn điện tử ở gateway (ADR 0049) | `EInvoiceProvider` | — | integration-gateway |
+| Việc hóa đơn điện tử ở database của gateway, nhật ký gửi/nhận (ADR 0049) | `EInvoiceJobStore`, `EInvoiceWorker` | `gw.einvoice_job`, `gw.exchange_log` | integration-gateway |
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý có ngày hiệu lực (chỉ bên vận hành thêm dòng, ADR 0027) | `LegalParamValue` (kết quả tra), `LegalParamService` | `plt.legal_param` | platform |
 | Tra tham số pháp lý theo ngày nghiệp vụ | `PlatformApi.legalParam` | — | platform |
@@ -79,7 +80,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Dòng giao hàng: một dòng phiếu xuất bán đã ghi sổ, nhớ giá vốn và số đã lập hóa đơn (không phải chứng từ; GĐ 2 lát 3) | `DeliveryLine` | `sal.delivery_line` | sales |
 | Cài đặt bán hàng (chiết khấu tối đa không cần luồng ngoại lệ) | `SalesSetting` | `sal.sales_setting` | sales |
 | Luồng duyệt mẫu khi khởi tạo tenant (đơn bán, đơn bán ngoại lệ, báo giá) | `DefaultApprovalFlows` | `plt.approval_flow`, `plt.approval_flow_level` | platform |
-| Hóa đơn bán (GTGT, điện tử) | `Invoice`, `InvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
+| Hóa đơn bán (GTGT, điện tử; `SALES_INVOICE`, số `HDB`; GĐ 2 lát 4) | `SalesInvoice`, `SalesInvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
+| Trạng thái hóa đơn điện tử: chờ phát hành, đã phát hành, lỗi (ADR 0049) | `EInvoiceStatus` (`PENDING_ISSUE`, `ISSUED`, `FAILED`) | `sal.invoice.einvoice_status` | sales |
+| Tệp XML hóa đơn điện tử đã phát hành (chỉ thêm) | — | `sal.einvoice_document` | sales |
 | Hàng bán bị trả lại | `SalesReturn` | `sal.sales_return` | sales |
 | Cổng dư nợ phải thu để kiểm hạn mức công nợ, accounting cài (ADR 0047) | `ReceivableExposure` | — (đọc `acc.open_item`) | sales (khai), accounting (cài) |
 | Đề nghị mua (số `DNM-…`) | `Requisition`, `RequisitionLine` | `pur.requisition`, `pur.requisition_line` | purchasing |

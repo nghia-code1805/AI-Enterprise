@@ -44,6 +44,9 @@ class SalesMasterDataUsage implements MasterDataUsage {
                         > 0) {
                     reasons.add("Khách hàng còn báo giá chưa duyệt xong.");
                 }
+                if (count("select count(*) from sal.invoice where customer_id = :id and status <> 'POSTED'", id) > 0) {
+                    reasons.add("Khách hàng còn hóa đơn bán chưa ghi sổ.");
+                }
             }
             case ITEM -> {
                 if (count(

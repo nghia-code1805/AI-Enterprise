@@ -8,8 +8,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.CurrencyInfo;
+import vn.mep.masterdata.CustomerBillingInfo;
 import vn.mep.masterdata.ExchangeRateInfo;
 import vn.mep.masterdata.ItemInfo;
+import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.LocationInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.SupplierBankAccountInfo;
@@ -123,6 +125,45 @@ class PartnerDirectory implements MasterDataApi {
         return jdbc.sql("select credit_limit from md.customer where id = :id")
                 .param("id", customerId)
                 .query(BigDecimal.class)
+                .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<CustomerBillingInfo> customerBilling(UUID customerId) {
+        return jdbc.sql("select name, tax_code, address, payment_term_days from md.customer where id = :id")
+                .param("id", customerId)
+                .query((rs, row) -> new CustomerBillingInfo(
+                        rs.getString("name"),
+                        rs.getString("tax_code"),
+                        rs.getString("address"),
+                        rs.getInt("payment_term_days")))
+                .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<LegalEntityInfo> legalEntityOf(UUID orgUnitId) {
+        return jdbc.sql("""
+                        with recursive up as (
+                            select id, parent_id, name, tax_code from md.org_unit where id = :id
+                            union
+                            select p.id, p.parent_id, p.name, p.tax_code from md.org_unit p join up on p.id = up.parent_id
+                        )
+                        select id, name, tax_code from up where parent_id is null
+                        """)
+                .param("id", orgUnitId)
+                .query((rs, row) -> new LegalEntityInfo(
+                        rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("tax_code")))
+                .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<String> uomName(UUID uomId) {
+        return jdbc.sql("select name from md.uom where id = :id")
+                .param("id", uomId)
+                .query(String.class)
                 .optional();
     }
 

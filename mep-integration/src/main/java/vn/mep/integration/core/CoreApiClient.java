@@ -1,6 +1,9 @@
 package vn.mep.integration.core;
 
+import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
+import vn.mep.contracts.integration.IntegrationResultRequest;
 import vn.mep.contracts.security.MeResponse;
 
 /**
@@ -34,5 +37,19 @@ public class CoreApiClient {
             throw new IllegalStateException("Lõi trả về thân rỗng cho GET /api/me");
         }
         return me;
+    }
+
+    /**
+     * Báo kết quả của một việc tích hợp về lõi (ADR 0049). Mỗi việc một kết quả ở lõi nên gọi lại an toàn; trả về bình thường khi lõi đã
+     * nhận (kể cả đã nhận từ lần trước).
+     */
+    public void sendIntegrationResult(UUID jobId, IntegrationResultRequest result) {
+        restClient
+                .post()
+                .uri("/api/integration/jobs/{id}/result", jobId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(result)
+                .retrieve()
+                .toBodilessEntity();
     }
 }

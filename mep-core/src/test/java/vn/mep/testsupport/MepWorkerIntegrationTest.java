@@ -67,6 +67,8 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
             "mep.jobs.job-run-purge.lock-at-least-for=PT0S",
             "mep.jobs.tenant-provisioning.lock-at-least-for=PT0S",
             "mep.jobs.account-provisioning.lock-at-least-for=PT0S",
+            "mep.jobs.integration-dispatch.lock-at-least-for=PT0S",
+            "mep.jobs.integration-results.lock-at-least-for=PT0S",
             "mep.jobs.document-integrity.lock-at-least-for=PT0S",
             "mep.jobs.outbox-purge.lock-at-least-for=PT0S",
             "mep.jobs.change-feed-purge.lock-at-least-for=PT0S"
@@ -81,6 +83,7 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
     RollbackProbeService.class,
     SampleVoucherApprovedHandler.class,
     PostingProbeHandler.class,
-    PostingProbeTarget.class
+    PostingProbeTarget.class,
+    StubIntegrationGateway.class
 })
 public @interface MepWorkerIntegrationTest {}

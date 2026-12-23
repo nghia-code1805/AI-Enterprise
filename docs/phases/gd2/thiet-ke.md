@@ -642,3 +642,29 @@ Giao diện của GĐ 2 không nằm trong các lát này (GĐ 0–1 cũng chỉ
 - **Lát 3 chỉ bán mặt hàng lưu kho**: dịch vụ trên đơn bán và báo giá bị từ chối (`MEP-SAL-ORDER-INVALID`/`QUOTATION-INVALID`), làm cùng hóa đơn bán dịch vụ ở lát sau.
 - **`sales` cài `MasterDataUsage`** (`SalesMasterDataUsage`): chặn ngừng dùng khách hàng còn đơn bán chưa đóng (nháp, chờ duyệt, đã duyệt chưa đóng) hoặc báo giá nháp, chờ duyệt; mặt hàng và kho còn trên đơn bán chưa đóng.
 - **Bảng giá** (đầu và dòng có `@AuditTrail`): sửa thay cả bộ dòng, nạp đầu bằng `PESSIMISTIC_FORCE_INCREMENT` rồi so `If-Match + 1` để ETag tăng theo dòng; ngừng dùng và dùng lại ở `POST …/deactivate|reactivate`. Giá gợi ý (`GET /api/price-lists/suggested-price`) và giá điền sẵn khi dòng không có đơn giá: bảng riêng của khách hàng còn hiệu lực trước, rồi bảng chung, mỗi loại lấy `valid_from` lớn nhất.
+
+## 18. Cập nhật khi cài lát 4 (2026-12-23)
+
+Điểm làm khác hoặc chi tiết hơn bản thiết kế ở trên:
+
+- **Bảng là `sal.invoice`, `sal.invoice_line`, `sal.einvoice_document`**; loại chứng từ `SALES_INVOICE`, số `HDB-…`, `FULL`, luồng theo tổng thanh toán. Không có `sal.invoiced_delivery_line` (mục 6.5): cột `invoiced_quantity` của `sal.delivery_line` (lát 3) đã chặn lập hai lần, kiểm dưới khóa đơn bán → dòng giao hàng ở mỗi lần duyệt (`409 MEP-SAL-INVOICE-QUANTITY-EXCEEDED`). API lập là `POST /api/sales-invoices` với các dòng `{deliveryLineId, quantity}`, chọn dòng ở `GET /api/delivery-lines?customerId=` (như hóa đơn mua), không phải `…/from-deliveries`.
+- **Số tiền dòng** = thành tiền sau chiết khấu của dòng đơn × số lập / số đặt, làm tròn VND từng dòng. Đơn lập nhiều hóa đơn thì tổng các hóa đơn có thể lệch tổng đơn vài đồng. Số lượng và đơn giá trên hóa đơn theo **đơn vị cơ sở**.
+- **Thuế suất tra theo ngày hóa đơn**, không chép từ dòng đơn (mục 6.5): thuế suất đổi giữa ngày đơn và ngày hóa đơn thì chép là sai luật; hóa đơn mua (lát 2) cũng làm vậy. Loại thuế vẫn lấy của dòng đơn. [CM] Ngày hóa đơn điện tử do nhà cung cấp trả có thể sang ngày sau ngày chứng từ.
+- **Người bán** là pháp nhân đứng đầu nhánh cây tổ chức của đơn vị bán hàng (`MasterDataApi.legalEntityOf`), phải có mã số thuế mới trình được. Địa chỉ người bán là cấu hình của nhà cung cấp ở gateway.
+- **SAL-INV mang `docNo` là số hóa đơn điện tử** `<ký hiệu>-<số>`, nên bút toán và khoản mở 131 hiện số hóa đơn (ADR 0049, mục 6); số nội bộ `HDB-…` ở `internalNo`. Hạn thu = ngày hóa đơn điện tử + số ngày được nợ của khách hàng lúc lập.
+- **Các cột `einvoice_*` ghi bằng JDBC** (`EInvoiceState`), tăng `version`, như số đã nhận của đơn mua (mục 16): chúng đổi sau khi duyệt, ghi qua JPA thì thành dòng `EDIT` của hóa đơn đã duyệt.
+- **Mức dùng hạn mức công nợ thêm hóa đơn `APPROVED` chưa ghi sổ.** Hóa đơn duyệt xong thì đơn bán hết "chưa lập hóa đơn", nhưng khoản mở 131 chỉ có khi hóa đơn đã phát hành và hạch toán. Không cộng thì khách hàng có hóa đơn chờ phát hành được bán vượt hạn mức.
+- **Ba kết quả của một việc** (`IntegrationResultHandler.Outcome`): `SUCCEEDED`, `REJECTED` (hệ thống ngoài từ chối dứt khoát) và `UNDELIVERED` (hết 6 lần gửi mà gateway chưa xác nhận). Nguyên tắc: **không biết chắc thì không bao giờ tạo việc mới**, vì gateway chống trùng theo id việc.
+  - Gửi lại (`POST …/{id}/reissue`, `sales.invoice:approve`, `If-Match`) sau `REJECTED` tạo việc mới với thông tin người mua, người bán hiện tại; sau `UNDELIVERED` đặt lại đúng việc cũ, giữ nội dung cũ.
+  - Kết quả thật về muộn cho một việc `UNDELIVERED` vẫn được áp.
+  - Gateway không bao giờ đổi lỗi tạm thời của nhà cung cấp thành từ chối: nó thử lại mãi, giãn dần tới một giờ; hóa đơn ở lõi vẫn "chờ phát hành".
+- **Job gửi dừng ở lỗi đầu tiên nói rằng cả gateway đang hỏng** (không với tới, 5xx, 401, 403) và lần chạy đó `FAILED` (cảnh báo `JobFailing`). Việc khác không tốn lượt thử, job không chờ timeout hàng loạt. Hai job chạy mỗi phút, lệch nhau 30 giây.
+- **Khóa:** gửi lại khóa việc trước rồi mới khóa hóa đơn, cùng thứ tự với job áp kết quả.
+- **Worker không có `MEP_WORKER_CLIENT_SECRET`** thì vẫn khởi động; việc nằm chờ và job `integration-dispatch` `FAILED` khi có việc đến hạn.
+- **Gateway:** database `mep_gateway` (role cùng tên là chủ), bảng `gw.einvoice_job`, `gw.exchange_log`, `gw.simulated_invoice`. Nhận việc xong là 202; bộ chạy nội bộ (5 giây) gọi nhà cung cấp rồi báo lõi. Bản gateway giữ một việc bằng cách đẩy `next_attempt_at` tới 5 phút, nên chết giữa chừng thì việc tự được nhận lại. `EInvoiceProvider.issue` nhận id việc làm khóa chống trùng và bản cài thật phải tôn trọng nó. `EInvoiceProviderGuard` từ chối khởi động khi không có nhà cung cấp, hoặc `simulated` mà thiếu profile `dev`: **chưa chạy được gateway ở production** cho tới khi có nhà cung cấp thật.
+- **Readiness của gateway vẫn chỉ là trạng thái tiến trình:** database hỏng thì core-worker nhận 5xx và gửi lại sau.
+- **FIN-RCV** thêm danh sách `salesInvoiceLines` và một dòng Có 131 đóng `SALES_INVOICE`, như FIN-PAY ở lát 2.
+- **`sales` chặn ngừng dùng khách hàng** còn hóa đơn bán chưa ghi sổ.
+- **Một loại sự kiện mới (SAL-INV)** nên bản phát hành dừng core-worker cũ trước (`STOP_WORKERS_FIRST=1`). Tenant đã có thêm tay quy tắc SAL-INV, dòng `salesInvoiceLines` của FIN-RCV và giao quyền `sales.invoice:*`, `platform.integration-job:read`.
+
+Giới hạn đã biết: chưa hủy được hóa đơn bị từ chối mà không sửa được nguyên nhân (ví dụ mã số thuế người mua sai, đã khóa sau khi duyệt khách hàng), nó ở lại `APPROVED` và giữ số đã lập hóa đơn; làm khi chọn nhà cung cấp thật, vì hủy cần biết chắc nhà cung cấp chưa phát hành. Tệp XML nằm ở cả `plt.integration_result` lẫn `sal.einvoice_document`; bản của `sal` là bản lưu trữ.

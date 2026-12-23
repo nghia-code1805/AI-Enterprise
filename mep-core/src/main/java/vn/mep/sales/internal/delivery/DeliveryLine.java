@@ -12,7 +12,7 @@ import vn.mep.platform.kernel.TenantEntity;
 
 /**
  * Một dòng phiếu xuất kho theo đơn bán đã ghi sổ, ánh xạ {@code sal.delivery_line}. Không phải chứng từ và không phải dòng chứng
- * từ: chỉ sinh ra khi phiếu xuất ghi sổ, đổi khi hóa đơn bán lập từ nó (lát sau) hoặc phiếu xuất bị đảo ({@link #markReversed}),
+ * từ: chỉ sinh ra khi phiếu xuất ghi sổ, đổi khi hóa đơn bán lập từ nó được duyệt đủ cấp ({@link #invoice}) hoặc phiếu xuất bị đảo ({@link #markReversed}),
  * luôn dưới khóa {@code FOR UPDATE} của đơn bán. Không xóa.
  */
 @Entity
@@ -121,6 +121,19 @@ public class DeliveryLine extends TenantEntity {
             throw new IllegalStateException("Dòng giao hàng " + getId() + " đã có hóa đơn, không đảo được.");
         }
         this.reversed = true;
+    }
+
+    /** Số còn chưa lập hóa đơn (đơn vị cơ sở). */
+    public BigDecimal remainingQuantity() {
+        return baseQuantity.subtract(invoicedQuantity);
+    }
+
+    /** Hóa đơn bán duyệt đủ cấp. Người gọi giữ khóa của dòng và đã kiểm số còn lại. */
+    public void invoice(BigDecimal quantity) {
+        if (reversed || quantity.signum() <= 0 || quantity.compareTo(remainingQuantity()) > 0) {
+            throw new IllegalStateException("Dòng giao hàng " + getId() + " không lập được hóa đơn cho " + quantity);
+        }
+        this.invoicedQuantity = Amounts.quantity(invoicedQuantity.add(quantity));
     }
 
     public UUID getSalesOrderId() {

@@ -7,3 +7,11 @@ logging:
       console: ""
   pattern:
     correlation: "[%X{traceId:-},%X{spanId:-}] "
+
+# Hóa đơn điện tử giả lập: không có giá trị pháp lý, chỉ chạy được ở profile này. MEP_EINVOICE_SIMULATED_MODE=UNAVAILABLE hoặc REJECT để thử
+# luồng lỗi.
+mep:
+  einvoice:
+    provider: simulated
+    simulated:
+      mode: ${MEP_EINVOICE_SIMULATED_MODE:OK}

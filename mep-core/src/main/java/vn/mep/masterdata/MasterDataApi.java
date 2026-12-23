@@ -52,6 +52,20 @@ public interface MasterDataApi {
     Optional<BigDecimal> customerCreditLimit(UUID customerId);
 
     /**
+     * Thông tin khách hàng để lập hóa đơn bán (tên, mã số thuế, địa chỉ, số ngày được nợ), ở mọi trạng thái, không khóa dòng
+     * (GĐ 2 mục 6.5). Không có khách hàng thì rỗng.
+     */
+    Optional<CustomerBillingInfo> customerBilling(UUID customerId);
+
+    /**
+     * Pháp nhân đứng đầu nhánh cây tổ chức chứa {@code orgUnitId}: người bán trên hóa đơn điện tử. Không có đơn vị thì rỗng.
+     */
+    Optional<LegalEntityInfo> legalEntityOf(UUID orgUnitId);
+
+    /** Tên đơn vị tính ở mọi trạng thái (in trên hóa đơn). Không có đơn vị tính thì rỗng. */
+    Optional<String> uomName(UUID uomId);
+
+    /**
      * Id của khách hàng có mã {@code code} (không phân biệt hoa thường) trong tenant hiện tại, ở mọi trạng thái trừ
      * bản nháp đã hủy (đã nhả mã), không khóa dòng. Dùng cho mẫu nhập ghi mã thay cho id (số dư đầu kỳ, ADR 0045); người gọi vẫn kiểm {@link #customerUsable} trước khi
      * ghi.

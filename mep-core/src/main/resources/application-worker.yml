@@ -28,6 +28,17 @@ mep:
     scheduling:
       enabled: true # false thì không bật @EnableScheduling: không job nào tự chạy theo lịch (test dùng để gọi thẳng run() của job)
 
+  # Gửi việc tích hợp sang integration-gateway (ADR 0049) bằng client dịch vụ mep-core-worker của Keycloak. Bí mật trống thì không
+  # việc nào được gửi: việc nằm chờ và job integration-dispatch FAILED. Môi trường thật lấy MEP_WORKER_CLIENT_SECRET từ kho bí mật.
+  integration:
+    gateway:
+      base-url: ${MEP_GATEWAY_URL:http://localhost:8190}
+      token-uri: ${MEP_OIDC_TOKEN_URI:} # trống: suy từ issuer; đặt khi worker gọi Keycloak bằng địa chỉ khác issuer công khai
+      client-id: mep-core-worker
+      client-secret: ${MEP_WORKER_CLIENT_SECRET:}
+      connect-timeout: 5s
+      read-timeout: 15s
+
   # Job theo lịch của worker (ADR 0017). Cron theo múi giờ nghiệp vụ `zone` (không theo múi giờ của JVM: container thường
   # chạy UTC); mỗi lần chạy một bản worker nhờ ShedLock (plt.shedlock, giữ tối thiểu 30 giây, tối đa 10 phút) và để lại một
   # dòng plt.job_run.
@@ -52,6 +63,12 @@ mep:
       lock-at-least-for: PT30S
     account-provisioning:
       cron: "30 * * * * *" # mỗi phút: tạo hồ sơ người dùng cho tài khoản bên vận hành đã tạo xong ở Keycloak (ADR 0024)
+      lock-at-least-for: PT30S
+    integration-dispatch:
+      cron: "15 * * * * *" # mỗi phút: gửi việc tích hợp đến hạn (hóa đơn điện tử) sang integration-gateway (ADR 0049)
+      lock-at-least-for: PT30S
+    integration-results:
+      cron: "45 * * * * *" # mỗi phút: áp kết quả gateway đã ghi về vào chứng từ nguồn (ADR 0049)
       lock-at-least-for: PT30S
     document-integrity:
       cron: "0 0 4 1 * *" # 04:00 ngày 1 hằng tháng: tính lại mã băm của chứng từ đã ghi sổ (mục 12.2, ADR 0044)

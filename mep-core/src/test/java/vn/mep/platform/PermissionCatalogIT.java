@@ -33,6 +33,7 @@ import vn.mep.testsupport.MepIntegrationTest;
 class PermissionCatalogIT {
 
     private static final String OPERATOR_PREFIX = "operator.";
+    private static final String CALLBACK = "integration.callback:write";
     private static final Pattern HAS_AUTHORITY = Pattern.compile("hasAuthority\\('([^']+)'\\)");
     private static final Pattern PERMISSION_CODE = Pattern.compile("^\\s*-\\s+([a-z]+\\.[a-z-]+:[a-z]+)\\s*$");
 
@@ -58,7 +59,7 @@ class PermissionCatalogIT {
     @Test
     void everyAuthorityCheckedInMainCodeIsInTheCatalog() throws IOException {
         Set<String> inCode = authoritiesInMainCode();
-        inCode.removeIf(code -> code.startsWith(OPERATOR_PREFIX));
+        inCode.removeIf(code -> code.startsWith(OPERATOR_PREFIX) || code.equals(CALLBACK));
 
         assertThat(catalog()).containsAll(inCode);
     }
@@ -83,6 +84,13 @@ class PermissionCatalogIT {
                         "operator.outbox-event:read",
                         "operator.outbox-event:update");
         assertThat(catalog()).noneMatch(code -> code.startsWith(OPERATOR_PREFIX));
+    }
+
+    /** Ghi kết quả tích hợp chỉ là việc của gateway (ADR 0049): vai trò của tenant giữ được thì tự "phát hành" được hóa đơn của mình. */
+    @Test
+    void theIntegrationCallbackAuthorityIsNeverInTheCatalog() throws IOException {
+        assertThat(authoritiesInMainCode()).contains(CALLBACK);
+        assertThat(catalog()).doesNotContain(CALLBACK);
     }
 
     private static Set<String> authoritiesInMainCode() throws IOException {

@@ -23,7 +23,7 @@ class DefaultPostingRules implements TenantInitializer {
     /** Hiệu lực từ đầu thời gian nghiệp vụ: không chứng từ nào có ngày trước đó. */
     static final LocalDate EFFECTIVE_FROM = LocalDate.of(2000, 1, 1);
 
-    /** FIN-RCV: Nợ tài khoản quỹ / Có 131 theo khách hàng, đóng từng phiếu kế toán nêu ở dòng; phần chưa phân bổ là tiền ứng trước. */
+    /** FIN-RCV: Nợ tài khoản quỹ / Có 131 theo khách hàng, đóng từng phiếu kế toán và hóa đơn bán nêu ở dòng; phần chưa phân bổ là tiền ứng trước. */
     static final DefaultRule FIN_RCV = new DefaultRule(
             "FIN-RCV",
             "Thu tiền khách hàng: Nợ tài khoản quỹ / Có 131 theo khách hàng, đóng công nợ của chứng từ được chỉ đích danh; "
@@ -41,6 +41,17 @@ class DefaultPostingRules implements TenantInitializer {
                             "customerId",
                             null,
                             "JOURNAL_VOUCHER",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "131",
+                            null,
+                            "line.amount",
+                            "salesInvoiceLines",
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null,
+                            "SALES_INVOICE",
                             "line.settleDocId"),
                     new PostingRuleLineSpec(
                             PostingSide.CREDIT,
@@ -248,8 +259,36 @@ class DefaultPostingRules implements TenantInitializer {
                     List.of(new PostingRuleLineSpec(
                             PostingSide.CREDIT, "632", null, "totalCost", null, null, null, "orgUnitId"))));
 
+    /** SAL-INV: Nợ 131 theo khách hàng (một khoản mở mang hạn thu) / Có 511 doanh thu, Có 33311 thuế GTGT đầu ra (ADR 0048). */
+    static final DefaultRule SAL_INV = new DefaultRule(
+            "SAL-INV",
+            "Hóa đơn bán đã phát hành: Nợ 131 theo khách hàng / Có 511 doanh thu sau chiết khấu, Có 33311 thuế GTGT đầu ra (ADR "
+                    + "0048, thiết kế GĐ 2 mục 10)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "131",
+                            null,
+                            "receivable",
+                            null,
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null),
+                    new PostingRuleLineSpec(PostingSide.CREDIT, "511", null, "revenue", null, null, null, null),
+                    new PostingRuleLineSpec(PostingSide.CREDIT, "33311", null, "vatAmount", null, null, null, null)));
+
     private static final List<DefaultRule> DEFAULTS = List.of(
-            FIN_RCV, FIN_PAY, INV_TRF, INV_CSG_OUT, INV_CSG_IN, PUR_GR, PUR_GR_REV, PUR_INV, SAL_DLV, SAL_DLV_REV);
+            FIN_RCV,
+            FIN_PAY,
+            INV_TRF,
+            INV_CSG_OUT,
+            INV_CSG_IN,
+            PUR_GR,
+            PUR_GR_REV,
+            PUR_INV,
+            SAL_DLV,
+            SAL_DLV_REV,
+            SAL_INV);
 
     private static List<PostingRuleLineSpec> groupLines(PostingSide side, String orgUnitField) {
         return groupLines(side, "byGroup", orgUnitField);

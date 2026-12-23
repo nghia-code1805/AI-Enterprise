@@ -170,6 +170,8 @@ class GracefulShutdownIT {
                 "--mep.jobs.job-run-purge.cron=-",
                 "--mep.jobs.tenant-provisioning.cron=-",
                 "--mep.jobs.account-provisioning.cron=-",
+                "--mep.jobs.integration-dispatch.cron=-",
+                "--mep.jobs.integration-results.cron=-",
                 "--spring.main.banner-mode=off");
     }
 

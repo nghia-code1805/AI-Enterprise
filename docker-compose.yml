@@ -21,10 +21,11 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011), role + database keycloak (ADR 0013) và role mep_cross_tenant (ADR 0016).
+      # Script tạo role mep_owner/mep_app/mep_readonly (ADR 0011), role + database keycloak (ADR 0013), role mep_cross_tenant (ADR 0016)
+      # và role + database mep_gateway của gateway (ADR 0049).
       # Chỉ chạy khi volume pgdata còn trống: volume tạo trước M2 (role mep_*) hoặc trước M3 (database keycloak)
-      # phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev); volume tạo trước M5 (thiếu 03) chỉ cần chạy tay
-      # script đó, xem CLAUDE.md, mục Lệnh.
+      # phải làm mới bằng `docker compose down -v` rồi `docker compose up -d` (mất dữ liệu dev); volume tạo trước M5 (thiếu 03) hoặc trước
+      # GĐ 2 lát 4 (thiếu 04) chỉ cần chạy tay script đó, xem CLAUDE.md, mục Lệnh.
       - ./infra/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -130,6 +131,10 @@ services:
       MEP_DB_POOL_SIZE: "5"
       MEP_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8280}/realms/mep
       MEP_OIDC_JWK_SET_URI: http://keycloak:8080/realms/mep/protocol/openid-connect/certs
+      # Gửi việc tích hợp sang gateway (ADR 0049) bằng client mep-core-worker; secret dev của realm, CHỈ dành cho thử ở máy dev.
+      MEP_OIDC_TOKEN_URI: http://keycloak:8080/realms/mep/protocol/openid-connect/token
+      MEP_GATEWAY_URL: http://integration-gateway:8190
+      MEP_WORKER_CLIENT_SECRET: mep-core-worker-dev-secret
     ports:
       - "127.0.0.1:${MEP_WORKER_PORT:-8181}:8181"
       - "127.0.0.1:${MEP_WORKER_MANAGEMENT_PORT:-8183}:8183"
@@ -155,6 +160,13 @@ services:
       MEP_CORE_URL: http://core-api:8180
       MEP_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8280}/realms/mep
       MEP_OIDC_TOKEN_URI: http://keycloak:8080/realms/mep/protocol/openid-connect/token
+      # Kiểm token của core-worker (ADR 0049) bằng khóa lấy qua mạng compose.
+      MEP_OIDC_JWK_SET_URI: http://keycloak:8080/realms/mep/protocol/openid-connect/certs
+      # Database riêng của gateway (infra/db/init/04-gateway.sql), mật khẩu dev.
+      MEP_GATEWAY_DB_URL: jdbc:postgresql://postgres:5432/mep_gateway
+      MEP_GATEWAY_DB_USER: mep_gateway
+      MEP_GATEWAY_DB_PASSWORD: mep_gateway
+      MEP_EINVOICE_SIMULATED_MODE: ${MEP_EINVOICE_SIMULATED_MODE:-OK}
     ports:
       - "127.0.0.1:${MEP_GATEWAY_PORT:-8190}:8190"
       - "127.0.0.1:${MEP_GATEWAY_MANAGEMENT_PORT:-8191}:8191"

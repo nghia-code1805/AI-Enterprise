@@ -1,9 +1,28 @@
-# integration-gateway: chạy 1–2 bản; database nhỏ riêng (nhật ký gửi/nhận) sẽ thêm khi làm tích hợp.
+# integration-gateway: chạy 1–2 bản; database nhỏ riêng mep_gateway giữ việc đã nhận và nhật ký gửi/nhận (mục 9.1, ADR 0049).
 spring:
   application:
     name: mep-integration
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  # Database riêng của gateway, không phải database của lõi. Role mep_gateway do infra/db/init/04-gateway.sql tạo, là chủ database đó
+  # nên Flyway dùng chung kết nối này.
+  datasource:
+    url: ${MEP_GATEWAY_DB_URL:jdbc:postgresql://localhost:55432/mep_gateway}
+    username: ${MEP_GATEWAY_DB_USER:mep_gateway}
+    password: ${MEP_GATEWAY_DB_PASSWORD:mep_gateway}
+    hikari:
+      pool-name: mep-gateway
+      maximum-pool-size: 5
+      connection-timeout: 5000 # mili giây
+      connection-init-sql: set statement_timeout = '30s'; set lock_timeout = '5s'
+  flyway:
+    # URL riêng: connection-init-sql của pool không áp cho migration.
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+    schemas: gw
+    create-schemas: true
+    locations: classpath:db/gateway
   security:
     oauth2:
       client:
@@ -36,6 +55,17 @@ spring:
 mep:
   core:
     base-url: ${MEP_CORE_URL:http://localhost:8180}
+  # Token gateway nhận ở POST /api/integration/jobs: chỉ client của core-worker, audience mep-integration (ADR 0049).
+  security:
+    issuer: ${MEP_OIDC_ISSUER:http://localhost:8280/realms/mep}
+    jwk-set-uri: ${MEP_OIDC_JWK_SET_URI:} # trống: suy từ issuer
+    audience: mep-integration
+    core-client: mep-core-worker
+  einvoice:
+    # Nhà cung cấp hóa đơn điện tử. Chưa có nhà cung cấp thật; `simulated` chỉ chạy được với profile dev (application-dev.yml đặt sẵn).
+    # Trống hoặc không ứng với nhà cung cấp nào thì gateway từ chối khởi động (EInvoiceProviderGuard).
+    provider: ${MEP_EINVOICE_PROVIDER:}
+    poll-interval: 5s # nghỉ giữa hai lần tìm việc đến hạn
 
 server:
   port: ${MEP_GATEWAY_PORT:8190}
@@ -102,7 +132,7 @@ management:
     health:
       probes:
         enabled: true
-      # Sẵn sàng của gateway chỉ là trạng thái tiến trình: gateway chưa có database, và lõi chậm hay hỏng không được rút gateway khỏi
+      # Sẵn sàng của gateway chỉ là trạng thái tiến trình: database hỏng thì core-worker nhận lỗi và gửi lại sau, còn lõi chậm hay hỏng không được rút gateway khỏi
       # load balancer (lời gọi lõi thất bại sớm nhờ timeout, nơi gọi thử lại). liveness chỉ trả lời "tiến trình còn sống".
       group:
         liveness:

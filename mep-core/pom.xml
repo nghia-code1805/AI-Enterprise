@@ -91,6 +91,14 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
+        <!--
+            core-worker xin token client credentials để gọi integration-gateway (ADR 0049). Chỉ thư viện, không dùng starter
+            oauth2-client: lõi không đăng nhập người dùng nên không cần phần tự cấu hình của nó (GatewayClient tự dựng).
+        -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-client</artifactId>
+        </dependency>
 
         <!-- Cache quyền theo (tenant, người dùng) có hạn dùng (CachingPermissionResolver); phiên bản do Spring Boot quản lý -->
         <dependency>

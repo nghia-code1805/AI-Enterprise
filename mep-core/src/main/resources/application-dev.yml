@@ -5,6 +5,10 @@
 # nguồn quyền chính là bảng plt (permission, role, role_permission, user_role; ADR 0020), file này chỉ hợp thêm quyền cho các
 # người dùng mẫu để thử khi chưa giao vai trò. Mỗi quyền áp cho toàn tenant. Mã quyền phải có trong plt.permission (PermissionCatalogIT).
 mep:
+  # Bí mật dev của client mep-core-worker (realm-mep.json), để worker chạy `worker,dev` gửi được việc sang gateway ở máy dev.
+  integration:
+    gateway:
+      client-secret: ${MEP_WORKER_CLIENT_SECRET:mep-core-worker-dev-secret}
   security:
     # Dev thêm mep-dev-cli (client lấy token bằng mật khẩu, chỉ dev/test) vào danh sách client người dùng của application.yml.
     user-clients: mep-web,mep-dev-cli

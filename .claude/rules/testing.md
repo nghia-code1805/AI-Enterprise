@@ -53,6 +53,8 @@ Meta-annotation gồm `@MepIntegrationTest`, `@AutoConfigureMockMvc`, `@ActivePr
 - **Một context Spring dùng chung:** context chỉ được dùng chung giữa các lớp test khi cấu hình giống hệt, mà mỗi context giữ một pool Hikari (5 kết nối). Vì vậy lớp test dùng annotation này **không thêm `@Import`, `@TestPropertySource`, `@MockitoBean` hay `@DynamicPropertySource` riêng**: mỗi thứ đó tách ra một context mới (token ký tay của `LocalJwtIssuer` cũng vậy, vì cần `issuer-uri` qua `@DynamicPropertySource`; dùng `TestPrincipals` thay). Bean mẫu chỉ dành cho worker (`JobProbeService`, các handler outbox mẫu, `SampleVoucherApprovedHandler`…) thêm vào `@Import` của **chính annotation này**, không `@Import` riêng từng lớp.
 - Test cần cấu hình khác thì chấp nhận một context riêng và nói rõ lý do ở Javadoc của lớp.
 
+Gateway giả cho mọi context worker là `StubIntegrationGateway` (nạp sẵn trong annotation): ghi lại việc nhận được theo tenant (`receivedFrom`), đổi mã trả lời cho riêng một tenant (`respond`); kết quả gửi về bằng `postJson("/api/integration/jobs/{id}/result", …)` với principal `ServiceClient` (mẫu `SalesInvoiceIT`). Đường thật giữa core-worker, Keycloak và gateway chỉ có ở `infra/docker/sales-einvoice-e2e.mjs` (chạy trong `smoke.sh`).
+
 `MepPostgres` dựng container PostgreSQL với `max_connections=200` (mặc định 100 không đủ khi nhiều context cùng giữ pool; `SchemaLintIT`, chạy sau cùng, từng báo "remaining connection slots are reserved"). Pool của test là 5 kết nối, `minimum-idle` 1, `leak-detection-threshold` 60 giây (`MepTestDatabaseConfiguration`): kết nối mượn quá 60 giây mà chưa trả thì Hikari ghi "Apparent connection leak detected" kèm stack. Thêm context mới là thêm tối đa 5 kết nối: đừng nâng con số này mà không hỏi vì sao thêm context.
 
 ### Máy chủ web thật: `@MepWebServerIntegrationTest` (`vn.mep.testsupport`)
@@ -90,7 +92,7 @@ Như `@MepWorkerIntegrationTest` nhưng `webEnvironment = RANDOM_PORT` và `mana
 
 ## Quy ước
 
-- Đặt tên theo plugin chạy test: test cần Docker/Testcontainers đặt tên `*IT` (maven-failsafe-plugin, chạy ở `verify`); unit, module, kiến trúc đặt tên `*Test` / `*Tests` (maven-surefire-plugin). Failsafe hiện chỉ khai báo ở `mep-core`: module khác muốn có `*IT` phải khai báo thêm `maven-failsafe-plugin`, nếu không test không chạy.
+- Đặt tên theo plugin chạy test: test cần Docker/Testcontainers đặt tên `*IT` (maven-failsafe-plugin, chạy ở `verify`); unit, module, kiến trúc đặt tên `*Test` / `*Tests` (maven-surefire-plugin). Failsafe khai báo ở `mep-core` và `mep-integration`: module khác muốn có `*IT` phải khai báo thêm `maven-failsafe-plugin`, nếu không test không chạy.
 - Báo cáo coverage JaCoCo: `target/site/jacoco` (unit) và `target/site/jacoco-it` (tích hợp) của từng module. Bỏ qua unit: `-DskipUTs`; bỏ qua IT: `-DskipITs`; bỏ qua cả hai: `-DskipTests`.
 - So sánh `BigDecimal` bằng `isEqualByComparingTo`, không `isEqualTo`.
 - Tên phương thức test tiếng Anh mô tả hành vi (như `ModularityTests`); Javadoc/comment tiếng Việt, dẫn mục đặc tả khi test một quy tắc nghiệp vụ.

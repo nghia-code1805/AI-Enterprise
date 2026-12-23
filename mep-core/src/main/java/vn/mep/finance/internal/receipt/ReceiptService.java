@@ -51,11 +51,14 @@ public class ReceiptService {
 
     /**
      * Loại chứng từ công nợ mà phiếu thu được đóng. Dòng quy tắc hạch toán chỉ định loại chứng từ cố định nên mỗi loại có một
-     * danh sách riêng trong sự kiện: hiện chỉ có phiếu kế toán; hóa đơn bán hàng thêm ở GĐ 2 cùng danh sách và quy tắc của nó.
+     * danh sách riêng trong sự kiện. Phiếu kế toán: công nợ nhập tay.
      */
     static final String JOURNAL_VOUCHER = "JOURNAL_VOUCHER";
 
-    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER);
+    /** Hóa đơn bán đã phát hành (GĐ 2 lát 4): mỗi hóa đơn một khoản mở 131 mang hạn thu. */
+    static final String SALES_INVOICE = "SALES_INVOICE";
+
+    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER, SALES_INVOICE);
 
     private final ReceiptRepository receipts;
     private final CashAccountRepository cashAccounts;
@@ -334,9 +337,16 @@ public class ReceiptService {
                 cashAccount.getLedgerAccountCode(),
                 receipt.getAmount(),
                 receipt.unallocatedAmount(),
-                receipt.sortedLines().stream()
-                        .map(line -> new SettledLine(line.getSettleDocId(), line.getAmount()))
-                        .toList());
+                settled(receipt, JOURNAL_VOUCHER),
+                settled(receipt, SALES_INVOICE));
+    }
+
+    /** Dòng đóng chứng từ của một loại: dòng quy tắc chỉ định loại cố định nên mỗi loại một danh sách trong sự kiện. */
+    private static List<SettledLine> settled(Receipt receipt, String settleDocType) {
+        return receipt.sortedLines().stream()
+                .filter(line -> line.getSettleDocType().equals(settleDocType))
+                .map(line -> new SettledLine(line.getSettleDocId(), line.getAmount()))
+                .toList();
     }
 
     private static boolean isPositiveVnd(BigDecimal value) {

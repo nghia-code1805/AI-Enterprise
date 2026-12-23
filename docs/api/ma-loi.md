@@ -273,6 +273,9 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-SAL-ORDER-NOT-OPEN` | 409 | Đơn bán không còn mở | Lập hoặc duyệt phiếu xuất từ đơn bán chưa duyệt hoặc đã đóng; đóng một đơn chưa duyệt hoặc đã đóng. | Tải lại đơn bán. |
 | `MEP-SAL-DELIVERY-EXCEEDS-ORDER` | 409 | Giao vượt đơn bán | Lúc trình hoặc duyệt phiếu xuất từ đơn bán, số xuất của một dòng vượt phần chưa giao của dòng đơn (đổi về đơn vị cơ sở). | Giảm số xuất hoặc tải lại đơn bán. |
 | `MEP-SAL-DELIVERY-INVOICED` | 409 | Phiếu xuất đã có hóa đơn bán | Duyệt phiếu đảo của một phiếu xuất bán mà một dòng đã nằm trên hóa đơn bán. | Lập hàng bán bị trả lại thay vì đảo phiếu xuất. |
+| `MEP-SAL-INVOICE-INVALID` | 422 | Hóa đơn bán không hợp lệ | Lập, sửa, trình hoặc duyệt hóa đơn bán: thiếu dòng, dòng giao hàng không có, bị đảo, của khách hàng hay đơn vị khác, trùng dòng, tổng bằng 0, khách hàng hoặc đơn vị không dùng được, pháp nhân bán hàng chưa có mã số thuế. | Sửa theo `errors[]`; thiếu mã số thuế thì khai ở cây tổ chức. |
+| `MEP-SAL-INVOICE-QUANTITY-EXCEEDED` | 409 | Vượt số đã giao chưa lập hóa đơn | Số lượng của dòng vượt phần đã giao chưa lập hóa đơn, kể cả khi một hóa đơn khác vừa được duyệt trước. | Tải lại danh sách dòng giao hàng, giảm số lượng rồi trình lại. |
+| `MEP-SAL-EINVOICE-INVALID-STATE` | 409 | Trạng thái hóa đơn điện tử không cho phép | Gửi lại hóa đơn điện tử khi nó không ở `FAILED` (đang chờ phát hành hoặc đã phát hành). | Tải lại hóa đơn; đang chờ thì đợi kết quả. |
 
 ## Quy tắc đặt mã cho module
 

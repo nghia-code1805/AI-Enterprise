@@ -12,7 +12,8 @@ import vn.mep.sales.ReceivableExposure;
 /**
  * Mức dùng hạn mức công nợ của khách hàng khi kiểm một đơn bán (ADR 0047, thiết kế GĐ 2 mục 6.3):
  *
- * <pre>dư nợ phải thu (khoản mở 131) + phần chưa lập hóa đơn của các đơn bán khác đã duyệt + tổng sau thuế của chính đơn</pre>
+ * <pre>dư nợ phải thu (khoản mở 131) + hóa đơn bán đã duyệt chưa hạch toán
+ * + phần chưa lập hóa đơn của các đơn bán khác đã duyệt + tổng sau thuế của chính đơn</pre>
  *
  * Phần chưa lập hóa đơn của một dòng = (thành tiền + thuế) × (số cam kết − số đã lập hóa đơn) / số lượng cơ sở, số cam kết là số
  * lượng cơ sở của dòng, hoặc số đã giao khi đơn đã đóng (phần đóng không giao nữa, phần đã giao vẫn chờ hóa đơn). Người gọi giữ
@@ -77,8 +78,23 @@ class CreditCheck {
             uninvoiced = uninvoiced.add(Amounts.divide(
                     line.amount().add(line.vatAmount()).multiply(open), line.baseQuantity(), Amounts.VND_SCALE));
         }
-        BigDecimal exposure = Amounts.vnd(
-                receivables.openReceivable(customerId).add(uninvoiced).add(orderTotal));
+        // Hóa đơn đã duyệt mà chưa hạch toán (chờ phát hành hóa đơn điện tử, ADR 0049) đã rời phần chưa lập hóa đơn của
+        // đơn nhưng
+        // chưa thành khoản mở 131. Đọc theo đúng chiều nợ di chuyển (đơn → hóa đơn → 131), nên khoản đang chuyển giữa
+        // hai câu
+        // truy vấn có thể bị tính hai lần chứ không bao giờ bị sót.
+        BigDecimal unposted = jdbc.sql("""
+                        select coalesce(sum(total_amount), 0) from sal.invoice
+                        where customer_id = :customer and status = 'APPROVED'
+                        """)
+                .param("customer", customerId)
+                .query(BigDecimal.class)
+                .single();
+        BigDecimal exposure = Amounts.vnd(receivables
+                .openReceivable(customerId)
+                .add(unposted)
+                .add(uninvoiced)
+                .add(orderTotal));
         return new Result(Amounts.vnd(limit), exposure);
     }
 }

@@ -82,6 +82,12 @@ class OrderLineCounters {
         update("delivered_quantity = delivered_quantity - :quantity", lineId, quantity);
     }
 
+    /** Hóa đơn bán duyệt đủ cấp: cộng số đã lập hóa đơn. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void addInvoiced(UUID lineId, BigDecimal quantity) {
+        update("invoiced_quantity = invoiced_quantity + :quantity", lineId, quantity);
+    }
+
     private void update(String assignments, UUID lineId, BigDecimal quantity) {
         int updated = jdbc.sql("update sal.sales_order_line set " + assignments + " where id = :id")
                 .param("quantity", quantity)

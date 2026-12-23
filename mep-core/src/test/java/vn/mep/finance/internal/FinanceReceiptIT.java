@@ -231,7 +231,7 @@ class FinanceReceiptIT {
                         company,
                         "select count(*) from acc.posting_rule_line l join acc.posting_rule r on r.id = l.posting_rule_id"
                                 + " where r.event_code = 'FIN-RCV'"))
-                .isEqualTo(3);
+                .isEqualTo(4);
     }
 
     @Test

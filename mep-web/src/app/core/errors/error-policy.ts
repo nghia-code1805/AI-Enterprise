@@ -186,6 +186,9 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-SAL-ORDER-NOT-OPEN': 'show-detail',
   'MEP-SAL-DELIVERY-EXCEEDS-ORDER': 'show-detail',
   'MEP-SAL-DELIVERY-INVOICED': 'show-detail',
+  'MEP-SAL-INVOICE-INVALID': 'show-detail',
+  'MEP-SAL-INVOICE-QUANTITY-EXCEEDED': 'show-detail',
+  'MEP-SAL-EINVOICE-INVALID-STATE': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

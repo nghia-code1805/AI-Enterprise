@@ -35,7 +35,16 @@ public enum SalesErrorCode implements ErrorCode {
     DELIVERY_EXCEEDS_ORDER("MEP-SAL-DELIVERY-EXCEEDS-ORDER", 409, "Giao vượt đơn bán"),
 
     /** Đảo phiếu xuất khi dòng giao đã có trên hóa đơn bán. */
-    DELIVERY_INVOICED("MEP-SAL-DELIVERY-INVOICED", 409, "Phiếu xuất đã có hóa đơn bán");
+    DELIVERY_INVOICED("MEP-SAL-DELIVERY-INVOICED", 409, "Phiếu xuất đã có hóa đơn bán"),
+
+    /** Hóa đơn bán sai dạng (dòng, dòng giao hàng, khách hàng, đơn vị, thiếu mã số thuế người bán). */
+    INVOICE_INVALID("MEP-SAL-INVOICE-INVALID", 422, "Hóa đơn bán không hợp lệ"),
+
+    /** Số lập hóa đơn vượt phần đã giao chưa lập hóa đơn. */
+    INVOICE_QUANTITY_EXCEEDED("MEP-SAL-INVOICE-QUANTITY-EXCEEDED", 409, "Vượt số đã giao chưa lập hóa đơn"),
+
+    /** Gửi lại hóa đơn điện tử, hoặc áp kết quả phát hành, khi hóa đơn không ở trạng thái cho phép. */
+    EINVOICE_INVALID_STATE("MEP-SAL-EINVOICE-INVALID-STATE", 409, "Trạng thái hóa đơn điện tử không cho phép");
 
     private final String code;
     private final int httpStatus;

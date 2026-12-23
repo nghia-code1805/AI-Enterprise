@@ -228,6 +228,13 @@ assert_eq "/actuator/prometheus trên cổng ứng dụng của gateway" \
   "$(http_code "http://127.0.0.1:${MEP_GATEWAY_PORT}/actuator/prometheus")" "403"
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Đường duy nhất chạy đủ core-worker -> (token mep-core-worker) -> gateway -> (token mep-integration) -> core-api (ADR 0049).
+step "Vòng bán đầu–cuối có hóa đơn điện tử (2-4 phút)"
+command -v node >/dev/null 2>&1 || fail "cần Node (mep-web/.nvmrc) để chạy infra/docker/sales-einvoice-e2e.mjs"
+API_URL="http://127.0.0.1:${MEP_API_PORT}" KEYCLOAK_URL="http://127.0.0.1:${KEYCLOAK_PORT}" \
+  node infra/docker/sales-einvoice-e2e.mjs || fail "vòng bán đầu–cuối lỗi"
+
+# ---------------------------------------------------------------------------------------------------------------------
 step "Log của core-api là JSON một dòng có traceId"
 # Request mang token thiếu audience mep-core bị lõi từ chối, dòng DEBUG của bộ kiểm audience (compose.smoke.yml bật mức DEBUG cho
 # riêng gói security) nằm trong request nên có traceId. Token của client admin-cli (có sẵn ở mọi realm) không có audience mep-core.

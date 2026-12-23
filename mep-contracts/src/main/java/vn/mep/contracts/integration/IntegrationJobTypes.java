@@ -1,0 +1,10 @@
+package vn.mep.contracts.integration;
+
+/** Loại việc tích hợp mà lõi gửi sang gateway (ADR 0049). */
+public final class IntegrationJobTypes {
+
+    /** Phát hành một hóa đơn GTGT điện tử; nội dung là {@link EInvoiceIssueRequest}, kết quả là {@link EInvoiceIssued}. */
+    public static final String EINVOICE_ISSUE = "EINVOICE_ISSUE";
+
+    private IntegrationJobTypes() {}
+}
