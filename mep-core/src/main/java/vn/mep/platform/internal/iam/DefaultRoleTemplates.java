@@ -30,6 +30,9 @@ public final class DefaultRoleTemplates {
     /** Tên vai trò Giám đốc: người xác nhận ngoại lệ tách nhiệm. */
     public static final String DIRECTOR = "Giám đốc";
 
+    /** Vai trò mẫu duyệt cấp hai của phiếu xuất vượt định mức. */
+    public static final String STOREKEEPER = "Thủ kho";
+
     /** Mười một vai trò mẫu theo thứ tự của mục 10.2. */
     public static final List<Template> ALL = List.of(
             new Template(
@@ -157,10 +160,11 @@ public final class DefaultRoleTemplates {
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read")),
             new Template(
-                    "Thủ kho",
+                    STOREKEEPER,
                     "Phiếu nhập, xuất, chuyển, kiểm kê ở kho được giao; không sửa đơn giá, không sửa tồn không qua phiếu",
                     List.of(
                             "purchasing.order:read",
+                            "manufacturing.order:read",
                             "inventory.stock-move:read",
                             "inventory.stock-move:create",
                             "inventory.stock-move:update",
@@ -192,6 +196,15 @@ public final class DefaultRoleTemplates {
                             "manufacturing.plan:read",
                             "manufacturing.plan:create",
                             "manufacturing.plan:update",
+                            "manufacturing.order:read",
+                            "manufacturing.order:create",
+                            "manufacturing.order:cancel",
+                            "inventory.stock-move:read",
+                            "inventory.stock-move:create",
+                            "inventory.stock-move:update",
+                            "inventory.stock-balance:read",
+                            "purchasing.requisition:read",
+                            "purchasing.requisition:create",
                             "hr.employee:read",
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read",
@@ -420,6 +433,9 @@ public final class DefaultRoleTemplates {
                             "purchasing.setting:read",
                             "platform.legal-param:read",
                             "inventory.stock-move:read",
+                            "inventory.stock-move:approve",
+                            "manufacturing.order:read",
+                            "manufacturing.order:approve",
                             "inventory.stock-balance:read",
                             "masterdata.customer:read",
                             "masterdata.customer:approve",

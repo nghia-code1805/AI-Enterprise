@@ -216,7 +216,7 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
     }
 
     /**
-     * Gắn giá trị kho tính lúc ghi sổ (dòng xuất, dòng chuyển); đơn giá suy ra theo đơn vị của dòng. Gọi khi phiếu đã duyệt đủ
+     * Gắn giá trị tính lúc ghi sổ (dòng xuất, dòng chuyển; dòng nhập mà chứng từ nguồn tính lại giá); đơn giá suy ra theo đơn vị của dòng. Gọi khi phiếu đã duyệt đủ
      * cấp, trước {@code markPosted} (trigger của bảng dòng chặn sửa dòng khi phiếu đã {@code POSTED}).
      */
     void valuate(BigDecimal value) {

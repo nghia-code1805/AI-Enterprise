@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.manufacturing.internal.ManufacturingErrorCode;
 import vn.mep.manufacturing.internal.ManufacturingLocks;
@@ -88,10 +90,16 @@ public class BomService {
     @PreAuthorize("hasAuthority('manufacturing.bom:read')")
     @Transactional(readOnly = true)
     public Bom effective(UUID itemId, LocalDate onDate) {
-        return loaded(boms.findFirstByItemIdAndStatusAndEffectiveFromLessThanEqualOrderByEffectiveFromDesc(
-                        itemId, VersionStatus.ACTIVE, onDate)
+        return loaded(findEffective(itemId, onDate)
                 .orElseThrow(() -> new BusinessException(
                         CommonErrorCode.NOT_FOUND, "Mặt hàng chưa có BOM hiệu lực ở ngày " + onDate + ".")));
+    }
+
+    /** Như {@link #effective} nhưng không kiểm quyền: cho lệnh sản xuất, người gọi đã kiểm quyền của mình. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Bom> findEffective(UUID itemId, LocalDate onDate) {
+        return boms.findFirstByItemIdAndStatusAndEffectiveFromLessThanEqualOrderByEffectiveFromDesc(
+                itemId, VersionStatus.ACTIVE, onDate);
     }
 
     /** @throws BusinessException {@code BOM_INVALID} */

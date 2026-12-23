@@ -120,7 +120,14 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Thông số hoạch định của mặt hàng (tự làm hoặc mua, thời gian chờ, tồn an toàn, bội số lô) | `ItemPlanning`, `ProcurementType` (`MAKE`, `BUY`) | `mfg.item_planning` | manufacturing |
 | Giá kế hoạch (giá tạm khi nhập kho sản phẩm) | `PlannedCost` | `mfg.planned_cost` | manufacturing |
 | Lần chạy MRP | `MrpRun` | `mfg.mrp_run` | manufacturing |
-| Lệnh sản xuất | `ProductionOrder` | `mfg.production_order` | manufacturing |
+| Lệnh sản xuất (`PRODUCTION_ORDER`, số `LSX`) | `ProductionOrder` | `mfg.production_order` | manufacturing |
+| Dòng định mức vật tư, phế liệu của lệnh | `ProductionOrderMaterial` | `mfg.production_order_material` | manufacturing |
+| Công đoạn của lệnh | `ProductionOrderOperation` | `mfg.production_order_operation` | manufacturing |
+| Dòng phiếu kho đã ghi sổ của lệnh (số và giá trị) | `OrderCounters` | `mfg.order_stock_line` | manufacturing |
+| Cài đặt sản xuất (dung sai sản lượng, dung sai xuất vật tư) | `ProductionSetting` | `mfg.production_setting` | manufacturing |
+| Phiếu kho của lệnh: xuất, trả nguyên vật liệu, nhập sản phẩm, nhập phế liệu | `MoveType` (`PRODUCTION_ISSUE`, `MATERIAL_RETURN`, `PRODUCTION_RECEIPT`, `PRODUCTION_SCRAP`) | `inv.stock_move.move_type` | inventory |
+| Phiếu xuất vượt định mức (luồng duyệt `STOCK_ISSUE_OVER_NORM`) | `StockMove.isSourceException` | `inv.stock_move.source_exception` | inventory |
+| Giá tạm tính của sản phẩm nhập kho | `ProvisionalCost` | — | manufacturing |
 | Phiếu báo cáo công đoạn | `OperationReport` | `mfg.operation_report` | manufacturing |
 | Tiêu chuẩn kiểm tra / phiếu kiểm tra / phiếu xử lý lỗi | `InspectionPlan` / `Inspection` / `Ncr` | `qms.inspection_plan`, `qms.inspection`, `qms.ncr` | quality |
 | Nhân viên / hợp đồng / người phụ thuộc | `Employee` / `Contract` / `Dependent` | `hr.employee`, `hr.contract`, `hr.dependent` | hr |
@@ -198,8 +205,12 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | INV-TRF | Chuyển kho giữa hai đơn vị (thiết kế GĐ 2 mục 10, D-7) | inventory | `StockTransferred` (loại `inv.StockTransferred`) |
 | INV-CSG-OUT | Chuyển hàng vào kho gửi bán (Nợ 157) | inventory | `StockTransferred` (loại `inv.ConsignmentGoodsSent`) |
 | INV-CSG-IN | Nhận hàng gửi bán về kho thường (Có 157) | inventory | `StockTransferred` (loại `inv.ConsignmentGoodsReturned`) |
-| MFG-ISS | Xuất NVL cho lệnh sản xuất | manufacturing | `MaterialIssued` |
-| MFG-RCV | Nhập kho sản phẩm | manufacturing | `FinishedGoodsReceived` |
+| MFG-ISS | Xuất NVL cho lệnh sản xuất (và đảo phiếu trả) | manufacturing | `ProductionStockMoved` (loại `mfg.MaterialIssued`) |
+| MFG-RET | Trả NVL về kho (và đảo phiếu xuất) | manufacturing | `ProductionStockMoved` (loại `mfg.MaterialReturned`) |
+| MFG-RCV | Nhập kho sản phẩm | manufacturing | `ProductionStockMoved` (loại `mfg.FinishedGoodsReceived`) |
+| MFG-RCV-REV | Đảo phiếu nhập kho sản phẩm | manufacturing | `ProductionStockMoved` (loại `mfg.FinishedGoodsReceiptReversed`) |
+| MFG-SCR | Nhập kho phế liệu thu hồi | manufacturing | `ProductionStockMoved` (loại `mfg.ScrapRecovered`) |
+| MFG-SCR-REV | Đảo phiếu nhập phế liệu | manufacturing | `ProductionStockMoved` (loại `mfg.ScrapRecoveryReversed`) |
 | HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved` |
 | FIN-RCV | Thu tiền khách hàng | finance | `CustomerPaymentReceived` |
 | FIN-PAY | Trả tiền nhà cung cấp (ADR 0036) | finance | `SupplierPaymentMade` |

@@ -92,6 +92,7 @@ public class StockMoveController {
         StockMove move = service.createFromSource(new StockMoveService.SourceInput(
                 request.sourceDocType(),
                 request.sourceDocId(),
+                request.moveType(),
                 request.docDate(),
                 request.note(),
                 requested == null ? null : lines(requested)));
@@ -237,6 +238,7 @@ public class StockMoveController {
                 move.getPartnerId(),
                 move.getNote(),
                 move.getReversalOfId(),
+                move.isSourceException(),
                 move.sortedLines().stream()
                         .map(line -> new StockMoveLineView(
                                 line.requireId(),
@@ -276,8 +278,8 @@ public class StockMoveController {
 
     /**
      * Một dòng gửi lên. Phiếu lập tay: {@code itemId}, {@code uomId} bắt buộc; phiếu từ nguồn: {@code sourceLineId} bắt buộc,
-     * mặt hàng, đơn vị, đơn giá theo nguồn. {@code unitCost} chỉ cho nhập tồn đầu kỳ. {@code rejectedQuantity} (số không đạt
-     * kiểm tra đầu vào, không vào kho) và {@code inspectionNote} chỉ cho dòng nhập mua. Năm trường cuối chỉ cho
+     * mặt hàng, đơn vị, đơn giá theo nguồn. {@code unitCost} chỉ cho nhập tồn đầu kỳ và phế liệu thu hồi. {@code rejectedQuantity} (số không đạt
+     * kiểm tra đầu vào, không vào kho) và {@code inspectionNote} chỉ cho dòng nhập mua và nhập sản phẩm. Năm trường cuối chỉ cho
      * phiếu xuất dùng chung: tài khoản và đơn vị chịu chi phí, và lịch phân bổ khi tài khoản là 242.
      */
     public record StockMoveLineRequest(
@@ -309,10 +311,14 @@ public class StockMoveController {
             @Nullable @Size(max = 500) String note,
             @NotNull @Size(min = 1, max = 500) List<@Valid @NotNull StockMoveLineRequest> lines) {}
 
-    /** Phiếu từ chứng từ nguồn; {@code lines} trống là mọi dòng nguồn còn lại. */
+    /**
+     * Phiếu từ chứng từ nguồn; {@code lines} trống là mọi dòng nguồn còn lại. {@code moveType} bắt buộc khi nguồn có nhiều loại phiếu
+     * (lệnh sản xuất).
+     */
     public record StockMoveFromSourceRequest(
             @NotBlank @Size(max = 30) String sourceDocType,
             @NotNull UUID sourceDocId,
+            @Nullable MoveType moveType,
             @NotNull LocalDate docDate,
             @Nullable @Size(max = 500) String note,
             @Nullable @Size(max = 500) List<@Valid @NotNull StockMoveLineRequest> lines) {}
@@ -372,6 +378,7 @@ public class StockMoveController {
             @Nullable UUID partnerId,
             @Nullable String note,
             @Nullable UUID reversalOfId,
+            boolean sourceException,
             List<StockMoveLineView> lines) {}
 
     public record StockMoveSummaryView(

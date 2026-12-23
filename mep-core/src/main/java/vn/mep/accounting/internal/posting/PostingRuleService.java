@@ -154,6 +154,7 @@ public class PostingRuleService {
             }
             path(violations, prefix + "partnerField", line.partnerField(), loops);
             path(violations, prefix + "orgUnitField", line.orgUnitField(), loops);
+            path(violations, prefix + "productionOrderField", line.productionOrderField(), loops);
             String settleType = line.settleDocType();
             if ((settleType == null) != (line.settleDocField() == null)) {
                 violations.add(new FieldViolation(

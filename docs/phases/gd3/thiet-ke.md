@@ -69,7 +69,7 @@ Bảng `hr.employee`: `code` (duy nhất, không phân biệt hoa thường, kh�
 | `mfg.production_order` | Chứng từ: `item_id`, `quantity`, `bom_id`, `routing_id` (có thể trống), `material_warehouse_id`, `receipt_warehouse_id`, `start_date`, `due_date`, `sales_order_line_id` (chỉ để tham chiếu MTO), `opening_ref`, `received_quantity`, `rejected_quantity`, `closed_on`, `close_reason` |
 | `mfg.production_order_material` | Dòng định mức chép từ BOM: `kind`, mặt hàng, `required_quantity`, `issued_quantity`, `issued_amount`, `returned_quantity`, `returned_amount` |
 | `mfg.production_order_operation` | Dòng công đoạn chép từ routing: giờ chuẩn, `piece_rate`, `good_quantity`, `rejected_quantity` |
-| `mfg.order_stock_line` | Chỉ thêm, mỗi dòng phiếu kho đã ghi sổ một dòng: loại, số lượng, giá trị, cờ đã đảo |
+| `mfg.order_stock_line` | Chỉ thêm, mỗi dòng phiếu kho đã ghi sổ một dòng: loại, số lượng, giá trị, ngày bị đảo |
 | `mfg.production_setting` | `over_production_percent`, `over_issue_percent` (mặc định 0) |
 
 ### 5.2 Vòng đời
@@ -317,3 +317,14 @@ Mỗi lát còn các việc cố định như GĐ 2 (mục 12 của [thiết k�
 - MRP không biết năng lực máy, không gộp nhu cầu nhiều ngày thành một lô ngoài `lot_multiple`.
 - Không có gia công ngoài, đồng sản phẩm, lệnh tái chế, OEE, giá thành theo công đoạn.
 - Chưa có giao diện.
+
+## 15. Khác thiết kế khi làm
+
+**Lát 1 (lệnh sản xuất):**
+
+- `mfg.production_order` chưa có `sales_order_line_id` (thêm ở lát 4) và `opening_ref` (lát 6), để mỗi cột đi cùng chức năng dùng nó.
+- `mfg.order_stock_line` lưu ngày đảo (`reversed_on`) thay cho cờ đã đảo: phiếu đảo ở tháng sau phải trừ vào tháng sau, không sửa số của tháng đã tính giá thành.
+- Một record sự kiện `ProductionStockMoved` cho sáu loại, như `StockTransferred` của GĐ 2.
+- Lệnh đã đóng thì không đảo phiếu kho của nó.
+- Số phế liệu thu hồi không bị chặn bởi số dự kiến: thu được nhiều hơn dự kiến là chuyện thường và chỉ làm giảm giá thành.
+- Vai trò mẫu: Quản đốc có thêm `inventory.stock-balance:read` và `purchasing.requisition:read`, Thủ kho có thêm `manufacturing.order:read`, để lập và kiểm phiếu của lệnh.

@@ -99,10 +99,10 @@ public class StockMoveService {
      * Một dòng do người dùng gửi. Phiếu lập tay: {@code itemId}, {@code uomId} bắt buộc, {@code sourceLineId} trống; phiếu lập
      * từ nguồn: {@code sourceLineId} bắt buộc, mặt hàng, đơn vị và đơn giá lấy từ nguồn (gửi kèm thì bị từ chối).
      *
-     * @param unitCost chỉ cho dòng nhập tồn đầu kỳ
+     * @param unitCost chỉ cho dòng nhập tồn đầu kỳ, và dòng phế liệu của lệnh sản xuất khi muốn đổi giá ước tính
      * @param lotNo    số lô hoặc serial; dòng nhập tạo lô mới khi chưa có, dòng xuất và chuyển phải trỏ lô đã có
-     * @param rejectedQuantity số không đạt kiểm tra đầu vào theo đơn vị của dòng, chỉ dòng nhập mua (D-8): không vào kho, chứng
-     *     từ nguồn trừ vào phần còn lại
+     * @param rejectedQuantity số không đạt kiểm tra đầu vào theo đơn vị của dòng, chỉ dòng nhập mua (D-8) và nhập sản phẩm: không vào
+     *     kho, chứng từ nguồn trừ vào phần còn lại
      * @param inspectionNote   ghi chú kiểm tra đầu vào
      * @param overhead         nơi chịu chi phí, bắt buộc và chỉ có ở dòng xuất dùng chung
      * @param amount           giá trị dòng (VND) nhập thẳng thay cho đơn giá, chỉ dòng tồn đầu kỳ: giá trị sổ cũ giữ đúng tới đồng,
@@ -194,13 +194,28 @@ public class StockMoveService {
             @Nullable String note,
             List<LineInput> lines) {}
 
-    /** Phiếu lập từ chứng từ nguồn; {@code lines} trống là lấy mọi dòng nguồn còn lại. */
+    /**
+     * Phiếu lập từ chứng từ nguồn; {@code lines} trống là lấy mọi dòng nguồn còn lại, {@code moveType} trống được khi nguồn chỉ có một
+     * loại phiếu.
+     */
     public record SourceInput(
             String sourceDocType,
             UUID sourceDocId,
+            @Nullable MoveType moveType,
             LocalDate docDate,
             @Nullable String note,
-            @Nullable List<LineInput> lines) {}
+            @Nullable List<LineInput> lines) {
+
+        /** Nguồn chỉ có một loại phiếu. */
+        public SourceInput(
+                String sourceDocType,
+                UUID sourceDocId,
+                LocalDate docDate,
+                @Nullable String note,
+                @Nullable List<LineInput> lines) {
+            this(sourceDocType, sourceDocId, null, docDate, note, lines);
+        }
+    }
 
     /** Sửa phiếu nháp: thay ngày, ghi chú, kho (phiếu lập tay) và cả bộ dòng. */
     public record UpdateInput(
@@ -286,7 +301,7 @@ public class StockMoveService {
     @PreAuthorize("hasAuthority('inventory.stock-move:create')")
     @Transactional
     public StockMove createFromSource(SourceInput input) {
-        StockMoveSource source = sources.require(input.sourceDocType());
+        StockMoveSource source = sources.require(input.sourceDocType(), input.moveType());
         SourceDraft draft = source.draft(input.sourceDocId());
         MoveType moveType = source.moveType();
         if (moveType.direction() == MoveDirection.TRANSFER) {
@@ -351,7 +366,8 @@ public class StockMoveService {
         UUID warehouseId = input.warehouseId() == null ? move.getWarehouseId() : input.warehouseId();
         UUID toWarehouseId = input.toWarehouseId() == null ? move.getToWarehouseId() : input.toWarehouseId();
         if (sourceDocType != null) {
-            draft = sources.require(sourceDocType).draft(Objects.requireNonNull(move.getSourceDocId(), "sourceDocId"));
+            draft = sources.require(sourceDocType, move.getMoveType())
+                    .draft(Objects.requireNonNull(move.getSourceDocId(), "sourceDocId"));
             if (!warehouseId.equals(move.getWarehouseId())) {
                 violations.add(new FieldViolation("warehouseId", "Kho của phiếu lập từ chứng từ nguồn theo nguồn."));
             }
@@ -408,7 +424,12 @@ public class StockMoveService {
         requireScope("inventory.stock-move:create", move);
         if (!move.isReversal()) {
             requireUsable(move);
-            source(move).ifPresent(source -> source.check(view(move), CheckPhase.SUBMIT));
+            source(move).ifPresent(source -> {
+                move.recordSourceException(false);
+                StockMoveView view = view(move);
+                source.check(view, CheckPhase.SUBMIT);
+                move.recordSourceException(source.needsException(view));
+            });
         }
         lifecycle.submit(move, comment);
         StockMove saved = moves.saveAndFlush(move);
@@ -442,6 +463,7 @@ public class StockMoveService {
         if (status == DocumentStatus.APPROVED) {
             if (!saved.isReversal()) {
                 requireUsable(saved);
+                applyReceiptAmounts(saved);
             }
             List<PostedLine> posted = posting.post(saved);
             saved = moves.saveAndFlush(saved);
@@ -659,11 +681,12 @@ public class StockMoveService {
                 violations.add(new FieldViolation(path + "sourceLineId", "Không có dòng này trên chứng từ nguồn."));
                 return null;
             }
-            if (itemId != null || uomId != null || unitCost != null) {
+            boolean ownCost = moveType == MoveType.PRODUCTION_SCRAP;
+            if (itemId != null || uomId != null || (unitCost != null && !ownCost)) {
                 violations.add(new FieldViolation(
                         path + "itemId", "Mặt hàng, đơn vị tính và đơn giá của dòng lấy từ chứng từ nguồn."));
             }
-            if (input.quantity().compareTo(sourceLine.quantity()) > 0) {
+            if (cappedBySource(moveType) && input.quantity().compareTo(sourceLine.quantity()) > 0) {
                 violations.add(new FieldViolation(
                         path + "quantity",
                         "Vượt phần còn lại của dòng nguồn ("
@@ -671,7 +694,11 @@ public class StockMoveService {
             }
             itemId = sourceLine.itemId();
             uomId = sourceLine.uomId();
-            unitCost = sourceLine.unitCost();
+            if (!ownCost || unitCost == null) {
+                unitCost = sourceLine.unitCost();
+            } else if (unitCost.signum() <= 0) {
+                violations.add(new FieldViolation(path + "unitCost", "Giá ước tính của phế liệu phải lớn hơn 0."));
+            }
             if (direction == MoveDirection.RECEIPT && unitCost == null) {
                 violations.add(new FieldViolation(path + "sourceLineId", "Chứng từ nguồn chưa có đơn giá nhập."));
             }
@@ -749,16 +776,18 @@ public class StockMoveService {
             rejected = null;
         }
         if (rejected != null || inspectionNote != null) {
-            if (draft == null || moveType != MoveType.PURCHASE) {
+            if (draft == null || (moveType != MoveType.PURCHASE && moveType != MoveType.PRODUCTION_RECEIPT)) {
                 violations.add(new FieldViolation(
-                        path + "rejectedQuantity", "Chỉ dòng nhập mua ghi số không đạt kiểm tra đầu vào."));
+                        path + "rejectedQuantity", "Chỉ dòng nhập mua và nhập sản phẩm ghi số không đạt."));
             } else if (rejected != null) {
                 if (rejected.signum() < 0) {
                     violations.add(new FieldViolation(path + "rejectedQuantity", "Số không đạt không được âm."));
                 } else if (factor != null) {
                     rejectedBase = Amounts.quantity(rejected.multiply(factor));
                     SourceDraft.Line sourceLine = sourceLines.get(sourceLineId);
-                    if (sourceLine != null && input.quantity().add(rejected).compareTo(sourceLine.quantity()) > 0) {
+                    if (sourceLine != null
+                            && cappedBySource(moveType)
+                            && input.quantity().add(rejected).compareTo(sourceLine.quantity()) > 0) {
                         violations.add(new FieldViolation(
                                 path + "rejectedQuantity",
                                 "Số đạt cộng số không đạt vượt phần còn lại của dòng nguồn ("
@@ -779,6 +808,10 @@ public class StockMoveService {
             unitCost = Amounts.divide(givenAmount, input.quantity(), Amounts.UNIT_PRICE_SCALE);
         } else if (direction == MoveDirection.RECEIPT) {
             amount = Amounts.lineAmount(input.quantity(), Objects.requireNonNull(unitCost, "unitCost"));
+            if (moveType == MoveType.PRODUCTION_SCRAP && amount.signum() == 0) {
+                violations.add(new FieldViolation(path + "unitCost", "Giá trị phế liệu thu hồi phải lớn hơn 0."));
+                return null;
+            }
         }
         return new StockMoveLine.Content(
                 itemId,
@@ -943,7 +976,33 @@ public class StockMoveService {
 
     private Optional<StockMoveSource> source(StockMove move) {
         String type = move.getSourceDocType();
-        return type == null ? Optional.empty() : Optional.of(sources.require(type));
+        return type == null ? Optional.empty() : Optional.of(sources.require(type, move.getMoveType()));
+    }
+
+    /** Giá trị nhập mà chứng từ nguồn tính lại ngay trước khi ghi sổ tồn ({@link StockMoveSource#receiptAmounts}). */
+    private void applyReceiptAmounts(StockMove move) {
+        StockMoveSource source = source(move).orElse(null);
+        if (source == null || move.direction() != MoveDirection.RECEIPT) {
+            return;
+        }
+        Map<UUID, BigDecimal> amounts = source.receiptAmounts(view(move));
+        for (StockMoveLine line : move.sortedLines()) {
+            BigDecimal amount = amounts.get(line.requireId());
+            if (amount != null) {
+                line.valuate(amount);
+            }
+        }
+    }
+
+    /**
+     * Phần còn lại của dòng nguồn có là giới hạn lúc lưu phiếu không. Xuất cho sản xuất được vượt định mức (đi luồng riêng), nhập sản
+     * phẩm và phế liệu do lệnh sản xuất kiểm lúc trình và lúc duyệt.
+     */
+    private static boolean cappedBySource(MoveType moveType) {
+        return switch (moveType) {
+            case PRODUCTION_ISSUE, PRODUCTION_RECEIPT, PRODUCTION_SCRAP -> false;
+            default -> true;
+        };
     }
 
     private static StockMoveView view(StockMove move) {
@@ -958,6 +1017,7 @@ public class StockMoveService {
                 Objects.requireNonNull(move.getSourceDocId(), "sourceDocId"),
                 move.getReversalOfId(),
                 Objects.requireNonNull(move.getCreatedBy(), "createdBy"),
+                move.isSourceException(),
                 move.sortedLines().stream()
                         .map(line -> new StockMoveView.Line(
                                 line.requireId(),
@@ -1000,8 +1060,14 @@ public class StockMoveService {
 
     private static String manualTypeMessage(MoveType type) {
         return switch (type) {
-            case PURCHASE, SALES_RETURN, SALES -> "Phiếu loại " + type + " chỉ lập từ chứng từ nguồn.";
-            default -> "Phiếu loại " + type + " chưa làm ở bản này.";
+            case PURCHASE,
+                    SALES_RETURN,
+                    SALES,
+                    PRODUCTION_ISSUE,
+                    PRODUCTION_RECEIPT,
+                    MATERIAL_RETURN,
+                    PRODUCTION_SCRAP -> "Phiếu loại " + type + " chỉ lập từ chứng từ nguồn.";
+            case OPENING, OVERHEAD, TRANSFER -> throw new IllegalArgumentException("Loại lập tay: " + type);
         };
     }
 

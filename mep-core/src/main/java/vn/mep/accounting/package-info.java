@@ -16,7 +16,8 @@
  * Gói con làm tiếp (trong {@code internal}): receivable, payable, asset, costing, tax.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales} (chỉ để cài cổng
- * {@code ReceivableExposure}, ADR 0047), {@code inventory} (chỉ để đọc giá trị tồn cho đối chiếu tồn – sổ cái, thiết kế GĐ 2 D-18), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
+ * {@code ReceivableExposure}, ADR 0047), {@code inventory} (chỉ để đọc giá trị tồn cho đối chiếu tồn – sổ cái, thiết kế GĐ 2 D-18), {@code manufacturing} (chỉ để kiểm lệnh sản xuất trên dòng
+ * bút toán, thiết kế GĐ 3 mục 1), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
@@ -31,6 +32,7 @@
             "purchasing :: events",
             "inventory",
             "inventory :: events",
+            "manufacturing",
             "manufacturing :: events",
             "hr :: events",
             "finance :: events"

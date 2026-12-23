@@ -26,7 +26,22 @@ public record LedgerLine(
         @Nullable UUID partnerId,
         @Nullable UUID orgUnitId,
         @Nullable SettledDocument settles,
-        @Nullable ForeignAmount foreign) {
+        @Nullable ForeignAmount foreign,
+        @Nullable UUID productionOrderId) {
+
+    /** Dòng không theo dõi theo lệnh sản xuất. */
+    public LedgerLine(
+            String accountCode,
+            BigDecimal debit,
+            BigDecimal credit,
+            @Nullable String description,
+            @Nullable PartnerType partnerType,
+            @Nullable UUID partnerId,
+            @Nullable UUID orgUnitId,
+            @Nullable SettledDocument settles,
+            @Nullable ForeignAmount foreign) {
+        this(accountCode, debit, credit, description, partnerType, partnerId, orgUnitId, settles, foreign, null);
+    }
 
     /** Dòng không chỉ đích danh chứng từ được đóng. */
     public LedgerLine(
@@ -65,6 +80,15 @@ public record LedgerLine(
      */
     public LedgerLine reversed() {
         return new LedgerLine(
-                accountCode, credit, debit, description, partnerType, partnerId, orgUnitId, null, foreign);
+                accountCode,
+                credit,
+                debit,
+                description,
+                partnerType,
+                partnerId,
+                orgUnitId,
+                null,
+                foreign,
+                productionOrderId);
     }
 }

@@ -35,7 +35,37 @@ public enum ManufacturingErrorCode implements ErrorCode {
     ITEM_PLANNING_INVALID("MEP-MFG-ITEM-PLANNING-INVALID", 422, "Thông số hoạch định không hợp lệ"),
 
     /** Giá kế hoạch sai dạng hoặc mặt hàng không phải bán thành phẩm, sản phẩm. */
-    PLANNED_COST_INVALID("MEP-MFG-PLANNED-COST-INVALID", 422, "Giá kế hoạch không hợp lệ");
+    PLANNED_COST_INVALID("MEP-MFG-PLANNED-COST-INVALID", 422, "Giá kế hoạch không hợp lệ"),
+
+    /** Lệnh sản xuất sai dạng hoặc tham chiếu (mặt hàng, phân xưởng, kho, dòng định mức). */
+    ORDER_INVALID("MEP-MFG-ORDER-INVALID", 422, "Lệnh sản xuất không hợp lệ"),
+
+    /** Mặt hàng chưa có BOM hiệu lực ở ngày bắt đầu của lệnh. */
+    BOM_NOT_FOUND("MEP-MFG-BOM-NOT-FOUND", 422, "Chưa có BOM hiệu lực"),
+
+    /** Lệnh chưa duyệt hoặc đã đóng: không lập, duyệt hay đảo phiếu kho được. */
+    ORDER_NOT_OPEN("MEP-MFG-ORDER-NOT-OPEN", 409, "Lệnh sản xuất không mở"),
+
+    /** Đóng lệnh khi còn phiếu kho của lệnh chưa ghi sổ. */
+    ORDER_HAS_OPEN_MOVES("MEP-MFG-ORDER-HAS-OPEN-MOVES", 409, "Lệnh còn phiếu kho chưa ghi sổ"),
+
+    /** Phiếu kho không khớp lệnh sản xuất (kho, dòng, mặt hàng). */
+    STOCK_MOVE_INVALID("MEP-MFG-STOCK-MOVE-INVALID", 422, "Phiếu kho không khớp lệnh sản xuất"),
+
+    /** Phiếu xuất đi luồng thường nay vượt định mức: trả về nháp rồi trình lại (ADR 0051). */
+    ISSUE_EXCEEDS_NORM("MEP-MFG-ISSUE-EXCEEDS-NORM", 409, "Xuất vượt định mức"),
+
+    /** Trả nguyên vật liệu nhiều hơn số đang ở xưởng. */
+    RETURN_EXCEEDS_ISSUE("MEP-MFG-RETURN-EXCEEDS-ISSUE", 409, "Trả vượt số đã xuất"),
+
+    /** Nhập sản phẩm vượt số đạt của công đoạn cuối, hoặc vượt số lượng lệnh khi không có quy trình. */
+    RECEIPT_EXCEEDS_OUTPUT("MEP-MFG-RECEIPT-EXCEEDS-OUTPUT", 409, "Nhập vượt sản lượng"),
+
+    /** Không có giá kế hoạch và không tự tính được giá tạm của sản phẩm. */
+    PLANNED_COST_MISSING("MEP-MFG-PLANNED-COST-MISSING", 422, "Thiếu giá kế hoạch"),
+
+    /** Đảo phiếu xuất khi nguyên vật liệu của nó đã trả kho. */
+    MOVE_NOT_REVERSIBLE("MEP-MFG-MOVE-NOT-REVERSIBLE", 409, "Không đảo được phiếu kho của lệnh");
 
     private final String code;
     private final int httpStatus;

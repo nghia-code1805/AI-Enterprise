@@ -19,7 +19,8 @@ import vn.mep.platform.kernel.Amounts;
 
 /**
  * Đối chiếu tồn kho với sổ cái (thiết kế GĐ 2 mục 8, D-18). So theo tài khoản cấp 1, nên quy tắc hạch toán dùng tài khoản chi tiết
- * (1521, 1561…) vẫn khớp. 154 chứa cả chi phí dở dang khi có sản xuất (GĐ 3), phần đó hiện thành chênh lệch.
+ * (1521, 1561…) vẫn khớp. 154 chứa cả bán thành phẩm trong kho lẫn chi phí dở dang của lệnh sản xuất: dòng dở dang mang
+ * lệnh nên bị loại khỏi phép so (thiết kế GĐ 3, TK-14).
  */
 @Service
 public class InventoryReconciliationService {
@@ -65,6 +66,7 @@ public class InventoryReconciliationService {
                         from acc.journal_line l
                         join acc.journal_entry e on e.tenant_id = l.tenant_id and e.id = l.journal_entry_id
                         where e.entry_date <= :date and l.system_code = any(:accounts)
+                            and l.production_order_id is null
                         group by l.system_code, coalesce(l.org_unit_id, e.org_unit_id)
                         """)
                 .param("date", date)

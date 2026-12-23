@@ -5476,6 +5476,13 @@
               }
             ]
           },
+          "productionOrderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "systemCode" : {
             "type" : "string"
           }
@@ -5492,6 +5499,7 @@
           "orgUnitId",
           "partnerId",
           "partnerType",
+          "productionOrderId",
           "systemCode"
         ],
         "type" : "object"
@@ -5686,6 +5694,13 @@
                 "type" : "null"
               }
             ]
+          },
+          "productionOrderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -5698,7 +5713,8 @@
           "fxRate",
           "orgUnitId",
           "partnerId",
-          "partnerType"
+          "partnerType",
+          "productionOrderId"
         ],
         "type" : "object"
       },
@@ -5768,6 +5784,13 @@
                 "type" : "null"
               }
             ]
+          },
+          "productionOrderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -5781,7 +5804,8 @@
           "lineNo",
           "orgUnitId",
           "partnerId",
-          "partnerType"
+          "partnerType",
+          "productionOrderId"
         ],
         "type" : "object"
       },
@@ -6360,6 +6384,8 @@
           "SALES_RETURN",
           "OPENING",
           "PRODUCTION_RECEIPT",
+          "MATERIAL_RETURN",
+          "PRODUCTION_SCRAP",
           "SALES",
           "OVERHEAD",
           "PRODUCTION_ISSUE",
@@ -9238,6 +9264,40 @@
         ],
         "type" : "object"
       },
+      "PageResultProductionOrderSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProductionOrderSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultPurchaseOrderSummaryView" : {
         "properties" : {
           "items" : {
@@ -10762,6 +10822,14 @@
               }
             ]
           },
+          "productionOrderField" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "settleDocField" : {
             "maxLength" : 100,
             "minLength" : 0,
@@ -10790,6 +10858,7 @@
           "orgUnitField",
           "partnerField",
           "partnerType",
+          "productionOrderField",
           "settleDocField",
           "settleDocType",
           "side"
@@ -10845,6 +10914,12 @@
               }
             ]
           },
+          "productionOrderField" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "settleDocField" : {
             "type" : [
               "string",
@@ -10870,6 +10945,7 @@
           "orgUnitField",
           "partnerField",
           "partnerType",
+          "productionOrderField",
           "settleDocField",
           "settleDocType",
           "side"
@@ -11316,6 +11392,543 @@
           "BUY"
         ],
         "type" : "string"
+      },
+      "ProductionOrderApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderApproveView" : {
+        "properties" : {
+          "order" : {
+            "$ref" : "#/components/schemas/ProductionOrderView"
+          },
+          "shortages" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProductionOrderShortageView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "order",
+          "shortages"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderCloseRequest" : {
+        "properties" : {
+          "closedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "closedOn",
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderCommentRequest" : {
+        "properties" : {
+          "comment" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderMaterialRequest" : {
+        "properties" : {
+          "estimatedUnitValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/BomLineKind"
+          },
+          "requiredQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "estimatedUnitValue",
+          "itemId",
+          "kind",
+          "requiredQuantity"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderMaterialView" : {
+        "properties" : {
+          "estimatedUnitValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "issuedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/BomLineKind"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "requiredQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "returnedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "estimatedUnitValue",
+          "id",
+          "issuedQuantity",
+          "itemId",
+          "kind",
+          "lineNo",
+          "requiredQuantity",
+          "returnedQuantity"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderOperationView" : {
+        "properties" : {
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "laborHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "machineHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "opNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pieceRate" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "workCenterId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "goodQuantity",
+          "id",
+          "laborHours",
+          "machineHours",
+          "name",
+          "opNo",
+          "pieceRate",
+          "rejectedQuantity",
+          "workCenterId"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderShortageView" : {
+        "properties" : {
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "materialLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "required" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "reserved" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "itemId",
+          "materialLineId",
+          "required",
+          "reserved"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderSummaryView" : {
+        "properties" : {
+          "closedOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "startDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "closedOn",
+          "description",
+          "docDate",
+          "docNo",
+          "dueDate",
+          "id",
+          "itemId",
+          "orgUnitId",
+          "quantity",
+          "startDate",
+          "status",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderView" : {
+        "properties" : {
+          "bomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "closeReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "closedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "closedOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "materialWarehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "materials" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProductionOrderMaterialView"
+            },
+            "type" : "array"
+          },
+          "operations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProductionOrderOperationView"
+            },
+            "type" : "array"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "receiptWarehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "receivedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "routingId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "startDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "bomId",
+          "closeReason",
+          "closedBy",
+          "closedOn",
+          "description",
+          "docDate",
+          "docNo",
+          "dueDate",
+          "id",
+          "itemId",
+          "materialWarehouseId",
+          "materials",
+          "operations",
+          "orgUnitId",
+          "quantity",
+          "receiptWarehouseId",
+          "receivedQuantity",
+          "rejectedQuantity",
+          "routingId",
+          "startDate",
+          "status",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "ProductionOrderWriteRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "dueDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "materialWarehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "materials" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProductionOrderMaterialRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : [
+              "array",
+              "null"
+            ]
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "receiptWarehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "startDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "description",
+          "docDate",
+          "dueDate",
+          "itemId",
+          "materialWarehouseId",
+          "materials",
+          "orgUnitId",
+          "quantity",
+          "receiptWarehouseId",
+          "startDate"
+        ],
+        "type" : "object"
+      },
+      "ProductionSettingUpdateRequest" : {
+        "properties" : {
+          "overIssuePercent" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overProductionPercent" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "overIssuePercent",
+          "overProductionPercent"
+        ],
+        "type" : "object"
+      },
+      "ProductionSettingView" : {
+        "properties" : {
+          "overIssuePercent" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overProductionPercent" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "overIssuePercent",
+          "overProductionPercent"
+        ],
+        "type" : "object"
       },
       "PurchaseOrderApproveRequest" : {
         "properties" : {
@@ -15581,6 +16194,9 @@
               "null"
             ]
           },
+          "sourceException" : {
+            "type" : "boolean"
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -15611,6 +16227,7 @@
           "reversalOfId",
           "sourceDocId",
           "sourceDocType",
+          "sourceException",
           "status",
           "toWarehouseId",
           "warehouseId"
@@ -15634,6 +16251,16 @@
               "null"
             ]
           },
+          "moveType" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/MoveType"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "note" : {
             "maxLength" : 500,
             "minLength" : 0,
@@ -15655,6 +16282,7 @@
         "required" : [
           "docDate",
           "lines",
+          "moveType",
           "note",
           "sourceDocId",
           "sourceDocType"
@@ -17910,7 +18538,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_44",
+        "operationId" : "list_45",
         "parameters" : [
           {
             "in" : "query",
@@ -17956,7 +18584,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_44",
+        "operationId" : "create_45",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18077,7 +18705,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_52",
+        "operationId" : "get_54",
         "parameters" : [
           {
             "in" : "path",
@@ -18118,7 +18746,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "parameters" : [
           {
             "in" : "query",
@@ -18168,7 +18796,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_43",
+        "operationId" : "create_44",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18208,7 +18836,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_38",
+        "operationId" : "get_40",
         "parameters" : [
           {
             "in" : "path",
@@ -18247,7 +18875,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_40",
+        "operationId" : "update_42",
         "parameters" : [
           {
             "in" : "path",
@@ -18309,7 +18937,7 @@
     },
     "/api/allocation-runs" : {
       "get" : {
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "parameters" : [
           {
             "in" : "query",
@@ -18373,7 +19001,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_42",
+        "operationId" : "create_43",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18413,7 +19041,7 @@
     },
     "/api/allocation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_22",
+        "operationId" : "delete_23",
         "parameters" : [
           {
             "in" : "path",
@@ -18456,7 +19084,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_51",
+        "operationId" : "get_53",
         "parameters" : [
           {
             "in" : "path",
@@ -18497,7 +19125,7 @@
     },
     "/api/allocation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_22",
+        "operationId" : "approve_23",
         "parameters" : [
           {
             "in" : "path",
@@ -18558,7 +19186,7 @@
     },
     "/api/allocation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_20",
+        "operationId" : "history_21",
         "parameters" : [
           {
             "in" : "path",
@@ -18654,7 +19282,7 @@
     },
     "/api/allocation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_20",
+        "operationId" : "returnToDraft_21",
         "parameters" : [
           {
             "in" : "path",
@@ -18765,7 +19393,7 @@
     },
     "/api/allocation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_20",
+        "operationId" : "submit_21",
         "parameters" : [
           {
             "in" : "path",
@@ -18864,7 +19492,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_41",
+        "operationId" : "create_42",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18943,7 +19571,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_39",
+        "operationId" : "update_41",
         "parameters" : [
           {
             "in" : "path",
@@ -19005,7 +19633,7 @@
     },
     "/api/asset-acquisitions" : {
       "get" : {
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "parameters" : [
           {
             "in" : "query",
@@ -19069,7 +19697,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_40",
+        "operationId" : "create_41",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -19109,7 +19737,7 @@
     },
     "/api/asset-acquisitions/{id}" : {
       "delete" : {
-        "operationId" : "delete_16",
+        "operationId" : "delete_17",
         "parameters" : [
           {
             "in" : "path",
@@ -19152,7 +19780,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_37",
+        "operationId" : "get_39",
         "parameters" : [
           {
             "in" : "path",
@@ -19191,7 +19819,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_38",
+        "operationId" : "update_40",
         "parameters" : [
           {
             "in" : "path",
@@ -19253,7 +19881,7 @@
     },
     "/api/asset-acquisitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_21",
+        "operationId" : "approve_22",
         "parameters" : [
           {
             "in" : "path",
@@ -19314,7 +19942,7 @@
     },
     "/api/asset-acquisitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_19",
+        "operationId" : "history_20",
         "parameters" : [
           {
             "in" : "path",
@@ -19358,7 +19986,7 @@
     },
     "/api/asset-acquisitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_19",
+        "operationId" : "returnToDraft_20",
         "parameters" : [
           {
             "in" : "path",
@@ -19419,7 +20047,7 @@
     },
     "/api/asset-acquisitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_19",
+        "operationId" : "submit_20",
         "parameters" : [
           {
             "in" : "path",
@@ -19469,7 +20097,7 @@
     },
     "/api/bank-statements" : {
       "get" : {
-        "operationId" : "list_40",
+        "operationId" : "list_41",
         "parameters" : [
           {
             "in" : "query",
@@ -19559,7 +20187,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_50",
+        "operationId" : "get_52",
         "parameters" : [
           {
             "in" : "path",
@@ -19963,7 +20591,7 @@
     },
     "/api/boms" : {
       "get" : {
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "parameters" : [
           {
             "in" : "query",
@@ -20021,7 +20649,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_39",
+        "operationId" : "create_40",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -20111,7 +20739,7 @@
     },
     "/api/boms/{id}" : {
       "delete" : {
-        "operationId" : "delete_15",
+        "operationId" : "delete_16",
         "parameters" : [
           {
             "in" : "path",
@@ -20154,7 +20782,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_36",
+        "operationId" : "get_38",
         "parameters" : [
           {
             "in" : "path",
@@ -20193,7 +20821,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_37",
+        "operationId" : "update_39",
         "parameters" : [
           {
             "in" : "path",
@@ -20410,7 +21038,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "parameters" : [
           {
             "in" : "query",
@@ -20456,7 +21084,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_38",
+        "operationId" : "create_39",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -20496,7 +21124,7 @@
     },
     "/api/cash-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_35",
+        "operationId" : "get_37",
         "parameters" : [
           {
             "in" : "path",
@@ -20535,7 +21163,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_36",
+        "operationId" : "update_38",
         "parameters" : [
           {
             "in" : "path",
@@ -20597,7 +21225,7 @@
     },
     "/api/closing-runs" : {
       "get" : {
-        "operationId" : "list_37",
+        "operationId" : "list_38",
         "parameters" : [
           {
             "in" : "query",
@@ -20661,7 +21289,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_37",
+        "operationId" : "create_38",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -20701,7 +21329,7 @@
     },
     "/api/closing-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_21",
+        "operationId" : "delete_22",
         "parameters" : [
           {
             "in" : "path",
@@ -20744,7 +21372,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_49",
+        "operationId" : "get_51",
         "parameters" : [
           {
             "in" : "path",
@@ -20785,7 +21413,7 @@
     },
     "/api/closing-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_20",
+        "operationId" : "approve_21",
         "parameters" : [
           {
             "in" : "path",
@@ -20846,7 +21474,7 @@
     },
     "/api/closing-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_18",
+        "operationId" : "history_19",
         "parameters" : [
           {
             "in" : "path",
@@ -20942,7 +21570,7 @@
     },
     "/api/closing-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_18",
+        "operationId" : "returnToDraft_19",
         "parameters" : [
           {
             "in" : "path",
@@ -21053,7 +21681,7 @@
     },
     "/api/closing-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_18",
+        "operationId" : "submit_19",
         "parameters" : [
           {
             "in" : "path",
@@ -21184,7 +21812,7 @@
     },
     "/api/currencies" : {
       "get" : {
-        "operationId" : "list_36",
+        "operationId" : "list_37",
         "parameters" : [
           {
             "in" : "query",
@@ -21222,7 +21850,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_36",
+        "operationId" : "create_37",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -21262,7 +21890,7 @@
     },
     "/api/currencies/{id}" : {
       "get" : {
-        "operationId" : "get_34",
+        "operationId" : "get_36",
         "parameters" : [
           {
             "in" : "path",
@@ -21301,7 +21929,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_35",
+        "operationId" : "update_37",
         "parameters" : [
           {
             "in" : "path",
@@ -21986,7 +22614,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_34",
+        "operationId" : "list_35",
         "parameters" : [
           {
             "in" : "query",
@@ -22032,7 +22660,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_34",
+        "operationId" : "create_35",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -22072,7 +22700,7 @@
     },
     "/api/customers/{customerId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_35",
+        "operationId" : "list_36",
         "parameters" : [
           {
             "in" : "path",
@@ -22119,7 +22747,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_35",
+        "operationId" : "create_36",
         "parameters" : [
           {
             "in" : "path",
@@ -22170,7 +22798,7 @@
     },
     "/api/customers/{customerId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_33",
+        "operationId" : "get_35",
         "parameters" : [
           {
             "in" : "path",
@@ -22218,7 +22846,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_34",
+        "operationId" : "update_36",
         "parameters" : [
           {
             "in" : "path",
@@ -22289,7 +22917,7 @@
     },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_32",
+        "operationId" : "get_34",
         "parameters" : [
           {
             "in" : "path",
@@ -22328,7 +22956,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_33",
+        "operationId" : "update_35",
         "parameters" : [
           {
             "in" : "path",
@@ -22390,7 +23018,7 @@
     },
     "/api/customers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_19",
+        "operationId" : "approve_20",
         "parameters" : [
           {
             "in" : "path",
@@ -22660,7 +23288,7 @@
     },
     "/api/deferred-expense-recognitions" : {
       "get" : {
-        "operationId" : "list_33",
+        "operationId" : "list_34",
         "parameters" : [
           {
             "in" : "query",
@@ -22724,7 +23352,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_33",
+        "operationId" : "create_34",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -22764,7 +23392,7 @@
     },
     "/api/deferred-expense-recognitions/{id}" : {
       "delete" : {
-        "operationId" : "delete_14",
+        "operationId" : "delete_15",
         "parameters" : [
           {
             "in" : "path",
@@ -22807,7 +23435,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_31",
+        "operationId" : "get_33",
         "parameters" : [
           {
             "in" : "path",
@@ -22846,7 +23474,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_32",
+        "operationId" : "update_34",
         "parameters" : [
           {
             "in" : "path",
@@ -22908,7 +23536,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_18",
+        "operationId" : "approve_19",
         "parameters" : [
           {
             "in" : "path",
@@ -22969,7 +23597,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/history" : {
       "get" : {
-        "operationId" : "history_17",
+        "operationId" : "history_18",
         "parameters" : [
           {
             "in" : "path",
@@ -23013,7 +23641,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_17",
+        "operationId" : "returnToDraft_18",
         "parameters" : [
           {
             "in" : "path",
@@ -23074,7 +23702,7 @@
     },
     "/api/deferred-expense-recognitions/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_17",
+        "operationId" : "submit_18",
         "parameters" : [
           {
             "in" : "path",
@@ -23124,7 +23752,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_53",
+        "operationId" : "list_54",
         "parameters" : [
           {
             "in" : "query",
@@ -23176,7 +23804,7 @@
     },
     "/api/deferred-expenses/{id}" : {
       "get" : {
-        "operationId" : "get_30",
+        "operationId" : "get_32",
         "parameters" : [
           {
             "in" : "path",
@@ -23215,7 +23843,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_31",
+        "operationId" : "update_33",
         "parameters" : [
           {
             "in" : "path",
@@ -23277,7 +23905,7 @@
     },
     "/api/delivery-lines" : {
       "get" : {
-        "operationId" : "list_52",
+        "operationId" : "list_53",
         "parameters" : [
           {
             "in" : "query",
@@ -23326,7 +23954,7 @@
     },
     "/api/depreciation-runs" : {
       "get" : {
-        "operationId" : "list_32",
+        "operationId" : "list_33",
         "parameters" : [
           {
             "in" : "query",
@@ -23390,7 +24018,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_32",
+        "operationId" : "create_33",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -23430,7 +24058,7 @@
     },
     "/api/depreciation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_20",
+        "operationId" : "delete_21",
         "parameters" : [
           {
             "in" : "path",
@@ -23473,7 +24101,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_48",
+        "operationId" : "get_50",
         "parameters" : [
           {
             "in" : "path",
@@ -23514,7 +24142,7 @@
     },
     "/api/depreciation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_17",
+        "operationId" : "approve_18",
         "parameters" : [
           {
             "in" : "path",
@@ -23575,7 +24203,7 @@
     },
     "/api/depreciation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_16",
+        "operationId" : "history_17",
         "parameters" : [
           {
             "in" : "path",
@@ -23671,7 +24299,7 @@
     },
     "/api/depreciation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_16",
+        "operationId" : "returnToDraft_17",
         "parameters" : [
           {
             "in" : "path",
@@ -23782,7 +24410,7 @@
     },
     "/api/depreciation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_16",
+        "operationId" : "submit_17",
         "parameters" : [
           {
             "in" : "path",
@@ -23883,7 +24511,7 @@
     },
     "/api/employees" : {
       "get" : {
-        "operationId" : "list_31",
+        "operationId" : "list_32",
         "parameters" : [
           {
             "in" : "query",
@@ -23941,7 +24569,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_31",
+        "operationId" : "create_32",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -23981,7 +24609,7 @@
     },
     "/api/employees/{id}" : {
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_31",
         "parameters" : [
           {
             "in" : "path",
@@ -24020,7 +24648,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_30",
+        "operationId" : "update_32",
         "parameters" : [
           {
             "in" : "path",
@@ -24082,7 +24710,7 @@
     },
     "/api/exchange-rates" : {
       "get" : {
-        "operationId" : "list_30",
+        "operationId" : "list_31",
         "parameters" : [
           {
             "in" : "query",
@@ -24132,7 +24760,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_30",
+        "operationId" : "create_31",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -24221,7 +24849,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_47",
+        "operationId" : "get_49",
         "parameters" : [
           {
             "in" : "path",
@@ -24262,7 +24890,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_46",
+        "operationId" : "get_48",
         "parameters" : [
           {
             "in" : "path",
@@ -24387,7 +25015,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_51",
+        "operationId" : "list_52",
         "parameters" : [
           {
             "in" : "query",
@@ -24431,7 +25059,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_45",
+        "operationId" : "get_47",
         "parameters" : [
           {
             "in" : "path",
@@ -24472,7 +25100,7 @@
     },
     "/api/fiscal-periods/{id}/close" : {
       "post" : {
-        "operationId" : "close_3",
+        "operationId" : "close_4",
         "parameters" : [
           {
             "in" : "path",
@@ -24629,7 +25257,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_50",
+        "operationId" : "list_51",
         "parameters" : [
           {
             "in" : "query",
@@ -24681,7 +25309,7 @@
     },
     "/api/fixed-assets/{id}" : {
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_30",
         "parameters" : [
           {
             "in" : "path",
@@ -24720,7 +25348,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_29",
+        "operationId" : "update_31",
         "parameters" : [
           {
             "in" : "path",
@@ -24782,7 +25410,7 @@
     },
     "/api/fx-revaluation-runs" : {
       "get" : {
-        "operationId" : "list_29",
+        "operationId" : "list_30",
         "parameters" : [
           {
             "in" : "query",
@@ -24846,7 +25474,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_29",
+        "operationId" : "create_30",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -24886,7 +25514,7 @@
     },
     "/api/fx-revaluation-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_19",
+        "operationId" : "delete_20",
         "parameters" : [
           {
             "in" : "path",
@@ -24929,7 +25557,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_44",
+        "operationId" : "get_46",
         "parameters" : [
           {
             "in" : "path",
@@ -24970,7 +25598,7 @@
     },
     "/api/fx-revaluation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_16",
+        "operationId" : "approve_17",
         "parameters" : [
           {
             "in" : "path",
@@ -25031,7 +25659,7 @@
     },
     "/api/fx-revaluation-runs/{id}/history" : {
       "get" : {
-        "operationId" : "history_15",
+        "operationId" : "history_16",
         "parameters" : [
           {
             "in" : "path",
@@ -25127,7 +25755,7 @@
     },
     "/api/fx-revaluation-runs/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_15",
+        "operationId" : "returnToDraft_16",
         "parameters" : [
           {
             "in" : "path",
@@ -25238,7 +25866,7 @@
     },
     "/api/fx-revaluation-runs/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_15",
+        "operationId" : "submit_16",
         "parameters" : [
           {
             "in" : "path",
@@ -25288,7 +25916,7 @@
     },
     "/api/import-batches" : {
       "get" : {
-        "operationId" : "list_28",
+        "operationId" : "list_29",
         "parameters" : [
           {
             "in" : "query",
@@ -25377,7 +26005,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_43",
+        "operationId" : "get_45",
         "parameters" : [
           {
             "in" : "path",
@@ -25647,7 +26275,7 @@
     },
     "/api/integration-jobs" : {
       "get" : {
-        "operationId" : "list_49",
+        "operationId" : "list_50",
         "parameters" : [
           {
             "in" : "query",
@@ -25739,7 +26367,7 @@
     },
     "/api/inventory-reconciliation" : {
       "get" : {
-        "operationId" : "get_42",
+        "operationId" : "get_44",
         "parameters" : [
           {
             "in" : "query",
@@ -25780,7 +26408,7 @@
     },
     "/api/item-plannings" : {
       "get" : {
-        "operationId" : "list_27",
+        "operationId" : "list_28",
         "parameters" : [
           {
             "in" : "query",
@@ -25830,7 +26458,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_28",
+        "operationId" : "create_29",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -25870,7 +26498,7 @@
     },
     "/api/item-plannings/{id}" : {
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_29",
         "parameters" : [
           {
             "in" : "path",
@@ -25909,7 +26537,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_28",
+        "operationId" : "update_30",
         "parameters" : [
           {
             "in" : "path",
@@ -25971,7 +26599,7 @@
     },
     "/api/items" : {
       "get" : {
-        "operationId" : "list_25",
+        "operationId" : "list_26",
         "parameters" : [
           {
             "in" : "query",
@@ -26017,7 +26645,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_26",
+        "operationId" : "create_27",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -26057,7 +26685,7 @@
     },
     "/api/items/{id}" : {
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_28",
         "parameters" : [
           {
             "in" : "path",
@@ -26096,7 +26724,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_27",
+        "operationId" : "update_29",
         "parameters" : [
           {
             "in" : "path",
@@ -26158,7 +26786,7 @@
     },
     "/api/items/{itemId}/uom-conversions" : {
       "get" : {
-        "operationId" : "list_26",
+        "operationId" : "list_27",
         "parameters" : [
           {
             "in" : "path",
@@ -26205,7 +26833,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_27",
+        "operationId" : "create_28",
         "parameters" : [
           {
             "in" : "path",
@@ -26256,7 +26884,7 @@
     },
     "/api/items/{itemId}/uom-conversions/{id}" : {
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_27",
         "parameters" : [
           {
             "in" : "path",
@@ -26304,7 +26932,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_26",
+        "operationId" : "update_28",
         "parameters" : [
           {
             "in" : "path",
@@ -26375,7 +27003,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_48",
+        "operationId" : "list_49",
         "parameters" : [
           {
             "in" : "query",
@@ -26441,7 +27069,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_41",
+        "operationId" : "get_43",
         "parameters" : [
           {
             "in" : "path",
@@ -26482,7 +27110,7 @@
     },
     "/api/journal-vouchers" : {
       "get" : {
-        "operationId" : "list_24",
+        "operationId" : "list_25",
         "parameters" : [
           {
             "in" : "query",
@@ -26546,7 +27174,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_25",
+        "operationId" : "create_26",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -26586,7 +27214,7 @@
     },
     "/api/journal-vouchers/{id}" : {
       "delete" : {
-        "operationId" : "delete_13",
+        "operationId" : "delete_14",
         "parameters" : [
           {
             "in" : "path",
@@ -26629,7 +27257,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_24",
+        "operationId" : "get_26",
         "parameters" : [
           {
             "in" : "path",
@@ -26668,7 +27296,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_25",
+        "operationId" : "update_27",
         "parameters" : [
           {
             "in" : "path",
@@ -26730,7 +27358,7 @@
     },
     "/api/journal-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_15",
+        "operationId" : "approve_16",
         "parameters" : [
           {
             "in" : "path",
@@ -26791,7 +27419,7 @@
     },
     "/api/journal-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_14",
+        "operationId" : "history_15",
         "parameters" : [
           {
             "in" : "path",
@@ -26835,7 +27463,7 @@
     },
     "/api/journal-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_14",
+        "operationId" : "returnToDraft_15",
         "parameters" : [
           {
             "in" : "path",
@@ -26946,7 +27574,7 @@
     },
     "/api/journal-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_14",
+        "operationId" : "submit_15",
         "parameters" : [
           {
             "in" : "path",
@@ -27097,7 +27725,7 @@
     },
     "/api/locations" : {
       "get" : {
-        "operationId" : "list_23",
+        "operationId" : "list_24",
         "parameters" : [
           {
             "in" : "query",
@@ -27147,7 +27775,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_24",
+        "operationId" : "create_25",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -27187,7 +27815,7 @@
     },
     "/api/locations/{id}" : {
       "get" : {
-        "operationId" : "get_23",
+        "operationId" : "get_25",
         "parameters" : [
           {
             "in" : "path",
@@ -27226,7 +27854,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_24",
+        "operationId" : "update_26",
         "parameters" : [
           {
             "in" : "path",
@@ -27367,7 +27995,7 @@
     },
     "/api/netting-vouchers" : {
       "get" : {
-        "operationId" : "list_22",
+        "operationId" : "list_23",
         "parameters" : [
           {
             "in" : "query",
@@ -27431,7 +28059,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_23",
+        "operationId" : "create_24",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -27471,7 +28099,7 @@
     },
     "/api/netting-vouchers/{id}" : {
       "delete" : {
-        "operationId" : "delete_12",
+        "operationId" : "delete_13",
         "parameters" : [
           {
             "in" : "path",
@@ -27514,7 +28142,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_22",
+        "operationId" : "get_24",
         "parameters" : [
           {
             "in" : "path",
@@ -27553,7 +28181,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_23",
+        "operationId" : "update_25",
         "parameters" : [
           {
             "in" : "path",
@@ -27615,7 +28243,7 @@
     },
     "/api/netting-vouchers/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_14",
+        "operationId" : "approve_15",
         "parameters" : [
           {
             "in" : "path",
@@ -27676,7 +28304,7 @@
     },
     "/api/netting-vouchers/{id}/history" : {
       "get" : {
-        "operationId" : "history_13",
+        "operationId" : "history_14",
         "parameters" : [
           {
             "in" : "path",
@@ -27720,7 +28348,7 @@
     },
     "/api/netting-vouchers/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_13",
+        "operationId" : "returnToDraft_14",
         "parameters" : [
           {
             "in" : "path",
@@ -27831,7 +28459,7 @@
     },
     "/api/netting-vouchers/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_13",
+        "operationId" : "submit_14",
         "parameters" : [
           {
             "in" : "path",
@@ -28194,7 +28822,7 @@
     },
     "/api/opening-balances" : {
       "post" : {
-        "operationId" : "create_22",
+        "operationId" : "create_23",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -28264,7 +28892,7 @@
     },
     "/api/opening-balances/{id}" : {
       "delete" : {
-        "operationId" : "delete_18",
+        "operationId" : "delete_19",
         "parameters" : [
           {
             "in" : "path",
@@ -28307,7 +28935,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_40",
+        "operationId" : "get_42",
         "parameters" : [
           {
             "in" : "path",
@@ -28397,7 +29025,7 @@
     },
     "/api/opening-balances/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_13",
+        "operationId" : "approve_14",
         "parameters" : [
           {
             "in" : "path",
@@ -28556,7 +29184,7 @@
     },
     "/api/opening-balances/{id}/history" : {
       "get" : {
-        "operationId" : "history_12",
+        "operationId" : "history_13",
         "parameters" : [
           {
             "in" : "path",
@@ -28649,7 +29277,7 @@
     },
     "/api/opening-balances/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_12",
+        "operationId" : "returnToDraft_13",
         "parameters" : [
           {
             "in" : "path",
@@ -28710,7 +29338,7 @@
     },
     "/api/opening-balances/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_12",
+        "operationId" : "submit_13",
         "parameters" : [
           {
             "in" : "path",
@@ -28760,7 +29388,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_47",
+        "operationId" : "list_48",
         "parameters" : [
           {
             "in" : "query",
@@ -29174,7 +29802,7 @@
     },
     "/api/org-units" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_22",
         "parameters" : [
           {
             "in" : "query",
@@ -29212,7 +29840,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_21",
+        "operationId" : "create_22",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -29252,7 +29880,7 @@
     },
     "/api/org-units/{id}" : {
       "get" : {
-        "operationId" : "get_21",
+        "operationId" : "get_23",
         "parameters" : [
           {
             "in" : "path",
@@ -29291,7 +29919,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_22",
+        "operationId" : "update_24",
         "parameters" : [
           {
             "in" : "path",
@@ -29353,7 +29981,7 @@
     },
     "/api/payments" : {
       "get" : {
-        "operationId" : "list_20",
+        "operationId" : "list_21",
         "parameters" : [
           {
             "in" : "query",
@@ -29417,7 +30045,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_20",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -29457,7 +30085,7 @@
     },
     "/api/payments/{id}" : {
       "delete" : {
-        "operationId" : "delete_11",
+        "operationId" : "delete_12",
         "parameters" : [
           {
             "in" : "path",
@@ -29500,7 +30128,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_20",
+        "operationId" : "get_22",
         "parameters" : [
           {
             "in" : "path",
@@ -29539,7 +30167,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_21",
+        "operationId" : "update_23",
         "parameters" : [
           {
             "in" : "path",
@@ -29601,7 +30229,7 @@
     },
     "/api/payments/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_12",
+        "operationId" : "approve_13",
         "parameters" : [
           {
             "in" : "path",
@@ -29662,7 +30290,7 @@
     },
     "/api/payments/{id}/history" : {
       "get" : {
-        "operationId" : "history_11",
+        "operationId" : "history_12",
         "parameters" : [
           {
             "in" : "path",
@@ -29706,7 +30334,7 @@
     },
     "/api/payments/{id}/return" : {
       "post" : {
-        "operationId" : "returnToDraft_11",
+        "operationId" : "returnToDraft_12",
         "parameters" : [
           {
             "in" : "path",
@@ -29767,7 +30395,7 @@
     },
     "/api/payments/{id}/submit" : {
       "post" : {
-        "operationId" : "submit_11",
+        "operationId" : "submit_12",
         "parameters" : [
           {
             "in" : "path",
@@ -29850,7 +30478,7 @@
     },
     "/api/planned-costs" : {
       "get" : {
-        "operationId" : "list_19",
+        "operationId" : "list_20",
         "parameters" : [
           {
             "in" : "query",
@@ -29900,7 +30528,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_19",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -30499,7 +31127,7 @@
     },
     "/api/price-lists" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [
           {
             "in" : "query",
@@ -30557,7 +31185,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_18",
+        "operationId" : "create_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -30668,7 +31296,7 @@
     },
     "/api/price-lists/{id}" : {
       "get" : {
-        "operationId" : "get_19",
+        "operationId" : "get_21",
         "parameters" : [
           {
             "in" : "path",
@@ -30707,7 +31335,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_20",
+        "operationId" : "update_22",
         "parameters" : [
           {
             "in" : "path",
@@ -30868,6 +31496,613 @@
         },
         "tags" : [
           "price-list-controller"
+        ]
+      }
+    },
+    "/api/production-orders" : {
+      "get" : {
+        "operationId" : "list_18",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultProductionOrderSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_18",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionOrderWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionOrderView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      }
+    },
+    "/api/production-orders/{id}" : {
+      "delete" : {
+        "operationId" : "delete_11",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "get_20",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionOrderView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_21",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionOrderWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionOrderView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      }
+    },
+    "/api/production-orders/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_12",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionOrderApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionOrderApproveView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      }
+    },
+    "/api/production-orders/{id}/close" : {
+      "post" : {
+        "operationId" : "close_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionOrderCloseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionOrderView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      }
+    },
+    "/api/production-orders/{id}/history" : {
+      "get" : {
+        "operationId" : "history_11",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentHistoryEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      }
+    },
+    "/api/production-orders/{id}/return" : {
+      "post" : {
+        "operationId" : "returnToDraft_11",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionOrderCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionOrderView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      }
+    },
+    "/api/production-orders/{id}/submit" : {
+      "post" : {
+        "operationId" : "submit_11",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionOrderCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionOrderView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-order-controller"
+        ]
+      }
+    },
+    "/api/production-settings" : {
+      "get" : {
+        "operationId" : "get_19",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionSettingView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-setting-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_20",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionSettingUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionSettingView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-setting-controller"
         ]
       }
     },
@@ -31984,7 +33219,7 @@
     },
     "/api/receipt-lines" : {
       "get" : {
-        "operationId" : "list_46",
+        "operationId" : "list_47",
         "parameters" : [
           {
             "in" : "query",
@@ -38262,7 +39497,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_45",
+        "operationId" : "list_46",
         "parameters" : [
           {
             "in" : "query",
@@ -39076,7 +40311,7 @@
     },
     "/api/vat-deduction-runs/{id}" : {
       "delete" : {
-        "operationId" : "delete_17",
+        "operationId" : "delete_18",
         "parameters" : [
           {
             "in" : "path",
@@ -39119,7 +40354,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_39",
+        "operationId" : "get_41",
         "parameters" : [
           {
             "in" : "path",

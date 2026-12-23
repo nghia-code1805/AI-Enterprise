@@ -404,6 +404,61 @@ class DefaultPostingRules implements TenantInitializer {
                                     null,
                                     "orgUnitId")))));
 
+    /** MFG-ISS: Nợ 621 theo lệnh ở phân xưởng / Có tài khoản của nhóm hàng ở đơn vị của kho. */
+    static final DefaultRule MFG_ISS = new DefaultRule(
+            "MFG-ISS",
+            "Xuất nguyên vật liệu cho lệnh sản xuất: Nợ 621 theo lệnh / Có tài khoản của nhóm hàng (thiết kế GĐ 3 mục 9.8)",
+            concat(
+                    List.of(orderLine(PostingSide.DEBIT, "621", "workshopId")),
+                    groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId")));
+
+    /** MFG-RET: ngược MFG-ISS; dùng cho phiếu trả nguyên vật liệu và đảo phiếu xuất. */
+    static final DefaultRule MFG_RET = new DefaultRule(
+            "MFG-RET",
+            "Trả nguyên vật liệu của lệnh về kho: Nợ tài khoản của nhóm hàng / Có 621 theo lệnh (thiết kế GĐ 3 mục 9.8)",
+            concat(
+                    groupLines(PostingSide.DEBIT, "byGroup", "orgUnitId"),
+                    List.of(orderLine(PostingSide.CREDIT, "621", "workshopId"))));
+
+    /** MFG-RCV: Nợ tài khoản của nhóm hàng / Có 154 theo lệnh, giá tạm tính. */
+    static final DefaultRule MFG_RCV = new DefaultRule(
+            "MFG-RCV",
+            "Nhập kho sản phẩm theo giá tạm tính: Nợ tài khoản của nhóm hàng / Có 154 theo lệnh (thiết kế GĐ 3 mục 9.8)",
+            concat(
+                    groupLines(PostingSide.DEBIT, "byGroup", "orgUnitId"),
+                    List.of(orderLine(PostingSide.CREDIT, "154", "workshopId"))));
+
+    /** MFG-RCV-REV: ngược MFG-RCV. */
+    static final DefaultRule MFG_RCV_REV = new DefaultRule(
+            "MFG-RCV-REV",
+            "Đảo phiếu nhập kho sản phẩm: Nợ 154 theo lệnh / Có tài khoản của nhóm hàng đúng số của phiếu gốc (thiết kế GĐ 3 mục "
+                    + "9.8)",
+            concat(
+                    List.of(orderLine(PostingSide.DEBIT, "154", "workshopId")),
+                    groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId")));
+
+    /** MFG-SCR: phế liệu thu hồi giảm chi phí của lệnh, Nợ tài khoản của nhóm hàng / Có 154 theo lệnh. */
+    static final DefaultRule MFG_SCR = new DefaultRule(
+            "MFG-SCR",
+            "Nhập kho phế liệu thu hồi: Nợ tài khoản của nhóm hàng / Có 154 theo lệnh (thiết kế GĐ 3 mục 9.8)",
+            concat(
+                    groupLines(PostingSide.DEBIT, "byGroup", "orgUnitId"),
+                    List.of(orderLine(PostingSide.CREDIT, "154", "workshopId"))));
+
+    /** MFG-SCR-REV: ngược MFG-SCR. */
+    static final DefaultRule MFG_SCR_REV = new DefaultRule(
+            "MFG-SCR-REV",
+            "Đảo phiếu nhập phế liệu: Nợ 154 theo lệnh / Có tài khoản của nhóm hàng đúng số của phiếu gốc (thiết kế GĐ 3 mục 9.8)",
+            concat(
+                    List.of(orderLine(PostingSide.DEBIT, "154", "workshopId")),
+                    groupLines(PostingSide.CREDIT, "byGroup", "orgUnitId")));
+
+    /** Dòng tổng của phiếu kho sản xuất, theo dõi theo lệnh. */
+    private static PostingRuleLineSpec orderLine(PostingSide side, String accountCode, String orgUnitField) {
+        return new PostingRuleLineSpec(
+                side, accountCode, null, "total", null, null, null, orgUnitField, null, null, "productionOrderId");
+    }
+
     private static PostingRuleLineSpec overheadLine(PostingSide side) {
         return new PostingRuleLineSpec(
                 side, null, "line.expenseAccountCode", "line.amount", "lines", null, null, "line.expenseOrgUnitId");
@@ -428,7 +483,13 @@ class DefaultPostingRules implements TenantInitializer {
             SAL_RET_REV,
             INV_OH,
             INV_OH_REV,
-            INV_ADJ);
+            INV_ADJ,
+            MFG_ISS,
+            MFG_RET,
+            MFG_RCV,
+            MFG_RCV_REV,
+            MFG_SCR,
+            MFG_SCR_REV);
 
     /** Mã sự kiện của các quy tắc mặc định có dòng ở một trong các tài khoản đã cho. */
     static List<String> codesTouching(Collection<String> accounts) {

@@ -64,6 +64,9 @@ public class JournalLine {
     @Column(name = "fx_rate", precision = 19, scale = 4)
     private @Nullable BigDecimal fxRate;
 
+    @Column(name = "production_order_id")
+    private @Nullable UUID productionOrderId;
+
     /** Dành cho JPA: Hibernate ghi đè các giá trị tạm này khi nạp. */
     protected JournalLine() {
         UUID none = new UUID(0L, 0L);
@@ -130,5 +133,10 @@ public class JournalLine {
 
     public @Nullable BigDecimal getFxRate() {
         return fxRate;
+    }
+
+    /** Lệnh sản xuất chịu chi phí, chỉ dòng 154, 621, 622, 627. */
+    public @Nullable UUID getProductionOrderId() {
+        return productionOrderId;
     }
 }

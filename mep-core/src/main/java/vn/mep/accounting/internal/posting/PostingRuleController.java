@@ -112,7 +112,8 @@ public class PostingRuleController {
                         blankToNull(line.partnerField()),
                         blankToNull(line.orgUnitField()),
                         blankToNull(line.settleDocType()),
-                        blankToNull(line.settleDocField())))
+                        blankToNull(line.settleDocField()),
+                        blankToNull(line.productionOrderField())))
                 .toList();
     }
 
@@ -150,7 +151,8 @@ public class PostingRuleController {
                     line.partnerField(),
                     line.orgUnitField(),
                     line.settleDocType(),
-                    line.settleDocField()));
+                    line.settleDocField(),
+                    line.productionOrderField()));
         }
         return new PostingRuleView(
                 rule.requireId(),
@@ -182,6 +184,7 @@ public class PostingRuleController {
      * Một dòng quy tắc: đúng một trong {@code accountCode} (số hiệu cố định) và {@code accountField} (đường dẫn trường chứa số
      * hiệu); đường dẫn là tên ghép bằng dấu chấm, {@code line.…} chỉ khi có {@code foreachField}. {@code settleDocType} và
      * {@code settleDocField} (cùng có hoặc cùng không, cần đối tượng) chỉ đích danh chứng từ mà dòng đóng (ADR 0034).
+     * {@code productionOrderField} là đường dẫn id lệnh sản xuất của dòng 154, 621, 622, 627 (GĐ 3).
      */
     public record PostingRuleLineRequest(
             @NotNull PostingSide side,
@@ -193,7 +196,8 @@ public class PostingRuleController {
             @Nullable @Size(max = 100) String partnerField,
             @Nullable @Size(max = 100) String orgUnitField,
             @Nullable @Size(max = 30) String settleDocType,
-            @Nullable @Size(max = 100) String settleDocField) {}
+            @Nullable @Size(max = 100) String settleDocField,
+            @Nullable @Size(max = 100) String productionOrderField) {}
 
     public record PostingRuleSummaryView(
             UUID id,
@@ -214,7 +218,8 @@ public class PostingRuleController {
             @Nullable String partnerField,
             @Nullable String orgUnitField,
             @Nullable String settleDocType,
-            @Nullable String settleDocField) {}
+            @Nullable String settleDocField,
+            @Nullable String productionOrderField) {}
 
     public record PostingRuleView(
             UUID id,

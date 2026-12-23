@@ -29,7 +29,34 @@ public record PostingRuleLineSpec(
         @Nullable String partnerField,
         @Nullable String orgUnitField,
         @Nullable String settleDocType,
-        @Nullable String settleDocField) {
+        @Nullable String settleDocField,
+        @Nullable String productionOrderField) {
+
+    /** Dòng không theo dõi theo lệnh sản xuất. */
+    public PostingRuleLineSpec(
+            PostingSide side,
+            @Nullable String accountCode,
+            @Nullable String accountField,
+            String amountField,
+            @Nullable String foreachField,
+            @Nullable PartnerType partnerType,
+            @Nullable String partnerField,
+            @Nullable String orgUnitField,
+            @Nullable String settleDocType,
+            @Nullable String settleDocField) {
+        this(
+                side,
+                accountCode,
+                accountField,
+                amountField,
+                foreachField,
+                partnerType,
+                partnerField,
+                orgUnitField,
+                settleDocType,
+                settleDocField,
+                null);
+    }
 
     /** Dòng không chỉ đích danh chứng từ được đóng. */
     public PostingRuleLineSpec(

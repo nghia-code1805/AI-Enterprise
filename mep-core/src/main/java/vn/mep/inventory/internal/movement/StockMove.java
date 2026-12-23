@@ -45,6 +45,9 @@ import vn.mep.platform.kernel.RetentionClass;
 @AuditTrail
 public abstract class StockMove extends DocumentEntity {
 
+    /** Loại luồng duyệt của phiếu xuất vượt định mức lệnh sản xuất (ADR 0051); bắt buộc có luồng cấu hình. */
+    public static final String OVER_NORM_FLOW_TYPE = "STOCK_ISSUE_OVER_NORM";
+
     /** Cột phân biệt, ánh xạ chỉ đọc để lọc danh sách theo hướng (Hibernate tự ghi nó theo lớp con). */
     @Column(name = "direction", insertable = false, updatable = false)
     private @Nullable String directionColumn;
@@ -73,6 +76,9 @@ public abstract class StockMove extends DocumentEntity {
 
     @Column(name = "note")
     private @Nullable String note;
+
+    @Column(name = "source_exception", nullable = false)
+    private boolean sourceException;
 
     @OneToMany(mappedBy = "stockMove", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StockMoveLine> lines = new ArrayList<>();
@@ -190,6 +196,17 @@ public abstract class StockMove extends DocumentEntity {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** Phiếu ngoại lệ đi luồng riêng; dấu ngoại lệ đặt lúc trình nên ổn định suốt một lượt trình. */
+    @Override
+    public String approvalFlowType() {
+        return sourceException ? OVER_NORM_FLOW_TYPE : documentType();
+    }
+
+    @Override
+    public boolean requiresConfiguredFlow() {
+        return sourceException;
+    }
+
     @Override
     public Object contentForHash() {
         Map<String, @Nullable Object> content = new LinkedHashMap<>();
@@ -206,6 +223,10 @@ public abstract class StockMove extends DocumentEntity {
         content.put("partnerId", partnerId);
         content.put("note", note);
         content.put("reversalOfId", getReversalOfId());
+        if (sourceException) {
+            // Chỉ thêm khi có, để mã băm của phiếu ghi sổ trước GĐ 3 không đổi (ADR 0044).
+            content.put("sourceException", true);
+        }
         content.put(
                 "lines",
                 sortedLines().stream().map(StockMoveLine::contentForHash).toList());
@@ -242,6 +263,17 @@ public abstract class StockMove extends DocumentEntity {
 
     public @Nullable String getNote() {
         return note;
+    }
+
+    /** Phiếu được trình như ngoại lệ của chứng từ nguồn (xuất vượt định mức). */
+    public boolean isSourceException() {
+        return sourceException;
+    }
+
+    /** Ghi câu trả lời của chứng từ nguồn lúc trình (phiếu còn nháp). */
+    void recordSourceException(boolean exception) {
+        requireDraft();
+        this.sourceException = exception;
     }
 
     public boolean isReversal() {

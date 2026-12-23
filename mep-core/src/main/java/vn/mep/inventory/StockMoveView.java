@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
  * @param sourceDocId    id chứng từ nguồn
  * @param reversalOfId   phiếu gốc, khi đây là phiếu đảo
  * @param createdBy      người lập phiếu
+ * @param sourceException phiếu đã được trình như ngoại lệ ({@link StockMoveSource#needsException}); lúc trình luôn là {@code false}
  * @param lines          các dòng theo số dòng
  */
 public record StockMoveView(
@@ -34,6 +35,7 @@ public record StockMoveView(
         UUID sourceDocId,
         @Nullable UUID reversalOfId,
         UUID createdBy,
+        boolean sourceException,
         List<Line> lines) {
 
     public StockMoveView {

@@ -69,6 +69,9 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
     @Column(name = "fx_rate", precision = 19, scale = 4)
     private @Nullable BigDecimal fxRate;
 
+    @Column(name = "production_order_id")
+    private @Nullable UUID productionOrderId;
+
     /** Dành cho JPA: Hibernate gán {@code journalVoucher} từ cột {@code journal_voucher_id} khi nạp. */
     protected JournalVoucherLine() {
         this.accountCode = "";
@@ -109,6 +112,7 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
         // Chuẩn hóa scale như cột (dạng đã được GeneralLedger.requireWellFormed kiểm nên không cần làm tròn).
         this.fxAmount = foreign == null ? null : foreign.amount().setScale(3);
         this.fxRate = foreign == null ? null : foreign.rate().setScale(4);
+        this.productionOrderId = line.productionOrderId();
     }
 
     /** Dòng dưới dạng đầu vào của sổ cái. */
@@ -119,7 +123,16 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
         ForeignAmount foreign =
                 code == null || amount == null || rate == null ? null : new ForeignAmount(code, amount, rate);
         return new LedgerLine(
-                accountCode, debit, credit, description, partnerType, partnerId, orgUnitId, null, foreign);
+                accountCode,
+                debit,
+                credit,
+                description,
+                partnerType,
+                partnerId,
+                orgUnitId,
+                null,
+                foreign,
+                productionOrderId);
     }
 
     public int getLineNo() {
@@ -166,6 +179,10 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
         return fxRate;
     }
 
+    public @Nullable UUID getProductionOrderId() {
+        return productionOrderId;
+    }
+
     /** Nội dung của dòng trong mã băm của phiếu (giá trị đã chuẩn hóa scale như cột). */
     Map<String, @Nullable Object> contentForHash() {
         Map<String, @Nullable Object> content = new LinkedHashMap<>();
@@ -182,6 +199,10 @@ public class JournalVoucherLine extends TenantEntity implements DocumentLine {
             content.put("currency", currency);
             content.put("fxAmount", fxAmount);
             content.put("fxRate", fxRate);
+        }
+        if (productionOrderId != null) {
+            // Như trên: phiếu ghi sổ trước GĐ 3 giữ nguyên mã băm.
+            content.put("productionOrderId", productionOrderId);
         }
         return content;
     }

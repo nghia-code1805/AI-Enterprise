@@ -8,13 +8,17 @@ public enum MoveType {
     SALES_RETURN(MoveDirection.RECEIPT),
     /** Nhập tồn đầu kỳ (không có sự kiện hạch toán). */
     OPENING(MoveDirection.RECEIPT),
-    /** Nhập thành phẩm từ lệnh sản xuất (GĐ 3). */
+    /** Nhập sản phẩm từ lệnh sản xuất, giá tạm tính (MFG-RCV). */
     PRODUCTION_RECEIPT(MoveDirection.RECEIPT, "PRODUCTION"),
+    /** Trả nguyên vật liệu thừa của lệnh sản xuất về kho (MFG-RET). */
+    MATERIAL_RETURN(MoveDirection.RECEIPT),
+    /** Nhập phế liệu thu hồi của lệnh sản xuất (MFG-SCR). */
+    PRODUCTION_SCRAP(MoveDirection.RECEIPT),
     /** Xuất bán theo đơn bán (SAL-DLV). */
     SALES(MoveDirection.ISSUE),
     /** Xuất dùng chung (INV-OH). */
     OVERHEAD(MoveDirection.ISSUE),
-    /** Xuất nguyên vật liệu cho lệnh sản xuất (GĐ 3). */
+    /** Xuất nguyên vật liệu cho lệnh sản xuất (MFG-ISS). */
     PRODUCTION_ISSUE(MoveDirection.ISSUE, "PRODUCTION"),
     /** Chuyển kho (INV-TRF, INV-CSG-OUT, INV-CSG-IN hoặc không có bút toán). */
     TRANSFER(MoveDirection.TRANSFER);

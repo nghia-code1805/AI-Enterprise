@@ -91,6 +91,12 @@ public enum AccountingErrorCode implements ErrorCode {
     FX_NOT_SUPPORTED("MEP-ACC-FX-NOT-SUPPORTED", 422, "Ngoại tệ của dòng không được hỗ trợ"),
 
     /**
+     * Lệnh sản xuất của dòng bút toán không hợp lệ (thiết kế GĐ 3 mục 9.1): dòng 621 thiếu lệnh, tài khoản ngoài 154, 621, 622, 627
+     * mang lệnh, hoặc lệnh không có hay chưa duyệt.
+     */
+    PRODUCTION_ORDER_INVALID("MEP-ACC-PRODUCTION-ORDER-INVALID", 422, "Lệnh sản xuất của dòng bút toán không hợp lệ"),
+
+    /**
      * Chứng từ ghi tăng TSCĐ không hợp lệ (ADR 0038): tài khoản sai nhóm (nguyên giá 211/213, hao mòn 214, chi phí 627/641/642),
      * thiếu tài khoản thuế khi có thuế, số tháng ngoài khoảng cho phép.
      */

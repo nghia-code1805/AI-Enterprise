@@ -59,6 +59,9 @@ public class PostingRuleLine extends TenantEntity {
     @Column(name = "settle_doc_field", length = 100)
     private @Nullable String settleDocField;
 
+    @Column(name = "production_order_field", length = 100)
+    private @Nullable String productionOrderField;
+
     /** Dành cho JPA: Hibernate gán {@code postingRule} từ cột {@code posting_rule_id} khi nạp. */
     protected PostingRuleLine() {
         this.side = PostingSide.DEBIT;
@@ -84,6 +87,7 @@ public class PostingRuleLine extends TenantEntity {
         this.orgUnitField = spec.orgUnitField();
         this.settleDocType = spec.settleDocType();
         this.settleDocField = spec.settleDocField();
+        this.productionOrderField = spec.productionOrderField();
     }
 
     PostingRuleLineSpec toSpec() {
@@ -97,7 +101,8 @@ public class PostingRuleLine extends TenantEntity {
                 partnerField,
                 orgUnitField,
                 settleDocType,
-                settleDocField);
+                settleDocField,
+                productionOrderField);
     }
 
     public int getLineNo() {

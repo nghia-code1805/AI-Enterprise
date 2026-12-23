@@ -5,9 +5,12 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.accounting.internal.AccountingLocks;
+import vn.mep.manufacturing.ManufacturingApi;
 import vn.mep.masterdata.CurrencyInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.PlatformApi;
@@ -56,6 +60,7 @@ public class GeneralLedger {
     private final AccountingLocks locks;
     private final OrgUnitDirectory orgUnits;
     private final MasterDataApi masterData;
+    private final ManufacturingApi manufacturing;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -67,6 +72,7 @@ public class GeneralLedger {
             AccountingLocks locks,
             OrgUnitDirectory orgUnits,
             MasterDataApi masterData,
+            ManufacturingApi manufacturing,
             PlatformApi platform,
             JdbcClient jdbc,
             Clock clock,
@@ -76,6 +82,7 @@ public class GeneralLedger {
         this.locks = locks;
         this.orgUnits = orgUnits;
         this.masterData = masterData;
+        this.manufacturing = manufacturing;
         this.platform = platform;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -148,6 +155,7 @@ public class GeneralLedger {
             // Bút toán đảo là ảnh của bút toán gốc; bút toán ghi trước ADR 0034 có thể không có đối tượng nên không
             // buộc.
             requirePartners(resolved);
+            requireProductionOrders(resolved);
         }
         requireReferences(orgUnitId, lines, reversal);
         requireForeign(resolved, reversal || fxRevaluation);
@@ -260,9 +268,10 @@ public class GeneralLedger {
             jdbc.sql("""
                             insert into acc.journal_line (id, tenant_id, journal_entry_id, line_no, account_code, system_code,
                                 debit, credit, description, partner_type, partner_id, org_unit_id, currency, fx_amount, fx_rate,
-                                created_at, created_by)
+                                production_order_id, created_at, created_by)
                             values (:id, :tenant, :entry, :lineNo, :account, :system, :debit, :credit, :description,
-                                :partnerType, :partnerId, :orgUnit, :currency, :fxAmount, :fxRate, :now, :actor)
+                                :partnerType, :partnerId, :orgUnit, :currency, :fxAmount, :fxRate, :productionOrder,
+                                :now, :actor)
                             """)
                     .param("id", lineId)
                     .param("tenant", tenant)
@@ -279,6 +288,7 @@ public class GeneralLedger {
                     .param("currency", foreign == null ? null : foreign.currency())
                     .param("fxAmount", foreign == null ? null : foreign.amount())
                     .param("fxRate", foreign == null ? null : foreign.rate())
+                    .param("productionOrder", line.line().productionOrderId())
                     .param("now", now)
                     .param("actor", actor)
                     .update();
@@ -440,7 +450,8 @@ public class GeneralLedger {
                 .orElseThrow(() -> new IllegalStateException("Không có bút toán gốc " + originalEntryId));
         List<String> original = jdbc
                 .sql("""
-                        select lower(account_code), credit, debit, partner_type, partner_id, org_unit_id, currency, fx_amount, fx_rate
+                        select lower(account_code), credit, debit, partner_type, partner_id, org_unit_id, currency, fx_amount, fx_rate,
+                            production_order_id
                         from acc.journal_line where journal_entry_id = :id
                         """)
                 .param("id", originalEntryId)
@@ -453,7 +464,8 @@ public class GeneralLedger {
                         row.getObject(6, UUID.class),
                         row.getString(7),
                         row.getBigDecimal(8),
-                        row.getBigDecimal(9)))
+                        row.getBigDecimal(9),
+                        row.getObject(10, UUID.class)))
                 .list()
                 .stream()
                 .sorted()
@@ -470,7 +482,8 @@ public class GeneralLedger {
                             line.orgUnitId(),
                             line.foreign() == null ? null : line.foreign().currency(),
                             line.foreign() == null ? null : line.foreign().amount(),
-                            line.foreign() == null ? null : line.foreign().rate());
+                            line.foreign() == null ? null : line.foreign().rate(),
+                            line.productionOrderId());
                 })
                 .sorted()
                 .toList();
@@ -488,7 +501,8 @@ public class GeneralLedger {
             @Nullable UUID orgUnit,
             @Nullable String currency,
             @Nullable BigDecimal fxAmount,
-            @Nullable BigDecimal fxRate) {
+            @Nullable BigDecimal fxRate,
+            @Nullable UUID productionOrder) {
         return String.join(
                 "|",
                 account,
@@ -499,7 +513,8 @@ public class GeneralLedger {
                 String.valueOf(orgUnit),
                 String.valueOf(currency),
                 fxAmount == null ? "null" : fxAmount.stripTrailingZeros().toPlainString(),
-                fxRate == null ? "null" : fxRate.stripTrailingZeros().toPlainString());
+                fxRate == null ? "null" : fxRate.stripTrailingZeros().toPlainString(),
+                String.valueOf(productionOrder));
     }
 
     private void requireReferences(UUID orgUnitId, List<LedgerLine> lines, boolean reversal) {
@@ -626,6 +641,40 @@ public class GeneralLedger {
         if (!violations.isEmpty()) {
             throw new BusinessException(
                     AccountingErrorCode.PARTNER_REQUIRED, "Dòng công nợ phải theo dõi theo đối tượng.", violations);
+        }
+    }
+
+    /** Tài khoản cấp 1 mang được lệnh sản xuất: chi phí sản xuất và chi phí dở dang (thiết kế GĐ 3 mục 9.1). */
+    private static final Set<String> PRODUCTION_ORDER_ACCOUNTS = Set.of("154", "621", "622", "627");
+
+    /** Chi phí nguyên vật liệu trực tiếp luôn tập hợp theo lệnh, nếu không cuối kỳ không kết chuyển được vào 154 của lệnh nào. */
+    private static final String DIRECT_MATERIAL_ACCOUNT = "621";
+
+    private void requireProductionOrders(List<ResolvedLine> lines) {
+        List<FieldViolation> violations = new ArrayList<>();
+        Map<UUID, Boolean> known = new HashMap<>();
+        for (int i = 0; i < lines.size(); i++) {
+            ResolvedLine line = lines.get(i);
+            UUID order = line.line().productionOrderId();
+            if (order == null) {
+                if (DIRECT_MATERIAL_ACCOUNT.equals(line.systemCode())) {
+                    violations.add(new FieldViolation(
+                            field(i, "productionOrderId"), "Dòng tài khoản 621 phải chọn lệnh sản xuất."));
+                }
+            } else if (!PRODUCTION_ORDER_ACCOUNTS.contains(line.systemCode())) {
+                violations.add(new FieldViolation(
+                        field(i, "productionOrderId"),
+                        "Chỉ dòng tài khoản 154, 621, 622, 627 theo dõi theo lệnh sản xuất."));
+            } else if (!known.computeIfAbsent(order, manufacturing::orderExists)) {
+                violations.add(new FieldViolation(
+                        field(i, "productionOrderId"), "Lệnh sản xuất không có hoặc chưa được duyệt."));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    AccountingErrorCode.PRODUCTION_ORDER_INVALID,
+                    "Lệnh sản xuất trên dòng bút toán không hợp lệ.",
+                    violations);
         }
     }
 

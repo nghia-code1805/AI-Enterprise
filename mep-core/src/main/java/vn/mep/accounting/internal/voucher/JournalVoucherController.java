@@ -162,7 +162,8 @@ public class JournalVoucherController {
                     line.partnerId(),
                     line.orgUnitId(),
                     null,
-                    foreignOf(index, line)));
+                    foreignOf(index, line),
+                    line.productionOrderId()));
         }
         return new JournalVoucherService.VoucherContent(
                 Objects.requireNonNull(request.orgUnitId(), "orgUnitId"),
@@ -227,7 +228,8 @@ public class JournalVoucherController {
                                 line.getOrgUnitId(),
                                 line.getCurrency(),
                                 line.getFxAmount(),
-                                line.getFxRate()))
+                                line.getFxRate(),
+                                line.getProductionOrderId()))
                         .toList(),
                 Objects.requireNonNull(voucher.getVersion(), "version"));
     }
@@ -242,6 +244,7 @@ public class JournalVoucherController {
     /**
      * Một dòng: đúng một trong {@code debit}, {@code credit} lớn hơn 0 (bỏ trống là 0), là số VND. Dòng ngoại tệ (ADR 0041) khai
      * thêm {@code currency}, {@code fxAmount}, {@code fxRate} sao cho VND = làm tròn (fxAmount × fxRate).
+     * {@code productionOrderId} là lệnh sản xuất chịu chi phí, chỉ cho 154, 621, 622, 627 và bắt buộc với 621.
      */
     public record JournalVoucherLineRequest(
             @NotBlank @Size(max = 20) String accountCode,
@@ -253,7 +256,8 @@ public class JournalVoucherController {
             @Nullable UUID orgUnitId,
             @Nullable @Pattern(regexp = "[A-Z]{3}") String currency,
             @Nullable @Digits(integer = 16, fraction = 10) BigDecimal fxAmount,
-            @Nullable @Digits(integer = 15, fraction = 10) BigDecimal fxRate) {}
+            @Nullable @Digits(integer = 15, fraction = 10) BigDecimal fxRate,
+            @Nullable UUID productionOrderId) {}
 
     /** Ý kiến của người trình hoặc người trả về. */
     public record JournalVoucherCommentRequest(@Nullable String comment) {}
@@ -288,7 +292,8 @@ public class JournalVoucherController {
             @Nullable UUID orgUnitId,
             @Nullable String currency,
             @Nullable BigDecimal fxAmount,
-            @Nullable BigDecimal fxRate) {}
+            @Nullable BigDecimal fxRate,
+            @Nullable UUID productionOrderId) {}
 
     public record JournalVoucherView(
             UUID id,

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,9 +29,32 @@ class DefaultInventoryApi implements InventoryApi {
 
     private final MasterDataApi masterData;
 
-    DefaultInventoryApi(StockLedger ledger, MasterDataApi masterData) {
+    private final JdbcClient jdbc;
+
+    DefaultInventoryApi(StockLedger ledger, MasterDataApi masterData, JdbcClient jdbc) {
         this.ledger = ledger;
         this.masterData = masterData;
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public StockOnHand onHand(UUID itemId, UUID warehouseId) {
+        StockLedger.OnHand current = ledger.onHand(new StockLedger.BalanceKey(itemId, warehouseId));
+        return new StockOnHand(current.quantity(), current.value());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean hasUnpostedMoves(String sourceDocType, UUID sourceDocId) {
+        return jdbc.sql("""
+                        select exists (select 1 from inv.stock_move
+                            where source_doc_type = :type and source_doc_id = :id and status <> 'POSTED')
+                        """)
+                .param("type", sourceDocType)
+                .param("id", sourceDocId)
+                .query(Boolean.class)
+                .single();
     }
 
     @Override

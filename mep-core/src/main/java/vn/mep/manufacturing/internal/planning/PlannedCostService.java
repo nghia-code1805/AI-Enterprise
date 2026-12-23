@@ -4,12 +4,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.manufacturing.internal.ManufacturingErrorCode;
 import vn.mep.manufacturing.internal.ProducedItems;
@@ -45,9 +47,15 @@ public class PlannedCostService {
     @PreAuthorize("hasAuthority('manufacturing.planned-cost:read')")
     @Transactional(readOnly = true)
     public PlannedCost effective(UUID itemId, LocalDate onDate) {
-        return costs.findFirstByItemIdAndEffectiveFromLessThanEqualOrderByEffectiveFromDescSeqDesc(itemId, onDate)
+        return findEffective(itemId, onDate)
                 .orElseThrow(() -> new BusinessException(
                         CommonErrorCode.NOT_FOUND, "Mặt hàng chưa có giá kế hoạch ở ngày " + onDate + "."));
+    }
+
+    /** Như {@link #effective} nhưng không kiểm quyền: cho giá tạm tính của phiếu nhập sản phẩm. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<PlannedCost> findEffective(UUID itemId, LocalDate onDate) {
+        return costs.findFirstByItemIdAndEffectiveFromLessThanEqualOrderByEffectiveFromDescSeqDesc(itemId, onDate);
     }
 
     /** @throws BusinessException {@code PLANNED_COST_INVALID} */

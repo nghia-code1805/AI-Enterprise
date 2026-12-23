@@ -37,6 +37,9 @@ public class DefaultApprovalFlows {
     /** Loại chứng từ của biên bản kiểm kê (khai ở {@code inventory}); bắt buộc có luồng. */
     static final String STOCK_COUNT = "STOCK_COUNT";
 
+    /** Loại luồng của phiếu xuất nguyên vật liệu vượt định mức (khai ở {@code inventory}); bắt buộc có luồng. */
+    static final String STOCK_ISSUE_OVER_NORM = "STOCK_ISSUE_OVER_NORM";
+
     /** Một luồng mẫu: loại, tên, tên các vai trò theo thứ tự cấp. */
     record Template(String docType, String name, List<String> roleNames) {}
 
@@ -50,7 +53,11 @@ public class DefaultApprovalFlows {
             new Template(
                     STOCK_COUNT,
                     "Kiểm kê kho",
-                    List.of(DefaultRoleTemplates.CHIEF_ACCOUNTANT, DefaultRoleTemplates.DIRECTOR)));
+                    List.of(DefaultRoleTemplates.CHIEF_ACCOUNTANT, DefaultRoleTemplates.DIRECTOR)),
+            new Template(
+                    STOCK_ISSUE_OVER_NORM,
+                    "Xuất nguyên vật liệu vượt định mức",
+                    List.of(DefaultRoleTemplates.DIRECTOR, DefaultRoleTemplates.STOREKEEPER)));
 
     private final ApprovalFlowRepository flows;
     private final ApprovalFlowLevelRepository levels;

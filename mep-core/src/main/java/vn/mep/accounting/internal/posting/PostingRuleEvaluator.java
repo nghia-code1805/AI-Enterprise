@@ -63,6 +63,8 @@ final class PostingRuleEvaluator {
         UUID partnerId = partnerField == null ? null : uuid(root, line, partnerField, where);
         String orgUnitField = spec.orgUnitField();
         UUID orgUnitId = orgUnitField == null ? null : uuid(root, line, orgUnitField, where);
+        String orderField = spec.productionOrderField();
+        UUID productionOrderId = orderField == null ? null : uuid(root, line, orderField, where);
         BigDecimal debit = spec.side() == PostingSide.DEBIT ? amount : BigDecimal.ZERO;
         BigDecimal credit = spec.side() == PostingSide.CREDIT ? amount : BigDecimal.ZERO;
         lines.add(new LedgerLine(
@@ -73,7 +75,9 @@ final class PostingRuleEvaluator {
                 partnerId == null ? null : partnerType,
                 partnerId,
                 orgUnitId,
-                settles(root, line, spec, where)));
+                settles(root, line, spec, where),
+                null,
+                productionOrderId));
     }
 
     /**

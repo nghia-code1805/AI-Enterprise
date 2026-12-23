@@ -20,6 +20,12 @@ public interface InventoryApi {
     /** Số có thể bán = tồn − đang giữ của mặt hàng ở kho; không khóa (để hiển thị). Chưa có tồn thì 0. */
     BigDecimal atp(UUID itemId, UUID warehouseId);
 
+    /** Tồn và giá trị tồn hiện tại của mặt hàng ở kho; không khóa. Chưa có tồn thì cả hai bằng 0. Không kiểm quyền xem giá vốn. */
+    StockOnHand onHand(UUID itemId, UUID warehouseId);
+
+    /** Còn phiếu kho (kể cả nháp và phiếu đảo) của chứng từ nguồn chưa ghi sổ; dùng khi đóng chứng từ nguồn. */
+    boolean hasUnpostedMoves(String sourceDocType, UUID sourceDocId);
+
     /**
      * Giữ hàng cho các dòng của chứng từ nguồn: khóa dòng tồn theo thứ tự (mặt hàng, kho), mỗi dòng giữ phần nhỏ hơn giữa số
      * xin và số có thể bán (GĐ 2 D-5). Gọi lại với cùng dòng thì đặt lại phần đang giữ của dòng đó, không cộng thêm.
@@ -112,6 +118,14 @@ public interface InventoryApi {
             Objects.requireNonNull(quantity, "quantity");
         }
     }
+
+    /**
+     * Tồn hiện tại.
+     *
+     * @param quantity số lượng theo đơn vị cơ sở
+     * @param value    giá trị (VND)
+     */
+    record StockOnHand(BigDecimal quantity, BigDecimal value) {}
 
     /** Số đang giữ của một dòng nguồn. */
     record Reserved(UUID sourceLineId, BigDecimal quantity) {}
