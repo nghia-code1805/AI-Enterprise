@@ -1,6 +1,6 @@
 # GĐ 3 · Sản xuất và giá thành
 
-- **Trạng thái:** Chưa bắt đầu (GĐ 2 đã qua cổng ngày 2026-12-23)
+- **Trạng thái:** Đang làm: viết tài liệu, chưa có code ([bản yêu cầu](yeu-cau.md) đã duyệt; [bản thiết kế](thiet-ke.md) đã duyệt)
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.3](../../spec/04-quy-trinh.md), [mục 7](../../spec/07-gia-thanh.md)
 - **Module chạm tới:** manufacturing (`mfg`), quality (`qms`), accounting (giá thành, `acc.cost_sheet`)
 
@@ -15,7 +15,7 @@ BOM nhiều cấp, routing, MPS, MRP, lệnh sản xuất, cấp phát NVL, báo
 - [ ] Lệnh sản xuất; xuất NVL theo định mức (xuất vượt phải duyệt) → MFG-ISS; nhập kho sản phẩm giá tạm tính → MFG-RCV
 - [ ] Báo cáo công đoạn: giờ máy, giờ công, số đạt, số hỏng, người làm (dùng chung cho lương khoán GĐ 4)
 - [ ] Chất lượng: tiêu chuẩn kiểm tra, IQC/IPQC/QC thành phẩm, NCR
-- [ ] Giá thành theo lệnh, chạy đúng thứ tự 7 bước của [mục 7](../../spec/07-gia-thanh.md); mỗi bước là job chạy lại được; MFG-CLOSE chỉ sinh bút toán ở lần chốt
+- [ ] Giá thành theo lệnh, chạy đúng thứ tự 7 bước của [mục 7](../../spec/07-gia-thanh.md); trong một chứng từ chạy tháng tính lại được (ADR 0052); MFG-CLOSE chỉ sinh bút toán khi chứng từ được duyệt
 - [ ] Nhập lệnh đang làm và chi phí dở dang đầu kỳ (= số dư 154)
 
 ## Cổng kiểm tra
@@ -30,3 +30,5 @@ Chưa có. Đặt BOM/routing ghế G01 và bảng tính tay vào `docs/phases/g
 
 | Ngày | Việc đã làm | Ghi chú |
 |---|---|---|
+| 2026-12-23 | Viết bản yêu cầu [`yeu-cau.md`](yeu-cau.md): yêu cầu theo đặc tả, việc phải sửa ở phần đã có, 24 điểm cần chốt kèm đề xuất | Chờ người dùng chốt; sau đó tới ADR 0051–0055, thiết kế, bộ số liệu cổng |
+| 2026-12-23 | Người dùng chốt 24 điểm; viết ADR 0051–0055 và bản thiết kế [`thiet-ke.md`](thiet-ke.md); sửa đặc tả mục 6, 7, 10.2 (md và docx) | Người dùng duyệt thiết kế cùng ngày, kể cả TK-1…TK-16; chưa có bộ số liệu cổng |

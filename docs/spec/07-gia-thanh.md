@@ -28,4 +28,4 @@ D là chi phí dở dang, P là giá trị phế liệu thu hồi, Q là số s�
 6. Tính giá bình quân sản phẩm và giá vốn 632 cho hàng đã bán trong kỳ.
 7. Đối chiếu: số dư 152, 154, 155 trên sổ cái phải bằng giá trị tồn trên sổ kho, rồi mới khóa kỳ.
 
-Về kỹ thuật, mỗi bước là một job chạy lại được nhiều lần cho cùng kỳ (xóa kết quả cũ của kỳ rồi tính lại), ghi vào `acc.cost_sheet` và chỉ sinh bút toán điều chỉnh ở lần chốt.
+Về kỹ thuật, các bước chạy trong một chứng từ giá thành mỗi tháng: hệ thống tính, bản nháp tính lại được nhiều lần cho cùng kỳ (thay kết quả cũ), ghi vào `acc.cost_sheet` và chỉ sinh bút toán khi chứng từ được duyệt đủ cấp (lần chốt).

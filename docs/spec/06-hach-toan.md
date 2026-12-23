@@ -18,15 +18,19 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | FA-ACQ | Mua tài sản cố định | 211, 213, 133 | 331 | Đồng thời tạo thẻ TSCĐ (mỗi tài sản một thẻ) để ACC-DEP tính khấu hao |
 | FIN-PAY | Trả tiền nhà cung cấp | 331 | 111, 112 | |
 | ACC-NET | Bù trừ công nợ giữa khách hàng và nhà cung cấp đã liên kết | 331 | 131 | Số tiền = số nhỏ hơn giữa phải thu và phải trả; đóng dòng công nợ mở ở cả hai bên |
-| MFG-ISS | Xuất NVL cho lệnh sản xuất | 621 | 152 | Chi tiết theo mã lệnh |
+| MFG-ISS | Xuất NVL cho lệnh sản xuất | 621 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Chi tiết theo mã lệnh; đảo phiếu trả NVL cũng ghi theo sự kiện này |
+| MFG-RET | Trả NVL thừa của lệnh về kho | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | 621 | Theo giá xuất bình quân của chính lệnh; đảo phiếu xuất NVL cũng ghi theo sự kiện này |
 | INV-OH | Xuất vật tư, CCDC dùng chung | 627, 641, 642 (theo dòng), hoặc 242 | 152, 153 | CCDC dùng nhiều kỳ: qua 242, tạo thẻ chi phí chờ phân bổ rồi phân bổ |
 | INV-OH-REV | Đảo phiếu xuất dùng chung | 152, 153 | 627, 641, 642 | Đúng số của phiếu gốc; phiếu có dòng qua 242 không đảo được |
 | INV-ADJ | Kiểm kê: thiếu hoặc thừa so với sổ | Thiếu: 1381 · Thừa: 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Thiếu: 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) · Thừa: 3381 | Chờ xử lý theo biên bản kiểm kê, sau đó kết chuyển theo quyết định xử lý |
 | INV-TRF | Chuyển kho giữa hai đơn vị | 152, 153, 154, 155, 156 (đơn vị đến) | 152, 153, 154, 155, 156 (đơn vị đi) | Theo nhóm hạch toán của mặt hàng, giá xuất kho; chuyển giữa hai kho cùng đơn vị không có bút toán |
 | INV-CSG-OUT | Chuyển hàng vào kho gửi bán (đại lý) | 157 | 155, 156 (theo nhóm của mặt hàng) | Giá xuất kho; hàng vào kho gửi bán chỉ qua phiếu chuyển kho |
 | INV-CSG-IN | Nhận hàng gửi bán về kho thường | 155, 156 (theo nhóm của mặt hàng) | 157 | Đảo phiếu chuyển hàng gửi bán cũng ghi theo sự kiện này |
-| MFG-RCV | Nhập kho sản phẩm | 155 | 154 | Giá tạm tính, điều chỉnh ở MFG-CLOSE |
-| MFG-CLOSE | Kết chuyển chi phí, giá thành | 154 | 621, 622, 627 | Chênh lệch giá thực tế so với tạm tính: điều chỉnh 155 và 632 |
+| MFG-RCV | Nhập kho sản phẩm | 155 (154 với bán thành phẩm) | 154 | Giá tạm tính, điều chỉnh ở MFG-CLOSE |
+| MFG-RCV-REV | Đảo phiếu nhập kho sản phẩm | 154 | 155 (154 với bán thành phẩm) | Đúng số của phiếu gốc; tháng đã chốt giá thành thì không đảo được |
+| MFG-SCR | Nhập kho phế liệu thu hồi | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | 154 | Theo giá ước tính; trừ vào giá thành của lệnh |
+| MFG-SCR-REV | Đảo phiếu nhập phế liệu | 154 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Đúng số của phiếu gốc |
+| MFG-CLOSE | Kết chuyển chi phí, giá thành | 154; phần vượt mức bình thường: 632 | 621, 622, 627 | Chứng từ giá thành chạy tháng; chênh lệch giá thực tế so với tạm tính: điều chỉnh 155 (154, 157) và 632, phần bán thành phẩm đã dùng vào lệnh cấp trên |
 | HR-PAY | Lương phải trả | 622, 627, 641, 642 | 334 | Theo bộ phận của nhân viên; 622 chi tiết theo lệnh |
 | HR-INS | Trích bảo hiểm, KPCĐ phần doanh nghiệp | 622, 627, 641, 642 | 338 | 21,5% bảo hiểm + 2% KPCĐ |
 | HR-INS | Khấu trừ lương nhân viên | 334 | 338, 3335 | 10,5% bảo hiểm; thuế TNCN vào 3335 |
