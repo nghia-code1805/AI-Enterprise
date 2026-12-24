@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import auditfixtures.AuditFixtures;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistry;
@@ -29,6 +31,12 @@ class AuditHibernateConfigurationTest {
         Map<String, String> types = auditedTypes(AuditFixtures.Good.class);
 
         assertThat(types).containsExactly(Map.entry(AuditFixtures.Good.class.getName(), "tst.fx_good"));
+    }
+
+    @Test
+    void onlyRedactedFieldsAreListedForRedaction() {
+        assertThat(redacted(AuditFixtures.Redacted.class, AuditFixtures.Good.class))
+                .containsExactly(Map.entry(AuditFixtures.Redacted.class.getName(), Set.of("secret")));
     }
 
     @Test
@@ -94,6 +102,14 @@ class AuditHibernateConfigurationTest {
 
     /** Dựng {@code Metadata} từ {@code entities} (không kết nối database) rồi chạy bước kiểm của integrator. */
     private static Map<String, String> auditedTypes(Class<?>... entities) {
+        return withMetadata(AuditIntegrator::auditedEntityTypes, entities);
+    }
+
+    private static Map<String, Set<String>> redacted(Class<?>... entities) {
+        return withMetadata(AuditIntegrator::redactedProperties, entities);
+    }
+
+    private static <T> T withMetadata(Function<Metadata, T> read, Class<?>... entities) {
         StandardServiceRegistry registry = new StandardServiceRegistryBuilder()
                 .applySetting(AvailableSettings.DIALECT, PostgreSQLDialect.class.getName())
                 .applySetting("hibernate.boot.allow_jdbc_metadata_access", "false")
@@ -104,7 +120,7 @@ class AuditHibernateConfigurationTest {
                 sources.addAnnotatedClass(entity);
             }
             Metadata metadata = sources.buildMetadata();
-            return AuditIntegrator.auditedEntityTypes(metadata);
+            return read.apply(metadata);
         } finally {
             StandardServiceRegistryBuilder.destroy(registry);
         }

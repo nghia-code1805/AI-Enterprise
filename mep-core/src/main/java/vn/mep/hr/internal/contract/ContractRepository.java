@@ -1,0 +1,45 @@
+package vn.mep.hr.internal.contract;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import vn.mep.platform.kernel.DocumentStatus;
+
+/** Hợp đồng của tenant hiện tại. Gọi trong transaction của service. */
+interface ContractRepository extends JpaRepository<Contract, UUID> {
+
+    /** Mọi bản đã duyệt của một nhân viên, theo ngày hiệu lực. */
+    @Query("""
+            select c from Contract c
+            where c.employeeId = :employeeId and c.status = vn.mep.platform.kernel.DocumentStatus.APPROVED
+            order by c.effectiveFrom
+            """)
+    List<Contract> approvedOf(@Param("employeeId") UUID employeeId);
+
+    /** Bản đã duyệt có ngày hiệu lực lớn nhất không sau {@code date}; người gọi còn phải xét {@code endDate}. */
+    @Query("""
+            select c from Contract c
+            where c.employeeId = :employeeId and c.status = vn.mep.platform.kernel.DocumentStatus.APPROVED
+                and c.effectiveFrom <= :date
+            order by c.effectiveFrom desc limit 1
+            """)
+    Optional<Contract> latestOn(@Param("employeeId") UUID employeeId, @Param("date") LocalDate date);
+
+    @Query("""
+            select c from Contract c
+            where (:employeeId is null or c.employeeId = :employeeId) and (:status is null or c.status = :status)
+                and (:orgUnitId is null or c.orgUnitId = :orgUnitId)
+            """)
+    Page<Contract> search(
+            @Param("employeeId") @Nullable UUID employeeId,
+            @Param("orgUnitId") @Nullable UUID orgUnitId,
+            @Param("status") @Nullable DocumentStatus status,
+            Pageable pageable);
+}

@@ -330,6 +330,10 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 |---|---|---|---|---|
 | `MEP-HR-EMPLOYEE-INVALID` | 422 | Nhân viên không hợp lệ | Tạo nhân viên, chuyển đơn vị hoặc cho làm lại với đơn vị không có hoặc đã ngừng dùng (ADR 0054). | Chọn đơn vị khác. |
 | `MEP-HR-EMPLOYEE-CODE-TAKEN` | 409 | Mã nhân viên đã có | Mã trùng một nhân viên khác của doanh nghiệp (không phân biệt hoa thường), kể cả người đã nghỉ. | Chọn mã khác. |
+| `MEP-HR-PRIVATE-DATA-EXISTS` | 409 | Đã có dữ liệu cá nhân | Khai dữ liệu cá nhân lần thứ hai cho một nhân viên (ADR 0056). | Tải bản đang có rồi sửa bằng `PUT`. |
+| `MEP-HR-BANK-ACCOUNT-EXISTS` | 409 | Đã có tài khoản nhận lương | Thêm hoặc dùng lại một tài khoản khi nhân viên đang có tài khoản khác đang dùng. | Sửa hoặc ngừng dùng tài khoản đang có trước. |
+| `MEP-HR-DEPENDENT-INVALID` | 422 | Người phụ thuộc không hợp lệ | Thiếu cả mã số thuế lẫn số giấy tờ, tháng không ghi bằng ngày đầu tháng, hoặc người đó đã được giảm trừ trong cùng tháng ở nhân viên này hay nhân viên khác. | Xem `errors[]`, sửa giấy tờ hoặc khoảng tháng. |
+| `MEP-HR-CONTRACT-INVALID` | 422 | Hợp đồng không hợp lệ | Điều khoản sai theo loại hợp đồng, đơn vị không phải pháp nhân đang dùng, sai hợp đồng gốc, trùng ngày hiệu lực với bản đã duyệt, nhân viên đã nghỉ, hoặc nhân viên thuộc hai pháp nhân trong một tháng (ADR 0056). | Xem `errors[]`, sửa bản nháp. |
 
 ## Mã lỗi của chất lượng (nhóm `QMS`)
 

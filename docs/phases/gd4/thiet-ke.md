@@ -1,6 +1,6 @@
 # GĐ 4 · Bản thiết kế: Nhân sự – tiền lương
 
-- **Trạng thái:** Chờ duyệt (viết 2026-12-24). 19 quyết định `TK-1`…`TK-19` ở mục 12 là phần bản yêu cầu và ADR chưa nói, cần người dùng xem. Tài liệu 3/4 của GĐ 4; [bộ số liệu cổng](data/README.md) đã có. Chưa có code.
+- **Trạng thái:** Đã duyệt (2026-12-24): người dùng duyệt cả 19 quyết định `TK-1`…`TK-19` ở mục 12. Tài liệu 3/4 của GĐ 4; [bộ số liệu cổng](data/README.md) đã có. Tiến độ ở [README](README.md).
 - **Đầu vào:** [bản yêu cầu](yeu-cau.md) (mã `NS-`, `CC-`, `TL-`, `BT-`, `HT-`, `C-`, `Q-`), [ADR 0056](../../adr/0056-hop-dong-lao-dong-va-du-lieu-ca-nhan.md) (hợp đồng, dữ liệu cá nhân), [ADR 0057](../../adr/0057-khoan-luong-co-cong-thuc.md) (khoản lương), [ADR 0058](../../adr/0058-bang-luong-theo-thang.md) (bảng lương), [ADR 0059](../../adr/0059-chi-luong-nop-bao-hiem-va-thue.md) (chi lương).
 - **Cách đọc:** mục 1–2 là khung chung; mục 3–8 từng phần, mục 6 (cách tính) là phần khó nhất; mục 11 chia lát; mục 12 là các quyết định cần duyệt. Tên bảng và lớp mới thêm vào [`docs/thuat-ngu.md`](../../thuat-ngu.md) ở lát tương ứng.
 
@@ -54,18 +54,19 @@ Mọi hàm chỉ trả số tổng, không trả tên hay lương từng ngườ
 | `hr.employee` | thêm `hire_date`, `leave_date`, `cost_group` | `cost_group`: `DIRECT_LABOR` (622), `WORKSHOP` (6271), `SALES` (6411), `ADMIN` (6421) |
 | `hr.employee_private` | ngày sinh, số giấy tờ, ngày và nơi cấp, mã số thuế, số BHXH, địa chỉ, điện thoại | Một – một; `@AuditTrail` với `@AuditRedacted` |
 | `hr.employee_bank_account` | ngân hàng, số tài khoản, chủ tài khoản, `details_changed_at` | Mỗi người tối đa một tài khoản đang dùng |
-| `hr.dependent` | họ tên, quan hệ, mã số thuế hoặc giấy tờ, `from_month`, `to_month` | Không trùng mã số thuế ở hai nhân viên trong cùng tháng |
+| `hr.dependent` | họ tên, quan hệ, mã số thuế hoặc giấy tờ, `from_month`, `to_month` | Một người (trùng mã số thuế hoặc giấy tờ) chỉ được giảm trừ một lần mỗi tháng, kể cả ở cùng một nhân viên |
 | `hr.contract` | nhân viên, pháp nhân, `kind` (`NEW`, `AMENDMENT`), `base_contract_id`, loại hợp đồng, `effective_from`, `end_date`, `wage_type`, `wage`, `tax_method`, ba cờ quỹ bảo hiểm | Chứng từ (ADR 0056) |
-| `hr.contract_component` | khoản lương, số tiền | Phụ cấp cố định của hợp đồng |
+| `hr.contract_component` | khoản lương, số tiền | Phụ cấp cố định của hợp đồng; làm ở lát 2, khi có `hr.pay_component` |
 
 - `wage_type`: `TIME` (lương thời gian), `PIECEWORK` (chỉ tiền khoán; ngày lễ, phép trả theo lương hợp đồng), `MIXED` (cả hai).
 - `tax_method`: `PROGRESSIVE` (lũy tiến), `FLAT` (10%), `FLAT_COMMITTED` (có cam kết, không khấu trừ), `NON_RESIDENT` (20%). `FLAT*` chỉ cho hợp đồng dưới 3 tháng hoặc không hợp đồng lao động.
 - Một nhân viên trong một tháng chỉ thuộc một pháp nhân (TK-3).
-- Lương hợp đồng thấp hơn lương tối thiểu vùng thì cảnh báo lúc trình, không chặn.
-- `POST /api/contracts/approve-batch`: tối đa 200 hợp đồng trong một transaction, một bản hỏng là hỏng cả lần; người duyệt vẫn phải khác người lập.
-- Thời hạn nghỉ việc: `leave_date` đặt khi chấm dứt; hợp đồng không tính sau ngày đó.
+- Lương hợp đồng thấp hơn lương tối thiểu vùng thì cảnh báo lúc trình, không chặn. Làm ở lát 1, vì cần `hr.wage_region`.
+- `POST /api/contracts/submit-batch` và `…/approve-batch`: tối đa 200 hợp đồng trong một transaction, một bản hỏng là hỏng cả lần; người duyệt vẫn phải khác người lập.
+- Thời hạn nghỉ việc: `leave_date` đặt khi chấm dứt; hợp đồng không tính sau ngày đó. Người đã có hợp đồng được duyệt thì phải có `leave_date` mới chuyển sang đã nghỉ.
+- Phụ lục trỏ hợp đồng gốc (không trỏ phụ lục khác), hiệu lực sau ngày của gốc, và nối vào đúng hợp đồng đang hiệu lực; gia hạn bắt đầu ngay sau ngày kết thúc cũng là phụ lục.
 
-API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-account`, `…/dependents`, `/api/contracts`.
+API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-accounts`, `…/dependents`, `/api/contracts` (`GET …/effective?employeeId=&date=` trả bản hiệu lực ở một ngày).
 
 ## 4. Lịch, công, nghỉ phép
 

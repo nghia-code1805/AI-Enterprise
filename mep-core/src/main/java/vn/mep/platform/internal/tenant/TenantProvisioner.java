@@ -18,7 +18,7 @@ import vn.mep.platform.kernel.TenantContext;
 import vn.mep.platform.kernel.TenantInitializer;
 
 /**
- * Khởi tạo tenant hiện tại (ADR 0021): mười hai vai trò mẫu, luồng duyệt mẫu của đơn bán và báo giá
+ * Khởi tạo tenant hiện tại (ADR 0021): mười ba vai trò mẫu, luồng duyệt mẫu của đơn bán và báo giá
  * ({@link DefaultApprovalFlows}), hồ sơ và vai trò Quản trị doanh nghiệp (toàn tenant) cho quản
  * trị viên đầu tiên nếu bên vận hành đã nêu, dữ liệu mặc định của từng module ({@link TenantInitializer}, ADR 0035), rồi đặt
  * {@code provisioned_at}. Chạy trong <b>một</b> transaction của tenant:

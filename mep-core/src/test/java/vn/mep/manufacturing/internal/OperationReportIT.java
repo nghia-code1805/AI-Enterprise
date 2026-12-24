@@ -33,6 +33,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.hr.internal.personnel.Employee;
+import vn.mep.hr.internal.personnel.Employee.Employment;
 import vn.mep.hr.internal.personnel.EmployeeService;
 import vn.mep.hr.internal.personnel.EmployeeStatus;
 import vn.mep.inventory.MoveType;
@@ -612,7 +613,7 @@ class OperationReportIT {
                     plannedCosts.create(chair, LocalDate.of(2026, 1, 1), dec("100000"));
                     UUID retired =
                             employees.create("NV3", "Người đã nghỉ", workshop).requireId();
-                    employees.update(retired, 0, "Người đã nghỉ", workshop, EmployeeStatus.INACTIVE);
+                    employees.update(retired, 0, "Người đã nghỉ", workshop, EmployeeStatus.INACTIVE, Employment.NONE);
                     return new Plant(
                             tenant,
                             workshop,
@@ -643,7 +644,8 @@ class OperationReportIT {
                             Objects.requireNonNull(employee.getVersion()),
                             employee.getFullName(),
                             employee.getOrgUnitId(),
-                            EmployeeStatus.INACTIVE);
+                            EmployeeStatus.INACTIVE,
+                            Employment.NONE);
                 },
                 "hr.employee:read",
                 "hr.employee:update");

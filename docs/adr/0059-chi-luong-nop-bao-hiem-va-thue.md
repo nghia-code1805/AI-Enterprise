@@ -18,7 +18,7 @@ Người dùng chốt theo đề xuất ngày 2026-12-24.
 4. **Tài khoản nhận kiểm lại** lúc trình và mỗi lần duyệt phiếu chi: khác bản chụp thì bị từ chối. Không thêm cấp duyệt khi tài khoản mới đổi; phiếu chi hiện số tài khoản đổi trong 7 ngày cho người duyệt.
 5. **Tạm ứng lương `hr.salary_advance`** là chứng từ có duyệt (`TUL-…`), chi bằng phiếu chi loại `SALARY_ADVANCE` (Nợ 334). Bảng lương tự trừ các khoản đã chi.
 6. **Nộp bảo hiểm và thuế** theo pháp nhân và tháng lương: phiếu chi nêu số nộp từng loại, không vượt số còn phải nộp của các bảng lương đã ghi sổ.
-7. **Ngày chi phải nằm trong tháng trả dự kiến của bảng lương** (ADR 0058, quyết định 5). Chỉ lần chi đầu tiên bị chặn: khi đã chi một phần thì thuế đã tính theo tháng đó, các đợt sau được chi muộn kèm lý do. Phần nới này khác điểm Q-14 đã chốt, chờ người dùng duyệt ở `TK-19` của [bản thiết kế](../phases/gd4/thiet-ke.md).
+7. **Ngày chi phải nằm trong tháng trả dự kiến của bảng lương** (ADR 0058, quyết định 5). Chỉ lần chi đầu tiên bị chặn: khi đã chi một phần thì thuế đã tính theo tháng đó, các đợt sau được chi muộn kèm lý do. Phần nới này khác điểm Q-14, người dùng duyệt ngày 2026-12-24 ở `TK-19` của [bản thiết kế](../phases/gd4/thiet-ke.md).
 8. **Cặp tách nhiệm mới:** sửa tài khoản nhận lương đối với duyệt phiếu chi.
 
 Phương án đã loại:

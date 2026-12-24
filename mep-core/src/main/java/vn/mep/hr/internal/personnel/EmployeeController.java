@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.hr.internal.personnel.Employee.Employment;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
@@ -60,7 +62,11 @@ public class EmployeeController {
 
     @PostMapping
     public ResponseEntity<EmployeeView> create(@Valid @RequestBody EmployeeCreateRequest request) {
-        Employee created = service.create(request.code(), request.fullName().strip(), request.orgUnitId());
+        Employee created = service.create(
+                request.code(),
+                request.fullName().strip(),
+                request.orgUnitId(),
+                new Employment(request.hireDate(), request.leaveDate(), request.costGroup()));
         return ResponseEntity.created(URI.create(BASE_PATH + "/" + created.requireId()))
                 .eTag(ETags.of(created))
                 .body(view(created));
@@ -72,7 +78,12 @@ public class EmployeeController {
             @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
             @Valid @RequestBody EmployeeUpdateRequest request) {
         return withETag(service.update(
-                id, ETags.parseIfMatch(ifMatch), request.fullName().strip(), request.orgUnitId(), request.status()));
+                id,
+                ETags.parseIfMatch(ifMatch),
+                request.fullName().strip(),
+                request.orgUnitId(),
+                request.status(),
+                new Employment(request.hireDate(), request.leaveDate(), request.costGroup())));
     }
 
     private static ResponseEntity<EmployeeView> withETag(Employee employee) {
@@ -86,6 +97,9 @@ public class EmployeeController {
                 employee.getFullName(),
                 employee.getOrgUnitId(),
                 employee.getStatus(),
+                employee.getHireDate(),
+                employee.getLeaveDate(),
+                employee.getCostGroup(),
                 Objects.requireNonNull(employee.getVersion(), "version"));
     }
 
@@ -94,13 +108,28 @@ public class EmployeeController {
             String code,
 
             @NotBlank @Size(max = 200) String fullName,
-            @NotNull UUID orgUnitId) {}
+            @NotNull UUID orgUnitId,
+            @Nullable LocalDate hireDate,
+            @Nullable LocalDate leaveDate,
+            @Nullable CostGroup costGroup) {}
 
+    /** Thay cả bộ: trường tùy chọn không gửi là xóa trống. */
     public record EmployeeUpdateRequest(
             @NotBlank @Size(max = 200) String fullName,
             @NotNull UUID orgUnitId,
-            @NotNull EmployeeStatus status) {}
+            @NotNull EmployeeStatus status,
+            @Nullable LocalDate hireDate,
+            @Nullable LocalDate leaveDate,
+            @Nullable CostGroup costGroup) {}
 
     public record EmployeeView(
-            UUID id, String code, String fullName, UUID orgUnitId, EmployeeStatus status, long version) {}
+            UUID id,
+            String code,
+            String fullName,
+            UUID orgUnitId,
+            EmployeeStatus status,
+            @Nullable LocalDate hireDate,
+            @Nullable LocalDate leaveDate,
+            @Nullable CostGroup costGroup,
+            long version) {}
 }

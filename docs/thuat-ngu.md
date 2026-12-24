@@ -144,6 +144,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cổng hỏi kết quả kiểm tra khi nhập kho (`quality` cài) | `ReceiptInspection`, `InspectionGate` | — | inventory, quality |
 | Phiếu xử lý hàng không phù hợp (`NCR`, số `NCR`) / cách xử lý | `Ncr` / `Disposition` | `qms.ncr` | quality |
 | Nhân viên / hợp đồng / người phụ thuộc | `Employee` / `Contract` / `Dependent` | `hr.employee`, `hr.contract`, `hr.dependent` | hr |
+| Dữ liệu cá nhân / tài khoản nhận lương của nhân viên (ADR 0056) | `EmployeePrivate` / `EmployeeBankAccount` | `hr.employee_private`, `hr.employee_bank_account` | hr |
+| Nhóm chi phí tiền lương / cách trả lương / cách khấu trừ thuế | `CostGroup` / `WageType` / `TaxMethod` | cột của `hr.employee`, `hr.contract` | hr |
+| Che giá trị ở nhật ký thay đổi | `@AuditRedacted` | — | platform |
 | Bảng chấm công / đơn nghỉ | `Timesheet` / `LeaveRequest` | `hr.timesheet`, `hr.leave_request` | hr |
 | Bảng lương tháng / khoản lương / phiếu lương (ADR 0057, 0058) | `Payroll` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.payroll`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |
 | Tạm ứng lương / đợt chi lương (ADR 0059) | `SalaryAdvance` / `SalaryPayout` | `hr.salary_advance`, `hr.salary_payout` | hr |

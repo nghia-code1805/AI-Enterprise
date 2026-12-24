@@ -219,7 +219,7 @@ Thứ tự gợi ý để thiết kế chia lát:
 
 ## 12. Căn cứ pháp lý đã tra
 
-Tra ngày 2026-12-24. **Chỉ Nghị định 253/2026 được đọc từ văn bản gốc (Công báo); các dòng khác lấy từ trang tin và phải đối chiếu văn bản gốc trước khi nạp vào `plt.legal_param`.**
+Tra ngày 2026-12-24, tra lại cùng ngày trước khi nạp vào `plt.legal_param` ở lát 0. **Chỉ Nghị định 253/2026 được đọc từ Công báo.** Luật Việc làm 2025 đọc toàn văn trên cổng chính phủ. Các dòng còn lại chưa thấy văn bản gốc: số đã nạp để làm tiếp, kế toán phải đối chiếu trước khi chạy lương thật. Số nào sai thì bên vận hành thêm dòng mới, không sửa migration.
 
 | Nội dung | Giá trị | Căn cứ | Mức chắc chắn |
 |---|---|---|---|
@@ -231,12 +231,12 @@ Tra ngày 2026-12-24. **Chỉ Nghị định 253/2026 được đọc từ văn 
 | Người phụ thuộc | Tính đủ theo tháng, kể từ khi đăng ký; đăng ký trước 31/12 | NĐ 253/2026, Điều 48 | Văn bản gốc |
 | Bảo hiểm hưu trí bổ sung, tự nguyện, nhân thọ | Giảm trừ tổng cộng tối đa 3.000.000 mỗi tháng | NĐ 253/2026, Điều 46 khoản 2 | Văn bản gốc |
 | Y tế 23 triệu, giáo dục 24 triệu mỗi năm | Chỉ khi cá nhân tự quyết toán, nên không vào bảng lương | NĐ 253/2026, Điều 49, 51 | Văn bản gốc |
-| Mức tham chiếu | 2.340.000; từ 01/7/2026 là 2.530.000. Trần 46.800.000 rồi 50.600.000 | NĐ 161/2026/NĐ-CP | [Trang của BHXH Việt Nam](https://baohiemxahoi.gov.vn/tintuc/pages/hoat-dong-he-thong-bao-hiem-xa-hoi.aspx?CateID=52&ItemID=26780&OtItem=date) |
-| Trần BHTN | 20 lần lương tối thiểu vùng; vùng I là 106.200.000 | Luật Việc làm 2025 | [Báo chí](https://vneconomy.vn/thong-nhat-mot-muc-tien-luong-cao-nhat-lam-can-cu-dong-bao-hiem-that-nghiep-tu-2026.htm); các nguồn chưa khớp nhau |
-| Lương tối thiểu vùng từ 01/01/2027 | 5.700.000 / 5.080.000 / 4.450.000 / 4.040.000; một số địa bàn đổi vùng | NĐ 399/2026/NĐ-CP | [Báo chí](https://nhandan.vn/tang-muc-luong-toi-thieu-vung-tu-ngay-112027-post999945.html) |
-| Nghỉ không lương từ 14 ngày làm việc | Không đóng BHXH tháng đó, trừ khi có thỏa thuận | Luật BHXH 2024, Điều 33 | [Trang luật](https://luatvietnam.vn/lao-dong-tien-luong/nguoi-lao-dong-nghi-tu-14-ngay-tro-len-trong-thang-562-25394-article.html) |
-| Làm đêm và làm thêm ban đêm | Cộng 30%, cộng thêm 20% | Bộ luật Lao động 2019, Điều 98 | [Trang luật](https://luatvietnam.vn/lao-dong-tien-luong/cach-tinh-luong-lam-them-gio-562-28124-article.html). Các mức 200%, 210%, 270%, 390% là tự suy ra từ hai số này, chưa đối chiếu NĐ 145/2020 |
-| Giới hạn làm thêm | 40 giờ mỗi tháng; 200 hoặc 300 giờ mỗi năm | Bộ luật Lao động 2019, Điều 107 | Chưa đối chiếu |
+| Mức tham chiếu | 2.340.000; từ 01/7/2026 là 2.530.000. Trần 46.800.000 rồi 50.600.000 | NĐ 161/2026/NĐ-CP; Luật BHXH 2024, Điều 141 khoản 13 | [Bài của cổng chính phủ](https://xaydungchinhsach.chinhphu.vn/tu-01-7-chinh-phu-tang-luong-co-so-119260517100243881.htm) cho hai mức lương cơ sở; việc mức tham chiếu bằng lương cơ sở chỉ có [bài báo](https://luatvietnam.vn/bao-hiem/muc-tham-chieu-dong-bhxh-la-gi-563-98687-article.html) |
+| Trần BHTN | 20 lần lương tối thiểu tháng theo vùng; vùng I là 106.200.000 | Luật Việc làm 74/2025/QH15, Điều 34 khoản 2 | [Toàn văn trên cổng chính phủ](https://xaydungchinhsach.chinhphu.vn/toan-van-luat-viec-lam-119250711173403835.htm) |
+| Lương tối thiểu vùng từ 01/01/2027 | 5.700.000 / 5.080.000 / 4.450.000 / 4.040.000; một số địa bàn đổi vùng | NĐ 399/2026/NĐ-CP, Điều 3 | Chỉ có báo chí: [LuatVietnam](https://luatvietnam.vn/tin-van-ban-moi/da-co-nghi-dinh-399-2026-nd-cp-quy-dinh-muc-luong-toi-thieu-ap-dung-tu-nam-2027-186-115035-article.html), [VTV](https://vtv.vn/chot-tang-luong-toi-thieu-vung-tu-1-1-2027-cao-nhat-57-trieu-dong-thang-100261103140409761.htm) |
+| Nghỉ không lương từ 14 ngày làm việc | Không đóng BHXH, BHTN tháng đó, trừ khi có thỏa thuận | Luật BHXH 2024, Điều 33; Luật Việc làm 2025, Điều 33 khoản 4 | Phần BHTN: toàn văn trên cổng chính phủ (dòng trên). Phần BHXH: [trang luật](https://luatvietnam.vn/lao-dong-tien-luong/nguoi-lao-dong-nghi-tu-14-ngay-tro-len-trong-thang-562-25394-article.html), chưa đọc văn bản gốc |
+| Làm đêm và làm thêm ban đêm | Cộng 30%, cộng thêm 20% | Bộ luật Lao động 2019, Điều 98 | [Toàn văn điều luật ở trang bên thứ ba](https://hethongphapluat.com/bo-luat-lao-dong-2019/dieu-98). Các mức 200%, 210%, 270%, 390% khớp cách tính của NĐ 145/2020 trên trang luật, chưa đọc văn bản gốc và nghị định này đã được sửa đổi |
+| Giới hạn làm thêm | 40 giờ mỗi tháng; 200 hoặc 300 giờ mỗi năm | Bộ luật Lao động 2019, Điều 107 | [Toàn văn điều luật ở trang bên thứ ba](https://hethongphapluat.com/bo-luat-lao-dong-2019/dieu-107). Mức 60 giờ mỗi tháng của Nghị quyết 17/2022/UBTVQH15 được các nguồn nói là đã hết hiệu lực; cần kế toán xác nhận |
 | Bảo vệ dữ liệu cá nhân | Yêu cầu đối với dữ liệu người lao động | Luật Bảo vệ dữ liệu cá nhân 2025 | Chưa đọc |
 
 Cách suy ra bốn mức ban đêm: tỷ lệ làm thêm + 30% + 20% × đơn giá ban ngày của ngày đó. Ngày thường chưa làm thêm ban ngày: 150 + 30 + 20 × 100% = 200%; đã làm thêm ban ngày: 150 + 30 + 20 × 150% = 210%; ngày nghỉ: 200 + 30 + 20 × 200% = 270%; ngày lễ: 300 + 30 + 20 × 300% = 390%.

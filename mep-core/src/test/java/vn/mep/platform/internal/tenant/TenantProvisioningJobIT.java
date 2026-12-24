@@ -22,7 +22,7 @@ import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 
 /**
- * Khởi tạo tenant mới ở worker (ADR 0021): job {@code tenant-provisioning} tạo mười hai vai trò mẫu, hồ sơ và vai trò Quản
+ * Khởi tạo tenant mới ở worker (ADR 0021): job {@code tenant-provisioning} tạo mười ba vai trò mẫu, hồ sơ và vai trò Quản
  * trị doanh nghiệp cho quản trị viên đầu tiên rồi đặt {@code provisioned_at}; chạy lại không làm gì; lỗi một tenant không
  * chặn tenant khác; tenant tạm ngưng không được khởi tạo. Gọi thẳng {@code run()} (lịch tắt trong test).
  */
@@ -47,13 +47,13 @@ class TenantProvisioningJobIT {
     TransactionTemplate tx;
 
     @Test
-    void newTenantGetsTwelveRolesAndItsFirstAdministratorIsGrantedTheAdminPermissions() {
+    void newTenantGetsThirteenRolesAndItsFirstAdministratorIsGrantedTheAdminPermissions() {
         UUID admin = UUID.randomUUID();
         UUID tenant = register(admin, "Chị Hoa");
 
         job.run();
 
-        assertThat(roleNames(tenant)).hasSize(12).contains(DefaultRoleTemplates.ENTERPRISE_ADMIN, "Giám đốc");
+        assertThat(roleNames(tenant)).hasSize(13).contains(DefaultRoleTemplates.ENTERPRISE_ADMIN, "Giám đốc");
         assertThat(provisioned(tenant)).isTrue();
         Long finRcvRules = asTenant(
                 tenant,
@@ -106,7 +106,7 @@ class TenantProvisioningJobIT {
         job.run();
         job.run();
 
-        assertThat(roleNames(tenant)).hasSize(12);
+        assertThat(roleNames(tenant)).hasSize(13);
         Long users = asTenant(
                 tenant,
                 () -> tx.execute(s -> jdbc.sql("select count(*) from plt.app_user")

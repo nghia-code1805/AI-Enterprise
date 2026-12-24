@@ -39,6 +39,12 @@ public record LegalParamValue(
         VND,
 
         /** Số lần (ví dụ trần lương đóng bảo hiểm là 20 lần mức tham chiếu). */
-        MULTIPLE
+        MULTIPLE,
+
+        /** Số giờ (ví dụ giới hạn làm thêm mỗi tháng). */
+        HOURS,
+
+        /** Số ngày (ví dụ số ngày không hưởng lương làm tháng đó không đóng bảo hiểm). */
+        DAYS
     }
 }

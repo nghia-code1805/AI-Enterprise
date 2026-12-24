@@ -29,7 +29,7 @@ class DutyPairsTest {
             assertThat(pair.right())
                     .allMatch(code -> PERMISSION_CODE.matcher(code).matches());
         }
-        assertThat(DutyPairs.ALL).hasSize(5);
+        assertThat(DutyPairs.ALL).hasSize(6);
     }
 
     @Test
@@ -42,6 +42,12 @@ class DutyPairsTest {
                 .isTrue();
         assertThat(payroll.conflictsWith(Set.of("hr.payroll:update", "hr.payroll:approve")))
                 .isTrue();
+        assertThat(payroll.conflictsWith(Set.of("hr.payroll:create", "finance.payment:approve")))
+                .as("người tính lương không duyệt phiếu chi trả lương")
+                .isTrue();
+        assertThat(DutyPairs.conflictsOf(Set.of("hr.employee-bank-account:update", "finance.payment:approve")))
+                .extracting(DutyPair::code)
+                .containsExactly("SOD-EMPLOYEE-BANK-PAYMENT");
         assertThat(payroll.conflictsWith(Set.of("hr.salary:read", "sales.order:approve")))
                 .isFalse();
     }

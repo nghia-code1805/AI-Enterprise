@@ -1,10 +1,13 @@
 package vn.mep.platform.internal.audit;
 
+import java.lang.reflect.Field;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.hibernate.MappingException;
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.spi.BootstrapContext;
@@ -22,6 +25,7 @@ import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCusto
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vn.mep.platform.internal.json.PlatformJson;
+import vn.mep.platform.kernel.AuditRedacted;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
 
@@ -80,8 +84,8 @@ class AuditHibernateConfiguration {
             registry.appendListeners(EventType.PRE_DELETE, consistency);
             registry.appendListeners(EventType.POST_LOAD, consistency);
 
-            AuditEventListener audit =
-                    new AuditEventListener(new AuditWriter(), clock, json, auditedEntityTypes(metadata));
+            AuditEventListener audit = new AuditEventListener(
+                    new AuditWriter(), clock, json, auditedEntityTypes(metadata), redactedProperties(metadata));
             registry.appendListeners(EventType.POST_INSERT, audit);
             registry.appendListeners(EventType.POST_UPDATE, audit);
             registry.appendListeners(EventType.POST_DELETE, audit);
@@ -108,6 +112,31 @@ class AuditHibernateConfiguration {
                 types.put(entity.getEntityName(), entityType(mapped, entity.getRootTable()));
             }
             return types;
+        }
+
+        /** Tên thực thể Hibernate → tên các trường gắn {@link AuditRedacted} của lớp và các lớp cha. */
+        static Map<String, Set<String>> redactedProperties(Metadata metadata) {
+            Map<String, Set<String>> redacted = new HashMap<>();
+            for (PersistentClass entity : metadata.getEntityBindings()) {
+                Class<?> mapped;
+                try {
+                    mapped = entity.getMappedClass();
+                } catch (MappingException e) {
+                    continue; // thực thể không có lớp Java (dạng map): không thể gắn annotation
+                }
+                Set<String> names = new HashSet<>();
+                for (Class<?> type = mapped; type != null && type != Object.class; type = type.getSuperclass()) {
+                    for (Field field : type.getDeclaredFields()) {
+                        if (field.isAnnotationPresent(AuditRedacted.class)) {
+                            names.add(field.getName());
+                        }
+                    }
+                }
+                if (!names.isEmpty()) {
+                    redacted.put(entity.getEntityName(), Set.copyOf(names));
+                }
+            }
+            return redacted;
         }
 
         /**

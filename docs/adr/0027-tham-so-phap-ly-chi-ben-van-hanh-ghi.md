@@ -25,7 +25,7 @@
 
 **5. Sửa dòng nhập sai là thêm dòng cùng (khóa, vùng, `effective_from`)**; dòng ghi sau (`seq` lớn hơn) thay dòng ghi trước. Cả hai còn ở lịch sử (`GET /api/legal-params/history`) kèm người thêm và lúc thêm. Hệ quả: tra lại một kỳ đã qua có thể ra số khác sau khi sửa; chứng từ cần ra đúng số cũ (phiếu lương) lưu bản chụp giá trị đã dùng, như ADR 0006 đã nêu.
 
-**6. Kiểu dữ liệu.** `value numeric(19,6)` không âm, kèm `unit`: `PERCENT` (8 nghĩa là 8%, đưa thẳng vào `Amounts.vndPercentOf`), `VND`, `MULTIPLE` (số lần). Một khóa giữ một đơn vị qua mọi dòng (dịch vụ kiểm, `MEP-PLT-LEGAL-PARAM-UNIT-MISMATCH` 409). `region` (I–IV cho lương tối thiểu) rỗng nghĩa là không phân vùng; vùng rỗng và vùng vắng là một. Biểu thuế là các khóa `pit.bracket.<N>.floor` và `pit.bracket.<N>.rate`: bậc N áp cho phần thu nhập tính thuế vượt `floor` của bậc N. `source_doc` bắt buộc.
+**6. Kiểu dữ liệu.** `value numeric(19,6)` không âm, kèm `unit`: `PERCENT` (8 nghĩa là 8%, đưa thẳng vào `Amounts.vndPercentOf`), `VND`, `MULTIPLE` (số lần), từ GĐ 4 thêm `HOURS` (giờ) và `DAYS` (ngày). Một khóa giữ một đơn vị qua mọi dòng (dịch vụ kiểm, `MEP-PLT-LEGAL-PARAM-UNIT-MISMATCH` 409). `region` (I–IV cho lương tối thiểu) rỗng nghĩa là không phân vùng; vùng rỗng và vùng vắng là một. Biểu thuế là các khóa `pit.bracket.<N>.floor` và `pit.bracket.<N>.rate`: bậc N áp cho phần thu nhập tính thuế vượt `floor` của bậc N. `source_doc` bắt buộc.
 
 **7. API cho module khác:** `PlatformApi.legalParam(khóa, vùng, ngày nghiệp vụ)` trả `LegalParamValue` (giá trị, đơn vị, hiệu lực, căn cứ), không kiểm quyền (luật công khai, người gọi là code của lõi), chạy trong hay ngoài transaction. Không có cache: một lần tra là một truy vấn có index; thêm cache ngắn khi tính lương hàng loạt cho thấy cần.
 

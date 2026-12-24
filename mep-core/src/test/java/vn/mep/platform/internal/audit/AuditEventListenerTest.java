@@ -30,7 +30,8 @@ class AuditEventListenerTest {
             new AuditWriter(),
             new MutableClock(Instant.parse("2026-01-15T01:00:00Z"), ZoneOffset.UTC),
             new PlatformJson(),
-            Map.of(AUDITED, "tst.audited"));
+            Map.of(AUDITED, "tst.audited"),
+            Map.of());
 
     @Test
     void updateWithoutOldStateFailsTheFlushInsteadOfWritingAnIncompleteRow() {

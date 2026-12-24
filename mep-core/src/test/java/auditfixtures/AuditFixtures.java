@@ -1,6 +1,7 @@
 package auditfixtures;
 
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
@@ -13,6 +14,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
+import vn.mep.platform.kernel.AuditRedacted;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.BaseEntity;
 import vn.mep.platform.kernel.TenantEntity;
@@ -34,6 +36,20 @@ public final class AuditFixtures {
     @Table(schema = "tst", name = "fx_good")
     @AuditTrail
     public static class Good extends TenantEntity {}
+
+    /** Hợp lệ, có một trường không được ghi giá trị vào nhật ký. */
+    @Entity
+    @Table(schema = "tst", name = "fx_redacted")
+    @AuditTrail
+    public static class Redacted extends TenantEntity {
+
+        @AuditRedacted
+        @Column(name = "secret")
+        String secret = "";
+
+        @Column(name = "shown")
+        String shown = "";
+    }
 
     /** Vi phạm: không kế thừa {@code TenantEntity} (không có {@code tenant_id}). */
     @Entity

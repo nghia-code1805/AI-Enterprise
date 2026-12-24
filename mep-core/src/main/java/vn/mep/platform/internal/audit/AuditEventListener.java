@@ -23,6 +23,7 @@ import vn.mep.platform.internal.json.PlatformJson;
 import vn.mep.platform.internal.security.ServiceClient;
 import vn.mep.platform.internal.security.SystemActor;
 import vn.mep.platform.internal.web.TraceIds;
+import vn.mep.platform.kernel.AuditRedacted;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.TenantContext;
@@ -43,7 +44,8 @@ import vn.mep.platform.kernel.TenantEntity;
  * khi bỏ các thuộc tính trên (ví dụ chỉ tăng {@code version}) không ghi dòng nào. Giá trị cũ lấy từ trạng thái Hibernate đã
  * nạp (thực thể tách rời lưu bằng {@code merge} thì là trạng thái hiện có trong database). Lần sửa mà Hibernate không có
  * trạng thái cũ (ví dụ {@code Session.update} một thực thể tách rời không nạp lại) <b>ném {@link IllegalStateException}</b>
- * làm flush thất bại, thay vì ghi một dòng thiếu {@code old}.
+ * làm flush thất bại, thay vì ghi một dòng thiếu {@code old}. Thuộc tính gắn {@link AuditRedacted} ghi {@code "***"} thay cho giá
+ * trị khác {@code null} (ADR 0056).
  * <p>
  * Người thực hiện lấy từ {@link TenantContext} (id) và principal của {@code SecurityContext} (loại: {@link CurrentUser} là
  * {@code USER}, {@link SystemActor} là {@code SYSTEM}, {@link ServiceClient} là {@code SERVICE}; không có principal thì
@@ -59,6 +61,9 @@ final class AuditEventListener implements PostInsertEventListener, PostUpdateEve
     private static final Set<String> EXCLUDED_PROPERTIES =
             Set.of("tenantId", "version", "createdAt", "createdBy", "updatedAt", "updatedBy");
 
+    /** Ghi thay cho giá trị của thuộc tính {@link AuditRedacted}. */
+    static final String REDACTED = "***";
+
     /** Độ rộng cột {@code trace_id}. */
     private static final int MAX_TRACE_ID_LENGTH = 32;
 
@@ -69,11 +74,20 @@ final class AuditEventListener implements PostInsertEventListener, PostUpdateEve
     /** Tên thực thể Hibernate của lớp {@link AuditTrail} → {@code <schema>.<bảng>}. */
     private final Map<String, String> entityTypes;
 
-    AuditEventListener(AuditWriter writer, Clock clock, PlatformJson json, Map<String, String> entityTypes) {
+    /** Tên thực thể Hibernate → tên các thuộc tính {@link AuditRedacted}; thực thể không có thì không có khóa. */
+    private final Map<String, Set<String>> redactedProperties;
+
+    AuditEventListener(
+            AuditWriter writer,
+            Clock clock,
+            PlatformJson json,
+            Map<String, String> entityTypes,
+            Map<String, Set<String>> redactedProperties) {
         this.writer = writer;
         this.clock = clock;
         this.json = json;
         this.entityTypes = Map.copyOf(entityTypes);
+        this.redactedProperties = Map.copyOf(redactedProperties);
     }
 
     @Override
@@ -197,11 +211,19 @@ final class AuditEventListener implements PostInsertEventListener, PostUpdateEve
                 && !persister.getPropertyTypes()[index].isCollectionType();
     }
 
-    /** Giá trị đưa vào JSON: quan hệ nhiều-một thành id (không nạp proxy), còn lại là chính giá trị. */
-    private static @Nullable Object jsonValue(
+    /** Giá trị đưa vào JSON: thuộc tính bị che thành {@link #REDACTED}, quan hệ nhiều-một thành id (không nạp proxy), còn lại là chính giá trị. */
+    private @Nullable Object jsonValue(
             SharedSessionContractImplementor session, EntityPersister persister, int index, @Nullable Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (redactedProperties
+                .getOrDefault(persister.getEntityName(), Set.of())
+                .contains(persister.getPropertyNames()[index])) {
+            return REDACTED;
+        }
         Type type = persister.getPropertyTypes()[index];
-        if (value == null || !type.isEntityType()) {
+        if (!type.isEntityType()) {
             return value;
         }
         if (value instanceof HibernateProxy proxy) {

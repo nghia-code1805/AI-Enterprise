@@ -41,12 +41,19 @@ public final class DutyPairs {
                     "inventory.stock-move:post"),
             List.of("accounting.journal:create", "accounting.journal:approve", "accounting.journal:post"));
 
-    /** Tính lương và duyệt chi lương. */
+    /** Tính lương và duyệt chi lương: duyệt bảng lương, hoặc duyệt phiếu chi trả lương ở {@code finance} (ADR 0059). */
     public static final DutyPair PAYROLL = new DutyPair(
             "SOD-PAYROLL",
             "Tính lương và duyệt chi lương",
             List.of("hr.payroll:create", "hr.payroll:update"),
-            List.of("hr.payroll:approve"));
+            List.of("hr.payroll:approve", "finance.payment:approve"));
+
+    /** Sửa tài khoản nhận lương của nhân viên và duyệt phiếu chi: một người không đổi nơi nhận tiền rồi tự duyệt chi (ADR 0059). */
+    public static final DutyPair EMPLOYEE_BANK_PAYMENT = new DutyPair(
+            "SOD-EMPLOYEE-BANK-PAYMENT",
+            "Sửa tài khoản nhận lương của nhân viên và duyệt chi",
+            List.of("hr.employee-bank-account:update"),
+            List.of("finance.payment:approve"));
 
     /**
      * Giữ quỹ (lập phiếu thu tiền mặt) và lập đề nghị chi. Phiếu chi là đề nghị chi lúc còn nháp (ADR 0035, 0036) nên "lập đề
@@ -60,8 +67,8 @@ public final class DutyPairs {
             List.of("finance.payment:create"));
 
     /** Mọi cặp kiểm lúc giao vai trò. */
-    public static final List<DutyPair> ALL =
-            List.of(SUPPLIER_BANK_PAYMENT, PURCHASE_RECEIPT, STOCK_LEDGER, PAYROLL, CASH_REQUEST);
+    public static final List<DutyPair> ALL = List.of(
+            SUPPLIER_BANK_PAYMENT, PURCHASE_RECEIPT, STOCK_LEDGER, PAYROLL, EMPLOYEE_BANK_PAYMENT, CASH_REQUEST);
 
     /** Các cặp mà tập quyền {@code codes} làm xung đột, theo thứ tự của {@link #ALL}. */
     public static List<DutyPair> conflictsOf(Set<String> codes) {

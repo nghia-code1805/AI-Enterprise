@@ -8,11 +8,11 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import vn.mep.platform.internal.iam.DefaultRoleTemplates.Template;
 
-/** Mười hai vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
+/** Mười ba vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
 class DefaultRoleTemplatesTest {
 
     @Test
-    void hasTheTwelveRolesOfSpecSectionTenTwoWithUniqueNames() {
+    void hasTheThirteenRolesOfSpecSectionTenTwoWithUniqueNames() {
         List<String> names =
                 DefaultRoleTemplates.ALL.stream().map(Template::name).toList();
 
@@ -26,6 +26,7 @@ class DefaultRoleTemplatesTest {
                         "Quản đốc, kế hoạch",
                         "Nhân viên chất lượng",
                         "Nhân sự",
+                        "Trưởng phòng nhân sự",
                         "Kế toán viên",
                         "Kế toán trưởng",
                         "Thủ quỹ",
@@ -67,6 +68,26 @@ class DefaultRoleTemplatesTest {
         assertThat(inspector.permissions())
                 .contains("quality.inspection:update", "quality.ncr:create")
                 .noneMatch(code -> code.endsWith(":approve"));
+    }
+
+    @Test
+    void theOneWhoWritesContractsNeverApprovesThem() {
+        Template staff = template("Nhân sự");
+        Template head = template("Trưởng phòng nhân sự");
+
+        assertThat(staff.permissions())
+                .contains("hr.contract:create", "hr.salary:read")
+                .noneMatch(code -> code.endsWith(":approve"));
+        assertThat(head.permissions())
+                .contains("hr.contract:approve", "hr.salary:read")
+                .noneMatch(code -> code.endsWith(":create") || code.endsWith(":update"));
+    }
+
+    private static Template template(String name) {
+        return DefaultRoleTemplates.ALL.stream()
+                .filter(t -> t.name().equals(name))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test

@@ -32,7 +32,8 @@ import java.lang.annotation.Target;
  * <b>Giới hạn quan trọng:</b> nhật ký đi theo sự kiện của Hibernate nên chỉ thấy thay đổi qua JPA (persist, merge, xóa
  * thực thể, kể cả cascade). Câu JPQL {@code update}/{@code delete} hàng loạt, {@code JdbcClient} và SQL thuần <b>không</b>
  * được ghi: thực thể có {@code @AuditTrail} chỉ được sửa qua JPA. Đừng gắn lên thực thể có cột lớn (ví dụ {@code bytea}
- * nội dung file): giá trị cũ và mới được chép nguyên vào nhật ký.
+ * nội dung file): giá trị cũ và mới được chép nguyên vào nhật ký. Trường mà người đọc nhật ký không được biết giá trị (lương, giấy
+ * tờ cá nhân, số tài khoản nhân viên) thì gắn thêm {@link AuditRedacted}.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

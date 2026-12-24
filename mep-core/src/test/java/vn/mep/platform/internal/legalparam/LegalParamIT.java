@@ -64,6 +64,40 @@ class LegalParamIT {
 
     /** Mọi dòng của bảng "Tham số pháp lý nạp sẵn cho 2026" ở mục 8 (và hệ số tăng ca), đúng giá trị và đơn vị. */
     @Test
+    void payrollParametersFollowTheirEffectiveDates() {
+        LocalDate june = LocalDate.of(2026, 6, 30);
+        LocalDate july = LocalDate.of(2026, 7, 1);
+        LocalDate january = LocalDate.of(2027, 1, 1);
+
+        assertThat(value("si.reference_level", null, june)).isEqualByComparingTo("2340000");
+        assertThat(value("si.reference_level", null, july)).isEqualByComparingTo("2530000");
+        assertThat(value("min_wage.monthly", "I", january.minusDays(1))).isEqualByComparingTo("5310000");
+        assertThat(value("min_wage.monthly", "I", january)).isEqualByComparingTo("5700000");
+        assertThat(value("min_wage.monthly", "II", january)).isEqualByComparingTo("5080000");
+        assertThat(value("min_wage.monthly", "III", january)).isEqualByComparingTo("4450000");
+        assertThat(value("min_wage.monthly", "IV", january)).isEqualByComparingTo("4040000");
+        assertThat(value("ui.wage_cap.multiple", null, january)).isEqualByComparingTo("20");
+        assertThat(value("night.allowance", null, january)).isEqualByComparingTo("30");
+        assertThat(value("night.overtime_extra", null, january)).isEqualByComparingTo("20");
+        assertThat(value("pit.exempt.meal", null, july)).isEqualByComparingTo("1200000");
+        assertThat(value("pit.flat.rate", null, july)).isEqualByComparingTo("10");
+        assertThat(value("pit.flat.threshold", null, july)).isEqualByComparingTo("5000000");
+        assertThat(value("pit.non_resident.rate", null, july)).isEqualByComparingTo("20");
+        assertThat(value("overtime.limit.month", null, january)).isEqualByComparingTo("40");
+        assertThat(value("overtime.limit.year", null, january)).isEqualByComparingTo("200");
+        assertThat(value("overtime.limit.year_extended", null, january)).isEqualByComparingTo("300");
+        assertThat(platform.legalParam("overtime.limit.month", null, january).unit())
+                .isEqualTo(Unit.HOURS);
+        LegalParamValue unpaidDays = platform.legalParam("si.no_contribution.unpaid_days", null, january);
+        assertThat(unpaidDays.value()).isEqualByComparingTo("14");
+        assertThat(unpaidDays.unit()).isEqualTo(Unit.DAYS);
+    }
+
+    private BigDecimal value(String key, String region, LocalDate on) {
+        return platform.legalParam(key, region, on).value();
+    }
+
+    @Test
     void everyValueOfTheSpecTableIsSeeded() {
         record Expected(String key, String region, String value, Unit unit) {}
         List<Expected> expected = List.of(

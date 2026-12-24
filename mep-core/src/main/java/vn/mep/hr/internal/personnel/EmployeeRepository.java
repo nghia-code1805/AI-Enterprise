@@ -21,6 +21,22 @@ interface EmployeeRepository extends JpaRepository<Employee, UUID> {
     @Query("select count(e) > 0 from Employee e where lower(e.code) = lower(:code)")
     boolean existsByCodeIgnoreCase(@Param("code") String code);
 
+    /** Khóa dòng nhân viên tới hết transaction; không có thì {@code NOT_FOUND}. */
+    default void requireLocked(UUID id) {
+        if (findForUpdate(id).isEmpty()) {
+            throw EmployeeService.notFound(id);
+        }
+    }
+
+    @Query("select e from Employee e where lower(e.code) = lower(:code)")
+    Optional<Employee> ofCode(@Param("code") String code);
+
+    /** Nhân viên đã có ít nhất một hợp đồng được duyệt. */
+    @Query(
+            value = "select exists (select 1 from hr.contract where employee_id = :id and status = 'APPROVED')",
+            nativeQuery = true)
+    boolean hasApprovedContract(@Param("id") UUID id);
+
     @Query("""
             select e from Employee e where (:orgUnitId is null or e.orgUnitId = :orgUnitId)
                 and (:status is null or e.status = :status)

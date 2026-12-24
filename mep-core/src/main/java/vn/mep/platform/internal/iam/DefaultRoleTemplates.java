@@ -3,7 +3,7 @@ package vn.mep.platform.internal.iam;
 import java.util.List;
 
 /**
- * Mười hai vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
+ * Mười ba vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
  * tự sửa sau đó. {@code permissions} là các quyền mà vai trò <b>được làm</b>; quyền thuộc chức năng chưa làm (kho, mua hàng,
  * sản xuất, lương, quỹ…) chưa có trong danh mục nên chưa liệt kê: module cài đặt chức năng thêm quyền vào danh mục cùng
  * migration và vào bảng này. Vai trò chưa có quyền nào vẫn được tạo để doanh nghiệp thấy đủ bộ vai trò của mục 10.2.
@@ -33,7 +33,7 @@ public final class DefaultRoleTemplates {
     /** Vai trò mẫu duyệt cấp hai của phiếu xuất vượt định mức. */
     public static final String STOREKEEPER = "Thủ kho";
 
-    /** Mười hai vai trò mẫu theo thứ tự của mục 10.2. */
+    /** Mười ba vai trò mẫu theo thứ tự của mục 10.2. */
     public static final List<Template> ALL = List.of(
             new Template(
                     ENTERPRISE_ADMIN,
@@ -245,6 +245,26 @@ public final class DefaultRoleTemplates {
                             "hr.employee:read",
                             "hr.employee:create",
                             "hr.employee:update",
+                            "hr.employee-private:read",
+                            "hr.employee-private:update",
+                            "hr.employee-bank-account:read",
+                            "hr.employee-bank-account:update",
+                            "hr.dependent:read",
+                            "hr.dependent:update",
+                            "hr.contract:read",
+                            "hr.contract:create",
+                            "masterdata.org-unit:read")),
+            new Template(
+                    "Trưởng phòng nhân sự",
+                    "Duyệt hợp đồng, bảng công, bảng lương; không tự lập",
+                    List.of(
+                            "hr.salary:read",
+                            "hr.employee:read",
+                            "hr.employee-private:read",
+                            "hr.employee-bank-account:read",
+                            "hr.dependent:read",
+                            "hr.contract:read",
+                            "hr.contract:approve",
                             "masterdata.org-unit:read")),
             new Template(
                     "Kế toán viên",

@@ -1,4 +1,4 @@
-/** Nhân viên (ADR 0054). Hợp đồng, người phụ thuộc làm ở GĐ 4. */
+/** Nhân viên (ADR 0054), dữ liệu cá nhân, tài khoản nhận lương và người phụ thuộc (ADR 0056). */
 @NullMarked
 package vn.mep.hr.internal.personnel;
 

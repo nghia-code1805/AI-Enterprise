@@ -416,7 +416,7 @@ class AccessServiceIT {
     // ---------------------------------------------------------------- vai trò mẫu
 
     @Test
-    void provisioningCreatesTheTwelveTemplateRolesOnceForANewTenant() {
+    void provisioningCreatesTheThirteenTemplateRolesOnceForANewTenant() {
         UUID tenant = UUID.randomUUID();
         UUID user = UUID.randomUUID();
 
@@ -434,9 +434,11 @@ class AccessServiceIT {
         List<String> directorCodes =
                 as(admin, tenant, user, () -> service.getRole(director)).permissionCodes();
 
-        assertThat(first).isEqualTo(12);
+        assertThat(first).isEqualTo(13);
         assertThat(second).isZero();
-        assertThat(names.names()).hasSize(12).contains("Kế toán trưởng", "Thủ quỹ", "Nhân viên chất lượng", "Giám đốc");
+        assertThat(names.names())
+                .hasSize(13)
+                .contains("Kế toán trưởng", "Thủ quỹ", "Trưởng phòng nhân sự", "Nhân viên chất lượng", "Giám đốc");
         assertThat(directorCodes).contains("platform.user-role:approve", "sales.order:approve");
     }
 
