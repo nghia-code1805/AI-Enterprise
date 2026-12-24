@@ -169,7 +169,15 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Chứng từ bù trừ công nợ ACC-NET (chứng từ `NETTING_VOUCHER`, số `BTCN-…`; cặp đã liên kết, mỗi dòng một khoản mở phải thu hoặc phải trả; duyệt đủ cấp thì ghi Nợ 331 / Có 131 và khớp `NETTING`; ADR 0034) | `NettingVoucher`, `NettingVoucherLine` | `acc.netting_voucher`, `acc.netting_voucher_line` | accounting |
 | Bên nghe bút toán vừa ghi, chạy trong transaction của `GeneralLedger.post` | `PostedEntryListener` | — | accounting |
 | Tài sản cố định | `FixedAsset` | `acc.fixed_asset` | accounting |
-| Bảng tính giá thành | `CostSheet` | `acc.cost_sheet` | accounting |
+| Chứng từ giá thành của một tháng (`COSTING_RUN`, số `GT-…`; ngày cuối tháng, hệ thống tính, mỗi tháng một chứng từ còn hiệu lực; ADR 0052) | `CostingRun` | `acc.costing_run` | accounting |
+| Bảng tính giá thành của một lệnh trong tháng | `CostSheet` | `acc.cost_sheet` | accounting |
+| Phần vượt mức bình thường loại khỏi giá thành, vào 632 | `CostingExclusion` | `acc.costing_exclusion` | accounting |
+| Dở dang cuối tháng nhập theo kiểm kê | `CostingWipOverride` | `acc.costing_wip_override` | accounting |
+| Phần 622, 627 của một đơn vị chia cho một lệnh | `CostingAllocation` | `acc.costing_run_allocation` | accounting |
+| Phần chênh lệch giá thực tế so với giá tạm, theo nơi hàng đang ở hoặc đã đi (`STOCK`, `ORDER`, `COGS`) | `CostingVariance` | `acc.costing_run_variance` | accounting |
+| Tiêu thức chia chi phí của một đơn vị (`LABOR_HOURS`, `MACHINE_HOURS`, `PIECEWORK`, `MATERIAL_COST`) | `CostAllocationBasis`, `AllocationBasis` | `acc.cost_allocation_basis` | accounting |
+| Cách tính dở dang (`MATERIAL` theo nguyên vật liệu, `EQUIVALENT_UNITS` theo sản lượng tương đương) | `WipMethod` | — | accounting |
+| Tồn cuối tháng và nơi đi trong tháng của một mặt hàng, cho giá thành | `InventoryApi.ProductionFlow` | — | inventory |
 | Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |
 | Quỹ tiền mặt hoặc tài khoản ngân hàng của doanh nghiệp (mã, loại `CASH`/`BANK`, số hiệu tài khoản sổ cái 111/112; ADR 0035) | `CashAccount` | `fin.cash_account` | finance |
 | Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |

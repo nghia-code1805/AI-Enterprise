@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -246,6 +247,11 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public boolean workshopUsable(UUID orgUnitId) {
         return stock.workshopUsable(orgUnitId);
+    }
+
+    @Override
+    public Map<UUID, Set<UUID>> orgUnitsWithin(Collection<UUID> rootIds) {
+        return stock.orgUnitsWithin(rootIds);
     }
 
     @Override

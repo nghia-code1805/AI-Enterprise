@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -831,6 +832,80 @@ public class StockLedger {
                 .query((rs, n) -> new ValueAt(
                         new BalanceKey(rs.getObject("item_id", UUID.class), rs.getObject("warehouse_id", UUID.class)),
                         rs.getBigDecimal("value")))
+                .list();
+    }
+
+    /** Số lượng tồn của một mặt hàng ở một kho tại một ngày. */
+    public record QuantityAt(BalanceKey key, BigDecimal quantity) {}
+
+    /** Số lượng tồn cuối ngày {@code date} của các mặt hàng theo từng kho, khác 0; cùng cách trừ lùi với {@link #valuesAt}. */
+    public List<QuantityAt> quantitiesAt(LocalDate date, Set<UUID> itemIds) {
+        return jdbc.sql("""
+                        select item_id, warehouse_id, sum(quantity) as quantity
+                        from (
+                            select item_id, warehouse_id, quantity from inv.stock_balance where item_id in (:items)
+                            union all
+                            select l.item_id, m.warehouse_id,
+                                case when (m.direction = 'RECEIPT') = (m.reversal_of_id is null) then -l.base_quantity
+                                    else l.base_quantity end
+                            from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                            where m.status = 'POSTED' and m.doc_date > :date and l.item_id in (:items)
+                            union all
+                            select l.item_id, m.to_warehouse_id,
+                                case when m.reversal_of_id is null then -l.base_quantity else l.base_quantity end
+                            from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                            where m.status = 'POSTED' and m.doc_date > :date and m.direction = 'TRANSFER'
+                                and l.item_id in (:items)
+                            union all
+                            select l.item_id, c.warehouse_id, l.system_quantity - l.counted_quantity
+                            from inv.stock_count c join inv.stock_count_line l on l.stock_count_id = c.id
+                            where c.status = 'POSTED' and c.doc_date > :date and l.counted_quantity is not null
+                                and l.item_id in (:items)
+                        ) t
+                        group by item_id, warehouse_id
+                        having sum(quantity) <> 0
+                        order by item_id, warehouse_id
+                        """)
+                .param("date", date)
+                .param("items", itemIds)
+                .query((rs, n) -> new QuantityAt(
+                        new BalanceKey(rs.getObject("item_id", UUID.class), rs.getObject("warehouse_id", UUID.class)),
+                        rs.getBigDecimal("quantity")))
+                .list();
+    }
+
+    /** Số xuất ròng của một mặt hàng tới một lệnh sản xuất, hoặc tới bán, dùng chung và hao hụt khi {@code orderId} trống. */
+    public record IssuedTo(UUID itemId, @Nullable UUID orderId, BigDecimal quantity) {}
+
+    /** Số xuất ròng khác 0 trong khoảng ngày theo nơi đi; phiếu đảo, trả nguyên vật liệu và hàng bán bị trả lại trừ đi. */
+    public List<IssuedTo> issuedBetween(LocalDate from, LocalDate to, Set<UUID> itemIds) {
+        return jdbc.sql("""
+                        select item_id, order_id, sum(quantity) as quantity
+                        from (
+                            select l.item_id,
+                                case when m.move_type in ('PRODUCTION', 'MATERIAL_RETURN') then m.source_doc_id end as order_id,
+                                case when (m.direction = 'ISSUE') = (m.reversal_of_id is null) then l.base_quantity
+                                    else -l.base_quantity end as quantity
+                            from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                            where m.status = 'POSTED' and m.doc_date between :from and :to and l.item_id in (:items)
+                                and (m.direction = 'ISSUE' or m.move_type in ('MATERIAL_RETURN', 'SALES_RETURN'))
+                            union all
+                            select l.item_id, null, l.system_quantity - l.counted_quantity
+                            from inv.stock_count c join inv.stock_count_line l on l.stock_count_id = c.id
+                            where c.status = 'POSTED' and c.doc_date between :from and :to
+                                and l.counted_quantity < l.system_quantity and l.item_id in (:items)
+                        ) t
+                        group by item_id, order_id
+                        having sum(quantity) <> 0
+                        order by item_id, order_id nulls last
+                        """)
+                .param("from", from)
+                .param("to", to)
+                .param("items", itemIds)
+                .query((rs, n) -> new IssuedTo(
+                        rs.getObject("item_id", UUID.class),
+                        rs.getObject("order_id", UUID.class),
+                        rs.getBigDecimal("quantity")))
                 .list();
     }
 }

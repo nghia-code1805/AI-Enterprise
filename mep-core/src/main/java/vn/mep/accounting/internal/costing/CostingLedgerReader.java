@@ -1,0 +1,109 @@
+package vn.mep.accounting.internal.costing;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Đọc 621, 622, 627 và 154 theo lệnh từ sổ cái cho giá thành. Chỉ đọc; chạy trong transaction của người gọi. */
+@Component
+class CostingLedgerReader {
+
+    private final JdbcClient jdbc;
+
+    CostingLedgerReader(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Số dư 154 của một lệnh và số hiệu đang mang phần lớn nhất của nó. */
+    record OrderWip(String accountCode, BigDecimal amount) {}
+
+    /** Số dư lũy kế (Nợ trừ Có) khác 0 của 621, 622, 627 tới {@code asOf}, theo số hiệu, đơn vị và lệnh. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    List<Costing.LedgerCost> costs(LocalDate asOf) {
+        return jdbc.sql("""
+                        select l.account_code, coalesce(l.org_unit_id, e.org_unit_id) as unit_id, l.production_order_id,
+                            sum(l.debit) - sum(l.credit) as net
+                        from acc.journal_line l
+                        join acc.journal_entry e on e.tenant_id = l.tenant_id and e.id = l.journal_entry_id
+                        where l.system_code in ('621', '622', '627') and e.entry_date <= :asOf
+                        group by l.account_code, coalesce(l.org_unit_id, e.org_unit_id), l.production_order_id
+                        having sum(l.debit) - sum(l.credit) <> 0
+                        order by l.account_code, unit_id, l.production_order_id nulls last
+                        """)
+                .param("asOf", asOf)
+                .query((rs, row) -> new Costing.LedgerCost(
+                        rs.getString("account_code"),
+                        rs.getObject("unit_id", UUID.class),
+                        rs.getObject("production_order_id", UUID.class),
+                        rs.getBigDecimal("net")))
+                .list();
+    }
+
+    /** Số dư 154 lũy kế khác 0 tới {@code asOf} của từng lệnh. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Map<UUID, OrderWip> workInProgress(LocalDate asOf) {
+        Map<UUID, OrderWip> result = new HashMap<>();
+        jdbc.sql("""
+                        select production_order_id, sum(net) as net,
+                            (array_agg(account_code order by abs(net) desc, account_code))[1] as account_code
+                        from (
+                            select l.production_order_id, l.account_code, sum(l.debit) - sum(l.credit) as net
+                            from acc.journal_line l
+                            join acc.journal_entry e on e.tenant_id = l.tenant_id and e.id = l.journal_entry_id
+                            where l.system_code = '154' and l.production_order_id is not null and e.entry_date <= :asOf
+                            group by l.production_order_id, l.account_code) a
+                        group by production_order_id
+                        having sum(net) <> 0
+                        """).param("asOf", asOf).query(rs -> {
+            result.put(
+                    rs.getObject("production_order_id", UUID.class),
+                    new OrderWip(rs.getString("account_code"), rs.getBigDecimal("net")));
+        });
+        return result;
+    }
+
+    /** Ngày của bút toán đầu tiên có chi phí sản xuất hoặc dở dang theo lệnh. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Optional<LocalDate> firstCostDate() {
+        return jdbc.sql("""
+                        select e.entry_date
+                        from acc.journal_line l
+                        join acc.journal_entry e on e.tenant_id = l.tenant_id and e.id = l.journal_entry_id
+                        where l.system_code in ('621', '622', '627')
+                            or (l.system_code = '154' and l.production_order_id is not null)
+                        order by e.entry_date limit 1
+                        """).query(LocalDate.class).optional();
+    }
+
+    /** Dở dang cuối trên bảng giá thành đã ghi sổ còn hiệu lực gần nhất trước {@code date}, theo lệnh. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Map<UUID, Costing.Parts> lastClosing(LocalDate date) {
+        Map<UUID, Costing.Parts> result = new HashMap<>();
+        jdbc.sql("""
+                        select s.production_order_id, s.closing_material, s.closing_labor, s.closing_overhead
+                        from acc.cost_sheet s
+                        where s.costing_run_id = (
+                            select r.id from acc.costing_run r
+                            where r.status = 'POSTED' and r.reversal_of_id is null and r.doc_date < :date
+                                and not exists (select 1 from acc.costing_run x
+                                    where x.tenant_id = r.tenant_id and x.reversal_of_id = r.id and x.status = 'POSTED')
+                            order by r.doc_date desc limit 1)
+                        """).param("date", date).query(rs -> {
+            result.put(
+                    rs.getObject("production_order_id", UUID.class),
+                    new Costing.Parts(
+                            rs.getBigDecimal("closing_material"),
+                            rs.getBigDecimal("closing_labor"),
+                            rs.getBigDecimal("closing_overhead")));
+        });
+        return result;
+    }
+}

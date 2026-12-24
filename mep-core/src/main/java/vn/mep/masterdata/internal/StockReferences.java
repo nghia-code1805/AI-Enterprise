@@ -3,8 +3,10 @@ package vn.mep.masterdata.internal;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -73,6 +75,27 @@ public class StockReferences {
         return !jdbc.sql("""
                         select 1 from md.org_unit where id = :id and unit_type = 'WORKSHOP' and status = 'ACTIVE' for share
                         """).param("id", orgUnitId).query(Integer.class).list().isEmpty();
+    }
+
+    /** Mỗi đơn vị kèm chính nó và mọi đơn vị bên dưới, ở mọi trạng thái. */
+    @Transactional
+    public Map<UUID, Set<UUID>> orgUnitsWithin(Collection<UUID> rootIds) {
+        Map<UUID, Set<UUID>> within = new HashMap<>();
+        if (rootIds.isEmpty()) {
+            return within;
+        }
+        jdbc.sql("""
+                        with recursive down as (
+                            select id as root_id, id from md.org_unit where id in (:roots)
+                            union
+                            select down.root_id, child.id from md.org_unit child join down on child.parent_id = down.id
+                        )
+                        select root_id, id from down
+                        """).param("roots", Set.copyOf(rootIds)).query(rs -> {
+            within.computeIfAbsent(rs.getObject("root_id", UUID.class), root -> new HashSet<>())
+                    .add(rs.getObject("id", UUID.class));
+        });
+        return within;
     }
 
     @Transactional

@@ -2,12 +2,14 @@ package vn.mep.inventory.internal.stock;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -128,6 +130,38 @@ class DefaultInventoryApi implements InventoryApi {
                         total.getKey().orgUnitId(),
                         total.getKey().consignment(),
                         total.getValue()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<ProductionFlow> productionFlows(YearMonth month, Set<UUID> itemIds) {
+        if (itemIds.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, List<ClosingStock>> closing = new HashMap<>();
+        for (StockLedger.QuantityAt at : ledger.quantitiesAt(month.atEndOfMonth(), itemIds)) {
+            UUID warehouseId = at.key().warehouseId();
+            WarehouseInfo warehouse = masterData
+                    .warehouse(warehouseId)
+                    .orElseThrow(() -> new IllegalStateException("Không có kho " + warehouseId + "."));
+            closing.computeIfAbsent(at.key().itemId(), item -> new ArrayList<>())
+                    .add(new ClosingStock(
+                            warehouseId,
+                            warehouse.orgUnitId(),
+                            warehouse.type() == WarehouseType.CONSIGNMENT,
+                            at.quantity()));
+        }
+        Map<UUID, List<Issued>> issued = new HashMap<>();
+        for (StockLedger.IssuedTo to : ledger.issuedBetween(month.atDay(1), month.atEndOfMonth(), itemIds)) {
+            issued.computeIfAbsent(to.itemId(), item -> new ArrayList<>()).add(new Issued(to.orderId(), to.quantity()));
+        }
+        return itemIds.stream()
+                .sorted()
+                .map(item -> new ProductionFlow(
+                        item,
+                        List.copyOf(closing.getOrDefault(item, List.of())),
+                        List.copyOf(issued.getOrDefault(item, List.of()))))
                 .toList();
     }
 

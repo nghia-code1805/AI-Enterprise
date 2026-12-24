@@ -1,6 +1,7 @@
 package vn.mep.accounting.internal.posting;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,23 @@ public class InventoryPostings {
     /** Sự kiện kho chưa vào sổ cái tính tới {@code asOf}; gọi trong transaction của người gọi. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Unposted unposted(LocalDate asOf) {
-        List<String> codes = DefaultPostingRules.codesTouching(accounts());
+        return unposted(asOf, DefaultPostingRules.codesTouching(accounts()));
+    }
+
+    /**
+     * Như {@link #unposted(LocalDate)}, thêm sự kiện ghi chi phí sản xuất: dòng cố định ở 621, 622, 627 và các loại mà tài khoản chi phí
+     * đi theo sự kiện (hóa đơn dịch vụ, xuất dùng chung). Cho chứng từ giá thành.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Unposted unpostedCosts(LocalDate asOf) {
+        Set<String> accounts = accounts();
+        accounts.addAll(List.of("621", "622", "627"));
+        Set<String> codes = new TreeSet<>(DefaultPostingRules.codesTouching(accounts));
+        codes.addAll(List.of("PUR-SVC", "INV-OH", "INV-OH-REV"));
+        return unposted(asOf, codes);
+    }
+
+    private Unposted unposted(LocalDate asOf, Collection<String> codes) {
         Map<String, String> handlerByEventType = new LinkedHashMap<>();
         handlers.orderedStream()
                 .filter(handler -> codes.contains(handler.eventCode()))

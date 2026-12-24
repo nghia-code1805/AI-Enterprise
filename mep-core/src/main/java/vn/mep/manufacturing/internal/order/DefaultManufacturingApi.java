@@ -45,9 +45,15 @@ class DefaultManufacturingApi implements ManufacturingApi {
         private static final Effort NONE = new Effort(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
-    private record Receipts(BigDecimal inMonth, BigDecimal toDate, BigDecimal rejectedToDate) {
+    private record Receipts(
+            BigDecimal inMonth,
+            BigDecimal toDate,
+            BigDecimal rejectedToDate,
+            BigDecimal amountInMonth,
+            BigDecimal scrapInMonth) {
 
-        private static final Receipts NONE = new Receipts(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        private static final Receipts NONE =
+                new Receipts(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
     @Override
@@ -101,7 +107,9 @@ class DefaultManufacturingApi implements ManufacturingApi {
                             List.copyOf(operations.getOrDefault(order.id(), List.of())),
                             received.inMonth(),
                             received.toDate(),
-                            received.rejectedToDate());
+                            received.rejectedToDate(),
+                            received.amountInMonth(),
+                            received.scrapInMonth());
                 })
                 .toList();
     }
@@ -162,13 +170,24 @@ class DefaultManufacturingApi implements ManufacturingApi {
         Map<UUID, Receipts> receipts = new HashMap<>();
         jdbc.sql("""
                         select production_order_id,
-                            coalesce(sum(base_quantity) filter (where moved_on between :from and :to), 0)
-                                - coalesce(sum(base_quantity) filter (where reversed_on between :from and :to), 0) as in_month,
-                            coalesce(sum(base_quantity) filter (where moved_on <= :to), 0)
-                                - coalesce(sum(base_quantity) filter (where reversed_on <= :to), 0) as to_date,
-                            coalesce(sum(rejected_base_quantity) filter (where moved_on <= :to), 0)
-                                - coalesce(sum(rejected_base_quantity) filter (where reversed_on <= :to), 0) as rejected_to_date
-                        from mfg.order_stock_line where move_type = 'PRODUCTION_RECEIPT'
+                            coalesce(sum(base_quantity) filter (where product and moved_on between :from and :to), 0)
+                                - coalesce(sum(base_quantity) filter (where product and reversed_on between :from and :to), 0)
+                                as in_month,
+                            coalesce(sum(base_quantity) filter (where product and moved_on <= :to), 0)
+                                - coalesce(sum(base_quantity) filter (where product and reversed_on <= :to), 0) as to_date,
+                            coalesce(sum(rejected_base_quantity) filter (where product and moved_on <= :to), 0)
+                                - coalesce(sum(rejected_base_quantity) filter (where product and reversed_on <= :to), 0)
+                                as rejected_to_date,
+                            coalesce(sum(amount) filter (where product and moved_on between :from and :to), 0)
+                                - coalesce(sum(amount) filter (where product and reversed_on between :from and :to), 0)
+                                as amount_in_month,
+                            coalesce(sum(amount) filter (where not product and moved_on between :from and :to), 0)
+                                - coalesce(sum(amount) filter (where not product and reversed_on between :from and :to), 0)
+                                as scrap_in_month
+                        from (
+                            select s.*, s.move_type = 'PRODUCTION_RECEIPT' as product
+                            from mfg.order_stock_line s
+                            where s.move_type in ('PRODUCTION_RECEIPT', 'PRODUCTION_SCRAP') and s.moved_on <= :to) l
                         group by production_order_id
                         """).param("from", from).param("to", to).query(rs -> {
             receipts.put(
@@ -176,7 +195,9 @@ class DefaultManufacturingApi implements ManufacturingApi {
                     new Receipts(
                             rs.getBigDecimal("in_month"),
                             rs.getBigDecimal("to_date"),
-                            rs.getBigDecimal("rejected_to_date")));
+                            rs.getBigDecimal("rejected_to_date"),
+                            rs.getBigDecimal("amount_in_month"),
+                            rs.getBigDecimal("scrap_in_month")));
         });
         return receipts;
     }

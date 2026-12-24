@@ -2,9 +2,12 @@ package vn.mep.inventory;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import vn.mep.masterdata.AccountingGroup;
 
 /**
@@ -56,6 +59,31 @@ public interface InventoryApi {
      * mình. Gọi trong transaction không chỉ đọc (đọc kho kèm khóa chia sẻ).
      */
     List<StockValue> valuation(LocalDate date);
+
+    /**
+     * Dòng chảy của các mặt hàng trong tháng {@code month}, cho giá thành (thiết kế GĐ 3 mục 9.4): tồn cuối tháng theo từng kho và số
+     * xuất ròng trong tháng theo nơi đi. Chuyển kho không phải là xuất; phiếu đảo và hàng trả lại trừ vào nơi đi của nó. Số lượng theo
+     * đơn vị cơ sở; kho hết hàng và nơi đi bằng 0 không có mặt. Mỗi mặt hàng xin một phần tử.
+     */
+    List<ProductionFlow> productionFlows(YearMonth month, Set<UUID> itemIds);
+
+    /** Tồn cuối tháng và nơi đi trong tháng của một mặt hàng. */
+    record ProductionFlow(UUID itemId, List<ClosingStock> closing, List<Issued> issued) {}
+
+    /**
+     * Tồn cuối tháng ở một kho.
+     *
+     * @param orgUnitId   đơn vị của kho
+     * @param consignment kho hàng gửi bán (tài khoản 157)
+     */
+    record ClosingStock(UUID warehouseId, UUID orgUnitId, boolean consignment, BigDecimal quantity) {}
+
+    /**
+     * Số xuất ròng trong tháng tới một nơi đi.
+     *
+     * @param productionOrderId lệnh sản xuất đã nhận; trống là bán, xuất dùng chung và thiếu khi kiểm kê
+     */
+    record Issued(@Nullable UUID productionOrderId, BigDecimal quantity) {}
 
     /**
      * Giá trị tồn của một nhóm hạch toán ở một đơn vị.

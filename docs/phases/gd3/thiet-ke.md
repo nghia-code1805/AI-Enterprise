@@ -337,3 +337,16 @@ Mỗi lát còn các việc cố định như GĐ 2 (mục 12 của [thiết k�
 - Ngày phiếu không trước ngày lệnh; ngày phiếu đảo không trước ngày phiếu gốc; ngày đóng lệnh không trước phiếu báo cuối cùng.
 - Lệnh đã đóng thì không đảo phiếu báo của nó, như phiếu kho ở lát 1.
 - Mã lỗi thêm ngoài `MEP-MFG-REPORT-EXCEEDS`: `REPORT-INVALID`, `REPORT-DUPLICATE`, `REPORT-NOT-REVERSIBLE`, `ORDER-HAS-OPEN-REPORTS`.
+
+**Lát 3a (tính giá thành):**
+
+- API thêm để đọc: `MasterDataApi.orgUnitsWithin` (đơn vị cùng mọi đơn vị cấp dưới, để chia chi phí chung), `InventoryApi.productionFlows` (tồn cuối tháng và nơi đi) và hai trường tiền nhập kho, phế liệu trong tháng của `ProductionActivity`.
+- Dở dang đầu tháng suy từ số dư 154 của lệnh cuối tháng cộng giá tạm đã nhập và phế liệu trong tháng, nên gồm cả bút toán đầu kỳ và phiếu kế toán ghi thẳng 154. Ba phần chia theo bảng giá thành tháng trước; phần sổ cái có thêm là nguyên vật liệu.
+- Cấp tính lấy theo dòng chảy thật của bán thành phẩm trong tháng, không theo BOM: lệnh được thay định mức lúc lập.
+- Lệnh không nhập sản phẩm trong tháng (hoặc nhập ròng âm) thì mọi chi phí nằm lại dở dang, trừ phế liệu và phần đã nhập.
+- Phần vượt mức nhận cả tài khoản 154 của lệnh (lấy ra khỏi dở dang đầu) và phần 621 lấy được từ chênh lệch bán thành phẩm cấp dưới.
+- Quy trình không khai giờ chuẩn thì các công đoạn nặng như nhau khi quy đổi sản lượng tương đương.
+- Hàng nhập trong tháng mà tồn và nơi đi không giải thích hết thì phần còn lại vào 632.
+- Tháng trước chưa chốt chỉ chặn khi có gì để chốt: còn số dư 621, 622, 627, có nhập sản phẩm, hoặc lệnh đã đóng còn dở dang.
+- Lập và sửa chỉ nhận tháng đã kết thúc. Duyệt và đảo làm ở lát 3b.
+- Mã lỗi: `MEP-ACC-COSTING-INVALID` (422), `MEP-ACC-COSTING-STALE` (409).

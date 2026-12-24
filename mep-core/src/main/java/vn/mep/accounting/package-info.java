@@ -13,11 +13,15 @@
  * Đã có (ADR 0034): công nợ mở {@code open_item} (mỗi dòng sổ cái 131/331 có đối tượng) và lần khớp {@code clearing}/{@code clearing_line}
  * (đích danh, khi đảo, bằng tay; gói con {@code internal.openitem}, ghi qua {@code OpenItemBook}).<br>
  * Đã có (thiết kế GĐ 2 mục 8): đối chiếu tồn kho với sổ cái, gói con {@code internal.reconciliation} (không có bảng).<br>
- * Gói con làm tiếp (trong {@code internal}): receivable, payable, asset, costing, tax.
+ * Đã có (ADR 0052, GĐ 3 lát 3a): giá thành theo lệnh, gói con {@code internal.costing}: chứng từ {@code costing_run} với
+ * {@code costing_exclusion}, {@code costing_wip_override}, {@code cost_sheet}, {@code costing_run_allocation}, {@code costing_run_variance}
+ * và tiêu thức chia {@code cost_allocation_basis}; phần ghi sổ (MFG-CLOSE) làm ở lát 3b.<br>
+ * Gói con làm tiếp (trong {@code internal}): tax.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales} (chỉ để cài cổng
- * {@code ReceivableExposure}, ADR 0047), {@code inventory} (chỉ để đọc giá trị tồn cho đối chiếu tồn – sổ cái, thiết kế GĐ 2 D-18), {@code manufacturing} (chỉ để kiểm lệnh sản xuất trên dòng
- * bút toán, thiết kế GĐ 3 mục 1), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
+ * {@code ReceivableExposure}, ADR 0047), {@code inventory} (chỉ để đọc: giá trị tồn cho đối chiếu tồn – sổ cái, thiết kế GĐ 2 D-18,
+ * và dòng chảy hàng cho giá thành), {@code manufacturing} (chỉ để đọc: lệnh sản xuất trên dòng bút toán, hoạt động của lệnh cho giá thành,
+ * thiết kế GĐ 3 mục 1), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */

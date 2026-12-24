@@ -16,6 +16,8 @@ import java.util.UUID;
  * @param receivedInMonth   số nhập kho trong tháng (đạt)
  * @param receivedToDate    số nhập kho lũy kế (đạt)
  * @param rejectedToDate    số không đạt lúc nhập kho, lũy kế
+ * @param receivedAmountInMonth giá tạm (VND) của hàng nhập kho trong tháng
+ * @param scrapAmountInMonth    giá trị (VND) phế liệu thu hồi trong tháng
  */
 public record ProductionActivity(
         ProductionOrderInfo order,
@@ -26,7 +28,9 @@ public record ProductionActivity(
         List<Operation> operations,
         BigDecimal receivedInMonth,
         BigDecimal receivedToDate,
-        BigDecimal rejectedToDate) {
+        BigDecimal rejectedToDate,
+        BigDecimal receivedAmountInMonth,
+        BigDecimal scrapAmountInMonth) {
 
     /**
      * Một công đoạn: giờ công chuẩn cho một sản phẩm và số đạt, số hỏng lũy kế.

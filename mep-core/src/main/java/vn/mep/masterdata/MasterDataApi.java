@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -155,6 +156,12 @@ public interface MasterDataApi {
      * trung tâm công việc và lệnh sản xuất (GĐ 3).
      */
     boolean workshopUsable(UUID orgUnitId);
+
+    /**
+     * Mỗi đơn vị trong {@code rootIds} kèm chính nó và mọi đơn vị nằm dưới nó trong cây tổ chức, ở mọi trạng thái, không khóa dòng: giá
+     * thành chia chi phí ghi ở nhà máy xuống các phân xưởng bên dưới (GĐ 3, TK-6). Id không có thì không có khóa.
+     */
+    Map<UUID, Set<UUID>> orgUnitsWithin(Collection<UUID> rootIds);
 
     /** Vị trí của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
     Optional<LocationInfo> location(UUID locationId);
