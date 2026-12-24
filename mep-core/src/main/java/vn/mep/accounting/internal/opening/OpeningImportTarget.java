@@ -17,7 +17,7 @@ import vn.mep.platform.kernel.ImportRecord;
 import vn.mep.platform.kernel.ImportTarget;
 
 /**
- * Khung chung của bốn mẫu nhập số dư đầu kỳ (ADR 0045): tệp của một loại thay cả phần tương ứng của chứng từ nháp. {@link #validate}
+ * Khung chung của năm mẫu nhập số dư đầu kỳ (ADR 0045): tệp của một loại thay cả phần tương ứng của chứng từ nháp. {@link #validate}
  * chỉ đọc (chứng từ nháp lấy từ repository, không qua service: lỗi ném qua proxy {@code @Transactional} đánh dấu transaction tải
  * tệp của {@code platform} phải rollback), {@link #commit} ghi qua {@link OpeningBalanceService}. Quyền là quyền lập chứng từ số dư
  * đầu kỳ ở cả ba cổng.

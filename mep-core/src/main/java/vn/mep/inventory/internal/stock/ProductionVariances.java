@@ -76,15 +76,19 @@ class ProductionVariances {
             Map<UUID, BigDecimal> target = new TreeMap<>();
             BigDecimal gone = BigDecimal.ZERO;
             for (ProductionVariance part : own) {
-                BigDecimal kept = ledger.remainingFrom(key(part), date, method).min(part.quantity());
-                BigDecimal stays = kept.compareTo(part.quantity()) == 0
+                // FIFO xuất hàng cũ trước: chênh lệch thuộc về số hàng làm trong tháng nên rời kho sau cùng.
+                BigDecimal bearing =
+                        method == CostingMethod.FIFO ? part.quantity().min(part.produced()) : part.quantity();
+                BigDecimal kept = ledger.remainingFrom(key(part), date, method).min(bearing);
+                BigDecimal stays = kept.compareTo(bearing) == 0
                         ? part.amount()
-                        : Amounts.divide(part.amount().multiply(kept), part.quantity(), Amounts.VND_SCALE);
+                        : Amounts.divide(part.amount().multiply(kept), bearing, Amounts.VND_SCALE);
                 closing.put(part.warehouseId(), part.quantity());
                 recorded.put(part.warehouseId(), part.amount());
                 target.put(part.warehouseId(), stays);
                 gone = gone.add(part.amount().subtract(stays));
             }
+            BigDecimal produced = own.get(0).produced();
             Map<Place, BigDecimal> away = new HashMap<>();
             if (gone.signum() != 0) {
                 List<Destination> destinations =
@@ -103,7 +107,7 @@ class ProductionVariances {
             }
             target.forEach((warehouse, amount) -> {
                 BalanceKey key = new BalanceKey(item, warehouse);
-                BigDecimal added = ledger.addValue(key, date, method, amount);
+                BigDecimal added = ledger.addValue(key, date, method, produced, amount);
                 away.merge(Place.COGS, amount.subtract(added), BigDecimal::add);
                 BigDecimal atMonthEnd = recorded.getOrDefault(warehouse, BigDecimal.ZERO);
                 BigDecimal later = added.subtract(atMonthEnd);

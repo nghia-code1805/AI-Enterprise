@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +27,10 @@ import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
 import vn.mep.accounting.internal.gl.LedgerSource;
 import vn.mep.accounting.internal.gl.OpenItemOrigin;
+import vn.mep.inventory.InventoryApi;
+import vn.mep.manufacturing.ManufacturingApi;
+import vn.mep.manufacturing.ProductionOrderInfo;
+import vn.mep.masterdata.AccountingGroup;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
@@ -54,11 +59,14 @@ public class OpeningBalanceService {
     private final OpeningOpenItemLineRepository openItemLines;
     private final OpeningAssetLineRepository assetLines;
     private final OpeningDeferredLineRepository deferredLines;
+    private final OpeningWipLineRepository wipLines;
     private final DocumentLifecycle lifecycle;
     private final GeneralLedger ledger;
     private final AccountingLocks locks;
     private final OpeningAssetCards assetCards;
     private final OpeningDeferredExpenses deferredCards;
+    private final InventoryApi inventory;
+    private final ManufacturingApi manufacturing;
     private final PlatformApi platform;
 
     OpeningBalanceService(
@@ -67,22 +75,28 @@ public class OpeningBalanceService {
             OpeningOpenItemLineRepository openItemLines,
             OpeningAssetLineRepository assetLines,
             OpeningDeferredLineRepository deferredLines,
+            OpeningWipLineRepository wipLines,
             DocumentLifecycle lifecycle,
             GeneralLedger ledger,
             AccountingLocks locks,
             OpeningAssetCards assetCards,
             OpeningDeferredExpenses deferredCards,
+            InventoryApi inventory,
+            ManufacturingApi manufacturing,
             PlatformApi platform) {
         this.documents = documents;
         this.accountLines = accountLines;
         this.openItemLines = openItemLines;
         this.assetLines = assetLines;
         this.deferredLines = deferredLines;
+        this.wipLines = wipLines;
         this.lifecycle = lifecycle;
         this.ledger = ledger;
         this.locks = locks;
         this.assetCards = assetCards;
         this.deferredCards = deferredCards;
+        this.inventory = inventory;
+        this.manufacturing = manufacturing;
         this.platform = platform;
     }
 
@@ -104,7 +118,7 @@ public class OpeningBalanceService {
     @Transactional(readOnly = true)
     public Summary summary(UUID id) {
         OpeningBalance document = find(id);
-        return new Summary(document.lineCounts(), OpeningReconciliation.of(document));
+        return new Summary(document.lineCounts(), reconcile(document));
     }
 
     /** Số dòng từng phần và kết quả đối chiếu. */
@@ -132,6 +146,12 @@ public class OpeningBalanceService {
     @Transactional(readOnly = true)
     public Page<OpeningDeferredLine> deferredLines(UUID id, Pageable pageable) {
         return deferredLines.page(find(id).requireId(), pageable);
+    }
+
+    @PreAuthorize("hasAuthority('accounting.opening-balance:read')")
+    @Transactional(readOnly = true)
+    public Page<OpeningWipLine> wipLines(UUID id, Pageable pageable) {
+        return wipLines.page(find(id).requireId(), pageable);
     }
 
     @PreAuthorize("hasAuthority('accounting.opening-balance:read')")
@@ -192,6 +212,13 @@ public class OpeningBalanceService {
     @Transactional
     public OpeningBalance replaceDeferredItems(List<OpeningBalance.DeferredItem> lines) {
         return replace(OpeningSection.DEFERRED_EXPENSE, document -> document.addDeferredItems(lines));
+    }
+
+    /** Thay phần chi phí dở dang theo lệnh của chứng từ nháp. */
+    @PreAuthorize("hasAuthority('accounting.opening-balance:create')")
+    @Transactional
+    public OpeningBalance replaceWipItems(List<OpeningBalance.WipItem> lines) {
+        return replace(OpeningSection.WORK_IN_PROGRESS, document -> document.addWipItems(lines));
     }
 
     /**
@@ -321,7 +348,7 @@ public class OpeningBalanceService {
         if (document.accounts().isEmpty()) {
             throw invalid("Chưa có số dư tài khoản nào.", "accounts", "Nạp tệp số dư tài khoản trước khi trình.");
         }
-        OpeningReconciliation.Result reconciliation = OpeningReconciliation.of(document);
+        OpeningReconciliation.Result reconciliation = reconcile(document);
         if (!reconciliation.ok()) {
             throw new BusinessException(
                     AccountingErrorCode.OPENING_BALANCE_MISMATCH,
@@ -348,6 +375,12 @@ public class OpeningBalanceService {
         if (!taken.isEmpty()) {
             throw new BusinessException(AccountingErrorCode.OPENING_BALANCE_INVALID, "Có mã thẻ đã được dùng.", taken);
         }
+    }
+
+    /** Đối chiếu, với giá trị bán thành phẩm của phiếu nhập tồn đầu kỳ đã ghi sổ ở ngày chuyển đổi. */
+    private OpeningReconciliation.Result reconcile(OpeningBalance document) {
+        return OpeningReconciliation.of(
+                document, inventory.openingValue(AccountingGroup.SEMI_FINISHED, document.getDocDate()));
     }
 
     private static void requireWellFormed(OpeningBalance document) {
@@ -440,20 +473,30 @@ public class OpeningBalanceService {
     /** Dòng bút toán, nguồn của từng dòng (để báo lỗi) và chứng từ gốc của khoản mở theo vị trí dòng. */
     private record Posting(List<LedgerLine> lines, List<String> sources, Map<Integer, OpenItemOrigin> origins) {}
 
-    /** Số dư tài khoản, trừ 131/331 (thay bằng từng hóa đơn có đối tượng: tổng bằng nhau vì đối chiếu đã khớp). */
-    private static Posting posting(OpeningBalance document) {
+    /**
+     * Số dư tài khoản, trừ 131/331 (thay bằng từng hóa đơn có đối tượng: tổng bằng nhau vì đối chiếu đã khớp). Phần dở dang của 154 tách
+     * thành từng dòng theo lệnh ở đơn vị phân xưởng; phần còn lại, không mang lệnh, là bán thành phẩm trong kho.
+     */
+    private Posting posting(OpeningBalance document) {
         List<LedgerLine> lines = new ArrayList<>();
         List<String> sources = new ArrayList<>();
         Map<Integer, OpenItemOrigin> origins = new HashMap<>();
         String text = document.getDescription();
+        List<OpeningBalance.WipItem> wip = document.wipItems();
+        Map<String, BigDecimal> wipByAccount = new HashMap<>();
+        for (OpeningBalance.WipItem item : wip) {
+            wipByAccount.merge(item.accountCode(), item.total(), BigDecimal::add);
+        }
         List<OpeningBalance.AccountBalance> accounts = document.accounts();
         for (int i = 0; i < accounts.size(); i++) {
             OpeningBalance.AccountBalance account = accounts.get(i);
-            if (OpeningRules.partnerOf(account.accountCode()) == null) {
+            BigDecimal inProgress = wipByAccount.getOrDefault(account.accountCode(), BigDecimal.ZERO);
+            boolean allInProgress = inProgress.signum() > 0 && inProgress.compareTo(account.debit()) == 0;
+            if (OpeningRules.partnerOf(account.accountCode()) == null && !allInProgress) {
                 String description = account.description();
                 lines.add(new LedgerLine(
                         account.accountCode(),
-                        account.debit(),
+                        account.debit().subtract(inProgress),
                         account.credit(),
                         description == null ? text : description,
                         null,
@@ -476,6 +519,27 @@ public class OpeningBalanceService {
                     item.partnerId(),
                     null));
             sources.add("openItems[" + i + "]");
+        }
+        Map<UUID, UUID> workshops = manufacturing
+                .orders(wip.stream()
+                        .map(OpeningBalance.WipItem::productionOrderId)
+                        .collect(Collectors.toSet()))
+                .stream()
+                .collect(Collectors.toMap(ProductionOrderInfo::id, ProductionOrderInfo::orgUnitId));
+        for (int i = 0; i < wip.size(); i++) {
+            OpeningBalance.WipItem item = wip.get(i);
+            lines.add(new LedgerLine(
+                    item.accountCode(),
+                    item.total(),
+                    BigDecimal.ZERO,
+                    "Chi phí dở dang đầu kỳ",
+                    null,
+                    null,
+                    workshops.get(item.productionOrderId()),
+                    null,
+                    null,
+                    item.productionOrderId()));
+            sources.add("wipItems[" + i + "]");
         }
         return new Posting(lines, sources, origins);
     }

@@ -48,6 +48,8 @@ import vn.mep.sales.SalesApi;
  * <ul>
  *   <li><b>Lập và sửa:</b> công đoạn luôn chép từ quy trình hiệu lực ở ngày bắt đầu; dòng định mức chép từ BOM hiệu lực, trừ khi người
  *       lập gửi bộ dòng riêng (TK-2). Không có BOM hiệu lực thì {@code BOM_NOT_FOUND}.</li>
+ *   <li><b>Lệnh đang làm đầu kỳ</b> ({@link #createOpening}): chỉ phần còn lại, bản nháp không sửa được; giá tạm tính khi nhập kho phải là
+ *       giá kế hoạch vì định mức của lệnh chỉ còn một phần.</li>
  *   <li><b>Duyệt cấp cuối:</b> giữ nguyên vật liệu, có bao nhiêu giữ bấy nhiêu; phản hồi kèm mặt hàng thiếu.</li>
  *   <li><b>Đóng:</b> không còn phiếu kho hay phiếu báo công đoạn chưa ghi sổ; nhả giữ hàng. Không mở lại (TK-3).</li>
  * </ul>
@@ -181,8 +183,29 @@ public class ProductionOrderService {
     @Transactional
     public ProductionOrder create(OrderContent content) {
         requireScope("manufacturing.order:create", content.orgUnitId());
-        Resolved resolved = resolve(content);
+        Resolved resolved = resolve(content, false);
         return saved(new ProductionOrder(resolved.header(), resolved.materials(), resolved.operations()));
+    }
+
+    /**
+     * Lập lệnh nháp cho phần chưa nhập kho của một lệnh ở sổ cũ (mẫu nhập {@code OPENING_PRODUCTION_ORDER}, thiết kế GĐ 3 mục 10).
+     * {@code content.materials()} là vật tư còn phải xuất, có thể rỗng khi đã xuất hết; phế liệu dự kiến chép từ BOM.
+     *
+     * @throws BusinessException {@code ORDER_INVALID}, {@code BOM_NOT_FOUND}, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('manufacturing.order:create')")
+    @Transactional
+    public ProductionOrder createOpening(OrderContent content, String openingRef) {
+        requireScope("manufacturing.order:create", content.orgUnitId());
+        if (orders.existsByOpeningRef(openingRef)) {
+            throw new BusinessException(
+                    ManufacturingErrorCode.ORDER_INVALID,
+                    "Lệnh sản xuất không hợp lệ.",
+                    List.of(new FieldViolation("openingRef", "Lệnh " + openingRef + " của sổ cũ đã được nạp.")));
+        }
+        Resolved resolved = resolve(content, true);
+        return saved(
+                ProductionOrder.opening(resolved.header(), openingRef, resolved.materials(), resolved.operations()));
     }
 
     /** @throws BusinessException {@code ORDER_INVALID}, {@code BOM_NOT_FOUND}, {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE} */
@@ -192,9 +215,15 @@ public class ProductionOrderService {
         ProductionOrder order = orders.findForLineEdit(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(order, expectedVersion + 1);
         requireDraft(order);
+        if (order.isOpening()) {
+            // Sửa qua API dễ chép lại cả định mức của BOM, trong khi lệnh đầu kỳ chỉ còn một phần vật tư phải xuất.
+            throw new BusinessException(
+                    ManufacturingErrorCode.ORDER_INVALID,
+                    "Lệnh đang làm đầu kỳ không sửa được: xóa bản nháp rồi nhập lại từ tệp.");
+        }
         requireScope("manufacturing.order:create", order.getOrgUnitId());
         requireScope("manufacturing.order:create", content.orgUnitId());
-        Resolved resolved = resolve(content);
+        Resolved resolved = resolve(content, false);
         order.change(resolved.header(), resolved.materials(), resolved.operations());
         return saved(order);
     }
@@ -342,8 +371,11 @@ public class ProductionOrderService {
             List<ProductionOrderMaterial.Content> materials,
             List<ProductionOrderOperation.Content> operations) {}
 
-    /** Kiểm nội dung, tra BOM và quy trình hiệu lực ở ngày bắt đầu rồi dựng dòng định mức và công đoạn. */
-    private Resolved resolve(OrderContent content) {
+    /**
+     * Kiểm nội dung, tra BOM và quy trình hiệu lực ở ngày bắt đầu rồi dựng dòng định mức và công đoạn. {@code opening}: lệnh đầu kỳ,
+     * bộ dòng của người lập chỉ có vật tư còn phải xuất.
+     */
+    private Resolved resolve(OrderContent content, boolean opening) {
         List<FieldViolation> violations = new ArrayList<>();
         if (!positive(content.quantity())) {
             violations.add(new FieldViolation("quantity", "Số lượng lớn hơn 0, tối đa bốn chữ số lẻ."));
@@ -363,15 +395,19 @@ public class ProductionOrderService {
                 .orElseThrow(() -> new BusinessException(
                         ManufacturingErrorCode.BOM_NOT_FOUND,
                         "Mặt hàng chưa có BOM hiệu lực ở ngày bắt đầu " + content.startDate() + "."));
-        List<MaterialInput> inputs = content.materials() == null
-                ? bom.sortedLines().stream()
-                        .map(line -> new MaterialInput(
-                                line.getKind(),
-                                line.getItemId(),
-                                line.requiredFor(content.quantity()),
-                                line.getEstimatedUnitValue()))
-                        .toList()
-                : content.materials();
+        List<MaterialInput> norm = bom.sortedLines().stream()
+                .map(line -> new MaterialInput(
+                        line.getKind(),
+                        line.getItemId(),
+                        line.requiredFor(content.quantity()),
+                        line.getEstimatedUnitValue()))
+                .toList();
+        List<MaterialInput> inputs = new ArrayList<>(content.materials() == null ? norm : content.materials());
+        if (opening) {
+            norm.stream().filter(line -> line.kind() == BomLineKind.SCRAP).forEach(inputs::add);
+        } else if (inputs.stream().noneMatch(line -> line.kind() == BomLineKind.MATERIAL)) {
+            violations.add(new FieldViolation("materials", "Lệnh cần ít nhất một dòng vật tư."));
+        }
         List<ProductionOrderMaterial.Content> materials = checkMaterials(content.itemId(), inputs, violations);
         throwIfAny(violations);
         Routing routing =
@@ -406,9 +442,6 @@ public class ProductionOrderService {
 
     private List<ProductionOrderMaterial.Content> checkMaterials(
             UUID productId, List<MaterialInput> inputs, List<FieldViolation> violations) {
-        if (inputs.stream().noneMatch(line -> line.kind() == BomLineKind.MATERIAL)) {
-            violations.add(new FieldViolation("materials", "Lệnh cần ít nhất một dòng vật tư."));
-        }
         Set<String> seen = new HashSet<>();
         List<ProductionOrderMaterial.Content> lines = new ArrayList<>();
         for (int i = 0; i < inputs.size(); i++) {
@@ -443,7 +476,7 @@ public class ProductionOrderService {
         return lines;
     }
 
-    private static @Nullable String materialProblem(UUID productId, UUID itemId, @Nullable ItemInfo item) {
+    static @Nullable String materialProblem(UUID productId, UUID itemId, @Nullable ItemInfo item) {
         if (item == null) {
             return "Không có mặt hàng này.";
         }

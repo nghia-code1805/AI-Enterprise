@@ -73,6 +73,12 @@ public interface InventoryApi {
     List<StockValue> valuation(LocalDate date);
 
     /**
+     * Giá trị các phiếu nhập tồn đầu kỳ ({@code OPENING}) ngày {@code date} đã ghi sổ và chưa bị đảo, của mặt hàng thuộc nhóm hạch toán
+     * {@code group}. {@code accounting} dùng để đối chiếu số dư 154 đầu kỳ (thiết kế GĐ 3 mục 10); không kiểm quyền xem giá vốn.
+     */
+    BigDecimal openingValue(AccountingGroup group, LocalDate date);
+
+    /**
      * Dòng chảy của các mặt hàng trong tháng {@code month}, cho giá thành (thiết kế GĐ 3 mục 9.4): tồn cuối tháng theo từng kho và số
      * xuất ròng trong tháng theo nơi đi. Chuyển kho không phải là xuất; phiếu đảo và hàng trả lại trừ vào nơi đi của nó. Số lượng theo
      * đơn vị cơ sở; kho hết hàng và nơi đi bằng 0 không có mặt. Mỗi mặt hàng xin một phần tử.
@@ -94,9 +100,12 @@ public interface InventoryApi {
      * Chênh lệch giá thành của hàng còn tồn cuối tháng ở một kho; mỗi (mặt hàng, kho) một phần.
      *
      * @param quantity số tồn cuối tháng, lớn hơn 0
+     * @param produced số nhập kho từ sản xuất trong tháng của mặt hàng, trên mọi kho, lớn hơn 0; với FIFO chênh lệch chỉ thuộc về
+     *                 chừng đó hàng mới nhất của mỗi kho, vì hàng cũ hơn đã có giá thành của tháng trước
      * @param amount   chênh lệch VND (âm hoặc dương)
      */
-    record ProductionVariance(UUID itemId, UUID warehouseId, BigDecimal quantity, BigDecimal amount) {}
+    record ProductionVariance(
+            UUID itemId, UUID warehouseId, BigDecimal quantity, BigDecimal produced, BigDecimal amount) {}
 
     /**
      * Một thay đổi sau cuối tháng. Có kho: giá trị tồn của kho đó đổi thêm {@code amount}. Có lệnh: vào nguyên vật liệu của lệnh. Không

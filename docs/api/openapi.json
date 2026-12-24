@@ -9312,6 +9312,42 @@
         ],
         "type" : "object"
       },
+      "OpeningWipLineView" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "laborAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "materialAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overheadAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "productionOrderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "laborAmount",
+          "lineNo",
+          "materialAmount",
+          "overheadAmount",
+          "productionOrderId"
+        ],
+        "type" : "object"
+      },
       "OperationReportApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -11478,6 +11514,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/OpeningOpenItemLineView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultOpeningWipLineView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningWipLineView"
             },
             "type" : "array"
           },
@@ -14319,6 +14389,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "openingRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -14347,6 +14423,7 @@
           "dueDate",
           "id",
           "itemId",
+          "openingRef",
           "orgUnitId",
           "quantity",
           "startDate",
@@ -14416,6 +14493,12 @@
             },
             "type" : "array"
           },
+          "openingRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "operations" : {
             "items" : {
               "$ref" : "#/components/schemas/ProductionOrderOperationView"
@@ -14481,6 +14564,7 @@
           "itemId",
           "materialWarehouseId",
           "materials",
+          "openingRef",
           "operations",
           "orgUnitId",
           "quantity",
@@ -34539,6 +34623,55 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/OpeningBalanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "opening-balance-controller"
+        ]
+      }
+    },
+    "/api/opening-balances/{id}/wip-lines" : {
+      "get" : {
+        "operationId" : "wipLines",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultOpeningWipLineView"
                 }
               }
             },

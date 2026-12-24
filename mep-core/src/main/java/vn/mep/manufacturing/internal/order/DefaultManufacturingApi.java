@@ -82,6 +82,16 @@ class DefaultManufacturingApi implements ManufacturingApi {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<UUID> orderIdByOpeningRef(String openingRef) {
+        return jdbc.sql(
+                        "select id from mfg.production_order where lower(opening_ref) = lower(:ref) and status = 'APPROVED'")
+                .param("ref", openingRef)
+                .query(UUID.class)
+                .optional();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public Optional<OrderOperation> operation(UUID operationId) {
         return jdbc.sql("select p.id as operation_id, p.op_no, p.name as operation_name, " + ORDER_COLUMNS
                         + " from mfg.production_order_operation p join mfg.production_order o on o.id = p.production_order_id"

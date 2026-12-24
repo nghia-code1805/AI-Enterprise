@@ -267,7 +267,33 @@ Ví dụ riêng, `QualityIT` kiểm đúng các số này. Mua 10 thùng gỗ, m
 - Lệnh 10 khung: đạt 8, không đạt 2 thì tồn tăng 8, lệnh ghi đã nhập 8 và hỏng 2.
 - Phiếu kiểm tra có 3 thùng không đạt: hai NCR mỗi phiếu 2 thùng thì phiếu sau bị từ chối.
 
-## 11. Phần chưa có và điểm [CM]
+## 11. Dữ liệu đầu kỳ
 
-- Số liệu đầu kỳ thêm cùng lát 6.
+Ví dụ riêng, tenant khác. `OpeningProductionIT` kiểm đúng các số này. Ngày chuyển đổi 01/02/2027. Ghế `GHE` dùng 4 kg `GO`, phế liệu dự kiến 0,1 kg `PL`; không có quy trình công đoạn.
+
+**Lệnh đang làm và dở dang:**
+
+| Lệnh cũ | Còn phải nhập | `GO` còn phải xuất | NVL | Nhân công | Chung | Cộng |
+|---|---|---|---|---|---|---|
+| `LSX-88` | 100 | 150 | 5.000.000 | 1.200.000 | 800.000 | 7.000.000 |
+| `LSX-89` | 20 | 0 | 1.600.000 | 300.000 | 100.000 | 2.000.000 |
+
+**Tồn đầu kỳ:** `GO` 300 kg = 6.000.000; `KHUNG` (bán thành phẩm) 10 cái = 2.400.000.
+
+**Số dư:** Nợ 112 100.000.000; 152 6.000.000; 154 11.400.000. Có 41111 117.400.000. Đối chiếu 154: 7.000.000 + 2.000.000 + 2.400.000 = 11.400.000. Bút toán đầu kỳ tách 154 thành ba dòng: `LSX-88` 7.000.000, `LSX-89` 2.000.000, không lệnh 2.400.000.
+
+**Tháng 2:** `LSX-88` xuất nốt 150 `GO` (3.000.000), nhập 75 ghế. `LSX-89` nhập đủ 20 ghế rồi đóng. Giá kế hoạch 100.000. 622 là 2.000.000, 6271 là 1.000.000, chia theo 621 nên vào `LSX-88` cả.
+
+| | `LSX-88` | `LSX-89` |
+|---|---|---|
+| Dở dang đầu (NVL; nhân công; chung) | 5.000.000; 1.200.000; 800.000 | 1.600.000; 300.000; 100.000 |
+| 621; 622; 627 | 3.000.000; 2.000.000; 1.000.000 | 0 |
+| Dở dang cuối theo NVL | 8.000.000 × 25 / 100 = 2.000.000 | 0 (đã đóng) |
+| Tổng giá thành | 11.000.000 | 2.000.000 |
+| Chênh lệch so với giá tạm | 3.500.000 | 0 |
+
+Cuối tháng: 95 `GHE` = 9.500.000 + 3.500.000 = 13.000.000; 154 của `LSX-88` còn 2.000.000. Nếu dở dang đầu không chia ba phần mà coi cả là NVL thì dở dang cuối là 2.500.000, nên ví dụ này kiểm được việc chia.
+
+## 12. Điểm [CM]
+
 - Kế toán đối chiếu TT99 trước khi dùng số liệu thật: phế liệu ghi giảm 154; chi phí vượt mức vào 632; bán thành phẩm trên 154; đánh giá dở dang theo NVL.

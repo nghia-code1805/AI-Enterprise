@@ -25,7 +25,7 @@ import vn.mep.platform.kernel.RetentionClass;
 /**
  * Chứng từ số dư đầu kỳ, ánh xạ {@code acc.opening_balance} (ADR 0045): loại {@value #DOCUMENT_TYPE}, số {@code SDDK-<năm>-<6 chữ
  * số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL} (người nạp tệp không duyệt được), luồng duyệt theo tổng Nợ của số dư
- * tài khoản. Mỗi tenant một chứng từ; ngày chứng từ là ngày chuyển đổi (ngày đầu tháng). Bốn phần dòng, mỗi phần chỉ thay cả phần
+ * tài khoản. Mỗi tenant một chứng từ; ngày chứng từ là ngày chuyển đổi (ngày đầu tháng). Năm phần dòng, mỗi phần chỉ thay cả phần
  * (một lô nhập ghi chính thức là một lần thay).
  */
 @Entity
@@ -124,6 +124,26 @@ public class OpeningBalance extends DocumentEntity {
         }
     }
 
+    /** Chi phí dở dang đầu kỳ của một lệnh sản xuất, chia nguyên vật liệu, nhân công, chung (tài khoản 154). */
+    public record WipItem(
+            UUID productionOrderId,
+            String accountCode,
+            BigDecimal materialAmount,
+            BigDecimal laborAmount,
+            BigDecimal overheadAmount) {
+        public WipItem {
+            Objects.requireNonNull(productionOrderId, "productionOrderId");
+            Objects.requireNonNull(accountCode, "accountCode");
+            Objects.requireNonNull(materialAmount, "materialAmount");
+            Objects.requireNonNull(laborAmount, "laborAmount");
+            Objects.requireNonNull(overheadAmount, "overheadAmount");
+        }
+
+        public BigDecimal total() {
+            return materialAmount.add(laborAmount).add(overheadAmount);
+        }
+    }
+
     @Column(name = "description", nullable = false)
     private String description;
 
@@ -138,6 +158,9 @@ public class OpeningBalance extends DocumentEntity {
 
     @OneToMany(mappedBy = "openingBalance", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OpeningDeferredLine> deferredLines = new ArrayList<>();
+
+    @OneToMany(mappedBy = "openingBalance", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OpeningWipLine> wipLines = new ArrayList<>();
 
     /** Dành cho JPA. */
     protected OpeningBalance() {
@@ -175,6 +198,10 @@ public class OpeningBalance extends DocumentEntity {
         content.put("openItems", openItems());
         content.put("assets", assets());
         content.put("deferredItems", deferredItems());
+        // Chỉ có mặt khi có dòng, để mã băm của chứng từ ghi sổ trước GĐ 3 không đổi.
+        if (!wipLines.isEmpty()) {
+            content.put("wipItems", wipItems());
+        }
         return content;
     }
 
@@ -206,6 +233,12 @@ public class OpeningBalance extends DocumentEntity {
                 .toList();
     }
 
+    public List<WipItem> wipItems() {
+        return sorted(wipLines, OpeningWipLine::getLineNo).stream()
+                .map(OpeningWipLine::content)
+                .toList();
+    }
+
     /**
      * Xóa mọi dòng của một phần. Hibernate chèn trước khi xóa trong một lần flush, nên người gọi flush sau bước này rồi mới
      * {@code add…}, không thì số dòng mới đụng chỉ mục duy nhất của số dòng cũ.
@@ -217,6 +250,7 @@ public class OpeningBalance extends DocumentEntity {
             case OPEN_ITEM -> openItemLines.clear();
             case FIXED_ASSET -> assetLines.clear();
             case DEFERRED_EXPENSE -> deferredLines.clear();
+            case WORK_IN_PROGRESS -> wipLines.clear();
         }
     }
 
@@ -248,6 +282,13 @@ public class OpeningBalance extends DocumentEntity {
         }
     }
 
+    void addWipItems(List<WipItem> items) {
+        requireDraft();
+        for (WipItem item : items) {
+            wipLines.add(new OpeningWipLine(this, wipLines.size() + 1, item));
+        }
+    }
+
     /** Số dòng của từng phần (cho phần đầu của chứng từ khi xem). */
     Map<OpeningSection, Integer> lineCounts() {
         Map<OpeningSection, Integer> counts = new LinkedHashMap<>();
@@ -255,6 +296,7 @@ public class OpeningBalance extends DocumentEntity {
         counts.put(OpeningSection.OPEN_ITEM, openItemLines.size());
         counts.put(OpeningSection.FIXED_ASSET, assetLines.size());
         counts.put(OpeningSection.DEFERRED_EXPENSE, deferredLines.size());
+        counts.put(OpeningSection.WORK_IN_PROGRESS, wipLines.size());
         return counts;
     }
 

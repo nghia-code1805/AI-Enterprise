@@ -72,6 +72,10 @@ public class ProductionOrder extends DocumentEntity {
     @Column(name = "rejected_quantity", nullable = false, updatable = false, precision = 19, scale = 4)
     private BigDecimal rejectedQuantity;
 
+    /** Số lệnh ở sổ cũ, chỉ có với lệnh đang làm nhập đầu kỳ. */
+    @Column(name = "opening_ref", updatable = false, length = 50)
+    private @Nullable String openingRef;
+
     @Column(name = "closed_on")
     private @Nullable LocalDate closedOn;
 
@@ -136,6 +140,17 @@ public class ProductionOrder extends DocumentEntity {
         replaceLines(materials, operations);
     }
 
+    /** Lệnh đang làm đầu kỳ: phần chưa nhập kho của lệnh số {@code openingRef} ở sổ cũ. */
+    static ProductionOrder opening(
+            Header header,
+            String openingRef,
+            List<ProductionOrderMaterial.Content> materials,
+            List<ProductionOrderOperation.Content> operations) {
+        ProductionOrder order = new ProductionOrder(header, materials, operations);
+        order.openingRef = openingRef;
+        return order;
+    }
+
     @Override
     public String documentType() {
         return DOCUMENT_TYPE;
@@ -168,6 +183,9 @@ public class ProductionOrder extends DocumentEntity {
         content.put("dueDate", dueDate);
         content.put("description", description);
         content.put("salesOrderLineId", salesOrderLineId);
+        if (openingRef != null) {
+            content.put("openingRef", openingRef);
+        }
         content.put(
                 "materials",
                 sortedMaterials().stream()
@@ -273,6 +291,14 @@ public class ProductionOrder extends DocumentEntity {
 
     public @Nullable UUID getSalesOrderLineId() {
         return salesOrderLineId;
+    }
+
+    public @Nullable String getOpeningRef() {
+        return openingRef;
+    }
+
+    public boolean isOpening() {
+        return openingRef != null;
     }
 
     public @Nullable LocalDate getClosedOn() {

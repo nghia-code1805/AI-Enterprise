@@ -385,3 +385,14 @@ Mỗi lát còn các việc cố định như GĐ 2 (mục 12 của [thiết k�
 - Hỏng cả lô thì dòng phiếu nhập không lập được (số lượng dòng phải lớn hơn 0, từ GĐ 2): bỏ dòng, ghi lỗi bằng NCR từ phiếu kiểm tra. Phiếu kiểm tra không ghim số lô.
 - `QualityApi` và gói `events` vẫn rỗng: chưa module nào cần đọc chất lượng.
 - API thêm: `InventoryApi.moveLine`, `ManufacturingApi.operation`. Mã lỗi: `MEP-QMS-PLAN-INVALID`, `-INSPECTION-INVALID`, `-NCR-INVALID` (422), `MEP-QMS-PLAN-INVALID-STATE`, `-INSPECTION-CONCLUDED`, `-INSPECTION-REQUIRED` (409).
+
+**Lát 6 (đầu kỳ và test cổng):**
+
+- Tệp lệnh đang làm có mỗi dòng một vật tư còn phải xuất; lệnh đã xuất hết vật tư có đúng một dòng để trống vật tư. Ngày lệnh và ngày bắt đầu là ngày chuyển đổi, phải là ngày đầu tháng; BOM và quy trình lấy bản hiệu lực ở ngày đó. Phế liệu dự kiến chép từ BOM theo số còn lại.
+- Lệnh đầu kỳ còn nháp không sửa được: xóa rồi nhập lại, như đơn bán đầu kỳ.
+- Nhập kho sản phẩm của lệnh đầu kỳ bắt buộc có giá kế hoạch (`MEP-MFG-PLANNED-COST-MISSING`): vật tư của lệnh chỉ là phần còn lại nên giá tạm tự tính sẽ thấp hơn thật.
+- `OPENING_WIP` chỉ nhận lệnh đầu kỳ **đã duyệt**, vì sổ cái chỉ nhận dòng của lệnh đã duyệt. Thứ tự nhập: lệnh đang làm (duyệt), tồn đầu kỳ (duyệt), chi phí dở dang, rồi trình chứng từ số dư.
+- Đối chiếu 154 so trên tổng các tài khoản 154, vì tồn kho không cho biết bán thành phẩm nằm ở tài khoản chi tiết nào; thêm một phép so theo tài khoản chi tiết khi dở dang của nó vượt số dư.
+- Ba phần dở dang đầu của tháng giá thành đầu tiên lấy từ chứng từ số dư đầu kỳ; từ tháng sau lấy từ bảng giá thành đã chốt.
+- **Sửa lỗi của lát 3b, do test cổng tìm ra:** với FIFO, chênh lệch giá thành từng chia cho mọi lớp nhập tới cuối tháng nên làm lệch cả lớp của tháng trước đã có giá đúng. Nay chỉ vào số hàng mới nhất của mỗi kho, nhiều nhất bằng số nhập từ sản xuất trong tháng; hàng cũ rời kho trước khi chốt không mang theo chênh lệch (đúng "hàng cũ xuất trước" của mục 9.4). Tổng tồn và sổ cái cuối tháng không đổi; bình quân di động không đổi.
+- API thêm: `ManufacturingApi.orderIdByOpeningRef`, `InventoryApi.openingValue`, `GET /api/opening-balances/{id}/wip-lines`. Không thêm mã lỗi, quyền hay loại sự kiện.

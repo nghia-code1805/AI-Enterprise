@@ -5,8 +5,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -366,6 +369,10 @@ public class CostingRunService {
                                     .map(LedgerLine::reversed)
                                     .toList()));
         }
+        Map<UUID, BigDecimal> produced = new HashMap<>();
+        run.sheets()
+                .forEach(sheet ->
+                        produced.merge(sheet.itemId(), sheet.received().max(BigDecimal.ZERO), BigDecimal::add));
         List<InventoryApi.ProductionVariance> parts = new ArrayList<>();
         for (Costing.Variance part : run.variances()) {
             UUID warehouse = part.warehouseId();
@@ -374,6 +381,7 @@ public class CostingRunService {
                         part.itemId(),
                         warehouse,
                         part.quantity(),
+                        Objects.requireNonNull(produced.get(part.itemId())),
                         original == null ? part.amount() : part.amount().negate()));
             }
         }

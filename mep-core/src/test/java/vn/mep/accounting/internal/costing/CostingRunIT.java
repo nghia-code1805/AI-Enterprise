@@ -602,6 +602,52 @@ class CostingRunIT {
         assertReconciled(p, MONTH_END);
     }
 
+    /**
+     * FIFO: 60 ghế tháng 6 đã có giá thành 27.000.000. Tháng 7 làm 20 ghế, giá tạm 8.800.000, giá thành 7.700.000. Đầu tháng 8 chuyển 60
+     * ghế cũ đi trước khi chốt tháng 7: chênh lệch −1.100.000 vẫn thuộc về 20 ghế mới còn trong kho, không theo ghế cũ.
+     */
+    @Test
+    void underFifoTheVarianceStaysWithTheGoodsMadeInTheMonth() {
+        Plant p = plant();
+        long version = as(p, p.maker(), () -> policies.current().version(), POLICY);
+        as(p, p.maker(), () -> policies.change(version, CostingMethod.FIFO), POLICY);
+        Example e = example(p);
+        drain();
+        clock.setInstant(Instant.parse("2026-07-03T03:00:00Z"));
+        approve(p, submittedJune(p));
+        LocalDate july = LocalDate.of(2026, 7, 10);
+        clock.setInstant(Instant.parse("2026-07-10T03:00:00Z"));
+        postMove(p, july, e.b(), MoveType.PRODUCTION_RECEIPT, product(e.b(), "20"));
+        as(
+                p,
+                p.maker(),
+                () -> orders.close(
+                        e.b().requireId(),
+                        Objects.requireNonNull(orders.get(e.b().requireId()).getVersion()),
+                        july,
+                        null),
+                PLANNER);
+        cost(p, "622", "1000000", e.b(), LocalDate.of(2026, 7, 31));
+        clock.setInstant(Instant.parse("2026-08-01T03:00:00Z"));
+        transfer(p, p.chair(), LocalDate.of(2026, 8, 1), "60");
+        drain();
+        assertThat(value(p, p.chair(), p.store())).isEqualTo("27000000");
+        assertThat(value(p, p.chair(), p.warehouse())).isEqualTo("8800000");
+
+        clock.setInstant(Instant.parse("2026-08-03T03:00:00Z"));
+        Reply created = costing(p, postJson(RUNS, body(p, 7, "", "")));
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+        String uri = RUNS + "/" + created.text("id");
+        costing(p, postJson(uri + "/submit", "{}"));
+        assertThat(approve(p, uri).text("status")).isEqualTo("POSTED");
+
+        assertThat(value(p, p.chair(), p.store())).as("60 ghế tháng 6").isEqualTo("27000000");
+        assertThat(value(p, p.chair(), p.warehouse())).as("20 ghế tháng 7").isEqualTo("7700000");
+        assertThat(entry(e, uri, LedgerSource.COSTING_LATE)).isEmpty();
+        assertBooksAgree(p);
+        assertReconciled(p, LocalDate.of(2026, 7, 31));
+    }
+
     @Test
     void aStockMoveAndTheCostingOfItsMonthCannotBothBePosted() {
         Example e = example();
@@ -689,13 +735,17 @@ class CostingRunIT {
     }
 
     private void transferFrames(Plant p, LocalDate date, String quantity) {
+        transfer(p, p.frame(), date, quantity);
+    }
+
+    private void transfer(Plant p, UUID item, LocalDate date, String quantity) {
         StockMoveService.LineInput line = new StockMoveService.LineInput(
-                null, p.frame(), p.piece(), dec(quantity), null, null, null, null, null, null);
+                null, item, p.piece(), dec(quantity), null, null, null, null, null, null);
         StockMove draft = as(
                 p,
                 p.maker(),
                 () -> moves.create(new StockMoveService.ManualInput(
-                        MoveType.TRANSFER, date, p.warehouse(), p.store(), "Chuyển khung", List.of(line))),
+                        MoveType.TRANSFER, date, p.warehouse(), p.store(), "Chuyển kho", List.of(line))),
                 PLANNER);
         approveMove(p, as(p, p.maker(), () -> moves.submit(draft.requireId(), null), PLANNER));
     }

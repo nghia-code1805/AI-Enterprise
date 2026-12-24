@@ -58,7 +58,9 @@ class CostingInputs {
         LocalDate end = month.atEndOfMonth();
         List<Costing.LedgerCost> costs = ledger.costs(end);
         Map<UUID, CostingLedgerReader.OrderWip> wip = ledger.workInProgress(end);
-        Map<UUID, Costing.Parts> last = ledger.lastClosing(month.atDay(1));
+        // Lệnh đang làm đầu kỳ chưa có bảng giá thành nào: ba phần lấy từ chứng từ số dư đầu kỳ.
+        Map<UUID, Costing.Parts> last = new HashMap<>(ledger.openingBalance());
+        last.putAll(ledger.lastClosing(month.atDay(1)));
 
         List<ProductionActivity> activity = manufacturing.activity(month);
         Set<UUID> madeItems = new HashSet<>();

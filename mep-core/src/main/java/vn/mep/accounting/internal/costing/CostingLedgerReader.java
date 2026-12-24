@@ -106,6 +106,26 @@ class CostingLedgerReader {
                         """).query(LocalDate.class).optional();
     }
 
+    /** Chi phí dở dang đầu kỳ theo lệnh của chứng từ số dư đầu kỳ đã ghi sổ (thiết kế GĐ 3 mục 10). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Map<UUID, Costing.Parts> openingBalance() {
+        Map<UUID, Costing.Parts> result = new HashMap<>();
+        jdbc.sql("""
+                        select l.production_order_id, l.material_amount, l.labor_amount, l.overhead_amount
+                        from acc.opening_balance_wip_line l
+                        join acc.opening_balance b on b.tenant_id = l.tenant_id and b.id = l.opening_balance_id
+                        where b.status = 'POSTED'
+                        """).query(rs -> {
+            result.put(
+                    rs.getObject("production_order_id", UUID.class),
+                    new Costing.Parts(
+                            rs.getBigDecimal("material_amount"),
+                            rs.getBigDecimal("labor_amount"),
+                            rs.getBigDecimal("overhead_amount")));
+        });
+        return result;
+    }
+
     /** Dở dang cuối trên bảng giá thành đã ghi sổ còn hiệu lực gần nhất trước {@code date}, theo lệnh. */
     @Transactional(propagation = Propagation.MANDATORY)
     Map<UUID, Costing.Parts> lastClosing(LocalDate date) {

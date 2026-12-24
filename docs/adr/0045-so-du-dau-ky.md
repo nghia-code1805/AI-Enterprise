@@ -85,3 +85,12 @@ Kế toán cần đối chiếu với TT99:
 
 - cách chuyển số dư 4212 sang năm (hiện để kế toán tự kết chuyển 4212 → 4211);
 - cách xử lý tiền ứng trước của khách hàng và nhà cung cấp nằm ở bên ngược của 131/331 (hiện là hóa đơn có số ở bên Có của 131).
+
+## Cập nhật 2026-12-24: phần thứ năm, chi phí dở dang (GĐ 3 lát 6)
+
+Chứng từ có thêm phần chi phí dở dang theo lệnh sản xuất: mẫu nhập `OPENING_WIP`, bảng `acc.opening_balance_wip_line`, mỗi lệnh đang làm đầu kỳ một dòng, chia nguyên vật liệu, nhân công, chung (thiết kế GĐ 3 mục 10).
+
+- Đối chiếu thêm một vùng: tổng dở dang theo lệnh cộng giá trị bán thành phẩm của phiếu nhập tồn đầu kỳ đã ghi sổ phải bằng số dư 154.
+- Bút toán `OPENING` tách dòng 154 theo lệnh, như 131 và 331 tách theo hóa đơn; phần không mang lệnh là bán thành phẩm trong kho.
+- Tenant không có 154 thì không đổi gì; mã băm của chứng từ ghi sổ trước đó giữ nguyên.
+- Tenant đã ghi sổ số dư đầu kỳ từ trước thì không thêm được phần này: ghi dở dang của lệnh bằng phiếu kế toán (dòng 154 mang lệnh). Phần đó vào giá thành như nguyên vật liệu.

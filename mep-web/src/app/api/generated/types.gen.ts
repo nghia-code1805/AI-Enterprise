@@ -2057,6 +2057,15 @@ export type OpeningOpenItemLineView = {
     partnerType: PartnerType;
 };
 
+export type OpeningWipLineView = {
+    accountCode: string;
+    laborAmount: string;
+    lineNo: number;
+    materialAmount: string;
+    overheadAmount: string;
+    productionOrderId: string;
+};
+
 export type OperationReportApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -2554,6 +2563,14 @@ export type PageResultOpeningDeferredLineView = {
 
 export type PageResultOpeningOpenItemLineView = {
     items: Array<OpeningOpenItemLineView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultOpeningWipLineView = {
+    items: Array<OpeningWipLineView>;
     page: number;
     size: number;
     totalItems: number;
@@ -3218,6 +3235,7 @@ export type ProductionOrderSummaryView = {
     dueDate: string;
     id: string;
     itemId: string;
+    openingRef: string | null;
     orgUnitId: string;
     quantity: string;
     startDate: string;
@@ -3238,6 +3256,7 @@ export type ProductionOrderView = {
     itemId: string;
     materialWarehouseId: string;
     materials: Array<ProductionOrderMaterialView>;
+    openingRef: string | null;
     operations: Array<ProductionOrderOperationView>;
     orgUnitId: string;
     quantity: string;
@@ -12175,6 +12194,35 @@ export type Submit14Responses = {
 };
 
 export type Submit14Response = Submit14Responses[keyof Submit14Responses];
+
+export type WipLinesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        pageQuery: PageQuery;
+    };
+    url: '/api/opening-balances/{id}/wip-lines';
+};
+
+export type WipLinesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type WipLinesError = WipLinesErrors[keyof WipLinesErrors];
+
+export type WipLinesResponses = {
+    /**
+     * OK
+     */
+    200: PageResultOpeningWipLineView;
+};
+
+export type WipLinesResponse = WipLinesResponses[keyof WipLinesResponses];
 
 export type List24Data = {
     body?: never;

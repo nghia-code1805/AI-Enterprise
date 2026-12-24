@@ -24,6 +24,10 @@ interface ProductionOrderRepository extends JpaRepository<ProductionOrder, UUID>
     @Query("select o from ProductionOrder o where o.id = :id")
     Optional<ProductionOrder> findForUpdate(@Param("id") UUID id);
 
+    /** Số lệnh ở sổ cũ đã nạp chưa, không phân biệt hoa thường. */
+    @Query("select count(o) > 0 from ProductionOrder o where lower(o.openingRef) = lower(:ref)")
+    boolean existsByOpeningRef(@Param("ref") String ref);
+
     Page<ProductionOrder> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
 
     Page<ProductionOrder> findByDocDateBetweenAndStatus(

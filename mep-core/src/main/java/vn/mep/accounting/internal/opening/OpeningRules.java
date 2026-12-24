@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.platform.kernel.FieldViolation;
@@ -56,6 +57,10 @@ final class OpeningRules {
 
     static boolean isDeferredAccount(String code) {
         return code.startsWith("242");
+    }
+
+    static boolean isWipAccount(String code) {
+        return code.startsWith("154");
     }
 
     /** Tài khoản chi phí nhận khấu hao hoặc phân bổ: 627, 641, 642. */
@@ -143,6 +148,18 @@ final class OpeningRules {
                 violations.add(new FieldViolation(prefix + v.field(), v.message()));
             }
         }
+        Set<UUID> orders = new HashSet<>();
+        List<OpeningBalance.WipItem> wip = document.wipItems();
+        for (int i = 0; i < wip.size(); i++) {
+            String prefix = "wipItems[" + i + "].";
+            OpeningBalance.WipItem item = wip.get(i);
+            if (!orders.add(item.productionOrderId())) {
+                violations.add(new FieldViolation(prefix + "productionOrderId", "Lệnh đã có ở dòng trước."));
+            }
+            for (FieldViolation v : wipProblems(item)) {
+                violations.add(new FieldViolation(prefix + v.field(), v.message()));
+            }
+        }
         return violations;
     }
 
@@ -203,6 +220,20 @@ final class OpeningRules {
         }
         if (item.remainingPeriods() < 1 || item.remainingPeriods() > MAX_MONTHS) {
             violations.add(new FieldViolation("remainingPeriods", "Số tháng còn phân bổ từ 1 đến " + MAX_MONTHS + "."));
+        }
+        return violations;
+    }
+
+    /** Lỗi dạng của chi phí dở dang một lệnh; trường là tên thành phần của {@link OpeningBalance.WipItem}. */
+    static List<FieldViolation> wipProblems(OpeningBalance.WipItem item) {
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!isWipAccount(item.accountCode())) {
+            violations.add(new FieldViolation("accountCode", "Chi phí dở dang phải là tài khoản bắt đầu bằng 154."));
+        }
+        if (!isVnd(item.materialAmount()) || !isVnd(item.laborAmount()) || !isVnd(item.overheadAmount())) {
+            violations.add(new FieldViolation("materialAmount", "Số tiền là số VND nguyên không âm."));
+        } else if (item.total().signum() == 0) {
+            violations.add(new FieldViolation("materialAmount", "Cần ít nhất một phần chi phí lớn hơn 0."));
         }
         return violations;
     }

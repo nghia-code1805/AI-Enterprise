@@ -15,7 +15,7 @@ import vn.mep.platform.kernel.FieldViolation;
 /**
  * Đối chiếu số dư đầu kỳ (mục 11.2 bước 3, ADR 0045): số dư tài khoản phải cân (Nợ = Có), và số chi tiết phải bằng số dư của từng
  * tài khoản có chi tiết: công nợ theo hóa đơn với 131/331, nguyên giá thẻ TSCĐ với 211/213, hao mòn thẻ với 2141/2143 (và mọi tài
- * khoản hao mòn thẻ dùng), số còn lại của thẻ 242 với 242. Tài khoản tiền không đối chiếu với quỹ (accounting không đọc finance).
+ * khoản hao mòn thẻ dùng), số còn lại của thẻ 242 với 242, dở dang theo lệnh cộng bán thành phẩm tồn đầu kỳ với 154 (thiết kế GĐ 3 mục 10). Tài khoản tiền không đối chiếu với quỹ (accounting không đọc finance).
  */
 final class OpeningReconciliation {
 
@@ -30,7 +30,9 @@ final class OpeningReconciliation {
         /** Tổng hao mòn thẻ với số dư Có 214. */
         ASSET_ACCUMULATED,
         /** Tổng số còn lại của thẻ với số dư Nợ 242. */
-        DEFERRED_EXPENSE
+        DEFERRED_EXPENSE,
+        /** Tổng dở dang theo lệnh cộng giá trị bán thành phẩm của phiếu nhập đầu kỳ với số dư Nợ 154. */
+        WORK_IN_PROGRESS
     }
 
     /**
@@ -63,15 +65,24 @@ final class OpeningReconciliation {
 
     private OpeningReconciliation() {}
 
-    static Result of(OpeningBalance document) {
-        return of(document.accounts(), document.openItems(), document.assets(), document.deferredItems());
+    /** @param semiFinished giá trị bán thành phẩm của phiếu nhập tồn đầu kỳ đã ghi sổ */
+    static Result of(OpeningBalance document, BigDecimal semiFinished) {
+        return of(
+                document.accounts(),
+                document.openItems(),
+                document.assets(),
+                document.deferredItems(),
+                document.wipItems(),
+                semiFinished);
     }
 
     static Result of(
             List<OpeningBalance.AccountBalance> accounts,
             List<OpeningBalance.OpenItem> openItems,
             List<OpeningBalance.Asset> assets,
-            List<OpeningBalance.DeferredItem> deferredItems) {
+            List<OpeningBalance.DeferredItem> deferredItems,
+            List<OpeningBalance.WipItem> wipItems,
+            BigDecimal semiFinished) {
         List<Check> checks = new ArrayList<>();
         BigDecimal debit =
                 accounts.stream().map(OpeningBalance.AccountBalance::debit).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -114,7 +125,44 @@ final class OpeningReconciliation {
                 deferredItems,
                 OpeningBalance.DeferredItem::deferredAccount,
                 OpeningBalance.DeferredItem::remainingAmount);
+        compareWorkInProgress(checks, accounts, wipItems, semiFinished);
         return new Result(List.copyOf(checks));
+    }
+
+    /**
+     * So trên tổng các tài khoản 154, vì bán thành phẩm trong kho không cho biết nằm ở tài khoản chi tiết nào; riêng tài khoản chi tiết
+     * có dở dang vượt số dư của nó thì báo thêm, không thì phần còn lại của bút toán thành số âm.
+     */
+    private static void compareWorkInProgress(
+            List<Check> checks,
+            List<OpeningBalance.AccountBalance> accounts,
+            List<OpeningBalance.WipItem> wipItems,
+            BigDecimal semiFinished) {
+        Map<String, BigDecimal> balances = new TreeMap<>();
+        for (OpeningBalance.AccountBalance account : accounts) {
+            if (OpeningRules.isWipAccount(account.accountCode())) {
+                balances.merge(account.accountCode(), account.net(), BigDecimal::add);
+            }
+        }
+        Map<String, BigDecimal> wip = new TreeMap<>();
+        for (OpeningBalance.WipItem item : wipItems) {
+            wip.merge(item.accountCode(), item.total(), BigDecimal::add);
+        }
+        BigDecimal balance = balances.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal detail = wip.values().stream().reduce(semiFinished, BigDecimal::add);
+        if (balances.isEmpty() && detail.signum() == 0) {
+            return;
+        }
+        Check total = new Check(Area.WORK_IN_PROGRESS, "154", balance, detail);
+        checks.add(total);
+        if (total.matches()) {
+            wip.forEach((code, amount) -> {
+                BigDecimal available = balances.getOrDefault(code, BigDecimal.ZERO);
+                if (amount.compareTo(available) > 0) {
+                    checks.add(new Check(Area.WORK_IN_PROGRESS, code, available, amount));
+                }
+            });
+        }
     }
 
     /**
@@ -157,6 +205,7 @@ final class OpeningReconciliation {
             case OPEN_ITEM -> "openItems";
             case ASSET_COST, ASSET_ACCUMULATED -> "assets";
             case DEFERRED_EXPENSE -> "deferredItems";
+            case WORK_IN_PROGRESS -> "wipItems";
         };
     }
 
@@ -172,6 +221,9 @@ final class OpeningReconciliation {
                 "Tài khoản " + account + ": số dư Có " + ledger + ", tổng hao mòn thẻ " + detail + ".";
             case DEFERRED_EXPENSE ->
                 "Tài khoản " + account + ": số dư " + ledger + ", tổng số còn lại của thẻ " + detail + ".";
+            case WORK_IN_PROGRESS ->
+                "Tài khoản " + account + ": số dư " + ledger
+                        + ", tổng dở dang theo lệnh và bán thành phẩm đã nhập tồn đầu kỳ " + detail + ".";
         };
     }
 }

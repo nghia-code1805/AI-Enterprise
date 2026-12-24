@@ -19,6 +19,9 @@ public interface ManufacturingApi {
     /** Các lệnh đã duyệt (kể cả đã đóng) theo id, xếp theo id; id không có hoặc chưa duyệt thì không có trong kết quả. */
     List<ProductionOrderInfo> orders(Set<UUID> productionOrderIds);
 
+    /** Lệnh đang làm đầu kỳ đã duyệt có số {@code openingRef} ở sổ cũ, không phân biệt hoa thường. */
+    Optional<UUID> orderIdByOpeningRef(String openingRef);
+
     /** Một công đoạn của lệnh đã duyệt (kể cả đã đóng); trống khi không có hoặc lệnh chưa duyệt. */
     Optional<OrderOperation> operation(UUID operationId);
 

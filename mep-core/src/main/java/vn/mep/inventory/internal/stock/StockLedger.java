@@ -9,7 +9,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -543,24 +545,34 @@ public class StockLedger {
     }
 
     /**
-     * Cộng {@code amount} vào giá trị tồn của một dòng đã khóa, FIFO chia cho các lớp của {@link #remainingFrom} theo số còn lại. Phần giảm
-     * không đưa tồn hay lớp nào xuống dưới 0.
+     * Cộng {@code amount} vào giá trị tồn của một dòng đã khóa. FIFO chia cho {@code newest} đơn vị mới nhất trong các lớp của
+     * {@link #remainingFrom} (kho còn ít hơn thì cả các lớp đó): lớp cũ hơn đã có giá đúng. Phần giảm không đưa tồn hay lớp nào xuống
+     * dưới 0.
      *
      * @return số thật sự đã cộng
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public BigDecimal addValue(BalanceKey key, LocalDate date, CostingMethod method, BigDecimal amount) {
+    public BigDecimal addValue(
+            BalanceKey key, LocalDate date, CostingMethod method, BigDecimal newest, BigDecimal amount) {
         Balance balance = balance(key);
         BigDecimal added = BigDecimal.ZERO;
         if (method == CostingMethod.FIFO) {
-            List<Layer> layers = layersUpTo(key, date);
+            List<Layer> layers = layersUpTo(key, date).reversed();
             if (!layers.isEmpty()) {
-                List<BigDecimal> shares = Shares.split(
-                        amount, layers.stream().map(Layer::remaining).toList());
+                List<BigDecimal> bearing = new ArrayList<>(layers.size());
+                BigDecimal left = newest;
+                for (Layer layer : layers) {
+                    BigDecimal units = layer.remaining().min(left);
+                    bearing.add(units);
+                    left = left.subtract(units);
+                }
+                List<BigDecimal> shares = Shares.split(amount, bearing);
                 for (int i = 0; i < layers.size(); i++) {
                     Layer layer = layers.get(i);
                     BigDecimal share = shares.get(i).max(layer.remainingValue().negate());
-                    addToLayer(layer.id(), share);
+                    if (share.signum() != 0) {
+                        addToLayer(layer.id(), share);
+                    }
                     added = added.add(share);
                 }
             }
@@ -929,6 +941,23 @@ public class StockLedger {
                         new BalanceKey(rs.getObject("item_id", UUID.class), rs.getObject("warehouse_id", UUID.class)),
                         rs.getBigDecimal("value")))
                 .list();
+    }
+
+    /** Giá trị phiếu nhập tồn đầu kỳ ngày {@code date} đã ghi sổ, chưa bị đảo, theo mặt hàng. */
+    public Map<UUID, BigDecimal> openingValues(LocalDate date) {
+        Map<UUID, BigDecimal> values = new HashMap<>();
+        jdbc.sql("""
+                        select l.item_id, sum(l.amount) as value
+                        from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                        where m.status = 'POSTED' and m.move_type = 'OPENING' and m.doc_date = :date
+                            and m.reversal_of_id is null
+                            and not exists (select 1 from inv.stock_move r
+                                where r.tenant_id = m.tenant_id and r.reversal_of_id = m.id and r.status = 'POSTED')
+                        group by l.item_id
+                        """).param("date", date).query(rs -> {
+            values.put(rs.getObject("item_id", UUID.class), rs.getBigDecimal("value"));
+        });
+        return values;
     }
 
     /** Số lượng tồn của một mặt hàng ở một kho tại một ngày. */

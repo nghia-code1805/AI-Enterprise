@@ -189,6 +189,7 @@ public class ProductionOrderController {
                 order.getDueDate(),
                 order.getClosedOn(),
                 order.getDescription(),
+                order.getOpeningRef(),
                 Objects.requireNonNull(order.getVersion(), "version"));
     }
 
@@ -210,6 +211,7 @@ public class ProductionOrderController {
                 order.getDueDate(),
                 order.getDescription(),
                 order.getSalesOrderLineId(),
+                order.getOpeningRef(),
                 progress.received(),
                 progress.rejected(),
                 order.getClosedOn(),
@@ -296,8 +298,10 @@ public class ProductionOrderController {
             LocalDate dueDate,
             @Nullable LocalDate closedOn,
             String description,
+            @Nullable String openingRef,
             long version) {}
 
+    /** {@code openingRef}: số lệnh ở sổ cũ của lệnh đang làm đầu kỳ. */
     public record ProductionOrderView(
             UUID id,
             @Nullable String docNo,
@@ -314,6 +318,7 @@ public class ProductionOrderController {
             LocalDate dueDate,
             String description,
             @Nullable UUID salesOrderLineId,
+            @Nullable String openingRef,
             BigDecimal receivedQuantity,
             BigDecimal rejectedQuantity,
             @Nullable LocalDate closedOn,

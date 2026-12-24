@@ -196,6 +196,17 @@ class DefaultInventoryApi implements InventoryApi {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal openingValue(AccountingGroup group, LocalDate date) {
+        Map<UUID, BigDecimal> values = ledger.openingValues(date);
+        Map<UUID, AccountingGroup> groups = masterData.accountingGroups(values.keySet());
+        return values.entrySet().stream()
+                .filter(value -> groups.get(value.getKey()) == group)
+                .map(Map.Entry::getValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public List<ProductionFlow> productionFlows(YearMonth month, Set<UUID> itemIds) {
         if (itemIds.isEmpty()) {
             return List.of();

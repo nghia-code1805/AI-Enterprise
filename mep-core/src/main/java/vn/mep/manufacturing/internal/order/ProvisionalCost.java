@@ -17,7 +17,7 @@ import vn.mep.platform.kernel.BusinessException;
 /**
  * Giá tạm tính của sản phẩm nhập từ lệnh (thiết kế GĐ 3 mục 5.4), VND cho một đơn vị cơ sở, scale 4: giá kế hoạch hiệu lực ở ngày phiếu;
  * không có thì tính từ định mức của lệnh theo giá tồn hiện tại, trừ phế liệu dự kiến, cộng đơn giá khoán các công đoạn. Vật tư hết tồn lấy
- * giá xuất bình quân của chính lệnh. Chứng từ giá thành điều chỉnh về giá thật cuối tháng.
+ * giá xuất bình quân của chính lệnh. Lệnh đang làm đầu kỳ phải có giá kế hoạch: định mức của nó chỉ là vật tư còn phải xuất. Chứng từ giá thành điều chỉnh về giá thật cuối tháng.
  */
 @Component
 class ProvisionalCost {
@@ -42,6 +42,11 @@ class ProvisionalCost {
     }
 
     private BigDecimal computed(OrderCounters.OrderRow order) {
+        if (order.opening()) {
+            throw new BusinessException(
+                    ManufacturingErrorCode.PLANNED_COST_MISSING,
+                    "Sản phẩm của lệnh đang làm đầu kỳ chưa có giá kế hoạch: kế toán nhập giá kế hoạch rồi thử lại.");
+        }
         BigDecimal materials = BigDecimal.ZERO;
         for (OrderCounters.MaterialRow line : counters.materials(order.id())) {
             BigDecimal estimate = line.estimatedUnitValue();

@@ -34,7 +34,7 @@ import vn.mep.platform.kernel.SortableBy;
 
 /**
  * Chứng từ số dư đầu kỳ ({@code /api/opening-balances}, ADR 0045). Dòng nạp bằng khung nhập ({@code POST /api/import-batches} với
- * loại {@code OPENING_ACCOUNT}, {@code OPENING_OPEN_ITEM}, {@code OPENING_FIXED_ASSET}, {@code OPENING_DEFERRED_EXPENSE}), không có
+ * loại {@code OPENING_ACCOUNT}, {@code OPENING_OPEN_ITEM}, {@code OPENING_FIXED_ASSET}, {@code OPENING_DEFERRED_EXPENSE}, {@code OPENING_WIP}), không có
  * API sửa dòng. Quyền kiểm ở {@link OpeningBalanceService}; xóa, duyệt và trả về cần {@code If-Match}.
  */
 @RestController
@@ -158,6 +158,25 @@ public class OpeningBalanceController {
         });
     }
 
+    @GetMapping("/{id}/wip-lines")
+    public PageResult<OpeningWipLineView> wipLines(
+            @PathVariable UUID id,
+            @SortableBy(
+                            value = {"lineNo"},
+                            defaultSort = "lineNo,asc")
+                    PageQuery pageQuery) {
+        return PageResult.of(service.wipLines(id, pageQuery.toPageable())).map(line -> {
+            OpeningBalance.WipItem c = line.content();
+            return new OpeningWipLineView(
+                    line.getLineNo(),
+                    c.productionOrderId(),
+                    c.accountCode(),
+                    c.materialAmount(),
+                    c.laborAmount(),
+                    c.overheadAmount());
+        });
+    }
+
     /** Xóa bản nháp cùng mọi dòng, để làm lại. */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
@@ -237,7 +256,7 @@ public class OpeningBalanceController {
 
     /**
      * Một phép đối chiếu: {@code area} là {@code BALANCE} (tổng Nợ với tổng Có), {@code OPEN_ITEM}, {@code ASSET_COST},
-     * {@code ASSET_ACCUMULATED} hoặc {@code DEFERRED_EXPENSE}; {@code ledger} theo số dư tài khoản, {@code detail} cộng từ chi tiết.
+     * {@code ASSET_ACCUMULATED}, {@code DEFERRED_EXPENSE} hoặc {@code WORK_IN_PROGRESS}; {@code ledger} theo số dư tài khoản, {@code detail} cộng từ chi tiết.
      */
     public record OpeningBalanceCheckView(
             String area, @Nullable String accountCode, BigDecimal ledger, BigDecimal detail, boolean matches) {}
@@ -295,4 +314,12 @@ public class OpeningBalanceController {
             String expenseAccount,
             BigDecimal remainingAmount,
             int remainingPeriods) {}
+
+    public record OpeningWipLineView(
+            int lineNo,
+            UUID productionOrderId,
+            String accountCode,
+            BigDecimal materialAmount,
+            BigDecimal laborAmount,
+            BigDecimal overheadAmount) {}
 }

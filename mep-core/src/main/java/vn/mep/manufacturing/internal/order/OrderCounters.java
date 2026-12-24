@@ -47,7 +47,8 @@ class OrderCounters {
             UUID materialWarehouseId,
             UUID receiptWarehouseId,
             BigDecimal receivedQuantity,
-            BigDecimal rejectedQuantity) {}
+            BigDecimal rejectedQuantity,
+            boolean opening) {}
 
     /** Dòng định mức đọc mới, số lượng theo đơn vị cơ sở. */
     record MaterialRow(
@@ -262,7 +263,7 @@ class OrderCounters {
         return jdbc.sql("""
                         select id, status, closed_on is not null as closed, org_unit_id, item_id, quantity,
                             routing_id is not null as routed, material_warehouse_id, receipt_warehouse_id, received_quantity,
-                            rejected_quantity
+                            rejected_quantity, opening_ref is not null as opening
                         from mfg.production_order where id = :id""" + lockClause)
                 .param("id", orderId)
                 .query((rs, row) -> new OrderRow(
@@ -276,7 +277,8 @@ class OrderCounters {
                         rs.getObject("material_warehouse_id", UUID.class),
                         rs.getObject("receipt_warehouse_id", UUID.class),
                         rs.getBigDecimal("received_quantity"),
-                        rs.getBigDecimal("rejected_quantity")))
+                        rs.getBigDecimal("rejected_quantity"),
+                        rs.getBoolean("opening")))
                 .optional()
                 .orElseThrow(() ->
                         new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy lệnh sản xuất " + orderId));

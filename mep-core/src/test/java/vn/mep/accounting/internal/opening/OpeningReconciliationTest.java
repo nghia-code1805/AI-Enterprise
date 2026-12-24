@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.platform.kernel.FieldViolation;
@@ -78,7 +79,8 @@ class OpeningReconciliationTest {
 
     @Test
     void matchingDetailsReconcile() {
-        OpeningReconciliation.Result result = OpeningReconciliation.of(ACCOUNTS, ITEMS, ASSETS, DEFERRED);
+        OpeningReconciliation.Result result =
+                OpeningReconciliation.of(ACCOUNTS, ITEMS, ASSETS, DEFERRED, List.of(), BigDecimal.ZERO);
 
         assertThat(result.ok()).isTrue();
         assertThat(result.violations()).isEmpty();
@@ -110,8 +112,8 @@ class OpeningReconciliationTest {
                 46,
                 LocalDate.of(2024, 4, 10)));
 
-        OpeningReconciliation.Result result =
-                OpeningReconciliation.of(ACCOUNTS, ITEMS.subList(1, 3), wrongAsset, List.of());
+        OpeningReconciliation.Result result = OpeningReconciliation.of(
+                ACCOUNTS, ITEMS.subList(1, 3), wrongAsset, List.of(), List.of(), BigDecimal.ZERO);
 
         assertThat(result.ok()).isFalse();
         assertThat(result.violations())
@@ -122,12 +124,70 @@ class OpeningReconciliationTest {
                         tuple("deferredItems", "Tài khoản 242: số dư 36000000, tổng số còn lại của thẻ 0."));
     }
 
+    /** Thiết kế GĐ 3 mục 10: 154 = dở dang của lệnh (7.000.000 + 2.000.000) cộng bán thành phẩm trong kho 2.400.000. */
+    @Test
+    void workInProgressEqualsOrdersPlusSemiFinishedStock() {
+        List<OpeningBalance.WipItem> wip =
+                List.of(wip("154", "5000000", "1200000", "800000"), wip("154", "1600000", "300000", "100000"));
+        BigDecimal stock = new BigDecimal("2400000");
+
+        assertThat(workInProgress(List.of(dr("154", "11400000"), cr("4111", "11400000")), wip, stock))
+                .isEmpty();
+        assertThat(workInProgress(List.of(dr("154", "11400000"), cr("4111", "11400000")), wip, BigDecimal.ZERO))
+                .as("phiếu nhập bán thành phẩm chưa ghi sổ")
+                .containsExactly(
+                        tuple(
+                                "wipItems",
+                                "Tài khoản 154: số dư 11400000, tổng dở dang theo lệnh và bán thành phẩm đã nhập tồn đầu kỳ 9000000."));
+        assertThat(workInProgress(List.of(), wip, BigDecimal.ZERO))
+                .as("có dở dang mà không có số dư")
+                .hasSize(1);
+    }
+
+    @Test
+    void aDetailAccountCannotHoldLessThanItsOrders() {
+        List<OpeningBalance.AccountBalance> accounts =
+                List.of(dr("1541", "1000000"), dr("1542", "3000000"), cr("4111", "4000000"));
+
+        assertThat(workInProgress(accounts, List.of(wip("1541", "4000000", "0", "0")), BigDecimal.ZERO))
+                .containsExactly(
+                        tuple(
+                                "wipItems",
+                                "Tài khoản 1541: số dư 1000000, tổng dở dang theo lệnh và bán thành phẩm đã nhập tồn đầu kỳ 4000000."));
+    }
+
+    @Test
+    void workInProgressLinesAreCheckedForShape() {
+        assertThat(OpeningRules.wipProblems(wip("154", "0", "1", "0"))).isEmpty();
+        assertThat(OpeningRules.wipProblems(wip("152", "0", "0", "0")))
+                .extracting(FieldViolation::field)
+                .containsExactly("accountCode", "materialAmount");
+        assertThat(OpeningRules.wipProblems(wip("154", "-1", "5", "0"))).hasSize(1);
+        assertThat(OpeningRules.wipProblems(wip("154", "1.5", "0", "0"))).hasSize(1);
+    }
+
+    private static OpeningBalance.WipItem wip(String account, String material, String labor, String overhead) {
+        return new OpeningBalance.WipItem(
+                UUID.randomUUID(), account, new BigDecimal(material), new BigDecimal(labor), new BigDecimal(overhead));
+    }
+
+    private static List<Tuple> workInProgress(
+            List<OpeningBalance.AccountBalance> accounts, List<OpeningBalance.WipItem> wip, BigDecimal semiFinished) {
+        return OpeningReconciliation.of(accounts, List.of(), List.of(), List.of(), wip, semiFinished)
+                .violations()
+                .stream()
+                .filter(violation -> "wipItems".equals(violation.field()))
+                .map(violation -> tuple(violation.field(), violation.message()))
+                .toList();
+    }
+
     @Test
     void unbalancedAccountsAndDetailsWithoutBalanceAreReported() {
         List<OpeningBalance.AccountBalance> unbalanced = List.of(dr("1111", "50000000"), cr("4111", "40000000"));
         List<OpeningBalance.OpenItem> stray = List.of(item("131", PartnerType.CUSTOMER, CUSTOMER, "10000000", "0"));
 
-        OpeningReconciliation.Result result = OpeningReconciliation.of(unbalanced, stray, List.of(), List.of());
+        OpeningReconciliation.Result result =
+                OpeningReconciliation.of(unbalanced, stray, List.of(), List.of(), List.of(), BigDecimal.ZERO);
 
         assertThat(result.violations())
                 .extracting(FieldViolation::field, FieldViolation::message)

@@ -1,6 +1,6 @@
 # GĐ 3 · Sản xuất và giá thành
 
-- **Trạng thái:** Đang làm: xong lát 0 (nền), lát 1 (lệnh sản xuất), lát 2 (phiếu báo công đoạn), lát 3 (giá thành theo lệnh), lát 4 (MPS, MRP) và lát 5 (chất lượng), kế tiếp lát 6 (đầu kỳ và test cổng) ([bản yêu cầu](yeu-cau.md) đã duyệt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md))
+- **Trạng thái:** Xong (bắt đầu 2026-12-23, xong 2026-12-24): 7/7 việc chính, cổng kiểm tra đã qua (2026-12-24). Trước khi bán thật còn cần giao diện nghiệp vụ và kế toán đối chiếu các điểm [CM]. Tài liệu: [bản yêu cầu](yeu-cau.md), [bản thiết kế](thiet-ke.md), [bộ số liệu cổng](data/README.md)
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.3](../../spec/04-quy-trinh.md), [mục 7](../../spec/07-gia-thanh.md)
 - **Module chạm tới:** manufacturing (`mfg`), quality (`qms`), accounting (giá thành, `acc.cost_sheet`)
 
@@ -16,11 +16,11 @@ BOM nhiều cấp, routing, MPS, MRP, lệnh sản xuất, cấp phát NVL, báo
 - [x] Báo cáo công đoạn: giờ máy, giờ công, số đạt, số hỏng, người làm (dùng chung cho lương khoán GĐ 4)
 - [x] Chất lượng: tiêu chuẩn kiểm tra, IQC/IPQC/QC thành phẩm, NCR
 - [x] Giá thành theo lệnh, chạy đúng thứ tự 7 bước của [mục 7](../../spec/07-gia-thanh.md); trong một chứng từ chạy tháng tính lại được (ADR 0052); MFG-CLOSE chỉ sinh bút toán khi chứng từ được duyệt
-- [ ] Nhập lệnh đang làm và chi phí dở dang đầu kỳ (= số dư 154)
+- [x] Nhập lệnh đang làm và chi phí dở dang đầu kỳ (= số dư 154)
 
 ## Cổng kiểm tra
 
-- [ ] Giá thành lệnh mẫu (ghế G01) khớp bảng tính tay — ví dụ đặc tả: LSX-0001, 500 ghế, NVL 60 tr, nhân công 15 tr, SXC 10 tr, dở dang cuối kỳ 5 tr → 160.000 đ/ghế
+- [x] Giá thành lệnh mẫu (ghế G01) khớp bảng tính tay — ví dụ đặc tả: LSX-0001, 500 ghế, NVL 60 tr, nhân công 15 tr, SXC 10 tr, dở dang cuối kỳ 5 tr → 160.000 đ/ghế
 
 ## Bộ số liệu mẫu để qua cổng
 
@@ -40,3 +40,4 @@ BOM nhiều cấp, routing, MPS, MRP, lệnh sản xuất, cấp phát NVL, báo
 | 2026-12-24 | Lát 3b (ghi sổ giá thành, ADR 0052): duyệt đủ cấp ghi MFG-CLOSE (`COSTING`, `COSTING_LATE`) và chênh lệch vào giá trị tồn, chốt ngày của kho và xưởng (`StockDateGuard`), phiếu đảo, điều kiện khóa kỳ, dở dang theo lệnh trên đối chiếu tồn – sổ cái | `CostingRunIT` (12 test: bút toán khớp số tính tay, hàng rời kho sau cuối tháng với bình quân và FIFO, đảo rồi chốt lại ra cùng số, tháng thứ hai, duyệt đồng thời với phiếu kho), `CostingTest` (15 test). Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15. `clean verify` 1.007 unit và 1.070 IT qua, kiểm khói Docker và `npm run verify` qua. Không thêm quyền, quy tắc hay loại sự kiện |
 | 2026-12-24 | Lát 4 (kế hoạch và MRP, ADR 0053): dự báo, kế hoạch sản xuất tổng và số gợi ý theo tháng; MRP chạy theo yêu cầu ở core-worker, đề xuất mua hoặc làm chuyển thành đề nghị mua và lệnh nháp; ngày nhận dự kiến của dòng đơn mua; lệnh trỏ dòng đơn bán (MTO) | `MrpCalculatorTest` (9 test, ví dụ hai cấp khớp số tính tay ở [`data/README.md`](data/README.md) mục 9), `PlanningAndMrpIT` (10 test). Đo 1.000 mặt hàng, 12.000 đề xuất: khoảng 2,4 giây ở máy dev (ngưỡng của ADR là 30 giây). Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15, đáng chú ý là MRP tính cả chứng từ nháp. `clean verify` 1.016 unit và 1.080 IT qua, kiểm khói Docker và `npm run verify` qua. Một loại sự kiện mới (`mfg.MrpRequested`) nên dừng core-worker cũ trước |
 | 2026-12-24 | Lát 5 (chất lượng, module `quality`, [ADR 0055](../../adr/0055-kiem-tra-chat-luong-chan-nhap-kho.md)): tiêu chuẩn kiểm tra theo mặt hàng và khâu, phiếu kiểm tra IQC, IPQC, FQC, cổng `ReceiptInspection` chặn trình và duyệt phiếu nhập mua, nhập sản phẩm khi chưa có kết luận khớp số đạt và số không đạt, phiếu xử lý lỗi NCR, vai trò mẫu "Nhân viên chất lượng". Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15. `clean verify` 1.017 unit và 1.088 IT qua, kiểm khói Docker và `npm run verify` qua. Không có loại sự kiện mới; tenant đã có phải tạo tay vai trò và giao quyền |
+| 2026-12-24 | Lát 6 (dữ liệu đầu kỳ và test cổng), **xong GĐ 3**: mẫu nhập lệnh đang làm `OPENING_PRODUCTION_ORDER` và chi phí dở dang `OPENING_WIP` (phần thứ năm của chứng từ số dư đầu kỳ), đối chiếu 154, bút toán đầu kỳ tách 154 theo lệnh, tháng giá thành đầu tiên lấy đúng ba phần. Test cổng `Gd3GateIT` chạy 31 nghiệp vụ và hai tháng giá thành với bình quân di động và FIFO, có đảo rồi chốt lại; khớp số tính tay, `L1` ra 160.000 đ/ghế như ví dụ đặc tả | Test cổng tìm ra một lỗi của lát 3b: FIFO chia chênh lệch giá thành vào cả lớp của tháng trước; đã sửa, thêm test ở `CostingRunIT`. `OpeningProductionIT` kiểm ví dụ đầu kỳ. Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15. `clean verify`: 1.020 unit qua; 1.093 IT qua, trong đó `ImportApiIT` đỏ ở lượt đầu vì đếm số mẫu nhập cũ, sửa rồi chạy lại riêng lớp đó. Kiểm khói Docker và `npm run verify` qua. Không thêm quyền, quy tắc hay loại sự kiện |
