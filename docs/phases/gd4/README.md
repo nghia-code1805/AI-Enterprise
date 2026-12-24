@@ -1,8 +1,9 @@
 # GĐ 4 · Nhân sự – tiền lương
 
-- **Trạng thái:** Chưa bắt đầu (chờ qua cổng GĐ 3)
+- **Trạng thái:** Xong tài liệu, chưa có code (cổng GĐ 3 đã qua 2026-12-24). [Bản yêu cầu](yeu-cau.md) đã chốt; [bản thiết kế](thiet-ke.md) chờ người dùng duyệt 19 quyết định `TK-…`; [bộ số liệu cổng](data/README.md) đã tính tay
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.4](../../spec/04-quy-trinh.md), [mục 8](../../spec/08-nhan-su-luong.md)
-- **Module chạm tới:** hr (`hr`), finance (FIN-SAL), integration-gateway (BHXH, ngân hàng, máy chấm công)
+- **ADR:** [0056](../../adr/0056-hop-dong-lao-dong-va-du-lieu-ca-nhan.md), [0057](../../adr/0057-khoan-luong-co-cong-thuc.md), [0058](../../adr/0058-bang-luong-theo-thang.md), [0059](../../adr/0059-chi-luong-nop-bao-hiem-va-thue.md)
+- **Module chạm tới:** hr (`hr`), manufacturing (tiền khoán, chốt tháng), finance (FIN-SAL), accounting (HR-PAY, HR-INS, đối chiếu), platform (nhật ký, tham số, vai trò). Kết nối BHXH, ngân hàng, máy chấm công không làm ở GĐ 4 (Q-2)
 
 ## Phạm vi (theo lộ trình)
 
@@ -11,7 +12,7 @@ Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thờ
 ## Việc chính
 
 - [ ] Hồ sơ, hợp đồng, người phụ thuộc, tài khoản nhận lương
-- [ ] Ca, chấm công, nghỉ phép, tăng ca (150% / 200% / 300%; phần trả cao hơn không chịu thuế)
+- [ ] Ca, chấm công, nghỉ phép, tăng ca (150% / 200% / 300%, làm đêm cộng 30%; miễn thuế cả khoản khi đúng mức và giới hạn giờ của luật)
 - [ ] Khoản lương có công thức (`hr.pay_component`), tính theo thứ tự phụ thuộc; lương thời gian + lương khoán từ báo cáo công đoạn
 - [ ] Bảo hiểm 10,5% / 21,5%, KPCĐ 2%, trần 20 lần mức tham chiếu; thuế TNCN 5 bậc, giảm trừ 15,5 / 6,2 tr — tất cả đọc từ `plt.legal_param`
 - [ ] `hr.payslip` lưu bản chụp tham số đã dùng
@@ -22,12 +23,15 @@ Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thờ
 
 - [ ] Bảng lương mẫu khớp tính tay — ví dụ đặc tả: lương 20 tr, không NPT → bảo hiểm 2,1 tr, thuế 120.000 đ, thực nhận 17,78 tr; doanh nghiệp chi thêm 4,3 tr bảo hiểm + 0,4 tr KPCĐ
 - [ ] Lương khoán và giá thành dùng chung số liệu công đoạn
+- [ ] Sau khi chi và nộp, số dư 334, 3335, 338 bằng đúng phần còn phải trả trên các bảng lương
 
 ## Bộ số liệu mẫu để qua cổng
 
-Chưa có. Đặt bảng lương mẫu tính tay vào `docs/phases/gd4/data/`.
+[data/README.md](data/README.md): một tháng lương của tám người, từ hợp đồng tới khi 334, 338, 3335 về 0, cùng các ca chuyển mức tham số. Số tính tay; phải tính lại nếu tham số pháp lý khác văn bản gốc.
 
 ## Nhật ký
 
 | Ngày | Việc đã làm | Ghi chú |
 |---|---|---|
+| 2026-12-24 | Viết [bản yêu cầu](yeu-cau.md): 26 điểm cần chốt và căn cứ pháp lý 2026–2027 | Chưa có code. Người dùng quyết: việc còn lại của các giai đoạn (giao diện nghiệp vụ, hóa đơn điện tử thật, đối chiếu [CM]…) làm sau khi GĐ 5 xong. Phát hiện đặc tả mục 8 lệch NĐ 253/2026 về thuế của tiền tăng ca (Q-8), chưa sửa đặc tả |
+| 2026-12-24 | Người dùng chốt 26 điểm. Viết ADR 0056–0059, [bản thiết kế](thiet-ke.md), [bộ số liệu cổng](data/README.md); sửa đặc tả mục 5, 6, 8, 10, 11, 14 (md và docx) | Chưa có code. 19 quyết định `TK-…` chờ duyệt, trong đó TK-19 nới điểm Q-14 |

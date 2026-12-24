@@ -31,10 +31,11 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | MFG-SCR | Nhập kho phế liệu thu hồi | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | 154 | Theo giá ước tính; trừ vào giá thành của lệnh |
 | MFG-SCR-REV | Đảo phiếu nhập phế liệu | 154 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Đúng số của phiếu gốc |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành | 154; phần vượt mức bình thường: 632 | 621, 622, 627 | Chứng từ giá thành chạy tháng; chênh lệch giá thực tế so với tạm tính: điều chỉnh 155 (154, 157) và 632, phần bán thành phẩm đã dùng vào lệnh cấp trên |
-| HR-PAY | Lương phải trả | 622, 627, 641, 642 | 334 | Theo bộ phận của nhân viên; 622 chi tiết theo lệnh |
+| HR-PAY | Lương phải trả | 622, 627, 641, 642 | 334 | Theo nhóm chi phí của nhân viên; lương sản phẩm vào 622 theo lệnh, phần còn lại theo đơn vị |
 | HR-INS | Trích bảo hiểm, KPCĐ phần doanh nghiệp | 622, 627, 641, 642 | 338 | 21,5% bảo hiểm + 2% KPCĐ |
-| HR-INS | Khấu trừ lương nhân viên | 334 | 338, 3335 | 10,5% bảo hiểm; thuế TNCN vào 3335 |
-| FIN-SAL | Chi lương, nộp bảo hiểm, nộp thuế TNCN | 334, 338, 3335 | 112 | |
+| HR-INS | Khấu trừ lương nhân viên | 334 | 338, 3335 | 10,5% bảo hiểm; thuế TNCN vào 3335; khấu trừ khác theo tài khoản của khoản lương |
+| HR-PAY-REV, HR-INS-REV | Đảo bảng lương | (đảo bên của bút toán gốc) | (đảo bên của bút toán gốc) | Chỉ khi chưa chi lương và chưa chốt giá thành tháng đó |
+| FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, nộp thuế TNCN | 334, 338, 3335 | 111, 112 | |
 | ACC-DEP | Khấu hao TSCĐ | 627, 641, 642 | 214 | Theo bộ phận sử dụng tài sản |
 | ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
 | ACC-VAT | Khấu trừ thuế GTGT cuối tháng | 3331 | 133 | |

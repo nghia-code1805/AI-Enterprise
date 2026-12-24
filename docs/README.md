@@ -82,6 +82,10 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0053](adr/0053-mps-mrp-chay-theo-yeu-cau.md) | MPS và MRP (GĐ 3): chạy khi người dùng yêu cầu qua outbox ở worker, tính lại toàn bộ, đề xuất chuyển thành chứng từ nháp; không tính năng lực máy |
 | [0054](adr/0054-nguoi-lam-o-xuong-va-nhan-vien-toi-thieu.md) | Người làm ở xưởng (GĐ 3): công nhân không đăng nhập, quản đốc lập phiếu báo công đoạn và chọn nhân viên; `hr.employee` tối thiểu làm sớm; `hr` không phụ thuộc `manufacturing` |
 | [0055](adr/0055-kiem-tra-chat-luong-chan-nhap-kho.md) | Chất lượng (GĐ 3): mặt hàng có tiêu chuẩn thì phiếu nhập phải có phiếu kiểm tra đã kết luận, qua cổng `ReceiptInspection` do `inventory` khai, `quality` cài; NCR là chứng từ |
+| [0056](adr/0056-hop-dong-lao-dong-va-du-lieu-ca-nhan.md) | Hợp đồng và dữ liệu cá nhân (GĐ 4): hợp đồng, phụ lục là chứng từ có duyệt; giấy tờ, tài khoản, lương ở bảng riêng với ba quyền đọc nhạy cảm; nhật ký chỉ ghi "đã đổi"; sổ cái không theo dõi 334 theo nhân viên |
+| [0057](adr/0057-khoan-luong-co-cong-thuc.md) | Khoản lương (GĐ 4): biểu thức hẹp do hệ thống tự đọc, có phiên bản theo ngày hiệu lực; bảo hiểm và thuế không sửa được công thức; ba cách tính thuế cho mỗi khoản |
+| [0058](adr/0058-bang-luong-theo-thang.md) | Bảng lương (GĐ 4): một chứng từ mỗi pháp nhân mỗi tháng, tính ở worker, hai sự kiện HR-PAY và HR-INS; 622 theo lệnh chỉ với lương sản phẩm; chốt tháng đối với phiếu báo công đoạn, giá thành và khóa kỳ |
+| [0059](adr/0059-chi-luong-nop-bao-hiem-va-thue.md) | Chi lương (GĐ 4): phiếu chi thêm loại lương, tạm ứng, bảo hiểm, thuế (FIN-SAL); `finance` phụ thuộc `hr`, `hr` giữ số phải trả và danh sách từng người |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

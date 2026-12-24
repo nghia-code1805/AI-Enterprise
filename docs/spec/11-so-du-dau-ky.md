@@ -17,7 +17,7 @@ Mỗi khách mới đi qua một quy trình nhập 5 bước với một ngày c
 | Tồn kho | Mặt hàng × kho × lô: số lượng và giá trị | Tổng giá trị = số dư 152, 153, 155, 156 | GĐ 2 |
 | Đơn hàng đang dở | Đơn bán, đơn mua: chỉ phần còn lại chưa giao | Không sinh bút toán | GĐ 2 |
 | BOM, routing, lệnh sản xuất đang làm | Lệnh đang làm kèm chi phí đã tập hợp | Tổng chi phí dở dang = số dư 154 | GĐ 3 |
-| Nhân sự | Hợp đồng, người phụ thuộc; nếu chuyển giữa năm: thu nhập và thuế TNCN lũy kế từ đầu năm | Đủ để quyết toán thuế TNCN cuối năm | GĐ 4 |
+| Nhân sự | Hồ sơ, hợp đồng, người phụ thuộc, số dư phép năm; nếu chuyển giữa năm: thu nhập và thuế TNCN lũy kế từ đầu năm | Đủ để quyết toán thuế TNCN cuối năm | GĐ 4 |
 
 ## 11.2 Quy trình 5 bước
 

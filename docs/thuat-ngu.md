@@ -145,7 +145,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phiếu xử lý hàng không phù hợp (`NCR`, số `NCR`) / cách xử lý | `Ncr` / `Disposition` | `qms.ncr` | quality |
 | Nhân viên / hợp đồng / người phụ thuộc | `Employee` / `Contract` / `Dependent` | `hr.employee`, `hr.contract`, `hr.dependent` | hr |
 | Bảng chấm công / đơn nghỉ | `Timesheet` / `LeaveRequest` | `hr.timesheet`, `hr.leave_request` | hr |
-| Kỳ lương / khoản lương / phiếu lương | `PayPeriod` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.pay_period`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |
+| Bảng lương tháng / khoản lương / phiếu lương (ADR 0057, 0058) | `Payroll` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.payroll`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |
+| Tạm ứng lương / đợt chi lương (ADR 0059) | `SalaryAdvance` / `SalaryPayout` | `hr.salary_advance`, `hr.salary_payout` | hr |
+| Cổng lấy tiền khoán từ xưởng (`manufacturing` cài) | `PieceworkSource` | — | hr, manufacturing |
 | Tài khoản kế toán chi tiết của tenant (mở dưới một tài khoản cấp 1 của danh mục; ADR 0029) | `Account` | `acc.account` | accounting |
 | Danh mục tài khoản TT99 (184 số hiệu của Phụ lục II: 71 tài khoản cấp 1 và cấp con; toàn cục, chỉ đọc) | `SystemAccount` | `acc.system_account` | accounting |
 | Quy tắc hạch toán (theo tenant, mã sự kiện, ngày hiệu lực; dòng là cột có cấu trúc, không biểu thức; ADR 0033) | `PostingRule`, `PostingRuleLine` | `acc.posting_rule`, `acc.posting_rule_line` | accounting |
@@ -234,10 +236,11 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | MFG-RCV-REV | Đảo phiếu nhập kho sản phẩm | manufacturing | `ProductionStockMoved` (loại `mfg.FinishedGoodsReceiptReversed`) |
 | MFG-SCR | Nhập kho phế liệu thu hồi | manufacturing | `ProductionStockMoved` (loại `mfg.ScrapRecovered`) |
 | MFG-SCR-REV | Đảo phiếu nhập phế liệu | manufacturing | `ProductionStockMoved` (loại `mfg.ScrapRecoveryReversed`) |
-| HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved` |
+| HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved`, `PayrollContributionsAccrued` |
+| HR-PAY-REV, HR-INS-REV | Đảo bảng lương (ADR 0058) | hr | `PayrollReversed`, `PayrollContributionsReversed` |
 | FIN-RCV | Thu tiền khách hàng | finance | `CustomerPaymentReceived` |
 | FIN-PAY | Trả tiền nhà cung cấp (ADR 0036) | finance | `SupplierPaymentMade` |
-| FIN-SAL | Chi lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
+| FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành (bút toán nguồn `COSTING` ngày cuối tháng, `COSTING_LATE` ngày duyệt) | accounting (chứng từ `COSTING_RUN`) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
 | ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038; ACC-ALLOC đã làm: `AllocationRun`, ADR 0039; ACC-VAT đã làm: `VatDeductionRun`, ADR 0040; ACC-FX đã làm: `FxRevaluationRun`, ADR 0041; ACC-CLOSE đã làm: `ClosingRun`, ADR 0042) | accounting | — (nội bộ) |

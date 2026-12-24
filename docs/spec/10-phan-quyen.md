@@ -22,6 +22,7 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 | Quản đốc, kế hoạch | Lệnh sản xuất, báo công đoạn, yêu cầu cấp NVL | Xuất kho trực tiếp |
 | Nhân viên chất lượng | Tiêu chuẩn kiểm tra, phiếu kiểm tra, lập phiếu xử lý lỗi (NCR) | Xác nhận nhập kho; duyệt cách xử lý hàng lỗi |
 | Nhân sự | Hồ sơ, chấm công, tính lương | Duyệt chi lương |
+| Trưởng phòng nhân sự | Duyệt hợp đồng, bảng công, nghỉ phép, tạm ứng, bảng lương (cấp một) | Lập bảng lương; duyệt chi lương |
 | Kế toán viên | Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi | Khóa hoặc mở kỳ |
 | Kế toán trưởng | Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính | Tự lập rồi tự duyệt cùng một chứng từ |
 | Thủ quỹ | Phiếu thu, phiếu chi tiền mặt đã duyệt | Lập đề nghị thanh toán |
@@ -35,6 +36,7 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 - Giữ kho (số lượng) và ghi sổ kế toán (giá trị).
 - Tính lương và duyệt chi lương.
 - Giữ quỹ tiền mặt và lập đề nghị chi.
+- Sửa tài khoản nhận lương của nhân viên và duyệt chi.
 
 Khi giao vai trò tạo ra một cặp xung đột, hệ thống cảnh báo và yêu cầu Giám đốc xác nhận; doanh nghiệp nhỏ ít người có thể chấp nhận ngoại lệ nhưng ngoại lệ được ghi lại để kiểm toán.
 
