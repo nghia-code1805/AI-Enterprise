@@ -52,6 +52,34 @@ class DefaultInventoryApi implements InventoryApi {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, BigDecimal> standardStock() {
+        Map<UUID, Boolean> standard = new HashMap<>();
+        Map<UUID, BigDecimal> stock = new HashMap<>();
+        jdbc.sql("select item_id, warehouse_id, quantity from inv.stock_balance where quantity > 0")
+                .query((rs, row) -> new WarehouseStock(
+                        rs.getObject("item_id", UUID.class),
+                        rs.getObject("warehouse_id", UUID.class),
+                        rs.getBigDecimal("quantity")))
+                .list()
+                .forEach(line -> {
+                    if (standard.computeIfAbsent(line.warehouseId(), this::isStandard)) {
+                        stock.merge(line.itemId(), line.quantity(), BigDecimal::add);
+                    }
+                });
+        return stock;
+    }
+
+    private record WarehouseStock(UUID itemId, UUID warehouseId, BigDecimal quantity) {}
+
+    private boolean isStandard(UUID warehouseId) {
+        return masterData
+                .warehouse(warehouseId)
+                .filter(warehouse -> warehouse.type() == WarehouseType.STANDARD)
+                .isPresent();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public boolean hasUnpostedMoves(String sourceDocType, UUID sourceDocId) {
         return jdbc.sql("""
                         select exists (select 1 from inv.stock_move

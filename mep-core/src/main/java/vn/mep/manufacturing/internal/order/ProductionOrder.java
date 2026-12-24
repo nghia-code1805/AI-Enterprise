@@ -62,6 +62,10 @@ public class ProductionOrder extends DocumentEntity {
     @Column(name = "description", nullable = false)
     private String description;
 
+    /** Dòng đơn bán mà lệnh làm theo (MTO), chỉ để tham chiếu. */
+    @Column(name = "sales_order_line_id")
+    private @Nullable UUID salesOrderLineId;
+
     @Column(name = "received_quantity", nullable = false, updatable = false, precision = 19, scale = 4)
     private BigDecimal receivedQuantity;
 
@@ -95,7 +99,8 @@ public class ProductionOrder extends DocumentEntity {
             UUID receiptWarehouseId,
             LocalDate startDate,
             LocalDate dueDate,
-            String description) {}
+            String description,
+            @Nullable UUID salesOrderLineId) {}
 
     /** Dành cho JPA. */
     protected ProductionOrder() {
@@ -125,6 +130,7 @@ public class ProductionOrder extends DocumentEntity {
         this.startDate = header.startDate();
         this.dueDate = header.dueDate();
         this.description = header.description();
+        this.salesOrderLineId = header.salesOrderLineId();
         this.receivedQuantity = Amounts.quantity(BigDecimal.ZERO);
         this.rejectedQuantity = Amounts.quantity(BigDecimal.ZERO);
         replaceLines(materials, operations);
@@ -161,6 +167,7 @@ public class ProductionOrder extends DocumentEntity {
         content.put("startDate", startDate);
         content.put("dueDate", dueDate);
         content.put("description", description);
+        content.put("salesOrderLineId", salesOrderLineId);
         content.put(
                 "materials",
                 sortedMaterials().stream()
@@ -190,6 +197,7 @@ public class ProductionOrder extends DocumentEntity {
         this.startDate = header.startDate();
         this.dueDate = header.dueDate();
         this.description = header.description();
+        this.salesOrderLineId = header.salesOrderLineId();
         replaceLines(newMaterials, newOperations);
     }
 
@@ -261,6 +269,10 @@ public class ProductionOrder extends DocumentEntity {
 
     public String getDescription() {
         return description;
+    }
+
+    public @Nullable UUID getSalesOrderLineId() {
+        return salesOrderLineId;
     }
 
     public @Nullable LocalDate getClosedOn() {

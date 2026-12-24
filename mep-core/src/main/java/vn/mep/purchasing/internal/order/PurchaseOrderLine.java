@@ -9,6 +9,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -41,7 +42,8 @@ public class PurchaseOrderLine extends TenantEntity implements DocumentLine {
             BigDecimal amount,
             VatCategory vatCategory,
             BigDecimal vatRate,
-            BigDecimal vatAmount) {
+            BigDecimal vatAmount,
+            @Nullable LocalDate expectedDate) {
 
         Content {
             Objects.requireNonNull(itemId, "itemId");
@@ -95,6 +97,10 @@ public class PurchaseOrderLine extends TenantEntity implements DocumentLine {
     @Column(name = "vat_amount", nullable = false, precision = 19, scale = 0)
     private BigDecimal vatAmount;
 
+    /** Ngày nhận hàng dự kiến; trống thì MRP coi như hàng về ngay. */
+    @Column(name = "expected_date")
+    private @Nullable LocalDate expectedDate;
+
     @Column(name = "received_quantity", nullable = false, updatable = false, precision = 19, scale = 4)
     private BigDecimal receivedQuantity;
 
@@ -146,6 +152,7 @@ public class PurchaseOrderLine extends TenantEntity implements DocumentLine {
         this.vatCategory = content.vatCategory();
         this.vatRate = content.vatRate();
         this.vatAmount = content.vatAmount();
+        this.expectedDate = content.expectedDate();
     }
 
     public int getLineNo() {
@@ -192,6 +199,10 @@ public class PurchaseOrderLine extends TenantEntity implements DocumentLine {
         return vatAmount;
     }
 
+    public @Nullable LocalDate getExpectedDate() {
+        return expectedDate;
+    }
+
     /** Số đã nhận lúc nạp (có thể cũ nếu nguồn phiếu kho vừa cộng trong cùng transaction; đọc mới bằng JDBC). */
     public BigDecimal getReceivedQuantity() {
         return receivedQuantity;
@@ -214,6 +225,7 @@ public class PurchaseOrderLine extends TenantEntity implements DocumentLine {
         content.put("vatCategory", vatCategory.name());
         content.put("vatRate", vatRate);
         content.put("vatAmount", vatAmount);
+        content.put("expectedDate", expectedDate);
         return content;
     }
 }

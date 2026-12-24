@@ -33,6 +33,11 @@ class PurchaseOrderPricing {
             int before = violations.size();
             ItemLines.Checked item =
                     ItemLines.check(masterData, path, line.itemId(), line.uomId(), line.quantity(), violations);
+            LocalDate expected = line.expectedDate();
+            if (expected != null && expected.isBefore(docDate)) {
+                violations.add(
+                        new FieldViolation(path + "expectedDate", "Ngày nhận dự kiến không trước ngày đơn mua."));
+            }
             BigDecimal discount = line.discountAmount() == null ? BigDecimal.ZERO : line.discountAmount();
             if (line.unitPrice().signum() < 0
                     || line.unitPrice().stripTrailingZeros().scale() > Amounts.UNIT_PRICE_SCALE) {
@@ -61,7 +66,8 @@ class PurchaseOrderPricing {
                     amount,
                     item.item().vatCategory(),
                     rate,
-                    Amounts.vndPercentOf(amount, rate)));
+                    Amounts.vndPercentOf(amount, rate),
+                    expected));
         }
         return lines;
     }

@@ -119,7 +119,13 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Loại dòng BOM: vật tư, phế liệu thu hồi | `BomLineKind` (`MATERIAL`, `SCRAP`) | `mfg.bom_line.kind` | manufacturing |
 | Thông số hoạch định của mặt hàng (tự làm hoặc mua, thời gian chờ, tồn an toàn, bội số lô) | `ItemPlanning`, `ProcurementType` (`MAKE`, `BUY`) | `mfg.item_planning` | manufacturing |
 | Giá kế hoạch (giá tạm khi nhập kho sản phẩm) | `PlannedCost` | `mfg.planned_cost` | manufacturing |
-| Lần chạy MRP | `MrpRun` | `mfg.mrp_run` | manufacturing |
+| Dự báo nhu cầu theo mặt hàng và tháng | `DemandForecast` | `mfg.demand_forecast` | manufacturing |
+| Dòng kế hoạch sản xuất tổng (MPS) | `PlanLine` | `mfg.plan_line` | manufacturing |
+| Lần chạy MRP (`REQUESTED`, `DONE`, `FAILED`; sự kiện `mfg.MrpRequested`, không hạch toán) | `MrpRun`, `MrpRunStatus` | `mfg.mrp_run` | manufacturing |
+| Vấn đề của lần chạy MRP | `MrpCalculator.Issue` | `mfg.mrp_issue` | manufacturing |
+| Đề xuất của MRP: mua hoặc làm (`OPEN`, `CONVERTED`) | `MrpSuggestion`, `SuggestionStatus` | `mfg.mrp_suggestion` | manufacturing |
+| Dòng đơn bán mà lệnh làm theo (MTO) | — | `mfg.production_order.sales_order_line_id` | manufacturing |
+| Ngày nhận hàng dự kiến của dòng đơn mua | — | `pur.purchase_order_line.expected_date` | purchasing |
 | Lệnh sản xuất (`PRODUCTION_ORDER`, số `LSX`) | `ProductionOrder` | `mfg.production_order` | manufacturing |
 | Dòng định mức vật tư, phế liệu của lệnh | `ProductionOrderMaterial` | `mfg.production_order_material` | manufacturing |
 | Công đoạn của lệnh | `ProductionOrderOperation` | `mfg.production_order_operation` | manufacturing |

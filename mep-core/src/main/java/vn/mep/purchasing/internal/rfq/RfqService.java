@@ -282,6 +282,7 @@ public class RfqService {
                         line.getUomId(),
                         line.getQuantity(),
                         Objects.requireNonNull(prices.get(line.requireId()), "price"),
+                        null,
                         null))
                 .toList();
         rfq.close(input.supplierId());

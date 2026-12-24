@@ -320,6 +320,9 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-MFG-REPORT-DUPLICATE` | 409 | Ca này đã có phiếu báo công đoạn | Lập hoặc sửa phiếu trùng phân xưởng, ngày và ca (không phân biệt hoa thường) với một phiếu chưa bị đảo (ADR 0054). | Bổ sung vào phiếu còn nháp, hoặc đảo phiếu cũ rồi lập lại. |
 | `MEP-MFG-REPORT-EXCEEDS` | 409 | Số đạt vượt mức cho phép | Duyệt phiếu làm số đạt lũy kế của một công đoạn vượt công đoạn trước, hoặc công đoạn đầu vượt số lượng lệnh cộng mức cho phép; `errors[]` nêu dòng. | Duyệt phiếu của công đoạn trước trước, hoặc trả phiếu về nháp để sửa số. |
 | `MEP-MFG-REPORT-NOT-REVERSIBLE` | 409 | Không đảo được phiếu báo công đoạn | Phiếu chưa ghi sổ, là phiếu đảo hoặc đã có phiếu đảo; hoặc sản lượng của nó đã được công đoạn sau hay phiếu nhập kho dùng tới. | Đảo phiếu nhập kho và phiếu báo của công đoạn sau trước. |
+| `MEP-MFG-PLAN-INVALID` | 422 | Kế hoạch không hợp lệ | Dự báo, dòng kế hoạch, khoảng ngày chạy MRP hoặc thông tin chuyển đổi đề xuất sai: mặt hàng không dùng được, số lượng không dương, tháng không ghi bằng ngày đầu tháng hoặc đã có dự báo, thiếu phần mua hay phần sản xuất khi chuyển đổi (`errors[]` nêu trường). | Sửa trường được nêu. |
+| `MEP-MFG-MRP-RUNNING` | 409 | MRP đang chạy | Yêu cầu chạy MRP khi lần chạy trước của doanh nghiệp chưa xong (mỗi doanh nghiệp một lần, ADR 0053). | Chờ lần chạy đó xong; quá 15 phút không xong thì yêu cầu lại được. |
+| `MEP-MFG-SUGGESTION-NOT-OPEN` | 409 | Đề xuất không còn mở | Chuyển đổi đề xuất đã chuyển đổi, hoặc đã bị lần chạy MRP sau thay. | Tải lại danh sách đề xuất rồi chọn lại. |
 
 ## Mã lỗi của nhân sự (nhóm `HR`)
 

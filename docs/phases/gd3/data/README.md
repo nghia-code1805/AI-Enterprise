@@ -238,7 +238,28 @@ Khoán của `L3` = 80 × 18.000 + 60 × 36.000. 6278 của `PX1` 800.000 không
 - **Đảo giá thành tháng 2 rồi chốt lại** phải ra đúng số ở mục 5 và 6. Đảo tháng 1 khi tháng 2 còn hiệu lực bị chặn.
 - **FIFO:** mọi tổng ở mục 4–6 giữ nguyên, vì mỗi lần xuất trong bộ này đều lấy từ một lớp. Chỉ khác lớp giá: cuối tháng 2, `G01` × `K-PX` có lớp 200 cái (32.000.000) và lớp 50 cái (7.750.000 − 223.214 = 7.526.786). Trường hợp FIFO ra số khác bình quân kiểm ở test của lát 3b.
 
-## 9. Phần chưa có và điểm [CM]
+## 9. MRP
 
-- Số liệu MRP, kiểm tra chất lượng và đầu kỳ thêm cùng lát 4, 5, 6.
+Ví dụ riêng, không nối với hai tháng giá thành ở trên. Hôm nay là 15/06/2026, chạy tới 31/07/2026. `MrpCalculatorTest` và `PlanningAndMrpIT` kiểm đúng các số này.
+
+| Mặt hàng | Cách có | Thời gian chờ | Tồn an toàn | Bội số lô | Tồn kho | BOM |
+|---|---|---|---|---|---|---|
+| Ghế `G` | Làm | 5 ngày | 10 | — | 20 | 1 ghế: 1 `KG`, 8 `VIT` (hao hụt 5%), 2 `GO` |
+| Khung `KG` | Làm | 4 ngày | 0 | 50 | 30 | 2 khung: 10 `GO` |
+| Gỗ `GO` | Mua | 10 ngày | 50 | 100 | 100 | — |
+| Vít `VIT` | Không có dòng thông số | 0 | 0 | — | 0 | — |
+
+Kế hoạch: 100 `G` cần ngày 30/06. Đơn mua 200 `GO` dự kiến về 20/06.
+
+1. `G` ngày 30/06: 20 − 100 = −80, thiếu so với tồn an toàn 10 − (−80) = 90 → **làm 90**, bắt đầu 25/06.
+2. Nổ BOM ở 25/06: `KG` 90, `VIT` 90 × 8 × 1,05 = 756, `GO` 90 × 2 = 180.
+3. `KG` ngày 25/06: 30 − 90 = −60, thiếu 60, làm tròn lô 50 → **làm 100**, bắt đầu 21/06. Nổ BOM ở 21/06: `GO` 100 × 10 ÷ 2 = 500.
+4. `VIT` ngày 25/06: **mua 756**, không có thời gian chờ.
+5. `GO`: ngày 20/06 còn 100 + 200 = 300. Ngày 21/06: 300 − 500 = −200, thiếu 250, làm tròn lô 100 → **mua 300**, phải đặt từ 11/06 nên **trễ**; còn 100. Ngày 25/06: 100 − 180 = −80, thiếu 130 → **mua 200**, đặt từ 15/06, vừa kịp.
+
+Chuyển đổi cả năm đề xuất rồi chạy lại thì không còn đề xuất nào.
+
+## 10. Phần chưa có và điểm [CM]
+
+- Số liệu kiểm tra chất lượng và đầu kỳ thêm cùng lát 5, 6.
 - Kế toán đối chiếu TT99 trước khi dùng số liệu thật: phế liệu ghi giảm 154; chi phí vượt mức vào 632; bán thành phẩm trên 154; đánh giá dở dang theo NVL.

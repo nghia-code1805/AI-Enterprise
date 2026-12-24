@@ -168,7 +168,8 @@ public class ProductionOrderController {
                                         Objects.requireNonNull(line.itemId(), "itemId"),
                                         Objects.requireNonNull(line.requiredQuantity(), "requiredQuantity"),
                                         line.estimatedUnitValue()))
-                                .toList());
+                                .toList(),
+                request.salesOrderLineId());
     }
 
     private ResponseEntity<ProductionOrderView> withETag(ProductionOrder order) {
@@ -208,6 +209,7 @@ public class ProductionOrderController {
                 order.getStartDate(),
                 order.getDueDate(),
                 order.getDescription(),
+                order.getSalesOrderLineId(),
                 progress.received(),
                 progress.rejected(),
                 order.getClosedOn(),
@@ -249,7 +251,7 @@ public class ProductionOrderController {
 
     /**
      * Nội dung lệnh. {@code orgUnitId} là phân xưởng; {@code quantity} theo đơn vị cơ sở của mặt hàng; {@code materials} trống thì chép từ
-     * BOM.
+     * BOM; {@code salesOrderLineId} là dòng đơn bán đang mở của cùng mặt hàng, chỉ để tham chiếu.
      */
     public record ProductionOrderWriteRequest(
             @NotNull UUID orgUnitId,
@@ -261,7 +263,8 @@ public class ProductionOrderController {
             @NotNull LocalDate startDate,
             @NotNull LocalDate dueDate,
             @NotBlank @Size(max = 1000) String description,
-            @Nullable @Size(max = 200) List<@NotNull @Valid ProductionOrderMaterialRequest> materials) {}
+            @Nullable @Size(max = 200) List<@NotNull @Valid ProductionOrderMaterialRequest> materials,
+            @Nullable UUID salesOrderLineId) {}
 
     /** Dòng định mức cho cả lệnh, đơn vị cơ sở; {@code estimatedUnitValue} chỉ cho phế liệu. */
     public record ProductionOrderMaterialRequest(
@@ -310,6 +313,7 @@ public class ProductionOrderController {
             LocalDate startDate,
             LocalDate dueDate,
             String description,
+            @Nullable UUID salesOrderLineId,
             BigDecimal receivedQuantity,
             BigDecimal rejectedQuantity,
             @Nullable LocalDate closedOn,

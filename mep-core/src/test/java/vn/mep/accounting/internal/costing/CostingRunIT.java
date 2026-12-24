@@ -939,6 +939,7 @@ class CostingRunIT {
                                         date,
                                         date.plusDays(15),
                                         "Lệnh thử",
+                                        null,
                                         null))
                                 .requireId(),
                         null),

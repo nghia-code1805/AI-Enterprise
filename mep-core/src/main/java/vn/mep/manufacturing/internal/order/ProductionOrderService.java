@@ -20,7 +20,6 @@ import vn.mep.inventory.InventoryApi;
 import vn.mep.manufacturing.internal.ManufacturingErrorCode;
 import vn.mep.manufacturing.internal.ProducedItems;
 import vn.mep.manufacturing.internal.bom.Bom;
-import vn.mep.manufacturing.internal.bom.BomLine;
 import vn.mep.manufacturing.internal.bom.BomLineKind;
 import vn.mep.manufacturing.internal.bom.BomService;
 import vn.mep.manufacturing.internal.routing.Routing;
@@ -41,6 +40,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.StockDateGuard;
+import vn.mep.sales.SalesApi;
 
 /**
  * Lệnh sản xuất (thiết kế GĐ 3 mục 5.2): lập, sửa, xóa nháp, trình ({@code manufacturing.order:create}), duyệt và trả về
@@ -57,8 +57,6 @@ public class ProductionOrderService {
 
     static final String TOPIC = "mfg.production_order";
 
-    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-
     private final ProductionOrderRepository orders;
     private final BomService boms;
     private final RoutingService routings;
@@ -66,6 +64,7 @@ public class ProductionOrderService {
     private final OrderCounters counters;
     private final InventoryApi inventory;
     private final MasterDataApi masterData;
+    private final SalesApi sales;
     private final PlatformApi platform;
     private final StockDateGuard dates;
 
@@ -77,6 +76,7 @@ public class ProductionOrderService {
             OrderCounters counters,
             InventoryApi inventory,
             MasterDataApi masterData,
+            SalesApi sales,
             PlatformApi platform,
             StockDateGuard dates) {
         this.orders = orders;
@@ -86,6 +86,7 @@ public class ProductionOrderService {
         this.counters = counters;
         this.inventory = inventory;
         this.masterData = masterData;
+        this.sales = sales;
         this.platform = platform;
         this.dates = dates;
     }
@@ -97,7 +98,10 @@ public class ProductionOrderService {
             BigDecimal requiredQuantity,
             @Nullable BigDecimal estimatedUnitValue) {}
 
-    /** Nội dung lệnh khi lập hoặc sửa; {@code materials} trống ({@code null}) là chép từ BOM. */
+    /**
+     * Nội dung lệnh khi lập hoặc sửa; {@code materials} trống ({@code null}) là chép từ BOM; {@code salesOrderLineId} là dòng đơn bán mà
+     * lệnh làm theo (MTO), chỉ để tham chiếu.
+     */
     public record OrderContent(
             UUID orgUnitId,
             LocalDate docDate,
@@ -108,7 +112,8 @@ public class ProductionOrderService {
             LocalDate startDate,
             LocalDate dueDate,
             String description,
-            @Nullable List<MaterialInput> materials) {}
+            @Nullable List<MaterialInput> materials,
+            @Nullable UUID salesOrderLineId) {}
 
     /** Một dòng định mức chưa giữ đủ hàng (đơn vị cơ sở). */
     public record Shortage(UUID materialLineId, UUID itemId, BigDecimal required, BigDecimal reserved) {}
@@ -352,6 +357,7 @@ public class ProductionOrderService {
                 content.materialWarehouseId(),
                 content.receiptWarehouseId(),
                 violations);
+        checkSalesOrderLine(content, violations);
         throwIfAny(violations);
         Bom bom = boms.findEffective(content.itemId(), content.startDate())
                 .orElseThrow(() -> new BusinessException(
@@ -359,7 +365,11 @@ public class ProductionOrderService {
                         "Mặt hàng chưa có BOM hiệu lực ở ngày bắt đầu " + content.startDate() + "."));
         List<MaterialInput> inputs = content.materials() == null
                 ? bom.sortedLines().stream()
-                        .map(line -> fromBom(line, bom.getOutputQuantity(), content.quantity()))
+                        .map(line -> new MaterialInput(
+                                line.getKind(),
+                                line.getItemId(),
+                                line.requiredFor(content.quantity()),
+                                line.getEstimatedUnitValue()))
                         .toList()
                 : content.materials();
         List<ProductionOrderMaterial.Content> materials = checkMaterials(content.itemId(), inputs, violations);
@@ -388,18 +398,10 @@ public class ProductionOrderService {
                         content.receiptWarehouseId(),
                         content.startDate(),
                         content.dueDate(),
-                        content.description()),
+                        content.description(),
+                        content.salesOrderLineId()),
                 materials,
                 operations);
-    }
-
-    /** Định mức cho cả lệnh: số lượng lệnh × số của BOM × (1 + hao hụt) / số sản phẩm của BOM, làm tròn một lần. */
-    private static MaterialInput fromBom(BomLine line, BigDecimal outputQuantity, BigDecimal orderQuantity) {
-        BigDecimal required = Amounts.divide(
-                orderQuantity.multiply(line.getBaseQuantity()).multiply(HUNDRED.add(line.getScrapPercent())),
-                outputQuantity.multiply(HUNDRED),
-                Amounts.QUANTITY_SCALE);
-        return new MaterialInput(line.getKind(), line.getItemId(), required, line.getEstimatedUnitValue());
     }
 
     private List<ProductionOrderMaterial.Content> checkMaterials(
@@ -477,6 +479,20 @@ public class ProductionOrderService {
         ProducedItems.check(masterData, itemId, violations);
         checkWarehouse("materialWarehouseId", materialWarehouseId, violations);
         checkWarehouse("receiptWarehouseId", receiptWarehouseId, violations);
+    }
+
+    private void checkSalesOrderLine(OrderContent content, List<FieldViolation> violations) {
+        UUID lineId = content.salesOrderLineId();
+        if (lineId == null) {
+            return;
+        }
+        SalesApi.SalesOrderLineInfo line = sales.orderLine(lineId).orElse(null);
+        if (line == null || !line.open()) {
+            violations.add(
+                    new FieldViolation("salesOrderLineId", "Dòng đơn bán không có, chưa duyệt hoặc đơn đã đóng."));
+        } else if (!line.itemId().equals(content.itemId())) {
+            violations.add(new FieldViolation("salesOrderLineId", "Dòng đơn bán là của mặt hàng khác."));
+        }
     }
 
     private void checkWarehouse(String field, UUID warehouseId, List<FieldViolation> violations) {

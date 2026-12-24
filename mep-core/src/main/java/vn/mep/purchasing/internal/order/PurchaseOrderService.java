@@ -77,13 +77,14 @@ public class PurchaseOrderService {
         this.clock = clock;
     }
 
-    /** Một dòng đơn khi lập hoặc sửa. */
+    /** Một dòng đơn khi lập hoặc sửa; {@code expectedDate} là ngày nhận hàng dự kiến. */
     public record LineInput(
             UUID itemId,
             UUID uomId,
             BigDecimal quantity,
             BigDecimal unitPrice,
-            @Nullable BigDecimal discountAmount) {
+            @Nullable BigDecimal discountAmount,
+            @Nullable LocalDate expectedDate) {
 
         public LineInput {
             Objects.requireNonNull(itemId, "itemId");
@@ -112,7 +113,7 @@ public class PurchaseOrderService {
         }
     }
 
-    /** Lập đơn từ đề nghị mua: dòng chép từ đề nghị với đơn giá 0, người mua sửa giá rồi trình. */
+    /** Lập đơn từ đề nghị mua: dòng chép từ đề nghị với đơn giá 0 và ngày cần làm ngày nhận dự kiến, người mua sửa giá rồi trình. */
     public record FromRequisitionInput(
             UUID requisitionId,
             UUID orgUnitId,
@@ -192,7 +193,14 @@ public class PurchaseOrderService {
         Requisition requisition = unusedRequisition(input.requisitionId());
         List<LineInput> lines = new ArrayList<>();
         for (RequisitionLine line : requisition.sortedLines()) {
-            lines.add(new LineInput(line.getItemId(), line.getUomId(), line.getQuantity(), BigDecimal.ZERO, null));
+            LocalDate needDate = line.getNeedDate();
+            lines.add(new LineInput(
+                    line.getItemId(),
+                    line.getUomId(),
+                    line.getQuantity(),
+                    BigDecimal.ZERO,
+                    null,
+                    needDate == null || needDate.isBefore(input.docDate()) ? null : needDate));
         }
         String description = ItemLines.blankToNull(input.description());
         OrderContent content = new OrderContent(

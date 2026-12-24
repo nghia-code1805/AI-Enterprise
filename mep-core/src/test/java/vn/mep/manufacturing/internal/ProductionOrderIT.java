@@ -685,6 +685,7 @@ class ProductionOrderIT {
                 start,
                 LocalDate.of(2026, 6, 30),
                 "Lệnh thử",
+                null,
                 null);
     }
 
@@ -704,7 +705,8 @@ class ProductionOrderIT {
                         base.dueDate(),
                         base.description(),
                         List.of(new ProductionOrderService.MaterialInput(
-                                BomLineKind.MATERIAL, onlyMaterial, base.quantity(), null)));
+                                BomLineKind.MATERIAL, onlyMaterial, base.quantity(), null)),
+                        null);
         return as(p, p.planner(), () -> orders.submit(orders.create(content).requireId(), null), PLANNER);
     }
 

@@ -159,7 +159,8 @@ public class PurchaseOrderController {
                                 Objects.requireNonNull(line.uomId(), "uomId"),
                                 Objects.requireNonNull(line.quantity(), "quantity"),
                                 Objects.requireNonNull(line.unitPrice(), "unitPrice"),
-                                line.discountAmount()))
+                                line.discountAmount(),
+                                line.expectedDate()))
                         .toList());
     }
 
@@ -227,7 +228,8 @@ public class PurchaseOrderController {
                                 line.getVatRate(),
                                 shown(line.getVatAmount(), price),
                                 line.getReceivedQuantity(),
-                                line.getRejectedQuantity()))
+                                line.getRejectedQuantity(),
+                                line.getExpectedDate()))
                         .toList(),
                 Objects.requireNonNull(order.getVersion(), "version"));
     }
@@ -245,7 +247,8 @@ public class PurchaseOrderController {
             @NotNull UUID uomId,
             @NotNull BigDecimal quantity,
             @NotNull BigDecimal unitPrice,
-            @Nullable BigDecimal discountAmount) {}
+            @Nullable BigDecimal discountAmount,
+            @Nullable LocalDate expectedDate) {}
 
     public record PurchaseOrderFromRequisitionRequest(
             @NotNull UUID requisitionId,
@@ -291,7 +294,8 @@ public class PurchaseOrderController {
             BigDecimal vatRate,
             @Nullable BigDecimal vatAmount,
             BigDecimal receivedQuantity,
-            BigDecimal rejectedQuantity) {}
+            BigDecimal rejectedQuantity,
+            @Nullable LocalDate expectedDate) {}
 
     public record PurchaseOrderView(
             UUID id,

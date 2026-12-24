@@ -255,7 +255,7 @@ class PurchasingIT {
                         DAY,
                         "Cần hàng bán",
                         List.of(new RequisitionService.LineInput(
-                                c.goods(), c.uom(), new BigDecimal("8"), null, null)))),
+                                c.goods(), c.uom(), new BigDecimal("8"), DAY.plusDays(9), null)))),
                 BUYER);
         as(c, c.buyer(), () -> requisitions.submit(requisition.requireId(), null), BUYER);
         Requisition approvedRequisition = as(
@@ -275,7 +275,21 @@ class PurchasingIT {
         assertThat(small.sortedLines()).singleElement().satisfies(line -> {
             assertThat(line.getQuantity()).isEqualByComparingTo("8");
             assertThat(line.getUnitPrice()).isEqualByComparingTo("0");
+            assertThat(line.getExpectedDate())
+                    .as("ngày cần thành ngày nhận dự kiến")
+                    .isEqualTo(DAY.plusDays(9));
         });
+        PurchaseOrderService.OrderContent early = new PurchaseOrderService.OrderContent(
+                c.org(),
+                DAY,
+                c.supplier(),
+                c.warehouse(),
+                "Ngày nhận sai",
+                List.of(new PurchaseOrderService.LineInput(
+                        c.goods(), c.uom(), BigDecimal.ONE, BigDecimal.TEN, null, DAY.minusDays(1))));
+        assertThatThrownBy(() -> as(c, c.buyer(), () -> orders.create(early), BUYER))
+                .as("ngày nhận dự kiến không trước ngày đơn")
+                .satisfies(e -> assertCode(e, PurchasingErrorCode.ORDER_INVALID));
         assertThatThrownBy(() -> as(c, c.buyer(), () -> orders.createFromRequisition(fromRequisition), BUYER))
                 .as("một đề nghị mua một đơn mua")
                 .satisfies(e -> assertCode(e, PurchasingErrorCode.REQUISITION_USED));
@@ -668,6 +682,7 @@ class PurchasingIT {
                                 c.uom(),
                                 new BigDecimal(line.quantity()),
                                 new BigDecimal(line.unitPrice()),
+                                null,
                                 null))
                         .toList());
     }

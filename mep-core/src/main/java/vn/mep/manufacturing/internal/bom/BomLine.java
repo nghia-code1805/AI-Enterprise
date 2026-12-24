@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
 
@@ -36,6 +37,8 @@ public class BomLine extends TenantEntity {
             BigDecimal baseQuantity,
             BigDecimal scrapPercent,
             @Nullable BigDecimal estimatedUnitValue) {}
+
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "bom_id", nullable = false, updatable = false)
@@ -91,6 +94,20 @@ public class BomLine extends TenantEntity {
         this.baseQuantity = content.baseQuantity();
         this.scrapPercent = content.scrapPercent();
         this.estimatedUnitValue = content.estimatedUnitValue();
+    }
+
+    /** Nhu cầu của dòng này để làm {@code orderQuantity} sản phẩm; xem {@link #required}. */
+    public BigDecimal requiredFor(BigDecimal orderQuantity) {
+        return required(orderQuantity, bom.getOutputQuantity(), baseQuantity, scrapPercent);
+    }
+
+    /** Số lượng làm × số của BOM × (1 + hao hụt) / số sản phẩm của BOM, làm tròn một lần ở scale số lượng. */
+    public static BigDecimal required(
+            BigDecimal orderQuantity, BigDecimal outputQuantity, BigDecimal baseQuantity, BigDecimal scrapPercent) {
+        return Amounts.divide(
+                orderQuantity.multiply(baseQuantity).multiply(HUNDRED.add(scrapPercent)),
+                outputQuantity.multiply(HUNDRED),
+                Amounts.QUANTITY_SCALE);
     }
 
     public int getLineNo() {

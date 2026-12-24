@@ -360,3 +360,17 @@ Mỗi lát còn các việc cố định như GĐ 2 (mục 12 của [thiết k�
 - Đóng lệnh cũng bị chốt ngày (theo ngày đóng), vì lệnh đóng thì dở dang bằng 0.
 - Phần chuyển tiếp của hàng đã xuất cho một lệnh mà lệnh đó đóng từ trước tháng duyệt thì vào 632, không vào 621 của lệnh: lệnh đã đóng không còn tháng nào tính giá thành để nhận số đó.
 - Mã lỗi: `MEP-ACC-COSTING-CLOSED` (409).
+
+**Lát 4 (kế hoạch và MRP):**
+
+- Nguồn và nhu cầu tính cả chứng từ chưa duyệt: lệnh nháp, đơn mua nháp, và dòng đề nghị mua chưa thành đơn mua mà ngày cần chưa qua. Mục 7 chỉ nói đơn mua chưa nhận và lệnh đang mở; làm đúng thế thì đề xuất vừa chuyển đổi mà chưa duyệt bị đề xuất lại ở lần chạy sau. Đề nghị mua quá ngày cần thì thôi tính, vì chưa có thao tác đóng đề nghị mua.
+- Lần chạy chỉ nhận ngày cuối, ngày đầu luôn là hôm nay: tồn kho là tồn hiện tại nên bắt đầu từ ngày khác là sai số.
+- Dòng kế hoạch có ngày đã qua thì bỏ; nhu cầu của lệnh và hàng về đã quá ngày thì tính vào hôm nay. Kế hoạch không tự trừ phần đã làm xong: người lập kế hoạch xóa hay sửa dòng.
+- Mặt hàng không có dòng thông số: có BOM hiệu lực thì tự làm, không thì mua, thời gian chờ và tồn an toàn bằng 0.
+- Lần chạy quá 15 phút chưa xong thì yêu cầu sau đánh dấu nó `FAILED` và thay nó, để một sự cố ở worker không khóa MRP mãi.
+- Vấn đề của lần chạy là bảng riêng `mfg.mrp_issue`, không phải một cột của `mfg.mrp_run`. Nguồn nhu cầu của đề xuất là ba con số (kế hoạch, lệnh, cấp trên) của ngày cần; phần còn lại của số lượng là bù tồn an toàn, thiếu dồn và làm tròn lô.
+- Lần chạy và lần chuyển đổi xếp hàng ở một khóa theo doanh nghiệp, để không đề xuất trùng số vừa chuyển đổi.
+- `expected_date` chép từ ngày cần của đề nghị mua; đơn mua lập từ yêu cầu báo giá và mẫu nhập đầu kỳ để trống. Đơn đã duyệt thì không sửa được ngày này.
+- `sales_order_line_id` của lệnh chỉ nhận dòng đơn bán đã duyệt, chưa đóng, cùng mặt hàng; không chặn làm nhiều hơn số bán.
+- Vấn đề đã ghi ở ADR 0053 vẫn đúng: MRP dài làm chậm hạch toán của mọi doanh nghiệp trên cùng worker.
+- Mã lỗi: `MEP-MFG-PLAN-INVALID` (422), `MEP-MFG-MRP-RUNNING` (409), `MEP-MFG-SUGGESTION-NOT-OPEN` (409).

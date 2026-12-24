@@ -660,6 +660,7 @@ class OperationReportIT {
                 DAY,
                 LocalDate.of(2026, 7, 31),
                 "Lệnh thử",
+                null,
                 null);
     }
 

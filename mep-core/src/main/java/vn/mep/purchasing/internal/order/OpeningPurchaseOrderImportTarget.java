@@ -212,7 +212,7 @@ class OpeningPurchaseOrderImportTarget implements ImportTarget {
                 return null;
             }
             PurchaseOrderService.LineInput line =
-                    new PurchaseOrderService.LineInput(item, uom, quantity, unitPrice, discount);
+                    new PurchaseOrderService.LineInput(item, uom, quantity, unitPrice, discount, null);
             List<FieldViolation> violations = new ArrayList<>();
             pricing.compute(day, List.of(line), violations);
             for (FieldViolation violation : violations) {

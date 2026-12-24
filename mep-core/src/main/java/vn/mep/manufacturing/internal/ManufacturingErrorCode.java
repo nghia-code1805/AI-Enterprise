@@ -80,7 +80,16 @@ public enum ManufacturingErrorCode implements ErrorCode {
     REPORT_EXCEEDS("MEP-MFG-REPORT-EXCEEDS", 409, "Số đạt vượt mức cho phép"),
 
     /** Phiếu báo chưa ghi sổ, là phiếu đảo, đã bị đảo, hoặc sản lượng của nó đã được dùng tiếp. */
-    REPORT_NOT_REVERSIBLE("MEP-MFG-REPORT-NOT-REVERSIBLE", 409, "Không đảo được phiếu báo công đoạn");
+    REPORT_NOT_REVERSIBLE("MEP-MFG-REPORT-NOT-REVERSIBLE", 409, "Không đảo được phiếu báo công đoạn"),
+
+    /** Dự báo, dòng kế hoạch, khoảng ngày chạy MRP hoặc thông tin chuyển đổi đề xuất không hợp lệ (ADR 0053). */
+    PLAN_INVALID("MEP-MFG-PLAN-INVALID", 422, "Kế hoạch không hợp lệ"),
+
+    /** Doanh nghiệp đang có một lần chạy MRP chưa xong. */
+    MRP_RUNNING("MEP-MFG-MRP-RUNNING", 409, "MRP đang chạy"),
+
+    /** Đề xuất đã chuyển đổi, hoặc đã bị lần chạy MRP sau thay. */
+    SUGGESTION_NOT_OPEN("MEP-MFG-SUGGESTION-NOT-OPEN", 409, "Đề xuất không còn mở");
 
     private final String code;
     private final int httpStatus;

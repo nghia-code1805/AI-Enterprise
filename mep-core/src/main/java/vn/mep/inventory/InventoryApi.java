@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -25,6 +26,12 @@ public interface InventoryApi {
 
     /** Tồn và giá trị tồn hiện tại của mặt hàng ở kho; không khóa. Chưa có tồn thì cả hai bằng 0. Không kiểm quyền xem giá vốn. */
     StockOnHand onHand(UUID itemId, UUID warehouseId);
+
+    /**
+     * Tồn hiện tại của mọi mặt hàng, cộng trên các kho thường ({@code STANDARD}); không khóa, không trừ phần đang giữ. Mặt hàng hết hàng
+     * không có mặt. MRP dùng làm nguồn đầu kỳ (ADR 0053).
+     */
+    Map<UUID, BigDecimal> standardStock();
 
     /** Còn phiếu kho (kể cả nháp và phiếu đảo) của chứng từ nguồn chưa ghi sổ; dùng khi đóng chứng từ nguồn. */
     boolean hasUnpostedMoves(String sourceDocType, UUID sourceDocId);
