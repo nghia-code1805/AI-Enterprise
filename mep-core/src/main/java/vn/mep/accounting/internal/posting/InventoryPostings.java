@@ -24,12 +24,13 @@ public class InventoryPostings {
     /** Tài khoản hàng gửi đi bán: hàng ở kho gửi bán nằm ở đây thay cho tài khoản của nhóm. */
     public static final String CONSIGNMENT_ACCOUNT = "157";
 
-    private static final Map<AccountingGroup, String> GROUP_ACCOUNTS = Map.of(
-            AccountingGroup.RAW_MATERIAL, account("rawMaterial"),
-            AccountingGroup.SEMI_FINISHED, account("semiFinished"),
-            AccountingGroup.FINISHED_GOODS, account("finishedGoods"),
-            AccountingGroup.MERCHANDISE, account("merchandise"),
-            AccountingGroup.TOOLS, account("tools"));
+    /** Khóa của nhóm trong {@code byGroup} của sự kiện kho. */
+    private static final Map<AccountingGroup, String> GROUP_FIELDS = Map.of(
+            AccountingGroup.RAW_MATERIAL, "rawMaterial",
+            AccountingGroup.SEMI_FINISHED, "semiFinished",
+            AccountingGroup.FINISHED_GOODS, "finishedGoods",
+            AccountingGroup.MERCHANDISE, "merchandise",
+            AccountingGroup.TOOLS, "tools");
 
     private final PostingEventRepository events;
     private final ObjectProvider<PostingEventHandler> handlers;
@@ -53,16 +54,21 @@ public class InventoryPostings {
 
     /** Tài khoản cấp 1 của nhóm hạch toán lưu kho. */
     public static String accountOf(AccountingGroup group) {
-        String account = GROUP_ACCOUNTS.get(group);
-        if (account == null) {
+        return account(fieldOf(group));
+    }
+
+    static String fieldOf(AccountingGroup group) {
+        String field = GROUP_FIELDS.get(group);
+        if (field == null) {
             throw new IllegalStateException("Nhóm " + group + " không có tài khoản tồn kho.");
         }
-        return account;
+        return field;
     }
 
     /** Mọi tài khoản cấp 1 chứa giá trị tồn kho, tăng dần. */
     public static Set<String> accounts() {
-        Set<String> accounts = new TreeSet<>(GROUP_ACCOUNTS.values());
+        Set<String> accounts = new TreeSet<>();
+        GROUP_FIELDS.values().forEach(field -> accounts.add(account(field)));
         accounts.add(CONSIGNMENT_ACCOUNT);
         return accounts;
     }

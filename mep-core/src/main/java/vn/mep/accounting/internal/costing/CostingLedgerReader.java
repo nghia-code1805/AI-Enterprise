@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.accounting.internal.gl.LedgerLine;
 
 /** Đọc 621, 622, 627 và 154 theo lệnh từ sổ cái cho giá thành. Chỉ đọc; chạy trong transaction của người gọi. */
 @Component
@@ -68,6 +69,28 @@ class CostingLedgerReader {
                     new OrderWip(rs.getString("account_code"), rs.getBigDecimal("net")));
         });
         return result;
+    }
+
+    /** Dòng của một bút toán giá thành theo thứ tự ghi, để lập bút toán đảo. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    List<LedgerLine> linesOf(UUID entryId) {
+        return jdbc.sql("""
+                        select account_code, debit, credit, description, org_unit_id, production_order_id
+                        from acc.journal_line where journal_entry_id = :entry order by line_no
+                        """)
+                .param("entry", entryId)
+                .query((rs, row) -> new LedgerLine(
+                        rs.getString("account_code"),
+                        rs.getBigDecimal("debit"),
+                        rs.getBigDecimal("credit"),
+                        rs.getString("description"),
+                        null,
+                        null,
+                        rs.getObject("org_unit_id", UUID.class),
+                        null,
+                        null,
+                        rs.getObject("production_order_id", UUID.class)))
+                .list();
     }
 
     /** Ngày của bút toán đầu tiên có chi phí sản xuất hoặc dở dang theo lệnh. */

@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import vn.mep.accounting.internal.costing.Costing.Exclusion;
@@ -29,6 +30,8 @@ import vn.mep.inventory.InventoryApi.Issued;
 import vn.mep.inventory.InventoryApi.ProductionFlow;
 import vn.mep.manufacturing.ProductionActivity;
 import vn.mep.manufacturing.ProductionOrderInfo;
+import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.Shares;
 
 /**
  * Bộ tính giá thành (mục 7, thiết kế GĐ 3 mục 9). Số mong đợi tính tay: ví dụ mục 9.9 và bộ số liệu cổng
@@ -289,6 +292,19 @@ class CostingTest {
         assertThat(excluded.excluded()).isEqualByComparingTo("600");
         assertThat(only(excluded).closing().total()).isZero();
         assertThat(only(excluded).excluded()).isEqualByComparingTo("600");
+    }
+
+    /** Phần vượt mức chỉ nhận số dương nên số âm phải chỉ đường khác. */
+    @Test
+    void aClosedOrderWithANegativeRemainderPointsToAJournalVoucher() {
+        Result result = new Case()
+                .order(new Making(L1, "LSX-1", PX1, CHAIR).closed())
+                .cost("621", PX1, L1, "-100")
+                .run();
+
+        assertThat(result.problems())
+                .extracting(FieldViolation::message)
+                .anyMatch(message -> message.contains("còn chi phí -100") && message.contains("phiếu kế toán"));
     }
 
     @Test
@@ -568,7 +584,7 @@ class CostingTest {
 
         private Result run() {
             return Costing.calculate(
-                    new Costing.Input(method, orders, costs, bases, UNITS, exclusions, overrides, flows));
+                    new Costing.Input(method, "621", orders, costs, bases, UNITS, exclusions, overrides, flows));
         }
     }
 
@@ -586,10 +602,30 @@ class CostingTest {
             BigDecimal out =
                     sum(List.of(sheet.excluded(), sheet.scrap(), sheet.closing().total(), sheet.totalCost()));
             assertThat(in).isEqualByComparingTo(out);
+            BigDecimal settled = settled(result, part -> sheet.orderId().equals(part.toOrderId()));
+            BigDecimal takenFromOpening = settled(
+                    result,
+                    part -> part.accountCode().startsWith("154")
+                            && sheet.orderId().equals(part.orderId()));
+            assertThat(sum(List.of(sheet.openingMaterial(), sheet.openingLabor(), sheet.openingOverhead(), settled)))
+                    .as("154 của lệnh sau bút toán đúng bằng dở dang cuối")
+                    .isEqualByComparingTo(sum(List.of(
+                            takenFromOpening,
+                            sheet.scrap(),
+                            sheet.totalCost(),
+                            sheet.closing().total())));
         }
+        assertThat(settled(result, part -> part.toOrderId() == null)).isEqualByComparingTo(result.excluded());
         assertThat(sum(result.variances().stream().map(Variance::amount).toList()))
                 .isEqualByComparingTo(
                         sum(result.sheets().stream().map(Sheet::variance).toList()));
+    }
+
+    private static BigDecimal settled(Result result, Predicate<Costing.Settlement> which) {
+        return sum(result.settlements().stream()
+                .filter(which)
+                .map(Costing.Settlement::amount)
+                .toList());
     }
 
     private static BigDecimal sum(List<BigDecimal> values) {

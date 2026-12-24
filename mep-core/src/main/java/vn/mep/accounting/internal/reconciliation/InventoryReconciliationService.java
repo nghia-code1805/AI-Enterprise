@@ -3,6 +3,7 @@ package vn.mep.accounting.internal.reconciliation;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -13,8 +14,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.posting.InventoryPostings;
 import vn.mep.accounting.internal.reconciliation.InventoryReconciliation.InventoryReconciliationAccount;
+import vn.mep.accounting.internal.reconciliation.InventoryReconciliation.InventoryReconciliationOrder;
 import vn.mep.accounting.internal.reconciliation.InventoryReconciliation.InventoryReconciliationUnit;
 import vn.mep.inventory.InventoryApi;
+import vn.mep.manufacturing.ManufacturingApi;
+import vn.mep.manufacturing.ProductionOrderInfo;
 import vn.mep.platform.kernel.Amounts;
 
 /**
@@ -27,11 +31,14 @@ public class InventoryReconciliationService {
 
     private final InventoryApi inventory;
     private final InventoryPostings postings;
+    private final ManufacturingApi manufacturing;
     private final JdbcClient jdbc;
 
-    InventoryReconciliationService(InventoryApi inventory, InventoryPostings postings, JdbcClient jdbc) {
+    InventoryReconciliationService(
+            InventoryApi inventory, InventoryPostings postings, ManufacturingApi manufacturing, JdbcClient jdbc) {
         this.inventory = inventory;
         this.postings = postings;
+        this.manufacturing = manufacturing;
         this.jdbc = jdbc;
     }
 
@@ -88,7 +95,30 @@ public class InventoryReconciliationService {
                 unposted.waiting(),
                 unposted.errors(),
                 unposted.ignored(),
-                accounts);
+                accounts,
+                workInProgress(date));
+    }
+
+    private List<InventoryReconciliationOrder> workInProgress(LocalDate date) {
+        Map<UUID, BigDecimal> balances = new TreeMap<>();
+        jdbc.sql("""
+                        select l.production_order_id, sum(l.debit) - sum(l.credit) as balance
+                        from acc.journal_line l
+                        join acc.journal_entry e on e.tenant_id = l.tenant_id and e.id = l.journal_entry_id
+                        where e.entry_date <= :date and l.system_code = '154' and l.production_order_id is not null
+                        group by l.production_order_id
+                        having sum(l.debit) <> sum(l.credit)
+                        """).param("date", date).query(rs -> {
+            balances.put(rs.getObject("production_order_id", UUID.class), rs.getBigDecimal("balance"));
+        });
+        if (balances.isEmpty()) {
+            return List.of();
+        }
+        return manufacturing.orders(balances.keySet()).stream()
+                .sorted(Comparator.comparing(ProductionOrderInfo::docNo))
+                .map(order -> new InventoryReconciliationOrder(
+                        order.id(), order.docNo(), Amounts.vnd(balances.getOrDefault(order.id(), BigDecimal.ZERO))))
+                .toList();
     }
 
     private static void add(Map<String, Map<UUID, Pair>> byAccount, String account, UUID unit, Pair pair) {

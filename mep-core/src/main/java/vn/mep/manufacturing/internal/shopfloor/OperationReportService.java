@@ -39,6 +39,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.StockDateGuard;
 
 /**
  * Phiếu báo công đoạn (thiết kế GĐ 3 mục 6, ADR 0054): lập, sửa, xóa nháp, trình, đảo ({@code manufacturing.operation-report:create}), duyệt và
@@ -69,6 +70,7 @@ public class OperationReportService {
     private final PlatformApi platform;
     private final StepUp stepUp;
     private final Clock clock;
+    private final StockDateGuard dates;
 
     OperationReportService(
             OperationReportRepository reports,
@@ -79,7 +81,8 @@ public class OperationReportService {
             MasterDataApi masterData,
             PlatformApi platform,
             StepUp stepUp,
-            Clock clock) {
+            Clock clock,
+            StockDateGuard dates) {
         this.reports = reports;
         this.output = output;
         this.locks = locks;
@@ -89,6 +92,7 @@ public class OperationReportService {
         this.platform = platform;
         this.stepUp = stepUp;
         this.clock = clock;
+        this.dates = dates;
     }
 
     /** Một dòng do người lập nhập; đơn giá khoán chép từ công đoạn. */
@@ -210,6 +214,7 @@ public class OperationReportService {
         List<Delta> deltas = deltas(report);
         requireFits(report, output.problems(orderIds, deltas));
         if (lifecycle.approve(report, comment, exceptionReason) == DocumentStatus.APPROVED) {
+            dates.requireOpen(report.getDocDate());
             OperationReport approved = reports.saveAndFlush(report);
             output.apply(orderIds, deltas);
             lifecycle.markPosted(approved);

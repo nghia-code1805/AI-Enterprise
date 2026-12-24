@@ -176,6 +176,29 @@ public class CostingRunController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Duyệt một cấp; đủ cấp thì ghi sổ giá thành ngay. */
+    @PostMapping("/{id}/approve")
+    public ResponseEntity<CostingRunSummaryView> approve(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody(required = false) @Nullable CostingRunApproveRequest request) {
+        return withETag(service.approve(
+                id,
+                ETags.parseIfMatch(ifMatch),
+                request == null ? null : request.comment(),
+                request == null ? null : request.exceptionReason()));
+    }
+
+    /** Lập phiếu đảo nháp, cùng ngày cuối tháng: 201 kèm {@code Location} và {@code ETag}. */
+    @PostMapping("/{id}/reverse")
+    public ResponseEntity<CostingRunSummaryView> reverse(
+            @PathVariable UUID id, @Valid @RequestBody(required = false) @Nullable CostingRunReverseRequest request) {
+        CostingRun reversal = service.reverse(id, request == null ? null : request.description());
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + reversal.requireId()))
+                .eTag(ETags.of(reversal))
+                .body(summary(reversal));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -268,6 +291,13 @@ public class CostingRunController {
             @NotBlank @Size(max = 500) String reason) {}
 
     public record CostingRunCommentRequest(@Nullable String comment) {}
+
+    /** Ý kiến và lý do ngoại lệ tách nhiệm (nếu có) của lần duyệt. */
+    public record CostingRunApproveRequest(
+            @Nullable String comment, @Nullable String exceptionReason) {}
+
+    public record CostingRunReverseRequest(
+            @Nullable @Size(max = 1000) String description) {}
 
     public record CostingRunSummaryView(
             UUID id,

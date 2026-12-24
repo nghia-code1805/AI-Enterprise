@@ -67,6 +67,35 @@ public interface InventoryApi {
      */
     List<ProductionFlow> productionFlows(YearMonth month, Set<UUID> itemIds);
 
+    /**
+     * Đưa chênh lệch giá thành vào giá trị tồn (thiết kế GĐ 3 mục 9.5): {@code parts} là phần của hàng còn tồn cuối ngày {@code date} ở
+     * từng kho, ghi đủ ở ngày đó. Phần của hàng đã rời kho từ sau {@code date} tới nay chuyển tiếp theo hàng ở ngày {@code today}: sang
+     * kho đã nhận chuyển, lệnh đã nhận hoặc giá vốn. Người gọi phải đang giữ khóa chốt ngày độc quyền ({@code StockDateGuard}), để không
+     * phiếu kho nào ghi sổ xen giữa.
+     *
+     * @return các thay đổi ở ngày {@code today}, tổng mỗi mặt hàng bằng 0; rỗng khi chưa có hàng nào rời kho
+     */
+    List<VarianceMoved> applyProductionVariance(
+            String sourceDocType, UUID sourceDocId, LocalDate date, LocalDate today, List<ProductionVariance> parts);
+
+    /**
+     * Chênh lệch giá thành của hàng còn tồn cuối tháng ở một kho; mỗi (mặt hàng, kho) một phần.
+     *
+     * @param quantity số tồn cuối tháng, lớn hơn 0
+     * @param amount   chênh lệch VND (âm hoặc dương)
+     */
+    record ProductionVariance(UUID itemId, UUID warehouseId, BigDecimal quantity, BigDecimal amount) {}
+
+    /**
+     * Một thay đổi sau cuối tháng. Có kho: giá trị tồn của kho đó đổi thêm {@code amount}. Có lệnh: vào nguyên vật liệu của lệnh. Không
+     * có cả hai: vào giá vốn.
+     */
+    record VarianceMoved(
+            UUID itemId,
+            @Nullable UUID warehouseId,
+            @Nullable UUID productionOrderId,
+            BigDecimal amount) {}
+
     /** Tồn cuối tháng và nơi đi trong tháng của một mặt hàng. */
     record ProductionFlow(UUID itemId, List<ClosingStock> closing, List<Issued> issued) {}
 

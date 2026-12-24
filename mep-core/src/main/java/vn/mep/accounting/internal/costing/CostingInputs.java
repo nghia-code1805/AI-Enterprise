@@ -15,6 +15,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.accounting.internal.posting.PostingAccounts;
 import vn.mep.inventory.InventoryApi;
 import vn.mep.inventory.InventoryApi.ProductionFlow;
 import vn.mep.manufacturing.ManufacturingApi;
@@ -31,18 +32,21 @@ class CostingInputs {
     private final ManufacturingApi manufacturing;
     private final InventoryApi inventory;
     private final MasterDataApi masterData;
+    private final PostingAccounts accounts;
 
     CostingInputs(
             CostingLedgerReader ledger,
             CostAllocationBasisRepository bases,
             ManufacturingApi manufacturing,
             InventoryApi inventory,
-            MasterDataApi masterData) {
+            MasterDataApi masterData,
+            PostingAccounts accounts) {
         this.ledger = ledger;
         this.bases = bases;
         this.manufacturing = manufacturing;
         this.inventory = inventory;
         this.masterData = masterData;
+        this.accounts = accounts;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -66,10 +70,11 @@ class CostingInputs {
             }
         }
         List<ProductionFlow> flows = inventory.productionFlows(month, madeItems);
+        String wipAccount = accounts.workInProgress(end);
 
         List<Costing.OrderInput> orders = new ArrayList<>();
         for (ProductionActivity order : activity) {
-            orders.add(input(order, wip, last));
+            orders.add(input(order, wip, wipAccount, last));
         }
         // Lệnh đóng từ trước mà sổ cái còn chi phí (phiếu kế toán ghi thêm): vẫn phải có bảng để xử lý hết số đó.
         for (ProductionOrderInfo order : manufacturing.orders(missing(active, costs, wip, flows))) {
@@ -88,10 +93,12 @@ class CostingInputs {
                             BigDecimal.ZERO,
                             BigDecimal.ZERO),
                     wip,
+                    wipAccount,
                     last));
         }
         return new Costing.Input(
                 method,
+                accounts.material(end),
                 orders,
                 costs,
                 allocationBases(),
@@ -120,10 +127,11 @@ class CostingInputs {
     private static Costing.OrderInput input(
             ProductionActivity order,
             Map<UUID, CostingLedgerReader.OrderWip> wip,
+            String wipAccount,
             Map<UUID, Costing.Parts> lastClosing) {
         UUID id = order.order().id();
         CostingLedgerReader.OrderWip balance =
-                wip.getOrDefault(id, new CostingLedgerReader.OrderWip(Costing.WIP_ACCOUNT, BigDecimal.ZERO));
+                wip.getOrDefault(id, new CostingLedgerReader.OrderWip(wipAccount, BigDecimal.ZERO));
         // Phiếu nhập sản phẩm và phế liệu trong tháng đã ghi Có 154: cộng lại để ra dở dang đầu tháng, kể cả bút toán
         // đầu kỳ và phiếu
         // kế toán ghi thẳng vào 154 của lệnh trong tháng.

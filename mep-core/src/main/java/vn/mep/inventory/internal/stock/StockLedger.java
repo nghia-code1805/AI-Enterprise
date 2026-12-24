@@ -25,6 +25,7 @@ import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.platform.kernel.Ids;
+import vn.mep.platform.kernel.Shares;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -466,17 +467,7 @@ public class StockLedger {
                             line.baseQuantity(),
                             Amounts.VND_SCALE);
                     stockAmount = share.max(layer.remainingValue().negate());
-                    jdbc.sql("""
-                                    update inv.cost_layer
-                                    set value = value + :amount, remaining_value = remaining_value + :amount,
-                                        version = version + 1, updated_at = :now, updated_by = :actor
-                                    where id = :id
-                                    """)
-                            .param("amount", stockAmount)
-                            .param("now", now())
-                            .param("actor", actor())
-                            .param("id", layer.id())
-                            .update();
+                    addToLayer(layer.id(), stockAmount);
                 }
             } else {
                 BigDecimal share = Amounts.divide(
@@ -490,6 +481,29 @@ public class StockLedger {
             write(balance.id(), balance.quantity(), balance.value().add(stockAmount), balance.reserved());
         }
         BigDecimal issuedAmount = delta.subtract(stockAmount);
+        insertAdjustment(
+                line.key(),
+                line.id(),
+                sourceDocType,
+                sourceDocId,
+                sourceLineId,
+                method,
+                date,
+                stockAmount,
+                issuedAmount);
+        return new Split(stockAmount, issuedAmount);
+    }
+
+    private void insertAdjustment(
+            BalanceKey key,
+            @Nullable UUID stockMoveLineId,
+            String sourceDocType,
+            UUID sourceDocId,
+            @Nullable UUID sourceLineId,
+            CostingMethod method,
+            LocalDate date,
+            BigDecimal stockAmount,
+            BigDecimal issuedAmount) {
         Timestamp now = now();
         jdbc.sql("""
                         insert into inv.cost_adjustment (id, tenant_id, item_id, warehouse_id, stock_move_line_id,
@@ -500,21 +514,103 @@ public class StockLedger {
                         """)
                 .param("id", Ids.newId())
                 .param("tenant", TenantContext.requireTenantId())
-                .param("item", line.key().itemId())
-                .param("warehouse", line.key().warehouseId())
-                .param("line", line.id())
+                .param("item", key.itemId())
+                .param("warehouse", key.warehouseId())
+                .param("line", stockMoveLineId)
                 .param("docType", sourceDocType)
                 .param("docId", sourceDocId)
                 .param("sourceLine", sourceLineId)
                 .param("method", method.name())
                 .param("date", date)
-                .param("delta", delta)
+                .param("delta", stockAmount.add(issuedAmount))
                 .param("stock", stockAmount)
                 .param("issued", issuedAmount)
                 .param("now", now)
                 .param("actor", actor())
                 .update();
-        return new Split(stockAmount, issuedAmount);
+    }
+
+    /**
+     * Số lượng nhập kho tới hết ngày {@code date} còn lại hiện nay ở một dòng tồn đã khóa. FIFO: phần còn lại của các lớp nhập tới ngày đó
+     * (kể cả lớp chuyển từ kho khác sang, vẫn giữ ngày nhập gốc, và lớp dựng lúc đổi phương pháp giá). Bình quân di động không phân biệt
+     * hàng cũ và mới nên là cả tồn hiện tại.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal remainingFrom(BalanceKey key, LocalDate date, CostingMethod method) {
+        return method == CostingMethod.FIFO
+                ? layersUpTo(key, date).stream().map(Layer::remaining).reduce(BigDecimal.ZERO, BigDecimal::add)
+                : balance(key).quantity();
+    }
+
+    /**
+     * Cộng {@code amount} vào giá trị tồn của một dòng đã khóa, FIFO chia cho các lớp của {@link #remainingFrom} theo số còn lại. Phần giảm
+     * không đưa tồn hay lớp nào xuống dưới 0.
+     *
+     * @return số thật sự đã cộng
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal addValue(BalanceKey key, LocalDate date, CostingMethod method, BigDecimal amount) {
+        Balance balance = balance(key);
+        BigDecimal added = BigDecimal.ZERO;
+        if (method == CostingMethod.FIFO) {
+            List<Layer> layers = layersUpTo(key, date);
+            if (!layers.isEmpty()) {
+                List<BigDecimal> shares = Shares.split(
+                        amount, layers.stream().map(Layer::remaining).toList());
+                for (int i = 0; i < layers.size(); i++) {
+                    Layer layer = layers.get(i);
+                    BigDecimal share = shares.get(i).max(layer.remainingValue().negate());
+                    addToLayer(layer.id(), share);
+                    added = added.add(share);
+                }
+            }
+        } else if (balance.quantity().signum() > 0) {
+            added = amount.max(balance.value().negate());
+        }
+        if (added.signum() != 0) {
+            write(balance.id(), balance.quantity(), balance.value().add(added), balance.reserved());
+        }
+        return added;
+    }
+
+    /** Dấu vết phần chênh lệch giá thành vào giá trị tồn của một dòng ở ngày {@code date}; không gắn dòng phiếu kho nào. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordProductionVariance(
+            BalanceKey key,
+            String sourceDocType,
+            UUID sourceDocId,
+            CostingMethod method,
+            LocalDate date,
+            BigDecimal amount) {
+        insertAdjustment(key, null, sourceDocType, sourceDocId, null, method, date, amount, BigDecimal.ZERO);
+    }
+
+    private List<Layer> layersUpTo(BalanceKey key, LocalDate date) {
+        return jdbc.sql("""
+                        select id, received_at, quantity, value, remaining_quantity, remaining_value from inv.cost_layer
+                        where item_id = :item and warehouse_id = :warehouse and remaining_quantity > 0
+                          and (received_at <= :date or source_line_id is null)
+                        order by seq for update
+                        """)
+                .param("item", key.itemId())
+                .param("warehouse", key.warehouseId())
+                .param("date", date)
+                .query(StockLedger::layer)
+                .list();
+    }
+
+    private void addToLayer(UUID layerId, BigDecimal amount) {
+        jdbc.sql("""
+                        update inv.cost_layer
+                        set value = value + :amount, remaining_value = remaining_value + :amount,
+                            version = version + 1, updated_at = :now, updated_by = :actor
+                        where id = :id
+                        """)
+                .param("amount", amount)
+                .param("now", now())
+                .param("actor", actor())
+                .param("id", layerId)
+                .update();
     }
 
     private void releasePart(Reservation reservation, BigDecimal release) {
@@ -905,6 +1001,38 @@ public class StockLedger {
                 .query((rs, n) -> new IssuedTo(
                         rs.getObject("item_id", UUID.class),
                         rs.getObject("order_id", UUID.class),
+                        rs.getBigDecimal("quantity")))
+                .list();
+    }
+
+    /** Số nhận ròng qua chuyển kho của một dòng tồn (âm là chuyển đi). */
+    public record Transferred(BalanceKey key, BigDecimal quantity) {}
+
+    /** Số nhận ròng khác 0 qua phiếu chuyển kho có ngày sau {@code date}, theo từng kho. */
+    public List<Transferred> transferredAfter(LocalDate date, Set<UUID> itemIds) {
+        return jdbc.sql("""
+                        select item_id, warehouse_id, sum(quantity) as quantity
+                        from (
+                            select l.item_id, m.to_warehouse_id as warehouse_id,
+                                case when m.reversal_of_id is null then l.base_quantity else -l.base_quantity end as quantity
+                            from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                            where m.status = 'POSTED' and m.direction = 'TRANSFER' and m.doc_date > :date
+                                and l.item_id in (:items)
+                            union all
+                            select l.item_id, m.warehouse_id,
+                                case when m.reversal_of_id is null then -l.base_quantity else l.base_quantity end
+                            from inv.stock_move m join inv.stock_move_line l on l.stock_move_id = m.id
+                            where m.status = 'POSTED' and m.direction = 'TRANSFER' and m.doc_date > :date
+                                and l.item_id in (:items)
+                        ) t
+                        group by item_id, warehouse_id
+                        having sum(quantity) <> 0
+                        order by item_id, warehouse_id
+                        """)
+                .param("date", date)
+                .param("items", itemIds)
+                .query((rs, n) -> new Transferred(
+                        new BalanceKey(rs.getObject("item_id", UUID.class), rs.getObject("warehouse_id", UUID.class)),
                         rs.getBigDecimal("quantity")))
                 .list();
     }

@@ -30,13 +30,15 @@ import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.WarehouseType;
 import vn.mep.platform.PlatformApi;
+import vn.mep.platform.kernel.StockDateGuard;
 
 /**
  * Ghi sổ tồn của một phiếu kho vừa duyệt đủ cấp (ADR 0046, thiết kế GĐ 2 mục 4.5), trong transaction duyệt: khóa mọi dòng tồn
  * sẽ đụng theo thứ tự, rồi từng dòng phiếu theo số dòng. Phiếu thường: nhập cộng tồn và giá trị (FIFO thêm lớp giá), xuất trừ
  * tồn và tính giá trị theo phương pháp của tenant (nhả trước phần giữ của chính dòng nguồn), chuyển xuất ở kho đi rồi nhập đúng
  * giá trị đó ở kho đến. Phiếu đảo hoàn đúng số lượng và giá trị của dòng gốc theo chiều ngược lại. Phiếu chuyển giữa hai đơn vị
- * hoặc qua kho hàng gửi bán phát sự kiện hạch toán ({@link StockTransferred}).
+ * hoặc qua kho hàng gửi bán phát sự kiện hạch toán ({@link StockTransferred}). Ngày phiếu phải chưa bị chốt giá thành
+ * ({@link StockDateGuard}).
  */
 @Component
 class StockMovePosting {
@@ -45,16 +47,20 @@ class StockMovePosting {
     private final MasterDataApi masterData;
     private final Lots lots;
     private final PlatformApi platform;
+    private final StockDateGuard dates;
 
-    StockMovePosting(StockLedger ledger, MasterDataApi masterData, Lots lots, PlatformApi platform) {
+    StockMovePosting(
+            StockLedger ledger, MasterDataApi masterData, Lots lots, PlatformApi platform, StockDateGuard dates) {
         this.ledger = ledger;
         this.masterData = masterData;
         this.lots = lots;
         this.platform = platform;
+        this.dates = dates;
     }
 
     /** Ghi sổ tồn; dòng xuất và chuyển nhận giá trị ({@link StockMoveLine#valuate}). Trả các dòng đã ghi sổ cho chứng từ nguồn. */
     List<PostedLine> post(StockMove move) {
+        dates.requireOpen(move.getDocDate());
         CostingMethod method = ledger.method();
         WarehouseInfo from = warehouse(move.getWarehouseId());
         WarehouseInfo to = move.getToWarehouseId() == null ? null : warehouse(move.getToWarehouseId());

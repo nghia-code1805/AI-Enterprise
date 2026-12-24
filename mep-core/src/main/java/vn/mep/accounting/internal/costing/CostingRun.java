@@ -92,6 +92,16 @@ public class CostingRun extends DocumentEntity {
         this.totalVariance = BigDecimal.ZERO;
     }
 
+    /** Phiếu đảo nháp của {@code original}: cùng tháng, cùng bảng số. */
+    static CostingRun reversalOf(CostingRun original, String description) {
+        CostingRun reversal =
+                new CostingRun(original.getOrgUnitId(), original.period(), original.wipMethod, description);
+        reversal.changeInputs(original.wipMethod, description, original.exclusions(), original.wipOverrides());
+        reversal.changeResult(original.sheets(), original.allocations(), original.variances(), original.totalExcluded);
+        reversal.reverseOf(original.requireId());
+        return reversal;
+    }
+
     @Override
     public String documentType() {
         return DOCUMENT_TYPE;
@@ -198,15 +208,21 @@ public class CostingRun extends DocumentEntity {
 
     /** Thay cả bộ số hệ thống tính của chứng từ nháp. */
     void replaceResult(Costing.Result result) {
+        changeResult(result.sheets(), result.allocations(), result.variances(), result.excluded());
+    }
+
+    private void changeResult(
+            List<Costing.Sheet> newSheets,
+            List<Costing.Allocation> newAllocations,
+            List<Costing.Variance> newVariances,
+            BigDecimal excluded) {
         requireDraft();
-        replace(sheets, result.sheets(), (no, sheet) -> new CostSheet(this, no, sheet));
-        replace(allocations, result.allocations(), (no, part) -> new CostingAllocation(this, no, part));
-        replace(variances, result.variances(), (no, part) -> new CostingVariance(this, no, part));
-        this.totalCost =
-                sum(result.sheets().stream().map(Costing.Sheet::totalCost).toList());
-        this.totalVariance =
-                sum(result.sheets().stream().map(Costing.Sheet::variance).toList());
-        this.totalExcluded = result.excluded();
+        replace(sheets, newSheets, (no, sheet) -> new CostSheet(this, no, sheet));
+        replace(allocations, newAllocations, (no, part) -> new CostingAllocation(this, no, part));
+        replace(variances, newVariances, (no, part) -> new CostingVariance(this, no, part));
+        this.totalCost = sum(newSheets.stream().map(Costing.Sheet::totalCost).toList());
+        this.totalVariance = sum(newSheets.stream().map(Costing.Sheet::variance).toList());
+        this.totalExcluded = excluded;
     }
 
     private interface Maker<C, L> {

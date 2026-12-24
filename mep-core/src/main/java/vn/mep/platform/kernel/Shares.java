@@ -1,4 +1,4 @@
-package vn.mep.accounting.internal.costing;
+package vn.mep.platform.kernel;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -7,8 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 
-/** Chia một số tiền VND nguyên theo trọng số, hết từng đồng. */
-final class Shares {
+/** Chia một số tiền VND nguyên theo trọng số, hết từng đồng: tổng các phần luôn đúng bằng số được chia. */
+public final class Shares {
 
     private Shares() {}
 
@@ -19,7 +19,7 @@ final class Shares {
      * @param amount  số VND nguyên
      * @param weights không âm, tổng lớn hơn 0
      */
-    static List<BigDecimal> split(BigDecimal amount, List<BigDecimal> weights) {
+    public static List<BigDecimal> split(BigDecimal amount, List<BigDecimal> weights) {
         BigDecimal total = weights.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         if (total.signum() <= 0) {
             throw new IllegalArgumentException("Tổng trọng số phải lớn hơn 0.");

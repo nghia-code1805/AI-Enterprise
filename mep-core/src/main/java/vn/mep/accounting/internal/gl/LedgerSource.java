@@ -13,5 +13,11 @@ public enum LedgerSource {
     OPENING,
 
     /** Bút toán kết chuyển cuối kỳ (ACC-CLOSE…). */
-    CLOSING
+    CLOSING,
+
+    /** Bút toán giá thành của một tháng (MFG-CLOSE, ADR 0052), ngày cuối tháng. */
+    COSTING,
+
+    /** Chênh lệch giá thành của hàng đã rời kho sau cuối tháng, ngày duyệt chứng từ giá thành (thiết kế GĐ 3 mục 9.5). */
+    COSTING_LATE
 }

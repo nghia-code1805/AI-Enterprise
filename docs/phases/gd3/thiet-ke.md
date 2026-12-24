@@ -350,3 +350,13 @@ Mỗi lát còn các việc cố định như GĐ 2 (mục 12 của [thiết k�
 - Tháng trước chưa chốt chỉ chặn khi có gì để chốt: còn số dư 621, 622, 627, có nhập sản phẩm, hoặc lệnh đã đóng còn dở dang.
 - Lập và sửa chỉ nhận tháng đã kết thúc. Duyệt và đảo làm ở lát 3b.
 - Mã lỗi: `MEP-ACC-COSTING-INVALID` (422), `MEP-ACC-COSTING-STALE` (409).
+
+**Lát 3b (ghi sổ giá thành):**
+
+- Phần chênh lệch còn lại trong kho (mục 9.5) với FIFO tính theo các lớp nhập tới cuối tháng, không theo "lớp mới nhất": lớp nhập sau cuối tháng không nhận chênh lệch của tháng trước. Với bình quân, hàng cũ và hàng mới đã trộn nên phần ở lại tính theo tỷ lệ số lượng.
+- Số hiệu 15x, 157, 632, 621, 154 của bút toán lấy từ quy tắc MFG-RCV, SAL-DLV, MFG-ISS của tenant ở ngày cuối tháng, để giá thành và phiếu kho luôn dùng cùng tài khoản; tenant không có quy tắc thì theo mặc định TT99.
+- Khóa kỳ thêm một điều kiện ngoài 621, 622, 627: tháng có nhập sản phẩm từ lệnh mà chưa chốt giá thành cũng bị chặn, vì hàng còn mang giá tạm.
+- Phiếu đảo có hai bút toán như chứng từ gốc: ảnh ngược của `COSTING` ngày cuối tháng, và `COSTING_LATE` ngày duyệt phiếu đảo cho phần giá trị tồn đã rời kho.
+- Đóng lệnh cũng bị chốt ngày (theo ngày đóng), vì lệnh đóng thì dở dang bằng 0.
+- Phần chuyển tiếp của hàng đã xuất cho một lệnh mà lệnh đó đóng từ trước tháng duyệt thì vào 632, không vào 621 của lệnh: lệnh đã đóng không còn tháng nào tính giá thành để nhận số đó.
+- Mã lỗi: `MEP-ACC-COSTING-CLOSED` (409).

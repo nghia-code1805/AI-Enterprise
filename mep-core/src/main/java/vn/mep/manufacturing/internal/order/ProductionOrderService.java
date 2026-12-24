@@ -40,6 +40,7 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.StockDateGuard;
 
 /**
  * Lệnh sản xuất (thiết kế GĐ 3 mục 5.2): lập, sửa, xóa nháp, trình ({@code manufacturing.order:create}), duyệt và trả về
@@ -66,6 +67,7 @@ public class ProductionOrderService {
     private final InventoryApi inventory;
     private final MasterDataApi masterData;
     private final PlatformApi platform;
+    private final StockDateGuard dates;
 
     ProductionOrderService(
             ProductionOrderRepository orders,
@@ -75,7 +77,8 @@ public class ProductionOrderService {
             OrderCounters counters,
             InventoryApi inventory,
             MasterDataApi masterData,
-            PlatformApi platform) {
+            PlatformApi platform,
+            StockDateGuard dates) {
         this.orders = orders;
         this.boms = boms;
         this.routings = routings;
@@ -84,6 +87,7 @@ public class ProductionOrderService {
         this.inventory = inventory;
         this.masterData = masterData;
         this.platform = platform;
+        this.dates = dates;
     }
 
     /** Một dòng định mức do người lập sửa; số lượng cho cả lệnh theo đơn vị cơ sở. */
@@ -260,6 +264,7 @@ public class ProductionOrderService {
         }
         String stripped = reason == null || reason.isBlank() ? null : reason.strip();
         requireCloseable(order, closedOn, stripped);
+        dates.requireOpen(closedOn);
         if (inventory.hasUnpostedMoves(ProductionOrder.DOCUMENT_TYPE, id)) {
             throw new BusinessException(
                     ManufacturingErrorCode.ORDER_HAS_OPEN_MOVES,

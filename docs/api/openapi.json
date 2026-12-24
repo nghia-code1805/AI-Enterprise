@@ -2315,6 +2315,27 @@
         ],
         "type" : "object"
       },
+      "CostingRunApproveRequest" : {
+        "properties" : {
+          "comment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exceptionReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "comment",
+          "exceptionReason"
+        ],
+        "type" : "object"
+      },
       "CostingRunCommentRequest" : {
         "properties" : {
           "comment" : {
@@ -2396,6 +2417,22 @@
           "wipMethod",
           "wipOverrides",
           "year"
+        ],
+        "type" : "object"
+      },
+      "CostingRunReverseRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "description"
         ],
         "type" : "object"
       },
@@ -5616,6 +5653,12 @@
           "waitingEvents" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "workInProgress" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InventoryReconciliationOrder"
+            },
+            "type" : "array"
           }
         },
         "required" : [
@@ -5624,7 +5667,8 @@
           "errorEvents",
           "ignoredEvents",
           "matched",
-          "waitingEvents"
+          "waitingEvents",
+          "workInProgress"
         ],
         "type" : "object"
       },
@@ -5658,6 +5702,27 @@
           "ledgerBalance",
           "stockValue",
           "units"
+        ],
+        "type" : "object"
+      },
+      "InventoryReconciliationOrder" : {
+        "properties" : {
+          "balance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : "string"
+          },
+          "productionOrderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "balance",
+          "docNo",
+          "productionOrderId"
         ],
         "type" : "object"
       },
@@ -6590,7 +6655,9 @@
           "MANUAL",
           "EVENT",
           "OPENING",
-          "CLOSING"
+          "CLOSING",
+          "COSTING",
+          "COSTING_LATE"
         ],
         "type" : [
           "string",
@@ -20146,7 +20213,7 @@
     },
     "/api/allocation-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_24",
+        "operationId" : "approve_25",
         "parameters" : [
           {
             "in" : "path",
@@ -20364,7 +20431,7 @@
     },
     "/api/allocation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_8",
+        "operationId" : "reverse_9",
         "parameters" : [
           {
             "in" : "path",
@@ -20902,7 +20969,7 @@
     },
     "/api/asset-acquisitions/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_23",
+        "operationId" : "approve_24",
         "parameters" : [
           {
             "in" : "path",
@@ -22434,7 +22501,7 @@
     },
     "/api/closing-runs/{id}/approve" : {
       "post" : {
-        "operationId" : "approve_22",
+        "operationId" : "approve_23",
         "parameters" : [
           {
             "in" : "path",
@@ -22652,7 +22719,7 @@
     },
     "/api/closing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_7",
+        "operationId" : "reverse_8",
         "parameters" : [
           {
             "in" : "path",
@@ -23299,6 +23366,67 @@
         ]
       }
     },
+    "/api/costing-runs/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve_22",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CostingRunApproveRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CostingRunSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "costing-run-controller"
+        ]
+      }
+    },
     "/api/costing-runs/{id}/history" : {
       "get" : {
         "operationId" : "history_20",
@@ -23425,6 +23553,56 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/CostingRunCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CostingRunSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "costing-run-controller"
+        ]
+      }
+    },
+    "/api/costing-runs/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_7",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CostingRunReverseRequest"
               }
             }
           }

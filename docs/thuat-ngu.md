@@ -178,6 +178,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Tiêu thức chia chi phí của một đơn vị (`LABOR_HOURS`, `MACHINE_HOURS`, `PIECEWORK`, `MATERIAL_COST`) | `CostAllocationBasis`, `AllocationBasis` | `acc.cost_allocation_basis` | accounting |
 | Cách tính dở dang (`MATERIAL` theo nguyên vật liệu, `EQUIVALENT_UNITS` theo sản lượng tương đương) | `WipMethod` | — | accounting |
 | Tồn cuối tháng và nơi đi trong tháng của một mặt hàng, cho giá thành | `InventoryApi.ProductionFlow` | — | inventory |
+| Ghi chênh lệch giá thành vào giá trị tồn, trả lại phần hàng đã rời kho sau cuối tháng | `InventoryApi.applyProductionVariance`, `ProductionVariance`, `VarianceMoved` | `inv.cost_adjustment` | inventory |
+| Chốt ngày: tháng đã tính giá thành thì kho và xưởng không ghi sổ thêm | `StockDateGuard` (cổng), `CostingDateGuard` | — | platform (cổng), accounting (cài) |
 | Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |
 | Quỹ tiền mặt hoặc tài khoản ngân hàng của doanh nghiệp (mã, loại `CASH`/`BANK`, số hiệu tài khoản sổ cái 111/112; ADR 0035) | `CashAccount` | `fin.cash_account` | finance |
 | Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |
@@ -225,7 +227,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FIN-RCV | Thu tiền khách hàng | finance | `CustomerPaymentReceived` |
 | FIN-PAY | Trả tiền nhà cung cấp (ADR 0036) | finance | `SupplierPaymentMade` |
 | FIN-SAL | Chi lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
-| MFG-CLOSE | Kết chuyển chi phí, giá thành | accounting (job giá thành) | — (nội bộ) |
+| MFG-CLOSE | Kết chuyển chi phí, giá thành (bút toán nguồn `COSTING` ngày cuối tháng, `COSTING_LATE` ngày duyệt) | accounting (chứng từ `COSTING_RUN`) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
 | ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038; ACC-ALLOC đã làm: `AllocationRun`, ADR 0039; ACC-VAT đã làm: `VatDeductionRun`, ADR 0040; ACC-FX đã làm: `FxRevaluationRun`, ADR 0041; ACC-CLOSE đã làm: `ClosingRun`, ADR 0042) | accounting | — (nội bộ) |
 

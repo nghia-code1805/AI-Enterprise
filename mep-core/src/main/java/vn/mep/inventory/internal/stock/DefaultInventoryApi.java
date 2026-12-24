@@ -33,10 +33,14 @@ class DefaultInventoryApi implements InventoryApi {
 
     private final JdbcClient jdbc;
 
-    DefaultInventoryApi(StockLedger ledger, MasterDataApi masterData, JdbcClient jdbc) {
+    private final ProductionVariances productionVariances;
+
+    DefaultInventoryApi(
+            StockLedger ledger, MasterDataApi masterData, JdbcClient jdbc, ProductionVariances productionVariances) {
         this.ledger = ledger;
         this.masterData = masterData;
         this.jdbc = jdbc;
+        this.productionVariances = productionVariances;
     }
 
     @Override
@@ -163,6 +167,13 @@ class DefaultInventoryApi implements InventoryApi {
                         List.copyOf(closing.getOrDefault(item, List.of())),
                         List.copyOf(issued.getOrDefault(item, List.of()))))
                 .toList();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<VarianceMoved> applyProductionVariance(
+            String sourceDocType, UUID sourceDocId, LocalDate date, LocalDate today, List<ProductionVariance> parts) {
+        return productionVariances.apply(sourceDocType, sourceDocId, date, today, parts);
     }
 
     @Override

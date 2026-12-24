@@ -1,6 +1,7 @@
 package vn.mep.accounting.internal.costing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +10,7 @@ import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -16,18 +18,22 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.accounting.internal.AccountingErrorCode;
+import vn.mep.accounting.internal.gl.FiscalPeriod;
 import vn.mep.accounting.internal.gl.FiscalPeriodService;
 import vn.mep.accounting.internal.gl.GeneralLedger;
 import vn.mep.accounting.internal.gl.LedgerLine;
@@ -37,6 +43,8 @@ import vn.mep.inventory.InventoryApi;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.internal.movement.StockMove;
 import vn.mep.inventory.internal.movement.StockMoveService;
+import vn.mep.inventory.internal.stock.CostingMethod;
+import vn.mep.inventory.internal.stock.CostingPolicyService;
 import vn.mep.manufacturing.internal.bom.Bom;
 import vn.mep.manufacturing.internal.bom.BomLineKind;
 import vn.mep.manufacturing.internal.bom.BomService;
@@ -58,6 +66,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.platform.kernel.TenantInitializer;
 import vn.mep.testsupport.AsTenantUser;
+import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.TenantFixtures;
@@ -89,6 +98,9 @@ class CostingRunIT {
         "inventory.stock-move:approve"
     };
     private static final String[] ACCOUNTANT = {"accounting.costing:read", "accounting.costing:create"};
+    private static final String[] AUDITOR = {"accounting.inventory-reconciliation:read"};
+    private static final String[] PERIODS = {"accounting.period:read", "accounting.period:approve"};
+    private static final String[] POLICY = {"inventory.costing-policy:read", "inventory.costing-policy:update"};
     private static final String[] CHIEF = {"accounting.costing:read", "accounting.costing:approve"};
     private static final String[] SETUP = {
         "masterdata.uom:create",
@@ -130,6 +142,12 @@ class CostingRunIT {
 
     @Autowired
     FiscalPeriodService periods;
+
+    @Autowired
+    CostingPolicyService policies;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @Autowired
     GeneralLedger ledger;
@@ -334,15 +352,7 @@ class CostingRunIT {
     void movesBetweenWarehousesAndLaterReversalsDoNotChangeWhatTheMonthUsed() {
         Example e = example();
         Plant p = e.p();
-        StockMoveService.LineInput ten = new StockMoveService.LineInput(
-                null, p.frame(), p.piece(), dec("10"), null, null, null, null, null, null);
-        StockMove draft = as(
-                p,
-                p.maker(),
-                () -> moves.create(new StockMoveService.ManualInput(
-                        MoveType.TRANSFER, DAY, p.warehouse(), p.store(), "Chuyển khung", List.of(ten))),
-                PLANNER);
-        approveMove(p, as(p, p.maker(), () -> moves.submit(draft.requireId(), null), PLANNER));
+        transferFrames(p, DAY, "10");
         postMove(p, e.b(), MoveType.MATERIAL_RETURN, line(e.b(), p.frame(), "5"));
 
         InventoryApi.ProductionFlow june = flow(p, YearMonth.of(2026, 6));
@@ -386,10 +396,406 @@ class CostingRunIT {
         assertThat(costing(p, get(uri)).body().size()).isZero();
     }
 
+    @Test
+    void postingClearsTheCostAccountsAndClosesTheMonth() {
+        Example e = example();
+        Plant p = e.p();
+        StockMove juneReturn = submitMove(p, e.b(), MoveType.MATERIAL_RETURN, line(e.b(), p.screw(), "1"));
+        drain();
+        clock.setInstant(Instant.parse("2026-07-03T03:00:00Z"));
+        closePeriodsUntilJune(p);
+        assertThat(closeJune(p)).contains("chi phí sản xuất chưa tính giá thành");
+
+        String uri = submittedJune(p);
+        assertThat(closeJune(p)).contains("chứng từ giá thành chưa ghi sổ");
+        assertThat(call(p, p.maker(), approval(p, uri), CHIEF).text("code")).isEqualTo("MEP-PLT-SELF-APPROVAL");
+        assertThat(approve(p, uri).text("status")).isEqualTo("POSTED");
+
+        assertThat(entry(e, uri, LedgerSource.COSTING))
+                .as("bút toán tính tay theo thiết kế GĐ 3 mục 9.6 và 9.9")
+                .containsExactlyInAnyOrder(
+                        "2026-06-30 632 PX - 800000",
+                        "2026-06-30 154 PX K 25000000",
+                        "2026-06-30 154 PX B 33700000",
+                        "2026-06-30 621 PX B 800000",
+                        "2026-06-30 154 NM - 200000",
+                        "2026-06-30 155 NM - 600000",
+                        "2026-06-30 621 PX K -20000000",
+                        "2026-06-30 621 PX B -26800000",
+                        "2026-06-30 622 PX K -3000000",
+                        "2026-06-30 622 PX B -4000000",
+                        "2026-06-30 6271 PX B -300000",
+                        "2026-06-30 6277 NM - -4600000",
+                        "2026-06-30 6278 PX - -800000",
+                        "2026-06-30 154 PX K -1000000",
+                        "2026-06-30 154 PX B -600000");
+        assertThat(entry(e, uri, LedgerSource.COSTING_LATE))
+                .as("chưa có hàng nào rời kho")
+                .isEmpty();
+        assertThat(costBalances(p)).as("621, 622, 627").isEmpty();
+        assertThat(value(p, p.frame(), p.warehouse())).isEqualTo("5000000");
+        assertThat(value(p, p.chair(), p.warehouse())).isEqualTo("27000000");
+        JsonNode wip = assertReconciled(p, MONTH_END).path("workInProgress");
+        assertThat(wip.size()).isEqualTo(1);
+        assertThat(wip.path(0).path("docNo").asString("")).isEqualTo(e.b().getDocNo());
+        assertThat(wip.path(0).path("balance").asString("")).isEqualTo("6700000");
+        assertReconciled(p, LocalDate.of(2026, 7, 3));
+        assertThat(closeJune(p)).as("chỉ còn chờ kết chuyển 632").doesNotContain("giá thành");
+
+        assertCode(
+                catchThrowable(() -> as(p, p.checker(), () -> approveOnce(juneReturn), APPROVER)),
+                AccountingErrorCode.COSTING_CLOSED);
+        ProductionOrder open = as(p, p.maker(), () -> orders.get(e.b().requireId()), PLANNER);
+        assertCode(
+                catchThrowable(() -> as(
+                        p,
+                        p.maker(),
+                        () -> orders.close(
+                                open.requireId(),
+                                Objects.requireNonNull(open.getVersion()),
+                                MONTH_END,
+                                "Đóng lệnh lùi ngày"),
+                        PLANNER)),
+                AccountingErrorCode.COSTING_CLOSED);
+        postMove(p, LocalDate.of(2026, 7, 1), e.b(), MoveType.MATERIAL_RETURN, line(e.b(), p.screw(), "2"));
+    }
+
+    /** Sau cuối tháng: 5 khung sang kho khác, 10 khung vào lệnh mới, thêm 10 khung mới nhập. Bình quân không tách được khung cũ và mới. */
+    @Test
+    void goodsThatLeftAfterMonthEndCarryTheirVarianceUnderMovingAverage() {
+        Example e = example();
+        String uri = costedAfterFramesMoved(e);
+        assertThat(entry(e, uri, LedgerSource.COSTING_LATE))
+                .containsExactlyInAnyOrder(
+                        "2026-07-03 154 NM - 16667", "2026-07-03 154 NM - -50000", "2026-07-03 621 PX ? 33333");
+        assertThat(value(e.p(), e.p().frame(), e.p().warehouse())).isEqualTo("3750000");
+        assertThat(value(e.p(), e.p().frame(), e.p().store())).isEqualTo("1216667");
+        assertBooksAgree(e.p());
+    }
+
+    @Test
+    void goodsThatLeftAfterMonthEndCarryTheirVarianceUnderFifo() {
+        Plant p = plant();
+        long version = as(p, p.maker(), () -> policies.current().version(), POLICY);
+        as(p, p.maker(), () -> policies.change(version, CostingMethod.FIFO), POLICY);
+        Example e = example(p);
+        String uri = costedAfterFramesMoved(e);
+        assertThat(entry(e, uri, LedgerSource.COSTING_LATE))
+                .containsExactlyInAnyOrder(
+                        "2026-07-03 154 NM - 50000", "2026-07-03 154 NM - -150000", "2026-07-03 621 PX ? 100000");
+        assertThat(value(p, p.frame(), p.warehouse()))
+                .as("lớp cũ 5 khung có chênh lệch, lớp mới 10 khung còn giá tạm")
+                .isEqualTo("3650000");
+        assertThat(value(p, p.frame(), p.store())).isEqualTo("1250000");
+        assertBooksAgree(p);
+    }
+
+    /** Chốt tháng 6 vào tháng 8: lệnh nhận khung đã đóng trong tháng 7 nên không còn kỳ giá thành nào nhận phần của nó. */
+    @Test
+    void theShareOfAnOrderClosedInAnEarlierMonthGoesToCostOfSales() {
+        Example e = example();
+        Plant p = e.p();
+        ProductionOrder c = framesMovedInJuly(e);
+        as(
+                p,
+                p.maker(),
+                () -> orders.close(
+                        c.requireId(),
+                        Objects.requireNonNull(orders.get(c.requireId()).getVersion()),
+                        LocalDate.of(2026, 7, 2),
+                        "Dừng sản xuất"),
+                PLANNER);
+        clock.setInstant(Instant.parse("2026-08-03T03:00:00Z"));
+        String uri = submittedJune(p);
+        approve(p, uri);
+        assertThat(entry(e, uri, LedgerSource.COSTING_LATE))
+                .containsExactlyInAnyOrder(
+                        "2026-08-03 154 NM - 16667", "2026-08-03 154 NM - -50000", "2026-08-03 632 - - 33333");
+        assertBooksAgree(p);
+        assertReconciled(p, LocalDate.of(2026, 8, 3));
+    }
+
+    @Test
+    void aReversedMonthReopensAndIsCostedAgainWithTheSameFigures() {
+        Example e = example();
+        Plant p = e.p();
+        String uri = costedAfterFramesMoved(e);
+        clock.setInstant(Instant.parse("2026-07-04T03:00:00Z"));
+
+        Reply reversal = costing(p, postJson(uri + "/reverse", "{}"));
+        assertThat(reversal.status()).as(reversal.body().toString()).isEqualTo(201);
+        String reversalUri = RUNS + "/" + reversal.text("id");
+        assertThat(costing(p, postJson(uri + "/reverse", "{}")).text("code")).isEqualTo("MEP-ACC-ALREADY-REVERSED");
+        assertThat(costing(
+                                p,
+                                postJson(reversalUri + "/recalculate", "{}")
+                                        .header("If-Match", Objects.requireNonNull(reversal.etag())))
+                        .text("code"))
+                .isEqualTo("MEP-PLT-DOCUMENT-INVALID-STATE");
+        assertThat(costing(p, postJson(reversalUri + "/submit", "{}")).text("status"))
+                .isEqualTo("PENDING_APPROVAL");
+        assertThat(perform(approval(p, reversalUri)
+                                .with(authentication(TestPrincipals.userWithoutMfa(p.tenant(), p.checker(), CHIEF))))
+                        .text("code"))
+                .isEqualTo("MEP-PLT-MFA-REQUIRED");
+        assertThat(approve(p, reversalUri).text("status")).isEqualTo("POSTED");
+
+        assertThat(value(p, p.frame(), p.warehouse())).as("về giá tạm").isEqualTo("3600000");
+        assertThat(value(p, p.frame(), p.store())).isEqualTo("1200000");
+        assertThat(value(p, p.chair(), p.warehouse())).isEqualTo("26400000");
+        assertThat(costBalances(p)).as("chi phí của tháng trở lại").isNotEmpty();
+        assertBooksAgree(p);
+
+        String again = submittedJune(p);
+        assertThat(approve(p, again).text("totalCost")).isEqualTo("52000000");
+        assertThat(entry(e, again, LedgerSource.COSTING))
+                .containsExactlyInAnyOrderElementsOf(entry(e, uri, LedgerSource.COSTING));
+        assertThat(value(p, p.frame(), p.warehouse())).isEqualTo("3750000");
+        assertBooksAgree(p);
+    }
+
+    @Test
+    void theNextMonthStartsFromTheClosingWorkInProgressAndANegativeVarianceLowersStock() {
+        Example e = example();
+        Plant p = e.p();
+        drain();
+        clock.setInstant(Instant.parse("2026-07-03T03:00:00Z"));
+        String june = submittedJune(p);
+        approve(p, june);
+
+        LocalDate july = LocalDate.of(2026, 7, 10);
+        clock.setInstant(Instant.parse("2026-07-10T03:00:00Z"));
+        postMove(p, july, e.b(), MoveType.PRODUCTION_RECEIPT, product(e.b(), "20"));
+        as(
+                p,
+                p.maker(),
+                () -> orders.close(
+                        e.b().requireId(),
+                        Objects.requireNonNull(orders.get(e.b().requireId()).getVersion()),
+                        july,
+                        null),
+                PLANNER);
+        cost(p, "622", "1000000", e.b(), LocalDate.of(2026, 7, 31));
+        drain();
+        clock.setInstant(Instant.parse("2026-08-03T03:00:00Z"));
+        Reply created = costing(p, postJson(RUNS, body(p, 7, "", "")));
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+        String uri = RUNS + "/" + created.text("id");
+        JsonNode sheet = costing(p, get(uri)).body().path("sheets").path(0);
+        assertThat(sheet.path("openingMaterial").asString("")).isEqualTo("6700000");
+        assertSheet(sheet, e.b(), "0", "7700000", "385000.0000", "-1100000", "0");
+        assertThat(costing(p, postJson(june + "/reverse", "{}")).messages()).contains("tháng sau đã có");
+
+        costing(p, postJson(uri + "/submit", "{}"));
+        assertThat(approve(p, uri).text("status")).isEqualTo("POSTED");
+        assertThat(entry(e, uri, LedgerSource.COSTING))
+                .containsExactlyInAnyOrder(
+                        "2026-07-31 154 PX B 2100000", "2026-07-31 622 PX B -1000000", "2026-07-31 155 NM - -1100000");
+        assertThat(assertReconciled(p, LocalDate.of(2026, 7, 31))
+                        .path("workInProgress")
+                        .size())
+                .as("mọi lệnh đã đóng, không còn dở dang")
+                .isZero();
+        assertThat(value(p, p.chair(), p.warehouse()))
+                .as("27.000.000 + 7.700.000")
+                .isEqualTo("34700000");
+        assertReconciled(p, MONTH_END);
+    }
+
+    @Test
+    void aStockMoveAndTheCostingOfItsMonthCannotBothBePosted() {
+        Example e = example();
+        Plant p = e.p();
+        StockMove late = submitMove(p, e.b(), MoveType.MATERIAL_RETURN, line(e.b(), p.screw(), "1"));
+        drain();
+        clock.setInstant(Instant.parse("2026-07-03T03:00:00Z"));
+        String uri = submittedJune(p);
+        MockHttpServletRequestBuilder approval = approval(p, uri);
+
+        AtomicInteger next = new AtomicInteger();
+        List<Concurrency.Outcome<String>> outcomes = Concurrency.runTogether(2, Duration.ofSeconds(40), () -> {
+            if (next.getAndIncrement() == 0) {
+                Reply reply = call(p, p.checker(), approval, CHIEF);
+                return reply.status() == 200 ? "GIÁ THÀNH" : reply.text("code");
+            }
+            try {
+                as(p, p.checker(), () -> approveOnce(late), APPROVER);
+                return "PHIẾU KHO";
+            } catch (BusinessException rejected) {
+                return rejected.errorCode().code();
+            }
+        });
+        assertThat(outcomes).allMatch(Concurrency.Outcome::isSuccess);
+        List<String> results = outcomes.stream()
+                .map(outcome -> Objects.requireNonNull(outcome.value()))
+                .toList();
+        if (results.contains("GIÁ THÀNH")) {
+            assertThat(results).containsExactlyInAnyOrder("GIÁ THÀNH", "MEP-ACC-COSTING-CLOSED");
+        } else {
+            assertThat(results).containsExactlyInAnyOrder("PHIẾU KHO", "MEP-ACC-COSTING-INVALID");
+        }
+        drain();
+        assertReconciled(p, MONTH_END);
+    }
+
+    // ---- ghi sổ ----
+
+    /** Chứng từ tháng 6 của ví dụ, đã trình: 4.600.000 của nhà máy chia theo 621, 800.000 của phân xưởng là phần vượt mức. */
+    private String submittedJune(Plant p) {
+        costing(
+                p,
+                postJson(
+                        "/api/cost-allocation-bases",
+                        "{\"orgUnitId\":\"" + p.factory()
+                                + "\",\"element\":\"OVERHEAD\",\"basis\":\"MATERIAL_COST\"}"));
+        Reply created = costing(p, postJson(RUNS, body(p, 6, exclusion(p.workshop(), "6278", "800000"), "")));
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+        String uri = RUNS + "/" + created.text("id");
+        assertThat(costing(p, postJson(uri + "/submit", "{}")).text("status")).isEqualTo("PENDING_APPROVAL");
+        return uri;
+    }
+
+    private MockHttpServletRequestBuilder approval(Plant p, String uri) {
+        String etag = Objects.requireNonNull(costing(p, get(uri)).etag());
+        return postJson(uri + "/approve", "{\"comment\":\"Đồng ý\"}").header("If-Match", etag);
+    }
+
+    private Reply approve(Plant p, String uri) {
+        Reply reply = call(p, p.checker(), approval(p, uri), CHIEF);
+        assertThat(reply.status()).as(reply.body().toString()).isEqualTo(200);
+        return reply;
+    }
+
+    private String costedAfterFramesMoved(Example e) {
+        framesMovedInJuly(e);
+        clock.setInstant(Instant.parse("2026-07-03T03:00:00Z"));
+        String uri = submittedJune(e.p());
+        approve(e.p(), uri);
+        return uri;
+    }
+
+    /** Trả lệnh đã nhận 10 khung. */
+    private ProductionOrder framesMovedInJuly(Example e) {
+        Plant p = e.p();
+        LocalDate july = LocalDate.of(2026, 7, 2);
+        clock.setInstant(Instant.parse("2026-07-02T03:00:00Z"));
+        transferFrames(p, july, "5");
+        ProductionOrder c = openOrder(p, july, p.chair(), "10");
+        postMove(p, july, c, MoveType.PRODUCTION_ISSUE, line(c, p.frame(), "10"));
+        ProductionOrder more = openOrder(p, july, p.frame(), "10");
+        postMove(p, july, more, MoveType.PRODUCTION_RECEIPT, product(more, "10"));
+        drain();
+        return c;
+    }
+
+    private void transferFrames(Plant p, LocalDate date, String quantity) {
+        StockMoveService.LineInput line = new StockMoveService.LineInput(
+                null, p.frame(), p.piece(), dec(quantity), null, null, null, null, null, null);
+        StockMove draft = as(
+                p,
+                p.maker(),
+                () -> moves.create(new StockMoveService.ManualInput(
+                        MoveType.TRANSFER, date, p.warehouse(), p.store(), "Chuyển khung", List.of(line))),
+                PLANNER);
+        approveMove(p, as(p, p.maker(), () -> moves.submit(draft.requireId(), null), PLANNER));
+    }
+
+    /** Dòng bút toán: ngày, tài khoản, đơn vị (PX, NM), lệnh (K, B, ? là lệnh khác), số tiền (Có là số âm). */
+    private List<String> entry(Example e, String uri, LedgerSource source) {
+        Plant p = e.p();
+        return inTenant(
+                p,
+                () -> jdbc.sql("""
+                                select e.entry_date, l.account_code, l.org_unit_id, l.production_order_id, l.debit - l.credit as net
+                                from acc.journal_entry e join acc.journal_line l on l.journal_entry_id = e.id
+                                where e.source_type = :source and e.source_doc_id = :run order by l.line_no
+                                """)
+                        .param("source", source.name())
+                        .param("run", UUID.fromString(uri.substring(uri.lastIndexOf('/') + 1)))
+                        .query((rs, row) -> {
+                            UUID unit = rs.getObject("org_unit_id", UUID.class);
+                            UUID order = rs.getObject("production_order_id", UUID.class);
+                            return rs.getString("entry_date") + " " + rs.getString("account_code") + " "
+                                    + (p.workshop().equals(unit)
+                                            ? "PX"
+                                            : p.factory().equals(unit) ? "NM" : "-") + " "
+                                    + (order == null
+                                            ? "-"
+                                            : order.equals(e.k().requireId())
+                                                    ? "K"
+                                                    : order.equals(e.b().requireId()) ? "B" : "?")
+                                    + " " + rs.getBigDecimal("net").toPlainString();
+                        })
+                        .list());
+    }
+
+    /** Số dư 621, 622, 627 khác 0 cuối tháng 6. */
+    private List<String> costBalances(Plant p) {
+        return inTenant(
+                p,
+                () -> jdbc.sql("""
+                                select l.account_code from acc.journal_line l join acc.journal_entry e on e.id = l.journal_entry_id
+                                where l.system_code in ('621', '622', '627') and e.entry_date <= :date
+                                group by l.account_code, l.org_unit_id, l.production_order_id
+                                having sum(l.debit) <> sum(l.credit)
+                                """).param("date", MONTH_END).query(String.class).list());
+    }
+
+    private String value(Plant p, UUID item, UUID warehouse) {
+        return inTenant(p, () -> inventory.onHand(item, warehouse).value().toPlainString());
+    }
+
+    /** Sổ kho bằng sổ cái ở cuối ngày {@code date}. */
+    private JsonNode assertReconciled(Plant p, LocalDate date) {
+        JsonNode body = call(p, p.maker(), get("/api/inventory-reconciliation?date=" + date), AUDITOR)
+                .body();
+        assertThat(body.path("matched").asBoolean(false))
+                .as("đối chiếu ngày " + date + ": " + body)
+                .isTrue();
+        return body;
+    }
+
+    private void assertBooksAgree(Plant p) {
+        for (int day = 0; day <= 4; day++) {
+            assertReconciled(p, MONTH_END.plusDays(day));
+        }
+    }
+
+    private void closePeriodsUntilJune(Plant p) {
+        as(
+                p,
+                p.checker(),
+                () -> {
+                    periods.list(2026).stream()
+                            .filter(period -> period.getEndDate().isBefore(MONTH_END))
+                            .forEach(period ->
+                                    periods.close(period.requireId(), Objects.requireNonNull(period.getVersion())));
+                    return true;
+                },
+                PERIODS);
+    }
+
+    /** Lý do kỳ tháng 6 chưa khóa được. */
+    private String closeJune(Plant p) {
+        Throwable refused = catchThrowable(() -> as(
+                p,
+                p.checker(),
+                () -> {
+                    FiscalPeriod june = periods.list(2026).get(5);
+                    return periods.close(june.requireId(), Objects.requireNonNull(june.getVersion()));
+                },
+                PERIODS));
+        assertCode(refused, AccountingErrorCode.PERIOD_HAS_PENDING);
+        return Objects.requireNonNull(refused.getMessage());
+    }
+
     // ---- dữ liệu ----
 
     private Example example() {
-        Plant p = plant();
+        return example(plant());
+    }
+
+    private Example example(Plant p) {
         openingStock(p, p.wood(), "1000", "20000000");
         openingStock(p, p.screw(), "80", "6800000");
         ProductionOrder k = openOrder(p, p.frame(), "100");
@@ -515,19 +921,23 @@ class CostingRunIT {
     }
 
     private ProductionOrder openOrder(Plant p, UUID item, String quantity) {
+        return openOrder(p, DAY, item, quantity);
+    }
+
+    private ProductionOrder openOrder(Plant p, LocalDate date, UUID item, String quantity) {
         ProductionOrder submitted = as(
                 p,
                 p.maker(),
                 () -> orders.submit(
                         orders.create(new ProductionOrderService.OrderContent(
                                         p.workshop(),
-                                        DAY,
+                                        date,
                                         item,
                                         dec(quantity),
                                         p.warehouse(),
                                         p.warehouse(),
-                                        DAY,
-                                        MONTH_END,
+                                        date,
+                                        date.plusDays(15),
                                         "Lệnh thử",
                                         null))
                                 .requireId(),
@@ -558,12 +968,17 @@ class CostingRunIT {
     }
 
     private StockMove submitMove(Plant p, ProductionOrder order, MoveType type, StockMoveService.LineInput... lines) {
+        return submitMove(p, DAY, order, type, lines);
+    }
+
+    private StockMove submitMove(
+            Plant p, LocalDate date, ProductionOrder order, MoveType type, StockMoveService.LineInput... lines) {
         return as(
                 p,
                 p.maker(),
                 () -> {
                     StockMove draft = moves.createFromSource(new StockMoveService.SourceInput(
-                            ProductionOrder.DOCUMENT_TYPE, order.requireId(), type, DAY, null, List.of(lines)));
+                            ProductionOrder.DOCUMENT_TYPE, order.requireId(), type, date, null, List.of(lines)));
                     return moves.submit(draft.requireId(), null);
                 },
                 PLANNER);
@@ -580,7 +995,12 @@ class CostingRunIT {
     }
 
     private StockMove postMove(Plant p, ProductionOrder order, MoveType type, StockMoveService.LineInput... lines) {
-        return approveMove(p, submitMove(p, order, type, lines));
+        return postMove(p, DAY, order, type, lines);
+    }
+
+    private StockMove postMove(
+            Plant p, LocalDate date, ProductionOrder order, MoveType type, StockMoveService.LineInput... lines) {
+        return approveMove(p, submitMove(p, date, order, type, lines));
     }
 
     private StockMove reversal(Plant p, StockMove original) {
@@ -687,11 +1107,12 @@ class CostingRunIT {
     }
 
     private Reply call(Plant p, UUID user, MockHttpServletRequestBuilder request, String... permissions) {
+        return perform(request.with(authentication(TestPrincipals.user(p.tenant(), user, permissions))));
+    }
+
+    private Reply perform(MockHttpServletRequestBuilder request) {
         try {
-            MockHttpServletResponse response = mvc.perform(
-                            request.with(authentication(TestPrincipals.user(p.tenant(), user, permissions))))
-                    .andReturn()
-                    .getResponse();
+            MockHttpServletResponse response = mvc.perform(request).andReturn().getResponse();
             String body = response.getContentAsString(StandardCharsets.UTF_8);
             return new Reply(
                     response.getStatus(), json.readTree(body.isEmpty() ? "{}" : body), response.getHeader("ETag"));

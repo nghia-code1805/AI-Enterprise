@@ -45,6 +45,7 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.StockDateGuard;
 
 /**
  * Kiểm kê kho (thiết kế GĐ 2 mục 4.6, D-16, K-10): lập, nhập số đếm, trình ({@code inventory.stock-count:create}, theo phạm vi kho),
@@ -72,6 +73,7 @@ public class StockCountService {
     private final DocumentLifecycle lifecycle;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
+    private final StockDateGuard dates;
 
     StockCountService(
             StockCountRepository counts,
@@ -80,7 +82,8 @@ public class StockCountService {
             MasterDataApi masterData,
             DocumentLifecycle lifecycle,
             PlatformApi platform,
-            JdbcClient jdbc) {
+            JdbcClient jdbc,
+            StockDateGuard dates) {
         this.counts = counts;
         this.ledger = ledger;
         this.lots = lots;
@@ -88,6 +91,7 @@ public class StockCountService {
         this.lifecycle = lifecycle;
         this.platform = platform;
         this.jdbc = jdbc;
+        this.dates = dates;
     }
 
     /**
@@ -283,6 +287,7 @@ public class StockCountService {
 
     /** Điều chỉnh tồn dưới khóa, hàng thiếu trước hàng thừa sau: serial để nhầm vị trí thì rời chỗ cũ rồi mới vào chỗ mới. */
     private void post(StockCount count) {
+        dates.requireOpen(count.getDocDate());
         UUID warehouseId = count.getWarehouseId();
         Set<BalanceKey> keys = new LinkedHashSet<>();
         count.sortedLines().forEach(line -> keys.add(new BalanceKey(line.getItemId(), warehouseId)));

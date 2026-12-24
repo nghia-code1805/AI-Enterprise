@@ -17,6 +17,7 @@ import vn.mep.inventory.InventoryApi.Issued;
 import vn.mep.inventory.InventoryApi.ProductionFlow;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.Shares;
 
 /**
  * Bộ tính giá thành của một tháng (mục 7, thiết kế GĐ 3 mục 9.3 và 9.4), thuần Java: nhận số đã đọc, trả bảng giá thành từng lệnh, cách
@@ -80,9 +81,13 @@ final class Costing {
             @Nullable BigDecimal quantity,
             @Nullable BigDecimal materialAmount) {}
 
-    /** @param unitsWithin mỗi đơn vị có chi phí phải chia kèm chính nó và các đơn vị bên dưới */
+    /**
+     * @param materialAccount số hiệu 621 nhận chênh lệch của bán thành phẩm đã dùng
+     * @param unitsWithin     mỗi đơn vị có chi phí phải chia kèm chính nó và các đơn vị bên dưới
+     */
     record Input(
             WipMethod method,
+            String materialAccount,
             List<OrderInput> orders,
             List<LedgerCost> costs,
             Map<BasisKey, AllocationBasis> bases,
@@ -219,10 +224,25 @@ final class Costing {
         }
     }
 
+    /**
+     * Một khoản chi phí rời tài khoản đang mang nó: sang 154 của lệnh {@code toOrderId}, hoặc sang giá vốn khi trống (phần vượt mức). Mọi
+     * khoản cộng lại đưa 621, 622, 627 về 0. Không lưu trên chứng từ, chỉ dùng để dựng bút toán.
+     *
+     * @param accountCode tài khoản đang mang chi phí
+     * @param orderId     lệnh ghi trên dòng sổ cái đó; trống với chi phí chung của đơn vị
+     */
+    record Settlement(
+            String accountCode,
+            UUID orgUnitId,
+            @Nullable UUID orderId,
+            @Nullable UUID toOrderId,
+            BigDecimal amount) {}
+
     record Result(
             List<Sheet> sheets,
             List<Allocation> allocations,
             List<Variance> variances,
+            List<Settlement> settlements,
             BigDecimal excluded,
             List<FieldViolation> problems) {
 
@@ -245,11 +265,15 @@ final class Costing {
 
         private final String accountCode;
         private final UUID orgUnitId;
+        /** Lệnh ghi trên sổ cái; trống với phần được chia từ chi phí chung. */
+        private final @Nullable UUID ledgerOrderId;
+
         private BigDecimal amount;
 
-        private Cost(String accountCode, UUID orgUnitId, BigDecimal amount) {
+        private Cost(String accountCode, UUID orgUnitId, @Nullable UUID ledgerOrderId, BigDecimal amount) {
             this.accountCode = accountCode;
             this.orgUnitId = orgUnitId;
+            this.ledgerOrderId = ledgerOrderId;
             this.amount = amount;
         }
 
@@ -301,6 +325,7 @@ final class Costing {
     private final List<Order> orders;
     private final Map<UUID, Order> byId = new HashMap<>();
     private final List<FieldViolation> problems = new ArrayList<>();
+    private final List<Settlement> settlements = new ArrayList<>();
     private BigDecimal excluded = BigDecimal.ZERO;
 
     private Costing(Input input) {
@@ -315,7 +340,7 @@ final class Costing {
     private Result run() {
         List<Cost> shared = new ArrayList<>();
         for (LedgerCost cost : input.costs()) {
-            Cost item = new Cost(cost.accountCode(), cost.orgUnitId(), cost.amount());
+            Cost item = new Cost(cost.accountCode(), cost.orgUnitId(), cost.orderId(), cost.amount());
             if (cost.orderId() == null) {
                 shared.add(item);
             } else {
@@ -349,8 +374,18 @@ final class Costing {
             }
             byItem.forEach((item, made) -> variances.addAll(distribute(item, made, flows.get(item))));
         }
+        for (Order order : orders) {
+            for (Cost cost : order.costs) {
+                settle(cost.accountCode, cost.orgUnitId, cost.ledgerOrderId, order.input.orderId(), cost.amount);
+            }
+        }
         return new Result(
-                List.copyOf(sheets), allocations, List.copyOf(variances), vnd(excluded), List.copyOf(problems));
+                List.copyOf(sheets),
+                allocations,
+                List.copyOf(variances),
+                List.copyOf(settlements),
+                vnd(excluded),
+                List.copyOf(problems));
     }
 
     /** Trừ phần vượt mức ghi cho đơn vị khỏi chi phí chung trước khi chia (Q-13). */
@@ -415,6 +450,7 @@ final class Costing {
                 opening.overhead().subtract(left));
         order.excluded = order.excluded.add(exclusion.amount());
         excluded = excluded.add(exclusion.amount());
+        settle(order.input.wipAccount(), order.input.workshopId(), order.input.orderId(), null, exclusion.amount());
     }
 
     /** Trừ {@code amount} khỏi các khoản cùng số hiệu tài khoản, lần lượt từ khoản đầu. */
@@ -430,6 +466,7 @@ final class Costing {
                 BigDecimal part = left.min(cost.amount.max(BigDecimal.ZERO));
                 cost.amount = cost.amount.subtract(part);
                 left = left.subtract(part);
+                settle(cost.accountCode, cost.orgUnitId, cost.ledgerOrderId, null, part);
             }
         }
         excluded = excluded.add(amount);
@@ -489,7 +526,7 @@ final class Costing {
             for (int i = 0; i < sharing.size(); i++) {
                 Order order = sharing.get(i);
                 if (shares.get(i).signum() != 0) {
-                    order.add(new Cost(cost.accountCode, cost.orgUnitId, shares.get(i)));
+                    order.add(new Cost(cost.accountCode, cost.orgUnitId, null, shares.get(i)));
                     allocations.add(new Allocation(
                             cost.accountCode,
                             cost.orgUnitId,
@@ -625,7 +662,10 @@ final class Costing {
                             "exclusions",
                             "Lệnh " + in.docNo() + " đã đóng mà tháng này không nhập sản phẩm nào, còn chi phí "
                                     + closing.total().toPlainString() + " (" + describe(order)
-                                    + "); đưa hết vào phần vượt mức.");
+                                    + "); "
+                                    + (closing.total().signum() > 0
+                                            ? "đưa hết vào phần vượt mức."
+                                            : "ghi phiếu kế toán chuyển số âm đó sang giá vốn."));
                 }
                 closing = Parts.ZERO;
             }
@@ -670,6 +710,7 @@ final class Costing {
     private BigDecimal takeFromVariance(Order order) {
         BigDecimal excess = order.awaitingVariance;
         if (excess.signum() == 0) {
+            settleVariance(order, order.input.orderId(), order.varianceIn);
             return order.varianceIn;
         }
         if (excess.compareTo(order.varianceIn) > 0) {
@@ -678,7 +719,21 @@ final class Costing {
         }
         order.excluded = order.excluded.add(excess);
         excluded = excluded.add(excess);
-        return order.varianceIn.subtract(excess);
+        settleVariance(order, null, excess);
+        BigDecimal kept = order.varianceIn.subtract(excess);
+        settleVariance(order, order.input.orderId(), kept);
+        return kept;
+    }
+
+    private void settleVariance(Order order, @Nullable UUID toOrderId, BigDecimal amount) {
+        settle(input.materialAccount(), order.input.workshopId(), order.input.orderId(), toOrderId, amount);
+    }
+
+    private void settle(
+            String accountCode, UUID orgUnitId, @Nullable UUID orderId, @Nullable UUID toOrderId, BigDecimal amount) {
+        if (amount.signum() != 0) {
+            settlements.add(new Settlement(accountCode, orgUnitId, orderId, toOrderId, amount));
+        }
     }
 
     /** Phần chi phí nằm lại dở dang: {@code cost × open / (received + open)}. */

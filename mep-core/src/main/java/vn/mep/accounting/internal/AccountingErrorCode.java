@@ -179,6 +179,9 @@ public enum AccountingErrorCode implements ErrorCode {
     /** Chi phí, sản lượng hoặc tồn kho của tháng đã đổi so với lúc tính giá thành: tính lại rồi trình duyệt lại (ADR 0052). */
     COSTING_STALE("MEP-ACC-COSTING-STALE", 409, "Chứng từ giá thành đã tính lại cần làm mới"),
 
+    /** Ngày của phiếu kho, kiểm kê, phiếu báo công đoạn hay đóng lệnh nằm trong tháng đã chốt giá thành (ADR 0052). */
+    COSTING_CLOSED("MEP-ACC-COSTING-CLOSED", 409, "Tháng đã chốt giá thành"),
+
     /**
      * Chứng từ số dư đầu kỳ không hợp lệ: ngày chuyển đổi không phải ngày đầu tháng, tenant đã có chứng từ số dư đầu kỳ, sổ cái đã
      * có bút toán trước ngày chuyển đổi, chưa có chứng từ nháp để nạp tệp, dòng sai dạng (ADR 0045).

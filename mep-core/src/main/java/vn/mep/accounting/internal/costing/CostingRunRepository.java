@@ -20,6 +20,18 @@ interface CostingRunRepository extends JpaRepository<CostingRun, UUID> {
     @Query("select r from CostingRun r where r.id = :id")
     Optional<CostingRun> findForLineEdit(@Param("id") UUID id);
 
+    /** Nạp và khóa dòng ({@code FOR UPDATE}): đảo xếp hàng ở đây để hai người không cùng lập phiếu đảo. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from CostingRun r where r.id = :id")
+    Optional<CostingRun> findForUpdate(@Param("id") UUID id);
+
+    Optional<CostingRun> findByReversalOfId(UUID reversalOfId);
+
+    /** Số chứng từ chưa ghi sổ (kể cả phiếu đảo) có ngày trong {@code [from, to]}, để chặn khóa kỳ. */
+    @Query("select count(r) from CostingRun r where r.docDate between :from and :to and r.status <> :posted")
+    long countUnpostedBetween(
+            @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("posted") DocumentStatus posted);
+
     Page<CostingRun> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
 
     Page<CostingRun> findByDocDateBetweenAndStatus(

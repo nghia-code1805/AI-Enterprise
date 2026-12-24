@@ -1,6 +1,6 @@
 # GĐ 3 · Sản xuất và giá thành
 
-- **Trạng thái:** Đang làm: xong lát 0 (nền), lát 1 (lệnh sản xuất), lát 2 (phiếu báo công đoạn) và lát 3a (tính giá thành), kế tiếp lát 3b (ghi sổ giá thành) ([bản yêu cầu](yeu-cau.md) đã duyệt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md))
+- **Trạng thái:** Đang làm: xong lát 0 (nền), lát 1 (lệnh sản xuất), lát 2 (phiếu báo công đoạn) và lát 3 (giá thành theo lệnh), kế tiếp lát 4 (MPS, MRP) ([bản yêu cầu](yeu-cau.md) đã duyệt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md))
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.3](../../spec/04-quy-trinh.md), [mục 7](../../spec/07-gia-thanh.md)
 - **Module chạm tới:** manufacturing (`mfg`), quality (`qms`), accounting (giá thành, `acc.cost_sheet`)
 
@@ -15,7 +15,7 @@ BOM nhiều cấp, routing, MPS, MRP, lệnh sản xuất, cấp phát NVL, báo
 - [x] Lệnh sản xuất; xuất NVL theo định mức (xuất vượt phải duyệt) → MFG-ISS; nhập kho sản phẩm giá tạm tính → MFG-RCV
 - [x] Báo cáo công đoạn: giờ máy, giờ công, số đạt, số hỏng, người làm (dùng chung cho lương khoán GĐ 4)
 - [ ] Chất lượng: tiêu chuẩn kiểm tra, IQC/IPQC/QC thành phẩm, NCR
-- [ ] Giá thành theo lệnh, chạy đúng thứ tự 7 bước của [mục 7](../../spec/07-gia-thanh.md); trong một chứng từ chạy tháng tính lại được (ADR 0052); MFG-CLOSE chỉ sinh bút toán khi chứng từ được duyệt
+- [x] Giá thành theo lệnh, chạy đúng thứ tự 7 bước của [mục 7](../../spec/07-gia-thanh.md); trong một chứng từ chạy tháng tính lại được (ADR 0052); MFG-CLOSE chỉ sinh bút toán khi chứng từ được duyệt
 - [ ] Nhập lệnh đang làm và chi phí dở dang đầu kỳ (= số dư 154)
 
 ## Cổng kiểm tra
@@ -37,3 +37,4 @@ BOM nhiều cấp, routing, MPS, MRP, lệnh sản xuất, cấp phát NVL, báo
 | 2026-12-24 | Lát 1 (lệnh sản xuất và phiếu kho của lệnh, ADR 0051): `mfg.production_order`, cài đặt dung sai, bốn loại phiếu kho của lệnh, luồng `STOCK_ISSUE_OVER_NORM`, giá tạm tính, chiều lệnh trên sổ cái và phiếu kế toán, sáu quy tắc MFG-ISS, MFG-RET, MFG-RCV, MFG-SCR và hai mã đảo | `ProductionOrderIT`. Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15. Lệnh có quy trình chỉ nhập kho được sau khi có phiếu báo công đoạn (lát 2). Tenant đã có phải làm tay quyền, luồng và sáu quy tắc; sáu loại sự kiện mới nên dừng core-worker cũ trước |
 | 2026-12-24 | Lát 2 (phiếu báo công đoạn, ADR 0054): `mfg.operation_report` và dòng, kiểm số đạt lũy kế theo công đoạn lúc duyệt, phiếu đảo, đóng lệnh chờ phiếu báo, `ManufacturingApi.orders` và `activity` cho giá thành | `OperationReportIT` (11 test). Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15. `clean verify` 992 unit và 1.056 IT qua, kiểm khói Docker qua. Tenant đã có phải giao tay ba quyền; không có loại sự kiện mới |
 | 2026-12-24 | Lát 3a (tính giá thành, ADR 0052): chứng từ `acc.costing_run` với bảng giá thành từng lệnh, chia 622, 627 theo tiêu thức của đơn vị, dở dang, phần vượt mức, chia chênh lệch so với giá tạm; lập, sửa phần nhập tay, tính lại, trình, trả về | `CostingTest` (14 test, khớp số tính tay hai tháng của bộ cổng), `CostingRunIT` (5 test). Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15. `clean verify` 1.006 unit và 1.061 IT qua, kiểm khói Docker qua. Việc giá thành trong danh sách chưa đánh dấu tới khi có lát 3b (duyệt, MFG-CLOSE, đảo, chốt ngày, khóa kỳ). Tenant đã có phải giao tay ba quyền; không có loại sự kiện mới |
+| 2026-12-24 | Lát 3b (ghi sổ giá thành, ADR 0052): duyệt đủ cấp ghi MFG-CLOSE (`COSTING`, `COSTING_LATE`) và chênh lệch vào giá trị tồn, chốt ngày của kho và xưởng (`StockDateGuard`), phiếu đảo, điều kiện khóa kỳ, dở dang theo lệnh trên đối chiếu tồn – sổ cái | `CostingRunIT` (12 test: bút toán khớp số tính tay, hàng rời kho sau cuối tháng với bình quân và FIFO, đảo rồi chốt lại ra cùng số, tháng thứ hai, duyệt đồng thời với phiếu kho), `CostingTest` (15 test). Khác thiết kế: [`thiet-ke.md`](thiet-ke.md) mục 15. `clean verify` 1.007 unit và 1.070 IT qua, kiểm khói Docker và `npm run verify` qua. Không thêm quyền, quy tắc hay loại sự kiện |

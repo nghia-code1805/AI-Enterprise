@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.accounting.internal.gl.FiscalPeriodService;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.internal.count.StockCount;
@@ -55,6 +57,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.platform.kernel.TenantInitializer;
 import vn.mep.testsupport.AsTenantUser;
+import vn.mep.testsupport.CostingFixtures;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.TenantFixtures;
@@ -193,6 +196,21 @@ class StockCountAndOverheadIT {
                 .containsExactlyInAnyOrder("6422 " + c.expenseOrg() + " -2000000", "152 " + c.org() + " 2000000");
         assertBalance(c, c.raw(), "950", "19000000");
         assertNoIntegrityIssue(c);
+    }
+
+    @Test
+    void aCountOfAMonthWhoseCostingIsClosedCannotBePosted() {
+        Company c = company("CK", true);
+        postMove(c, opening(c, c.raw(), "10", "20000"));
+        StockCount submitted = countAndSubmit(c, createCount(c), line(c.raw(), "9"));
+        StockCount afterChief = as(c, c.chief(), () -> approve(submitted.requireId(), submitted), APPROVER);
+        inTenant(c, () -> {
+            CostingFixtures.closeMonth(jdbc, c.tenant(), YearMonth.from(DAY));
+            return true;
+        });
+        assertThatThrownBy(() -> as(c, c.director(), () -> approve(submitted.requireId(), afterChief), APPROVER))
+                .satisfies(e -> assertCode(e, AccountingErrorCode.COSTING_CLOSED));
+        assertBalance(c, c.raw(), "10", "200000");
     }
 
     @Test

@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.hr.internal.personnel.Employee;
 import vn.mep.hr.internal.personnel.EmployeeService;
 import vn.mep.hr.internal.personnel.EmployeeStatus;
@@ -68,6 +69,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.Concurrency;
+import vn.mep.testsupport.CostingFixtures;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
 import vn.mep.testsupport.TenantFixtures;
@@ -265,6 +267,20 @@ class OperationReportIT {
                 .as("doanh nghiệp khác không thấy phiếu")
                 .isEqualTo(404);
         assertNoIntegrityIssue(p);
+    }
+
+    @Test
+    void aReportOfAMonthWhoseCostingIsClosedCannotBePosted() {
+        Plant p = plant();
+        ProductionOrder order = openOrder(p, "100");
+        OperationReport submitted = submit(p, DAY, "1", line(cut(order), p.an(), "50"));
+        inTenant(p, () -> {
+            CostingFixtures.closeMonth(jdbc, p.tenant(), YearMonth.from(DAY));
+            return true;
+        });
+        assertThatThrownBy(() -> approve(p, submitted))
+                .satisfies(e -> assertCode(e, AccountingErrorCode.COSTING_CLOSED));
+        assertThat(good(p, order)).as("số đếm của lệnh không đổi").containsOnly("0");
     }
 
     @Test

@@ -515,6 +515,11 @@ export type CostingPolicyView = {
     method: CostingMethod;
 };
 
+export type CostingRunApproveRequest = {
+    comment: string | null;
+    exceptionReason: string | null;
+};
+
 export type CostingRunCommentRequest = {
     comment: string | null;
 };
@@ -527,6 +532,10 @@ export type CostingRunCreateRequest = {
     wipMethod: WipMethod | null;
     wipOverrides: Array<CostingWipOverrideBody> | null;
     year: number;
+};
+
+export type CostingRunReverseRequest = {
+    description: string | null;
 };
 
 export type CostingRunSummaryView = {
@@ -1253,6 +1262,7 @@ export type InventoryReconciliation = {
     ignoredEvents: number;
     matched: boolean;
     waitingEvents: number;
+    workInProgress: Array<InventoryReconciliationOrder>;
 };
 
 export type InventoryReconciliationAccount = {
@@ -1261,6 +1271,12 @@ export type InventoryReconciliationAccount = {
     ledgerBalance: string;
     stockValue: string;
     units: Array<InventoryReconciliationUnit>;
+};
+
+export type InventoryReconciliationOrder = {
+    balance: string;
+    docNo: string;
+    productionOrderId: string;
 };
 
 export type InventoryReconciliationUnit = {
@@ -1447,7 +1463,7 @@ export type JournalVoucherWriteRequest = {
     orgUnitId: string;
 };
 
-export type LedgerSource = 'MANUAL' | 'EVENT' | 'OPENING' | 'CLOSING';
+export type LedgerSource = 'MANUAL' | 'EVENT' | 'OPENING' | 'CLOSING' | 'COSTING' | 'COSTING_LATE';
 
 export type LegalParamHistoryView = {
     actor: string;
@@ -4649,7 +4665,7 @@ export type Get55Responses = {
 
 export type Get55Response = Get55Responses[keyof Get55Responses];
 
-export type Approve24Data = {
+export type Approve25Data = {
     body?: AllocationRunApproveRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -4661,23 +4677,23 @@ export type Approve24Data = {
     url: '/api/allocation-runs/{id}/approve';
 };
 
-export type Approve24Errors = {
+export type Approve25Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Approve24Error = Approve24Errors[keyof Approve24Errors];
+export type Approve25Error = Approve25Errors[keyof Approve25Errors];
 
-export type Approve24Responses = {
+export type Approve25Responses = {
     /**
      * OK
      */
     200: AllocationRunView;
 };
 
-export type Approve24Response = Approve24Responses[keyof Approve24Responses];
+export type Approve25Response = Approve25Responses[keyof Approve25Responses];
 
 export type History23Data = {
     body?: never;
@@ -4766,7 +4782,7 @@ export type ReturnToDraft23Responses = {
 
 export type ReturnToDraft23Response = ReturnToDraft23Responses[keyof ReturnToDraft23Responses];
 
-export type Reverse8Data = {
+export type Reverse9Data = {
     body?: AllocationRunReverseRequest;
     path: {
         id: string;
@@ -4775,23 +4791,23 @@ export type Reverse8Data = {
     url: '/api/allocation-runs/{id}/reverse';
 };
 
-export type Reverse8Errors = {
+export type Reverse9Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse8Error = Reverse8Errors[keyof Reverse8Errors];
+export type Reverse9Error = Reverse9Errors[keyof Reverse9Errors];
 
-export type Reverse8Responses = {
+export type Reverse9Responses = {
     /**
      * OK
      */
     200: AllocationRunView;
 };
 
-export type Reverse8Response = Reverse8Responses[keyof Reverse8Responses];
+export type Reverse9Response = Reverse9Responses[keyof Reverse9Responses];
 
 export type Submit23Data = {
     body?: AllocationRunCommentRequest;
@@ -5070,7 +5086,7 @@ export type Update43Responses = {
 
 export type Update43Response = Update43Responses[keyof Update43Responses];
 
-export type Approve23Data = {
+export type Approve24Data = {
     body?: AssetAcquisitionApproveRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -5082,23 +5098,23 @@ export type Approve23Data = {
     url: '/api/asset-acquisitions/{id}/approve';
 };
 
-export type Approve23Errors = {
+export type Approve24Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Approve23Error = Approve23Errors[keyof Approve23Errors];
+export type Approve24Error = Approve24Errors[keyof Approve24Errors];
 
-export type Approve23Responses = {
+export type Approve24Responses = {
     /**
      * OK
      */
     200: AssetAcquisitionView;
 };
 
-export type Approve23Response = Approve23Responses[keyof Approve23Responses];
+export type Approve24Response = Approve24Responses[keyof Approve24Responses];
 
 export type History22Data = {
     body?: never;
@@ -5917,7 +5933,7 @@ export type Get53Responses = {
 
 export type Get53Response = Get53Responses[keyof Get53Responses];
 
-export type Approve22Data = {
+export type Approve23Data = {
     body?: ClosingRunApproveRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -5929,23 +5945,23 @@ export type Approve22Data = {
     url: '/api/closing-runs/{id}/approve';
 };
 
-export type Approve22Errors = {
+export type Approve23Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Approve22Error = Approve22Errors[keyof Approve22Errors];
+export type Approve23Error = Approve23Errors[keyof Approve23Errors];
 
-export type Approve22Responses = {
+export type Approve23Responses = {
     /**
      * OK
      */
     200: ClosingRunView;
 };
 
-export type Approve22Response = Approve22Responses[keyof Approve22Responses];
+export type Approve23Response = Approve23Responses[keyof Approve23Responses];
 
 export type History21Data = {
     body?: never;
@@ -6034,7 +6050,7 @@ export type ReturnToDraft21Responses = {
 
 export type ReturnToDraft21Response = ReturnToDraft21Responses[keyof ReturnToDraft21Responses];
 
-export type Reverse7Data = {
+export type Reverse8Data = {
     body?: ClosingRunReverseRequest;
     path: {
         id: string;
@@ -6043,23 +6059,23 @@ export type Reverse7Data = {
     url: '/api/closing-runs/{id}/reverse';
 };
 
-export type Reverse7Errors = {
+export type Reverse8Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse7Error = Reverse7Errors[keyof Reverse7Errors];
+export type Reverse8Error = Reverse8Errors[keyof Reverse8Errors];
 
-export type Reverse7Responses = {
+export type Reverse8Responses = {
     /**
      * OK
      */
     200: ClosingRunView;
 };
 
-export type Reverse7Response = Reverse7Responses[keyof Reverse7Responses];
+export type Reverse8Response = Reverse8Responses[keyof Reverse8Responses];
 
 export type Submit21Data = {
     body?: ClosingRunCommentRequest;
@@ -6416,6 +6432,36 @@ export type AllocationsResponses = {
 
 export type AllocationsResponse = AllocationsResponses[keyof AllocationsResponses];
 
+export type Approve22Data = {
+    body?: CostingRunApproveRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/costing-runs/{id}/approve';
+};
+
+export type Approve22Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Approve22Error = Approve22Errors[keyof Approve22Errors];
+
+export type Approve22Responses = {
+    /**
+     * OK
+     */
+    200: CostingRunSummaryView;
+};
+
+export type Approve22Response = Approve22Responses[keyof Approve22Responses];
+
 export type History20Data = {
     body?: never;
     path: {
@@ -6502,6 +6548,33 @@ export type ReturnToDraft20Responses = {
 };
 
 export type ReturnToDraft20Response = ReturnToDraft20Responses[keyof ReturnToDraft20Responses];
+
+export type Reverse7Data = {
+    body?: CostingRunReverseRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/costing-runs/{id}/reverse';
+};
+
+export type Reverse7Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Reverse7Error = Reverse7Errors[keyof Reverse7Errors];
+
+export type Reverse7Responses = {
+    /**
+     * OK
+     */
+    200: CostingRunSummaryView;
+};
+
+export type Reverse7Response = Reverse7Responses[keyof Reverse7Responses];
 
 export type Submit20Data = {
     body?: CostingRunCommentRequest;

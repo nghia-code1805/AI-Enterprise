@@ -7,7 +7,6 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -19,9 +18,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.accounting.internal.AccountingLocks;
+import vn.mep.accounting.internal.gl.GeneralLedger;
+import vn.mep.accounting.internal.gl.LedgerLine;
+import vn.mep.accounting.internal.gl.LedgerPosting;
+import vn.mep.accounting.internal.gl.LedgerSource;
 import vn.mep.accounting.internal.posting.InventoryPostings;
-import vn.mep.manufacturing.ManufacturingApi;
-import vn.mep.manufacturing.ProductionActivity;
+import vn.mep.inventory.InventoryApi;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
@@ -32,16 +34,20 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.StepUp;
 
 /**
- * Chứng từ giá thành của một tháng (mục 7, ADR 0052, thiết kế GĐ 3 mục 9): lập, sửa phần nhập tay, tính lại, xóa nháp, trình
- * ({@code accounting.costing:create}), trả về ({@code :approve}), xem ({@code :read}, nhạy cảm).
+ * Chứng từ giá thành của một tháng (mục 7, ADR 0052, thiết kế GĐ 3 mục 9): lập, sửa phần nhập tay, tính lại, xóa nháp, trình, lập phiếu
+ * đảo ({@code accounting.costing:create}), trả về, duyệt ({@code :approve}), xem ({@code :read}, nhạy cảm).
  * <ul>
  *   <li>Tháng phải đã kết thúc, đúng thứ tự: tháng trước đã chốt giá thành hoặc không có gì để chốt, tháng sau chưa có chứng từ. Mỗi
  *       tháng một chứng từ còn hiệu lực.</li>
  *   <li>Mọi sự kiện đụng kho và chi phí sản xuất tới cuối tháng phải đã vào sổ cái, nếu không giá thành thiếu chi phí.</li>
  *   <li>Số không tính được thì báo mọi lỗi một lần ({@code COSTING_INVALID}); lúc trình, số tính lại phải trùng chứng từ, nếu không
  *       {@code COSTING_STALE}.</li>
+ *   <li>Duyệt đủ cấp thì tính lại dưới khóa, đưa chênh lệch vào giá trị tồn, ghi bút toán MFG-CLOSE rồi {@code POSTED} trong cùng
+ *       transaction. Hàng đã rời kho sau cuối tháng có bút toán thứ hai ở ngày duyệt.</li>
+ *   <li>Chỉ đảo được tháng chốt gần nhất; duyệt phiếu đảo cần đăng nhập hai lớp.</li>
  * </ul>
  */
 @Service
@@ -59,10 +65,15 @@ public class CostingRunService {
     private final CostingRunRepository runs;
     private final CostingInputs inputs;
     private final CostingLedgerReader ledgerReader;
-    private final ManufacturingApi manufacturing;
+    private final CostingMonths months;
+    private final CostingJournal journal;
+    private final CostingDateGuard dates;
+    private final InventoryApi inventory;
     private final InventoryPostings postings;
+    private final GeneralLedger ledger;
     private final DocumentLifecycle lifecycle;
     private final AccountingLocks locks;
+    private final StepUp stepUp;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
     private final Clock clock;
@@ -71,20 +82,30 @@ public class CostingRunService {
             CostingRunRepository runs,
             CostingInputs inputs,
             CostingLedgerReader ledgerReader,
-            ManufacturingApi manufacturing,
+            CostingMonths months,
+            CostingJournal journal,
+            CostingDateGuard dates,
+            InventoryApi inventory,
             InventoryPostings postings,
+            GeneralLedger ledger,
             DocumentLifecycle lifecycle,
             AccountingLocks locks,
+            StepUp stepUp,
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
             Clock clock) {
         this.runs = runs;
         this.inputs = inputs;
         this.ledgerReader = ledgerReader;
-        this.manufacturing = manufacturing;
+        this.months = months;
+        this.journal = journal;
+        this.dates = dates;
+        this.inventory = inventory;
         this.postings = postings;
+        this.ledger = ledger;
         this.lifecycle = lifecycle;
         this.locks = locks;
+        this.stepUp = stepUp;
         this.orgUnits = orgUnits;
         this.platform = platform;
         this.clock = clock;
@@ -171,7 +192,7 @@ public class CostingRunService {
         requireComputable(period);
         CostingRun run = new CostingRun(orgUnitId, period, draft.wipMethod(), description(period, draft));
         run.changeInputs(draft.wipMethod(), description(period, draft), draft.exclusions(), draft.wipOverrides());
-        run.replaceResult(compute(run));
+        run.replaceResult(compute(run).result());
         return saved(run);
     }
 
@@ -187,7 +208,7 @@ public class CostingRunService {
         CostingRun run = draftForEdit(id, expectedVersion);
         run.changeInputs(draft.wipMethod(), description(run.period(), draft), draft.exclusions(), draft.wipOverrides());
         requireComputable(run.period());
-        run.replaceResult(compute(run));
+        run.replaceResult(compute(run).result());
         return saved(run);
     }
 
@@ -201,7 +222,7 @@ public class CostingRunService {
     public CostingRun recalculate(UUID id, long expectedVersion) {
         CostingRun run = draftForEdit(id, expectedVersion);
         requireComputable(run.period());
-        run.replaceResult(compute(run));
+        run.replaceResult(compute(run).result());
         return saved(run);
     }
 
@@ -222,7 +243,7 @@ public class CostingRunService {
     }
 
     /**
-     * Trình duyệt: kiểm lại điều kiện của tháng và số tính lại phải trùng chứng từ.
+     * Trình duyệt: kiểm lại điều kiện của tháng và số tính lại phải trùng chứng từ. Phiếu đảo chỉ cần tháng đó còn là tháng chốt gần nhất.
      *
      * @throws BusinessException {@code COSTING_STALE}, {@code COSTING_INVALID}, {@code DOCUMENT_INVALID_STATE}
      */
@@ -231,10 +252,77 @@ public class CostingRunService {
     public CostingRun submit(UUID id, @Nullable String comment) {
         CostingRun run = find(id);
         requireDraft(run);
-        requireComputable(run.period());
-        requireFresh(run);
+        if (run.getReversalOfId() != null) {
+            requireLatest(run.period());
+        } else {
+            requireComputable(run.period());
+            requireFresh(run);
+        }
         lifecycle.submit(run, comment);
         return saved(run);
+    }
+
+    /**
+     * Duyệt một cấp. Duyệt đủ cấp thì ghi sổ trong cùng transaction: chứng từ thường tính lại dưới khóa, phiếu đảo ghi ảnh ngược của bút
+     * toán gốc. Duyệt phiếu đảo đòi đăng nhập hai lớp ở mỗi cấp (ADR 0023).
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code COSTING_STALE}, {@code COSTING_INVALID}, các lỗi của khung chứng từ và sổ cái
+     */
+    @PreAuthorize("hasAuthority('accounting.costing:approve')")
+    @Transactional
+    public CostingRun approve(
+            UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
+        CostingRun run = find(id);
+        ETags.requireVersion(run, expectedVersion);
+        if (run.getReversalOfId() != null) {
+            stepUp.require();
+        }
+        DocumentStatus status = lifecycle.approve(run, comment, exceptionReason);
+        CostingRun saved = runs.saveAndFlush(run);
+        if (status == DocumentStatus.APPROVED) {
+            // Thứ tự khóa: ngày chốt (chờ mọi lần ghi sổ kho đang chạy), cây tài khoản, khóa xếp hàng chứng từ giá
+            // thành, rồi dòng tồn.
+            dates.lockForCosting();
+            locks.exclusive(AccountingLocks.ACCOUNT_TREE);
+            locks.exclusive(RUN_LOCK);
+            post(saved);
+            lifecycle.markPosted(saved);
+            saved = runs.saveAndFlush(saved);
+        }
+        platform.notifyChange(TOPIC, id);
+        return saved;
+    }
+
+    /**
+     * Lập phiếu đảo nháp của chứng từ đã ghi sổ, cùng ngày cuối tháng. Ghi sổ phiếu đảo trả 621, 622, 627 và giá tạm của hàng tồn về như
+     * trước khi chốt, rồi tháng đó tính lại được.
+     *
+     * @throws BusinessException {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}, {@code COSTING_INVALID}
+     */
+    @PreAuthorize("hasAuthority('accounting.costing:create')")
+    @Transactional
+    public CostingRun reverse(UUID id, @Nullable String description) {
+        CostingRun original = runs.findForUpdate(id).orElseThrow(() -> notFound(id));
+        if (original.getStatus() != DocumentStatus.POSTED) {
+            throw new BusinessException(
+                    AccountingErrorCode.NOT_REVERSIBLE, "Chỉ đảo được chứng từ giá thành đã ghi sổ.");
+        }
+        if (original.getReversalOfId() != null) {
+            throw new BusinessException(
+                    AccountingErrorCode.NOT_REVERSIBLE,
+                    "Chứng từ " + original.getDocNo() + " là phiếu đảo; không đảo phiếu đảo.");
+        }
+        runs.findByReversalOfId(id).ifPresent(existing -> {
+            throw new BusinessException(
+                    AccountingErrorCode.ALREADY_REVERSED,
+                    "Chứng từ " + original.getDocNo() + " đã có phiếu đảo " + existing.requireId() + ".");
+        });
+        locks.exclusive(RUN_LOCK);
+        requireLatest(original.period());
+        String text = description == null || description.isBlank()
+                ? "Đảo chứng từ giá thành " + original.getDocNo()
+                : description.strip();
+        return saved(CostingRun.reversalOf(original, text));
     }
 
     /**
@@ -251,10 +339,85 @@ public class CostingRunService {
         return saved(run);
     }
 
-    private Costing.Result compute(CostingRun run) {
+    /** Ghi bút toán của tháng, chênh lệch vào giá trị tồn và phần chuyển tiếp của hàng đã rời kho; người gọi đang giữ đủ khóa. */
+    private void post(CostingRun run) {
+        LocalDate monthEnd = run.getDocDate();
+        LocalDate today = LocalDate.now(clock);
+        UUID original = run.getReversalOfId();
+        if (original == null) {
+            requireComputable(run.period());
+            Computed now = requireFresh(run);
+            post(
+                    run,
+                    LedgerSource.COSTING,
+                    monthEnd,
+                    null,
+                    journal.monthEnd(now.input(), now.result(), monthEnd, run.getDescription()));
+        } else {
+            requireLatest(run.period());
+            // Tháng không có số nào phải ghi thì chứng từ gốc không có bút toán để đảo.
+            ledger.entryOf(LedgerSource.COSTING, CostingRun.DOCUMENT_TYPE, original)
+                    .ifPresent(entry -> post(
+                            run,
+                            LedgerSource.COSTING,
+                            monthEnd,
+                            entry,
+                            ledgerReader.linesOf(entry).stream()
+                                    .map(LedgerLine::reversed)
+                                    .toList()));
+        }
+        List<InventoryApi.ProductionVariance> parts = new ArrayList<>();
+        for (Costing.Variance part : run.variances()) {
+            UUID warehouse = part.warehouseId();
+            if (warehouse != null) {
+                parts.add(new InventoryApi.ProductionVariance(
+                        part.itemId(),
+                        warehouse,
+                        part.quantity(),
+                        original == null ? part.amount() : part.amount().negate()));
+            }
+        }
+        List<InventoryApi.VarianceMoved> moved =
+                inventory.applyProductionVariance(CostingRun.DOCUMENT_TYPE, run.requireId(), monthEnd, today, parts);
+        post(run, LedgerSource.COSTING_LATE, today, null, journal.late(moved, today, run.getDescription()));
+    }
+
+    private void post(
+            CostingRun run,
+            LedgerSource source,
+            LocalDate date,
+            @Nullable UUID reversalOfEntry,
+            List<LedgerLine> lines) {
+        if (!lines.isEmpty()) {
+            ledger.post(new LedgerPosting(
+                    run.getOrgUnitId(),
+                    date,
+                    source,
+                    CostingRun.DOCUMENT_TYPE,
+                    run.requireId(),
+                    run.getDocNo(),
+                    null,
+                    reversalOfEntry,
+                    run.getDescription(),
+                    lines));
+        }
+    }
+
+    /** Chỉ đảo tháng chốt gần nhất: tháng sau đã tính từ dở dang và giá của tháng này. */
+    private void requireLatest(YearMonth period) {
+        if (runs.countEffectiveAfter(period.atEndOfMonth(), DocumentStatus.POSTED) > 0) {
+            throw invalid(
+                    period, "không đảo được vì tháng sau đã có chứng từ giá thành; đảo hoặc xóa chứng từ đó trước.");
+        }
+    }
+
+    /** Số liệu đầu vào và kết quả tính từ nó. */
+    private record Computed(Costing.Input input, Costing.Result result) {}
+
+    private Computed compute(CostingRun run) {
         YearMonth period = run.period();
-        Costing.Result result =
-                Costing.calculate(inputs.read(period, run.getWipMethod(), run.exclusions(), run.wipOverrides()));
+        Costing.Input input = inputs.read(period, run.getWipMethod(), run.exclusions(), run.wipOverrides());
+        Costing.Result result = Costing.calculate(input);
         if (!result.problems().isEmpty()) {
             throw new BusinessException(
                     AccountingErrorCode.COSTING_INVALID,
@@ -264,14 +427,15 @@ public class CostingRunService {
         if (result.sheets().isEmpty() && result.excluded().signum() == 0) {
             throw invalid(period, "không có chi phí sản xuất hay sản phẩm nhập kho nào để tính giá thành.");
         }
-        return result;
+        return new Computed(input, result);
     }
 
-    private void requireFresh(CostingRun run) {
-        Costing.Result now = compute(run);
+    private Computed requireFresh(CostingRun run) {
+        Computed computed = compute(run);
+        Costing.Result now = computed.result();
         if (now.sameFiguresAs(run.sheets(), run.allocations(), run.variances())
                 && now.excluded().compareTo(run.getTotalExcluded()) == 0) {
-            return;
+            return computed;
         }
         BigDecimal total = now.sheets().stream().map(Costing.Sheet::totalCost).reduce(BigDecimal.ZERO, BigDecimal::add);
         throw new BusinessException(
@@ -317,20 +481,10 @@ public class CostingRunService {
             return;
         }
         for (YearMonth month = first.get(); month.isBefore(period); month = month.plusMonths(1)) {
-            LocalDate end = month.atEndOfMonth();
-            Map<UUID, CostingLedgerReader.OrderWip> wip = ledgerReader.workInProgress(end);
-            boolean open = !ledgerReader.costs(end).isEmpty()
-                    || manufacturing.activity(month).stream().anyMatch(order -> needsCosting(order, wip.keySet()));
-            if (open) {
+            if (months.needsCosting(month)) {
                 throw invalid(period, "chưa tính được vì tháng " + label(month) + " chưa chốt giá thành.");
             }
         }
-    }
-
-    private static boolean needsCosting(ProductionActivity order, Set<UUID> inProgress) {
-        return order.receivedInMonth().signum() != 0
-                || order.receivedAmountInMonth().signum() != 0
-                || (order.closed() && inProgress.contains(order.order().id()));
     }
 
     /** Kiểm dạng của phần nhập tay; có đủ chi phí để loại hay không thì {@link Costing} kiểm. */
@@ -405,6 +559,11 @@ public class CostingRunService {
         // findForLineEdit đã tăng version của gốc một lần (xem SampleVoucherService.editLine).
         ETags.requireVersion(run, expectedVersion + 1);
         requireDraft(run);
+        if (run.getReversalOfId() != null) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE,
+                    "Phiếu đảo không sửa hay tính lại được; xóa phiếu đảo còn nháp rồi lập lại.");
+        }
         return run;
     }
 

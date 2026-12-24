@@ -13,6 +13,7 @@ import java.util.UUID;
  * @param errorEvents   sự kiện kho nằm ở hàng đợi lỗi hạch toán
  * @param ignoredEvents sự kiện kho kế toán đã bỏ qua
  * @param accounts      mỗi tài khoản tồn kho một dòng, kể cả khi hai bên bằng 0
+ * @param workInProgress dở dang theo lệnh sản xuất: số dư 154 khác 0 của từng lệnh, không nằm trong phép so tồn kho
  */
 public record InventoryReconciliation(
         LocalDate date,
@@ -20,7 +21,11 @@ public record InventoryReconciliation(
         long waitingEvents,
         long errorEvents,
         long ignoredEvents,
-        List<InventoryReconciliationAccount> accounts) {
+        List<InventoryReconciliationAccount> accounts,
+        List<InventoryReconciliationOrder> workInProgress) {
+
+    /** Số dư 154 của một lệnh. */
+    public record InventoryReconciliationOrder(UUID productionOrderId, String docNo, BigDecimal balance) {}
 
     /**
      * Một tài khoản cấp 1.
