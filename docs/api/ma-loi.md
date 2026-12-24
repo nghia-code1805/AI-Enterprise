@@ -341,6 +341,9 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-TIMESHEET-INVALID` | 422 | Bảng công không hợp lệ | Dòng sai giờ, sai ca, nhân viên ngoài đơn vị hoặc chưa vào làm; lệch đơn nghỉ đã duyệt, lệch lịch, hoặc ngày đó đã có trên bảng công khác. | Xem `errors[]` (`lines[i].…`), sửa dòng được nêu; lịch đã đổi thì trả về nháp và lưu lại. |
 | `MEP-HR-TIMESHEET-DUPLICATE` | 409 | Đã có bảng công của tháng | Đơn vị đã có một bảng công còn hiệu lực trong tháng đó. | Mở bảng công đang có; đã ghi sổ mà sai thì đảo rồi lập lại. |
 | `MEP-HR-TIMESHEET-NOT-REVERSIBLE` | 409 | Bảng công không đảo được | Bảng công chưa ghi sổ, là phiếu đảo, hoặc đã có phiếu đảo. | Tải lại bảng công. |
+| `MEP-HR-PAY-COMPONENT-INVALID` | 422 | Khoản lương không hợp lệ | Mã trùng tên hệ thống, công thức sai cú pháp, gọi khoản chưa hiệu lực hoặc gọi vòng, thiếu cách tính thuế, mức miễn thuế hoặc tài khoản, hoặc ngừng dùng khoản đang cần. | Xem `errors[]`, sửa rồi gửi lại. |
+| `MEP-HR-PAY-COMPONENT-CODE-TAKEN` | 409 | Mã khoản lương đã có | Đã có khoản lương mang mã này. | Chọn mã khác, hoặc lập phiên bản mới của khoản đang có. |
+| `MEP-HR-PAY-COMPONENT-INVALID-STATE` | 409 | Phiên bản khoản lương không đổi được | Sửa phiên bản đã đưa vào dùng, hoặc ngừng dùng phiên bản không đang dùng. | Lập phiên bản mới để đổi công thức. |
 
 ## Mã lỗi của chất lượng (nhóm `QMS`)
 

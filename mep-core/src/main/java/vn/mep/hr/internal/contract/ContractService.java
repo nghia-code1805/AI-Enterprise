@@ -18,6 +18,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.hr.internal.HrErrorCode;
+import vn.mep.hr.internal.contract.ContractComponent.Allowance;
+import vn.mep.hr.internal.paycomponent.PayComponents;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
@@ -52,6 +54,7 @@ public class ContractService {
     private final JdbcClient jdbc;
     private final PlatformApi platform;
     private final MinimumWage minimumWage;
+    private final PayComponents payComponents;
 
     ContractService(
             ContractRepository contracts,
@@ -60,7 +63,8 @@ public class ContractService {
             OrgUnitDirectory orgUnits,
             JdbcClient jdbc,
             PlatformApi platform,
-            MinimumWage minimumWage) {
+            MinimumWage minimumWage,
+            PayComponents payComponents) {
         this.contracts = contracts;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
@@ -68,15 +72,21 @@ public class ContractService {
         this.jdbc = jdbc;
         this.platform = platform;
         this.minimumWage = minimumWage;
+        this.payComponents = payComponents;
     }
 
-    /** Nội dung khi lập hoặc sửa; có {@code baseContractId} là phụ lục. */
+    /**
+     * Nội dung khi lập hoặc sửa; có {@code baseContractId} là phụ lục.
+     *
+     * @param allowances phụ cấp cố định, thay cả bộ; {@code null} là không nói tới: khi sửa thì giữ nguyên, khi lập thì không có phụ cấp
+     */
     public record ContractInput(
             UUID orgUnitId,
             LocalDate docDate,
             UUID employeeId,
             @Nullable UUID baseContractId,
-            Contract.Terms terms) {}
+            Contract.Terms terms,
+            @Nullable List<Allowance> allowances) {}
 
     /** Một hợp đồng của lần trình hoặc duyệt nhiều bản, kèm phiên bản người dùng đã xem. */
     public record BatchItem(UUID id, long version) {}
@@ -95,13 +105,13 @@ public class ContractService {
     @Transactional(readOnly = true)
     public Page<Contract> page(
             @Nullable UUID employeeId, @Nullable UUID orgUnitId, @Nullable DocumentStatus status, Pageable pageable) {
-        return contracts.search(employeeId, orgUnitId, status, pageable);
+        return contracts.search(employeeId, orgUnitId, status, pageable).map(ContractService::loaded);
     }
 
     @PreAuthorize("hasAuthority('hr.contract:read')")
     @Transactional(readOnly = true)
     public Contract get(UUID id) {
-        return find(id);
+        return loaded(find(id));
     }
 
     /** Bản có hiệu lực ở {@code date}; rỗng khi chưa có hợp đồng, hợp đồng đã hết hạn hoặc người đó đã nghỉ. */
@@ -115,7 +125,10 @@ public class ContractService {
         if (leaveDate != null && date.isAfter(leaveDate)) {
             return Optional.empty();
         }
-        return contracts.latestOn(employeeId, date).filter(contract -> contract.covers(date));
+        return contracts
+                .latestOn(employeeId, date)
+                .filter(contract -> contract.covers(date))
+                .map(ContractService::loaded);
     }
 
     /** @throws BusinessException {@code CONTRACT_INVALID}, {@code FORBIDDEN} */
@@ -124,21 +137,41 @@ public class ContractService {
     public Contract create(ContractInput input) {
         requireValid(violations(input));
         requireScope(CREATE, input.orgUnitId());
+        List<Allowance> allowances = input.allowances();
         return saved(new Contract(
-                input.orgUnitId(), input.docDate(), input.employeeId(), input.baseContractId(), input.terms()));
+                input.orgUnitId(),
+                input.docDate(),
+                input.employeeId(),
+                input.baseContractId(),
+                input.terms(),
+                allowances == null ? List.of() : allowances));
     }
 
     /** @throws BusinessException {@code CONTRACT_INVALID}, {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE}, {@code FORBIDDEN} */
     @PreAuthorize("hasAuthority('hr.contract:create')")
     @Transactional
     public Contract update(UUID id, long expectedVersion, ContractInput input) {
-        Contract contract = find(id);
+        Contract contract = contracts.findForLineEdit(id).orElseThrow(() -> notFound(id));
         requireScope(CREATE, contract.getOrgUnitId());
-        ETags.requireVersion(contract, expectedVersion);
+        ETags.requireVersion(contract, expectedVersion + 1);
         requireDraft(contract);
-        requireValid(violations(input));
+        List<Allowance> given = input.allowances();
+        List<Allowance> allowances = given == null ? contract.allowances() : given;
+        requireValid(violations(new ContractInput(
+                input.orgUnitId(),
+                input.docDate(),
+                input.employeeId(),
+                input.baseContractId(),
+                input.terms(),
+                allowances)));
         requireScope(CREATE, input.orgUnitId());
-        contract.change(input.orgUnitId(), input.docDate(), input.employeeId(), input.baseContractId(), input.terms());
+        contract.change(
+                input.orgUnitId(),
+                input.docDate(),
+                input.employeeId(),
+                input.baseContractId(),
+                input.terms(),
+                allowances);
         return saved(contract);
     }
 
@@ -253,6 +286,39 @@ public class ContractService {
             }
         }
         violations.addAll(ContractRules.ofTerms(input.terms(), startedOn));
+        List<Allowance> allowances = input.allowances();
+        if (allowances != null) {
+            violations.addAll(ofAllowances(allowances, input.terms().effectiveFrom()));
+        } else if (baseId != null
+                && contracts
+                        .latestOn(input.employeeId(), input.terms().effectiveFrom())
+                        .filter(current -> !current.allowances().isEmpty())
+                        .isPresent()) {
+            violations.add(
+                    new FieldViolation(
+                            "allowances",
+                            "Hợp đồng đang hiệu lực có phụ cấp: phụ lục phải nêu đủ phụ cấp, hoặc gửi danh sách rỗng để bỏ hết."));
+        }
+        return violations;
+    }
+
+    private List<FieldViolation> ofAllowances(List<Allowance> allowances, LocalDate effectiveFrom) {
+        if (allowances.isEmpty()) {
+            return List.of();
+        }
+        Set<UUID> allowed = payComponents.allowedOnContract(effectiveFrom);
+        Set<UUID> seen = new HashSet<>();
+        List<FieldViolation> violations = new ArrayList<>();
+        for (int i = 0; i < allowances.size(); i++) {
+            UUID componentId = allowances.get(i).componentId();
+            if (!allowed.contains(componentId)) {
+                violations.add(new FieldViolation(
+                        "allowances[" + i + "].componentId",
+                        "Chọn khoản lương loại CONTRACT có phiên bản đang dùng ở ngày " + effectiveFrom + "."));
+            } else if (!seen.add(componentId)) {
+                violations.add(new FieldViolation("allowances[" + i + "].componentId", "Khoản này đã có ở dòng trên."));
+            }
+        }
         return violations;
     }
 
@@ -274,6 +340,7 @@ public class ContractService {
         } else if (employee.leaveDate() != null && contract.getEffectiveFrom().isAfter(employee.leaveDate())) {
             violations.add(new FieldViolation("effectiveFrom", "Hợp đồng hiệu lực sau ngày nghỉ việc của nhân viên."));
         }
+        violations.addAll(ofAllowances(contract.allowances(), contract.getEffectiveFrom()));
         violations.addAll(ContractRules.ofTimeline(contract, contracts.approvedOf(contract.getEmployeeId())));
         requireValid(violations);
     }
@@ -332,13 +399,21 @@ public class ContractService {
     private Contract saved(Contract contract) {
         Contract saved = contracts.saveAndFlush(contract);
         platform.notifyChange(TOPIC, saved.requireId());
-        return saved;
+        return loaded(saved);
+    }
+
+    /** Nạp phụ cấp trong transaction, vì controller đọc sau khi transaction đã đóng. */
+    private static Contract loaded(Contract contract) {
+        contract.allowances();
+        return contract;
     }
 
     private Contract find(UUID id) {
-        return contracts
-                .findById(id)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy hợp đồng " + id));
+        return contracts.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy hợp đồng " + id);
     }
 
     private static void requireDraft(Contract contract) {

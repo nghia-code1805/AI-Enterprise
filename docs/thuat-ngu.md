@@ -151,7 +151,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Lịch làm việc của một tháng / loại ngày | `WorkCalendar` / `DayType` | cột `day_type` của `hr.timesheet_line` | hr |
 | Bảng chấm công (`TIMESHEET`, số `BCC`) / dòng công | `Timesheet` / `TimesheetLine` | `hr.timesheet`, `hr.timesheet_line` | hr |
 | Đơn nghỉ (`LEAVE_REQUEST`, số `DNP`) / số ngày phép năm | `LeaveRequest` / `LeaveEntitlement` | `hr.leave_request`, `hr.leave_entitlement` | hr |
-| Bảng lương tháng / khoản lương / phiếu lương (ADR 0057, 0058) | `Payroll` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.payroll`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |
+| Khoản lương tự khai / phiên bản công thức / khoản do hệ thống tính (ADR 0057) | `PayComponent` / `PayComponentVersion` / `SystemPayComponent` | `hr.pay_component`, `hr.pay_component_version` | hr |
+| Phụ cấp cố định của hợp đồng | `ContractComponent` | `hr.contract_component` | hr |
+| Phép tính một phiếu lương (thuần Java) | `PayrollCalculator` | — | hr |
+| Bảng lương tháng / phiếu lương (ADR 0058) | `Payroll` / `Payslip`, `PayslipLine` | `hr.payroll`, `hr.payslip`, `hr.payslip_line` | hr |
 | Tạm ứng lương / đợt chi lương (ADR 0059) | `SalaryAdvance` / `SalaryPayout` | `hr.salary_advance`, `hr.salary_payout` | hr |
 | Cổng lấy tiền khoán từ xưởng (`manufacturing` cài) | `PieceworkSource` | — | hr, manufacturing |
 | Tài khoản kế toán chi tiết của tenant (mở dưới một tài khoản cấp 1 của danh mục; ADR 0029) | `Account` | `acc.account` | accounting |

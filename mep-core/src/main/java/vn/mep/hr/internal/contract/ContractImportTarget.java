@@ -4,15 +4,20 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 import vn.mep.hr.EmployeeInfo;
 import vn.mep.hr.HrApi;
 import vn.mep.hr.internal.ImportCells;
+import vn.mep.hr.internal.contract.ContractComponent.Allowance;
 import vn.mep.hr.internal.contract.ContractService.ContractInput;
+import vn.mep.hr.internal.paycomponent.PayComponents;
 import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.kernel.FieldViolation;
@@ -42,9 +47,16 @@ class ContractImportTarget implements ImportTarget {
             new ImportColumn("tax_method", true, ImportCells.names(TaxMethod.class), "PROGRESSIVE"),
             new ImportColumn("social_insurance", true, "Đóng BHXH: Y hoặc N", "Y"),
             new ImportColumn("health_insurance", true, "Đóng BHYT: Y hoặc N", "Y"),
-            new ImportColumn("unemployment_insurance", true, "Đóng BHTN: Y hoặc N", "Y"));
+            new ImportColumn("unemployment_insurance", true, "Đóng BHTN: Y hoặc N", "Y"),
+            new ImportColumn(
+                    "allowances", false, "Phụ cấp cố định: mã khoản lương=số tiền, cách nhau bằng dấu chấm phẩy", ""));
+
+    private static final int MAX_ALLOWANCES = 50;
+
+    private static final Pattern ALLOWANCE = Pattern.compile("([A-Za-z][A-Za-z0-9_]*)\\s*=\\s*([1-9][0-9]{0,14})");
 
     private static final Map<String, String> COLUMN_OF_FIELD = Map.of(
+            "allowances", "allowances",
             "effectiveFrom", "effective_from",
             "endDate", "end_date",
             "taxMethod", "tax_method");
@@ -52,11 +64,14 @@ class ContractImportTarget implements ImportTarget {
     private final ContractService service;
     private final HrApi employees;
     private final MasterDataApi masterData;
+    private final PayComponents payComponents;
 
-    ContractImportTarget(ContractService service, HrApi employees, MasterDataApi masterData) {
+    ContractImportTarget(
+            ContractService service, HrApi employees, MasterDataApi masterData, PayComponents payComponents) {
         this.service = service;
         this.employees = employees;
         this.masterData = masterData;
+        this.payComponents = payComponents;
     }
 
     @Override
@@ -94,7 +109,8 @@ class ContractImportTarget implements ImportTarget {
                     row.issue("effective_from", "trùng nhân viên và ngày hiệu lực với dòng " + same);
                 }
                 for (FieldViolation violation : service.violations(input)) {
-                    row.issue(COLUMN_OF_FIELD.getOrDefault(violation.field(), "employee_code"), violation.message());
+                    String field = violation.field().replaceFirst("\\[.*", "");
+                    row.issue(COLUMN_OF_FIELD.getOrDefault(field, "employee_code"), violation.message());
                 }
             }
             issues.addAll(row.issues());
@@ -131,6 +147,7 @@ class ContractImportTarget implements ImportTarget {
         Boolean social = ImportCells.yesNo(row, "social_insurance");
         Boolean health = ImportCells.yesNo(row, "health_insurance");
         Boolean unemployment = ImportCells.yesNo(row, "unemployment_insurance");
+        List<Allowance> allowances = allowances(row);
         if (wage != null && wage.signum() == 0) {
             row.issue("wage", "phải lớn hơn 0");
         }
@@ -162,6 +179,33 @@ class ContractImportTarget implements ImportTarget {
                 employeeId,
                 null,
                 new Contract.Terms(
-                        type, effectiveFrom, endDate, wageType, wage, taxMethod, social, health, unemployment));
+                        type, effectiveFrom, endDate, wageType, wage, taxMethod, social, health, unemployment),
+                allowances);
+    }
+
+    private List<Allowance> allowances(ImportRowReader row) {
+        String text = row.optionalText("allowances", 1000);
+        if (text == null) {
+            return List.of();
+        }
+        String[] parts = text.split(";", -1);
+        List<Allowance> allowances = new ArrayList<>();
+        for (String part : parts) {
+            Matcher matcher = ALLOWANCE.matcher(part.strip());
+            UUID componentId = matcher.matches()
+                    ? payComponents
+                            .idByCode(matcher.group(1).toUpperCase(Locale.ROOT))
+                            .orElse(null)
+                    : null;
+            if (componentId == null || parts.length > MAX_ALLOWANCES) {
+                row.issue(
+                        "allowances",
+                        "mỗi khoản viết MÃ=số tiền nguyên lớn hơn 0, mã là khoản lương đã khai, tối đa "
+                                + MAX_ALLOWANCES + " khoản");
+                return List.of();
+            }
+            allowances.add(new Allowance(componentId, new BigDecimal(matcher.group(2))));
+        }
+        return allowances;
     }
 }

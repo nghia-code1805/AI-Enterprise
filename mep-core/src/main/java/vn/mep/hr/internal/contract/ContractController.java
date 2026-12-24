@@ -184,7 +184,17 @@ public class ContractController {
                         request.taxMethod(),
                         request.socialInsurance(),
                         request.healthInsurance(),
-                        request.unemploymentInsurance()));
+                        request.unemploymentInsurance()),
+                allowances(request.allowances()));
+    }
+
+    private static @Nullable List<ContractComponent.Allowance> allowances(
+            @Nullable List<ContractAllowanceRequest> allowances) {
+        return allowances == null
+                ? null
+                : allowances.stream()
+                        .map(allowance -> new ContractComponent.Allowance(allowance.componentId(), allowance.amount()))
+                        .toList();
     }
 
     private static ResponseEntity<ContractView> withETag(Contract contract) {
@@ -211,10 +221,17 @@ public class ContractController {
                 terms.socialInsurance(),
                 terms.healthInsurance(),
                 terms.unemploymentInsurance(),
+                contract.allowances().stream()
+                        .map(allowance -> new ContractAllowanceView(
+                                allowance.componentId(), ContractService.wageVisible() ? allowance.amount() : null))
+                        .toList(),
                 Objects.requireNonNull(contract.getVersion(), "version"));
     }
 
-    /** Có {@code baseContractId} là phụ lục của hợp đồng đó, mang đủ mọi điều khoản; {@code orgUnitId} là pháp nhân ký. */
+    /**
+     * Có {@code baseContractId} là phụ lục của hợp đồng đó, mang đủ mọi điều khoản; {@code orgUnitId} là pháp nhân ký. {@code allowances} thay cả
+     * bộ phụ cấp; bỏ trống khi sửa là giữ nguyên.
+     */
     public record ContractWriteRequest(
             @NotNull UUID orgUnitId,
             @NotNull LocalDate docDate,
@@ -231,7 +248,20 @@ public class ContractController {
             @NotNull TaxMethod taxMethod,
             @NotNull Boolean socialInsurance,
             @NotNull Boolean healthInsurance,
-            @NotNull Boolean unemploymentInsurance) {}
+            @NotNull Boolean unemploymentInsurance,
+
+            @Nullable @Size(max = 50) List<@NotNull @Valid ContractAllowanceRequest> allowances) {}
+
+    /** {@code componentId} là khoản lương loại {@code CONTRACT}. */
+    public record ContractAllowanceRequest(
+            @NotNull UUID componentId,
+
+            @NotNull @Positive @Digits(integer = 15, fraction = 0)
+            BigDecimal amount) {}
+
+    /** {@code amount} trống khi người xem không có quyền xem lương. */
+    public record ContractAllowanceView(
+            UUID componentId, @Nullable BigDecimal amount) {}
 
     public record ContractCommentRequest(
             @Nullable @Size(max = 500) String comment) {}
@@ -266,5 +296,6 @@ public class ContractController {
             boolean socialInsurance,
             boolean healthInsurance,
             boolean unemploymentInsurance,
+            List<ContractAllowanceView> allowances,
             long version) {}
 }

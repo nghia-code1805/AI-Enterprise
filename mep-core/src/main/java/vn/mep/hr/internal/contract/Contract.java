@@ -1,15 +1,22 @@
 package vn.mep.hr.internal.contract;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.hibernate.annotations.BatchSize;
 import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditRedacted;
@@ -83,6 +90,10 @@ public class Contract extends DocumentEntity {
     @Column(name = "unemployment_insurance", nullable = false)
     private boolean unemploymentInsurance;
 
+    @OneToMany(mappedBy = "contract", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 200)
+    private List<ContractComponent> components = new ArrayList<>();
+
     /** Dành cho JPA. */
     protected Contract() {
         this.employeeId = new UUID(0L, 0L);
@@ -95,7 +106,13 @@ public class Contract extends DocumentEntity {
     }
 
     /** @param baseContractId hợp đồng gốc khi đây là phụ lục, trống khi là hợp đồng mới */
-    Contract(UUID orgUnitId, LocalDate docDate, UUID employeeId, @Nullable UUID baseContractId, Terms terms) {
+    Contract(
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID employeeId,
+            @Nullable UUID baseContractId,
+            Terms terms,
+            List<ContractComponent.Allowance> allowances) {
         super(orgUnitId, docDate, RetentionClass.R10);
         this.employeeId = employeeId;
         this.kind = baseContractId == null ? ContractKind.NEW : ContractKind.AMENDMENT;
@@ -109,9 +126,16 @@ public class Contract extends DocumentEntity {
         this.socialInsurance = terms.socialInsurance();
         this.healthInsurance = terms.healthInsurance();
         this.unemploymentInsurance = terms.unemploymentInsurance();
+        replaceAllowances(allowances);
     }
 
-    void change(UUID orgUnitId, LocalDate docDate, UUID newEmployeeId, @Nullable UUID newBaseContractId, Terms terms) {
+    void change(
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID newEmployeeId,
+            @Nullable UUID newBaseContractId,
+            Terms terms,
+            List<ContractComponent.Allowance> allowances) {
         requireDraft();
         changeOrgUnit(orgUnitId);
         changeDocDate(docDate);
@@ -127,6 +151,22 @@ public class Contract extends DocumentEntity {
         this.socialInsurance = terms.socialInsurance();
         this.healthInsurance = terms.healthInsurance();
         this.unemploymentInsurance = terms.unemploymentInsurance();
+        replaceAllowances(allowances);
+    }
+
+    /** Khoản đã có thì sửa tại chỗ, để nhật ký chỉ ghi khoản thật sự đổi. */
+    private void replaceAllowances(List<ContractComponent.Allowance> allowances) {
+        Map<UUID, ContractComponent> old = new HashMap<>();
+        components.forEach(component -> old.put(component.getComponentId(), component));
+        for (ContractComponent.Allowance allowance : allowances) {
+            ContractComponent component = old.remove(allowance.componentId());
+            if (component == null) {
+                components.add(new ContractComponent(this, allowance));
+            } else {
+                component.change(allowance.amount());
+            }
+        }
+        components.removeAll(old.values());
     }
 
     @Override
@@ -157,6 +197,12 @@ public class Contract extends DocumentEntity {
         content.put("socialInsurance", socialInsurance);
         content.put("healthInsurance", healthInsurance);
         content.put("unemploymentInsurance", unemploymentInsurance);
+        content.put(
+                "allowances",
+                allowances().stream()
+                        .map(allowance -> allowance.componentId() + "="
+                                + allowance.amount().toPlainString())
+                        .toList());
         return content;
     }
 
@@ -188,6 +234,14 @@ public class Contract extends DocumentEntity {
 
     public @Nullable LocalDate getEndDate() {
         return endDate;
+    }
+
+    /** Phụ cấp cố định, xếp theo khoản để thứ tự ổn định. */
+    public List<ContractComponent.Allowance> allowances() {
+        return components.stream()
+                .map(ContractComponent::allowance)
+                .sorted(Comparator.comparing(ContractComponent.Allowance::componentId))
+                .toList();
     }
 
     public Terms terms() {

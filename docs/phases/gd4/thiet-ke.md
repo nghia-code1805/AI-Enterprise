@@ -56,7 +56,7 @@ Mọi hàm chỉ trả số tổng, không trả tên hay lương từng ngườ
 | `hr.employee_bank_account` | ngân hàng, số tài khoản, chủ tài khoản, `details_changed_at` | Mỗi người tối đa một tài khoản đang dùng |
 | `hr.dependent` | họ tên, quan hệ, mã số thuế hoặc giấy tờ, `from_month`, `to_month` | Một người (trùng mã số thuế hoặc giấy tờ) chỉ được giảm trừ một lần mỗi tháng, kể cả ở cùng một nhân viên |
 | `hr.contract` | nhân viên, pháp nhân, `kind` (`NEW`, `AMENDMENT`), `base_contract_id`, loại hợp đồng, `effective_from`, `end_date`, `wage_type`, `wage`, `tax_method`, ba cờ quỹ bảo hiểm | Chứng từ (ADR 0056) |
-| `hr.contract_component` | khoản lương, số tiền | Phụ cấp cố định của hợp đồng; làm ở lát 2, khi có `hr.pay_component` |
+| `hr.contract_component` | khoản lương, số tiền | Phụ cấp cố định của hợp đồng (lát 2) |
 
 - `wage_type`: `TIME` (lương thời gian), `PIECEWORK` (chỉ tiền khoán; ngày lễ, phép trả theo lương hợp đồng), `MIXED` (cả hai).
 - `tax_method`: `PROGRESSIVE` (lũy tiến), `FLAT` (10%), `FLAT_COMMITTED` (có cam kết, không khấu trừ), `NON_RESIDENT` (20%). `FLAT*` chỉ cho hợp đồng dưới 3 tháng hoặc không hợp đồng lao động.
@@ -105,7 +105,7 @@ API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-acco
 
 | Bảng | Cột chính |
 |---|---|
-| `hr.pay_component` | `code` (`[A-Z][A-Z0-9_]*`), tên, `kind` (`EARNING`, `DEDUCTION`, `EMPLOYER_COST`), `system`, `applies_to` (`ALL`, `CONTRACT`, `INPUT`), thứ tự in |
+| `hr.pay_component` | `code` (`[A-Z][A-Z0-9_]*`), tên, `kind` (`EARNING`, `DEDUCTION`, `EMPLOYER_COST`), `applies_to` (`ALL`, `CONTRACT`, `INPUT`), thứ tự in |
 | `hr.pay_component_version` | `effective_from`, `status`, `formula`, `tax_treatment` (`TAXABLE`, `EXEMPT`, `EXEMPT_UP_TO`), `exempt_param` hoặc `exempt_amount`, `insurable`, `overtime_base`, `account_code` |
 
 - `applies_to`: `ALL` là mọi người; `CONTRACT` là người có khoản đó trên hợp đồng; `INPUT` là người được nhập số trong tháng. Biến `AMOUNT` là số trên hợp đồng hoặc số nhập.
@@ -113,7 +113,7 @@ API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-acco
 - Biến: `AMOUNT`, `CONTRACT_WAGE`, `STANDARD_DAYS`, `WORKED_DAYS`, `PAID_DAYS`, `UNPAID_DAYS`, `OVERTIME_HOURS`, `NIGHT_HOURS`, `SENIORITY_MONTHS`, `DEPENDENTS`. Khoản hệ thống đọc được bằng mã.
 - `POST /api/pay-components/formula-check`: kiểm cú pháp và tính thử.
 
-**Khoản hệ thống** (nạp khi khởi tạo tenant):
+**Khoản hệ thống** (enum `SystemPayComponent` trong code, không có dòng ở database):
 
 | Mã | Nội dung | Thuế | Bảo hiểm |
 |---|---|---|---|
@@ -123,6 +123,16 @@ API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-acco
 | `ADJUSTMENT` | Truy lĩnh (dương), truy thu (âm) | Chịu | Không |
 | `SI_*`, `HI_*`, `UI_*`, `UNION_FEE` | Bảo hiểm hai phía, KPCĐ | | |
 | `INCOME_TAX`, `ADVANCE` | Thuế, trừ tạm ứng | | |
+
+**Khi cài đặt (lát 2):**
+
+- Khoản hệ thống nằm trong code, không nạp vào bảng của từng tenant, nên bỏ cột `system` và tenant đã có không phải nạp tay. `GET /api/pay-components/built-in-names` liệt kê biến và khoản hệ thống.
+- Công thức chỉ gọi được khoản đã có phiên bản đang dùng. Vòng phụ thuộc và khoản bị thiếu được xét ở mọi ngày có phiên bản đổi, dưới một khóa theo tenant. Ngừng dùng phiên bản mà khoản khác còn cần, hoặc khoản còn trên hợp đồng mà không còn phiên bản nào, thì bị từ chối.
+- `insurable` và `overtime_base` chỉ đặt được cho khoản thu nhập loại `CONTRACT`, và dùng **số ghi trên hợp đồng**, không dùng kết quả công thức **[CM]**.
+- Công thức ra số âm là lỗi của người đó; truy thu nhập vào `ADJUSTMENT`.
+- Hai khoản dùng chung một khóa tham số miễn thuế thì chung một mức trong tháng.
+- `exempt_param` chỉ nhận khóa bắt đầu bằng `pit.exempt.`, và khóa phải có giá trị ở ngày hiệu lực.
+- Phụ cấp trên hợp đồng: sửa hợp đồng mà không gửi `allowances` thì giữ nguyên. Phụ lục của hợp đồng đang có phụ cấp phải nêu `allowances`; muốn bỏ hết thì gửi danh sách rỗng. Mẫu nhập `CONTRACT` có cột `allowances` dạng `MEAL=1500000;DUTY=1040000`.
 
 ## 6. Cách tính một phiếu lương
 
@@ -160,6 +170,15 @@ API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-acco
 **Bước 8 – Thực nhận** = thu nhập − bảo hiểm − thuế − tạm ứng đã chi − khấu trừ khác. Âm là lỗi; nhân sự được hoãn khoản tạm ứng sang tháng sau.
 
 Vấn đề ghi ở `hr.payroll_issue`: mức `ERROR` chặn trình (thiếu bảng công, thiếu tham số, công thức lỗi, thực nhận âm), mức `WARNING` thì không (dưới lương tối thiểu, vượt giờ làm thêm, lệch giờ với xưởng).
+
+**Khi cài đặt (lát 2):**
+
+- Phụ cấp và cách tính thuế đổi giữa tháng: áp theo hợp đồng cuối tháng cho cả tháng, kèm cảnh báo **[CM]**.
+- Người `MIXED` tính làm thêm, làm đêm trên lương hợp đồng, không trên tiền khoán **[CM]**.
+- KPCĐ tính cho người có cờ BHXH.
+- Ngày không hưởng lương = ngày làm việc theo lịch trừ ngày được trả.
+- Thông điệp của vấn đề không nêu số tiền, vì người xem bảng lương có thể không có quyền xem lương từng người.
+- `PayrollParamsReader` đọc tham số bảo hiểm, làm thêm theo ngày cuối tháng lương; tham số thuế theo ngày trả.
 
 ## 7. Bảng lương
 
@@ -296,7 +315,7 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 | 6 | Đầu kỳ, tổng hợp thuế năm, test cổng `Gd4GateIT` | Toàn bộ [bộ số liệu cổng](data/README.md) |
 
 - Mỗi lát: test cách ly tenant cho bảng mới, thiếu quyền, vòng đời chứng từ, `ModularityTests`, cập nhật `openapi.json`, `ma-loi.md`, `thuat-ngu.md`, đặc tả.
-- **Phát hành:** lát 3, 4, 5 thêm loại sự kiện outbox nên dừng core-worker cũ trước (`STOP_WORKERS_FIRST=1`). Tenant đã có phải làm tay: quyền, vai trò Trưởng phòng nhân sự, luồng `PAYROLL`, năm quy tắc hạch toán, khoản lương hệ thống. Ghi vào `docs/ops/trien-khai.md` ở lát tương ứng.
+- **Phát hành:** lát 3, 4, 5 thêm loại sự kiện outbox nên dừng core-worker cũ trước (`STOP_WORKERS_FIRST=1`). Tenant đã có phải làm tay: quyền, vai trò Trưởng phòng nhân sự, luồng `PAYROLL`, năm quy tắc hạch toán. Ghi vào `docs/ops/trien-khai.md` ở lát tương ứng.
 - **Đo:** thời gian tính bảng lương 300 người ở lát 3. Quá 30 giây thì phải tách việc.
 
 ## 12. Quyết định thêm trong thiết kế

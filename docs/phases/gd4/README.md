@@ -1,6 +1,6 @@
 # GĐ 4 · Nhân sự – tiền lương
 
-- **Trạng thái:** Xong lát 0 và 1, kế tiếp lát 2 (cổng GĐ 3 đã qua 2026-12-24). [Bản yêu cầu](yeu-cau.md) đã chốt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md) đã tính tay
+- **Trạng thái:** Xong lát 0, 1 và 2, kế tiếp lát 3 (cổng GĐ 3 đã qua 2026-12-24). [Bản yêu cầu](yeu-cau.md) đã chốt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md) đã tính tay
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.4](../../spec/04-quy-trinh.md), [mục 8](../../spec/08-nhan-su-luong.md)
 - **ADR:** [0056](../../adr/0056-hop-dong-lao-dong-va-du-lieu-ca-nhan.md), [0057](../../adr/0057-khoan-luong-co-cong-thuc.md), [0058](../../adr/0058-bang-luong-theo-thang.md), [0059](../../adr/0059-chi-luong-nop-bao-hiem-va-thue.md)
 - **Module chạm tới:** hr (`hr`), manufacturing (tiền khoán, chốt tháng), finance (FIN-SAL), accounting (HR-PAY, HR-INS, đối chiếu), platform (nhật ký, tham số, vai trò). Kết nối BHXH, ngân hàng, máy chấm công không làm ở GĐ 4 (Q-2)
@@ -11,11 +11,11 @@ Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thờ
 
 ## Việc chính
 
-- [x] Hồ sơ, hợp đồng, người phụ thuộc, tài khoản nhận lương (lát 0; phụ cấp cố định của hợp đồng làm cùng khoản lương ở lát 2)
+- [x] Hồ sơ, hợp đồng, người phụ thuộc, tài khoản nhận lương (lát 0; phụ cấp cố định của hợp đồng ở lát 2)
 - [x] Lịch, ca, chấm công, nghỉ phép, ghi nhận giờ làm thêm và giờ đêm (lát 1)
-- [ ] Tiền làm thêm và làm đêm (150% / 200% / 300%, làm đêm cộng 30%; miễn thuế cả khoản khi đúng mức và giới hạn giờ của luật)
-- [ ] Khoản lương có công thức (`hr.pay_component`), tính theo thứ tự phụ thuộc; lương thời gian + lương khoán từ báo cáo công đoạn
-- [ ] Bảo hiểm 10,5% / 21,5%, KPCĐ 2%, trần 20 lần mức tham chiếu; thuế TNCN 5 bậc, giảm trừ 15,5 / 6,2 tr — tất cả đọc từ `plt.legal_param`
+- [x] Khoản lương có công thức (`hr.pay_component`), tính theo thứ tự phụ thuộc (lát 2)
+- [x] Phép tính một phiếu lương (`PayrollCalculator`, lát 2): lương thời gian và lương khoán; làm thêm và làm đêm (150% / 200% / 300%, làm đêm cộng 30%; miễn thuế cả khoản khi đúng mức và giới hạn giờ của luật); bảo hiểm 10,5% / 21,5%, KPCĐ 2%, trần 20 lần mức tham chiếu; thuế TNCN 5 bậc, giảm trừ 15,5 / 6,2 tr — tất cả đọc từ `plt.legal_param`
+- [ ] Bảng lương tháng (`hr.payroll`): chạy ở worker trên hợp đồng, bảng công và tiền khoán từ phiếu báo công đoạn, có duyệt (lát 3)
 - [ ] `hr.payslip` lưu bản chụp tham số đã dùng
 - [ ] Sự kiện HR-PAY, HR-INS; chi lương FIN-SAL; 622 chi tiết theo lệnh cho giá thành
 - [ ] Nhập dữ liệu nhân sự đầu kỳ, kể cả thu nhập và thuế TNCN lũy kế nếu chuyển giữa năm
@@ -38,3 +38,4 @@ Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thờ
 | 2026-12-24 | Người dùng chốt 26 điểm. Viết ADR 0056–0059, [bản thiết kế](thiet-ke.md), [bộ số liệu cổng](data/README.md); sửa đặc tả mục 5, 6, 8, 10, 11, 14 (md và docx) | Chưa có code. 19 quyết định `TK-…` chờ duyệt, trong đó TK-19 nới điểm Q-14 |
 | 2026-12-24 | Lát 0: `@AuditRedacted`, 17 dòng tham số pháp lý, vai trò Trưởng phòng nhân sự, cặp `SOD-EMPLOYEE-BANK-PAYMENT`; hồ sơ, tài khoản nhận lương, người phụ thuộc, hợp đồng (`hr.employee_private`, `employee_bank_account`, `dependent`, `contract`), ba mẫu nhập | Lượt `verify` đầy đủ xanh: `mep-core` 982 unit test, 1101 test tích hợp; gateway 60 test; `npm run verify` xanh. Quét HawkScan không chạy được: gói StackHawk hết hạn. Dời cảnh báo lương tối thiểu vùng sang lát 1, phụ cấp cố định sang lát 2. Nhiều tham số chưa đối chiếu được văn bản gốc ([yêu cầu mục 12](yeu-cau.md)) |
 | 2026-12-24 | Lát 1: thiết lập, ngày lễ, vùng lương, ca; đơn nghỉ và số ngày phép năm; bảng công (điền sẵn, cảnh báo, đảo, mẫu nhập `TIMESHEET`); cảnh báo lương dưới mức tối thiểu vùng. Tám bảng mới của `hr` | Lượt `verify` đầy đủ xanh: `mep-core` 1030 unit test, 1109 test tích hợp; gateway 60 test; `npm run verify` xanh. Chưa quét HawkScan: tài khoản StackHawk trả 402. Dời sang lát sau: so giờ với phiếu báo công đoạn (CC-6) và chặn đảo bảng công khi đã có bảng lương, mẫu nhập số ngày phép (lát 6). Chỗ khác thiết kế ghi ở mục 4 của [bản thiết kế](thiet-ke.md) |
+| 2026-12-24 | Lát 2: bộ đọc công thức, khoản lương có phiên bản (`hr.pay_component`, `pay_component_version`), phụ cấp cố định của hợp đồng (`hr.contract_component`, cột `allowances` của mẫu nhập `CONTRACT`), phép tính một phiếu lương `PayrollCalculator` | Lượt `verify` đầy đủ xanh: `mep-core` 1102 unit test, 1119 test tích hợp; gateway 60 test; `npm run verify` xanh. Phép tính khớp số tính tay ở mục 3 và 5 của [bộ số liệu](data/README.md), chưa có bảng lương nào chạy nó. Chưa quét HawkScan: tài khoản StackHawk trả 402. Chỗ khác thiết kế và các điểm **[CM]** mới ghi ở mục 5, 6 của [bản thiết kế](thiet-ke.md) |

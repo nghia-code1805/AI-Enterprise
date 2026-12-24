@@ -1,5 +1,6 @@
 package vn.mep.hr.internal.contract;
 
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -8,12 +9,18 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.mep.platform.kernel.DocumentStatus;
 
 /** Hợp đồng của tenant hiện tại. Gọi trong transaction của service. */
 interface ContractRepository extends JpaRepository<Contract, UUID> {
+
+    /** Nạp và tăng phiên bản ngay (sửa phụ cấp phải đổi {@code ETag} của hợp đồng). */
+    @Lock(LockModeType.PESSIMISTIC_FORCE_INCREMENT)
+    @Query("select c from Contract c where c.id = :id")
+    Optional<Contract> findForLineEdit(@Param("id") UUID id);
 
     /** Mọi bản đã duyệt của một nhân viên, theo ngày hiệu lực. */
     @Query("""

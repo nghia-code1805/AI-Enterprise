@@ -44,7 +44,16 @@ public enum HrErrorCode implements ErrorCode {
     TIMESHEET_DUPLICATE("MEP-HR-TIMESHEET-DUPLICATE", 409, "Đã có bảng công của tháng"),
 
     /** Bảng công không đảo được: chưa ghi sổ, là phiếu đảo hoặc đã có phiếu đảo. */
-    TIMESHEET_NOT_REVERSIBLE("MEP-HR-TIMESHEET-NOT-REVERSIBLE", 409, "Bảng công không đảo được");
+    TIMESHEET_NOT_REVERSIBLE("MEP-HR-TIMESHEET-NOT-REVERSIBLE", 409, "Bảng công không đảo được"),
+
+    /** Khoản lương sai mã, công thức hỏng, gọi vòng, thiếu cách tính thuế hoặc tài khoản. */
+    PAY_COMPONENT_INVALID("MEP-HR-PAY-COMPONENT-INVALID", 422, "Khoản lương không hợp lệ"),
+
+    /** Mã khoản lương đã có. */
+    PAY_COMPONENT_CODE_TAKEN("MEP-HR-PAY-COMPONENT-CODE-TAKEN", 409, "Mã khoản lương đã có"),
+
+    /** Phiên bản khoản lương không ở trạng thái cho phép thao tác. */
+    PAY_COMPONENT_INVALID_STATE("MEP-HR-PAY-COMPONENT-INVALID-STATE", 409, "Phiên bản khoản lương không đổi được");
 
     private final String code;
     private final int httpStatus;
