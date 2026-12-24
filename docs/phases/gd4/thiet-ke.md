@@ -87,7 +87,19 @@ API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-acco
 - `POST …/prefill` điền sẵn cả tháng từ lịch, ca mặc định, ngày lễ và đơn nghỉ; người lập sửa phần khác. Mẫu nhập `TIMESHEET` cho tệp Excel.
 - Mỗi người mỗi ngày chỉ nằm trên một bảng công còn hiệu lực; kiểm lúc duyệt dưới khóa tháng lương.
 - Sai thì đảo rồi lập lại, như phiếu báo công đoạn. Không đảo được khi bảng lương của tháng đã duyệt.
-- `GET …/{id}/checks`: người lệch giờ so với phiếu báo công đoạn (CC-6), người vượt giới hạn làm thêm.
+- `GET …/{id}/checks`: người thiếu ngày công, người vượt giới hạn làm thêm của tháng và của năm. Người lệch giờ so với phiếu báo công đoạn (CC-6) làm ở lát 3.
+
+**Khi cài đặt (lát 1):**
+
+- Khóa dòng nhân viên theo thứ tự id rồi mới khóa chứng từ, thay cho "khóa tháng lương" (khóa đó có cùng bảng lương). Việc chặn đảo khi bảng lương đã duyệt cũng đi cùng bảng lương.
+- Mỗi đơn vị mỗi tháng một bảng công còn hiệu lực. Nhân viên phải thuộc đơn vị của bảng công hoặc đơn vị bên dưới.
+- Dòng phải khớp đúng loại và số ngày của đơn nghỉ đã duyệt; đơn cho nghỉ mà bảng công ghi đi làm cũng bị từ chối.
+- Loại ngày lưu trên dòng. Lịch đổi sau khi lưu thì trình và duyệt bị từ chối; trả về nháp, lưu lại.
+- Hủy đơn nghỉ là lập đơn hủy, có duyệt. Đơn (hay đơn hủy) có ngày đã nằm trên bảng công đã duyệt thì phải đảo bảng công trước.
+- Đơn phép năm không vắt qua hai năm. Duyệt phiếu đảo bảng công đòi đăng nhập hai lớp; duyệt đơn hủy nghỉ thì không.
+- Mẫu nhập `TIMESHEET` ghi vào bảng công nháp của đơn vị và tháng, nhiều tệp cộng dồn, dòng trùng người và ngày thì tệp sau thay tệp trước.
+- `GET /api/contracts/{id}/warnings` báo lương dưới mức tối thiểu của vùng gần nhất trên cây đơn vị, hoặc chưa khai vùng. Chỉ cảnh báo; cần cả `hr.contract:read` và `hr.salary:read`; không áp cho hợp đồng dịch vụ.
+- Mẫu nhập số ngày phép năm để lát 6.
 
 ## 5. Khoản lương
 
@@ -318,5 +330,6 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 - Lao động nước ngoài: chỉ có cách tính thuế 20%; các quỹ phải đóng do nhân sự chọn trên hợp đồng.
 - Giờ công trên bảng công và ở xưởng nhập hai lần; hệ thống chỉ báo lệch.
 - Tệp xuất chưa theo mẫu nộp điện tử của cơ quan BHXH, thuế và ngân hàng.
+- Không chặn lập hay duyệt bảng công của tháng chưa tới.
 - Tiền ngân hàng trả lại phải ghi phiếu kế toán tay.
 - Chưa có giao diện (làm sau GĐ 5).

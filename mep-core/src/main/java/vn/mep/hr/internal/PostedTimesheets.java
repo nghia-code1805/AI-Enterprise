@@ -1,0 +1,63 @@
+package vn.mep.hr.internal;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Ngày công đang có hiệu lực: dòng của bảng công đã ghi sổ và chưa bị đảo. Không kiểm quyền. */
+@Component
+@Transactional(propagation = Propagation.MANDATORY)
+public class PostedTimesheets {
+
+    private final JdbcClient jdbc;
+
+    PostedTimesheets(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Một người trong một ngày. */
+    public record PostedDay(
+            UUID employeeId,
+            LocalDate workDate,
+            String docNo,
+            @Nullable String leaveType,
+            BigDecimal leaveDays,
+            BigDecimal overtimeHours) {}
+
+    /** Ngày công của các nhân viên trong {@code [from, to]}. */
+    public List<PostedDay> days(Collection<UUID> employeeIds, LocalDate from, LocalDate to) {
+        if (employeeIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        select l.employee_id, l.work_date, t.doc_no, l.leave_type, l.leave_days,
+                               l.overtime_day_hours + l.overtime_night_hours as overtime_hours
+                        from hr.timesheet_line l
+                        join hr.timesheet t on t.tenant_id = l.tenant_id and t.id = l.timesheet_id
+                        where l.employee_id in (:employees) and l.work_date between :from and :to
+                          and t.status = 'POSTED' and t.reversal_of_id is null
+                          and not exists (select 1 from hr.timesheet r
+                                          where r.tenant_id = t.tenant_id and r.reversal_of_id = t.id and r.status = 'POSTED')
+                        order by l.employee_id, l.work_date
+                        """)
+                .param("employees", Set.copyOf(employeeIds))
+                .param("from", from)
+                .param("to", to)
+                .query((rs, n) -> new PostedDay(
+                        rs.getObject("employee_id", UUID.class),
+                        rs.getObject("work_date", LocalDate.class),
+                        rs.getString("doc_no"),
+                        rs.getString("leave_type"),
+                        rs.getBigDecimal("leave_days"),
+                        rs.getBigDecimal("overtime_hours")))
+                .list();
+    }
+}

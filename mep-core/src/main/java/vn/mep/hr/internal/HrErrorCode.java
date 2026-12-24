@@ -23,7 +23,28 @@ public enum HrErrorCode implements ErrorCode {
     DEPENDENT_INVALID("MEP-HR-DEPENDENT-INVALID", 422, "Người phụ thuộc không hợp lệ"),
 
     /** Hợp đồng hoặc phụ lục sai điều khoản, sai hợp đồng gốc hoặc trùng ngày hiệu lực. */
-    CONTRACT_INVALID("MEP-HR-CONTRACT-INVALID", 422, "Hợp đồng không hợp lệ");
+    CONTRACT_INVALID("MEP-HR-CONTRACT-INVALID", 422, "Hợp đồng không hợp lệ"),
+
+    /** Thiết lập chấm công, ngày lễ, vùng lương hoặc ca sai. */
+    SETTING_INVALID("MEP-HR-SETTING-INVALID", 422, "Thiết lập không hợp lệ"),
+
+    /** Mã ca đã có (không phân biệt hoa thường). */
+    SHIFT_CODE_TAKEN("MEP-HR-SHIFT-CODE-TAKEN", 409, "Mã ca đã có"),
+
+    /** Đơn nghỉ sai ngày, sai số ngày, trùng đơn khác hoặc trùng bảng công đã duyệt. */
+    LEAVE_INVALID("MEP-HR-LEAVE-INVALID", 422, "Đơn nghỉ không hợp lệ"),
+
+    /** Phép năm còn lại không đủ, hoặc chưa khai phép năm. */
+    LEAVE_BALANCE_EXCEEDED("MEP-HR-LEAVE-BALANCE-EXCEEDED", 409, "Không đủ phép năm"),
+
+    /** Dòng bảng công sai giờ, sai ngày, thiếu đơn nghỉ, hoặc ngày đã có ở bảng công khác. */
+    TIMESHEET_INVALID("MEP-HR-TIMESHEET-INVALID", 422, "Bảng công không hợp lệ"),
+
+    /** Đơn vị đã có bảng công còn hiệu lực của tháng. */
+    TIMESHEET_DUPLICATE("MEP-HR-TIMESHEET-DUPLICATE", 409, "Đã có bảng công của tháng"),
+
+    /** Bảng công không đảo được: chưa ghi sổ, là phiếu đảo hoặc đã có phiếu đảo. */
+    TIMESHEET_NOT_REVERSIBLE("MEP-HR-TIMESHEET-NOT-REVERSIBLE", 409, "Bảng công không đảo được");
 
     private final String code;
     private final int httpStatus;

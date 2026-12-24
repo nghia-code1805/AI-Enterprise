@@ -3,9 +3,9 @@
  * <p>
  * Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thời gian và lương sản phẩm, bảo hiểm, thuế TNCN.
  * <p>
- * Chứng từ chính: hợp đồng, bảng công, bảng lương.<br>
- * Bảng dữ liệu cốt lõi: {@code employee, contract, dependent, timesheet, leave_request, payroll, pay_component, payslip, payslip_line}.<br>
- * Gói con (trong {@code internal}): personnel, timekeeping, payroll.
+ * Chứng từ chính: hợp đồng, đơn nghỉ, bảng công, bảng lương.<br>
+ * Bảng dữ liệu cốt lõi: {@code employee, contract, dependent, shift, holiday, leave_request, timesheet, payroll, pay_component, payslip, payslip_line}.<br>
+ * Gói con (trong {@code internal}): personnel, contract, calendar (thiết lập, lịch, ca), leave, timesheet.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */

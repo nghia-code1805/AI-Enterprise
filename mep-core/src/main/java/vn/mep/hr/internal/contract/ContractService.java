@@ -51,6 +51,7 @@ public class ContractService {
     private final OrgUnitDirectory orgUnits;
     private final JdbcClient jdbc;
     private final PlatformApi platform;
+    private final MinimumWage minimumWage;
 
     ContractService(
             ContractRepository contracts,
@@ -58,13 +59,15 @@ public class ContractService {
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
             JdbcClient jdbc,
-            PlatformApi platform) {
+            PlatformApi platform,
+            MinimumWage minimumWage) {
         this.contracts = contracts;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.jdbc = jdbc;
         this.platform = platform;
+        this.minimumWage = minimumWage;
     }
 
     /** Nội dung khi lập hoặc sửa; có {@code baseContractId} là phụ lục. */
@@ -205,6 +208,13 @@ public class ContractService {
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
         return lifecycle.history(find(id));
+    }
+
+    /** Cảnh báo về mức lương, không chặn trình hay duyệt; nói về lương nên cần cả quyền xem lương. */
+    @PreAuthorize("hasAuthority('hr.contract:read') and hasAuthority('hr.salary:read')")
+    @Transactional(readOnly = true)
+    public List<String> warnings(UUID id) {
+        return minimumWage.warnings(find(id));
     }
 
     /** Lỗi của nội dung, chưa xét dãy hợp đồng đã duyệt (xét lúc trình và duyệt). */

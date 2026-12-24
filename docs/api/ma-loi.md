@@ -334,6 +334,13 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-BANK-ACCOUNT-EXISTS` | 409 | Đã có tài khoản nhận lương | Thêm hoặc dùng lại một tài khoản khi nhân viên đang có tài khoản khác đang dùng. | Sửa hoặc ngừng dùng tài khoản đang có trước. |
 | `MEP-HR-DEPENDENT-INVALID` | 422 | Người phụ thuộc không hợp lệ | Thiếu cả mã số thuế lẫn số giấy tờ, tháng không ghi bằng ngày đầu tháng, hoặc người đó đã được giảm trừ trong cùng tháng ở nhân viên này hay nhân viên khác. | Xem `errors[]`, sửa giấy tờ hoặc khoảng tháng. |
 | `MEP-HR-CONTRACT-INVALID` | 422 | Hợp đồng không hợp lệ | Điều khoản sai theo loại hợp đồng, đơn vị không phải pháp nhân đang dùng, sai hợp đồng gốc, trùng ngày hiệu lực với bản đã duyệt, nhân viên đã nghỉ, hoặc nhân viên thuộc hai pháp nhân trong một tháng (ADR 0056). | Xem `errors[]`, sửa bản nháp. |
+| `MEP-HR-SETTING-INVALID` | 422 | Thiết lập không hợp lệ | Lưu thiết lập, ngày lễ, vùng lương hoặc ca làm việc sai: thiếu số công chuẩn cố định, trùng ngày lễ, trùng ngày hiệu lực của vùng, giờ chuẩn của ca vượt mức, đã có ca mặc định (thiết kế GĐ 4 mục 4). | Xem `errors[]`, sửa trường được nêu. |
+| `MEP-HR-SHIFT-CODE-TAKEN` | 409 | Mã ca đã có | Mã trùng một ca khác của doanh nghiệp (không phân biệt hoa thường). | Chọn mã khác. |
+| `MEP-HR-LEAVE-INVALID` | 422 | Đơn nghỉ không hợp lệ | Khoảng ngày hoặc số ngày sai, trùng đơn đã duyệt, nhân viên không làm việc trong khoảng đó, hoặc ngày nghỉ đã nằm trên bảng công đã duyệt. | Xem `errors[]`; ngày đã có trên bảng công thì đảo bảng công trước. |
+| `MEP-HR-LEAVE-BALANCE-EXCEEDED` | 409 | Không đủ phép năm | Số ngày phép năm của đơn vượt số còn lại lúc trình hoặc lúc duyệt. | Giảm số ngày, đổi loại nghỉ, hoặc sửa số ngày phép năm. |
+| `MEP-HR-TIMESHEET-INVALID` | 422 | Bảng công không hợp lệ | Dòng sai giờ, sai ca, nhân viên ngoài đơn vị hoặc chưa vào làm; lệch đơn nghỉ đã duyệt, lệch lịch, hoặc ngày đó đã có trên bảng công khác. | Xem `errors[]` (`lines[i].…`), sửa dòng được nêu; lịch đã đổi thì trả về nháp và lưu lại. |
+| `MEP-HR-TIMESHEET-DUPLICATE` | 409 | Đã có bảng công của tháng | Đơn vị đã có một bảng công còn hiệu lực trong tháng đó. | Mở bảng công đang có; đã ghi sổ mà sai thì đảo rồi lập lại. |
+| `MEP-HR-TIMESHEET-NOT-REVERSIBLE` | 409 | Bảng công không đảo được | Bảng công chưa ghi sổ, là phiếu đảo, hoặc đã có phiếu đảo. | Tải lại bảng công. |
 
 ## Mã lỗi của chất lượng (nhóm `QMS`)
 

@@ -130,6 +130,12 @@ public class ContractController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Cảnh báo của hợp đồng (dưới lương tối thiểu vùng), xem trước khi trình; rỗng khi không có gì. */
+    @GetMapping("/{id}/warnings")
+    public List<String> warnings(@PathVariable UUID id) {
+        return service.warnings(id);
+    }
+
     /** Trình nhiều hợp đồng cùng lúc: tất cả hoặc không bản nào. */
     @PostMapping("/submit-batch")
     public List<ContractBatchResult> submitBatch(@Valid @RequestBody ContractBatchRequest request) {
