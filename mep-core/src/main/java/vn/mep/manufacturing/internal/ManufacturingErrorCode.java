@@ -65,7 +65,22 @@ public enum ManufacturingErrorCode implements ErrorCode {
     PLANNED_COST_MISSING("MEP-MFG-PLANNED-COST-MISSING", 422, "Thiếu giá kế hoạch"),
 
     /** Đảo phiếu xuất khi nguyên vật liệu của nó đã trả kho. */
-    MOVE_NOT_REVERSIBLE("MEP-MFG-MOVE-NOT-REVERSIBLE", 409, "Không đảo được phiếu kho của lệnh");
+    MOVE_NOT_REVERSIBLE("MEP-MFG-MOVE-NOT-REVERSIBLE", 409, "Không đảo được phiếu kho của lệnh"),
+
+    /** Đóng lệnh khi còn phiếu báo công đoạn của lệnh chưa ghi sổ. */
+    ORDER_HAS_OPEN_REPORTS("MEP-MFG-ORDER-HAS-OPEN-REPORTS", 409, "Lệnh còn phiếu báo công đoạn chưa ghi sổ"),
+
+    /** Phiếu báo công đoạn sai dạng hoặc tham chiếu (phân xưởng, công đoạn, nhân viên, giờ, số lượng). */
+    REPORT_INVALID("MEP-MFG-REPORT-INVALID", 422, "Phiếu báo công đoạn không hợp lệ"),
+
+    /** Phân xưởng đã có phiếu báo còn hiệu lực của ngày và ca này (ADR 0054). */
+    REPORT_DUPLICATE("MEP-MFG-REPORT-DUPLICATE", 409, "Ca này đã có phiếu báo công đoạn"),
+
+    /** Số đạt lũy kế vượt công đoạn trước, hoặc vượt số lượng lệnh cho phép ở công đoạn đầu. */
+    REPORT_EXCEEDS("MEP-MFG-REPORT-EXCEEDS", 409, "Số đạt vượt mức cho phép"),
+
+    /** Phiếu báo chưa ghi sổ, là phiếu đảo, đã bị đảo, hoặc sản lượng của nó đã được dùng tiếp. */
+    REPORT_NOT_REVERSIBLE("MEP-MFG-REPORT-NOT-REVERSIBLE", 409, "Không đảo được phiếu báo công đoạn");
 
     private final String code;
     private final int httpStatus;

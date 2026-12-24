@@ -108,7 +108,7 @@ class ProductReceiptSource extends OrderStockSource {
         return amounts;
     }
 
-    /** Số đạt của công đoạn cuối đã duyệt (phiếu báo công đoạn, lát 2). */
+    /** Số đạt của công đoạn cuối đã duyệt (phiếu báo công đoạn, {@link OperationOutput}). */
     private BigDecimal finishedQuantity(OrderCounters.OrderRow order) {
         return counters.operations(order.id()).getLast().goodQuantity();
     }

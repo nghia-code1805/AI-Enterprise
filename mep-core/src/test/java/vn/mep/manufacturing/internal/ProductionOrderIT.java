@@ -481,7 +481,7 @@ class ProductionOrderIT {
                 .as("chưa báo công đoạn nào")
                 .satisfies(e -> assertCode(e, ManufacturingErrorCode.RECEIPT_EXCEEDS_OUTPUT));
 
-        // Phiếu báo công đoạn làm ở lát 2: đặt thẳng số đạt của công đoạn cuối.
+        // Đặt thẳng số đạt của công đoạn cuối; đường qua phiếu báo có ở OperationReportIT.
         inTenant(p, () -> jdbc.sql("""
                         update mfg.production_order_operation set good_quantity = 6
                         where production_order_id = :order and op_no = 2

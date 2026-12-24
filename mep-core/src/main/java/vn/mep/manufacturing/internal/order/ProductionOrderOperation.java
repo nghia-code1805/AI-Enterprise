@@ -19,7 +19,7 @@ import vn.mep.platform.kernel.TenantEntity;
 
 /**
  * Công đoạn của lệnh, ánh xạ {@code mfg.production_order_operation}, chép từ quy trình hiệu lực lúc lập: giờ chuẩn và đơn giá khoán cho
- * một sản phẩm. Số đạt, số hỏng ghi khi duyệt phiếu báo công đoạn (lát 2), không qua thực thể này.
+ * một sản phẩm. Số đạt, số hỏng ghi khi duyệt phiếu báo công đoạn ({@link OperationOutput}), không qua thực thể này.
  */
 @Entity
 @Table(schema = "mfg", name = "production_order_operation")

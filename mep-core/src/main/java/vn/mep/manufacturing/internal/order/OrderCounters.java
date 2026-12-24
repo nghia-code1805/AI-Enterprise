@@ -137,15 +137,31 @@ class OrderCounters {
                 .list();
     }
 
-    /** Ngày của phiếu kho muộn nhất, kể cả phiếu đảo. */
+    /** Ngày của phiếu kho hoặc phiếu báo công đoạn đã ghi sổ muộn nhất, kể cả phiếu đảo. */
     @Transactional(propagation = Propagation.MANDATORY)
-    Optional<LocalDate> lastMovedOn(UUID orderId) {
-        return Optional.ofNullable(jdbc.sql(
-                        "select max(greatest(moved_on, reversed_on)) from mfg.order_stock_line where production_order_id = :order")
+    Optional<LocalDate> lastActivityOn(UUID orderId) {
+        return Optional.ofNullable(jdbc.sql("""
+                        select greatest(
+                            (select max(greatest(moved_on, reversed_on)) from mfg.order_stock_line where production_order_id = :order),
+                            (select max(r.doc_date) from mfg.operation_report r
+                                join mfg.operation_report_line l on l.operation_report_id = r.id
+                                where l.production_order_id = :order and r.status = 'POSTED'))
+                        """)
                 .param("order", orderId)
                 .query((rs, row) -> rs.getObject(1, LocalDate.class))
                 .list()
                 .getFirst());
+    }
+
+    /** Còn phiếu báo công đoạn (kể cả phiếu đảo) của lệnh chưa ghi sổ. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean hasUnpostedReports(UUID orderId) {
+        return Boolean.TRUE.equals(
+                jdbc.sql("""
+                        select exists (
+                            select 1 from mfg.operation_report_line l join mfg.operation_report r on r.id = l.operation_report_id
+                            where l.production_order_id = :order and r.status <> 'POSTED')
+                        """).param("order", orderId).query(Boolean.class).single());
     }
 
     /** Ghi một dòng phiếu kho vừa ghi sổ và cộng vào số theo dõi của lệnh. */

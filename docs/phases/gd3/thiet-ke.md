@@ -328,3 +328,12 @@ Mỗi lát còn các việc cố định như GĐ 2 (mục 12 của [thiết k�
 - Lệnh đã đóng thì không đảo phiếu kho của nó.
 - Số phế liệu thu hồi không bị chặn bởi số dự kiến: thu được nhiều hơn dự kiến là chuyện thường và chỉ làm giảm giá thành.
 - Vai trò mẫu: Quản đốc có thêm `inventory.stock-balance:read` và `purchasing.requisition:read`, Thủ kho có thêm `manufacturing.order:read`, để lập và kiểm phiếu của lệnh.
+
+**Lát 2 (phiếu báo công đoạn):**
+
+- Ràng buộc "mỗi phân xưởng, ngày, ca một phiếu" của ADR 0054 được kiểm lúc lập và sửa, chỉ tính phiếu chưa bị đảo. Nhãn ca là chữ tự do (tối đa 20 ký tự), nên hai tổ làm cùng ca có thể ghi hai nhãn khác nhau.
+- Dòng có thêm `piece_amount` (số đạt × đơn giá, làm tròn VND từng dòng), để giá thành và lương khoán của GĐ 4 dùng cùng một con số.
+- Sản lượng chỉ kiểm lúc duyệt, không kiểm lúc trình. Số hỏng không tính vào mức chặn, đúng như L-6 chỉ nói số đạt.
+- Ngày phiếu không trước ngày lệnh; ngày phiếu đảo không trước ngày phiếu gốc; ngày đóng lệnh không trước phiếu báo cuối cùng.
+- Lệnh đã đóng thì không đảo phiếu báo của nó, như phiếu kho ở lát 1.
+- Mã lỗi thêm ngoài `MEP-MFG-REPORT-EXCEEDS`: `REPORT-INVALID`, `REPORT-DUPLICATE`, `REPORT-NOT-REVERSIBLE`, `ORDER-HAS-OPEN-REPORTS`.

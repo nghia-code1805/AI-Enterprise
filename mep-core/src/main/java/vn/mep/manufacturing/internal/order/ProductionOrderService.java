@@ -48,7 +48,7 @@ import vn.mep.platform.kernel.FieldViolation;
  *   <li><b>Lập và sửa:</b> công đoạn luôn chép từ quy trình hiệu lực ở ngày bắt đầu; dòng định mức chép từ BOM hiệu lực, trừ khi người
  *       lập gửi bộ dòng riêng (TK-2). Không có BOM hiệu lực thì {@code BOM_NOT_FOUND}.</li>
  *   <li><b>Duyệt cấp cuối:</b> giữ nguyên vật liệu, có bao nhiêu giữ bấy nhiêu; phản hồi kèm mặt hàng thiếu.</li>
- *   <li><b>Đóng:</b> không còn phiếu kho chưa ghi sổ; nhả giữ hàng. Không mở lại (TK-3).</li>
+ *   <li><b>Đóng:</b> không còn phiếu kho hay phiếu báo công đoạn chưa ghi sổ; nhả giữ hàng. Không mở lại (TK-3).</li>
  * </ul>
  */
 @Service
@@ -242,10 +242,11 @@ public class ProductionOrderService {
     }
 
     /**
-     * Đóng lệnh đã duyệt: nhả phần giữ hàng còn lại, không nhận phiếu kho nào nữa, kể cả phiếu đảo. Khóa lệnh {@code FOR UPDATE} nên phiếu
+     * Đóng lệnh đã duyệt: nhả phần giữ hàng còn lại, không nhận phiếu kho hay phiếu báo nào nữa, kể cả phiếu đảo. Khóa lệnh {@code FOR UPDATE} nên phiếu
      * kho đang duyệt cùng lúc xếp hàng và thấy lệnh đã đóng. Lý do (10–500 ký tự) bắt buộc khi nhập chưa đủ số của lệnh.
      *
-     * @throws BusinessException {@code VALIDATION}, {@code CONFLICT}, {@code ORDER_NOT_OPEN}, {@code ORDER_HAS_OPEN_MOVES}
+     * @throws BusinessException {@code VALIDATION}, {@code CONFLICT}, {@code ORDER_NOT_OPEN}, {@code ORDER_HAS_OPEN_MOVES},
+     *     {@code ORDER_HAS_OPEN_REPORTS}
      */
     @PreAuthorize("hasAuthority('manufacturing.order:cancel')")
     @Transactional
@@ -264,6 +265,11 @@ public class ProductionOrderService {
                     ManufacturingErrorCode.ORDER_HAS_OPEN_MOVES,
                     "Lệnh còn phiếu kho chưa ghi sổ: duyệt hoặc xóa các phiếu đó trước khi đóng.");
         }
+        if (counters.hasUnpostedReports(id)) {
+            throw new BusinessException(
+                    ManufacturingErrorCode.ORDER_HAS_OPEN_REPORTS,
+                    "Lệnh còn phiếu báo công đoạn chưa ghi sổ: duyệt hoặc xóa các phiếu đó trước khi đóng.");
+        }
         inventory.releaseReservation(ProductionOrder.DOCUMENT_TYPE, id);
         order.close(closedOn, CurrentUser.require().userId(), stripped);
         return saved(order);
@@ -277,12 +283,13 @@ public class ProductionOrderService {
 
     private void requireCloseable(ProductionOrder order, LocalDate closedOn, @Nullable String reason) {
         List<FieldViolation> violations = new ArrayList<>();
-        LocalDate earliest = counters.lastMovedOn(order.requireId())
+        LocalDate earliest = counters.lastActivityOn(order.requireId())
                 .filter(last -> last.isAfter(order.getDocDate()))
                 .orElse(order.getDocDate());
         if (closedOn.isBefore(earliest)) {
             violations.add(new FieldViolation(
-                    "closedOn", "Ngày đóng không trước ngày lệnh và ngày phiếu kho cuối cùng (" + earliest + ")."));
+                    "closedOn",
+                    "Ngày đóng không trước ngày lệnh và ngày phiếu kho, phiếu báo cuối cùng (" + earliest + ")."));
         }
         BigDecimal received = counters.order(order.requireId()).receivedQuantity();
         if (reason == null && received.compareTo(order.getQuantity()) < 0) {

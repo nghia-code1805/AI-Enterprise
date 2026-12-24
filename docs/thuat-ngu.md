@@ -128,7 +128,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phiếu kho của lệnh: xuất, trả nguyên vật liệu, nhập sản phẩm, nhập phế liệu | `MoveType` (`PRODUCTION_ISSUE`, `MATERIAL_RETURN`, `PRODUCTION_RECEIPT`, `PRODUCTION_SCRAP`) | `inv.stock_move.move_type` | inventory |
 | Phiếu xuất vượt định mức (luồng duyệt `STOCK_ISSUE_OVER_NORM`) | `StockMove.isSourceException` | `inv.stock_move.source_exception` | inventory |
 | Giá tạm tính của sản phẩm nhập kho | `ProvisionalCost` | — | manufacturing |
-| Phiếu báo cáo công đoạn | `OperationReport` | `mfg.operation_report` | manufacturing |
+| Phiếu báo công đoạn (`OPERATION_REPORT`, số `PBCD`): phân xưởng, ngày, ca | `OperationReport` | `mfg.operation_report` | manufacturing |
+| Dòng phiếu báo: công đoạn của lệnh, nhân viên, giờ, số đạt, số hỏng, tiền khoán | `OperationReportLine` | `mfg.operation_report_line` | manufacturing |
+| Hoạt động của lệnh tới cuối tháng, cho giá thành | `ProductionActivity` | — | manufacturing |
 | Tiêu chuẩn kiểm tra / phiếu kiểm tra / phiếu xử lý lỗi | `InspectionPlan` / `Inspection` / `Ncr` | `qms.inspection_plan`, `qms.inspection`, `qms.ncr` | quality |
 | Nhân viên / hợp đồng / người phụ thuộc | `Employee` / `Contract` / `Dependent` | `hr.employee`, `hr.contract`, `hr.dependent` | hr |
 | Bảng chấm công / đơn nghỉ | `Timesheet` / `LeaveRequest` | `hr.timesheet`, `hr.leave_request` | hr |

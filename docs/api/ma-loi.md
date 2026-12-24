@@ -304,7 +304,7 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-MFG-PLANNED-COST-INVALID` | 422 | Giá kế hoạch không hợp lệ | Nhập giá kế hoạch cho mặt hàng không phải bán thành phẩm hay sản phẩm đang dùng, hoặc giá không dương. | Sửa trường được nêu. |
 | `MEP-MFG-ORDER-INVALID` | 422 | Lệnh sản xuất không hợp lệ | Lập, sửa hoặc trình lệnh sản xuất sai: đơn vị không phải phân xưởng đang dùng, mặt hàng không phải bán thành phẩm hay sản phẩm đang dùng, kho ngừng dùng hoặc là kho gửi bán, không có dòng vật tư, trùng dòng, dòng phế liệu thiếu giá ước tính (`errors[]` nêu từng trường). | Sửa các trường được nêu. |
 | `MEP-MFG-BOM-NOT-FOUND` | 422 | Chưa có BOM hiệu lực | Lập lệnh cho mặt hàng không có BOM đang dùng hiệu lực ở ngày bắt đầu. | Đưa một BOM vào dùng hoặc đổi ngày bắt đầu. |
-| `MEP-MFG-ORDER-NOT-OPEN` | 409 | Lệnh sản xuất không mở | Lập, duyệt hoặc đảo phiếu kho của lệnh chưa duyệt hay đã đóng; đóng lệnh không ở trạng thái đang mở. | Tải lại lệnh; lệnh đã đóng thì không ghi thêm được. |
+| `MEP-MFG-ORDER-NOT-OPEN` | 409 | Lệnh sản xuất không mở | Lập, duyệt hoặc đảo phiếu kho, phiếu báo công đoạn của lệnh chưa duyệt hay đã đóng; đóng lệnh không ở trạng thái đang mở. | Tải lại lệnh; lệnh đã đóng thì không ghi thêm được. |
 | `MEP-MFG-ORDER-HAS-OPEN-MOVES` | 409 | Lệnh còn phiếu kho chưa ghi sổ | Đóng lệnh khi còn phiếu kho của lệnh ở nháp hoặc chờ duyệt. | Duyệt hoặc xóa các phiếu đó rồi đóng. |
 | `MEP-MFG-STOCK-MOVE-INVALID` | 422 | Phiếu kho không khớp lệnh sản xuất | Phiếu kho lập từ lệnh có kho khác kho của lệnh, hoặc dòng không trỏ đúng dòng của lệnh. | Sửa trường được nêu. |
 | `MEP-MFG-ISSUE-EXCEEDS-NORM` | 409 | Xuất vượt định mức | Duyệt phiếu xuất đi luồng thường mà nay, do phiếu khác đã ghi sổ trước, tổng xuất vượt định mức cộng dung sai của lệnh (ADR 0051). | Trả phiếu về nháp rồi trình lại để đi luồng duyệt xuất vượt. |
@@ -312,6 +312,11 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-MFG-RECEIPT-EXCEEDS-OUTPUT` | 409 | Nhập vượt sản lượng | Phiếu nhập sản phẩm (cả số không đạt) vượt số đạt của công đoạn cuối đã duyệt; lệnh không có quy trình thì vượt số lượng lệnh cộng dung sai. | Báo công đoạn trước hoặc giảm số nhập. |
 | `MEP-MFG-PLANNED-COST-MISSING` | 422 | Thiếu giá kế hoạch | Nhập sản phẩm không có giá kế hoạch và không tự tính được giá tạm từ định mức. | Kế toán nhập giá kế hoạch của mặt hàng. |
 | `MEP-MFG-MOVE-NOT-REVERSIBLE` | 409 | Không đảo được phiếu kho của lệnh | Đảo phiếu xuất khi nguyên vật liệu của nó đã trả kho một phần. | Đảo phiếu trả trước. |
+| `MEP-MFG-ORDER-HAS-OPEN-REPORTS` | 409 | Lệnh còn phiếu báo công đoạn chưa ghi sổ | Đóng lệnh khi còn phiếu báo công đoạn (kể cả phiếu đảo) của lệnh ở nháp hoặc chờ duyệt. | Duyệt hoặc xóa các phiếu đó rồi đóng. |
+| `MEP-MFG-REPORT-INVALID` | 422 | Phiếu báo công đoạn không hợp lệ | Lập, sửa, trình hoặc duyệt phiếu báo sai: đơn vị không phải phân xưởng đang dùng, công đoạn không có hoặc làm ở phân xưởng khác, ngày phiếu trước ngày lệnh, nhân viên không có hoặc đã nghỉ, dòng trống hoặc số âm, một người có hai dòng cùng công đoạn (`errors[]` nêu từng trường). | Sửa các trường được nêu. |
+| `MEP-MFG-REPORT-DUPLICATE` | 409 | Ca này đã có phiếu báo công đoạn | Lập hoặc sửa phiếu trùng phân xưởng, ngày và ca (không phân biệt hoa thường) với một phiếu chưa bị đảo (ADR 0054). | Bổ sung vào phiếu còn nháp, hoặc đảo phiếu cũ rồi lập lại. |
+| `MEP-MFG-REPORT-EXCEEDS` | 409 | Số đạt vượt mức cho phép | Duyệt phiếu làm số đạt lũy kế của một công đoạn vượt công đoạn trước, hoặc công đoạn đầu vượt số lượng lệnh cộng mức cho phép; `errors[]` nêu dòng. | Duyệt phiếu của công đoạn trước trước, hoặc trả phiếu về nháp để sửa số. |
+| `MEP-MFG-REPORT-NOT-REVERSIBLE` | 409 | Không đảo được phiếu báo công đoạn | Phiếu chưa ghi sổ, là phiếu đảo hoặc đã có phiếu đảo; hoặc sản lượng của nó đã được công đoạn sau hay phiếu nhập kho dùng tới. | Đảo phiếu nhập kho và phiếu báo của công đoạn sau trước. |
 
 ## Mã lỗi của nhân sự (nhóm `HR`)
 
