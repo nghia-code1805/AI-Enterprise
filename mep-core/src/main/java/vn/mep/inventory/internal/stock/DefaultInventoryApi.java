@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,12 +17,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.inventory.InventoryApi;
+import vn.mep.inventory.MoveDirection;
+import vn.mep.inventory.MoveType;
 import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.WarehouseType;
 import vn.mep.platform.kernel.Amounts;
+import vn.mep.platform.kernel.DocumentStatus;
 
 /** Cài {@link InventoryApi}: giữ hàng và số có thể bán qua {@link StockLedger}, trong transaction của người gọi. */
 @Service
@@ -48,6 +52,31 @@ class DefaultInventoryApi implements InventoryApi {
     public StockOnHand onHand(UUID itemId, UUID warehouseId) {
         StockLedger.OnHand current = ledger.onHand(new StockLedger.BalanceKey(itemId, warehouseId));
         return new StockOnHand(current.quantity(), current.value());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<MoveLine> moveLine(UUID stockMoveLineId) {
+        return jdbc.sql("""
+                        select l.id, l.stock_move_id, m.direction, m.move_type, m.status, m.reversal_of_id is not null as reversal, l.item_id, l.uom_id,
+                            l.quantity, coalesce(l.rejected_quantity, 0) as rejected,
+                            l.base_quantity + coalesce(l.rejected_base_quantity, 0) as total_base
+                        from inv.stock_move_line l join inv.stock_move m on m.id = l.stock_move_id
+                        where l.id = :id
+                        """)
+                .param("id", stockMoveLineId)
+                .query((rs, row) -> new MoveLine(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("stock_move_id", UUID.class),
+                        MoveType.of(MoveDirection.valueOf(rs.getString("direction")), rs.getString("move_type")),
+                        DocumentStatus.valueOf(rs.getString("status")),
+                        rs.getBoolean("reversal"),
+                        rs.getObject("item_id", UUID.class),
+                        rs.getObject("uom_id", UUID.class),
+                        rs.getBigDecimal("quantity"),
+                        rs.getBigDecimal("rejected"),
+                        rs.getBigDecimal("total_base")))
+                .optional();
     }
 
     @Override

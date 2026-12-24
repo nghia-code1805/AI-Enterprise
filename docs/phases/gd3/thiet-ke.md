@@ -374,3 +374,14 @@ Mỗi lát còn các việc cố định như GĐ 2 (mục 12 của [thiết k�
 - `sales_order_line_id` của lệnh chỉ nhận dòng đơn bán đã duyệt, chưa đóng, cùng mặt hàng; không chặn làm nhiều hơn số bán.
 - Vấn đề đã ghi ở ADR 0053 vẫn đúng: MRP dài làm chậm hạch toán của mọi doanh nghiệp trên cùng worker.
 - Mã lỗi: `MEP-MFG-PLAN-INVALID` (422), `MEP-MFG-MRP-RUNNING` (409), `MEP-MFG-SUGGESTION-NOT-OPEN` (409).
+
+**Lát 5 (chất lượng):**
+
+- Số đạt và không đạt trên phiếu kiểm tra theo đơn vị của dòng phiếu nhập, không theo đơn vị cơ sở: mua theo thùng 12 cái, hỏng 1 cái là 0,0833 thùng, quy đổi ra 0,9996 cái thì không bao giờ khớp dòng. Cỡ mẫu và số mẫu đã kiểm vẫn theo đơn vị cơ sở.
+- Khâu suy từ loại phiếu nhập; phiếu kiểm tra lập được khi phiếu nhập còn nháp hoặc đang chờ duyệt, nên tiêu chuẩn vừa đưa vào dùng không làm kẹt phiếu đang chờ.
+- Mỗi dòng nhiều nhất một phiếu kiểm tra đang làm dở, nhưng kiểm lại được nhiều lần; lần kết luận sau cùng có hiệu lực. Không so phiên bản tiêu chuẩn của lần kiểm với bản đang dùng.
+- Có chỉ tiêu không đạt mà số không đạt bằng 0 thì bắt buộc ghi lý do. Cỡ mẫu lớn hơn cả lô thì kiểm cả lô.
+- NCR lập rời được khi không có phiếu kiểm tra; `RETURN_TO_SUPPLIER` bị từ chối khi phiếu kiểm tra không phải đầu vào; nguyên nhân bắt buộc lúc trình. NCR đã duyệt không sửa, không đảo.
+- Hỏng cả lô thì dòng phiếu nhập không lập được (số lượng dòng phải lớn hơn 0, từ GĐ 2): bỏ dòng, ghi lỗi bằng NCR từ phiếu kiểm tra. Phiếu kiểm tra không ghim số lô.
+- `QualityApi` và gói `events` vẫn rỗng: chưa module nào cần đọc chất lượng.
+- API thêm: `InventoryApi.moveLine`, `ManufacturingApi.operation`. Mã lỗi: `MEP-QMS-PLAN-INVALID`, `-INSPECTION-INVALID`, `-NCR-INVALID` (422), `MEP-QMS-PLAN-INVALID-STATE`, `-INSPECTION-CONCLUDED`, `-INSPECTION-REQUIRED` (409).

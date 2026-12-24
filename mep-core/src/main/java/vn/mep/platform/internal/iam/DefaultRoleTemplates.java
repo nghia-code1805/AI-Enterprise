@@ -3,7 +3,7 @@ package vn.mep.platform.internal.iam;
 import java.util.List;
 
 /**
- * Mười một vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
+ * Mười hai vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
  * tự sửa sau đó. {@code permissions} là các quyền mà vai trò <b>được làm</b>; quyền thuộc chức năng chưa làm (kho, mua hàng,
  * sản xuất, lương, quỹ…) chưa có trong danh mục nên chưa liệt kê: module cài đặt chức năng thêm quyền vào danh mục cùng
  * migration và vào bảng này. Vai trò chưa có quyền nào vẫn được tạo để doanh nghiệp thấy đủ bộ vai trò của mục 10.2.
@@ -33,7 +33,7 @@ public final class DefaultRoleTemplates {
     /** Vai trò mẫu duyệt cấp hai của phiếu xuất vượt định mức. */
     public static final String STOREKEEPER = "Thủ kho";
 
-    /** Mười một vai trò mẫu theo thứ tự của mục 10.2. */
+    /** Mười hai vai trò mẫu theo thứ tự của mục 10.2. */
     public static final List<Template> ALL = List.of(
             new Template(
                     ENTERPRISE_ADMIN,
@@ -207,6 +207,10 @@ public final class DefaultRoleTemplates {
                             "inventory.stock-balance:read",
                             "purchasing.requisition:read",
                             "purchasing.requisition:create",
+                            "quality.inspection-plan:read",
+                            "quality.inspection:read",
+                            "quality.ncr:read",
+                            "quality.ncr:approve",
                             "hr.employee:read",
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read",
@@ -214,6 +218,25 @@ public final class DefaultRoleTemplates {
                             "masterdata.uom:read",
                             "masterdata.warehouse:read",
                             "masterdata.location:read")),
+            new Template(
+                    "Nhân viên chất lượng",
+                    "Tiêu chuẩn kiểm tra, phiếu kiểm tra, lập phiếu xử lý lỗi; không xác nhận nhập kho, không duyệt cách xử lý",
+                    List.of(
+                            "quality.inspection-plan:read",
+                            "quality.inspection-plan:create",
+                            "quality.inspection-plan:update",
+                            "quality.inspection:read",
+                            "quality.inspection:create",
+                            "quality.inspection:update",
+                            "quality.ncr:read",
+                            "quality.ncr:create",
+                            "inventory.stock-move:read",
+                            "manufacturing.order:read",
+                            "masterdata.item:read",
+                            "masterdata.uom-conversion:read",
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read")),
             new Template(
                     "Nhân sự",
                     "Hồ sơ, chấm công, tính lương; không duyệt chi lương",

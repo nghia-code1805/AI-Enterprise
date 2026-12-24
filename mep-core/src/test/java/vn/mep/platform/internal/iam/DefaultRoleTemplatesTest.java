@@ -8,11 +8,11 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import vn.mep.platform.internal.iam.DefaultRoleTemplates.Template;
 
-/** Mười một vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
+/** Mười hai vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
 class DefaultRoleTemplatesTest {
 
     @Test
-    void hasTheElevenRolesOfSpecSectionTenTwoWithUniqueNames() {
+    void hasTheTwelveRolesOfSpecSectionTenTwoWithUniqueNames() {
         List<String> names =
                 DefaultRoleTemplates.ALL.stream().map(Template::name).toList();
 
@@ -24,6 +24,7 @@ class DefaultRoleTemplatesTest {
                         "Nhân viên mua hàng",
                         "Thủ kho",
                         "Quản đốc, kế hoạch",
+                        "Nhân viên chất lượng",
                         "Nhân sự",
                         "Kế toán viên",
                         "Kế toán trưởng",
@@ -54,6 +55,18 @@ class DefaultRoleTemplatesTest {
             Set<String> codes = Set.copyOf(template.permissions());
             assertThat(DutyPairs.conflictsOf(codes)).as(template.name()).isEmpty();
         }
+    }
+
+    @Test
+    void theInspectorNeitherConfirmsReceiptsNorDecidesOnRejectedGoods() {
+        Template inspector = DefaultRoleTemplates.ALL.stream()
+                .filter(t -> t.name().equals("Nhân viên chất lượng"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(inspector.permissions())
+                .contains("quality.inspection:update", "quality.ncr:create")
+                .noneMatch(code -> code.endsWith(":approve"));
     }
 
     @Test

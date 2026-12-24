@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +22,7 @@ import vn.mep.inventory.CheckPhase;
 import vn.mep.inventory.MoveDirection;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.PostedLine;
+import vn.mep.inventory.ReceiptInspection;
 import vn.mep.inventory.SourceDraft;
 import vn.mep.inventory.StockMoveSource;
 import vn.mep.inventory.StockMoveView;
@@ -64,6 +66,7 @@ public class StockMoveService {
     private final StockMoveRepository moves;
     private final StockMovePosting posting;
     private final StockMoveSources sources;
+    private final ObjectProvider<ReceiptInspection> inspection;
     private final MasterDataApi masterData;
     private final Lots lots;
     private final DocumentLifecycle lifecycle;
@@ -76,6 +79,7 @@ public class StockMoveService {
             StockMoveRepository moves,
             StockMovePosting posting,
             StockMoveSources sources,
+            ObjectProvider<ReceiptInspection> inspection,
             MasterDataApi masterData,
             Lots lots,
             DocumentLifecycle lifecycle,
@@ -86,6 +90,7 @@ public class StockMoveService {
         this.moves = moves;
         this.posting = posting;
         this.sources = sources;
+        this.inspection = inspection;
         this.masterData = masterData;
         this.lots = lots;
         this.lifecycle = lifecycle;
@@ -428,6 +433,7 @@ public class StockMoveService {
                 move.recordSourceException(false);
                 StockMoveView view = view(move);
                 source.check(view, CheckPhase.SUBMIT);
+                inspect(view, CheckPhase.SUBMIT);
                 move.recordSourceException(source.needsException(view));
             });
         }
@@ -456,7 +462,11 @@ public class StockMoveService {
             stepUp.require();
             source(move).ifPresent(source -> source.check(view(move), CheckPhase.REVERSE));
         } else {
-            source(move).ifPresent(source -> source.check(view(move), CheckPhase.APPROVE));
+            source(move).ifPresent(source -> {
+                StockMoveView view = view(move);
+                source.check(view, CheckPhase.APPROVE);
+                inspect(view, CheckPhase.APPROVE);
+            });
         }
         DocumentStatus status = lifecycle.approve(move, comment, exceptionReason);
         StockMove saved = moves.saveAndFlush(move);
@@ -979,6 +989,13 @@ public class StockMoveService {
         return type == null ? Optional.empty() : Optional.of(sources.require(type, move.getMoveType()));
     }
 
+    /** Hàng mua và sản phẩm nhập kho phải qua kiểm tra chất lượng khi mặt hàng có tiêu chuẩn (ADR 0055). */
+    private void inspect(StockMoveView move, CheckPhase phase) {
+        if (move.moveType() == MoveType.PURCHASE || move.moveType() == MoveType.PRODUCTION_RECEIPT) {
+            inspection.ifAvailable(gate -> gate.check(move, phase));
+        }
+    }
+
     /** Giá trị nhập mà chứng từ nguồn tính lại ngay trước khi ghi sổ tồn ({@link StockMoveSource#receiptAmounts}). */
     private void applyReceiptAmounts(StockMove move) {
         StockMoveSource source = source(move).orElse(null);
@@ -1027,6 +1044,7 @@ public class StockMoveService {
                                 line.getUomId(),
                                 line.getQuantity(),
                                 line.getBaseQuantity(),
+                                line.getRejectedQuantity() == null ? BigDecimal.ZERO : line.getRejectedQuantity(),
                                 line.getRejectedBaseQuantity() == null
                                         ? BigDecimal.ZERO
                                         : line.getRejectedBaseQuantity()))

@@ -259,7 +259,15 @@ Kế hoạch: 100 `G` cần ngày 30/06. Đơn mua 200 `GO` dự kiến về 20/
 
 Chuyển đổi cả năm đề xuất rồi chạy lại thì không còn đề xuất nào.
 
-## 10. Phần chưa có và điểm [CM]
+## 10. Kiểm tra chất lượng
 
-- Số liệu kiểm tra chất lượng và đầu kỳ thêm cùng lát 5, 6.
+Ví dụ riêng, `QualityIT` kiểm đúng các số này. Mua 10 thùng gỗ, mỗi thùng 12 cái; tiêu chuẩn đầu vào có cỡ mẫu 20 cái, độ ẩm từ 8 đến 10.
+
+- Kiểm 20 cái, 1 cái hỏng: đạt 9,9167 thùng, không đạt 0,0833 thùng. Dòng phiếu nhập ghi đúng hai số này mới trình được; tồn tăng 9,9167 × 12 = 119,0004 cái.
+- Lệnh 10 khung: đạt 8, không đạt 2 thì tồn tăng 8, lệnh ghi đã nhập 8 và hỏng 2.
+- Phiếu kiểm tra có 3 thùng không đạt: hai NCR mỗi phiếu 2 thùng thì phiếu sau bị từ chối.
+
+## 11. Phần chưa có và điểm [CM]
+
+- Số liệu đầu kỳ thêm cùng lát 6.
 - Kế toán đối chiếu TT99 trước khi dùng số liệu thật: phế liệu ghi giảm 154; chi phí vượt mức vào 632; bán thành phẩm trên 154; đánh giá dở dang theo NVL.

@@ -137,7 +137,11 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phiếu báo công đoạn (`OPERATION_REPORT`, số `PBCD`): phân xưởng, ngày, ca | `OperationReport` | `mfg.operation_report` | manufacturing |
 | Dòng phiếu báo: công đoạn của lệnh, nhân viên, giờ, số đạt, số hỏng, tiền khoán | `OperationReportLine` | `mfg.operation_report_line` | manufacturing |
 | Hoạt động của lệnh tới cuối tháng, cho giá thành | `ProductionActivity` | — | manufacturing |
-| Tiêu chuẩn kiểm tra / phiếu kiểm tra / phiếu xử lý lỗi | `InspectionPlan` / `Inspection` / `Ncr` | `qms.inspection_plan`, `qms.inspection`, `qms.ncr` | quality |
+| Tiêu chuẩn kiểm tra theo mặt hàng và khâu / chỉ tiêu | `InspectionPlan` / `InspectionPlanCriterion` | `qms.inspection_plan`, `qms.inspection_plan_criterion` | quality |
+| Khâu kiểm tra: đầu vào, trong quá trình, thành phẩm | `InspectionStage` (`IQC`, `IPQC`, `FQC`) | `qms.inspection_plan.stage` | quality |
+| Phiếu kiểm tra / kết quả chỉ tiêu | `Inspection` / `InspectionResult` | `qms.inspection`, `qms.inspection_result` | quality |
+| Cổng hỏi kết quả kiểm tra khi nhập kho (`quality` cài) | `ReceiptInspection`, `InspectionGate` | — | inventory, quality |
+| Phiếu xử lý hàng không phù hợp (`NCR`, số `NCR`) / cách xử lý | `Ncr` / `Disposition` | `qms.ncr` | quality |
 | Nhân viên / hợp đồng / người phụ thuộc | `Employee` / `Contract` / `Dependent` | `hr.employee`, `hr.contract`, `hr.dependent` | hr |
 | Bảng chấm công / đơn nghỉ | `Timesheet` / `LeaveRequest` | `hr.timesheet`, `hr.leave_request` | hr |
 | Kỳ lương / khoản lương / phiếu lương | `PayPeriod` / `PayComponent` / `Payslip`, `PayslipLine` | `hr.pay_period`, `hr.pay_component`, `hr.payslip`, `hr.payslip_line` | hr |

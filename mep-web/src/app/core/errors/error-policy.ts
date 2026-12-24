@@ -233,6 +233,12 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-MFG-SUGGESTION-NOT-OPEN': 'show-detail',
   'MEP-HR-EMPLOYEE-INVALID': 'show-detail',
   'MEP-HR-EMPLOYEE-CODE-TAKEN': 'show-detail',
+  'MEP-QMS-PLAN-INVALID': 'show-detail',
+  'MEP-QMS-PLAN-INVALID-STATE': 'show-detail',
+  'MEP-QMS-INSPECTION-INVALID': 'show-detail',
+  'MEP-QMS-INSPECTION-CONCLUDED': 'show-detail',
+  'MEP-QMS-INSPECTION-REQUIRED': 'show-detail',
+  'MEP-QMS-NCR-INVALID': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

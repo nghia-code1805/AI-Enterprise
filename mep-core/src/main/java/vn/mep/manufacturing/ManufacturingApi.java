@@ -2,6 +2,7 @@ package vn.mep.manufacturing;
 
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -17,6 +18,12 @@ public interface ManufacturingApi {
 
     /** Các lệnh đã duyệt (kể cả đã đóng) theo id, xếp theo id; id không có hoặc chưa duyệt thì không có trong kết quả. */
     List<ProductionOrderInfo> orders(Set<UUID> productionOrderIds);
+
+    /** Một công đoạn của lệnh đã duyệt (kể cả đã đóng); trống khi không có hoặc lệnh chưa duyệt. */
+    Optional<OrderOperation> operation(UUID operationId);
+
+    /** Công đoạn của lệnh. */
+    record OrderOperation(UUID id, int opNo, String name, ProductionOrderInfo order) {}
 
     /**
      * Hoạt động tới cuối {@code month} của mọi lệnh đã duyệt mà tháng đó còn mở hoặc đóng trong tháng, xếp theo id. Lệnh có ngày lệnh sau

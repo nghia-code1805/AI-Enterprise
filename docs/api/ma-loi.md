@@ -331,6 +331,17 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-EMPLOYEE-INVALID` | 422 | Nhân viên không hợp lệ | Tạo nhân viên, chuyển đơn vị hoặc cho làm lại với đơn vị không có hoặc đã ngừng dùng (ADR 0054). | Chọn đơn vị khác. |
 | `MEP-HR-EMPLOYEE-CODE-TAKEN` | 409 | Mã nhân viên đã có | Mã trùng một nhân viên khác của doanh nghiệp (không phân biệt hoa thường), kể cả người đã nghỉ. | Chọn mã khác. |
 
+## Mã lỗi của chất lượng (nhóm `QMS`)
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-QMS-PLAN-INVALID` | 422 | Tiêu chuẩn kiểm tra không hợp lệ | Lập, sửa hoặc đưa vào dùng tiêu chuẩn sai: mặt hàng không dùng được, cỡ mẫu không dương, không có chỉ tiêu, ngưỡng sai (ADR 0055; `errors[]` nêu trường). | Sửa trường được nêu. |
+| `MEP-QMS-PLAN-INVALID-STATE` | 409 | Trạng thái tiêu chuẩn không cho phép | Sửa, xóa, đưa vào dùng bản không còn nháp, hoặc ngừng dùng bản không đang dùng. | Tải lại; muốn đổi nội dung thì lập bản mới. |
+| `MEP-QMS-INSPECTION-INVALID` | 422 | Phiếu kiểm tra không hợp lệ | Lập phiếu cho dòng không phải nhập mua hay nhập sản phẩm chưa ghi sổ, cho công đoạn của lệnh không mở, cho mặt hàng không có tiêu chuẩn; hoặc kết luận khi thiếu kết quả, thiếu mẫu, số đạt cộng không đạt khác số của dòng, có chỉ tiêu không đạt mà nhận cả lô không ghi lý do. | Sửa mục được nêu ở `errors[]`. |
+| `MEP-QMS-INSPECTION-CONCLUDED` | 409 | Phiếu kiểm tra đã kết luận | Sửa, xóa hoặc kết luận lại phiếu đã kết luận. | Tải lại; cần kiểm lại thì lập phiếu mới cho cùng dòng. |
+| `MEP-QMS-INSPECTION-REQUIRED` | 409 | Hàng chưa qua kiểm tra chất lượng | Trình hoặc duyệt phiếu nhập mua, nhập sản phẩm có mặt hàng mang tiêu chuẩn đang dùng mà dòng chưa có kết luận, hoặc số đạt, không đạt khác lần kết luận sau cùng; mỗi dòng một mục `errors[]`. | Kiểm tra hàng, hoặc sửa dòng theo hai số trong thông báo. |
+| `MEP-QMS-NCR-INVALID` | 422 | Phiếu xử lý lỗi không hợp lệ | NCR sai bộ phận, mặt hàng, đơn vị; phiếu kiểm tra chưa kết luận; số lượng vượt số không đạt chưa có NCR; trả nhà cung cấp hàng không phải đầu vào; trình khi chưa ghi nguyên nhân. | Sửa trường được nêu. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.

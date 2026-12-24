@@ -6,10 +6,12 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import vn.mep.masterdata.AccountingGroup;
+import vn.mep.platform.kernel.DocumentStatus;
 
 /**
  * API công khai của module <b>Kho</b>: module khác chỉ được dùng interface này, các kiểu ở gói gốc và gói {@code events},
@@ -32,6 +34,9 @@ public interface InventoryApi {
      * không có mặt. MRP dùng làm nguồn đầu kỳ (ADR 0053).
      */
     Map<UUID, BigDecimal> standardStock();
+
+    /** Một dòng phiếu kho (mọi trạng thái, mọi loại); trống khi tenant không có dòng này. Chất lượng lập phiếu kiểm tra từ dòng nhập. */
+    Optional<MoveLine> moveLine(UUID stockMoveLineId);
 
     /** Còn phiếu kho (kể cả nháp và phiếu đảo) của chứng từ nguồn chưa ghi sổ; dùng khi đóng chứng từ nguồn. */
     boolean hasUnpostedMoves(String sourceDocType, UUID sourceDocId);
@@ -190,6 +195,26 @@ public interface InventoryApi {
      * @param value    giá trị (VND)
      */
     record StockOnHand(BigDecimal quantity, BigDecimal value) {}
+
+    /**
+     * Một dòng phiếu kho.
+     *
+     * @param reversal          dòng của phiếu đảo
+     * @param quantity          số lượng theo đơn vị của dòng (dòng nhập: số đạt)
+     * @param rejectedQuantity  số không đạt theo đơn vị của dòng; 0 khi không có
+     * @param totalBaseQuantity số đạt cộng số không đạt theo đơn vị cơ sở
+     */
+    record MoveLine(
+            UUID id,
+            UUID stockMoveId,
+            MoveType moveType,
+            DocumentStatus status,
+            boolean reversal,
+            UUID itemId,
+            UUID uomId,
+            BigDecimal quantity,
+            BigDecimal rejectedQuantity,
+            BigDecimal totalBaseQuantity) {}
 
     /** Số đang giữ của một dòng nguồn. */
     record Reserved(UUID sourceLineId, BigDecimal quantity) {}

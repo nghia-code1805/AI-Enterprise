@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -77,6 +78,21 @@ class DefaultManufacturingApi implements ManufacturingApi {
                 .param("ids", productionOrderIds)
                 .query((rs, row) -> info(rs))
                 .list();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<OrderOperation> operation(UUID operationId) {
+        return jdbc.sql("select p.id as operation_id, p.op_no, p.name as operation_name, " + ORDER_COLUMNS
+                        + " from mfg.production_order_operation p join mfg.production_order o on o.id = p.production_order_id"
+                        + " where p.id = :id and o.status = 'APPROVED'")
+                .param("id", operationId)
+                .query((rs, row) -> new OrderOperation(
+                        rs.getObject("operation_id", UUID.class),
+                        rs.getInt("op_no"),
+                        rs.getString("operation_name"),
+                        info(rs)))
+                .optional();
     }
 
     @Override
