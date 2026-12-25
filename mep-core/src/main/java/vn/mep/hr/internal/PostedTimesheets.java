@@ -3,7 +3,9 @@ package vn.mep.hr.internal;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -83,6 +85,22 @@ public class PostedTimesheets {
                         rs.getString("leave_type"),
                         rs.getBigDecimal("leave_days"),
                         rs.getBigDecimal("overtime_hours")));
+    }
+
+    /** Giờ làm thêm từ đầu {@code year} tới lúc bắt đầu dùng MEP, theo mẫu nhập {@code TAX_OPENING}; người không có thì vắng mặt. */
+    public Map<UUID, BigDecimal> openingOvertime(Collection<UUID> employeeIds, int year) {
+        if (employeeIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, BigDecimal> hours = new HashMap<>();
+        jdbc.sql(
+                        "select employee_id, overtime_hours from hr.tax_opening where tax_year = :year and employee_id in (:ids)")
+                .param("year", year)
+                .param("ids", Set.copyOf(employeeIds))
+                .query(rs -> {
+                    hours.put(rs.getObject("employee_id", UUID.class), rs.getBigDecimal("overtime_hours"));
+                });
+        return hours;
     }
 
     private <T> List<T> query(

@@ -132,6 +132,14 @@ export type AllocationRunView = {
     version: number;
 };
 
+export type AnnualTaxView = {
+    dependentDeduction: string;
+    difference: string;
+    selfDeduction: string;
+    tax: string;
+    taxable: string;
+};
+
 export type AppUserStatus = 'ACTIVE' | 'DISABLED';
 
 export type AssetAcquisitionApproveRequest = {
@@ -1440,6 +1448,19 @@ export type ImportSummary = {
     rejected: number;
 };
 
+export type IncomeTaxSummaryView = {
+    annual: AnnualTaxView | null;
+    dependentMonths: number;
+    employeeCode: string;
+    employeeId: string;
+    employeeInsurance: string;
+    employeeName: string;
+    opening: TaxOpeningView | null;
+    taxMethods: Array<TaxMethod>;
+    taxWithheld: string;
+    taxableIncome: string;
+};
+
 export type InspectionCriterionRequest = {
     kind: CriterionKind;
     lowerLimit: string | null;
@@ -2676,6 +2697,14 @@ export type PageResultGoodsReceiptLineView = {
 
 export type PageResultImportBatchView = {
     items: Array<ImportBatchView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultIncomeTaxSummaryView = {
+    items: Array<IncomeTaxSummaryView>;
     page: number;
     size: number;
     totalItems: number;
@@ -5247,6 +5276,14 @@ export type SystemAccountView = {
 };
 
 export type TaxMethod = 'PROGRESSIVE' | 'FLAT' | 'FLAT_COMMITTED' | 'NON_RESIDENT';
+
+export type TaxOpeningView = {
+    dependentMonths: number;
+    employeeInsurance: string;
+    overtimeHours: string;
+    taxWithheld: string;
+    taxableIncome: string;
+};
 
 export type TaxTreatment = 'TAXABLE' | 'EXEMPT' | 'EXEMPT_UP_TO';
 
@@ -9285,7 +9322,7 @@ export type Submit24Responses = {
 
 export type Submit24Response = Submit24Responses[keyof Submit24Responses];
 
-export type List74Data = {
+export type List75Data = {
     body?: never;
     path?: never;
     query: {
@@ -9295,23 +9332,23 @@ export type List74Data = {
     url: '/api/deferred-expenses';
 };
 
-export type List74Errors = {
+export type List75Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List74Error = List74Errors[keyof List74Errors];
+export type List75Error = List75Errors[keyof List75Errors];
 
-export type List74Responses = {
+export type List75Responses = {
     /**
      * OK
      */
     200: PageResultDeferredExpenseView;
 };
 
-export type List74Response = List74Responses[keyof List74Responses];
+export type List75Response = List75Responses[keyof List75Responses];
 
 export type Get47Data = {
     body?: never;
@@ -9370,7 +9407,7 @@ export type Update48Responses = {
 
 export type Update48Response = Update48Responses[keyof Update48Responses];
 
-export type List73Data = {
+export type List74Data = {
     body?: never;
     path?: never;
     query: {
@@ -9380,23 +9417,23 @@ export type List73Data = {
     url: '/api/delivery-lines';
 };
 
-export type List73Errors = {
+export type List74Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List73Error = List73Errors[keyof List73Errors];
+export type List74Error = List74Errors[keyof List74Errors];
 
-export type List73Responses = {
+export type List74Responses = {
     /**
      * OK
      */
     200: PageResultDeliveryLineView;
 };
 
-export type List73Response = List73Responses[keyof List73Responses];
+export type List74Response = List74Responses[keyof List74Responses];
 
 export type List48Data = {
     body?: never;
@@ -10434,7 +10471,7 @@ export type Get68Responses = {
 
 export type Get68Response = Get68Responses[keyof Get68Responses];
 
-export type Export1Data = {
+export type Export2Data = {
     body?: never;
     path: {
         form: FinancialStatementForm;
@@ -10447,25 +10484,25 @@ export type Export1Data = {
     url: '/api/financial-statements/{form}/export';
 };
 
-export type Export1Errors = {
+export type Export2Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Export1Error = Export1Errors[keyof Export1Errors];
+export type Export2Error = Export2Errors[keyof Export2Errors];
 
-export type Export1Responses = {
+export type Export2Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Export1Response = Export1Responses[keyof Export1Responses];
+export type Export2Response = Export2Responses[keyof Export2Responses];
 
-export type List72Data = {
+export type List73Data = {
     body?: never;
     path?: never;
     query: {
@@ -10474,23 +10511,23 @@ export type List72Data = {
     url: '/api/fiscal-periods';
 };
 
-export type List72Errors = {
+export type List73Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List72Error = List72Errors[keyof List72Errors];
+export type List73Error = List73Errors[keyof List73Errors];
 
-export type List72Responses = {
+export type List73Responses = {
     /**
      * OK
      */
     200: Array<FiscalPeriodView>;
 };
 
-export type List72Response = List72Responses[keyof List72Responses];
+export type List73Response = List73Responses[keyof List73Responses];
 
 export type Get67Data = {
     body?: never;
@@ -10604,7 +10641,7 @@ export type OpenYearResponses = {
 
 export type OpenYearResponse = OpenYearResponses[keyof OpenYearResponses];
 
-export type List71Data = {
+export type List72Data = {
     body?: never;
     path?: never;
     query: {
@@ -10614,23 +10651,23 @@ export type List71Data = {
     url: '/api/fixed-assets';
 };
 
-export type List71Errors = {
+export type List72Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List71Error = List71Errors[keyof List71Errors];
+export type List72Error = List72Errors[keyof List72Errors];
 
-export type List71Responses = {
+export type List72Responses = {
     /**
      * OK
      */
     200: PageResultFixedAssetView;
 };
 
-export type List71Response = List71Responses[keyof List71Responses];
+export type List72Response = List72Responses[keyof List72Responses];
 
 export type Get41Data = {
     body?: never;
@@ -11272,6 +11309,61 @@ export type TemplateResponses = {
 };
 
 export type TemplateResponse = TemplateResponses[keyof TemplateResponses];
+
+export type List71Data = {
+    body?: never;
+    path?: never;
+    query: {
+        year: number;
+        pageQuery: PageQuery;
+    };
+    url: '/api/income-tax-summaries';
+};
+
+export type List71Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type List71Error = List71Errors[keyof List71Errors];
+
+export type List71Responses = {
+    /**
+     * OK
+     */
+    200: PageResultIncomeTaxSummaryView;
+};
+
+export type List71Response = List71Responses[keyof List71Responses];
+
+export type Export1Data = {
+    body?: never;
+    path?: never;
+    query: {
+        year: number;
+    };
+    url: '/api/income-tax-summaries/export';
+};
+
+export type Export1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Export1Error = Export1Errors[keyof Export1Errors];
+
+export type Export1Responses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type Export1Response = Export1Responses[keyof Export1Responses];
 
 export type List40Data = {
     body?: never;

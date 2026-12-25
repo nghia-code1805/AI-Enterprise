@@ -604,6 +604,38 @@
         ],
         "type" : "object"
       },
+      "AnnualTaxView" : {
+        "properties" : {
+          "dependentDeduction" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "difference" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "selfDeduction" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "tax" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "taxable" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "dependentDeduction",
+          "difference",
+          "selfDeduction",
+          "tax",
+          "taxable"
+        ],
+        "type" : "object"
+      },
       "AppUserStatus" : {
         "enum" : [
           "ACTIVE",
@@ -6499,6 +6531,75 @@
         ],
         "type" : "object"
       },
+      "IncomeTaxSummaryView" : {
+        "properties" : {
+          "annual" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/AnnualTaxView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "dependentMonths" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "employeeCode" : {
+            "type" : "string"
+          },
+          "employeeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "employeeInsurance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "employeeName" : {
+            "type" : "string"
+          },
+          "opening" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TaxOpeningView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "taxMethods" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaxMethod"
+            },
+            "type" : "array"
+          },
+          "taxWithheld" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "taxableIncome" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "annual",
+          "dependentMonths",
+          "employeeCode",
+          "employeeId",
+          "employeeInsurance",
+          "employeeName",
+          "opening",
+          "taxMethods",
+          "taxWithheld",
+          "taxableIncome"
+        ],
+        "type" : "object"
+      },
       "InspectionCriterionRequest" : {
         "properties" : {
           "kind" : {
@@ -12134,6 +12235,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/ImportBatchView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultIncomeTaxSummaryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/IncomeTaxSummaryView"
             },
             "type" : "array"
           },
@@ -23980,6 +24115,38 @@
         ],
         "type" : "string"
       },
+      "TaxOpeningView" : {
+        "properties" : {
+          "dependentMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "employeeInsurance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overtimeHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "taxWithheld" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "taxableIncome" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "dependentMonths",
+          "employeeInsurance",
+          "overtimeHours",
+          "taxWithheld",
+          "taxableIncome"
+        ],
+        "type" : "object"
+      },
       "TaxTreatment" : {
         "enum" : [
           "TAXABLE",
@@ -31893,7 +32060,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_74",
+        "operationId" : "list_75",
         "parameters" : [
           {
             "in" : "query",
@@ -32046,7 +32213,7 @@
     },
     "/api/delivery-lines" : {
       "get" : {
-        "operationId" : "list_73",
+        "operationId" : "list_74",
         "parameters" : [
           {
             "in" : "query",
@@ -33955,7 +34122,7 @@
     },
     "/api/financial-statements/{form}/export" : {
       "get" : {
-        "operationId" : "export_1",
+        "operationId" : "export_2",
         "parameters" : [
           {
             "in" : "path",
@@ -34022,7 +34189,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_72",
+        "operationId" : "list_73",
         "parameters" : [
           {
             "in" : "query",
@@ -34264,7 +34431,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_71",
+        "operationId" : "list_72",
         "parameters" : [
           {
             "in" : "query",
@@ -35406,6 +35573,97 @@
         },
         "tags" : [
           "import-batch-controller"
+        ]
+      }
+    },
+    "/api/income-tax-summaries" : {
+      "get" : {
+        "operationId" : "list_71",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultIncomeTaxSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "income-tax-summary-controller"
+        ]
+      }
+    },
+    "/api/income-tax-summaries/export" : {
+      "get" : {
+        "operationId" : "export_1",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "income-tax-summary-controller"
         ]
       }
     },

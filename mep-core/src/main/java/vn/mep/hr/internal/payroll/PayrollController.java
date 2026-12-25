@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -17,9 +16,6 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -238,7 +234,7 @@ public class PayrollController {
     @GetMapping("/{id}/payslips/{payslipId}/pdf")
     public ResponseEntity<byte[]> payslipPdf(@PathVariable UUID id, @PathVariable UUID payslipId) {
         PayslipQueries.PrintedSlip slip = payslips.printed(id, payslipId);
-        return file(
+        return PayrollFiles.attachment(
                 PayslipPdfWriter.write(slip),
                 PayslipPdfWriter.CONTENT_TYPE,
                 "phieu-luong-" + slip.head().month() + "-"
@@ -249,22 +245,10 @@ public class PayrollController {
     @GetMapping("/{id}/exports/{kind}")
     public ResponseEntity<byte[]> export(@PathVariable UUID id, @PathVariable PayrollExportKind kind) {
         PayslipQueries.Export export = payslips.export(id);
-        return file(
+        return PayrollFiles.attachment(
                 PayrollXlsxWriter.write(export, kind),
                 PayrollXlsxWriter.CONTENT_TYPE,
                 kind.fileName() + "-" + export.head().month() + ".xlsx");
-    }
-
-    private static ResponseEntity<byte[]> file(byte[] body, String type, String name) {
-        return ResponseEntity.ok()
-                .header(
-                        HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment()
-                                .filename(name, StandardCharsets.UTF_8)
-                                .build()
-                                .toString())
-                .contentType(MediaType.parseMediaType(type))
-                .body(body);
     }
 
     private static @Nullable String blankToNull(@Nullable String value) {

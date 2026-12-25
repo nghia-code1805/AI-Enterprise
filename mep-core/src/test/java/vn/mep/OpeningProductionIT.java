@@ -2,11 +2,9 @@ package vn.mep;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -28,7 +26,6 @@ class OpeningProductionIT extends GateScenario {
     private static final String ORDERS = "/api/production-orders";
     private static final String BALANCES = "/api/opening-balances";
     private static final String COSTING = "/api/costing-runs";
-    private static final String BATCHES = "/api/import-batches";
     private static final String ORDER_HEADER = "order_no,conversion_date,workshop_code,item_code,quantity,"
             + "material_warehouse_code,receipt_warehouse_code,due_date,material_code,material_quantity\n";
     private static final String WIP_HEADER = "order_no,account_code,material_amount,labor_amount,overhead_amount\n";
@@ -37,9 +34,6 @@ class OpeningProductionIT extends GateScenario {
             LSX-88,2027-02-01,PX,GHE,100,KHO,KHO,2027-02-28,GO,150
             LSX-89,2027-02-01,PX,GHE,20,KHO,KHO,2027-02-28,,
             """;
-    private static final String[] IMPORT = {
-        "platform.import-batch:read", "platform.import-batch:create", "platform.import-batch:post"
-    };
 
     private final Map<String, UUID> items = new HashMap<>();
     private UUID shop;
@@ -350,35 +344,6 @@ class OpeningProductionIT extends GateScenario {
                         Who.ADMIN,
                         "/api/items",
                         body("code", code, "name", "Mặt hàng " + code, "itemType", type, "baseUomId", uom)));
-    }
-
-    // ---- nhập tệp ----
-
-    private MvcResult rawUpload(Who who, String kind, String csv) throws Exception {
-        return callAs(
-                who,
-                post(BATCHES)
-                        .param("kind", kind)
-                        .param("fileName", kind.toLowerCase(java.util.Locale.ROOT) + ".csv")
-                        .contentType(MediaType.parseMediaType("text/csv"))
-                        .content(csv.getBytes(StandardCharsets.UTF_8)),
-                IMPORT);
-    }
-
-    private JsonNode upload(Who who, String kind, String csv) throws Exception {
-        MvcResult staged = rawUpload(who, kind, csv);
-        assertThat(staged.getResponse().getStatus()).as(content(staged)).isEqualTo(201);
-        return tree(staged);
-    }
-
-    private void load(Who who, String kind, String csv) throws Exception {
-        MvcResult staged = rawUpload(who, kind, csv);
-        assertThat(staged.getResponse().getStatus()).as(content(staged)).isEqualTo(201);
-        JsonNode batch = tree(staged);
-        assertThat(batch.get("errorRows").asInt()).as(batch.toString()).isZero();
-        MvcResult committed = callAs(
-                who, postJson(BATCHES + "/" + id(batch) + "/commit", "{}").header("If-Match", etag(staged)), IMPORT);
-        assertThat(committed.getResponse().getStatus()).as(content(committed)).isEqualTo(200);
     }
 
     // ---- nghiệp vụ ----

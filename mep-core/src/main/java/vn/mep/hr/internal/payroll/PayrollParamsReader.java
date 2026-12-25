@@ -41,8 +41,6 @@ class PayrollParamsReader {
             LocalDate monthEnd, LocalDate payDate, PayrollSetting.Content setting, Collection<String> exemptParams) {
         Function<String, BigDecimal> month =
                 key -> platform.legalParam(key, null, monthEnd).value();
-        Function<String, BigDecimal> tax =
-                key -> platform.legalParam(key, null, payDate).value();
         Map<WageRegionCode, BigDecimal> minimumWages = new EnumMap<>(WageRegionCode.class);
         for (WageRegionCode region : WageRegionCode.values()) {
             minimumWages.put(
@@ -78,14 +76,22 @@ class PayrollParamsReader {
                         month.apply("overtime.limit.month"),
                         month.apply(
                                 setting.extendedOvertime() ? "overtime.limit.year_extended" : "overtime.limit.year")),
-                new PayrollParams.Tax(
-                        tax.apply("pit.deduction.self"),
-                        tax.apply("pit.deduction.dependent"),
-                        brackets(tax),
-                        tax.apply("pit.flat.rate"),
-                        tax.apply("pit.flat.threshold"),
-                        tax.apply("pit.non_resident.rate"),
-                        exemptParams.stream().distinct().collect(Collectors.toMap(key -> key, tax))));
+                tax(payDate, exemptParams));
+    }
+
+    /** Phần thuế, tra theo {@code date}. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    PayrollParams.Tax tax(LocalDate date, Collection<String> exemptParams) {
+        Function<String, BigDecimal> tax =
+                key -> platform.legalParam(key, null, date).value();
+        return new PayrollParams.Tax(
+                tax.apply("pit.deduction.self"),
+                tax.apply("pit.deduction.dependent"),
+                brackets(tax),
+                tax.apply("pit.flat.rate"),
+                tax.apply("pit.flat.threshold"),
+                tax.apply("pit.non_resident.rate"),
+                exemptParams.stream().distinct().collect(Collectors.toMap(key -> key, tax)));
     }
 
     private static List<IncomeTax.Bracket> brackets(Function<String, BigDecimal> tax) {

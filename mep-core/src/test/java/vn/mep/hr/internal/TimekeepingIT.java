@@ -274,6 +274,64 @@ class TimekeepingIT {
     }
 
     @Test
+    void openingFilesReplaceTheLeaveOfAYearAndCountTheOvertimeBefore() {
+        Company c = company();
+        String leave = "employee_code,leave_year,entitled_days,opening_used_days,note\n";
+        Reply bad = upload(
+                c.tenant(),
+                staff,
+                "LEAVE_ENTITLEMENT",
+                leave + "NV-01,2027,3,4,\nNV-01,2027,12,,\nNV-09,2027.5,400,-1,\n",
+                STAFF);
+        assertThat(bad.body().path("errorRows").asInt())
+                .as(bad.body().toString())
+                .isEqualTo(3);
+        for (String row : List.of("nv-01,2027,12,,\n", "NV-01,2027,12,10.5,Sổ cũ\n")) {
+            assertThat(commit(
+                                    c.tenant(),
+                                    staff,
+                                    upload(c.tenant(), staff, "LEAVE_ENTITLEMENT", leave + row, STAFF),
+                                    STAFF)
+                            .text("status"))
+                    .isEqualTo("COMMITTED");
+        }
+        assertThat(balance(c)).as("lần nhập sau thay số cũ").isEqualTo("1.5000");
+        approveLeave(c, submitLeave(c, "ANNUAL", "2027-01-05", "2027-01-05", "1"));
+        assertThat(upload(c.tenant(), staff, "LEAVE_ENTITLEMENT", leave + "NV-01,2027,11,10.5,\n", STAFF)
+                        .body()
+                        .path("errorRows")
+                        .asInt())
+                .as("ít hơn số đã nghỉ, gồm đơn đã duyệt")
+                .isEqualTo(1);
+        assertThat(upload(c.tenant(), head, "LEAVE_ENTITLEMENT", leave, HEAD).status())
+                .isEqualTo(403);
+
+        String[] payroll = {
+            "hr.payroll:create",
+            "hr.payroll:update",
+            "hr.salary:read",
+            "platform.import-batch:read",
+            "platform.import-batch:create",
+            "platform.import-batch:post"
+        };
+        Reply opening = upload(
+                c.tenant(),
+                staff,
+                "TAX_OPENING",
+                "employee_code,tax_year,taxable_income,employee_insurance,tax_withheld,dependent_months,overtime_hours\n"
+                        + "NV-01,2027,0,0,0,0,299\n",
+                payroll);
+        assertThat(commit(c.tenant(), staff, opening, payroll).text("status")).isEqualTo("COMMITTED");
+        Reply sheet = create(c, c.workshop(), worked(c.employee(), "2027-01-04", "8", "2"));
+        assertThat(sheet.status()).as(sheet.body().toString()).isEqualTo(201);
+        assertThat(call(c.tenant(), head, get(path(sheet) + "/checks"), HEAD)
+                        .body()
+                        .toString())
+                .as("299 giờ trước khi dùng MEP cộng 2 giờ của bảng công này")
+                .contains("OVERTIME_YEAR", "\"301.0000\"");
+    }
+
+    @Test
     void severalFilesFillOneDraftTimesheet() {
         Company c = company();
         UUID tenant = c.tenant();

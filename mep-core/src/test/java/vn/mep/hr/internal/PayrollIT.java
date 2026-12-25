@@ -614,6 +614,131 @@ class PayrollIT {
     }
 
     @Test
+    void theYearAddsTheOpeningToPostedPayrollsByPayDate() throws IOException {
+        company();
+        books();
+        UUID nv01 = employee("NV01", 20_000_000, "ADMIN");
+        UUID nv02 = employee("NV02", 30_000_000, "SALES");
+        dependent(nv02);
+        timesheet(List.of(nv01, nv02), 31);
+
+        Reply wrong = openings(
+                "NV01,2027,1000,0,2000,0,0",
+                "NV02,2027,1000,0,0,0,0",
+                "NV02,2027,1000,0,0,0,0",
+                "NV09,1999,-1,0,0,0.5,0");
+        assertThat(wrong.body().path("errorRows").asInt())
+                .as(wrong.body().toString())
+                .isEqualTo(3);
+        assertThat(commit(openings("NV01,2027,1000000,0,0,0,0")).status()).isEqualTo(200);
+        assertThat(commit(openings("NV01,2027,300000000,31500000,10000000,0,150"))
+                        .status())
+                .isEqualTo(200);
+        assertThat(count("select count(*) from hr.tax_opening where version = 1"))
+                .as("nhập lại thay cả dòng")
+                .isEqualTo(1);
+        assertThat(year().toString()).contains("NV01").doesNotContain("NV02");
+        // Nạp sẵn một tệp trước khi có bảng lương, ghi chính thức sau.
+        Reply late = openings("NV01,2027,1,0,0,0,0");
+        assertThat(late.body().path("errorRows").asInt()).isZero();
+
+        Reply payroll = approved(calculated(create()));
+        assertThat(year()).as("chưa ghi sổ thì chưa tính").hasSize(1);
+        drain();
+        assertThat(tx(() ->
+                        jdbc.sql("""
+                                select cast(snapshot -> 'input' ->> 'overtimeHoursBefore' as numeric) from hr.payslip
+                                where employee_id = :id
+                                """).param("id", nv01).query(BigDecimal.class).single()))
+                .isEqualByComparingTo("150");
+
+        JsonNode first = year().get(0);
+        assertThat(first.path("taxableIncome").asString("")).isEqualTo("320000000");
+        assertThat(first.path("employeeInsurance").asString("")).isEqualTo("33600000");
+        assertThat(first.path("taxWithheld").asString("")).isEqualTo("10120000");
+        assertThat(first.path("opening").path("taxWithheld").asString("")).isEqualTo("10000000");
+        // 320 − 33,6 − 186 = 100,4 triệu, trọn ở bậc 5% của biểu thuế nhân 12.
+        assertThat(first.path("annual").path("taxable").asString("")).isEqualTo("100400000");
+        assertThat(first.path("annual").path("tax").asString("")).isEqualTo("5020000");
+        assertThat(first.path("annual").path("difference").asString("")).isEqualTo("-5100000");
+        JsonNode second = year().get(1);
+        assertThat(second.path("employeeCode").asString("")).isEqualTo("NV02");
+        assertThat(second.path("taxMethods").toString()).isEqualTo("[\"PROGRESSIVE\"]");
+        assertThat(second.path("dependentMonths").asInt()).isEqualTo(1);
+        assertThat(second.path("annual").path("tax").asString("")).isEqualTo("0");
+        assertThat(second.path("annual").path("difference").asString("")).isEqualTo("-257500");
+        assertThat(call(staff, get("/api/income-tax-summaries").param("year", "2026"), STAFF)
+                        .body()
+                        .path("items"))
+                .isEmpty();
+        assertThat(xlsx(raw(staff, get("/api/income-tax-summaries/export").param("year", "2027"), STAFF)))
+                .anySatisfy(row -> assertThat(row).contains("NV01", "320000000", "-5100000"));
+
+        assertThat(openings("NV01,2027,2,0,0,0,0").body().path("errorRows").asInt())
+                .isEqualTo(1);
+        assertThat(commit(late).status()).isGreaterThanOrEqualTo(400);
+        assertThat(year().get(0).path("taxableIncome").asString("")).isEqualTo("320000000");
+
+        approved(reverse(reload(payroll)));
+        drain();
+        assertThat(year()).as("bảng lương đã đảo thì bỏ ra").hasSize(1);
+        assertThat(openings("NV01,2027,3,0,0,0,0").body().path("errorRows").asInt())
+                .isZero();
+    }
+
+    @Test
+    void theYearlyTaxNeedsTheSalaryPermissionAndStaysInsideTheTenant() {
+        company();
+        employee("NV01", 20_000_000, "ADMIN");
+        assertThat(commit(openings("NV01,2027,300000000,31500000,10000000,0,150"))
+                        .status())
+                .isEqualTo(200);
+        assertThat(call(head, get("/api/income-tax-summaries").param("year", "2027"), APPROVER)
+                        .status())
+                .isEqualTo(403);
+        assertThat(call(staff, get("/api/income-tax-summaries/export").param("year", "2027"), "hr.salary:read")
+                        .status())
+                .isEqualTo(403);
+        assertThat(call(staff, get("/api/income-tax-summaries").param("year", "99999"), STAFF)
+                        .status())
+                .isEqualTo(400);
+        UUID other = TenantFixtures.newTenant();
+        assertThat(send(get("/api/income-tax-summaries")
+                                .param("year", "2027")
+                                .with(authentication(TestPrincipals.user(other, staff, STAFF))))
+                        .body()
+                        .path("items"))
+                .isEmpty();
+        assertThat(AsTenantUser.count("mep_app", other, "select count(*) from hr.tax_opening"))
+                .isZero();
+        assertThat(AsTenantUser.sqlState("mep_readonly", tenant, "select * from hr.tax_opening"))
+                .isEqualTo("42501");
+        assertThat(tx(() -> jdbc.sql("select cast(jsonb_agg(to_jsonb(a)) as text) from plt.audit_log a")
+                        .query(String.class)
+                        .single()))
+                .as("nhật ký không mang số tiền")
+                .doesNotContain("300000000", "31500000");
+    }
+
+    private Reply openings(String... rows) {
+        return upload(
+                "TAX_OPENING",
+                "employee_code,tax_year,taxable_income,employee_insurance,tax_withheld,dependent_months,overtime_hours\n"
+                        + String.join("\n", rows) + "\n");
+    }
+
+    private Reply commit(Reply batch) {
+        return call(
+                staff, withMatch(postJson("/api/import-batches/" + batch.text("id") + "/commit", "{}"), batch), STAFF);
+    }
+
+    private JsonNode year() {
+        Reply reply = call(staff, get("/api/income-tax-summaries").param("year", "2027"), STAFF);
+        assertThat(reply.status()).as(reply.body().toString()).isEqualTo(200);
+        return reply.body().path("items");
+    }
+
+    @Test
     void anOlderRequestIsSkippedAndAPayrollIsForALegalEntity() {
         company();
         timesheet(List.of(employee("NV01", 20_000_000, "ADMIN")), 31);
@@ -1120,11 +1245,15 @@ class PayrollIT {
     }
 
     private Reply upload(String csv) {
+        return upload("PAY_INPUT", csv);
+    }
+
+    private Reply upload(String kind, String csv) {
         return call(
                 staff,
                 post("/api/import-batches")
-                        .param("kind", "PAY_INPUT")
-                        .param("fileName", "luong.csv")
+                        .param("kind", kind)
+                        .param("fileName", "nhap.csv")
                         .contentType(MediaType.parseMediaType("text/csv"))
                         .content(csv.getBytes(StandardCharsets.UTF_8)),
                 STAFF);

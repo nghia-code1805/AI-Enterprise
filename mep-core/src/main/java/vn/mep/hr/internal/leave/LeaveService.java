@@ -227,14 +227,33 @@ public class LeaveService {
         return changed(entitlement, entitled, openingUsed, note);
     }
 
+    /** Lỗi của số phép định khai cho một nhân viên; dùng khi kiểm tệp nhập. */
+    List<FieldViolation> entitlementProblems(UUID employeeId, int year, BigDecimal entitled, BigDecimal openingUsed) {
+        List<FieldViolation> violations = dayViolations(entitled, openingUsed);
+        if (violations.isEmpty()) {
+            BigDecimal used = openingUsed.add(requestedDays(employeeId, year));
+            if (used.compareTo(entitled) > 0) {
+                violations.add(new FieldViolation(
+                        "entitledDays",
+                        "Nhân viên đã nghỉ " + plain(used) + " ngày phép của năm, nhiều hơn số được hưởng."));
+            }
+        }
+        return violations;
+    }
+
+    /** Khai phép năm từ tệp nhập, năm đã khai thì thay số cũ; quyền do {@link LeaveEntitlementImportTarget} kiểm. */
+    void putEntitlement(UUID employeeId, int year, BigDecimal entitled, BigDecimal openingUsed, @Nullable String note) {
+        Staff employee = staff.lock(employeeId).orElseThrow(() -> notFound("nhân viên", employeeId));
+        requireScope(CREATE, employee.orgUnitId());
+        LeaveEntitlement entitlement = entitlements
+                .findByEmployeeIdAndLeaveYear(employeeId, year)
+                .orElseGet(() -> new LeaveEntitlement(employeeId, year));
+        changed(entitlement, entitled, openingUsed, note);
+    }
+
     private Balance changed(
             LeaveEntitlement entitlement, BigDecimal entitled, BigDecimal openingUsed, @Nullable String note) {
-        List<FieldViolation> violations = new ArrayList<>();
-        requireDays("entitledDays", entitled, violations);
-        requireDays("openingUsedDays", openingUsed, violations);
-        if (violations.isEmpty() && openingUsed.compareTo(entitled) > 0) {
-            violations.add(new FieldViolation("openingUsedDays", "Không quá số ngày được hưởng."));
-        }
+        List<FieldViolation> violations = dayViolations(entitled, openingUsed);
         if (!violations.isEmpty()) {
             throw invalid(violations);
         }
@@ -250,14 +269,26 @@ public class LeaveService {
         return balance;
     }
 
+    private static List<FieldViolation> dayViolations(BigDecimal entitled, BigDecimal openingUsed) {
+        List<FieldViolation> violations = new ArrayList<>();
+        requireDays("entitledDays", entitled, violations);
+        requireDays("openingUsedDays", openingUsed, violations);
+        if (violations.isEmpty() && openingUsed.compareTo(entitled) > 0) {
+            violations.add(new FieldViolation("openingUsedDays", "Không quá số ngày được hưởng."));
+        }
+        return violations;
+    }
+
+    /** Số ngày phép của các đơn đã duyệt trong năm. */
+    private BigDecimal requestedDays(UUID employeeId, int leaveYear) {
+        Year year = Year.of(leaveYear);
+        return requests.annualDays(employeeId, year.atDay(1), year.atMonth(12).atEndOfMonth());
+    }
+
     private Balance balance(LeaveEntitlement entitlement) {
-        Year year = Year.of(entitlement.getLeaveYear());
         BigDecimal used = entitlement
                 .getOpeningUsedDays()
-                .add(requests.annualDays(
-                        entitlement.getEmployeeId(),
-                        year.atDay(1),
-                        year.atMonth(12).atEndOfMonth()));
+                .add(requestedDays(entitlement.getEmployeeId(), entitlement.getLeaveYear()));
         return new Balance(entitlement, used, entitlement.getEntitledDays().subtract(used));
     }
 

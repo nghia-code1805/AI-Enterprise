@@ -99,7 +99,7 @@ API: `/api/employees` (có sẵn), `/api/employees/{id}/private`, `…/bank-acco
 - Đơn phép năm không vắt qua hai năm. Duyệt phiếu đảo bảng công đòi đăng nhập hai lớp; duyệt đơn hủy nghỉ thì không.
 - Mẫu nhập `TIMESHEET` ghi vào bảng công nháp của đơn vị và tháng, nhiều tệp cộng dồn, dòng trùng người và ngày thì tệp sau thay tệp trước.
 - `GET /api/contracts/{id}/warnings` báo lương dưới mức tối thiểu của vùng gần nhất trên cây đơn vị, hoặc chưa khai vùng. Chỉ cảnh báo; cần cả `hr.contract:read` và `hr.salary:read`; không áp cho hợp đồng dịch vụ.
-- Mẫu nhập số ngày phép năm để lát 6.
+- Mẫu nhập số ngày phép năm: `LEAVE_ENTITLEMENT`, làm ở lát 6 (mục 10).
 
 ## 5. Khoản lương
 
@@ -228,6 +228,7 @@ Vấn đề ghi ở `hr.payroll_issue`: mức `ERROR` chặn trình (thiếu b�
 | `GET …/payslips/{id}/pdf` | Phiếu lương từng người | `hr.payroll:export` |
 | `GET …/exports/{loại}` | Excel: bảng lương, bảo hiểm, thuế, giờ làm đêm và làm thêm (BT-6) | `hr.payroll:export` |
 | `GET /api/income-tax-summaries?year=` | Tổng hợp thuế năm từng người (Q-23) | `hr.salary:read` |
+| `GET /api/income-tax-summaries/export?year=` | Như trên, Excel | `hr.payroll:export` và `hr.salary:read` |
 
 Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy kế đầu kỳ, giảm trừ bản thân đủ 12 tháng, biểu thuế nhân 12.
 
@@ -235,7 +236,7 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 
 - `calc_status` không phải một cột: suy từ số thứ tự của lần yêu cầu gần nhất và của lần tính gần nhất. Nhờ vậy yêu cầu cũ tới muộn bị bỏ qua.
 - Bảng lương dừng ở `APPROVED`. Sự kiện hạch toán, `hr.payroll_cost_line`, phiếu đảo, `StockDateGuard`, `requirePieceworkOpen` và khóa kỳ ở lát 4. Cho tới lúc đó, bảng lương đã duyệt sai thì chỉ điều chỉnh được ở tháng sau.
-- Hoãn trừ tạm ứng (cột của `hr.payroll_override`) đi cùng tạm ứng ở lát 5; hiện tạm ứng là 0. Bảng tổng hợp thuế năm ở lát 6.
+- Hoãn trừ tạm ứng (cột của `hr.payroll_override`) đi cùng tạm ứng ở lát 5; hiện tạm ứng là 0. Bảng tổng hợp thuế năm làm ở lát 6 (mục 10).
 - Bảng lương của tháng đã duyệt thì cả ghi sổ lẫn đảo bảng công có người trên đó đều bị từ chối (`409 MEP-HR-PAYROLL-CLOSED`), không chỉ đảo.
 - Mã băm tính trên mọi số liệu nguồn của mọi người, gồm công thức và tham số. Đổi ngày trả cũng phải tính lại.
 - Vấn đề mức lỗi chặn trình: chưa có bảng công, chưa chọn nhóm chi phí, và các lỗi của phép tính. Mức cảnh báo không chặn: thiếu ngày công, giờ ở phiếu báo công đoạn lớn hơn giờ trên bảng công (CC-6).
@@ -340,6 +341,18 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 
 `EMPLOYEE` giữ nguyên. `TAX_OPENING` thay cả năm của một người mỗi lần nhập, và bị từ chối khi người đó đã có phiếu lương ghi sổ trong năm.
 
+**Khi cài đặt (lát 6):**
+
+- `TAX_OPENING` bị từ chối từ khi bảng lương **được duyệt** (không đợi ghi sổ), tính cả bảng lương của một tháng trong năm lẫn bảng lương trả trong năm. Bảng lương đã đảo thì không tính. Lúc ghi chính thức kiểm lại dưới khóa của các tháng lương, nên không chen được vào giữa một lần duyệt.
+- Giờ làm thêm lũy kế cộng vào giới hạn năm ở hai chỗ: cảnh báo của bảng công và phần chịu thuế của tiền làm thêm. Bảng lương đã tính mà nhập lại số này thì phải tính lại (`MEP-HR-PAYROLL-STALE`).
+- `LEAVE_ENTITLEMENT` thay số của năm đã khai; số được hưởng ít hơn số đã nghỉ thì dòng đó lỗi.
+- Quyền: `LEAVE_ENTITLEMENT` cần `hr.leave:create`; `TAX_OPENING` cần cùng ba quyền với `PAY_INPUT`. Không có quyền mới. Người nhập tệp vẫn cần `platform.import-batch:*`, mà vai trò mẫu Nhân sự chưa có: quản trị doanh nghiệp giao thêm.
+- Tổng hợp thuế năm chỉ lấy bảng lương **đã ghi sổ**, chưa đảo. Tham số thuế tra ở ngày 31/12 của năm.
+- Số tháng người phụ thuộc lấy theo các tháng có trả lương, hai lần trả trong một tháng tính một lần, cộng số đầu kỳ **[CM]**. Tháng không có lương thì không được cộng.
+- Tính lại thuế cả năm cho mọi người cư trú, kể cả người khấu trừ tỷ lệ cố định; `taxMethods` cho biết cách khấu trừ đã dùng để nhân sự xét ai được ủy quyền quyết toán **[CM]**. Người có tháng tính theo diện không cư trú thì chỉ có số đã khấu trừ.
+- Bảng gộp cả doanh nghiệp, chưa tách theo pháp nhân.
+- Phần nộp thừa hay còn thiếu do nhân sự nhập vào bảng lương sau bằng một khoản tự khai. Khoản đó không tự trừ vào số thuế còn phải nộp ở phiếu chi thuế, nên màn đối chiếu 3335 sẽ lệch đúng số này.
+
 ## 11. Chia lát và test
 
 | Lát | Nội dung | Test chính |
@@ -386,6 +399,7 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 - Không có lương net, cổ phiếu thưởng, trợ cấp thôi việc, hồ sơ hưởng chế độ BHXH, hưu trí bổ sung.
 - Lao động nước ngoài: chỉ có cách tính thuế 20%; các quỹ phải đóng do nhân sự chọn trên hợp đồng.
 - Giờ công trên bảng công và ở xưởng nhập hai lần; hệ thống chỉ báo lệch.
+- Tổng hợp thuế năm chưa tách theo pháp nhân; hoàn hay thu thêm thuế qua lương chưa nối với số còn phải nộp (mục 10).
 - Tệp xuất chưa theo mẫu nộp điện tử của cơ quan BHXH, thuế và ngân hàng.
 - Không chặn lập hay duyệt bảng công của tháng chưa tới.
 - Tiền ngân hàng trả lại phải ghi phiếu kế toán tay.

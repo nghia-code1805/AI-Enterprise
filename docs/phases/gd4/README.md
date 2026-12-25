@@ -1,6 +1,6 @@
 # GĐ 4 · Nhân sự – tiền lương
 
-- **Trạng thái:** Xong lát 0–5, kế tiếp lát 6 (cổng GĐ 3 đã qua 2026-12-24). [Bản yêu cầu](yeu-cau.md) đã chốt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md) đã tính tay
+- **Trạng thái:** Xong (cả bảy lát, cổng qua 2026-12-25); kế tiếp GĐ 5. [Bản yêu cầu](yeu-cau.md) đã chốt; [bản thiết kế](thiet-ke.md) đã duyệt; [bộ số liệu cổng](data/README.md) đã tính tay
 - **Đặc tả:** [mục 13](../../spec/13-lo-trinh.md), [mục 4.4](../../spec/04-quy-trinh.md), [mục 8](../../spec/08-nhan-su-luong.md)
 - **ADR:** [0056](../../adr/0056-hop-dong-lao-dong-va-du-lieu-ca-nhan.md), [0057](../../adr/0057-khoan-luong-co-cong-thuc.md), [0058](../../adr/0058-bang-luong-theo-thang.md), [0059](../../adr/0059-chi-luong-nop-bao-hiem-va-thue.md)
 - **Module chạm tới:** hr (`hr`), manufacturing (tiền khoán, chốt tháng), finance (FIN-SAL), accounting (HR-PAY, HR-INS, đối chiếu), platform (nhật ký, tham số, vai trò). Kết nối BHXH, ngân hàng, máy chấm công không làm ở GĐ 4 (Q-2)
@@ -19,13 +19,13 @@ Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thờ
 - [x] `hr.payslip` lưu bản chụp hợp đồng, công và số nhập của từng người; tham số, lịch và công thức dùng chung nằm ở `hr.payroll.setup_snapshot` (lát 3)
 - [x] Sự kiện HR-PAY, HR-INS và phiếu đảo bảng lương; 622 chi tiết theo lệnh cho giá thành (lát 4)
 - [x] Tạm ứng, đợt chi lương, nộp bảo hiểm và thuế (FIN-SAL), đối chiếu 334, 338, 3335 (lát 5)
-- [ ] Nhập dữ liệu nhân sự đầu kỳ, kể cả thu nhập và thuế TNCN lũy kế nếu chuyển giữa năm
+- [x] Nhập dữ liệu nhân sự đầu kỳ (`LEAVE_ENTITLEMENT`, `TAX_OPENING`), kể cả thu nhập và thuế TNCN lũy kế nếu chuyển giữa năm; tổng hợp thuế năm (lát 6)
 
 ## Cổng kiểm tra
 
-- [ ] Bảng lương mẫu khớp tính tay — ví dụ đặc tả: lương 20 tr, không NPT → bảo hiểm 2,1 tr, thuế 120.000 đ, thực nhận 17,78 tr; doanh nghiệp chi thêm 4,3 tr bảo hiểm + 0,4 tr KPCĐ
-- [ ] Lương khoán và giá thành dùng chung số liệu công đoạn
-- [ ] Sau khi chi và nộp, số dư 334, 3335, 338 bằng đúng phần còn phải trả trên các bảng lương
+- [x] Bảng lương mẫu khớp tính tay — ví dụ đặc tả: lương 20 tr, không NPT → bảo hiểm 2,1 tr, thuế 120.000 đ, thực nhận 17,78 tr; doanh nghiệp chi thêm 4,3 tr bảo hiểm + 0,4 tr KPCĐ
+- [x] Lương khoán và giá thành dùng chung số liệu công đoạn
+- [x] Sau khi chi và nộp, số dư 334, 3335, 338 bằng đúng phần còn phải trả trên các bảng lương
 
 ## Bộ số liệu mẫu để qua cổng
 
@@ -43,3 +43,4 @@ Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, tăng ca, lương thờ
 | 2026-12-25 | Lát 3: bảng lương tháng `hr.payroll` (sáu bảng mới của `hr`), số nhập của tháng và mẫu nhập `PAY_INPUT`, core-worker tính theo yêu cầu, luồng duyệt `PAYROLL`, chặn ghi sổ và đảo bảng công sau khi duyệt, PDF phiếu lương và tệp Excel; cổng `PieceworkSource` do `manufacturing` cài | Lượt `verify` đầy đủ xanh: `mep-core` 1103 unit test, 1127 test tích hợp; gateway 60 test; `npm run verify` xanh. Bảng lương hai người khớp số tính tay (17.780.000 đ và 32.805.000 đ); tính 300 người mất 1,4 giây ở máy dev (giới hạn 30 giây). Bảng lương dừng ở đã duyệt, chưa có bút toán (lát 4). Chưa quét HawkScan: tài khoản StackHawk trả 402. Chỗ khác thiết kế ghi ở mục 7 của [bản thiết kế](thiet-ke.md) |
 | 2026-12-25 | Lát 4: hạch toán lương HR-PAY, HR-INS từ `hr.payroll_cost_line`, phiếu đảo bảng lương (HR-PAY-REV, HR-INS-REV); chặn phiếu báo công đoạn, giá thành và khóa kỳ theo bảng lương | Lượt `verify` đầy đủ xanh: `mep-core` 1106 unit test, 1132 test tích hợp; gateway 60 test; `npm run verify` xanh. Phép gộp chi phí của tám người khớp hai bút toán tính tay ở mục 4 của [bộ số liệu](data/README.md); test tích hợp ghi sổ và đảo chạy với hai người. Bảng lương tính bằng bản lát 3 phải tính lại trước khi trình. Chưa quét HawkScan: tài khoản StackHawk trả 402. Kiểm "đã chi" khi đảo và nhả tạm ứng để lát 5. Chỗ khác thiết kế ghi ở mục 7 của [bản thiết kế](thiet-ke.md) |
 | 2026-12-25 | Lát 5: tạm ứng lương (`hr.salary_advance`), đợt chi (`hr.salary_payout`), phiếu chi lương, bảo hiểm, thuế (FIN-SAL), đối chiếu 334, 3335, 338x; hoãn trừ tạm ứng, chặn đảo bảng lương đã chi | Lượt `verify` đầy đủ xanh: `mep-core` 1107 unit test, 1141 test tích hợp; gateway 60 test; `npm run verify` xanh. Test tích hợp đi từ tạm ứng, tính lương, đảo rồi lập lại bảng lương, chi hai đợt, nộp bảo hiểm và thuế tới khi sáu tài khoản về 0, với hai người; bộ số liệu tám người chạy ở lát 6 (`Gd4GateIT`). Chưa quét HawkScan (tài khoản StackHawk trả `402 Payment Required`). Điểm khác thiết kế ghi ở mục 8 của [bản thiết kế](thiet-ke.md) |
+| 2026-12-25 | Lát 6, **xong GĐ 4**: mẫu nhập `LEAVE_ENTITLEMENT`, `TAX_OPENING` (bảng `hr.tax_opening`), tổng hợp thuế TNCN cả năm và tệp Excel, test cổng `Gd4GateIT` | `Gd4GateIT` chạy 14 nghiệp vụ của [bộ số liệu](data/README.md) qua API bằng quyền của vai trò mẫu; mọi số khớp tính tay, không sửa số nào. Lượt `verify` đầy đủ: `mep-core` 1109 unit test, 1145 test tích hợp; gateway 60 test; `npm run verify` xanh. Lượt đó đỏ một test ghim số loại mẫu nhập (`ImportApiIT`, 21 thành 23), sửa số rồi chạy lại riêng lớp này thì xanh. Chưa quét HawkScan (tài khoản StackHawk trả `402 Payment Required`). Tổng hợp thuế chưa tách theo pháp nhân; giới hạn ghi ở mục 10 của [bản thiết kế](thiet-ke.md). Tham số pháp lý chưa đối chiếu đủ văn bản gốc ([yêu cầu mục 12](yeu-cau.md)) |

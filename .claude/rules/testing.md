@@ -57,7 +57,7 @@ Gateway giả cho mọi context worker là `StubIntegrationGateway` (nạp sẵn
 
 `MepPostgres` dựng container PostgreSQL với `max_connections=200` (mặc định 100 không đủ khi nhiều context cùng giữ pool; `SchemaLintIT`, chạy sau cùng, từng báo "remaining connection slots are reserved"). Pool của test là 5 kết nối, `minimum-idle` 1, `leak-detection-threshold` 60 giây (`MepTestDatabaseConfiguration`): kết nối mượn quá 60 giây mà chưa trả thì Hikari ghi "Apparent connection leak detected" kèm stack. Thêm context mới là thêm tối đa 5 kết nối: đừng nâng con số này mà không hỏi vì sao thêm context.
 
-Test cổng giai đoạn (`Gd2GateIT`, `Gd3GateIT`, `OpeningProductionIT`) kế thừa `GateScenario` (`vn.mep`): doanh nghiệp đăng ký bằng job thật, người dùng mang quyền của vai trò mẫu, các bước lập, trình, duyệt qua REST. Test cổng mới dùng lại nền này, không chép.
+Test cổng giai đoạn (`Gd2GateIT`, `Gd3GateIT`, `Gd4GateIT`, `OpeningProductionIT`) kế thừa `GateScenario` (`vn.mep`): doanh nghiệp đăng ký bằng job thật, người dùng mang quyền của vai trò mẫu, các bước lập, trình, duyệt qua REST. Test cổng mới dùng lại nền này, không chép.
 
 ### Máy chủ web thật: `@MepWebServerIntegrationTest` (`vn.mep.testsupport`)
 

@@ -1,10 +1,15 @@
 package vn.mep.hr.internal.payroll;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import vn.mep.hr.internal.payroll.PayslipQueries.Head;
 import vn.mep.platform.kernel.DocumentStatus;
 
@@ -31,5 +36,18 @@ final class PayrollFiles {
         symbols.setGroupingSeparator('.');
         symbols.setDecimalSeparator(',');
         return new DecimalFormat("#,##0.####", symbols).format(value);
+    }
+
+    /** Phản hồi tải tệp. */
+    static ResponseEntity<byte[]> attachment(byte[] body, String type, String name) {
+        return ResponseEntity.ok()
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename(name, StandardCharsets.UTF_8)
+                                .build()
+                                .toString())
+                .contentType(MediaType.parseMediaType(type))
+                .body(body);
     }
 }

@@ -1,5 +1,6 @@
 package vn.mep.hr.internal;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -43,6 +44,25 @@ public final class ImportCells {
                 yield null;
             }
         };
+    }
+
+    /** Số nguyên bắt buộc trong {@code [min, max]}. */
+    public static @Nullable Integer integer(ImportRowReader row, String column, int min, int max) {
+        String message = "phải là số nguyên từ " + min + " đến " + max;
+        BigDecimal value = row.decimal(column, true, 0, message);
+        if (value == null) {
+            return null;
+        }
+        if (value.compareTo(BigDecimal.valueOf(min)) < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0) {
+            row.issue(column, message);
+            return null;
+        }
+        return value.intValueExact();
+    }
+
+    /** Năm dương lịch, bắt buộc. */
+    public static @Nullable Integer year(ImportRowReader row, String column) {
+        return integer(row, column, 2000, 2999);
     }
 
     /** Chuỗi tùy chọn khớp {@code pattern}. */

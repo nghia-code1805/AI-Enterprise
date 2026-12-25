@@ -64,6 +64,34 @@ public class PayrollMonths {
                 });
     }
 
+    /** Khóa chia sẻ mọi tháng lương có thể trả trong {@code year}: lần duyệt bảng lương của các tháng đó xếp hàng. */
+    public void lockYear(int year) {
+        YearMonth last = YearMonth.of(year, 12);
+        for (YearMonth month = YearMonth.of(year - 1, 12); !month.isAfter(last); month = month.plusMonths(1)) {
+            locks.lockShared(resource(month));
+        }
+    }
+
+    /** Những người có bảng lương đã duyệt, chưa đảo, của một tháng trong {@code year} hoặc trả trong {@code year}. */
+    public Set<UUID> approvedInYear(int year, Collection<UUID> employeeIds) {
+        if (employeeIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(jdbc.sql("""
+                        select distinct s.employee_id
+                        from hr.payslip s join hr.payroll p on p.id = s.payroll_id
+                        where s.employee_id in (:employees)
+                          and p.status in ('APPROVED', 'POSTED') and p.reversal_of_id is null
+                          and (p.pay_month between :from and :to or p.pay_date between :from and :to)
+                          and not exists (select 1 from hr.payroll r where r.reversal_of_id = p.id and r.status = 'POSTED')
+                        """)
+                .param("employees", Set.copyOf(employeeIds))
+                .param("from", LocalDate.of(year, 1, 1))
+                .param("to", LocalDate.of(year, 12, 31))
+                .query(UUID.class)
+                .list());
+    }
+
     /** Số bảng lương và phiếu đảo có ngày trong khoảng mà chưa duyệt đủ cấp. */
     public long unapproved(LocalDate from, LocalDate to) {
         return jdbc.sql("""

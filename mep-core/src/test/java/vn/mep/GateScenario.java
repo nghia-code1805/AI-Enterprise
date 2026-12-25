@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
@@ -50,7 +51,7 @@ import vn.mep.testsupport.TestPrincipals;
 
 /**
  * Nền chung của các test cổng giai đoạn chạy cả doanh nghiệp mẫu qua REST ({@link Gd2GateIT}, {@link Gd3GateIT},
- * {@link OpeningProductionIT}): đăng ký doanh nghiệp bằng job thật, người dùng mang đúng quyền của <b>vai trò mẫu</b> đọc từ bảng
+ * {@link Gd4GateIT}, {@link OpeningProductionIT}): đăng ký doanh nghiệp bằng job thật, người dùng mang đúng quyền của <b>vai trò mẫu</b> đọc từ bảng
  * {@code plt}, và các bước lập, trình, duyệt, khẳng định bút toán, tồn kho.
  */
 abstract class GateScenario {
@@ -61,6 +62,14 @@ abstract class GateScenario {
     static final String SALES_ORDERS = "/api/sales-orders";
     static final String SALES_INVOICES = "/api/sales-invoices";
     static final String SALES_RETURNS = "/api/sales-returns";
+
+    static final String VOUCHERS = "/api/journal-vouchers";
+    static final String BATCHES = "/api/import-batches";
+
+    /** Quyền nhập tệp mà vai trò mẫu của người nhập chưa có. */
+    static final String[] IMPORT = {
+        "platform.import-batch:read", "platform.import-batch:create", "platform.import-batch:post"
+    };
 
     private static final String PURCHASING_MANAGER_ROLE = "Trưởng phòng mua";
 
@@ -81,7 +90,8 @@ abstract class GateScenario {
         DIRECTOR("Giám đốc"),
         FOREMAN("Quản đốc, kế hoạch"),
         FOREMAN_2("Quản đốc, kế hoạch"),
-        HR("Nhân sự");
+        HR("Nhân sự"),
+        HR_MANAGER("Trưởng phòng nhân sự");
 
         private final String role;
 
@@ -217,6 +227,64 @@ abstract class GateScenario {
         ok(Who.ADMIN, postJson("/api/approval-flows", text(request)));
     }
 
+    /** Đơn vị; pháp nhân có mã số thuế mẫu. */
+    UUID unit(String code, String type, UUID parent) throws Exception {
+        Map<String, Object> request = body("code", code, "name", "Đơn vị " + code, "unitType", type);
+        if (parent == null) {
+            request.put("taxCode", "0101234567");
+        } else {
+            request.put("parentId", parent);
+        }
+        return create(Who.ADMIN, "/api/org-units", request);
+    }
+
+    /** Dòng phiếu kế toán, số âm là bên Có. */
+    static Map<String, Object> line(String account, String amount, UUID unit) {
+        Map<String, Object> line = amount.startsWith("-")
+                ? body("accountCode", account, "credit", amount.substring(1))
+                : body("accountCode", account, "debit", amount);
+        if (unit != null) {
+            line.put("orgUnitId", unit);
+        }
+        return line;
+    }
+
+    static Map<String, Object> voucherBody(String day, String text, UUID unit, Object... lines) {
+        return body("orgUnitId", unit, "docDate", day, "description", text, "lines", List.of(lines));
+    }
+
+    void voucher(String day, String text, UUID unit, Object... lines) throws Exception {
+        UUID voucher = submitted(Who.ACCOUNTANT, VOUCHERS, voucherBody(day, text, unit, lines));
+        approve(Who.CHIEF, VOUCHERS, voucher, "POSTED");
+    }
+
+    MvcResult rawUpload(Who who, String kind, String csv) throws Exception {
+        return callAs(
+                who,
+                post(BATCHES)
+                        .param("kind", kind)
+                        .param("fileName", kind.toLowerCase(java.util.Locale.ROOT) + ".csv")
+                        .contentType(MediaType.parseMediaType("text/csv"))
+                        .content(csv.getBytes(StandardCharsets.UTF_8)),
+                IMPORT);
+    }
+
+    JsonNode upload(Who who, String kind, String csv) throws Exception {
+        MvcResult staged = rawUpload(who, kind, csv);
+        assertThat(staged.getResponse().getStatus()).as(content(staged)).isEqualTo(201);
+        return tree(staged);
+    }
+
+    void load(Who who, String kind, String csv) throws Exception {
+        MvcResult staged = rawUpload(who, kind, csv);
+        assertThat(staged.getResponse().getStatus()).as(content(staged)).isEqualTo(201);
+        JsonNode batch = tree(staged);
+        assertThat(batch.get("errorRows").asInt()).as(batch.toString()).isZero();
+        MvcResult committed = callAs(
+                who, postJson(BATCHES + "/" + id(batch) + "/commit", "{}").header("If-Match", etag(staged)), IMPORT);
+        assertThat(committed.getResponse().getStatus()).as(content(committed)).isEqualTo(200);
+    }
+
     static Map<String, Object> fromSource(String type, UUID source, String day, Object... lines) {
         return body("sourceDocType", type, "sourceDocId", source, "docDate", day, "lines", List.of(lines));
     }
@@ -329,6 +397,10 @@ abstract class GateScenario {
         assertThat(new BigDecimal(node.get(field).asString())).as(field).isEqualByComparingTo(expected);
     }
 
+    static BigDecimal amount(JsonNode node, String field) {
+        return new BigDecimal(node.get(field).asString());
+    }
+
     static boolean isNull(JsonNode node, String field) {
         return node.get(field) == null || node.get(field).isNull();
     }
@@ -418,8 +490,7 @@ abstract class GateScenario {
 
     JsonNode approve(Who approver, String base, UUID id, String status) throws Exception {
         JsonNode result = ok(approver, approval(approver, base, id));
-        // Duyệt lệnh sản xuất trả lệnh kèm danh sách thiếu vật tư.
-        JsonNode view = result.has("order") ? result.get("order") : result;
+        JsonNode view = head(result);
         assertThat(view.get("status").asString())
                 .as("%s sau khi %s duyệt", base, approver)
                 .isEqualTo(status);
@@ -520,8 +591,18 @@ abstract class GateScenario {
         return values;
     }
 
+    /** Phần đầu của phản hồi gồm đầu và chi tiết: lệnh kèm danh sách thiếu vật tư, bảng công kèm dòng, đợt chi kèm dòng. */
+    private static JsonNode head(JsonNode view) {
+        for (String field : List.of("order", "header", "payout")) {
+            if (view.has(field)) {
+                return view.get(field);
+            }
+        }
+        return view;
+    }
+
     static UUID id(JsonNode view) {
-        return UUID.fromString(view.get("id").asString());
+        return UUID.fromString(head(view).get("id").asString());
     }
 
     static UUID lineOf(JsonNode document, UUID item) {

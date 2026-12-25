@@ -28,7 +28,6 @@ class Gd3GateIT extends GateScenario {
 
     private static final String ORDERS = "/api/production-orders";
     private static final String REPORTS = "/api/operation-reports";
-    private static final String VOUCHERS = "/api/journal-vouchers";
     private static final String COSTING = "/api/costing-runs";
 
     /** Mục 6: số dư sổ cái cuối tháng 2. */
@@ -445,16 +444,6 @@ class Gd3GateIT extends GateScenario {
                         text(body("orgUnitId", shop2, "element", "LABOR", "basis", "PIECEWORK"))));
     }
 
-    private UUID unit(String code, String type, UUID parent) throws Exception {
-        Map<String, Object> request = body("code", code, "name", "Đơn vị " + code, "unitType", type);
-        if (parent == null) {
-            request.put("taxCode", "0101234567");
-        } else {
-            request.put("parentId", parent);
-        }
-        return create(Who.ADMIN, "/api/org-units", request);
-    }
-
     private void item(String code, String type, UUID uom) throws Exception {
         items.put(
                 code,
@@ -788,26 +777,6 @@ class Gd3GateIT extends GateScenario {
         return invoice;
     }
 
-    /** Dòng phiếu kế toán, số âm là bên Có. */
-    private static Map<String, Object> line(String account, String amount, UUID unit) {
-        Map<String, Object> line = amount.startsWith("-")
-                ? body("accountCode", account, "credit", amount.substring(1))
-                : body("accountCode", account, "debit", amount);
-        if (unit != null) {
-            line.put("orgUnitId", unit);
-        }
-        return line;
-    }
-
-    private static Map<String, Object> voucherBody(String day, String text, UUID unit, Object... lines) {
-        return body("orgUnitId", unit, "docDate", day, "description", text, "lines", List.of(lines));
-    }
-
-    private void voucher(String day, String text, UUID unit, Object... lines) throws Exception {
-        UUID voucher = submitted(Who.ACCOUNTANT, VOUCHERS, voucherBody(day, text, unit, lines));
-        approve(Who.CHIEF, VOUCHERS, voucher, "POSTED");
-    }
-
     private Map<String, Object> costing(int month) {
         return body("orgUnitId", org, "year", 2027, "month", month);
     }
@@ -832,10 +801,6 @@ class Gd3GateIT extends GateScenario {
                     + plain(closing));
         }
         assertThat(actual).containsExactlyInAnyOrder(expected);
-    }
-
-    private static BigDecimal amount(JsonNode node, String field) {
-        return new BigDecimal(node.get(field).asString());
     }
 
     /** Mục 4: chia 622 và 627 của tháng 1. */

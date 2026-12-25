@@ -151,6 +151,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Lịch làm việc của một tháng / loại ngày | `WorkCalendar` / `DayType` | cột `day_type` của `hr.timesheet_line` | hr |
 | Bảng chấm công (`TIMESHEET`, số `BCC`) / dòng công | `Timesheet` / `TimesheetLine` | `hr.timesheet`, `hr.timesheet_line` | hr |
 | Đơn nghỉ (`LEAVE_REQUEST`, số `DNP`) / số ngày phép năm | `LeaveRequest` / `LeaveEntitlement` | `hr.leave_request`, `hr.leave_entitlement` | hr |
+| Thu nhập, thuế, giờ làm thêm lũy kế đầu kỳ của một người trong năm | `TaxOpening` | `hr.tax_opening` | hr |
+| Tổng hợp thuế TNCN cả năm | `IncomeTaxSummaries`, `AnnualIncomeTax` | (tính lúc xem) | hr |
 | Khoản lương tự khai / phiên bản công thức / khoản do hệ thống tính (ADR 0057) | `PayComponent` / `PayComponentVersion` / `SystemPayComponent` | `hr.pay_component`, `hr.pay_component_version` | hr |
 | Phụ cấp cố định của hợp đồng | `ContractComponent` | `hr.contract_component` | hr |
 | Phép tính một phiếu lương (thuần Java) | `PayrollCalculator` | — | hr |

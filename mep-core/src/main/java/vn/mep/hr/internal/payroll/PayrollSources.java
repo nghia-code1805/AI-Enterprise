@@ -176,7 +176,7 @@ class PayrollSources {
                 .toList();
         List<UUID> ids = people.stream().map(Staff::id).toList();
         Map<UUID, List<Day>> days = days(ids, from, to);
-        Map<UUID, BigDecimal> overtimeBefore = new HashMap<>();
+        Map<UUID, BigDecimal> overtimeBefore = new HashMap<>(timesheets.openingOvertime(ids, month.getYear()));
         if (from.getDayOfYear() > 1) {
             timesheets
                     .days(ids, from.withDayOfYear(1), from.minusDays(1))

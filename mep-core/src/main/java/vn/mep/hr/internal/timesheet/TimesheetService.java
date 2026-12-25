@@ -293,7 +293,7 @@ public class TimesheetService {
                 .value();
         // Phần của các bảng công khác trong năm; của chính bảng này thì lấy từ dòng đang có.
         Map<UUID, BigDecimal> monthElsewhere = new HashMap<>();
-        Map<UUID, BigDecimal> yearElsewhere = new HashMap<>();
+        Map<UUID, BigDecimal> yearElsewhere = new HashMap<>(posted.openingOvertime(ids, month.getYear()));
         for (PostedDay day : posted.days(ids, from.withDayOfYear(1), to)) {
             if (day.docNo().equals(timesheet.getDocNo())) {
                 continue;
