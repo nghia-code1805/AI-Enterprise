@@ -50,7 +50,7 @@ Health, probe và `/actuator/prometheus` chỉ có ở cổng quản lý (8182/8
 | | `MEP_GATEWAY_URL`, `MEP_WORKER_CLIENT_SECRET`, `MEP_OIDC_TOKEN_URI` | gửi việc tích hợp sang gateway bằng client `mep-core-worker` (ADR 0049); secret dev của realm |
 | `integration-gateway` | `SPRING_PROFILES_ACTIVE=dev` | `GatewayStartupGuard` từ chối secret dev nếu thiếu profile `dev`; CHỈ dev |
 | | `MEP_CORE_URL=http://core-api:8180`, `MEP_OIDC_ISSUER`, `MEP_OIDC_TOKEN_URI=http://keycloak:8080/realms/mep/protocol/openid-connect/token` | |
-| | `MEP_OIDC_JWK_SET_URI`, `MEP_GATEWAY_DB_URL/USER/PASSWORD` (`mep_gateway`), `MEP_EINVOICE_SIMULATED_MODE` | kiểm token của core-worker; database riêng của gateway (`infra/db/init/04-gateway.sql`); hóa đơn điện tử giả lập (`OK`, `UNAVAILABLE`, `REJECT`), chỉ dev |
+| | `MEP_OIDC_JWK_SET_URI`, `MEP_GATEWAY_DB_URL/USER/PASSWORD` (`mep_gateway`), `MEP_EINVOICE_SIMULATED_MODE`, `MEP_BANK_SIMULATED_MODE` | kiểm token của core-worker; database riêng của gateway (`infra/db/init/04-gateway.sql`); hóa đơn điện tử và ngân hàng giả lập (`OK`, `UNAVAILABLE`, `REJECT`), chỉ dev |
 | mọi ảnh | `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`, `TZ=Asia/Ho_Chi_Minh` | đặt trong ảnh; hết bộ nhớ thì tiến trình thoát để orchestrator khởi động lại |
 
 Không bí mật nào nằm trong ảnh. Môi trường thật: `MEP_GATEWAY_CLIENT_SECRET`, mật khẩu database, v.v. lấy từ kho bí mật của nền tảng triển khai, không đặt trong compose này.

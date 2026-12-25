@@ -10,7 +10,7 @@ Dành cho người đưa MEP lên môi trường thật. Lý do của từng quy
 |---|---|---|---|---|
 | core-api | `api` (mặc định) | `MEP_API_PORT` 8180 | `MEP_API_MANAGEMENT_PORT` 8182 | REST; **duy nhất chạy Flyway**; chạy hai bản sau load balancer |
 | core-worker | `worker` | `MEP_WORKER_PORT` 8181 | `MEP_WORKER_MANAGEMENT_PORT` 8183 | outbox, job; `spring.flyway.enabled=false`; ít nhất một bản, nếu không bảng `plt.idempotency_record` và các bảng dọn phình dần và sự kiện outbox không được xử lý |
-| integration-gateway | (không) | `MEP_GATEWAY_PORT` 8190 | `MEP_GATEWAY_MANAGEMENT_PORT` 8191 | không ghi sổ sách; chưa có database |
+| integration-gateway | (không) | `MEP_GATEWAY_PORT` 8190 | `MEP_GATEWAY_MANAGEMENT_PORT` 8191 | không ghi sổ sách; database riêng `mep_gateway` |
 
 Lõi chỉ có một JAR/ảnh (`mep-core`), vai trò chọn bằng `SPRING_PROFILES_ACTIVE=api` hoặc `worker`.
 
@@ -46,6 +46,7 @@ Giá trị mặc định ở `application*.yml` chỉ hợp với máy dev (kh�
 | | `MEP_GATEWAY_URL` | | có | | Địa chỉ gateway mà worker gọi, mạng nội bộ |
 | Hóa đơn điện tử | `MEP_GATEWAY_DB_URL`, `MEP_GATEWAY_DB_USER`, `MEP_GATEWAY_DB_PASSWORD` | | | bắt buộc | Database riêng `mep_gateway`, role là chủ database đó (`infra/db/init/04-gateway.sql`) |
 | | `MEP_EINVOICE_PROVIDER` | | | bắt buộc | **Chưa có nhà cung cấp thật**: `simulated` chỉ chạy với profile `dev`, nên gateway chưa chạy được ở production cho tới khi chọn và cài nhà cung cấp |
+| Ngân hàng | `MEP_BANK_PROVIDER` | | | tùy chọn | Để trống là chưa nối ngân hàng: gateway vẫn chạy, yêu cầu lấy sao kê được trả lời là chưa nối. `simulated` chỉ chạy với profile `dev`. Bản phát hành có loại việc mới thì lên gateway **trước** lõi |
 | Proxy | `MEP_TRUSTED_PROXIES` | **bắt buộc ở production** | | | Regex Java khớp toàn bộ địa chỉ của proxy tin cậy (ví dụ `10\.0\.0\.5\|10\.0\.1\..*`). Chưa đặt thì Tomcat tin cả dải mạng riêng (xem checklist) |
 | Cổng | `MEP_API_PORT`, `MEP_API_MANAGEMENT_PORT` | có | | | |
 | | `MEP_WORKER_PORT`, `MEP_WORKER_MANAGEMENT_PORT` | | có | | |

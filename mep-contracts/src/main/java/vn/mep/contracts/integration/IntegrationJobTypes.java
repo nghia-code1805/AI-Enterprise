@@ -12,5 +12,11 @@ public final class IntegrationJobTypes {
      */
     public static final String EINVOICE_ADJUST = "EINVOICE_ADJUST";
 
+    /**
+     * Lấy sao kê của một tài khoản ngân hàng; nội dung là {@link BankStatementFetchRequest}, kết quả là {@link BankStatementFetched}. Việc
+     * chỉ đọc nên hỏi lại bao nhiêu lần cũng không gây hại.
+     */
+    public static final String BANK_STATEMENT_FETCH = "BANK_STATEMENT_FETCH";
+
     private IntegrationJobTypes() {}
 }

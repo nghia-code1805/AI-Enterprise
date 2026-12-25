@@ -1116,6 +1116,30 @@
         ],
         "type" : "object"
       },
+      "BankStatementFetched" : {
+        "properties" : {
+          "closingBalance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BankTransaction"
+            },
+            "type" : "array"
+          },
+          "openingBalance" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "closingBalance",
+          "lines",
+          "openingBalance"
+        ],
+        "type" : "object"
+      },
       "BankStatementFileLine" : {
         "properties" : {
           "amount" : {
@@ -1405,6 +1429,92 @@
         ],
         "type" : "object"
       },
+      "BankStatementRequestBody" : {
+        "properties" : {
+          "cashAccountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodTo" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cashAccountId",
+          "periodFrom",
+          "periodTo"
+        ],
+        "type" : "object"
+      },
+      "BankStatementRequestStatus" : {
+        "enum" : [
+          "PENDING",
+          "DONE",
+          "FAILED"
+        ],
+        "type" : "string"
+      },
+      "BankStatementRequestView" : {
+        "properties" : {
+          "cashAccountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "error" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "periodFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodTo" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "statementId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/BankStatementRequestStatus"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cashAccountId",
+          "createdAt",
+          "error",
+          "id",
+          "periodFrom",
+          "periodTo",
+          "statementId",
+          "status",
+          "updatedAt"
+        ],
+        "type" : "object"
+      },
       "BankStatementView" : {
         "properties" : {
           "cashAccountId" : {
@@ -1467,6 +1577,38 @@
           "reconciled",
           "statementNo",
           "unmatchedCount"
+        ],
+        "type" : "object"
+      },
+      "BankTransaction" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "bankRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "$ref" : "#/components/schemas/CashFlow"
+          },
+          "txDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "bankRef",
+          "description",
+          "direction",
+          "txDate"
         ],
         "type" : "object"
       },
@@ -1884,6 +2026,13 @@
           "status"
         ],
         "type" : "object"
+      },
+      "CashFlow" : {
+        "enum" : [
+          "IN",
+          "OUT"
+        ],
+        "type" : "string"
       },
       "CashFlowAmounts" : {
         "properties" : {
@@ -7830,6 +7979,16 @@
       },
       "IntegrationResultRequest" : {
         "properties" : {
+          "bankStatement" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/BankStatementFetched"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "documentBase64" : {
             "type" : [
               "string",
@@ -7863,6 +8022,7 @@
           }
         },
         "required" : [
+          "bankStatement",
           "documentBase64",
           "documentSha256",
           "einvoice",
@@ -12314,6 +12474,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/BankStatementLineView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultBankStatementRequestView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BankStatementRequestView"
             },
             "type" : "array"
           },
@@ -27877,7 +28071,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_64",
+        "operationId" : "list_65",
         "parameters" : [
           {
             "in" : "query",
@@ -28044,7 +28238,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_78",
+        "operationId" : "get_79",
         "parameters" : [
           {
             "in" : "path",
@@ -28085,7 +28279,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_63",
+        "operationId" : "list_64",
         "parameters" : [
           {
             "in" : "query",
@@ -28276,7 +28470,7 @@
     },
     "/api/allocation-runs" : {
       "get" : {
-        "operationId" : "list_62",
+        "operationId" : "list_63",
         "parameters" : [
           {
             "in" : "query",
@@ -28423,7 +28617,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_77",
+        "operationId" : "get_78",
         "parameters" : [
           {
             "in" : "path",
@@ -28972,7 +29166,7 @@
     },
     "/api/asset-acquisitions" : {
       "get" : {
-        "operationId" : "list_61",
+        "operationId" : "list_62",
         "parameters" : [
           {
             "in" : "query",
@@ -29431,6 +29625,137 @@
         },
         "tags" : [
           "asset-acquisition-controller"
+        ]
+      }
+    },
+    "/api/bank-statement-requests" : {
+      "get" : {
+        "operationId" : "list_61",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "cashAccountId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultBankStatementRequestView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "bank-statement-request-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "request_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BankStatementRequestBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BankStatementRequestView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "bank-statement-request-controller"
+        ]
+      }
+    },
+    "/api/bank-statement-requests/{id}" : {
+      "get" : {
+        "operationId" : "get_77",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BankStatementRequestView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "bank-statement-request-controller"
         ]
       }
     },
@@ -34992,7 +35317,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_76",
+        "operationId" : "list_77",
         "parameters" : [
           {
             "in" : "query",
@@ -35145,7 +35470,7 @@
     },
     "/api/delivery-lines" : {
       "get" : {
-        "operationId" : "list_75",
+        "operationId" : "list_76",
         "parameters" : [
           {
             "in" : "query",
@@ -37121,7 +37446,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_74",
+        "operationId" : "list_75",
         "parameters" : [
           {
             "in" : "query",
@@ -37363,7 +37688,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_73",
+        "operationId" : "list_74",
         "parameters" : [
           {
             "in" : "query",
@@ -38510,7 +38835,7 @@
     },
     "/api/income-tax-summaries" : {
       "get" : {
-        "operationId" : "list_72",
+        "operationId" : "list_73",
         "parameters" : [
           {
             "in" : "query",
@@ -38955,7 +39280,7 @@
     },
     "/api/inspections" : {
       "get" : {
-        "operationId" : "list_71",
+        "operationId" : "list_72",
         "parameters" : [
           {
             "in" : "query",
@@ -39311,7 +39636,7 @@
     },
     "/api/integration-jobs" : {
       "get" : {
-        "operationId" : "list_70",
+        "operationId" : "list_71",
         "parameters" : [
           {
             "in" : "query",
@@ -40039,7 +40364,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_69",
+        "operationId" : "list_70",
         "parameters" : [
           {
             "in" : "query",
@@ -42017,7 +42342,7 @@
     },
     "/api/mrp-suggestions" : {
       "get" : {
-        "operationId" : "list_68",
+        "operationId" : "list_69",
         "parameters" : [
           {
             "in" : "query",
@@ -44546,7 +44871,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_67",
+        "operationId" : "list_68",
         "parameters" : [
           {
             "in" : "query",
@@ -50555,7 +50880,7 @@
     },
     "/api/receipt-lines" : {
       "get" : {
-        "operationId" : "list_66",
+        "operationId" : "list_67",
         "parameters" : [
           {
             "in" : "query",
@@ -59049,7 +59374,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_65",
+        "operationId" : "list_66",
         "parameters" : [
           {
             "in" : "query",

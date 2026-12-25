@@ -2,7 +2,6 @@ package vn.mep.integration.einvoice;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
@@ -20,6 +19,7 @@ import vn.mep.contracts.integration.IntegrationResultRequest;
 import vn.mep.integration.core.CoreApiClient;
 import vn.mep.integration.einvoice.EInvoiceJobStore.ToIssue;
 import vn.mep.integration.einvoice.EInvoiceJobStore.ToReport;
+import vn.mep.integration.job.JobRetry;
 
 /**
  * Làm các việc hóa đơn điện tử đã nhận (ADR 0049): gọi nhà cung cấp rồi báo kết quả về lõi. Lỗi tạm thời thì thử lại mãi, giãn dần tới
@@ -31,9 +31,6 @@ public class EInvoiceWorker {
 
     /** Số việc tối đa mỗi bước của một lần chạy, để một bước nghẽn không giữ bước kia mãi. */
     private static final int MAX_PER_STEP = 50;
-
-    private static final Duration FIRST_DELAY = Duration.ofSeconds(30);
-    private static final Duration MAX_DELAY = Duration.ofHours(1);
 
     private static final Logger log = LoggerFactory.getLogger(EInvoiceWorker.class);
 
@@ -83,7 +80,7 @@ public class EInvoiceWorker {
                     job.id(),
                     job.attempts(),
                     e.getMessage());
-            store.retryLater(job.id(), "PROVIDER", describe(e), backoff(job.attempts()));
+            store.retryLater(job.id(), "PROVIDER", JobRetry.describe(e), JobRetry.backoff(job.attempts()));
             return;
         } catch (JacksonException e) {
             // Chưa gọi nhà cung cấp nên chắc chắn chưa phát hành: từ chối được.
@@ -92,7 +89,7 @@ public class EInvoiceWorker {
             return;
         } catch (RuntimeException e) {
             log.error("Phát hành hóa đơn của việc {} (lần {}) lỗi", job.id(), job.attempts(), e);
-            store.retryLater(job.id(), "PROVIDER", describe(e), backoff(job.attempts()));
+            store.retryLater(job.id(), "PROVIDER", JobRetry.describe(e), JobRetry.backoff(job.attempts()));
             return;
         }
         switch (outcome) {
@@ -112,7 +109,7 @@ public class EInvoiceWorker {
                 core.sendIntegrationResult(job.id(), result(job));
             } catch (RuntimeException e) {
                 log.warn("Báo kết quả việc {} về lõi (lần {}) lỗi", job.id(), job.attempts(), e);
-                store.retryLater(job.id(), "CALLBACK", describe(e), backoff(job.attempts()));
+                store.retryLater(job.id(), "CALLBACK", JobRetry.describe(e), JobRetry.backoff(job.attempts()));
                 continue;
             }
             store.reported(job.id());
@@ -121,7 +118,7 @@ public class EInvoiceWorker {
 
     private static IntegrationResultRequest result(ToReport job) {
         if (job.invoice() == null) {
-            return new IntegrationResultRequest(IntegrationOutcome.FAILED, job.rejectReason(), null, null, null);
+            return new IntegrationResultRequest(IntegrationOutcome.FAILED, job.rejectReason(), null, null, null, null);
         }
         byte[] document = job.document();
         return new IntegrationResultRequest(
@@ -129,17 +126,8 @@ public class EInvoiceWorker {
                 null,
                 job.invoice(),
                 document == null ? null : Base64.getEncoder().encodeToString(document),
-                document == null ? null : sha256(document));
-    }
-
-    /** 30 giây, gấp đôi sau mỗi lần, tối đa một giờ. */
-    static Duration backoff(int attempts) {
-        Duration delay = FIRST_DELAY.multipliedBy(1L << Math.min(Math.max(attempts, 1) - 1, 10));
-        return delay.compareTo(MAX_DELAY) > 0 ? MAX_DELAY : delay;
-    }
-
-    private static String describe(RuntimeException e) {
-        return e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
+                document == null ? null : sha256(document),
+                null);
     }
 
     private static String sha256(byte[] content) {

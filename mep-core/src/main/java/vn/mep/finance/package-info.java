@@ -11,6 +11,7 @@
  * Đã có (ADR 0037): sao kê ngân hàng {@code bank_statement}/{@code bank_statement_line} và đối chiếu với phiếu thu, phiếu chi (gói con
  * {@code internal.bank}).<br>
  * Đã có (ADR 0061): lệnh chuyển tiền {@code transfer_order}, xuất tệp cho ngân hàng (gói con {@code internal.transfer}).<br>
+ * Đã có (GĐ 5 lát 2c): yêu cầu lấy sao kê từ ngân hàng qua cổng tích hợp {@code bank_statement_request}.<br>
  * Gói con làm tiếp (trong {@code internal}): budget, loan.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, và gói gốc {@code hr} để trả lương, nộp bảo hiểm và thuế

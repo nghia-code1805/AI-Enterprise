@@ -15,3 +15,8 @@ mep:
     provider: simulated
     simulated:
       mode: ${MEP_EINVOICE_SIMULATED_MODE:OK}
+  # Ngân hàng giả lập: sao kê không có thật. MEP_BANK_SIMULATED_MODE=UNAVAILABLE hoặc REJECT để thử luồng lỗi.
+  bank:
+    provider: simulated
+    simulated:
+      mode: ${MEP_BANK_SIMULATED_MODE:OK}

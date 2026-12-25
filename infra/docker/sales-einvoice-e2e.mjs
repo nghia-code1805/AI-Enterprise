@@ -90,6 +90,9 @@ await grant(MAKER, 'E2E lập', [
   'masterdata.customer:create',
   'masterdata.customer-credit-limit:update',
   'accounting.period:create',
+  'finance.cash-account:create',
+  'finance.bank-statement:read',
+  'finance.bank-statement:create',
   'inventory.stock-move:read',
   'inventory.stock-move:create',
   'sales.order:read',
@@ -139,6 +142,27 @@ const org = (
     taxCode: '0101234567',
   })
 ).data;
+// Lấy sao kê từ ngân hàng giả lập (GĐ 5 lát 2c): yêu cầu sớm để nó chạy song song với vòng bán, kiểm ở cuối.
+const daysAgo = (days) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(Date.now() - days * 86_400_000));
+const bank = (
+  await post(MAKER, '/api/cash-accounts', {
+    code: `NH-${TAG}`,
+    name: 'Ngân hàng E2E',
+    kind: 'BANK',
+    ledgerAccountCode: '112',
+    orgUnitId: org.id,
+    bankName: 'BIDV',
+    bankAccountNo: '1234567890',
+  })
+).data;
+const bankRequest = await post(MAKER, '/api/bank-statement-requests', {
+  cashAccountId: bank.id,
+  periodFrom: daysAgo(3),
+  periodTo: daysAgo(1),
+});
+check('yêu cầu lấy sao kê', bankRequest.status, 202);
+
 const uom = (await post(MAKER, '/api/uoms', { code: `C${TAG}`, name: 'Cái', decimals: 0 })).data;
 const item = (
   await post(MAKER, '/api/items', {
@@ -243,4 +267,11 @@ check('XML mang đúng số hóa đơn', xml.includes(`<SHDon>${posted.einvoiceN
 check('XML mang tổng thanh toán', xml.includes('<TgTTTBSo>440000</TgTTTBSo>'), true);
 const jobs = (await get(APPROVER, '/api/integration-jobs')).data.items.filter((job) => job.sourceDocId === invoice.id);
 check('việc tích hợp', jobs.map((job) => job.status).join(), 'SUCCEEDED');
+const fetched = await waitFor('sao kê từ ngân hàng giả lập', 180, async () => {
+  const value = (await get(MAKER, `/api/bank-statement-requests/${bankRequest.data.id}`)).data;
+  return { done: value.status !== 'PENDING', value };
+});
+check('lấy sao kê', fetched.status, 'DONE');
+const statement = (await get(MAKER, `/api/bank-statements/${fetched.statementId}`)).data;
+check('giao dịch của ba ngày', statement.lineCount, 6);
 console.log(`OK  vòng bán đầu–cuối: hóa đơn ${posted.docNo}, hóa đơn điện tử ${posted.einvoiceSeries}-${posted.einvoiceNo}`);

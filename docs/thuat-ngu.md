@@ -81,6 +81,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cài đặt bán hàng (chiết khấu tối đa không cần luồng ngoại lệ) | `SalesSetting` | `sal.sales_setting` | sales |
 | Luồng duyệt mẫu khi khởi tạo tenant (đơn bán, đơn bán ngoại lệ, báo giá, kiểm kê) | `DefaultApprovalFlows` | `plt.approval_flow`, `plt.approval_flow_level` | platform |
 | Hóa đơn bán (GTGT, điện tử; `SALES_INVOICE`, số `HDB`; GĐ 2 lát 4) | `SalesInvoice`, `SalesInvoiceLine` | `sal.invoice`, `sal.invoice_line` | sales |
+| Cổng gọi ngân hàng ở gateway, chỉ lấy sao kê | `BankProvider` | — | integration-gateway |
+| Bên nhận một loại việc ở gateway | `JobReceiver` | — | integration-gateway |
+| Việc lấy sao kê ở database của gateway (không lưu giao dịch) | `BankStatementJobStore`, `BankStatementWorker` | `gw.bank_statement_job` | integration-gateway |
 | Trạng thái hóa đơn điện tử: chờ phát hành, đã phát hành, lỗi (ADR 0049) | `EInvoiceStatus` (`PENDING_ISSUE`, `ISSUED`, `FAILED`) | `sal.invoice.einvoice_status` | sales |
 | Tệp XML hóa đơn điện tử đã phát hành (chỉ thêm) | — | `sal.einvoice_document` | sales |
 | Hàng bán bị trả lại, giảm giá sau bán (`SALES_RETURN`, số `TL`; GĐ 2 lát 5) | `SalesReturn`, `SalesReturnLine` | `sal.sales_return`, `sal.sales_return_line` | sales |
@@ -237,6 +240,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Số cấp duyệt thêm của một chứng từ ngoài luồng duyệt (phiếu chi tới tài khoản đổi trong 7 ngày; ADR 0036) | `extraApprovalLevels` | `fin.payment.extra_approval_levels` | platform (`kernel`), finance |
 | Bước nạp dữ liệu mặc định của một module khi khởi tạo tenant (quy tắc hạch toán mặc định của accounting; ADR 0035) | `TenantInitializer` | — | platform (`kernel`) |
 | Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |
+| Yêu cầu lấy sao kê từ ngân hàng qua cổng tích hợp (không phải chứng từ) | `BankStatementRequest` | `fin.bank_statement_request` | finance |
 | Dòng sao kê ngân hàng | `BankStatementLine` | `fin.bank_statement_line` | finance |
 | Mẫu tệp sao kê của một quỹ | `StatementLayout` | `fin.statement_layout` | finance |
 | Tự khớp sao kê; lý do chưa khớp | `BankAutoMatchService`; `AutoMatchReason` | – | finance |

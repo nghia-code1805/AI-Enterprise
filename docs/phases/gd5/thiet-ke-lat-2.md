@@ -155,6 +155,16 @@ Các giới hạn ở mục 5.3 và 5.4 lấy từ [hướng dẫn của VietABa
 
 Triển khai: gateway trước, rồi lõi, để không gửi loại việc mà gateway cũ chưa biết.
 
+Thêm khi cài đặt:
+
+- Khoảng ngày phải đã qua hết và tối đa 31 ngày. Sao kê của ngày đang chạy còn thiếu giao dịch.
+- Ngân hàng không trả số hiệu sao kê nên đặt `NH-<ngày đầu>-<ngày cuối>`; lấy lại cùng khoảng thì bị nhận ra là trùng.
+- Khoảng ngày không có giao dịch nào thì yêu cầu là `DONE` mà không có sao kê.
+- Ngân hàng không trả lời năm lần (khoảng tám phút) thì gateway báo thất bại để người dùng nạp tệp. Hóa đơn điện tử không bao giờ làm vậy.
+- Gateway không lưu giao dịch và không ghi số tài khoản vào nhật ký. Báo lõi không được thì hỏi lại ngân hàng.
+- Yêu cầu đã báo "không gửi được" mà kết quả về muộn thì vẫn được nhập.
+- Bộ nhận việc của gateway chuyển sang gói `job`, mỗi loại việc là một `JobReceiver`.
+
 ## 7. Quyền
 
 | Quyền mới | Nhạy cảm | Hai lớp | Vai trò mẫu nhận |

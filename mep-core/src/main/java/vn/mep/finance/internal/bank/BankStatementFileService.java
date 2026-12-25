@@ -91,7 +91,8 @@ public class BankStatementFileService {
                 result.transactions().stream()
                         .map(StatementFileReader.Transaction::line)
                         .toList(),
-                sha256(file.body())));
+                sha256(file.body()),
+                BankStatementImport.Source.FILE));
         return new Imported(statement, result.transactions().size());
     }
 

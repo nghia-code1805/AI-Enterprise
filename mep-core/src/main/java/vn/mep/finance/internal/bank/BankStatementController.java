@@ -93,7 +93,8 @@ public class BankStatementController {
                                 line.description().strip(),
                                 blankToNull(line.bankRef())))
                         .toList(),
-                null));
+                null,
+                BankStatementImport.Source.TYPED));
         return ResponseEntity.created(URI.create(BASE_PATH + "/" + statement.requireId()))
                 .body(view(
                         statement,
@@ -284,7 +285,7 @@ public class BankStatementController {
             @NotNull BigDecimal openingBalance,
             @NotNull BigDecimal closingBalance,
 
-            @NotEmpty @Size(max = BankStatementService.MAX_LINES)
+            @NotEmpty @Size(max = BankStatementImporter.MAX_LINES)
             List<@Valid @NotNull BankStatementLineRequest> lines) {}
 
     public record BankStatementLineRequest(

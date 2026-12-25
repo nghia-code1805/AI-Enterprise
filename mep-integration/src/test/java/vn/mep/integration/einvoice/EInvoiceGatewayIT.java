@@ -6,22 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sun.net.httpserver.HttpServer;
-import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.util.Base64;
-import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,21 +18,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
+import vn.mep.integration.job.GatewayJobTestSupport;
 
 /**
  * Đường hóa đơn điện tử của gateway trên PostgreSQL thật (role và database do {@code infra/db/init/04-gateway.sql} tạo), lõi giả (ADR
@@ -57,57 +37,13 @@ import vn.mep.contracts.integration.EInvoiceIssueRequest;
             "mep.einvoice.provider=switchable"
         })
 @AutoConfigureMockMvc
-@Testcontainers(disabledWithoutDocker = true)
-class EInvoiceGatewayIT {
+class EInvoiceGatewayIT extends GatewayJobTestSupport {
 
-    @Container
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine")
-            .withCopyFileToContainer(
-                    MountableFile.forHostPath(Path.of("..", "infra", "db", "init", "04-gateway.sql")
-                            .toAbsolutePath()
-                            .normalize()),
-                    "/docker-entrypoint-initdb.d/04-gateway.sql");
-
-    private static final List<String> CORE_CALLS = new CopyOnWriteArrayList<>();
-    private static final AtomicInteger CORE_STATUS = new AtomicInteger(204);
-    private static final AtomicReference<Instant> NOW = new AtomicReference<>(Instant.parse("2026-06-15T03:00:00Z"));
     private static final AtomicReference<EInvoiceProperties.Mode> MODE =
             new AtomicReference<>(EInvoiceProperties.Mode.OK);
-    private static final HttpServer CORE = startCore();
-
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        String core = "http://127.0.0.1:" + CORE.getAddress().getPort();
-        registry.add(
-                "spring.datasource.url", () -> POSTGRES.getJdbcUrl().replaceAll("/[^/?]+(\\?|$)", "/mep_gateway$1"));
-        registry.add("mep.core.base-url", () -> core);
-        registry.add("spring.security.oauth2.client.provider.mep-core.token-uri", () -> core + "/token");
-    }
-
     /** Bản giả lập thật với chế độ đổi được lúc chạy, và đồng hồ của test. */
     @TestConfiguration(proxyBeanMethods = false)
     static class Beans {
-
-        @Bean
-        @Primary
-        Clock testClock() {
-            return new Clock() {
-                @Override
-                public ZoneId getZone() {
-                    return ZoneId.of("Asia/Ho_Chi_Minh");
-                }
-
-                @Override
-                public Clock withZone(ZoneId zone) {
-                    return this;
-                }
-
-                @Override
-                public Instant instant() {
-                    return NOW.get();
-                }
-            };
-        }
 
         @Bean
         EInvoiceProvider switchableProvider(
@@ -134,9 +70,6 @@ class EInvoiceGatewayIT {
     }
 
     @Autowired
-    MockMvc mvc;
-
-    @Autowired
     EInvoiceWorker worker;
 
     @Autowired
@@ -145,19 +78,9 @@ class EInvoiceGatewayIT {
     @Autowired
     JdbcClient jdbc;
 
-    @Autowired
-    JsonMapper json;
-
     @BeforeEach
     void reset() {
-        CORE_CALLS.clear();
-        CORE_STATUS.set(204);
         MODE.set(EInvoiceProperties.Mode.OK);
-    }
-
-    @AfterAll
-    static void stopCore() {
-        CORE.stop(0);
     }
 
     @Test
@@ -182,6 +105,9 @@ class EInvoiceGatewayIT {
                 .contains("<MST>0101234567</MST>", "<THHDVu>Ghế &lt;G01&gt; &amp; phụ kiện</THHDVu>")
                 .contains("<SLuong>4</SLuong>", "<TSuat>10%</TSuat>", "<TgTTTBSo>440000</TgTTTBSo>");
         assertThat(issuedCount(tenant)).isEqualTo(1);
+        assertThat(CORE_CALLS.getFirst())
+                .as("lõi bản cũ từ chối trường nó chưa biết")
+                .doesNotContain("bankStatement");
 
         UUID next = UUID.randomUUID();
         submit(next, tenant);
@@ -320,10 +246,6 @@ class EInvoiceGatewayIT {
                 .andExpect(status().isAccepted());
     }
 
-    private static org.springframework.test.web.servlet.request.RequestPostProcessor worker() {
-        return jwt().authorities(new SimpleGrantedAuthority("integration.job:submit"));
-    }
-
     private static String body(UUID job, UUID tenant, String type) {
         return "{\"jobId\":\"" + job + "\",\"jobType\":\"" + type + "\",\"tenantId\":\"" + tenant + "\",\"payload\":"
                 + payload() + "}";
@@ -353,28 +275,5 @@ class EInvoiceGatewayIT {
                 .param("id", job)
                 .query(String.class)
                 .single();
-    }
-
-    private static HttpServer startCore() {
-        try {
-            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-            server.createContext("/token", exchange -> {
-                byte[] token = "{\"access_token\":\"t\",\"token_type\":\"Bearer\",\"expires_in\":300}"
-                        .getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().add("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, token.length);
-                exchange.getResponseBody().write(token);
-                exchange.close();
-            });
-            server.createContext("/api/integration/jobs/", exchange -> {
-                CORE_CALLS.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                exchange.sendResponseHeaders(CORE_STATUS.get(), -1);
-                exchange.close();
-            });
-            server.start();
-            return server;
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

@@ -4,6 +4,14 @@ spring:
     name: mep-integration
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  # Lõi chạy bản cũ hơn từ chối trường nó chưa biết, nên trường trống của kết quả không được gửi đi.
+  jackson:
+    default-property-inclusion: non_null
+  # Mỗi loại việc một luồng: ngân hàng trả lời chậm không giữ hóa đơn điện tử lại.
+  task:
+    scheduling:
+      pool:
+        size: 2
   # Database riêng của gateway, không phải database của lõi. Role mep_gateway do infra/db/init/04-gateway.sql tạo, là chủ database đó
   # nên Flyway dùng chung kết nối này.
   datasource:
@@ -66,6 +74,11 @@ mep:
     # Trống hoặc không ứng với nhà cung cấp nào thì gateway từ chối khởi động (EInvoiceProviderGuard).
     provider: ${MEP_EINVOICE_PROVIDER:}
     poll-interval: 5s # nghỉ giữa hai lần tìm việc đến hạn
+  bank:
+    # Kết nối ngân hàng để lấy sao kê. Trống là chưa nối: gateway vẫn chạy và trả lời đúng như vậy (doanh nghiệp nạp sao kê từ tệp).
+    # Chưa có ngân hàng thật; `simulated` chỉ chạy được với profile dev (BankProviderGuard).
+    provider: ${MEP_BANK_PROVIDER:}
+    poll-interval: 5s
 
 server:
   port: ${MEP_GATEWAY_PORT:8190}

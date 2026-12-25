@@ -54,8 +54,9 @@ public class IntegrationCallbackService {
         String client = Operators.requireOperator();
         byte @Nullable [] document = document(result);
         boolean succeeded = result.outcome() == IntegrationOutcome.SUCCEEDED;
-        if (succeeded == (result.einvoice() == null)) {
-            throw invalid("einvoice", "Bắt buộc khi thành công, để trống khi bị từ chối.");
+        Object data = data(result);
+        if (succeeded == (data == null)) {
+            throw invalid("outcome", "Thành công thì phải kèm số liệu, bị từ chối thì để trống.");
         }
         if (succeeded == (result.error() != null && !result.error().isBlank())) {
             throw invalid("error", "Bắt buộc khi bị từ chối, để trống khi thành công.");
@@ -68,7 +69,7 @@ public class IntegrationCallbackService {
                 .param("job", jobId)
                 .param("outcome", result.outcome().name())
                 .param("error", truncate(result.error()))
-                .param("data", result.einvoice() == null ? null : json.write(result.einvoice()))
+                .param("data", data == null ? null : json.write(data))
                 .param("document", document)
                 .param("sha256", document == null ? null : sha256(document))
                 .param("client", client)
@@ -79,6 +80,14 @@ public class IntegrationCallbackService {
         if (stored == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy việc tích hợp " + jobId);
         }
+    }
+
+    /** Số liệu của kết quả: đúng một loại. Loại có hợp với việc hay không do bên áp kết quả kiểm. */
+    private static @Nullable Object data(IntegrationResultRequest result) {
+        if (result.einvoice() != null && result.bankStatement() != null) {
+            throw invalid("bankStatement", "Mỗi kết quả chỉ mang một loại số liệu.");
+        }
+        return result.einvoice() != null ? result.einvoice() : result.bankStatement();
     }
 
     private static byte @Nullable [] document(IntegrationResultRequest result) {

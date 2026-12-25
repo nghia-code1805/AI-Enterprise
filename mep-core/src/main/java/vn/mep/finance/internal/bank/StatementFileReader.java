@@ -25,8 +25,8 @@ final class StatementFileReader {
     private static final int EXTRA_ROWS = 200;
 
     private static final int MAX_PROBLEMS = 50;
-    private static final int MAX_DESCRIPTION = 1000;
-    private static final int MAX_REF = 100;
+    static final int MAX_DESCRIPTION = 1000;
+    static final int MAX_REF = 100;
 
     /** Ngày của Excel là số ngày kể từ mốc này; chỉ nhận trong khoảng 2000–2099 để không nhầm với số khác. */
     private static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);
@@ -69,7 +69,7 @@ final class StatementFileReader {
         List<SheetReader.Row> rows;
         try {
             rows = SheetReader.read(
-                    body, format, columns.csvDelimiter().symbol(), BankStatementService.MAX_LINES + EXTRA_ROWS);
+                    body, format, columns.csvDelimiter().symbol(), BankStatementImporter.MAX_LINES + EXTRA_ROWS);
         } catch (SheetReader.UnreadableSheetException e) {
             return failed(e.detail());
         }
@@ -151,10 +151,10 @@ final class StatementFileReader {
             if (!started) {
                 problems.add(new Problem(0, "Tệp không có giao dịch nào dưới dòng tiêu đề."));
             }
-            if (transactions.size() > BankStatementService.MAX_LINES) {
+            if (transactions.size() > BankStatementImporter.MAX_LINES) {
                 problems.add(new Problem(
                         0,
-                        "Tệp có " + transactions.size() + " giao dịch, tối đa " + BankStatementService.MAX_LINES
+                        "Tệp có " + transactions.size() + " giao dịch, tối đa " + BankStatementImporter.MAX_LINES
                                 + ". Xuất lại theo kỳ ngắn hơn."));
             }
             requireDistinctRefs();

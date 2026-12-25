@@ -7,12 +7,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.contracts.integration.EInvoiceIssued;
+import vn.mep.contracts.integration.IntegrationJobTypes;
+import vn.mep.integration.job.ExchangeLog;
+import vn.mep.integration.job.JobReceiver;
 
 /**
  * Việc hóa đơn điện tử ở database của gateway. Nhận việc để làm là đẩy {@code next_attempt_at} tới hết hạn giữ trong một transaction
@@ -20,19 +24,24 @@ import vn.mep.contracts.integration.EInvoiceIssued;
  * luôn ở ngoài.
  */
 @Component
-class EInvoiceJobStore {
+class EInvoiceJobStore implements JobReceiver {
 
     /** Hạn giữ một việc: dài hơn nhiều lần timeout của một lần gọi. */
     static final Duration LEASE = Duration.ofMinutes(5);
 
-    private static final int ERROR_MAX_LENGTH = 500;
-
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final ExchangeLog log;
 
-    EInvoiceJobStore(JdbcClient jdbc, Clock clock) {
+    EInvoiceJobStore(JdbcClient jdbc, Clock clock, ExchangeLog log) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.log = log;
+    }
+
+    @Override
+    public Set<String> jobTypes() {
+        return Set.of(IntegrationJobTypes.EINVOICE_ISSUE, IntegrationJobTypes.EINVOICE_ADJUST);
     }
 
     /** Việc cần gọi nhà cung cấp. */
@@ -46,9 +55,9 @@ class EInvoiceJobStore {
             byte @Nullable [] document,
             @Nullable String rejectReason) {}
 
-    /** Nhận một việc từ lõi; {@code false} khi đã có (gửi lại), nội dung lần đầu được giữ. */
+    @Override
     @Transactional
-    boolean receive(UUID id, UUID tenantId, String jobType, String payload) {
+    public boolean receive(UUID id, UUID tenantId, String jobType, String payload) {
         int inserted = jdbc.sql("""
                         insert into gw.einvoice_job
                             (id, tenant_id, job_type, payload, status, attempts, next_attempt_at, received_at)
@@ -61,7 +70,7 @@ class EInvoiceJobStore {
                 .param("payload", payload)
                 .param("now", now())
                 .update();
-        log(id, "RECEIVED", inserted == 1 ? "NEW" : "DUPLICATE", null);
+        log.write(id, "RECEIVED", inserted == 1 ? "NEW" : "DUPLICATE", null);
         return inserted == 1;
     }
 
@@ -120,7 +129,7 @@ class EInvoiceJobStore {
                 .param("document", document)
                 .param("id", id)
                 .update();
-        log(id, "PROVIDER", "ISSUED", invoice.series() + "-" + invoice.number());
+        log.write(id, "PROVIDER", "ISSUED", invoice.series() + "-" + invoice.number());
     }
 
     @Transactional
@@ -132,10 +141,10 @@ class EInvoiceJobStore {
                          where id = :id and status = 'RECEIVED'
                         """)
                 .param("now", now())
-                .param("reason", truncate(reason))
+                .param("reason", ExchangeLog.truncate(reason))
                 .param("id", id)
                 .update();
-        log(id, "PROVIDER", "REJECTED", reason);
+        log.write(id, "PROVIDER", "REJECTED", reason);
     }
 
     @Transactional
@@ -145,7 +154,7 @@ class EInvoiceJobStore {
                 .param("now", now())
                 .param("id", id)
                 .update();
-        log(id, "CALLBACK", "ACCEPTED", null);
+        log.write(id, "CALLBACK", "ACCEPTED", null);
     }
 
     /** Bước hiện tại lỗi: thử lại sau {@code delay}. */
@@ -156,33 +165,16 @@ class EInvoiceJobStore {
                          where id = :id and reported_at is null
                         """)
                 .param("next", Timestamp.from(clock.instant().plus(delay)))
-                .param("error", truncate(error))
+                .param("error", ExchangeLog.truncate(error))
                 .param("id", id)
                 .update();
-        log(id, step, "ERROR", error);
+        log.write(id, step, "ERROR", error);
     }
 
     private static String claim(String condition) {
         return "update gw.einvoice_job set attempts = attempts + 1, next_attempt_at = :lease"
                 + " where id = (select id from gw.einvoice_job where " + condition + " and next_attempt_at <= :now"
                 + " order by next_attempt_at, id limit 1 for update skip locked)";
-    }
-
-    private void log(UUID jobId, String step, String outcome, @Nullable String detail) {
-        jdbc.sql("""
-                        insert into gw.exchange_log (job_id, step, outcome, detail, logged_at)
-                        values (:job, :step, :outcome, cast(:detail as text), :now)
-                        """)
-                .param("job", jobId)
-                .param("step", step)
-                .param("outcome", outcome)
-                .param("detail", detail == null ? null : truncate(detail))
-                .param("now", now())
-                .update();
-    }
-
-    private static String truncate(String text) {
-        return text.length() <= ERROR_MAX_LENGTH ? text : text.substring(0, ERROR_MAX_LENGTH);
     }
 
     private Timestamp lease() {

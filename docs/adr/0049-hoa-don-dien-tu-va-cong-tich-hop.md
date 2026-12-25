@@ -59,3 +59,12 @@ Phương án đã loại:
   - hóa đơn điều chỉnh, thay thế.
 - Mở điểm mới: nhà cung cấp hóa đơn điện tử thật, và nơi lưu XML chống ghi đè (trước triển khai thật).
 - Xem lại khi: một tích hợp cần gateway đọc dữ liệu của tenant (không chỉ ghi kết quả), hoặc có nhiều gateway.
+
+## Cập nhật 2026-12-25: loại việc chỉ đọc
+
+GĐ 5 lát 2c thêm việc `BANK_STATEMENT_FETCH` (lấy sao kê ngân hàng). Cách gửi và nhận kết quả giữ nguyên. Hai điểm khác với hóa đơn điện tử:
+
+- **Được báo thất bại khi không biết chắc.** Quy tắc "lỗi mập mờ không bao giờ thành `FAILED`" bảo vệ việc có tác dụng ở ngoài. Hỏi sao kê không đổi gì ở ngân hàng, nên hết số lần hỏi thì báo `FAILED` để người dùng nạp tệp.
+- **Không có ngân hàng thì gateway vẫn khởi động**, vì doanh nghiệp còn đường nạp sao kê từ tệp.
+
+Trường mới của kết quả trống thì gateway không gửi đi, để lõi bản cũ (từ chối trường lạ) vẫn nhận được.

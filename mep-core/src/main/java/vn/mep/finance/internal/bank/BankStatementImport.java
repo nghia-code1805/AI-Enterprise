@@ -19,7 +19,18 @@ public record BankStatementImport(
         BigDecimal openingBalance,
         BigDecimal closingBalance,
         List<Line> lines,
-        @Nullable String fileSha256) {
+        @Nullable String fileSha256,
+        Source source) {
+
+    /** Sao kê đến từ đâu. */
+    public enum Source {
+        /** Gửi từng dòng qua JSON. */
+        TYPED,
+        /** Đọc từ tệp. */
+        FILE,
+        /** Lấy từ ngân hàng qua cổng tích hợp. */
+        BANK
+    }
 
     /** Một dòng của sao kê, theo thứ tự ngân hàng liệt kê. */
     public record Line(

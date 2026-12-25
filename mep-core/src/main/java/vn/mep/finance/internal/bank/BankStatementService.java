@@ -1,13 +1,10 @@
 package vn.mep.finance.internal.bank;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,10 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.FinanceLocks;
-import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
-import vn.mep.finance.internal.cash.CashAccountStatus;
-import vn.mep.finance.internal.cash.CashKind;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
@@ -41,15 +35,11 @@ import vn.mep.platform.kernel.FieldViolation;
 @Service
 public class BankStatementService {
 
-    static final String LOCK = "fin.bank_statement";
-
     static final String TOPIC = "fin.bank_statement";
-
-    /** Số dòng tối đa của một sao kê nhập qua API (thân yêu cầu tối đa 1 MiB, ADR 0014). */
-    static final int MAX_LINES = 2000;
 
     private static final int SUGGESTION_LIMIT = 10;
 
+    private final BankStatementImporter importer;
     private final BankStatementRepository statements;
     private final BankStatementLineRepository lines;
     private final CashAccountRepository cashAccounts;
@@ -60,6 +50,7 @@ public class BankStatementService {
     private final Clock clock;
 
     BankStatementService(
+            BankStatementImporter importer,
             BankStatementRepository statements,
             BankStatementLineRepository lines,
             CashAccountRepository cashAccounts,
@@ -68,6 +59,7 @@ public class BankStatementService {
             PlatformApi platform,
             JdbcClient jdbc,
             Clock clock) {
+        this.importer = importer;
         this.statements = statements;
         this.lines = lines;
         this.cashAccounts = cashAccounts;
@@ -140,116 +132,7 @@ public class BankStatementService {
     @PreAuthorize("hasAuthority('finance.bank-statement:create')")
     @Transactional
     public BankStatement importStatement(BankStatementImport request) {
-        locks.lock(LOCK);
-        CashAccount cash = cashAccounts
-                .findForShare(request.cashAccountId())
-                .orElseThrow(() -> new BusinessException(
-                        FinanceErrorCode.REFERENCE_INVALID, "Tài khoản ngân hàng không có trong doanh nghiệp"));
-        if (cash.getKind() != CashKind.BANK || cash.getStatus() != CashAccountStatus.ACTIVE) {
-            throw new BusinessException(
-                    FinanceErrorCode.REFERENCE_INVALID,
-                    "Sao kê chỉ nhập cho tài khoản ngân hàng đang dùng (quỹ \"" + cash.getName() + "\" không phải)");
-        }
-        validateShape(request);
-        BigDecimal net = BigDecimal.ZERO;
-        Set<String> refs = new HashSet<>();
-        for (BankStatementImport.Line line : request.lines()) {
-            net = line.direction() == BankDirection.IN ? net.add(line.amount()) : net.subtract(line.amount());
-            String ref = line.bankRef();
-            if (ref != null && !refs.add(ref)) {
-                throw new BusinessException(
-                        FinanceErrorCode.STATEMENT_INVALID,
-                        "Số tham chiếu ngân hàng \"" + ref + "\" xuất hiện hai lần trong sao kê");
-            }
-        }
-        BigDecimal expected = request.openingBalance().add(net);
-        if (expected.compareTo(request.closingBalance()) != 0) {
-            throw new BusinessException(
-                    FinanceErrorCode.STATEMENT_INVALID,
-                    "Số dư cuối kỳ " + request.closingBalance().toPlainString()
-                            + " không khớp số dư đầu kỳ cộng tiền vào trừ tiền ra (" + expected.toPlainString() + ")");
-        }
-        if (request.fileSha256() != null) {
-            requireNewFile(request, request.fileSha256());
-        }
-        if (statements.existsByCashAccountIdAndStatementNoIgnoreCase(request.cashAccountId(), request.statementNo())) {
-            throw new BusinessException(
-                    FinanceErrorCode.STATEMENT_DUPLICATE,
-                    "Sao kê số \"" + request.statementNo() + "\" của tài khoản này đã được nhập");
-        }
-        if (!refs.isEmpty()) {
-            List<String> known = jdbc.sql("""
-                            select distinct l.bank_ref from fin.bank_statement_line l
-                            join fin.bank_statement s on s.tenant_id = l.tenant_id and s.id = l.statement_id
-                            where s.cash_account_id = :cash and l.bank_ref in (:refs)
-                            order by l.bank_ref limit 5
-                            """)
-                    .param("cash", request.cashAccountId())
-                    .param("refs", List.copyOf(refs))
-                    .query(String.class)
-                    .list();
-            if (!known.isEmpty()) {
-                throw new BusinessException(
-                        FinanceErrorCode.STATEMENT_DUPLICATE,
-                        "Giao dịch có số tham chiếu " + String.join(", ", known)
-                                + " đã có ở sao kê đã nhập của tài khoản này");
-            }
-        }
-        BankStatement statement = statements.saveAndFlush(new BankStatement(
-                request.cashAccountId(),
-                request.statementNo(),
-                request.periodFrom(),
-                request.periodTo(),
-                request.openingBalance(),
-                request.closingBalance(),
-                request.fileSha256()));
-        List<BankStatementLine> saved = new ArrayList<>(request.lines().size());
-        int lineNo = 1;
-        for (BankStatementImport.Line line : request.lines()) {
-            saved.add(new BankStatementLine(
-                    statement.requireId(),
-                    lineNo++,
-                    line.txDate(),
-                    line.direction(),
-                    line.amount(),
-                    line.description(),
-                    line.bankRef()));
-        }
-        lines.saveAllAndFlush(saved);
-        platform.notifyChange(TOPIC, statement.requireId());
-        return statement;
-    }
-
-    /**
-     * Chống nạp trùng từ tệp. Dòng không có số tham chiếu thì không phân biệt được hai giao dịch giống nhau, nên chỉ cần một trong hai sao kê có
-     * dòng như vậy là kỳ của chúng không được chồng nhau.
-     */
-    private void requireNewFile(BankStatementImport request, String fileSha256) {
-        if (statements.existsByCashAccountIdAndFileSha256(request.cashAccountId(), fileSha256)) {
-            throw new BusinessException(
-                    FinanceErrorCode.STATEMENT_DUPLICATE, "Tệp này đã được nạp cho tài khoản ngân hàng này");
-        }
-        boolean missingRef = request.lines().stream().anyMatch(line -> line.bankRef() == null);
-        jdbc.sql("""
-                        select s.statement_no from fin.bank_statement s
-                        where s.cash_account_id = :cash and s.period_from <= :to and s.period_to >= :from
-                          and (:missingRef or exists (select 1 from fin.bank_statement_line l
-                               where l.tenant_id = s.tenant_id and l.statement_id = s.id and l.bank_ref is null))
-                        order by s.period_from limit 1
-                        """)
-                .param("cash", request.cashAccountId())
-                .param("from", request.periodFrom())
-                .param("to", request.periodTo())
-                .param("missingRef", missingRef)
-                .query(String.class)
-                .optional()
-                .ifPresent(overlapping -> {
-                    throw new BusinessException(
-                            FinanceErrorCode.STATEMENT_DUPLICATE,
-                            "Kỳ của tệp chồng lên sao kê \"" + overlapping
-                                    + "\" mà có giao dịch thiếu số tham chiếu nên không biết giao dịch nào đã nhập. Xuất lại tệp với"
-                                    + " kỳ nối tiếp.");
-                });
+        return importer.importStatement(request);
     }
 
     /** Gợi ý phiếu khớp cho một dòng chưa xử lý: ngày chứng từ gần ngày giao dịch nhất đứng trước. */
@@ -433,38 +316,6 @@ public class BankStatementService {
     }
 
     /** Kiểm dạng nghiệp vụ của yêu cầu nhập: kỳ, số tiền VND nguyên, ngày trong kỳ, số dòng. */
-    private static void validateShape(BankStatementImport request) {
-        List<FieldViolation> violations = new ArrayList<>();
-        if (request.periodFrom().isAfter(request.periodTo())) {
-            violations.add(new FieldViolation("periodTo", "Ngày kết thúc kỳ phải không trước ngày bắt đầu."));
-        }
-        requireWhole("openingBalance", request.openingBalance(), violations);
-        requireWhole("closingBalance", request.closingBalance(), violations);
-        if (request.lines().isEmpty() || request.lines().size() > MAX_LINES) {
-            violations.add(new FieldViolation("lines", "Sao kê phải có từ 1 đến " + MAX_LINES + " dòng."));
-        }
-        int index = 0;
-        for (BankStatementImport.Line line : request.lines()) {
-            String prefix = "lines[" + index++ + "].";
-            if (line.amount().signum() <= 0) {
-                violations.add(new FieldViolation(prefix + "amount", "Số tiền phải lớn hơn 0."));
-            }
-            requireWhole(prefix + "amount", line.amount(), violations);
-            if (line.txDate().isBefore(request.periodFrom()) || line.txDate().isAfter(request.periodTo())) {
-                violations.add(new FieldViolation(prefix + "txDate", "Ngày giao dịch nằm ngoài kỳ của sao kê."));
-            }
-        }
-        if (!violations.isEmpty()) {
-            throw new BusinessException(CommonErrorCode.VALIDATION, "Sao kê không hợp lệ.", violations);
-        }
-    }
-
-    private static void requireWhole(String field, BigDecimal value, List<FieldViolation> violations) {
-        if (value.stripTrailingZeros().scale() > 0) {
-            violations.add(new FieldViolation(field, "Số tiền VND phải là số nguyên."));
-        }
-    }
-
     private static BusinessException notFound(String what, UUID id) {
         return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy " + what + " " + id);
     }
