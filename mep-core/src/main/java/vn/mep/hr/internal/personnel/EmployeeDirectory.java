@@ -10,20 +10,30 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.hr.ContributionAmounts;
 import vn.mep.hr.EmployeeInfo;
 import vn.mep.hr.HrApi;
+import vn.mep.hr.PayableKind;
+import vn.mep.hr.PayrollBalances;
+import vn.mep.hr.SalaryPayable;
 import vn.mep.hr.internal.PayrollMonths;
+import vn.mep.hr.internal.payout.Contributions;
+import vn.mep.hr.internal.payout.SalaryPayables;
 
-/** Cài {@link HrApi} dưới RLS của tenant hiện tại: đọc nhân viên ở đây, phần bảng lương ủy quyền cho {@link PayrollMonths}. */
+/** Cài {@link HrApi} dưới RLS của tenant hiện tại: đọc nhân viên ở đây, phần bảng lương và chi lương ủy quyền cho {@link PayrollMonths}, {@link SalaryPayables}, {@link Contributions}. */
 @Component
 class EmployeeDirectory implements HrApi {
 
     private final JdbcClient jdbc;
     private final PayrollMonths months;
+    private final SalaryPayables payables;
+    private final Contributions contributions;
 
-    EmployeeDirectory(JdbcClient jdbc, PayrollMonths months) {
+    EmployeeDirectory(JdbcClient jdbc, PayrollMonths months, SalaryPayables payables, Contributions contributions) {
         this.jdbc = jdbc;
         this.months = months;
+        this.payables = payables;
+        this.contributions = contributions;
     }
 
     @Transactional
@@ -65,5 +75,54 @@ class EmployeeDirectory implements HrApi {
     @Override
     public List<UUID> unitsWithoutPayroll(YearMonth month) {
         return months.unitsWithoutPayroll(month);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Optional<SalaryPayable> salaryPayable(PayableKind kind, UUID id) {
+        return payables.find(kind, id);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<SalaryPayable> openPayables() {
+        return payables.open();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public SalaryPayable claimPayable(PayableKind kind, UUID id, UUID paymentId) {
+        return payables.claim(kind, id, paymentId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void settlePayable(PayableKind kind, UUID id, UUID paymentId, LocalDate paidOn) {
+        payables.settle(kind, id, paymentId, paidOn);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void releasePayable(PayableKind kind, UUID id, UUID paymentId) {
+        payables.release(kind, id, paymentId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public ContributionAmounts contributionsDue(UUID legalEntityId, YearMonth month) {
+        return contributions.due(legalEntityId, month);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void settleContributions(
+            UUID legalEntityId, YearMonth month, ContributionAmounts amounts, UUID paymentId, LocalDate paidOn) {
+        contributions.settle(legalEntityId, month, amounts, paymentId, paidOn);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PayrollBalances payrollBalances(LocalDate date) {
+        return contributions.balances(date);
     }
 }

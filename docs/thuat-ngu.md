@@ -157,6 +157,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Bảng lương tháng / phiếu lương (ADR 0058) | `Payroll` / `Payslip`, `PayslipLine` | `hr.payroll`, `hr.payslip`, `hr.payslip_line` | hr |
 | Số nhập của tháng lương / đổi việc đóng bảo hiểm của một người / vấn đề của bảng lương | `PayrollInput` / `PayrollOverride` / — | `hr.payroll_input`, `hr.payroll_override`, `hr.payroll_issue` | hr |
 | Chi phí của bảng lương để hạch toán | `PayrollCosts`, `PayrollCostLines` | `hr.payroll_cost_line` | hr |
+| Tạm ứng lương (chứng từ `SALARY_ADVANCE`, số `TUL-…`; ADR 0059) | `SalaryAdvance` | `hr.salary_advance`, `hr.salary_advance_line` | hr |
+| Đợt chi lương của một bảng lương (không phải chứng từ; ADR 0059) | `SalaryPayout` | `hr.salary_payout`, `hr.salary_payout_line` | hr |
+| Khoản phải trả người lao động mà phiếu chi giữ và trả | `SalaryPayable`, `PayableKind` | (đợt chi, tạm ứng) | hr |
+| Số bảo hiểm, KPCĐ, thuế TNCN đã nộp của một tháng lương | `ContributionAmounts` | `hr.contribution_payment` | hr |
 | Yêu cầu tính bảng lương (sự kiện outbox) | `PayrollCalculationRequested` | — | hr |
 | Tạm ứng lương / đợt chi lương (ADR 0059) | `SalaryAdvance` / `SalaryPayout` | `hr.salary_advance`, `hr.salary_payout` | hr |
 | Cổng lấy tiền khoán từ xưởng (`manufacturing` cài) | `PieceworkSource` | — | hr, manufacturing |
@@ -209,6 +213,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Quỹ tiền mặt hoặc tài khoản ngân hàng của doanh nghiệp (mã, loại `CASH`/`BANK`, số hiệu tài khoản sổ cái 111/112; ADR 0035) | `CashAccount` | `fin.cash_account` | finance |
 | Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |
 | Phiếu chi trả tiền nhà cung cấp, đề nghị chi là phiếu còn nháp (chứng từ `PAYMENT`, số `PC-…`; ADR 0036) | `Payment` | `fin.payment`, `fin.payment_line` | finance |
+| Loại phiếu chi: nhà cung cấp, lương, tạm ứng, bảo hiểm, thuế (ADR 0059) | `PaymentKind` | cột `kind` của `fin.payment` | finance |
+| Đối chiếu số phải trả lương, bảo hiểm, thuế với sổ cái | `PayrollReconciliation` | (tính lúc xem) | accounting |
 | Tài khoản ngân hàng của nhà cung cấp (nhạy cảm; mốc `details_changed_at`) hoặc khách hàng (ADR 0036) | `SupplierBankAccount`, `CustomerBankAccount` | `md.supplier_bank_account`, `md.customer_bank_account` | masterdata |
 | Bản chụp tài khoản nhận tiền chép vào phiếu chi và kiểm lại lúc trình, duyệt (ADR 0036) | `PayeeAccount` | cột `payee_*` của `fin.payment` | finance |
 | Số cấp duyệt thêm của một chứng từ ngoài luồng duyệt (phiếu chi tới tài khoản đổi trong 7 ngày; ADR 0036) | `extraApprovalLevels` | `fin.payment.extra_approval_levels` | platform (`kernel`), finance |

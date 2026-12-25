@@ -37,4 +37,39 @@ public interface HrApi {
 
     /** Pháp nhân có người có hợp đồng hiệu lực trong tháng mà chưa lập bảng lương. */
     List<UUID> unitsWithoutPayroll(YearMonth month);
+
+    /** Đợt chi lương hoặc tạm ứng đã duyệt, ở mọi tình trạng trả; không khóa. */
+    Optional<SalaryPayable> salaryPayable(PayableKind kind, UUID id);
+
+    /** Đợt chi và tạm ứng chưa phiếu chi nào giữ, theo số tham chiếu. */
+    List<SalaryPayable> openPayables();
+
+    /**
+     * Giữ khoản phải trả cho phiếu chi {@code paymentId} và kiểm tài khoản nhận còn đúng bản chụp. Gọi lại cho cùng phiếu chi chỉ kiểm lại, nên
+     * dùng được lúc trình và ở mỗi cấp duyệt.
+     *
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-HR-PAYABLE-NOT-OPEN} khi phiếu chi khác đang giữ hoặc đã trả,
+     *     {@code MEP-HR-PAYEE-CHANGED} khi tài khoản nhận của ai đó đã đổi, thiếu hoặc ngừng dùng
+     */
+    SalaryPayable claimPayable(PayableKind kind, UUID id, UUID paymentId);
+
+    /** Phiếu chi đang giữ khoản này đã duyệt đủ cấp: ghi là đã trả ngày {@code paidOn}. */
+    void settlePayable(PayableKind kind, UUID id, UUID paymentId, LocalDate paidOn);
+
+    /** Phiếu chi đang giữ khoản này trở về nháp: khoản mở lại cho phiếu chi khác. */
+    void releasePayable(PayableKind kind, UUID id, UUID paymentId);
+
+    /** Số còn phải nộp của các bảng lương đã ghi sổ của pháp nhân trong tháng. */
+    ContributionAmounts contributionsDue(UUID legalEntityId, YearMonth month);
+
+    /**
+     * Ghi số đã nộp của phiếu chi {@code paymentId}, xét dưới khóa để hai phiếu không cùng nộp một khoản.
+     *
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-HR-CONTRIBUTION-EXCEEDS} khi vượt số còn phải nộp
+     */
+    void settleContributions(
+            UUID legalEntityId, YearMonth month, ContributionAmounts amounts, UUID paymentId, LocalDate paidOn);
+
+    /** Số còn phải trả của mọi pháp nhân ở cuối ngày {@code date}: bảng lương đã duyệt trừ các khoản đã chi. */
+    PayrollBalances payrollBalances(LocalDate date);
 }

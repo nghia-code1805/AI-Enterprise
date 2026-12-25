@@ -8,18 +8,22 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentLine;
 import vn.mep.platform.kernel.TenantEntity;
 
-/** Nhân sự đổi việc đóng bảo hiểm của một người trong tháng, ánh xạ {@code hr.payroll_override} (TK-6). */
+/** Nhân sự đổi việc đóng bảo hiểm hoặc hoãn trừ tạm ứng của một người trong tháng, ánh xạ {@code hr.payroll_override} (TK-6). */
 @Entity
 @Table(schema = "hr", name = "payroll_override")
 @AuditTrail
 public class PayrollOverride extends TenantEntity implements DocumentLine {
 
-    /** @param contribute có đóng bảo hiểm tháng này hay không, thay cho cách đếm ngày không hưởng lương */
-    public record Content(UUID employeeId, boolean contribute, String reason) {}
+    /**
+     * @param contribute   có đóng bảo hiểm tháng này hay không, thay cho cách đếm ngày không hưởng lương; trống là theo cách đếm
+     * @param deferAdvance chưa trừ tạm ứng của người này ở tháng này
+     */
+    public record Content(UUID employeeId, @Nullable Boolean contribute, boolean deferAdvance, String reason) {}
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "payroll_id", nullable = false, updatable = false)
@@ -28,8 +32,11 @@ public class PayrollOverride extends TenantEntity implements DocumentLine {
     @Column(name = "employee_id", nullable = false, updatable = false)
     private UUID employeeId;
 
-    @Column(name = "contribute", nullable = false)
-    private boolean contribute;
+    @Column(name = "contribute")
+    private @Nullable Boolean contribute;
+
+    @Column(name = "defer_advance", nullable = false)
+    private boolean deferAdvance;
 
     @Column(name = "reason", nullable = false, length = 500)
     private String reason;
@@ -49,11 +56,12 @@ public class PayrollOverride extends TenantEntity implements DocumentLine {
 
     final void change(Content content) {
         this.contribute = content.contribute();
+        this.deferAdvance = content.deferAdvance();
         this.reason = content.reason();
     }
 
     Content content() {
-        return new Content(employeeId, contribute, reason);
+        return new Content(employeeId, contribute, deferAdvance, reason);
     }
 
     @Override

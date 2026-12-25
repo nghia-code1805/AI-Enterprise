@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.hr.internal.HrErrorCode;
 import vn.mep.hr.internal.HrLocks;
 import vn.mep.hr.internal.PayrollMonths;
+import vn.mep.hr.internal.PayrollPayments;
 import vn.mep.hr.internal.StaffDirectory;
 import vn.mep.hr.internal.paycomponent.PayAppliesTo;
 import vn.mep.hr.internal.paycomponent.PayComponents;
@@ -74,6 +75,7 @@ public class PayrollService {
     private final PayComponents components;
     private final StaffDirectory staff;
     private final PayrollMonths months;
+    private final PayrollPayments payments;
     private final HrLocks locks;
     private final DocumentLifecycle lifecycle;
     private final MasterDataApi masterData;
@@ -91,6 +93,7 @@ public class PayrollService {
             PayComponents components,
             StaffDirectory staff,
             PayrollMonths months,
+            PayrollPayments payments,
             HrLocks locks,
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
@@ -106,6 +109,7 @@ public class PayrollService {
         this.components = components;
         this.staff = staff;
         this.months = months;
+        this.payments = payments;
         this.locks = locks;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
@@ -218,7 +222,7 @@ public class PayrollService {
         return saved(payroll);
     }
 
-    /** Thay cả bộ người được đổi việc đóng bảo hiểm trong tháng. */
+    /** Thay cả bộ người được đổi việc đóng bảo hiểm hoặc hoãn trừ tạm ứng trong tháng. */
     @PreAuthorize("hasAuthority('hr.payroll:update') and hasAuthority('hr.salary:read')")
     @Transactional
     public Payroll replaceOverrides(UUID id, long expectedVersion, List<PayrollOverride.Content> overrides) {
@@ -234,6 +238,9 @@ public class PayrollService {
                 problems.add(new InputProblem(i, "employeeId", "Không có nhân viên này."));
             } else if (!seen.add(employee)) {
                 problems.add(new InputProblem(i, "employeeId", "Một người một dòng."));
+            }
+            if (overrides.get(i).contribute() == null && !overrides.get(i).deferAdvance()) {
+                problems.add(new InputProblem(i, "contribute", "Nêu việc đóng bảo hiểm hoặc hoãn trừ tạm ứng."));
             }
         }
         requireNone("overrides", problems);
@@ -293,7 +300,7 @@ public class PayrollService {
      * Duyệt một cấp; đủ cấp thì phát sự kiện hạch toán, bộ hạch toán ghi sổ xong mới {@code POSTED}. Tháng đã chốt giá thành thì không duyệt được: chi
      * phí nhân công của tháng không đổi được nữa. Thứ tự khóa: ngày chốt, rồi tháng lương, rồi bảng lương.
      *
-     * @throws BusinessException {@code PAYROLL_STALE}, {@code COSTING_CLOSED}, lỗi của khung chứng từ
+     * @throws BusinessException {@code PAYROLL_STALE}, {@code PAYROLL_PAID}, {@code COSTING_CLOSED}, lỗi của khung chứng từ
      */
     @PreAuthorize("hasAuthority('hr.payroll:approve')")
     @Transactional
@@ -301,15 +308,27 @@ public class PayrollService {
         Payroll payroll = find(id);
         requireScope(APPROVE, payroll.getOrgUnitId());
         ETags.requireVersion(payroll, expectedVersion);
+        List<UUID> advanceLines = List.of();
         if (payroll.getStatus() == DocumentStatus.PENDING_APPROVAL) {
             dates.requireOpen(payroll.getDocDate());
             months.lockForApproval(payroll.getMonth());
-            if (!payroll.isReversal()) {
-                requireFresh(payroll);
+            UUID original = payroll.getReversalOfId();
+            if (original == null) {
+                advanceLines = requireFresh(payroll).members().stream()
+                        .flatMap(member -> member.advanceLineIds().stream())
+                        .toList();
+            } else {
+                payments.requireUnpaid(original, payroll.getOrgUnitId(), payroll.getMonth());
             }
         }
         if (lifecycle.approve(payroll, comment, exceptionReason) == DocumentStatus.APPROVED) {
             Payroll approved = payrolls.saveAndFlush(payroll);
+            UUID original = approved.getReversalOfId();
+            if (original == null) {
+                payments.deduct(id, advanceLines);
+            } else {
+                payments.releaseAdvances(original);
+            }
             if (!posting.publish(approved)) {
                 lifecycle.markPosted(approved);
             }
@@ -321,7 +340,7 @@ public class PayrollService {
      * Lập phiếu đảo nháp của bảng lương đã ghi sổ, cùng tháng, cùng ngày hạch toán; đi cùng luồng duyệt. Ghi sổ phiếu đảo xong thì tháng mở lại cho
      * bảng công, phiếu báo công đoạn và bảng lương mới.
      *
-     * @throws BusinessException {@code PAYROLL_NOT_REVERSIBLE}, {@code COSTING_CLOSED}
+     * @throws BusinessException {@code PAYROLL_NOT_REVERSIBLE}, {@code PAYROLL_PAID}, {@code COSTING_CLOSED}
      */
     @PreAuthorize("hasAuthority('hr.payroll:create')")
     @Transactional
@@ -337,6 +356,7 @@ public class PayrollService {
                     HrErrorCode.PAYROLL_NOT_REVERSIBLE,
                     "Bảng lương " + original.getDocNo() + " đã có phiếu đảo " + existing + ".");
         });
+        payments.requireUnpaid(id, original.getOrgUnitId(), original.getMonth());
         dates.requireOpen(original.getDocDate());
         Payroll reversal =
                 saved(Payroll.reversalOf(original, note == null ? "Đảo bảng lương " + original.getDocNo() : note));
@@ -441,11 +461,12 @@ public class PayrollService {
     }
 
     /** So số liệu nguồn hiện tại với lúc tính. */
-    private void requireFresh(Payroll payroll) {
-        if (!sources.read(payroll).hash().equals(payroll.getResult().getSourceHash())) {
+    private PayrollSources.Source requireFresh(Payroll payroll) {
+        PayrollSources.Source source = sources.read(payroll);
+        if (!source.hash().equals(payroll.getResult().getSourceHash())) {
             throw new BusinessException(
                     HrErrorCode.PAYROLL_STALE,
-                    "Hợp đồng, bảng công, tiền khoán, tham số hoặc số nhập đã đổi sau lần tính: tính lại rồi trình.");
+                    "Hợp đồng, bảng công, tiền khoán, tạm ứng, tham số hoặc số nhập đã đổi sau lần tính: tính lại rồi trình.");
         }
         // Kết quả tính bằng bản phát hành chưa có dòng chi phí: duyệt thì bảng lương sẽ "Đã ghi sổ" mà không có bút
         // toán.
@@ -453,6 +474,7 @@ public class PayrollService {
             throw new BusinessException(
                     HrErrorCode.PAYROLL_STALE, "Lần tính này chưa có phần chi phí để hạch toán: tính lại rồi trình.");
         }
+        return source;
     }
 
     private static void requirePayDate(YearMonth month, LocalDate payDate) {

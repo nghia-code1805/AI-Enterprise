@@ -61,4 +61,38 @@ public final class PayrollFixtures {
                 .update();
         return id;
     }
+
+    /** Quỹ đang dùng, ghi thẳng. Gọi trong transaction của tenant. */
+    public static UUID cashAccount(JdbcClient jdbc, UUID tenant, UUID orgUnit, String kind, String ledgerAccount) {
+        UUID id = Ids.newId();
+        jdbc.sql("""
+                        insert into fin.cash_account (id, tenant_id, code, name, kind, ledger_account_code, org_unit_id, status,
+                            version, created_at, created_by, updated_at, updated_by)
+                        values (:id, :tenant, :kind, 'Quỹ ' || :kind, :kind, :ledger, :unit, 'ACTIVE', 0, now(), :id, now(), :id)
+                        """)
+                .param("id", id)
+                .param("tenant", tenant)
+                .param("kind", kind)
+                .param("ledger", ledgerAccount)
+                .param("unit", orgUnit)
+                .update();
+        return id;
+    }
+
+    /** Tài khoản nhận lương đang dùng, đổi lần cuối từ lâu. Gọi trong transaction của tenant. */
+    public static UUID bankAccount(JdbcClient jdbc, UUID tenant, UUID employee, String accountNo) {
+        UUID id = Ids.newId();
+        jdbc.sql("""
+                        insert into hr.employee_bank_account (id, tenant_id, employee_id, bank_name, account_no, account_holder,
+                            status, details_changed_at, version, created_at, created_by, updated_at, updated_by)
+                        values (:id, :tenant, :employee, 'Vietcombank', :no, 'NGUOI LAO DONG', 'ACTIVE', '2020-01-01', 0, now(),
+                            :id, now(), :id)
+                        """)
+                .param("id", id)
+                .param("tenant", tenant)
+                .param("employee", employee)
+                .param("no", accountNo)
+                .update();
+        return id;
+    }
 }

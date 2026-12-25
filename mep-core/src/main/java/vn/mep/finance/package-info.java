@@ -12,13 +12,14 @@
  * {@code internal.bank}).<br>
  * Gói con làm tiếp (trong {@code internal}): budget, loan.
  * <p>
- * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}.
+ * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, và gói gốc {@code hr} để trả lương, nộp bảo hiểm và thuế
+ * theo số {@code hr} giữ (ADR 0059).
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
 @ApplicationModule(
         displayName = "Tài chính",
-        allowedDependencies = {"platform", "platform :: kernel", "masterdata"})
+        allowedDependencies = {"platform", "platform :: kernel", "masterdata", "hr"})
 @NullMarked
 package vn.mep.finance;
 

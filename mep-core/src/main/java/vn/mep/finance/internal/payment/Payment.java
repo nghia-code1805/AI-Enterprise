@@ -2,7 +2,10 @@ package vn.mep.finance.internal.payment;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -24,7 +27,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
- * Phiếu chi trả tiền nhà cung cấp, ánh xạ {@code fin.payment} (ADR 0036): chứng từ loại {@value SupplierPaymentMade#DOCUMENT_TYPE},
+ * Phiếu chi trả tiền nhà cung cấp, và trả lương, bảo hiểm, thuế theo {@link PaymentKind} (ADR 0059); ánh xạ {@code fin.payment} (ADR 0036): chứng từ loại {@value SupplierPaymentMade#DOCUMENT_TYPE},
  * số {@code PC-<năm>-<6 chữ số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL}, chọn luồng duyệt theo số tiền chi. Phiếu
  * còn nháp chính là đề nghị chi. Số tiền là số thực chi; các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng, phần còn lại là
  * tiền ứng trước cho nhà cung cấp.
@@ -41,8 +44,16 @@ public class Payment extends DocumentEntity {
     @Column(name = "cash_account_id", nullable = false)
     private UUID cashAccountId;
 
-    @Column(name = "supplier_id", nullable = false)
-    private UUID supplierId;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false, updatable = false)
+    private PaymentKind kind = PaymentKind.SUPPLIER;
+
+    /** Bắt buộc với phiếu chi nhà cung cấp, trống với các loại khác. */
+    @Column(name = "supplier_id")
+    private @Nullable UUID supplierId;
+
+    @Embedded
+    private @Nullable PaymentPayroll payroll;
 
     @Column(name = "payee_name", nullable = false, length = 200)
     private String payeeName;
@@ -92,17 +103,19 @@ public class Payment extends DocumentEntity {
             UUID orgUnitId,
             LocalDate docDate,
             UUID cashAccountId,
-            UUID supplierId,
+            PaymentKind kind,
+            @Nullable UUID supplierId,
             String payeeName,
             @Nullable PayeeAccount payeeAccount,
             BigDecimal amount,
-            String description) {
+            String description,
+            @Nullable PaymentPayroll payroll) {
 
         Header {
             Objects.requireNonNull(orgUnitId, "orgUnitId");
             Objects.requireNonNull(docDate, "docDate");
             Objects.requireNonNull(cashAccountId, "cashAccountId");
-            Objects.requireNonNull(supplierId, "supplierId");
+            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(payeeName, "payeeName");
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(description, "description");
@@ -112,7 +125,6 @@ public class Payment extends DocumentEntity {
     /** Dành cho JPA. */
     protected Payment() {
         this.cashAccountId = new UUID(0, 0);
-        this.supplierId = new UUID(0, 0);
         this.payeeName = "";
         this.amount = BigDecimal.ZERO;
         this.description = "";
@@ -121,11 +133,13 @@ public class Payment extends DocumentEntity {
     /** Phiếu chi nháp mới với các dòng {@code lines} (đánh số từ 1). */
     Payment(Header header, List<PaymentLine.Content> lines) {
         super(header.orgUnitId(), header.docDate(), RetentionClass.R10);
+        this.kind = header.kind();
         this.cashAccountId = header.cashAccountId();
         this.supplierId = header.supplierId();
         this.payeeName = header.payeeName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
+        this.payroll = header.payroll();
         applyPayee(header.payeeAccount());
         replaceLines(lines);
     }
@@ -170,6 +184,11 @@ public class Payment extends DocumentEntity {
         content.put("description", description);
         content.put(
                 "lines", sortedLines().stream().map(PaymentLine::contentForHash).toList());
+        // Chỉ thêm khóa cho loại mới: mã băm của phiếu chi nhà cung cấp đã ghi sổ giữ nguyên.
+        if (kind != PaymentKind.SUPPLIER) {
+            content.put("kind", kind);
+            content.put("payroll", payroll().contentForHash());
+        }
         return content;
     }
 
@@ -177,8 +196,17 @@ public class Payment extends DocumentEntity {
         return cashAccountId;
     }
 
-    public UUID getSupplierId() {
+    public PaymentKind getKind() {
+        return kind;
+    }
+
+    public @Nullable UUID getSupplierId() {
         return supplierId;
+    }
+
+    /** Phần riêng của phiếu chi lương, bảo hiểm, thuế; rỗng với phiếu chi nhà cung cấp. */
+    PaymentPayroll payroll() {
+        return payroll == null ? new PaymentPayroll(null, null, null) : payroll;
     }
 
     public String getPayeeName() {
@@ -225,9 +253,9 @@ public class Payment extends DocumentEntity {
         return lines.stream().map(PaymentLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** Phần chưa phân bổ: tiền ứng trước cho nhà cung cấp. */
+    /** Phần chưa phân bổ: tiền ứng trước cho nhà cung cấp; loại khác thì luôn 0. */
     public BigDecimal unallocatedAmount() {
-        return amount.subtract(allocatedAmount());
+        return kind == PaymentKind.SUPPLIER ? amount.subtract(allocatedAmount()) : BigDecimal.ZERO;
     }
 
     /** Bản chụp tài khoản nhận tiền; {@code null} khi chi tiền mặt. */
@@ -254,6 +282,7 @@ public class Payment extends DocumentEntity {
         this.payeeName = header.payeeName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
+        this.payroll = header.payroll();
         this.extraApprovalLevels = 0;
         applyPayee(header.payeeAccount());
     }

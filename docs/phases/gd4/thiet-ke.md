@@ -263,7 +263,7 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 | `hr.salary_payout`, `_line` | Đợt chi, không phải chứng từ: bảng lương, cách trả (`BANK`, `CASH`), từng người, số tiền, bản chụp tài khoản; `OPEN` → `CLAIMED` → `PAID`, hoặc `CANCELLED`; dòng `RETURNED` khi ngân hàng trả lại |
 | `hr.contribution_payment` | Chỉ thêm: pháp nhân, tháng, số nộp BHXH, BHYT, BHTN, KPCĐ, thuế, phiếu chi |
 | `fin.payment` | thêm `kind`, `payable_id`, `period_month`; `supplier_id` thành tùy chọn, bắt buộc với `SUPPLIER` |
-| `fin.payment_contribution` | Năm số của phiếu nộp bảo hiểm và thuế |
+| (cột của `fin.payment`) | Năm số của phiếu nộp bảo hiểm và thuế |
 
 - Đợt `BANK` chi từ quỹ ngân hàng, đợt `CASH` từ quỹ tiền mặt. Số tiền phiếu chi luôn bằng tổng đợt.
 - Trình phiếu chi: `claimPayable` (đợt sang `CLAIMED`), so bản chụp tài khoản. Duyệt mỗi cấp so lại; cấp cuối `settlePayable`. Trả về nháp hoặc xóa nháp: `releasePayable`.
@@ -272,6 +272,20 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 - **FIN-SAL** (`fin.SalaryPaid`): Nợ 334 `salaryAmount`, 3383, 3384, 3386, 3382, 3335 theo năm trường / Có `cashAccountCode`. Dòng 0 đồng bị bỏ.
 - **Đối chiếu** `GET /api/payroll-reconciliation?date=` (`accounting`): số dư 334, 3335, 3382, 3383, 3384, 3386 so với `HrApi.payrollBalances`, kèm số dư đầu kỳ và số sự kiện lương chưa hạch toán.
 - Báo cáo B03 giữ nguyên cách phân loại: 334 vào chỉ tiêu 03; 338 và 3335 vào 07 **[CM]**.
+
+**Khi cài đặt (lát 5):**
+
+- Năm số nộp là năm cột của chính `fin.payment`, không có bảng `fin.payment_contribution`: một phiếu nộp luôn có đúng một bộ số.
+- `fin.payment` có thêm `late_reason`: lý do chi phần còn lại sau tháng trả dự kiến, 10–500 ký tự.
+- Đợt chi dùng quyền của bảng lương: xem số tổng `hr.payroll:read`; lập, hủy, ghi trả lại `hr.payroll:update`; mọi thao tác thấy số của từng người cần thêm `hr.salary:read`. Danh sách Excel đủ số tài khoản cần `hr.payroll:export`, `hr.salary:read` và `hr.employee-bank-account:read`; màn hình chỉ hiện bốn số cuối.
+- Tạm ứng trừ vào bảng lương của tháng có ngày chi: `paid_on` không sau ngày cuối tháng lương, chưa bảng lương nào trừ, cùng pháp nhân. Dòng tạm ứng vào mã băm nguồn, nên chi thêm tạm ứng sau khi tính là phải tính lại. Người có tạm ứng mà tháng đó không có hợp đồng hay tiền khoán thì không tự vào bảng lương.
+- Hoãn trừ là cột `defer_advance` của `hr.payroll_override`; `contribute` thành tùy chọn, mỗi dòng cần ít nhất một trong hai.
+- Đợt chi còn `OPEN` cũng chặn đảo bảng lương, không chỉ đợt đã trả: hủy đợt trước.
+- Tài khoản nhận của đợt chi chụp lúc lập đợt; của tạm ứng chụp lúc trình phiếu chi, trả về nháp thì bỏ bản chụp.
+- Tài khoản đổi trong bảy ngày không thêm cấp duyệt như phiếu chi nhà cung cấp; người duyệt thấy số người ở `GET /api/payments/{id}/payable`.
+- Tiền ngân hàng trả lại: nhân sự ghi `RETURNED`, kế toán lập phiếu kế toán Nợ 112 / Có 334. Chưa lập phiếu này thì đối chiếu lệch đúng số đó.
+- Đối chiếu tính ở sổ cái theo tài khoản của danh mục, bỏ phần bút toán `OPENING`. Phiếu kế toán ghi tay vào 334, 3335, 338x hiện ở cột chênh lệch.
+- Chưa có đường hủy tạm ứng đã duyệt mà không chi, và chưa đảo được phiếu chi lương.
 
 ## 9. Quyền, vai trò, tham số
 

@@ -28,6 +28,8 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.hr.PieceworkSource;
 import vn.mep.hr.PieceworkSource.PieceworkTotal;
+import vn.mep.hr.internal.PayrollPayments;
+import vn.mep.hr.internal.PayrollPayments.DueAdvance;
 import vn.mep.hr.internal.PostedTimesheets;
 import vn.mep.hr.internal.calendar.DayType;
 import vn.mep.hr.internal.calendar.PayrollSetting;
@@ -53,7 +55,7 @@ import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.MasterDataApi;
 
 /**
- * Đọc mọi đầu vào của một bảng lương: tham số, lịch, khoản lương, hợp đồng, bảng công, tiền khoán, người phụ thuộc, số nhập tay. Lúc tính, lúc trình và
+ * Đọc mọi đầu vào của một bảng lương: tham số, lịch, khoản lương, hợp đồng, bảng công, tiền khoán, người phụ thuộc, tạm ứng đã chi, số nhập tay. Lúc tính, lúc trình và
  * mỗi lần duyệt đều đọc qua đây nên {@link Source#hash()} khác nhau nghĩa là số liệu nguồn đã đổi (ADR 0058).
  */
 @Component
@@ -66,6 +68,7 @@ class PayrollSources {
     private final ContractTimeline contracts;
     private final PostedTimesheets timesheets;
     private final PieceworkSource piecework;
+    private final PayrollPayments payments;
     private final MasterDataApi masterData;
     private final JdbcClient jdbc;
     private final JsonMapper json;
@@ -77,6 +80,7 @@ class PayrollSources {
             ContractTimeline contracts,
             PostedTimesheets timesheets,
             PieceworkSource piecework,
+            PayrollPayments payments,
             MasterDataApi masterData,
             JdbcClient jdbc,
             JsonMapper json) {
@@ -86,6 +90,7 @@ class PayrollSources {
         this.contracts = contracts;
         this.timesheets = timesheets;
         this.piecework = piecework;
+        this.payments = payments;
         this.masterData = masterData;
         this.jdbc = jdbc;
         this.json = json.rebuild()
@@ -97,6 +102,7 @@ class PayrollSources {
      * Một người của bảng lương.
      *
      * @param contractIds các bản hợp đồng đã dùng
+     * @param advanceLineIds dòng tạm ứng trừ vào tháng này
      * @param issues      vấn đề thấy ngay khi đọc nguồn, ngoài những gì phép tính tự thấy
      * @param snapshot    JSON của mọi thứ ở trên
      */
@@ -106,6 +112,7 @@ class PayrollSources {
             @Nullable CostGroup costGroup,
             Person person,
             List<UUID> contractIds,
+            List<UUID> advanceLineIds,
             List<Issue> issues,
             String snapshot) {}
 
@@ -156,13 +163,13 @@ class PayrollSources {
         payroll.inputs()
                 .forEach(input -> monthly.computeIfAbsent(input.employeeId(), id -> new TreeMap<>())
                         .put(input.componentCode(), input.amount()));
-        Map<UUID, Boolean> contribute = payroll.overrides().stream()
-                .collect(Collectors.toMap(PayrollOverride.Content::employeeId, PayrollOverride.Content::contribute));
+        Map<UUID, PayrollOverride.Content> overrides = payroll.overrides().stream()
+                .collect(Collectors.toMap(PayrollOverride.Content::employeeId, override -> override));
 
         Set<UUID> candidates = new TreeSet<>(segments.keySet());
         candidates.addAll(pieces.keySet());
         candidates.addAll(monthly.keySet());
-        candidates.addAll(contribute.keySet());
+        candidates.addAll(overrides.keySet());
         Map<UUID, Optional<UUID>> entityOfUnit = new HashMap<>();
         List<Staff> people = staff(candidates).stream()
                 .filter(person -> belongs(person, segments.get(person.id()), legalEntity, entityOfUnit))
@@ -180,11 +187,16 @@ class PayrollSources {
         Map<UUID, String> codes = componentCodes();
         Map<UUID, Optional<WageRegionCode>> regions = new HashMap<>();
         WorkCalendar calendar = calendars.between(from, to);
+        Map<UUID, List<DueAdvance>> advances = payments.dueAdvances(legalEntity, to, ids);
 
         List<Member> members = new ArrayList<>();
         for (Staff person : people) {
             List<Segment> own = segments.getOrDefault(person.id(), List.of());
             List<PieceworkTotal> ownPieces = pieces.getOrDefault(person.id(), List.of());
+            PayrollOverride.Content override = overrides.get(person.id());
+            List<DueAdvance> ownAdvances = override != null && override.deferAdvance()
+                    ? List.of()
+                    : advances.getOrDefault(person.id(), List.of());
             Person input = new Person(
                     person.hireDate(),
                     regions.computeIfAbsent(person.orgUnitId(), unit -> calendars.regionOf(unit, to))
@@ -197,8 +209,8 @@ class PayrollSources {
                     monthly.getOrDefault(person.id(), Map.of()),
                     dependents.getOrDefault(person.id(), 0),
                     overtimeBefore.getOrDefault(person.id(), BigDecimal.ZERO),
-                    contribute.get(person.id()),
-                    BigDecimal.ZERO);
+                    override == null ? null : override.contribute(),
+                    ownAdvances.stream().map(DueAdvance::amount).reduce(BigDecimal.ZERO, BigDecimal::add));
             List<UUID> contractIds = own.stream().map(Segment::contractId).toList();
             List<Issue> issues = issues(person.costGroup(), input, reportedHours(ownPieces), calendar);
             Map<String, @Nullable Object> snapshot = new LinkedHashMap<>();
@@ -214,6 +226,7 @@ class PayrollSources {
                     person.costGroup(),
                     input,
                     contractIds,
+                    ownAdvances.stream().map(DueAdvance::lineId).toList(),
                     issues,
                     json.writeValueAsString(snapshot)));
         }

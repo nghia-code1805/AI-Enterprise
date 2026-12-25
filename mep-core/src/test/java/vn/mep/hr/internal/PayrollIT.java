@@ -10,6 +10,7 @@ import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.YearMonth;
@@ -77,11 +78,19 @@ class PayrollIT {
         "hr.dependent:update",
         "hr.timesheet:read",
         "hr.timesheet:create",
+        "hr.salary-advance:read",
+        "hr.salary-advance:create",
         "platform.import-batch:read",
         "platform.import-batch:create",
         "platform.import-batch:post"
     };
-    private static final String[] APPROVER = {"hr.payroll:read", "hr.payroll:approve", "hr.timesheet:approve"};
+    private static final String[] APPROVER = {
+        "hr.payroll:read",
+        "hr.payroll:approve",
+        "hr.timesheet:approve",
+        "hr.salary-advance:read",
+        "hr.salary-advance:approve"
+    };
 
     @Autowired
     MockMvc mvc;
@@ -300,6 +309,179 @@ class PayrollIT {
                         .list()))
                 .as("chỉ bảng công do test ghi thẳng, không có mã băm; bảng lương và phiếu đảo băm lại vẫn khớp")
                 .containsExactly("TIMESHEET");
+    }
+
+    @Test
+    void advancesPayoutsAndContributionsBringEveryPayableBackToZero() {
+        company();
+        books();
+        UUID nv01 = employee("NV01", 20_000_000, "ADMIN");
+        UUID nv02 = employee("NV02", 30_000_000, "SALES");
+        dependent(nv02);
+        timesheet(List.of(nv01, nv02), 31);
+        UUID bank = cashAccount("BANK", "112");
+        UUID cash = cashAccount("CASH", "111");
+        bankAccount(nv01);
+
+        String advance = ok(postJson(
+                        "/api/salary-advances",
+                        "{\"orgUnitId\":\"" + entity + "\",\"docDate\":\"2027-01-10\",\"method\":\"BANK\",\"lines\":"
+                                + "[{\"employeeId\":\"" + nv01 + "\",\"amount\":\"2000000\"}]}"))
+                .text("id");
+        Reply waiting = call(staff, postJson("/api/salary-advances/" + advance + "/submit", "{}"), STAFF);
+        assertThat(waiting.text("status")).as(waiting.body().toString()).isEqualTo("PENDING_APPROVAL");
+        assertThat(call(
+                                head,
+                                withMatch(postJson("/api/salary-advances/" + advance + "/approve", "{}"), waiting),
+                                APPROVER)
+                        .text("docNo"))
+                .isEqualTo("TUL-2027-000001");
+        pay("SALARY_ADVANCE", bank, "2027-01-15", "2000000", "\"payableId\":\"" + advance + "\"");
+        assertThat(entry("FIN-SAL")).containsExactlyInAnyOrder("334 2000000", "112 -2000000");
+
+        Reply deferred = call(
+                staff,
+                withMatch(put(path(create()) + "/overrides"), reload(onlyPayroll()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"overrides\":[{\"employeeId\":\"" + nv01
+                                + "\",\"deferAdvance\":true,\"reason\":\"Người lao động xin trừ tháng sau\"}]}"),
+                STAFF);
+        assertThat(deferred.status()).as(deferred.body().toString()).isEqualTo(200);
+        assertThat(net(calculated(deferred), nv01)).isEqualTo("17780000");
+        Reply entered = call(
+                staff,
+                withMatch(put(path(deferred) + "/overrides"), reload(deferred))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"overrides\":[]}"),
+                STAFF);
+        Reply first = approved(calculated(entered));
+        assertThat(net(first, nv01)).as("đã trừ tạm ứng").isEqualTo("15780000");
+        assertThat(count("select count(*) from hr.salary_advance_line where deducted_payroll_id is not null"))
+                .isEqualTo(1);
+        drain();
+        approved(reverse(first));
+        drain();
+        assertThat(count("select count(*) from hr.salary_advance_line where deducted_payroll_id is not null"))
+                .as("đảo bảng lương thì tạm ứng chờ bảng lương khác")
+                .isZero();
+        Reply payroll = approved(calculated(create()));
+        drain();
+        assertThat(net(payroll, nv01)).isEqualTo("15780000");
+        assertThat(reconciliation("2027-01-31").text("matched")).isEqualTo("true");
+
+        String byBank = payout(payroll, "BANK");
+        String byCash = payout(payroll, "CASH");
+        assertThat(reverse(payroll).text("code")).isEqualTo("MEP-HR-PAYROLL-PAID");
+        pay("SALARY", bank, "2027-01-31", "15780000", "\"payableId\":\"" + byBank + "\"");
+        pay("SALARY", cash, "2027-01-31", net(payroll, nv02), "\"payableId\":\"" + byCash + "\"");
+        JsonNode due = call(
+                        staff,
+                        get("/api/payments/contributions-due?orgUnitId=" + entity + "&month=2027-01-01"),
+                        "finance.payment:create")
+                .body();
+        BigDecimal tax = new BigDecimal(due.path("incomeTax").asString(""));
+        pay(
+                "INCOME_TAX",
+                bank,
+                "2027-01-31",
+                tax.toPlainString(),
+                contribution("0", "0", "0", "0", tax.toPlainString()));
+        List<String> parts = List.of("socialInsurance", "healthInsurance", "unemploymentInsurance", "unionFee").stream()
+                .map(part -> due.path(part).asString(""))
+                .toList();
+        BigDecimal insurance = parts.stream().map(BigDecimal::new).reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(insurance).isEqualByComparingTo("17000000");
+        pay(
+                "INSURANCE",
+                bank,
+                "2027-01-31",
+                insurance.toPlainString(),
+                contribution(parts.get(0), parts.get(1), parts.get(2), parts.get(3), "0"));
+
+        Reply done = reconciliation("2027-01-31");
+        assertThat(done.text("matched")).as(done.body().toString()).isEqualTo("true");
+        assertThat(done.text("waitingEvents")).isEqualTo("0");
+        assertThat(done.body().path("accounts")).hasSize(6).allSatisfy(account -> {
+            assertThat(account.path("ledgerBalance").asString("")).isEqualTo("0");
+            assertThat(account.path("payrollBalance").asString("")).isEqualTo("0");
+        });
+        assertThat(balances()).doesNotContainKeys("334", "3335", "3382", "3383", "3384", "3386");
+        Reply before = reconciliation("2027-01-20");
+        assertThat(before.text("matched")).as("giữa tháng, mới chi tạm ứng").isEqualTo("true");
+        assertThat(before.body().path("accounts").path(0).path("ledgerBalance").asString(""))
+                .isEqualTo("-2000000");
+    }
+
+    private Reply onlyPayroll() {
+        String id = tx(() -> jdbc.sql("select cast(id as text) from hr.payroll")
+                .query(String.class)
+                .single());
+        return new Reply(200, json.readTree("{\"id\":\"" + id + "\"}"), null);
+    }
+
+    private String net(Reply payroll, UUID employee) {
+        return tx(() -> jdbc.sql("""
+                        select cast(net as text) from hr.payslip where payroll_id = :payroll and employee_id = :employee
+                        """)
+                .param("payroll", UUID.fromString(payroll.text("id")))
+                .param("employee", employee)
+                .query(String.class)
+                .single());
+    }
+
+    private String payout(Reply payroll, String method) {
+        return ok(postJson(
+                        "/api/salary-payouts",
+                        "{\"payrollId\":\"" + payroll.text("id") + "\",\"method\":\"" + method + "\"}"))
+                .body()
+                .path("payout")
+                .path("id")
+                .asString("");
+    }
+
+    private static String contribution(String si, String hi, String ui, String union, String tax) {
+        return "\"contribution\":{\"month\":\"2027-01-01\",\"socialInsurance\":\"" + si + "\",\"healthInsurance\":\""
+                + hi
+                + "\",\"unemploymentInsurance\":\"" + ui + "\",\"unionFee\":\"" + union + "\",\"incomeTax\":\"" + tax
+                + "\"}";
+    }
+
+    /** Phiếu chi từ lúc lập tới lúc bộ hạch toán ghi sổ. */
+    private void pay(String kind, UUID cashAccount, String date, String amount, String detail) {
+        String[] maker = {"finance.payment:read", "finance.payment:create"};
+        Reply draft = call(
+                staff,
+                postJson(
+                        "/api/payments",
+                        "{\"orgUnitId\":\"" + entity + "\",\"docDate\":\"" + date + "\",\"cashAccountId\":\""
+                                + cashAccount
+                                + "\",\"kind\":\"" + kind + "\",\"payeeName\":\"Người lao động\",\"amount\":\"" + amount
+                                + "\",\"description\":\"Chi lương\",\"lines\":[]," + detail + "}"),
+                maker);
+        assertThat(draft.status()).as(draft.body().toString()).isEqualTo(201);
+        String payment = "/api/payments/" + draft.text("id");
+        Reply waiting = call(staff, postJson(payment + "/submit", "{}"), maker);
+        assertThat(waiting.text("status")).as(waiting.body().toString()).isEqualTo("PENDING_APPROVAL");
+        Reply approved = call(
+                head,
+                withMatch(postJson(payment + "/approve", "{}"), waiting),
+                "finance.payment:read",
+                "finance.payment:approve");
+        assertThat(approved.status()).as(approved.body().toString()).isEqualTo(200);
+        drain();
+        assertThat(call(staff, get(payment), maker).text("status")).isEqualTo("POSTED");
+    }
+
+    private Reply reconciliation(String date) {
+        return call(staff, get("/api/payroll-reconciliation?date=" + date), "accounting.payroll-reconciliation:read");
+    }
+
+    private UUID cashAccount(String kind, String ledgerAccount) {
+        return tx(() -> PayrollFixtures.cashAccount(jdbc, tenant, entity, kind, ledgerAccount));
+    }
+
+    private void bankAccount(UUID employee) {
+        tx(() -> PayrollFixtures.bankAccount(jdbc, tenant, employee, "0011000001"));
     }
 
     @Test

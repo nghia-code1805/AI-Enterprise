@@ -233,6 +233,7 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-FIN-STATEMENT-DUPLICATE` | 409 | Sao kê đã được nhập | Số hiệu sao kê đã có ở cùng tài khoản ngân hàng (không phân biệt hoa thường) hoặc một số tham chiếu giao dịch đã có ở sao kê khác của tài khoản đó (ADR 0037). | Không nhập lại; sao kê chồng kỳ thì nhập phần chưa có. |
 | `MEP-FIN-MATCH-INVALID` | 422 | Không khớp được dòng sao kê | Khớp, bỏ qua hoặc bỏ khớp sai trạng thái dòng, phiếu thuộc quỹ khác, sai chiều (thu khớp tiền vào, chi khớp tiền ra), khác số tiền, chưa duyệt, hoặc đã khớp dòng khác (ADR 0037). | Chọn phiếu từ gợi ý của dòng; bỏ khớp dòng cũ trước khi khớp lại. |
 | `MEP-FIN-PAYEE-CHANGED` | 409 | Tài khoản nhận tiền đã đổi từ lúc lập phiếu chi | Tài khoản ngân hàng của nhà cung cấp được đổi (ngân hàng, số tài khoản, chủ tài khoản) sau khi phiếu chi chép bản chụp; kiểm lúc trình và lúc duyệt (ADR 0036). | Trả phiếu về nháp, lưu lại phiếu để chép tài khoản mới (người duyệt nên xác minh với nhà cung cấp) rồi trình lại. |
+| `MEP-FIN-PAYROLL-DATE` | 422 | Ngày chi lương ngoài tháng trả dự kiến | Phiếu chi lương có ngày khác tháng trả dự kiến của bảng lương, vì thuế TNCN đã tính theo tháng đó (ADR 0059); phần còn lại chi muộn mà chưa nêu lý do. | Chọn ngày trong tháng trả dự kiến; chi phần còn lại sau tháng đó thì nêu `lateReason`. |
 
 ## Mã lỗi của kho (nhóm `INV`)
 
@@ -350,6 +351,12 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-PAYROLL-STALE` | 409 | Bảng lương không còn khớp số liệu nguồn | Hợp đồng, bảng công, tiền khoán, người phụ thuộc, tham số hoặc số nhập đổi sau lần tính, thấy lúc trình hoặc duyệt. | Đang chờ duyệt thì trả về nháp; tính lại rồi trình. |
 | `MEP-HR-PAYROLL-CLOSED` | 409 | Bảng lương của tháng đã duyệt | Ghi sổ hoặc đảo bảng công, phiếu báo công đoạn có người mà bảng lương của tháng đã duyệt. | Điều chỉnh bằng khoản truy lĩnh, truy thu của tháng sau, hoặc đảo bảng lương trước. |
 | `MEP-HR-PAYROLL-NOT-REVERSIBLE` | 409 | Không đảo được bảng lương | Bảng lương chưa ghi sổ, là phiếu đảo, hoặc đã có phiếu đảo. | Chờ bộ hạch toán ghi đủ bút toán; đã có phiếu đảo thì duyệt phiếu đó. |
+| `MEP-HR-PAYROLL-PAID` | 409 | Bảng lương đã chi | Đảo bảng lương khi còn người nằm trong đợt chi chưa hủy, hoặc bảo hiểm, thuế của tháng đã nộp (ADR 0059). | Đợt chi chưa trả thì hủy; đã trả thì điều chỉnh bằng khoản truy lĩnh, truy thu của tháng sau. |
+| `MEP-HR-ADVANCE-INVALID` | 422 | Tạm ứng lương không hợp lệ | Đơn vị không phải pháp nhân, người không làm việc ở ngày tạm ứng hoặc thuộc pháp nhân khác, trùng người, số tiền sai, trả chuyển khoản mà thiếu tài khoản; `errors[]` nêu từng dòng. | Sửa các dòng được nêu rồi gửi lại. |
+| `MEP-HR-PAYOUT-INVALID` | 422 | Đợt chi lương không hợp lệ | Bảng lương chưa ghi sổ hoặc có phiếu đảo; người đã nằm trong đợt chi khác, không có thực nhận hoặc thiếu tài khoản; ngày trả lại trước ngày chi. | Bỏ người được nêu, hoặc bổ sung tài khoản nhận lương. |
+| `MEP-HR-PAYABLE-NOT-OPEN` | 409 | Khoản phải trả không còn mở | Đợt chi hoặc tạm ứng đã trả hay đang được phiếu chi khác giữ; hủy đợt chi đang có phiếu chi giữ; ghi trả lại cho dòng chưa trả. | Tải lại; phiếu chi đang chờ duyệt thì trả về nháp trước. |
+| `MEP-HR-PAYEE-CHANGED` | 409 | Tài khoản nhận lương đã đổi | Tài khoản của người trong đợt chi hoặc tạm ứng đổi, thiếu hoặc ngừng dùng sau khi chép bản chụp; kiểm lúc trình và mỗi lần duyệt phiếu chi. | Trả phiếu chi về nháp; đợt chi thì nhân sự hủy rồi lập lại, tạm ứng thì trình lại phiếu chi. |
+| `MEP-HR-CONTRIBUTION-EXCEEDS` | 409 | Vượt số còn phải nộp | Phiếu nộp bảo hiểm, thuế được duyệt khi số còn phải nộp của tháng đã giảm (phiếu khác vừa nộp, bảng lương bị đảo). | Trả phiếu chi về nháp, xem lại số còn phải nộp. |
 
 ## Mã lỗi của chất lượng (nhóm `QMS`)
 

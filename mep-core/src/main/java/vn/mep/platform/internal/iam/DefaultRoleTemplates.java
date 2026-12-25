@@ -274,6 +274,8 @@ public final class DefaultRoleTemplates {
                             "hr.payroll:create",
                             "hr.payroll:update",
                             "hr.payroll:export",
+                            "hr.salary-advance:read",
+                            "hr.salary-advance:create",
                             "masterdata.org-unit:read")),
             new Template(
                     HR_MANAGER,
@@ -294,6 +296,8 @@ public final class DefaultRoleTemplates {
                             "hr.leave:approve",
                             "hr.payroll:read",
                             "hr.payroll:approve",
+                            "hr.salary-advance:read",
+                            "hr.salary-advance:approve",
                             "masterdata.org-unit:read")),
             new Template(
                     "Kế toán viên",
@@ -350,6 +354,7 @@ public final class DefaultRoleTemplates {
                             "accounting.financial-statement:read",
                             "accounting.financial-statement:export",
                             "accounting.inventory-reconciliation:read",
+                            "accounting.payroll-reconciliation:read",
                             "manufacturing.planned-cost:read",
                             "manufacturing.planned-cost:create",
                             "masterdata.currency:read",
@@ -443,6 +448,7 @@ public final class DefaultRoleTemplates {
                             "accounting.financial-statement:read",
                             "accounting.financial-statement:export",
                             "accounting.inventory-reconciliation:read",
+                            "accounting.payroll-reconciliation:read",
                             "platform.document-integrity:read",
                             "masterdata.currency:read",
                             "masterdata.currency:create",

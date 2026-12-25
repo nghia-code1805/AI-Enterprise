@@ -25,6 +25,10 @@ public enum FinanceErrorCode implements ErrorCode {
 
     /** Tài khoản ngân hàng nhận tiền đã đổi từ lúc lập phiếu chi (bản chụp không còn khớp). */
     PAYEE_CHANGED("MEP-FIN-PAYEE-CHANGED", 409, "Tài khoản nhận tiền đã đổi từ lúc lập phiếu chi"),
+
+    /** Phiếu chi lương có ngày ngoài tháng trả dự kiến của bảng lương. */
+    PAYROLL_DATE("MEP-FIN-PAYROLL-DATE", 422, "Ngày chi lương ngoài tháng trả dự kiến"),
+
     /** Sao kê không hợp lệ: số dư cuối không khớp tiền vào, tiền ra, số tham chiếu trùng trong cùng sao kê. */
     STATEMENT_INVALID("MEP-FIN-STATEMENT-INVALID", 422, "Sao kê không hợp lệ"),
     /** Sao kê (số hiệu) hoặc giao dịch (số tham chiếu ngân hàng) đã được nhập cho tài khoản này. */

@@ -118,7 +118,10 @@ public class PayrollController {
                                 .toList(),
                         entries.overrides().stream()
                                 .map(override -> new PayrollOverrideItem(
-                                        override.employeeId(), override.contribute(), override.reason()))
+                                        override.employeeId(),
+                                        override.contribute(),
+                                        override.deferAdvance(),
+                                        override.reason()))
                                 .toList()));
     }
 
@@ -140,7 +143,7 @@ public class PayrollController {
                         .toList()));
     }
 
-    /** Thay cả bộ người được đổi việc đóng bảo hiểm trong tháng. */
+    /** Thay cả bộ người được đổi việc đóng bảo hiểm hoặc hoãn trừ tạm ứng trong tháng. */
     @PutMapping("/{id}/overrides")
     public ResponseEntity<PayrollView> replaceOverrides(
             @PathVariable UUID id,
@@ -153,6 +156,7 @@ public class PayrollController {
                         .map(override -> new PayrollOverride.Content(
                                 override.employeeId(),
                                 override.contribute(),
+                                Boolean.TRUE.equals(override.deferAdvance()),
                                 override.reason().strip()))
                         .toList()));
     }
@@ -324,10 +328,14 @@ public class PayrollController {
     public record PayrollOverridesRequest(
             @NotNull @Size(max = 10000) List<@NotNull @Valid PayrollOverrideItem> overrides) {}
 
-    /** {@code contribute} là có đóng bảo hiểm trong tháng hay không, thay cho cách đếm ngày không hưởng lương. */
+    /**
+     * {@code contribute} là có đóng bảo hiểm trong tháng hay không, thay cho cách đếm ngày không hưởng lương; {@code deferAdvance} là chưa trừ tạm ứng
+     * ở tháng này. Cần ít nhất một trong hai.
+     */
     public record PayrollOverrideItem(
             @NotNull UUID employeeId,
-            @NotNull Boolean contribute,
+            @Nullable Boolean contribute,
+            @Nullable Boolean deferAdvance,
             @NotBlank @Size(min = 10, max = 500) String reason) {}
 
     public record PayrollEntriesView(List<PayrollInputItem> inputs, List<PayrollOverrideItem> overrides) {}

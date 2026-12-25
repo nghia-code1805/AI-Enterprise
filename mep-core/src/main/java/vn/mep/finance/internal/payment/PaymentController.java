@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -25,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.hr.ContributionAmounts;
+import vn.mep.hr.SalaryPayable;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -33,7 +36,7 @@ import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
 
 /**
- * Phiếu chi tiền nhà cung cấp FIN-PAY ({@code /api/payments}, ADR 0036). Quyền kiểm ở {@link PaymentService}; sửa, xóa, duyệt và
+ * Phiếu chi ({@code /api/payments}): trả nhà cung cấp FIN-PAY (ADR 0036), trả lương, bảo hiểm, thuế FIN-SAL (ADR 0059). Quyền kiểm ở {@link PaymentService}; sửa, xóa, duyệt và
  * trả về cần {@code If-Match}.
  */
 @RestController
@@ -128,12 +131,36 @@ public class PaymentController {
         return service.history(id);
     }
 
+    /** Đợt chi lương và tạm ứng đang chờ chi, chỉ số tổng. */
+    @GetMapping("/payables")
+    public List<SalaryPayable> payables() {
+        return service.openPayables();
+    }
+
+    /** Khoản phải trả của một phiếu chi lương hoặc tạm ứng. */
+    @GetMapping("/{id}/payable")
+    public SalaryPayable payable(@PathVariable UUID id) {
+        return service.payable(id);
+    }
+
+    /** Số còn phải nộp của pháp nhân trong tháng lương chứa ngày {@code month}. */
+    @GetMapping("/contributions-due")
+    public ContributionAmounts contributionsDue(
+            @RequestParam UUID orgUnitId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate month) {
+        return service.contributionsDue(orgUnitId, YearMonth.from(month));
+    }
+
     private static PaymentService.PaymentContent content(PaymentWriteRequest request) {
+        PaymentKind kind = request.kind();
+        String lateReason = request.lateReason();
+        PaymentContributionRequest contribution = request.contribution();
         return new PaymentService.PaymentContent(
                 Objects.requireNonNull(request.orgUnitId(), "orgUnitId"),
                 Objects.requireNonNull(request.docDate(), "docDate"),
                 Objects.requireNonNull(request.cashAccountId(), "cashAccountId"),
-                Objects.requireNonNull(request.supplierId(), "supplierId"),
+                kind == null ? PaymentKind.SUPPLIER : kind,
+                request.supplierId(),
                 request.payeeName().strip(),
                 request.supplierBankAccountId(),
                 Objects.requireNonNull(request.amount(), "amount"),
@@ -143,7 +170,19 @@ public class PaymentController {
                                 line.settleDocType().strip(),
                                 Objects.requireNonNull(line.settleDocId(), "settleDocId"),
                                 Objects.requireNonNull(line.amount(), "amount")))
-                        .toList());
+                        .toList(),
+                request.payableId(),
+                lateReason == null || lateReason.isBlank() ? null : lateReason.strip(),
+                contribution == null
+                        ? null
+                        : new PaymentPayroll.Contribution(
+                                YearMonth.from(contribution.month()),
+                                new ContributionAmounts(
+                                        contribution.socialInsurance(),
+                                        contribution.healthInsurance(),
+                                        contribution.unemploymentInsurance(),
+                                        contribution.unionFee(),
+                                        contribution.incomeTax())));
     }
 
     private static ResponseEntity<PaymentView> withETag(Payment payment) {
@@ -170,6 +209,7 @@ public class PaymentController {
                 payment.getOrgUnitId(),
                 payment.getStatus(),
                 payment.getCashAccountId(),
+                payment.getKind(),
                 payment.getSupplierId(),
                 payment.getPayeeName(),
                 payment.getAmount(),
@@ -178,6 +218,8 @@ public class PaymentController {
     }
 
     private static PaymentView view(Payment payment) {
+        PaymentPayroll payroll = payment.payroll();
+        PaymentPayroll.Contribution contribution = payroll.contribution();
         return new PaymentView(
                 payment.requireId(),
                 payment.getDocNo(),
@@ -185,6 +227,7 @@ public class PaymentController {
                 payment.getOrgUnitId(),
                 payment.getStatus(),
                 payment.getCashAccountId(),
+                payment.getKind(),
                 payment.getSupplierId(),
                 payment.getPayeeName(),
                 payment.getSupplierBankAccountId(),
@@ -200,20 +243,43 @@ public class PaymentController {
                         .map(line -> new PaymentLineView(
                                 line.getLineNo(), line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
                         .toList(),
+                payroll.payableId(),
+                payroll.lateReason(),
+                contribution == null
+                        ? null
+                        : new PaymentContributionView(contribution.month().atDay(1), contribution.amounts()),
                 Objects.requireNonNull(payment.getVersion(), "version"));
     }
 
-    /** Thân của lập và sửa phiếu nháp. */
+    /**
+     * Thân của lập và sửa phiếu nháp. {@code kind} trống là chi nhà cung cấp, loại này bắt buộc {@code supplierId}. Trả lương và tạm ứng nêu
+     * {@code payableId}; nộp bảo hiểm và thuế nêu {@code contribution}. {@code lateReason} cho phần lương chi sau tháng trả dự kiến.
+     */
     public record PaymentWriteRequest(
             @NotNull UUID orgUnitId,
             @NotNull LocalDate docDate,
             @NotNull UUID cashAccountId,
-            @NotNull UUID supplierId,
+            @Nullable PaymentKind kind,
+            @Nullable UUID supplierId,
             @NotBlank @Size(max = 200) String payeeName,
             @Nullable UUID supplierBankAccountId,
             @NotNull BigDecimal amount,
             @NotBlank @Size(max = 1000) String description,
-            @NotNull @Size(max = 200) List<@NotNull @Valid PaymentAllocationRequest> lines) {}
+            @NotNull @Size(max = 200) List<@NotNull @Valid PaymentAllocationRequest> lines,
+            @Nullable UUID payableId,
+            @Nullable @Size(max = 500) String lateReason,
+            @Nullable @Valid PaymentContributionRequest contribution) {}
+
+    /** {@code month} là một ngày bất kỳ của tháng lương; tổng năm số bằng số tiền chi. */
+    public record PaymentContributionRequest(
+            @NotNull LocalDate month,
+            @NotNull BigDecimal socialInsurance,
+            @NotNull BigDecimal healthInsurance,
+            @NotNull BigDecimal unemploymentInsurance,
+            @NotNull BigDecimal unionFee,
+            @NotNull BigDecimal incomeTax) {}
+
+    public record PaymentContributionView(LocalDate month, ContributionAmounts amounts) {}
 
     /** Một dòng phân bổ: chứng từ công nợ được đóng và số tiền đóng. */
     public record PaymentAllocationRequest(
@@ -235,7 +301,8 @@ public class PaymentController {
             UUID orgUnitId,
             DocumentStatus status,
             UUID cashAccountId,
-            UUID supplierId,
+            PaymentKind kind,
+            @Nullable UUID supplierId,
             String payeeName,
             BigDecimal amount,
             String description,
@@ -250,7 +317,8 @@ public class PaymentController {
             UUID orgUnitId,
             DocumentStatus status,
             UUID cashAccountId,
-            UUID supplierId,
+            PaymentKind kind,
+            @Nullable UUID supplierId,
             String payeeName,
             @Nullable UUID supplierBankAccountId,
             @Nullable String payeeBankName,
@@ -262,5 +330,8 @@ public class PaymentController {
             BigDecimal unallocatedAmount,
             String description,
             List<PaymentLineView> lines,
+            @Nullable UUID payableId,
+            @Nullable String lateReason,
+            @Nullable PaymentContributionView contribution,
             long version) {}
 }

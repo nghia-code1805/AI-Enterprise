@@ -5,10 +5,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -17,6 +19,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.finance.events.SalaryPaid;
 import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.finance.events.SupplierPaymentMade.SettledLine;
 import vn.mep.finance.internal.FinanceErrorCode;
@@ -24,6 +27,10 @@ import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashAccountStatus;
 import vn.mep.finance.internal.cash.CashKind;
+import vn.mep.hr.ContributionAmounts;
+import vn.mep.hr.HrApi;
+import vn.mep.hr.PayableKind;
+import vn.mep.hr.SalaryPayable;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.SupplierBankAccountInfo;
 import vn.mep.platform.DocumentHistoryEntry;
@@ -52,6 +59,8 @@ import vn.mep.platform.kernel.OrgUnitDirectory;
  *   <li>Duyệt đủ cấp thì phiếu {@code APPROVED}, được cấp số và cùng transaction phát sự kiện {@link SupplierPaymentMade}. Bút
  *       toán do bộ hạch toán của {@code accounting} ghi sau đó (outbox); phiếu sang {@code POSTED} qua
  *       {@link PaymentPostingTarget}. Module này không ghi sổ cái. Phiếu đảo chưa có: chi sai thì lập phiếu kế toán điều chỉnh.</li>
+ *   <li>Bốn loại trả lương, tạm ứng, bảo hiểm, thuế ({@link PaymentKind}, ADR 0059) theo {@link PayrollPaymentRules} thay cho luật nhà cung cấp ở
+ *       trên, và phát {@link SalaryPaid} (FIN-SAL).</li>
  * </ul>
  */
 @Service
@@ -75,6 +84,8 @@ public class PaymentService {
     private final DocumentLifecycle lifecycle;
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
+    private final PayrollPaymentRules payrollRules;
+    private final HrApi hr;
     private final PlatformApi platform;
     private final Clock clock;
 
@@ -84,6 +95,8 @@ public class PaymentService {
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
+            PayrollPaymentRules payrollRules,
+            HrApi hr,
             PlatformApi platform,
             Clock clock) {
         this.payments = payments;
@@ -91,6 +104,8 @@ public class PaymentService {
         this.lifecycle = lifecycle;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
+        this.payrollRules = payrollRules;
+        this.hr = hr;
         this.platform = platform;
         this.clock = clock;
     }
@@ -105,23 +120,33 @@ public class PaymentService {
         }
     }
 
-    /** Nội dung của phiếu nháp khi lập hoặc sửa. */
+    /**
+     * Nội dung của phiếu nháp khi lập hoặc sửa.
+     *
+     * @param payableId    đợt chi lương hoặc tạm ứng, với loại trả người lao động
+     * @param lateReason   lý do chi lương sau tháng trả dự kiến
+     * @param contribution tháng và số nộp, với loại nộp bảo hiểm, thuế
+     */
     public record PaymentContent(
             UUID orgUnitId,
             LocalDate docDate,
             UUID cashAccountId,
-            UUID supplierId,
+            PaymentKind kind,
+            @Nullable UUID supplierId,
             String payeeName,
             @Nullable UUID supplierBankAccountId,
             BigDecimal amount,
             String description,
-            List<Allocation> lines) {
+            List<Allocation> lines,
+            @Nullable UUID payableId,
+            @Nullable String lateReason,
+            PaymentPayroll.@Nullable Contribution contribution) {
 
         public PaymentContent {
             Objects.requireNonNull(orgUnitId, "orgUnitId");
             Objects.requireNonNull(docDate, "docDate");
             Objects.requireNonNull(cashAccountId, "cashAccountId");
-            Objects.requireNonNull(supplierId, "supplierId");
+            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(payeeName, "payeeName");
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(description, "description");
@@ -183,6 +208,13 @@ public class PaymentService {
         if (payment.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa được phiếu chi còn nháp.");
         }
+        if (payment.getKind() != content.kind()) {
+            throw new BusinessException(
+                    FinanceErrorCode.PAYMENT_INVALID,
+                    "Phiếu chi không hợp lệ.",
+                    List.of(new FieldViolation(
+                            "kind", "Loại phiếu chi không đổi sau khi lập; xóa rồi lập phiếu khác.")));
+        }
         List<PaymentLine.Content> lines = checked(content);
         payment.changeHeader(header(content));
         payment.replaceLines(lines);
@@ -219,8 +251,12 @@ public class PaymentService {
     @Transactional
     public Payment submit(UUID id, @Nullable String comment) {
         Payment payment = loaded(find(id));
-        SupplierBankAccountInfo payee = requireUsable(payment);
-        payment.decideExtraApprovalLevels(isRecentlyChanged(payee) ? 1 : 0);
+        if (payment.getKind() == PaymentKind.SUPPLIER) {
+            SupplierBankAccountInfo payee = requireUsable(payment);
+            payment.decideExtraApprovalLevels(isRecentlyChanged(payee) ? 1 : 0);
+        } else {
+            payrollRules.claim(payment);
+        }
         lifecycle.submit(payment, comment);
         Payment saved = payments.saveAndFlush(payment);
         platform.notifyChange(TOPIC, id);
@@ -239,11 +275,21 @@ public class PaymentService {
         Payment payment = find(id);
         ETags.requireVersion(payment, expectedVersion);
         loaded(payment);
-        requireUsable(payment);
+        boolean toSupplier = payment.getKind() == PaymentKind.SUPPLIER;
+        if (toSupplier) {
+            requireUsable(payment);
+        } else {
+            payrollRules.claim(payment);
+        }
         DocumentStatus status = lifecycle.approve(payment, comment, exceptionReason);
         Payment saved = payments.saveAndFlush(payment);
         if (status == DocumentStatus.APPROVED) {
-            platform.publish(SupplierPaymentMade.EVENT_TYPE, TOPIC, id, event(saved));
+            if (toSupplier) {
+                platform.publish(SupplierPaymentMade.EVENT_TYPE, TOPIC, id, event(saved));
+            } else {
+                payrollRules.settle(saved);
+                platform.publish(SalaryPaid.EVENT_TYPE, TOPIC, id, payrollRules.event(saved, cashAccountOf(saved)));
+            }
         }
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -260,6 +306,7 @@ public class PaymentService {
         Payment payment = find(id);
         ETags.requireVersion(payment, expectedVersion);
         lifecycle.returnToDraft(payment, comment);
+        payrollRules.release(payment);
         Payment saved = payments.saveAndFlush(payment);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -271,11 +318,46 @@ public class PaymentService {
         return lifecycle.history(find(id));
     }
 
+    /** Đợt chi lương và tạm ứng đang chờ chi, để chọn khi lập phiếu. */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional(readOnly = true)
+    public List<SalaryPayable> openPayables() {
+        return hr.openPayables();
+    }
+
+    /** Khoản phải trả của phiếu chi lương hoặc tạm ứng, đọc lại từ {@code hr}: cho người duyệt thấy số tài khoản nhận mới đổi. */
+    @PreAuthorize("hasAuthority('finance.payment:read')")
+    @Transactional(readOnly = true)
+    public SalaryPayable payable(UUID id) {
+        Payment payment = find(id);
+        PayableKind kind = payment.getKind().payable();
+        UUID payableId = payment.payroll().payableId();
+        return (kind == null || payableId == null ? Optional.<SalaryPayable>empty() : hr.salaryPayable(kind, payableId))
+                .orElseThrow(() -> new BusinessException(
+                        CommonErrorCode.NOT_FOUND, "Phiếu chi " + id + " không trả lương hay tạm ứng."));
+    }
+
+    /** Số bảo hiểm, thuế còn phải nộp của pháp nhân trong một tháng lương. */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional(readOnly = true)
+    public ContributionAmounts contributionsDue(UUID legalEntityId, YearMonth month) {
+        return hr.contributionsDue(legalEntityId, month);
+    }
+
     /** Kiểm dạng và tham chiếu của nội dung; trả các dòng đã chuẩn hóa. */
     private List<PaymentLine.Content> checked(PaymentContent content) {
         List<FieldViolation> violations = new ArrayList<>();
         if (!isPositiveVnd(content.amount())) {
             violations.add(new FieldViolation("amount", "Số tiền chi là số VND nguyên dương."));
+        }
+        if (content.kind() == PaymentKind.SUPPLIER) {
+            if (content.supplierId() == null) {
+                violations.add(new FieldViolation("supplierId", "Phiếu chi nhà cung cấp phải chọn nhà cung cấp."));
+            }
+            if (content.payableId() != null || content.lateReason() != null || content.contribution() != null) {
+                violations.add(
+                        new FieldViolation("kind", "Phiếu chi nhà cung cấp không mang khoản lương hay khoản nộp."));
+            }
         }
         Set<String> seen = new HashSet<>();
         BigDecimal allocated = BigDecimal.ZERO;
@@ -299,6 +381,9 @@ public class PaymentService {
         if (!violations.isEmpty()) {
             throw new BusinessException(CommonErrorCode.VALIDATION, "Phiếu chi không hợp lệ.", violations);
         }
+        if (content.kind() != PaymentKind.SUPPLIER) {
+            return List.of();
+        }
         if (allocated.compareTo(content.amount()) > 0) {
             throw new BusinessException(
                     FinanceErrorCode.PAYMENT_INVALID,
@@ -308,7 +393,7 @@ public class PaymentService {
         requireUsable(
                 content.orgUnitId(),
                 content.cashAccountId(),
-                content.supplierId(),
+                Objects.requireNonNull(content.supplierId(), "supplierId"),
                 content.supplierBankAccountId(),
                 null);
         return content.lines().stream()
@@ -318,11 +403,13 @@ public class PaymentService {
 
     /** Phần đầu của phiếu kèm bản chụp tài khoản nhận lấy lại từ dữ liệu chủ (đã kiểm ở {@link #checked}). */
     private Payment.Header header(PaymentContent content) {
+        PaymentPayroll payroll = content.kind() == PaymentKind.SUPPLIER ? null : payrollRules.checked(content);
         Payment.PayeeAccount payee = null;
         UUID accountId = content.supplierBankAccountId();
-        if (accountId != null) {
+        UUID supplierId = content.supplierId();
+        if (accountId != null && supplierId != null) {
             SupplierBankAccountInfo info = masterData
-                    .supplierBankAccount(content.supplierId(), accountId)
+                    .supplierBankAccount(supplierId, accountId)
                     .orElseThrow(() -> new IllegalStateException("Tài khoản nhận " + accountId + " vừa kiểm đã mất."));
             payee = new Payment.PayeeAccount(
                     info.id(), info.bankName(), info.accountNo(), info.accountHolder(), info.detailsChangedAt());
@@ -331,11 +418,13 @@ public class PaymentService {
                 content.orgUnitId(),
                 content.docDate(),
                 content.cashAccountId(),
-                content.supplierId(),
+                content.kind(),
+                supplierId,
                 content.payeeName(),
                 payee,
                 content.amount(),
-                content.description());
+                content.description(),
+                payroll);
     }
 
     /**
@@ -348,7 +437,7 @@ public class PaymentService {
         return requireUsable(
                 payment.getOrgUnitId(),
                 payment.getCashAccountId(),
-                payment.getSupplierId(),
+                supplierOf(payment),
                 payment.getSupplierBankAccountId(),
                 snapshot);
     }
@@ -427,18 +516,26 @@ public class PaymentService {
         return payee.detailsChangedAt().isAfter(threshold);
     }
 
-    private SupplierPaymentMade event(Payment payment) {
-        CashAccount cashAccount = cashAccounts
+    private static UUID supplierOf(Payment payment) {
+        return Objects.requireNonNull(payment.getSupplierId(), "supplierId");
+    }
+
+    private CashAccount cashAccountOf(Payment payment) {
+        return cashAccounts
                 .findById(payment.getCashAccountId())
                 .orElseThrow(
                         () -> new IllegalStateException("Phiếu chi " + payment.requireId() + " trỏ tới quỹ không có."));
+    }
+
+    private SupplierPaymentMade event(Payment payment) {
+        CashAccount cashAccount = cashAccountOf(payment);
         return new SupplierPaymentMade(
                 SupplierPaymentMade.DOCUMENT_TYPE,
                 payment.requireId(),
                 payment.getDocNo(),
                 payment.getDocDate(),
                 payment.getOrgUnitId(),
-                payment.getSupplierId(),
+                supplierOf(payment),
                 payment.getCashAccountId(),
                 cashAccount.getLedgerAccountCode(),
                 payment.getAmount(),

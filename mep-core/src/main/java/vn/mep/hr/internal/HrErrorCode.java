@@ -71,7 +71,25 @@ public enum HrErrorCode implements ErrorCode {
     PAYROLL_CLOSED("MEP-HR-PAYROLL-CLOSED", 409, "Bảng lương của tháng đã duyệt"),
 
     /** Bảng lương chưa ghi sổ, là phiếu đảo hoặc đã có phiếu đảo. */
-    PAYROLL_NOT_REVERSIBLE("MEP-HR-PAYROLL-NOT-REVERSIBLE", 409, "Không đảo được bảng lương");
+    PAYROLL_NOT_REVERSIBLE("MEP-HR-PAYROLL-NOT-REVERSIBLE", 409, "Không đảo được bảng lương"),
+
+    /** Bảng lương đã có đợt chi, hoặc bảo hiểm, thuế của tháng đã nộp. */
+    PAYROLL_PAID("MEP-HR-PAYROLL-PAID", 409, "Bảng lương đã chi"),
+
+    /** Tạm ứng không hợp lệ: pháp nhân, người nhận, số tiền, thiếu tài khoản nhận. */
+    ADVANCE_INVALID("MEP-HR-ADVANCE-INVALID", 422, "Tạm ứng lương không hợp lệ"),
+
+    /** Đợt chi không hợp lệ: bảng lương chưa ghi sổ, người đã nằm trong đợt khác hoặc thiếu tài khoản nhận. */
+    PAYOUT_INVALID("MEP-HR-PAYOUT-INVALID", 422, "Đợt chi lương không hợp lệ"),
+
+    /** Đợt chi hoặc tạm ứng đã hủy, đã trả hoặc đang được phiếu chi khác giữ. */
+    PAYABLE_NOT_OPEN("MEP-HR-PAYABLE-NOT-OPEN", 409, "Khoản phải trả không còn mở"),
+
+    /** Tài khoản nhận lương của ai đó đã đổi, thiếu hoặc ngừng dùng so với lúc lập. */
+    PAYEE_CHANGED("MEP-HR-PAYEE-CHANGED", 409, "Tài khoản nhận lương đã đổi"),
+
+    /** Số nộp bảo hiểm hoặc thuế vượt số còn phải nộp của tháng. */
+    CONTRIBUTION_EXCEEDS("MEP-HR-CONTRIBUTION-EXCEEDS", 409, "Vượt số còn phải nộp");
 
     private final String code;
     private final int httpStatus;

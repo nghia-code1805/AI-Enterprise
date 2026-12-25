@@ -1,0 +1,32 @@
+package vn.mep.finance.internal.payment;
+
+import org.jspecify.annotations.Nullable;
+import vn.mep.hr.PayableKind;
+
+/** Loại phiếu chi, không đổi sau khi lập (ADR 0059). {@code SUPPLIER} phát FIN-PAY, bốn loại còn lại phát FIN-SAL. */
+public enum PaymentKind {
+    SUPPLIER(null),
+    /** Trả một đợt chi lương. */
+    SALARY(PayableKind.SALARY),
+    SALARY_ADVANCE(PayableKind.SALARY_ADVANCE),
+    /** Nộp bảo hiểm và kinh phí công đoàn của một tháng lương. */
+    INSURANCE(null),
+    /** Nộp thuế TNCN của một tháng lương. */
+    INCOME_TAX(null);
+
+    private final @Nullable PayableKind payable;
+
+    PaymentKind(@Nullable PayableKind payable) {
+        this.payable = payable;
+    }
+
+    /** Loại khoản phải trả ở {@code hr}; trống khi phiếu không trỏ tới khoản nào. */
+    @Nullable
+    PayableKind payable() {
+        return payable;
+    }
+
+    boolean isContribution() {
+        return this == INSURANCE || this == INCOME_TAX;
+    }
+}

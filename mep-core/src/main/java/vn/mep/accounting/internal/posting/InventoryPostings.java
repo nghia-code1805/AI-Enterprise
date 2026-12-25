@@ -92,6 +92,12 @@ public class InventoryPostings {
         return unposted(asOf, codes);
     }
 
+    /** Sự kiện lương và chi lương mà sổ cái chưa có, cho màn đối chiếu lương. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Unposted unpostedPayroll(LocalDate asOf) {
+        return unposted(asOf, List.of("HR-PAY", "HR-PAY-REV", "HR-INS", "HR-INS-REV", "FIN-SAL"));
+    }
+
     private Unposted unposted(LocalDate asOf, Collection<String> codes) {
         Map<String, String> handlerByEventType = new LinkedHashMap<>();
         handlers.orderedStream()

@@ -479,6 +479,21 @@ class DefaultPostingRules implements TenantInitializer {
                     + "lao động / Có 3382, 3383, 3384, 3386, 3335 và tài khoản của khoản khấu trừ khác (thiết kế GĐ 4 mục 7.3)",
             contributionLines(PostingSide.DEBIT, PostingSide.CREDIT));
 
+    /** FIN-SAL: Nợ 334 và các tài khoản phải nộp / Có tài khoản quỹ. */
+    static final DefaultRule FIN_SAL = new DefaultRule(
+            "FIN-SAL",
+            "Chi lương, tạm ứng, nộp bảo hiểm và thuế TNCN: Nợ 334, 3383, 3384, 3386, 3382, 3335 / Có tài khoản quỹ (ADR 0059)",
+            List.of(
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "334", null, "salaryAmount", null, null, null, null),
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "3383", null, "socialInsurance", null, null, null, null),
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "3384", null, "healthInsurance", null, null, null, null),
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT, "3386", null, "unemploymentInsurance", null, null, null, null),
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "3382", null, "unionFee", null, null, null, null),
+                    new PostingRuleLineSpec(PostingSide.DEBIT, "3335", null, "incomeTax", null, null, null, null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT, null, "cashAccountCode", "amount", null, null, null, null)));
+
     /** HR-INS-REV: ngược HR-INS. */
     static final DefaultRule HR_INS_REV = new DefaultRule(
             "HR-INS-REV",
@@ -557,7 +572,8 @@ class DefaultPostingRules implements TenantInitializer {
             HR_PAY,
             HR_PAY_REV,
             HR_INS,
-            HR_INS_REV);
+            HR_INS_REV,
+            FIN_SAL);
 
     /** Mã sự kiện của các quy tắc mặc định có dòng ở một trong các tài khoản đã cho. */
     static List<String> codesTouching(Collection<String> accounts) {
