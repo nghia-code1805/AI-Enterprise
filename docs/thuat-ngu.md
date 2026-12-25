@@ -194,6 +194,14 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phạm vi đơn vị và quyền xem giá vốn của một lần xem báo cáo (ADR 0060) | `ReportScope`, `ReportScopes` | — | reporting |
 | Báo cáo doanh thu và lãi gộp, theo ngày hóa đơn | `SalesReport`, `SalesGrouping` | `bi.sales_line` | reporting |
 | Đối chiếu báo cáo doanh thu với sổ cái: lệch thời điểm, chi phí vượt mức, hàng đã giao chưa lên hóa đơn | `SalesReconciliation` | `bi.cost_movement`, `bi.costing_excess`, `bi.delivery_invoicing`, `bi.ledger_movement` | reporting |
+| Báo cáo vòng quay tồn kho, số ngày tồn | `InventoryTurnover`, `TurnoverGrouping` | `bi.stock_flow`, `bi.stock_on_hand` | reporting |
+| Báo cáo hàng chậm luân chuyển | `SlowMovingStock` | `bi.stock_flow`, `bi.stock_on_hand` | reporting |
+| Báo cáo tỷ lệ phế phẩm | `ScrapReport`, `ScrapGrouping` | `bi.operation_output` | reporting |
+| Báo cáo chi phí nhân công trên một sản phẩm | `LaborCostReport` | `bi.labor_cost` | reporting |
+| Báo cáo hiệu suất thiết bị theo trung tâm công việc (chưa phải OEE đầy đủ) | `EquipmentEfficiency` | `bi.operation_output` | reporting |
+| Báo cáo dòng tiền theo sổ cái; chuyển nội bộ là phần chuyển giữa hai tài khoản tiền trong một bút toán | `CashFlowReport`, `CashFlowGrouping` | `bi.cash_line`, `bi.cash_account` | reporting |
+| Dự kiến thu, chi từ công nợ đang mở | `CashForecast` | `bi.open_item` | reporting |
+| Trang tổng quan | `ReportOverview` | nhiều view | reporting |
 | Chứng từ số dư đầu kỳ (`OPENING_BALANCE`, số `SDDK-…`; năm phần: số dư tài khoản loại 1–4, công nợ theo hóa đơn còn mở, thẻ TSCĐ, thẻ chi phí chờ phân bổ, chi phí dở dang theo lệnh; nạp qua khung nhập, duyệt thì ghi bút toán nguồn `OPENING` ngày chuyển đổi; ADR 0045) | `OpeningBalance`, `OpeningAccountLine`, `OpeningOpenItemLine`, `OpeningAssetLine`, `OpeningDeferredLine`, `OpeningWipLine`, `OpeningReconciliation` | `acc.opening_balance`, `acc.opening_balance_account_line`, `acc.opening_balance_open_item_line`, `acc.opening_balance_asset_line`, `acc.opening_balance_deferred_line`, `acc.opening_balance_wip_line` | accounting |
 | Lịch khấu hao đường thẳng theo tháng (công thức thuần, ADR 0038) | `DepreciationSchedule` | — | accounting |
 | Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |

@@ -190,6 +190,148 @@ class BiViewsIT {
                     0,
                     "credit",
                     5);
+            seedOperations(rows, unit, item, warehouse, entry);
         });
+    }
+
+    /** Kho, xưởng, quỹ và công nợ. */
+    private static void seedOperations(RawRows rows, UUID unit, UUID item, UUID warehouse, UUID entry) {
+        rows.insert(
+                "inv.stock_balance",
+                "item_id",
+                item,
+                "warehouse_id",
+                warehouse,
+                "quantity",
+                1,
+                "value",
+                1,
+                "reserved_quantity",
+                0);
+        UUID move = rows.insert(
+                "inv.stock_move",
+                "direction",
+                "RECEIPT",
+                "move_type",
+                "OPENING",
+                "warehouse_id",
+                warehouse,
+                "doc_date",
+                "2027-01-05",
+                "status",
+                "POSTED");
+        rows.insert(
+                "inv.stock_move_line",
+                "stock_move_id",
+                move,
+                "item_id",
+                item,
+                "quantity",
+                1,
+                "base_quantity",
+                1,
+                "amount",
+                1);
+        UUID center = rows.insert("mfg.work_center", "org_unit_id", unit, "status", "ACTIVE");
+        UUID order = rows.insert(
+                "mfg.production_order",
+                "status",
+                "APPROVED",
+                "org_unit_id",
+                unit,
+                "item_id",
+                item,
+                "start_date",
+                "2027-01-01",
+                "due_date",
+                "2027-02-01",
+                "quantity",
+                1);
+        UUID operation = rows.insert(
+                "mfg.production_order_operation", "production_order_id", order, "op_no", 10, "work_center_id", center);
+        UUID report =
+                rows.insert("mfg.operation_report", "status", "POSTED", "doc_date", "2027-01-10", "org_unit_id", unit);
+        rows.insert(
+                "mfg.operation_report_line",
+                "operation_report_id",
+                report,
+                "production_order_id",
+                order,
+                "production_order_operation_id",
+                operation,
+                "good_quantity",
+                1,
+                "rejected_quantity",
+                0);
+        UUID run = rows.insert(
+                "acc.costing_run",
+                "status",
+                "POSTED",
+                "doc_date",
+                "2027-02-28",
+                "period_year",
+                2027,
+                "period_month",
+                2,
+                "wip_method",
+                "MATERIAL");
+        rows.insert(
+                "acc.cost_sheet",
+                "costing_run_id",
+                run,
+                "workshop_id",
+                unit,
+                "production_order_id",
+                order,
+                "item_id",
+                item,
+                "total_cost",
+                0,
+                "provisional_amount",
+                0,
+                "variance_amount",
+                0);
+        rows.insert(
+                "fin.cash_account",
+                "kind",
+                "CASH",
+                "ledger_account_code",
+                "1111",
+                "org_unit_id",
+                unit,
+                "status",
+                "ACTIVE");
+        rows.insert(
+                "acc.journal_line",
+                "journal_entry_id",
+                entry,
+                "line_no",
+                2,
+                "account_code",
+                "1111",
+                "system_code",
+                "111",
+                "debit",
+                5,
+                "credit",
+                0);
+        rows.insert(
+                "acc.open_item",
+                "system_code",
+                "131",
+                "account_code",
+                "131",
+                "partner_type",
+                "CUSTOMER",
+                "side",
+                "DEBIT",
+                "amount",
+                5,
+                "open_amount",
+                5,
+                "status",
+                "OPEN",
+                "org_unit_id",
+                unit);
     }
 }

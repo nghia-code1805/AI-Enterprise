@@ -205,6 +205,14 @@ Chỉ schema `bi` có view, và view của `bi` là nơi duy nhất được n�
 | `bi.delivery_invoicing` | `sal.delivery_line`, `sal.invoice`, `sal.invoice_line`, `inv.stock_move` |
 | `bi.costing_excess` | `acc.costing_run` |
 | `bi.ledger_movement` | `acc.journal_line`, `acc.journal_entry` |
+| `bi.stock_on_hand` | `inv.stock_balance`, `md.warehouse` |
+| `bi.stock_flow` | `inv.stock_move`, `inv.stock_move_line`, `inv.cost_adjustment`, `inv.stock_count`, `inv.stock_count_line`, `md.warehouse`, `acc.costing_run`, `acc.costing_run_variance`, `acc.costing_run_late_variance` |
+| `bi.production_order` | `mfg.production_order` |
+| `bi.operation_output` | `mfg.operation_report`, `mfg.operation_report_line`, `mfg.production_order`, `mfg.production_order_operation`, `mfg.work_center` |
+| `bi.labor_cost` | `acc.costing_run`, `acc.cost_sheet` |
+| `bi.cash_account` | `fin.cash_account` |
+| `bi.cash_line` | `acc.journal_line`, `acc.journal_entry`, `fin.receipt`, `fin.payment`, `fin.cash_account` |
+| `bi.open_item` | `acc.open_item` |
 
 ## Hàm SECURITY DEFINER đa tenant
 

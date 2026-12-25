@@ -1,7 +1,9 @@
 package vn.mep.reporting.internal.support;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
@@ -23,6 +25,26 @@ public record ReportPeriod(LocalDate from, LocalDate to) {
             throw invalid("phải nằm trong " + MAX_MONTHS + " tháng kể từ ngày đầu");
         }
         return new ReportPeriod(from, to);
+    }
+
+    /**
+     * Các tháng tròn từ tháng chứa {@code fromMonth} đến hết tháng chứa {@code toMonth}.
+     *
+     * @throws BusinessException {@code MEP-API-VALIDATION} như {@link #of}
+     */
+    public static ReportPeriod ofMonths(LocalDate fromMonth, LocalDate toMonth) {
+        YearMonth last = YearMonth.from(toMonth);
+        return of(fromMonth.withDayOfMonth(1), last.atEndOfMonth());
+    }
+
+    /** Số tháng của khoảng gồm các tháng tròn. */
+    public int months() {
+        return (int) ChronoUnit.MONTHS.between(YearMonth.from(from), YearMonth.from(to)) + 1;
+    }
+
+    /** Số ngày, tính cả hai đầu. */
+    public long days() {
+        return ChronoUnit.DAYS.between(from, to) + 1;
     }
 
     public String label() {

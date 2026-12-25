@@ -1,6 +1,7 @@
 package vn.mep.reporting.internal.support;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
@@ -28,6 +29,11 @@ public final class ReportRows {
                     "Báo cáo có hơn 10.000 dòng. Hãy thu hẹp khoảng ngày hoặc lọc thêm điều kiện.");
         }
         return List.copyOf(rows);
+    }
+
+    /** Tên hiện ra của một nhóm; nhóm không có khóa là phần không chia được cho nhóm nào. */
+    public static String nameOf(@Nullable String key, @Nullable String name) {
+        return name != null ? name : key == null ? "Chưa phân bổ" : key;
     }
 
     public static <T> PageResult<T> page(List<T> rows, PageQuery query) {

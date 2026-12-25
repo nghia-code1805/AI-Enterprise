@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.PageResult;
+import vn.mep.reporting.internal.support.ReportRows;
 
 /**
  * Báo cáo doanh thu và lãi gộp.
@@ -68,14 +69,11 @@ public record SalesReport(
             @Nullable String uomCode,
             SalesReportAmounts amounts) {
 
-        private static final String UNALLOCATED = "Chưa phân bổ";
-
         static SalesReportRow of(SalesFigures.Group group, SalesGrouping grouping, boolean costVisible) {
-            String name = group.name() != null ? group.name() : group.key() == null ? UNALLOCATED : group.key();
             return new SalesReportRow(
                     group.key(),
                     group.code(),
-                    name,
+                    ReportRows.nameOf(group.key(), group.name()),
                     grouping == SalesGrouping.ITEM
                             ? Amounts.quantity(group.sums().quantity())
                             : null,

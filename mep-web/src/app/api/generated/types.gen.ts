@@ -376,7 +376,59 @@ export type CashAccountView = {
     status: CashAccountStatus;
 };
 
+export type CashFlowAmounts = {
+    closing: string;
+    internalIn: string;
+    internalOut: string;
+    opening: string;
+    payments: string;
+    receipts: string;
+};
+
+export type CashFlowGrouping = 'DAY' | 'MONTH' | 'CASH_ACCOUNT';
+
+export type CashFlowReport = {
+    dataAsOf: string;
+    from: string;
+    groupBy: CashFlowGrouping;
+    rows: PageResultCashFlowRow;
+    to: string;
+    total: CashFlowAmounts;
+};
+
+export type CashFlowRow = {
+    amounts: CashFlowAmounts;
+    code: string;
+    key: string | null;
+    name: string;
+};
+
+export type CashForecast = {
+    asOf: string;
+    customerAdvances: string;
+    dataAsOf: string;
+    lines: Array<CashForecastLine>;
+    notes: Array<string>;
+    supplierAdvances: string;
+    totalPayable: string;
+    totalReceivable: string;
+};
+
+export type CashForecastBucket = 'OVERDUE' | 'WITHIN_7_DAYS' | 'WITHIN_30_DAYS' | 'LATER' | 'NO_DUE_DATE';
+
+export type CashForecastLine = {
+    bucket: CashForecastBucket;
+    payable: string;
+    receivable: string;
+};
+
 export type CashKind = 'CASH' | 'BANK';
+
+export type CashOverview = {
+    cashBalance: string;
+    overduePayable: string;
+    overdueReceivable: string;
+};
 
 export type ClearingKind = 'REFERENCE' | 'REVERSAL' | 'MANUAL' | 'NETTING';
 
@@ -1149,6 +1201,26 @@ export type Entry = {
     reason: string;
 };
 
+export type EquipmentEfficiency = {
+    dataAsOf: string;
+    from: string;
+    notes: Array<string>;
+    rows: PageResultEquipmentRow;
+    to: string;
+};
+
+export type EquipmentRow = {
+    code: string;
+    goodQuantity: string;
+    name: string;
+    performancePercent: string | null;
+    qualityPercent: string | null;
+    rejectedQuantity: string;
+    reportedMachineHours: string;
+    standardMachineHours: string;
+    workCenterId: string;
+};
+
 export type ExceptionReason = 'CREDIT_LIMIT' | 'DISCOUNT' | 'CREDIT_LIMIT_AND_DISCOUNT';
 
 export type ExceptionRequest = {
@@ -1615,6 +1687,11 @@ export type IntegrationResultRequest = {
     outcome: IntegrationOutcome;
 };
 
+export type InventoryOverview = {
+    slowMovingItems: number;
+    stockValue: string | null;
+};
+
 export type InventoryReconciliation = {
     accounts: Array<InventoryReconciliationAccount>;
     date: string;
@@ -1644,6 +1721,16 @@ export type InventoryReconciliationUnit = {
     ledgerBalance: string;
     orgUnitId: string;
     stockValue: string;
+};
+
+export type InventoryTurnover = {
+    costVisible: boolean;
+    dataAsOf: string;
+    from: string;
+    groupBy: TurnoverGrouping;
+    rows: PageResultTurnoverRow;
+    to: string;
+    total: TurnoverAmounts;
 };
 
 export type ItemCreateRequest = {
@@ -1824,6 +1911,26 @@ export type JournalVoucherWriteRequest = {
 };
 
 export type Kind = 'MISSING_DAYS' | 'OVERTIME_MONTH' | 'OVERTIME_YEAR';
+
+export type LaborCostReport = {
+    costVisible: boolean;
+    dataAsOf: string;
+    from: string;
+    notes: Array<string>;
+    rows: PageResultLaborCostRow;
+    to: string;
+    totalLaborCost: string | null;
+};
+
+export type LaborCostRow = {
+    code: string;
+    costPerUnit: string | null;
+    itemId: string;
+    laborCost: string | null;
+    name: string;
+    receivedQuantity: string;
+    uomCode: string;
+};
 
 export type LeaveApproveRequest = {
     comment: string | null;
@@ -2519,6 +2626,14 @@ export type PageResultCashAccountView = {
     totalPages: number;
 };
 
+export type PageResultCashFlowRow = {
+    items: Array<CashFlowRow>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultClosingRunSummaryView = {
     items: Array<ClosingRunSummaryView>;
     page: number;
@@ -2655,6 +2770,14 @@ export type PageResultEntry = {
     totalPages: number;
 };
 
+export type PageResultEquipmentRow = {
+    items: Array<EquipmentRow>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultExchangeRateView = {
     items: Array<ExchangeRateView>;
     page: number;
@@ -2761,6 +2884,14 @@ export type PageResultJournalEntryView = {
 
 export type PageResultJournalVoucherSummaryView = {
     items: Array<JournalVoucherSummaryView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultLaborCostRow = {
+    items: Array<LaborCostRow>;
     page: number;
     size: number;
     totalItems: number;
@@ -3087,6 +3218,22 @@ export type PageResultSalesReturnSummaryView = {
     totalPages: number;
 };
 
+export type PageResultScrapRow = {
+    items: Array<ScrapRow>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultSlowMovingRow = {
+    items: Array<SlowMovingRow>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultStockBalanceView = {
     items: Array<StockBalanceView>;
     page: number;
@@ -3145,6 +3292,14 @@ export type PageResultSupplierView = {
 
 export type PageResultTimesheetSummaryView = {
     items: Array<TimesheetSummaryView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultTurnoverRow = {
+    items: Array<TurnoverRow>;
     page: number;
     size: number;
     totalItems: number;
@@ -3921,6 +4076,12 @@ export type ProductionOrderWriteRequest = {
     startDate: string;
 };
 
+export type ProductionOverview = {
+    openOrders: number;
+    overdueOrders: number;
+    scrapPercentThisMonth: string | null;
+};
+
 export type ProductionSettingUpdateRequest = {
     overIssuePercent: string;
     overProductionPercent: string;
@@ -4187,6 +4348,15 @@ export type RegisteredTenant = {
 
 export type RejectRequest = {
     reason: string;
+};
+
+export type ReportOverview = {
+    cash: CashOverview | null;
+    dataAsOf: string;
+    inventory: InventoryOverview | null;
+    production: ProductionOverview | null;
+    sales: SalesOverview | null;
+    today: string;
 };
 
 export type RequisitionApproveRequest = {
@@ -4724,6 +4894,13 @@ export type SalesOrderWriteRequest = {
     warehouseId: string;
 };
 
+export type SalesOverview = {
+    grossProfitThisMonth: string | null;
+    netRevenueThisMonth: string;
+    netRevenueToday: string;
+    uninvoicedDeliveries: number;
+};
+
 export type SalesReconciliation = {
     cost: SalesCostReconciliation | null;
     dataAsOf: string;
@@ -4860,6 +5037,30 @@ export type SalesSettingView = {
     maxDiscountPercent: string;
 };
 
+export type ScrapAmounts = {
+    goodQuantity: string;
+    rejectedQuantity: string;
+    scrapPercent: string | null;
+};
+
+export type ScrapGrouping = 'OPERATION' | 'ITEM' | 'WORKSHOP';
+
+export type ScrapReport = {
+    dataAsOf: string;
+    from: string;
+    groupBy: ScrapGrouping;
+    rows: PageResultScrapRow;
+    to: string;
+    total: ScrapAmounts;
+};
+
+export type ScrapRow = {
+    amounts: ScrapAmounts;
+    code: string | null;
+    key: string;
+    name: string;
+};
+
 export type SettingView = {
     description: string;
     isDefault: boolean;
@@ -4902,6 +5103,25 @@ export type ShiftView = {
     startTime: string;
     status: ShiftStatus;
     version: number;
+};
+
+export type SlowMovingRow = {
+    code: string;
+    itemId: string;
+    lastIssuedOn: string | null;
+    lastReceivedOn: string | null;
+    name: string;
+    quantity: string;
+    uomCode: string;
+    value: string | null;
+};
+
+export type SlowMovingStock = {
+    costVisible: boolean;
+    dataAsOf: string;
+    days: number;
+    rows: PageResultSlowMovingRow;
+    totalValue: string | null;
 };
 
 export type SortObject = {
@@ -5425,6 +5645,24 @@ export type TimesheetWriteRequest = {
 export type TopicChanges = {
     ids: Array<string>;
     topic: string;
+};
+
+export type TurnoverAmounts = {
+    averageValue: string | null;
+    closingValue: string | null;
+    daysOnHand: string | null;
+    issuedValue: string | null;
+    openingValue: string | null;
+    turnover: string | null;
+};
+
+export type TurnoverGrouping = 'ITEM' | 'ITEM_TYPE' | 'WAREHOUSE';
+
+export type TurnoverRow = {
+    amounts: TurnoverAmounts;
+    code: string | null;
+    key: string | null;
+    name: string;
 };
 
 export type UninvoicedDeliveries = {
@@ -18323,6 +18561,327 @@ export type Submit10Responses = {
 
 export type Submit10Response = Submit10Responses[keyof Submit10Responses];
 
+export type CashFlowData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        groupBy: CashFlowGrouping;
+        orgUnitId?: string | null;
+        page: PageQuery;
+    };
+    url: '/api/reports/cash-flow';
+};
+
+export type CashFlowErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CashFlowError = CashFlowErrors[keyof CashFlowErrors];
+
+export type CashFlowResponses = {
+    /**
+     * OK
+     */
+    200: CashFlowReport;
+};
+
+export type CashFlowResponse = CashFlowResponses[keyof CashFlowResponses];
+
+export type ExportCashFlowData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        groupBy: CashFlowGrouping;
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/cash-flow/export';
+};
+
+export type ExportCashFlowErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportCashFlowError = ExportCashFlowErrors[keyof ExportCashFlowErrors];
+
+export type ExportCashFlowResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportCashFlowResponse = ExportCashFlowResponses[keyof ExportCashFlowResponses];
+
+export type CashForecastData = {
+    body?: never;
+    path?: never;
+    query?: {
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/cash-forecast';
+};
+
+export type CashForecastErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CashForecastError = CashForecastErrors[keyof CashForecastErrors];
+
+export type CashForecastResponses = {
+    /**
+     * OK
+     */
+    200: CashForecast;
+};
+
+export type CashForecastResponse = CashForecastResponses[keyof CashForecastResponses];
+
+export type ExportCashForecastData = {
+    body?: never;
+    path?: never;
+    query?: {
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/cash-forecast/export';
+};
+
+export type ExportCashForecastErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportCashForecastError = ExportCashForecastErrors[keyof ExportCashForecastErrors];
+
+export type ExportCashForecastResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportCashForecastResponse = ExportCashForecastResponses[keyof ExportCashForecastResponses];
+
+export type EquipmentEfficiencyData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        orgUnitId?: string | null;
+        page: PageQuery;
+    };
+    url: '/api/reports/equipment-efficiency';
+};
+
+export type EquipmentEfficiencyErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type EquipmentEfficiencyError = EquipmentEfficiencyErrors[keyof EquipmentEfficiencyErrors];
+
+export type EquipmentEfficiencyResponses = {
+    /**
+     * OK
+     */
+    200: EquipmentEfficiency;
+};
+
+export type EquipmentEfficiencyResponse = EquipmentEfficiencyResponses[keyof EquipmentEfficiencyResponses];
+
+export type ExportEquipmentEfficiencyData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/equipment-efficiency/export';
+};
+
+export type ExportEquipmentEfficiencyErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportEquipmentEfficiencyError = ExportEquipmentEfficiencyErrors[keyof ExportEquipmentEfficiencyErrors];
+
+export type ExportEquipmentEfficiencyResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportEquipmentEfficiencyResponse = ExportEquipmentEfficiencyResponses[keyof ExportEquipmentEfficiencyResponses];
+
+export type InventoryTurnoverData = {
+    body?: never;
+    path?: never;
+    query: {
+        fromMonth: string;
+        toMonth: string;
+        groupBy: TurnoverGrouping;
+        orgUnitId?: string | null;
+        page: PageQuery;
+    };
+    url: '/api/reports/inventory-turnover';
+};
+
+export type InventoryTurnoverErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type InventoryTurnoverError = InventoryTurnoverErrors[keyof InventoryTurnoverErrors];
+
+export type InventoryTurnoverResponses = {
+    /**
+     * OK
+     */
+    200: InventoryTurnover;
+};
+
+export type InventoryTurnoverResponse = InventoryTurnoverResponses[keyof InventoryTurnoverResponses];
+
+export type ExportInventoryTurnoverData = {
+    body?: never;
+    path?: never;
+    query: {
+        fromMonth: string;
+        toMonth: string;
+        groupBy: TurnoverGrouping;
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/inventory-turnover/export';
+};
+
+export type ExportInventoryTurnoverErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportInventoryTurnoverError = ExportInventoryTurnoverErrors[keyof ExportInventoryTurnoverErrors];
+
+export type ExportInventoryTurnoverResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportInventoryTurnoverResponse = ExportInventoryTurnoverResponses[keyof ExportInventoryTurnoverResponses];
+
+export type LaborCostData = {
+    body?: never;
+    path?: never;
+    query: {
+        fromMonth: string;
+        toMonth: string;
+        orgUnitId?: string | null;
+        page: PageQuery;
+    };
+    url: '/api/reports/labor-cost';
+};
+
+export type LaborCostErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type LaborCostError = LaborCostErrors[keyof LaborCostErrors];
+
+export type LaborCostResponses = {
+    /**
+     * OK
+     */
+    200: LaborCostReport;
+};
+
+export type LaborCostResponse = LaborCostResponses[keyof LaborCostResponses];
+
+export type ExportLaborCostData = {
+    body?: never;
+    path?: never;
+    query: {
+        fromMonth: string;
+        toMonth: string;
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/labor-cost/export';
+};
+
+export type ExportLaborCostErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportLaborCostError = ExportLaborCostErrors[keyof ExportLaborCostErrors];
+
+export type ExportLaborCostResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportLaborCostResponse = ExportLaborCostResponses[keyof ExportLaborCostResponses];
+
+export type OverviewData = {
+    body?: never;
+    path?: never;
+    query?: {
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/overview';
+};
+
+export type OverviewErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type OverviewError = OverviewErrors[keyof OverviewErrors];
+
+export type OverviewResponses = {
+    /**
+     * OK
+     */
+    200: ReportOverview;
+};
+
+export type OverviewResponse = OverviewResponses[keyof OverviewResponses];
+
 export type ReportData = {
     body?: never;
     path?: never;
@@ -18415,6 +18974,124 @@ export type ReconcileResponses = {
 };
 
 export type ReconcileResponse = ReconcileResponses[keyof ReconcileResponses];
+
+export type ScrapData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        groupBy: ScrapGrouping;
+        orgUnitId?: string | null;
+        page: PageQuery;
+    };
+    url: '/api/reports/scrap';
+};
+
+export type ScrapErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ScrapError = ScrapErrors[keyof ScrapErrors];
+
+export type ScrapResponses = {
+    /**
+     * OK
+     */
+    200: ScrapReport;
+};
+
+export type ScrapResponse = ScrapResponses[keyof ScrapResponses];
+
+export type ExportScrapData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        groupBy: ScrapGrouping;
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/scrap/export';
+};
+
+export type ExportScrapErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportScrapError = ExportScrapErrors[keyof ExportScrapErrors];
+
+export type ExportScrapResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportScrapResponse = ExportScrapResponses[keyof ExportScrapResponses];
+
+export type SlowMovingStockData = {
+    body?: never;
+    path?: never;
+    query: {
+        days?: number;
+        orgUnitId?: string | null;
+        page: PageQuery;
+    };
+    url: '/api/reports/slow-moving-stock';
+};
+
+export type SlowMovingStockErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type SlowMovingStockError = SlowMovingStockErrors[keyof SlowMovingStockErrors];
+
+export type SlowMovingStockResponses = {
+    /**
+     * OK
+     */
+    200: SlowMovingStock;
+};
+
+export type SlowMovingStockResponse = SlowMovingStockResponses[keyof SlowMovingStockResponses];
+
+export type ExportSlowMovingStockData = {
+    body?: never;
+    path?: never;
+    query?: {
+        days?: number;
+        orgUnitId?: string | null;
+    };
+    url: '/api/reports/slow-moving-stock/export';
+};
+
+export type ExportSlowMovingStockErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportSlowMovingStockError = ExportSlowMovingStockErrors[keyof ExportSlowMovingStockErrors];
+
+export type ExportSlowMovingStockResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportSlowMovingStockResponse = ExportSlowMovingStockResponses[keyof ExportSlowMovingStockResponses];
 
 export type List18Data = {
     body?: never;

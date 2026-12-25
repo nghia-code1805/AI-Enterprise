@@ -345,6 +345,7 @@ class Gd3GateIT extends GateScenario {
         assertReconciled("2027-02-28", "20900000", "5000000", "79330000", null);
         closeFebruary();
         assertSalesReport();
+        assertProductionReports();
 
         assertThat(count("select count(*) from acc.posting_event where status <> 'POSTED'"))
                 .as("không sự kiện nào nằm ở hàng đợi lỗi")
@@ -375,6 +376,25 @@ class Gd3GateIT extends GateScenario {
         assertSalesReconciled("2027-01-01", "2027-01-31", "40000000", "32000000 0 800000 32800000", "0 0");
         assertSalesReconciled("2027-02-01", "2027-02-20", "0", "300000 10900000 0 11200000", "2 10900000");
         assertSalesReconciled("2027-02-01", "2027-02-28", "14000000", "11200000 0 0 11200000", "0 0");
+    }
+
+    /** Mục 4 của docs/phases/gd5/data/README.md. */
+    private void assertProductionReports() throws Exception {
+        String[] scrap = {"goodQuantity", "rejectedQuantity", "scrapPercent"};
+        assertThat(reportRows(report("scrap?from=2027-01-01&to=2027-01-31&groupBy=WORKSHOP"), scrap))
+                .containsExactly("PX1 1050 50 4.55", "PX2 340 0 0");
+        assertThat(reportRows(report("scrap?from=2027-01-01&to=2027-02-28&groupBy=WORKSHOP"), scrap))
+                .contains("PX1 1100 50 4.35");
+        JsonNode operations = report("scrap?from=2027-01-01&to=2027-01-31&groupBy=OPERATION");
+        assertThat(reportRows(operations, scrap)).contains("G01 550 50 8.33");
+
+        JsonNode labor = report("labor-cost?fromMonth=2027-01-01&toMonth=2027-02-01");
+        assertThat(reportRows(labor, "laborCost", "receivedQuantity", "costPerUnit"))
+                .containsExactly("G01 16600000 550 30182", "G02 5000000 80 62500", "KG01 3000000 100 30000");
+        assertThat(figures(labor, "totalLaborCost")).isEqualTo("24600000");
+
+        assertTurnoverMatchesValuation("2027-01", "2027-01");
+        assertTurnoverMatchesValuation("2027-01", "2027-02");
     }
 
     /** Chốt tháng 2 rồi so mục 5 và 6 của bộ số liệu. */

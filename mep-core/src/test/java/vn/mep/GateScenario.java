@@ -39,6 +39,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import vn.mep.inventory.InventoryApi;
 import vn.mep.platform.internal.document.DocumentIntegrityJob;
 import vn.mep.platform.internal.integration.IntegrationDispatchJob;
 import vn.mep.platform.internal.integration.IntegrationResultJob;
@@ -119,6 +120,9 @@ abstract class GateScenario {
 
     @Autowired
     IntegrationDispatchJob dispatchJob;
+
+    @Autowired
+    InventoryApi inventory;
 
     @Autowired
     IntegrationResultJob resultJob;
@@ -454,6 +458,44 @@ abstract class GateScenario {
         assertThat(result.get("uninvoiced").get("lines").asInt() + " "
                         + result.get("uninvoiced").get("cost").asString())
                 .isEqualTo(uninvoiced);
+    }
+
+    /** Một báo cáo xem bằng quyền Kế toán trưởng. */
+    JsonNode report(String uri) throws Exception {
+        MvcResult result = call(Who.CHIEF, get("/api/reports/" + uri));
+        assertThat(result.getResponse().getStatus()).as(uri).isEqualTo(200);
+        return tree(result);
+    }
+
+    /** Các dòng của một báo cáo: {@code "<mã> <số>…"}, số lấy ở {@code amounts} khi dòng có, bỏ số 0 thừa sau dấu phẩy. */
+    static List<String> reportRows(JsonNode report, String... fields) {
+        List<String> rows = new ArrayList<>();
+        for (JsonNode row : report.get("rows").get("items")) {
+            rows.add((isNull(row, "code") ? "-" : row.get("code").asString()) + " "
+                    + figures(row.has("amounts") ? row.get("amounts") : row, fields));
+        }
+        return rows;
+    }
+
+    static String figures(JsonNode amounts, String... fields) {
+        return Stream.of(fields)
+                .map(field -> isNull(amounts, field)
+                        ? "-"
+                        : plain(new BigDecimal(amounts.get(field).asString())))
+                .collect(Collectors.joining(" "));
+    }
+
+    /** Giá trị tồn cuối kỳ trên báo cáo vòng quay bằng giá trị tồn mà kho tính cho cùng ngày. */
+    void assertTurnoverMatchesValuation(String fromMonth, String toMonth) throws Exception {
+        JsonNode turnover = report(
+                "inventory-turnover?groupBy=WAREHOUSE&fromMonth=" + fromMonth + "-01&toMonth=" + toMonth + "-01");
+        LocalDate end = LocalDate.parse(turnover.get("to").asString());
+        BigDecimal valued = inTenant(() -> inventory.valuation(end).stream()
+                .map(InventoryApi.StockValue::value)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        assertThat(new BigDecimal(turnover.get("total").get("closingValue").asString()))
+                .as("giá trị tồn cuối %s", end)
+                .isEqualByComparingTo(valued);
     }
 
     private static String texts(JsonNode node, String... fields) {

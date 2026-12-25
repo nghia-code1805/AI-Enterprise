@@ -3,6 +3,7 @@ package vn.mep.reporting.internal.support;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Phần số liệu một người được xem trong một báo cáo; cũng là một phần khóa của bộ nhớ 15 giây, nên hai người khác quyền không bao giờ
@@ -25,5 +26,15 @@ public record ReportScope(@Nullable Set<UUID> orgUnitIds, boolean costVisible) {
 
     public boolean wholeTenant() {
         return orgUnitIds == null;
+    }
+
+    /** Điều kiện lọc đơn vị để nối vào sau một điều kiện khác; rỗng khi xem cả doanh nghiệp. Đi cùng {@link #bind}. */
+    public String filter(String orgUnitColumn) {
+        return wholeTenant() ? "" : " and " + orgUnitColumn + " in (:reportUnits)";
+    }
+
+    /** Gắn tham số của {@link #filter}. */
+    public JdbcClient.StatementSpec bind(JdbcClient.StatementSpec statement) {
+        return orgUnitIds == null ? statement : statement.param("reportUnits", orgUnitIds);
     }
 }

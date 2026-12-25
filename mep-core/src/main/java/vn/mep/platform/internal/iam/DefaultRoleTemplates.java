@@ -168,6 +168,7 @@ public final class DefaultRoleTemplates {
                     STOREKEEPER,
                     "Phiếu nhập, xuất, chuyển, kiểm kê ở kho được giao; không sửa đơn giá, không sửa tồn không qua phiếu",
                     List.of(
+                            "reporting.inventory:read",
                             "purchasing.order:read",
                             "manufacturing.order:read",
                             "inventory.stock-move:read",
@@ -189,6 +190,9 @@ public final class DefaultRoleTemplates {
                     "Quản đốc, kế hoạch",
                     "Lệnh sản xuất, báo công đoạn, yêu cầu cấp nguyên vật liệu; không xuất kho trực tiếp",
                     List.of(
+                            "reporting.inventory:read",
+                            "reporting.production:read",
+                            "reporting.production:export",
                             "manufacturing.work-center:read",
                             "manufacturing.work-center:create",
                             "manufacturing.work-center:update",
@@ -387,6 +391,12 @@ public final class DefaultRoleTemplates {
                     CHIEF_ACCOUNTANT,
                     "Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính; không tự lập rồi tự duyệt cùng một chứng từ",
                     List.of(
+                            "reporting.inventory:read",
+                            "reporting.inventory:export",
+                            "reporting.production:read",
+                            "reporting.production:export",
+                            "reporting.cash:read",
+                            "reporting.cash:export",
                             "reporting.sales:read",
                             "reporting.sales:export",
                             "hr.payroll:read",
@@ -494,6 +504,12 @@ public final class DefaultRoleTemplates {
                     DIRECTOR,
                     "Duyệt ở hạn mức cao nhất, xem toàn bộ báo cáo, xác nhận ngoại lệ tách nhiệm",
                     List.of(
+                            "reporting.inventory:read",
+                            "reporting.inventory:export",
+                            "reporting.production:read",
+                            "reporting.production:export",
+                            "reporting.cash:read",
+                            "reporting.cash:export",
                             "reporting.sales:read",
                             "reporting.sales:export",
                             "platform.user-role:approve",

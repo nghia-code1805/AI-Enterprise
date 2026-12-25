@@ -23,7 +23,7 @@ import org.springframework.http.ResponseEntity;
  * @param fileName   tên tệp, không có phần mở rộng, chỉ chữ thường không dấu, số và gạch nối
  * @param conditions mỗi điều kiện lọc một dòng
  * @param rows       ô theo thứ tự cột: {@link String}, {@link BigDecimal}, {@link #HIDDEN} hoặc {@code null} (ô trống)
- * @param total      dòng tổng, cùng kiểu ô
+ * @param total      dòng tổng, cùng kiểu ô; {@code null} khi báo cáo không cộng được
  */
 public record ReportWorkbook(
         String fileName,
@@ -33,7 +33,7 @@ public record ReportWorkbook(
         String exportedBy,
         List<Column> columns,
         List<List<@Nullable Object>> rows,
-        List<@Nullable Object> total) {
+        @Nullable List<@Nullable Object> total) {
 
     /** Ô mà người xuất không có quyền xem. */
     public static final Object HIDDEN = new Object();
@@ -98,7 +98,9 @@ public record ReportWorkbook(
             for (List<@Nullable Object> cells : rows) {
                 writeRow(sheet, row++, cells, false);
             }
-            writeRow(sheet, row, total, true);
+            if (total != null) {
+                writeRow(sheet, row, total, true);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

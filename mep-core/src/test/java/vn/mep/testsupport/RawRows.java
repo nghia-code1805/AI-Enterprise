@@ -81,6 +81,24 @@ public final class RawRows {
         return (UUID) values.get("id");
     }
 
+    /**
+     * Nhân bản dòng {@code template} thành {@code count} dòng, cho test cần nhiều dữ liệu.
+     *
+     * @param patch cặp tên cột và biểu thức SQL như của {@code jsonb_build_object}, với {@code i} chạy từ 1 đến {@code count}; phải nêu
+     *              {@code id} và mọi cột duy nhất
+     */
+    public void copies(String table, UUID template, int count, String patch) {
+        String sql = """
+                insert into %1$s overriding user value select r.* from %1$s t cross join generate_series(1, %2$d) i
+                    cross join lateral jsonb_populate_record(t, jsonb_build_object(%3$s)) r where t.id = '%4$s'
+                """.formatted(table, count, patch, template);
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate(sql);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không nhân bản được " + table, e);
+        }
+    }
+
     /** Kiểu của mọi cột; đồng thời điền giá trị cho cột bắt buộc, không có mặc định, mà ca kiểm không nêu. */
     private Map<String, String> required(String table, Map<String, Object> values) throws SQLException {
         Map<String, String> types = new LinkedHashMap<>();

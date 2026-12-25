@@ -93,12 +93,14 @@ Không quyền nào cần đăng nhập hai lớp. Doanh nghiệp đã có phả
 | `bi.delivery_invoicing` | Một lần giao, lên hóa đơn hoặc đảo của một dòng giao hàng; cộng dồn là phần chưa lên hóa đơn | `sal.delivery_line`, `sal.invoice(_line)`, `inv.stock_move` | 0 |
 | `bi.costing_excess` | Chi phí vượt mức của một chứng từ giá thành | `acc.costing_run` | 0 |
 | `bi.item`, `bi.customer`, `bi.org_unit`, `bi.warehouse` | Tên để hiển thị | `md.*` | 0 |
-| `bi.stock_flow` | Một lần tăng hoặc giảm tồn của một mặt hàng ở một kho | `inv.stock_move(_line)`, `inv.cost_adjustment`, `inv.stock_count(_line)` | 1 |
+| `bi.stock_flow` | Một lần tăng hoặc giảm tồn của một mặt hàng ở một kho | `inv.stock_move(_line)`, `inv.cost_adjustment`, `inv.stock_count(_line)`, `acc.costing_run(_variance)`, `acc.costing_run_late_variance` | 1 |
 | `bi.stock_on_hand` | Tồn hiện tại theo mặt hàng, kho | `inv.stock_balance` | 1 |
 | `bi.operation_output` | Một dòng phiếu báo công đoạn đã ghi sổ; phiếu đảo mang dấu âm | `mfg.operation_report(_line)`, `mfg.production_order(_operation)`, `mfg.work_center` | 1 |
 | `bi.labor_cost` | Chi phí nhân công và số nhập kho của một lệnh trong một tháng | `acc.costing_run`, `acc.cost_sheet` | 1 |
 | `bi.cash_line` | Một dòng sổ cái của tài khoản tiền, kèm quỹ nếu biết | `acc.journal_*`, `fin.receipt`, `fin.payment`, `fin.cash_account` | 1 |
 | `bi.open_item` | Một khoản công nợ còn mở | `acc.open_item` | 1 |
+| `bi.production_order` | Một lệnh sản xuất đang mở (trang tổng quan) | `mfg.production_order` | 1 |
+| `bi.cash_account` | Mã, tên quỹ và số hiệu sổ cái để hiển thị; không có số tài khoản ngân hàng | `fin.cash_account` | 1 |
 
 Quy ước: liệt kê cột tường minh, có `tenant_id`, có `org_unit_id` (trống khi không chia được), không tham số. Mọi chứng từ chỉ lấy khi đã ghi sổ.
 
@@ -149,7 +151,7 @@ Khi chốt giá thành, phần chênh lệch của hàng bán **sau** cuối th�
 
 ## 5. Tồn kho (BC-3) **[CM]**
 
-- **Giá trị xuất** = giá trị xuất bán, xuất sản xuất, xuất dùng chung, trừ hàng trả lại, cộng phần điều chỉnh giá của hàng đã xuất. Không tính chuyển kho, kiểm kê, nhập đầu kỳ.
+- **Giá trị xuất** = giá trị xuất bán, xuất sản xuất, xuất dùng chung, trừ hàng trả lại, cộng phần điều chỉnh giá của hàng đã xuất. Không tính chuyển kho, kiểm kê, nhập đầu kỳ. Chênh lệch giá thành của hàng đã xuất biết mặt hàng nhưng không biết kho, nên theo kho thì nằm ở dòng "Chưa phân bổ".
 - **Tồn bình quân** = trung bình cộng của giá trị tồn đầu kỳ và cuối từng tháng trong kỳ. Kỳ là các tháng tròn.
 - **Vòng quay** = giá trị xuất / tồn bình quân. **Số ngày tồn** = số ngày của kỳ / vòng quay. Trống khi mẫu số bằng 0.
 - Tồn ở một ngày quá khứ = tồn hiện tại trừ các lần tăng giảm sau ngày đó, đúng cách `InventoryApi.valuation` đang tính. Test buộc hai bên bằng nhau.
@@ -177,7 +179,8 @@ Khi chốt giá thành, phần chênh lệch của hàng bán **sau** cuối th�
 
 `GET /api/reports/cash-flow?from=&to=&groupBy=DAY|MONTH|CASH_ACCOUNT` lấy từ **sổ cái** (tài khoản 111, 112, 113), không từ phiếu thu, chi. Lý do: góp vốn, lãi tiền gửi, phí ngân hàng đang ghi bằng phiếu kế toán, lấy theo phiếu thì tiền không khớp.
 
-- Mỗi dòng: đầu kỳ, thu, chi, cuối kỳ.
+- Mỗi dòng: đầu kỳ, thu, chi, cuối kỳ. Số dư đầu kỳ (bút toán `OPENING`) tính vào ngày trước ngày chuyển đổi, không phải khoản thu.
+- Chênh lệch đánh giá lại ngoại tệ (ACC-FX) làm đổi số dư tiền nên nằm trong thu hoặc chi.
 - Chuyển giữa hai tài khoản tiền trong cùng một bút toán không tính vào thu, chi của tổng; hiện ở cột riêng "Chuyển nội bộ".
 - Theo quỹ: dòng sinh từ phiếu thu, chi thì biết quỹ. Dòng ghi tay chỉ biết số hiệu tài khoản: nếu đúng một quỹ dùng số hiệu đó thì tính cho quỹ ấy, nếu nhiều quỹ dùng chung thì vào "Chưa phân bổ" của số hiệu đó.
 

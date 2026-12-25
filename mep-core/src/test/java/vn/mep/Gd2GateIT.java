@@ -600,6 +600,7 @@ class Gd2GateIT extends GateScenario {
         }
         assertSalesReconciled(
                 "2027-01-01", "2027-03-31", "118500000", expected.cogs() + " 0 0 " + expected.cogs(), "0 0");
+        assertOperationsReports(expected);
 
         assertThat(count("select count(*) from acc.posting_event where status <> 'POSTED'"))
                 .as("không sự kiện nào nằm ở hàng đợi lỗi")
@@ -608,6 +609,49 @@ class Gd2GateIT extends GateScenario {
         assertThat(count("select count(*) from plt.document_integrity_issue"))
                 .as("mã băm của mọi chứng từ đã ghi sổ còn khớp")
                 .isZero();
+    }
+
+    /** Mục 3 và 5 của docs/phases/gd5/data/README.md. */
+    private void assertOperationsReports(Expected expected) throws Exception {
+        for (String month : List.of("2027-01", "2027-02", "2027-03")) {
+            assertTurnoverMatchesValuation("2027-01", month);
+        }
+        JsonNode turnover = report("inventory-turnover?fromMonth=2027-01-01&toMonth=2027-03-01&groupBy=ITEM");
+        if (expected == MOVING_AVERAGE) {
+            assertThat(reportRows(
+                            turnover,
+                            "openingValue",
+                            "closingValue",
+                            "averageValue",
+                            "issuedValue",
+                            "turnover",
+                            "daysOnHand"))
+                    .containsExactly(
+                            "HH01 0 21600000 28800000 80400000 2.79 32.2",
+                            "NVL01 0 16900000 13200000 2000000 0.15 594");
+        } else {
+            assertThat(reportRows(turnover, "issuedValue")).containsExactly("HH01 " + expected.cogs(), "NVL01 2000000");
+        }
+
+        String[] flow = {"opening", "receipts", "payments", "internalIn", "internalOut", "closing"};
+        assertThat(figures(
+                        report("cash-flow?from=2027-01-01&to=2027-03-31&groupBy=MONTH")
+                                .get("total"),
+                        flow))
+                .isEqualTo("0 540000000 133100000 0 0 406900000");
+        JsonNode forecast = report("cash-forecast");
+        assertThat(figures(forecast.get("lines").get(0), "receivable", "payable"))
+                .isEqualTo("90350000 0");
+        assertThat(figures(forecast, "totalReceivable", "totalPayable", "customerAdvances", "supplierAdvances"))
+                .isEqualTo("90350000 0 0 0");
+
+        JsonNode overview = report("overview");
+        assertThat(figures(overview.get("sales"), "netRevenueThisMonth", "uninvoicedDeliveries"))
+                .isEqualTo("0 0");
+        assertThat(figures(overview.get("inventory"), "stockValue", "slowMovingItems"))
+                .isEqualTo(plain(new BigDecimal(expected.total())) + " 0");
+        assertThat(figures(overview.get("cash"), "cashBalance", "overdueReceivable", "overduePayable"))
+                .isEqualTo("406900000 90350000 0");
     }
 
     // ---- dựng doanh nghiệp ----

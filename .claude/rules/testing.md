@@ -59,7 +59,7 @@ Gateway giả cho mọi context worker là `StubIntegrationGateway` (nạp sẵn
 
 Test cổng giai đoạn (`Gd2GateIT`, `Gd3GateIT`, `Gd4GateIT`, `OpeningProductionIT`) kế thừa `GateScenario` (`vn.mep`): doanh nghiệp đăng ký bằng job thật, người dùng mang quyền của vai trò mẫu, các bước lập, trình, duyệt qua REST. Test cổng mới dùng lại nền này, không chép.
 
-Test chỉ đọc (view của `bi`, báo cáo) dựng dữ liệu bằng `RawRows` (superuser, bỏ qua khóa ngoại và trigger, cột bắt buộc tự điền); không dùng nó cho test của đường ghi. `BiViewsIT` đỏ khi có view không có dòng nào: thêm view thì thêm dữ liệu ở `seed`.
+Test chỉ đọc (view của `bi`, báo cáo) dựng dữ liệu bằng `RawRows` (superuser, bỏ qua khóa ngoại và trigger, cột bắt buộc tự điền); không dùng nó cho test của đường ghi. `BiViewsIT` đỏ khi có view không có dòng nào: thêm view thì thêm dữ liệu ở `seed`. Tốc độ báo cáo đo bằng `ReportSpeedIT` (`-Dit.test=ReportSpeedIT -Dmep.reports.speed=true`, dữ liệu nhân bản bằng `RawRows.copies`), không chạy trong `verify`: đổi view hay thêm báo cáo thì chạy lại.
 
 ### Máy chủ web thật: `@MepWebServerIntegrationTest` (`vn.mep.testsupport`)
 

@@ -113,6 +113,7 @@ class FinancialStatementIT {
             postClosingRun(company, month);
         }
 
+        assertCashFlowReport(company);
         JsonNode b01 = statement(company, "B01", "2027-01-01", "2027-03-31");
         assertThat(b01.get("formCode").asString()).isEqualTo("B01-DN");
         assertThat(b01.get("official").asBoolean()).isFalse();
@@ -235,6 +236,47 @@ class FinancialStatementIT {
                         .get("official")
                         .asBoolean())
                 .isTrue();
+    }
+
+    /** Mục 5 của docs/phases/gd5/data/README.md: cuối kỳ bằng chỉ tiêu 110 của B01. */
+    private void assertCashFlowReport(Company company) throws Exception {
+        assertThat(cashFlow(company, "MONTH"))
+                .containsExactly(
+                        "2027-01 0 1344000000 50000000 0 0 1294000000",
+                        "2027-02 1294000000 110000000 326100000 50000000 50000000 1077900000",
+                        "2027-03 1077900000 13500000 105400000 0 0 986000000",
+                        "total 0 1467500000 481500000 50000000 50000000 986000000");
+        assertThat(cashFlow(company, "CASH_ACCOUNT"))
+                .as("không có quỹ nào khai số hiệu này nên chưa phân bổ")
+                .containsExactly(
+                        "111 0 13000000 25400000 50000000 0 37600000",
+                        "112 0 1454500000 456100000 0 50000000 948400000",
+                        "total 0 1467500000 481500000 50000000 50000000 986000000");
+    }
+
+    private List<String> cashFlow(Company company, String groupBy) throws Exception {
+        MvcResult result = mvc.perform(get("/api/reports/cash-flow")
+                        .param("from", "2027-01-01")
+                        .param("to", "2027-03-31")
+                        .param("groupBy", groupBy)
+                        .with(company.as("reporting.cash:read")))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode report = json.readTree(result.getResponse().getContentAsByteArray());
+        List<String> rows = new ArrayList<>();
+        for (JsonNode row : report.get("rows").get("items")) {
+            rows.add(row.get("code").asString() + flow(row.get("amounts")));
+        }
+        rows.add("total" + flow(report.get("total")));
+        return rows;
+    }
+
+    private static String flow(JsonNode amounts) {
+        StringBuilder text = new StringBuilder();
+        for (String field : List.of("opening", "receipts", "payments", "internalIn", "internalOut", "closing")) {
+            text.append(' ').append(amounts.get(field).asString());
+        }
+        return text.toString();
     }
 
     @Test

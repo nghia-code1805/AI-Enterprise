@@ -4,10 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import vn.mep.reporting.internal.support.ReportConditions;
 import vn.mep.reporting.internal.support.ReportPeriod;
 import vn.mep.reporting.internal.support.ReportRows;
 import vn.mep.reporting.internal.support.ReportScope;
@@ -85,7 +85,7 @@ record SalesFigures(List<Group> rows, Sums total, List<String> conditions) {
     }
 
     private static String conditions(Criteria criteria, ReportScope scope) {
-        return (scope.wholeTenant() ? "" : " and s.org_unit_id in (:units)")
+        return scope.filter("s.org_unit_id")
                 + (criteria.customerId() == null ? "" : " and s.customer_id = :customer")
                 + (criteria.itemId() == null ? "" : " and s.item_id = :item");
     }
@@ -94,10 +94,8 @@ record SalesFigures(List<Group> rows, Sums total, List<String> conditions) {
             JdbcClient.StatementSpec statement, Criteria criteria, ReportScope scope) {
         LocalDate from = criteria.period().from();
         LocalDate to = criteria.period().to();
-        JdbcClient.StatementSpec bound = statement.param("from", from).param("to", to);
-        if (scope.orgUnitIds() != null) {
-            bound = bound.param("units", scope.orgUnitIds());
-        }
+        JdbcClient.StatementSpec bound =
+                scope.bind(statement.param("from", from).param("to", to));
         if (criteria.customerId() != null) {
             bound = bound.param("customer", criteria.customerId());
         }
@@ -108,21 +106,10 @@ record SalesFigures(List<Group> rows, Sums total, List<String> conditions) {
         List<String> lines = new ArrayList<>();
         lines.add(criteria.period().label());
         lines.add("Nhóm theo: " + criteria.groupBy().label());
-        named(jdbc, "org_unit", criteria.orgUnitId()).ifPresent(name -> lines.add("Đơn vị: " + name));
-        if (criteria.orgUnitId() == null && !scope.wholeTenant()) {
-            lines.add("Đơn vị: các đơn vị người xuất được xem");
-        }
-        named(jdbc, "customer", criteria.customerId()).ifPresent(name -> lines.add("Khách hàng: " + name));
-        named(jdbc, "item", criteria.itemId()).ifPresent(name -> lines.add("Mặt hàng: " + name));
+        ReportConditions.unit(jdbc, criteria.orgUnitId(), scope).ifPresent(lines::add);
+        ReportConditions.named(jdbc, "Khách hàng", "customer", criteria.customerId())
+                .ifPresent(lines::add);
+        ReportConditions.named(jdbc, "Mặt hàng", "item", criteria.itemId()).ifPresent(lines::add);
         return List.copyOf(lines);
-    }
-
-    private static Optional<String> named(JdbcClient jdbc, String view, @Nullable UUID id) {
-        return id == null
-                ? Optional.empty()
-                : jdbc.sql("select code || ' – ' || name from bi." + view + " where id = :id")
-                        .param("id", id)
-                        .query(String.class)
-                        .optional();
     }
 }

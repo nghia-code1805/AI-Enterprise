@@ -1711,12 +1711,221 @@
         ],
         "type" : "object"
       },
+      "CashFlowAmounts" : {
+        "properties" : {
+          "closing" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "internalIn" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "internalOut" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "opening" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "payments" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "receipts" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "closing",
+          "internalIn",
+          "internalOut",
+          "opening",
+          "payments",
+          "receipts"
+        ],
+        "type" : "object"
+      },
+      "CashFlowGrouping" : {
+        "enum" : [
+          "DAY",
+          "MONTH",
+          "CASH_ACCOUNT"
+        ],
+        "type" : "string"
+      },
+      "CashFlowReport" : {
+        "properties" : {
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "groupBy" : {
+            "$ref" : "#/components/schemas/CashFlowGrouping"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/PageResultCashFlowRow"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/CashFlowAmounts"
+          }
+        },
+        "required" : [
+          "dataAsOf",
+          "from",
+          "groupBy",
+          "rows",
+          "to",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "CashFlowRow" : {
+        "properties" : {
+          "amounts" : {
+            "$ref" : "#/components/schemas/CashFlowAmounts"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amounts",
+          "code",
+          "key",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "CashForecast" : {
+        "properties" : {
+          "asOf" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "customerAdvances" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CashForecastLine"
+            },
+            "type" : "array"
+          },
+          "notes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "supplierAdvances" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "totalPayable" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "totalReceivable" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "asOf",
+          "customerAdvances",
+          "dataAsOf",
+          "lines",
+          "notes",
+          "supplierAdvances",
+          "totalPayable",
+          "totalReceivable"
+        ],
+        "type" : "object"
+      },
+      "CashForecastBucket" : {
+        "enum" : [
+          "OVERDUE",
+          "WITHIN_7_DAYS",
+          "WITHIN_30_DAYS",
+          "LATER",
+          "NO_DUE_DATE"
+        ],
+        "type" : "string"
+      },
+      "CashForecastLine" : {
+        "properties" : {
+          "bucket" : {
+            "$ref" : "#/components/schemas/CashForecastBucket"
+          },
+          "payable" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "receivable" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "bucket",
+          "payable",
+          "receivable"
+        ],
+        "type" : "object"
+      },
       "CashKind" : {
         "enum" : [
           "CASH",
           "BANK"
         ],
         "type" : "string"
+      },
+      "CashOverview" : {
+        "properties" : {
+          "cashBalance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overduePayable" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overdueReceivable" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cashBalance",
+          "overduePayable",
+          "overdueReceivable"
+        ],
+        "type" : "object"
       },
       "ClearingKind" : {
         "enum" : [
@@ -5264,6 +5473,95 @@
         ],
         "type" : "object"
       },
+      "EquipmentEfficiency" : {
+        "properties" : {
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "notes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/PageResultEquipmentRow"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "dataAsOf",
+          "from",
+          "notes",
+          "rows",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "EquipmentRow" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "performancePercent" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "qualityPercent" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "reportedMachineHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "standardMachineHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "workCenterId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "goodQuantity",
+          "name",
+          "performancePercent",
+          "qualityPercent",
+          "rejectedQuantity",
+          "reportedMachineHours",
+          "standardMachineHours",
+          "workCenterId"
+        ],
+        "type" : "object"
+      },
       "ExceptionReason" : {
         "enum" : [
           "CREDIT_LIMIT",
@@ -7335,6 +7633,26 @@
         ],
         "type" : "object"
       },
+      "InventoryOverview" : {
+        "properties" : {
+          "slowMovingItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "stockValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "slowMovingItems",
+          "stockValue"
+        ],
+        "type" : "object"
+      },
       "InventoryReconciliation" : {
         "properties" : {
           "accounts" : {
@@ -7458,6 +7776,44 @@
           "ledgerBalance",
           "orgUnitId",
           "stockValue"
+        ],
+        "type" : "object"
+      },
+      "InventoryTurnover" : {
+        "properties" : {
+          "costVisible" : {
+            "type" : "boolean"
+          },
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "groupBy" : {
+            "$ref" : "#/components/schemas/TurnoverGrouping"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/PageResultTurnoverRow"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/TurnoverAmounts"
+          }
+        },
+        "required" : [
+          "costVisible",
+          "dataAsOf",
+          "from",
+          "groupBy",
+          "rows",
+          "to",
+          "total"
         ],
         "type" : "object"
       },
@@ -8365,6 +8721,96 @@
           "OVERTIME_YEAR"
         ],
         "type" : "string"
+      },
+      "LaborCostReport" : {
+        "properties" : {
+          "costVisible" : {
+            "type" : "boolean"
+          },
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "notes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/PageResultLaborCostRow"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "totalLaborCost" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "costVisible",
+          "dataAsOf",
+          "from",
+          "notes",
+          "rows",
+          "to",
+          "totalLaborCost"
+        ],
+        "type" : "object"
+      },
+      "LaborCostRow" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "costPerUnit" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "laborCost" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "receivedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "uomCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "costPerUnit",
+          "itemId",
+          "laborCost",
+          "name",
+          "receivedQuantity",
+          "uomCode"
+        ],
+        "type" : "object"
       },
       "LeaveApproveRequest" : {
         "properties" : {
@@ -11482,6 +11928,40 @@
         ],
         "type" : "object"
       },
+      "PageResultCashFlowRow" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CashFlowRow"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultClosingRunSummaryView" : {
         "properties" : {
           "items" : {
@@ -12060,6 +12540,40 @@
         ],
         "type" : "object"
       },
+      "PageResultEquipmentRow" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EquipmentRow"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultExchangeRateView" : {
         "properties" : {
           "items" : {
@@ -12507,6 +13021,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/JournalVoucherSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultLaborCostRow" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LaborCostRow"
             },
             "type" : "array"
           },
@@ -13896,6 +14444,74 @@
         ],
         "type" : "object"
       },
+      "PageResultScrapRow" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ScrapRow"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultSlowMovingRow" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SlowMovingRow"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultStockBalanceView" : {
         "properties" : {
           "items" : {
@@ -14139,6 +14755,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/TimesheetSummaryView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultTurnoverRow" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TurnoverRow"
             },
             "type" : "array"
           },
@@ -17606,6 +18256,31 @@
         ],
         "type" : "object"
       },
+      "ProductionOverview" : {
+        "properties" : {
+          "openOrders" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "overdueOrders" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "scrapPercentThisMonth" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "openOrders",
+          "overdueOrders",
+          "scrapPercentThisMonth"
+        ],
+        "type" : "object"
+      },
       "ProductionSettingUpdateRequest" : {
         "properties" : {
           "overIssuePercent" : {
@@ -18824,6 +19499,67 @@
         },
         "required" : [
           "reason"
+        ],
+        "type" : "object"
+      },
+      "ReportOverview" : {
+        "properties" : {
+          "cash" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/CashOverview"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "inventory" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/InventoryOverview"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "production" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/ProductionOverview"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "sales" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/SalesOverview"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "today" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cash",
+          "dataAsOf",
+          "inventory",
+          "production",
+          "sales",
+          "today"
         ],
         "type" : "object"
       },
@@ -21332,6 +22068,36 @@
         ],
         "type" : "object"
       },
+      "SalesOverview" : {
+        "properties" : {
+          "grossProfitThisMonth" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "netRevenueThisMonth" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "netRevenueToday" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "uninvoicedDeliveries" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "grossProfitThisMonth",
+          "netRevenueThisMonth",
+          "netRevenueToday",
+          "uninvoicedDeliveries"
+        ],
+        "type" : "object"
+      },
       "SalesReconciliation" : {
         "properties" : {
           "cost" : {
@@ -21971,6 +22737,99 @@
         ],
         "type" : "object"
       },
+      "ScrapAmounts" : {
+        "properties" : {
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "scrapPercent" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "goodQuantity",
+          "rejectedQuantity",
+          "scrapPercent"
+        ],
+        "type" : "object"
+      },
+      "ScrapGrouping" : {
+        "enum" : [
+          "OPERATION",
+          "ITEM",
+          "WORKSHOP"
+        ],
+        "type" : "string"
+      },
+      "ScrapReport" : {
+        "properties" : {
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "groupBy" : {
+            "$ref" : "#/components/schemas/ScrapGrouping"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/PageResultScrapRow"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/ScrapAmounts"
+          }
+        },
+        "required" : [
+          "dataAsOf",
+          "from",
+          "groupBy",
+          "rows",
+          "to",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "ScrapRow" : {
+        "properties" : {
+          "amounts" : {
+            "$ref" : "#/components/schemas/ScrapAmounts"
+          },
+          "code" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amounts",
+          "code",
+          "key",
+          "name"
+        ],
+        "type" : "object"
+      },
       "SettingView" : {
         "properties" : {
           "description" : {
@@ -22142,6 +23001,92 @@
           "startTime",
           "status",
           "version"
+        ],
+        "type" : "object"
+      },
+      "SlowMovingRow" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lastIssuedOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lastReceivedOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "uomCode" : {
+            "type" : "string"
+          },
+          "value" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "code",
+          "itemId",
+          "lastIssuedOn",
+          "lastReceivedOn",
+          "name",
+          "quantity",
+          "uomCode",
+          "value"
+        ],
+        "type" : "object"
+      },
+      "SlowMovingStock" : {
+        "properties" : {
+          "costVisible" : {
+            "type" : "boolean"
+          },
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "days" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/PageResultSlowMovingRow"
+          },
+          "totalValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "costVisible",
+          "dataAsOf",
+          "days",
+          "rows",
+          "totalValue"
         ],
         "type" : "object"
       },
@@ -24791,6 +25736,98 @@
         "required" : [
           "ids",
           "topic"
+        ],
+        "type" : "object"
+      },
+      "TurnoverAmounts" : {
+        "properties" : {
+          "averageValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "closingValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "daysOnHand" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "issuedValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "openingValue" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "turnover" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "averageValue",
+          "closingValue",
+          "daysOnHand",
+          "issuedValue",
+          "openingValue",
+          "turnover"
+        ],
+        "type" : "object"
+      },
+      "TurnoverGrouping" : {
+        "enum" : [
+          "ITEM",
+          "ITEM_TYPE",
+          "WAREHOUSE"
+        ],
+        "type" : "string"
+      },
+      "TurnoverRow" : {
+        "properties" : {
+          "amounts" : {
+            "$ref" : "#/components/schemas/TurnoverAmounts"
+          },
+          "code" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "key" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amounts",
+          "code",
+          "key",
+          "name"
         ],
         "type" : "object"
       },
@@ -48241,6 +49278,703 @@
         ]
       }
     },
+    "/api/reports/cash-flow" : {
+      "get" : {
+        "operationId" : "cashFlow",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/CashFlowGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashFlowReport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "cash-report-controller"
+        ]
+      }
+    },
+    "/api/reports/cash-flow/export" : {
+      "get" : {
+        "operationId" : "exportCashFlow",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/CashFlowGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "cash-report-controller"
+        ]
+      }
+    },
+    "/api/reports/cash-forecast" : {
+      "get" : {
+        "operationId" : "cashForecast",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashForecast"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "cash-report-controller"
+        ]
+      }
+    },
+    "/api/reports/cash-forecast/export" : {
+      "get" : {
+        "operationId" : "exportCashForecast",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "cash-report-controller"
+        ]
+      }
+    },
+    "/api/reports/equipment-efficiency" : {
+      "get" : {
+        "operationId" : "equipmentEfficiency",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentEfficiency"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-report-controller"
+        ]
+      }
+    },
+    "/api/reports/equipment-efficiency/export" : {
+      "get" : {
+        "operationId" : "exportEquipmentEfficiency",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-report-controller"
+        ]
+      }
+    },
+    "/api/reports/inventory-turnover" : {
+      "get" : {
+        "operationId" : "inventoryTurnover",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "fromMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "toMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/TurnoverGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InventoryTurnover"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "inventory-report-controller"
+        ]
+      }
+    },
+    "/api/reports/inventory-turnover/export" : {
+      "get" : {
+        "operationId" : "exportInventoryTurnover",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "fromMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "toMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/TurnoverGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "inventory-report-controller"
+        ]
+      }
+    },
+    "/api/reports/labor-cost" : {
+      "get" : {
+        "operationId" : "laborCost",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "fromMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "toMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LaborCostReport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-report-controller"
+        ]
+      }
+    },
+    "/api/reports/labor-cost/export" : {
+      "get" : {
+        "operationId" : "exportLaborCost",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "fromMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "toMonth",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-report-controller"
+        ]
+      }
+    },
+    "/api/reports/overview" : {
+      "get" : {
+        "operationId" : "overview",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "report-overview-controller"
+        ]
+      }
+    },
     "/api/reports/sales" : {
       "get" : {
         "operationId" : "report",
@@ -48485,6 +50219,272 @@
         },
         "tags" : [
           "sales-report-controller"
+        ]
+      }
+    },
+    "/api/reports/scrap" : {
+      "get" : {
+        "operationId" : "scrap",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/ScrapGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScrapReport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-report-controller"
+        ]
+      }
+    },
+    "/api/reports/scrap/export" : {
+      "get" : {
+        "operationId" : "exportScrap",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/ScrapGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "production-report-controller"
+        ]
+      }
+    },
+    "/api/reports/slow-moving-stock" : {
+      "get" : {
+        "operationId" : "slowMovingStock",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "days",
+            "required" : false,
+            "schema" : {
+              "default" : 90,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SlowMovingStock"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "inventory-report-controller"
+        ]
+      }
+    },
+    "/api/reports/slow-moving-stock/export" : {
+      "get" : {
+        "operationId" : "exportSlowMovingStock",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "days",
+            "required" : false,
+            "schema" : {
+              "default" : 90,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "inventory-report-controller"
         ]
       }
     },
