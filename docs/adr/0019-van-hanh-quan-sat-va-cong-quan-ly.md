@@ -96,6 +96,17 @@ Ngưỡng đạt ở cả hai cấu hình (p95 `updates` < 300 ms, lỗi < 0,1 %
 - Số chuỗi thời gian của `http_server_requests_seconds_bucket` tăng 10 lần so với không có histogram.
 - Chưa có công cụ đặt lại sự kiện outbox `FAILED` (cảnh báo `OutboxFailedEvents` chỉ báo): làm ở GĐ 1, trước handler kế toán đầu tiên (điểm chưa chốt ở `.claude/CLAUDE.md`). Định tuyến cảnh báo (Alertmanager, trực) chưa có.
 
+## Cập nhật 2026-12-25: kiểm quyền mềm cho kết nối đọc của báo cáo
+
+Người dùng chốt ở GĐ 5 (Q-9 của [bản yêu cầu](../phases/gd5/yeu-cau.md)). Có hiệu lực từ lát 0 của GĐ 5, thay câu "bản sao không với tới thì tiến trình không khởi động được" ở mục "Pool":
+
+- **Không nối được lúc khởi động:** ghi cảnh báo và vẫn khởi động. Quyền của tài khoản được kiểm ở lần nối được đầu tiên; chưa kiểm được thì báo cáo trả 503, phần khác chạy bình thường.
+- **Nối được mà tài khoản là superuser hoặc bỏ qua được RLS:** vẫn từ chối khởi động như trước. Phát hiện muộn, lúc đang chạy, thì báo cáo trả 503 cho tới khi khởi động lại với cấu hình đúng.
+- Kết nối chính không đổi: vẫn kiểm cứng lúc khởi động.
+- Thêm thời gian chờ nối ở tầng driver, phát hiện kết nối bị giữ quá 60 giây, và tên pool trong thông báo lỗi.
+
+Đánh đổi: tài khoản sai quyền trên một bản sao đang tắt không lộ ra lúc khởi động. Chấp nhận được vì không câu truy vấn nào chạy trước khi kiểm xong. Chi tiết ở [bản thiết kế](../phases/gd5/thiet-ke.md) mục 2.2.
+
 ## Xem lại khi
 
 - Có backend tracing (collector, Tempo…): thêm `Observation` ở `WorkerScope` để trace liền mạch api → worker và để trace id của span khớp `traceId` của job; cân nhắc lại việc client ép lấy mẫu bằng cờ `01`.
