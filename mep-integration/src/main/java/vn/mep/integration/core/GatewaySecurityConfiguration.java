@@ -38,6 +38,7 @@ import org.springframework.web.client.RestTemplate;
  * </ul>
  * <ol>
  *   <li>{@code /actuator/health}, {@code /actuator/health/**}: công khai (health check của hạ tầng);</li>
+ *   <li>{@code POST /api/timeclock/punches}: máy chấm công gọi thẳng, xác thực bằng khóa của máy ở {@code TimePunchController} và lõi (ADR 0062);</li>
  *   <li>mọi đường dẫn khác, kể cả actuator ngoài health: từ chối (đóng mặc định).</li>
  * </ol>
  *
@@ -117,6 +118,8 @@ class GatewaySecurityConfiguration {
                         .requestMatchers(managementPort.onPort())
                         .denyAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/timeclock/punches")
                         .permitAll()
                         .anyRequest()
                         .denyAll())

@@ -52,6 +52,9 @@ public enum HrErrorCode implements ErrorCode {
     /** Mã máy chấm công đã có (không phân biệt hoa thường). */
     TIME_CLOCK_CODE_TAKEN("MEP-HR-TIME-CLOCK-CODE-TAKEN", 409, "Mã máy chấm công đã có"),
 
+    /** Máy gửi lượt quẹt bằng khóa sai, khóa đã thay, hoặc máy đã ngừng dùng. Gateway đổi thành 401 cho máy. */
+    TIME_CLOCK_KEY_INVALID("MEP-HR-TIME-CLOCK-KEY-INVALID", 422, "Khóa máy chấm công không đúng"),
+
     /** Ngày công của lượt quẹt đã nằm trên bảng công đã duyệt. */
     TIME_PUNCH_CLOSED("MEP-HR-TIME-PUNCH-CLOSED", 409, "Ngày công đã duyệt"),
 

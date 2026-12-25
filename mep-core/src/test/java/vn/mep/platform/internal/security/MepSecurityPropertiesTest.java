@@ -38,7 +38,8 @@ class MepSecurityPropertiesTest {
         assertThat(properties.permissionCacheTtl()).isEqualTo(Duration.ofSeconds(60));
         assertThat(properties.corsAllowedOrigins()).containsExactly("http://localhost:4200");
         assertThat(properties.serviceClients()).containsOnlyKeys("mep-integration");
-        assertThat(properties.serviceClients().get("mep-integration")).containsExactly("integration.callback:write");
+        assertThat(properties.serviceClients().get("mep-integration"))
+                .containsExactly("integration.callback:write", "integration.time-punch:write");
         assertThat(properties.staticGrants()).isEmpty();
     }
 

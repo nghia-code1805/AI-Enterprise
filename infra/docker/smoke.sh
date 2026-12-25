@@ -89,6 +89,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Đường dẫn cho Node: Git Bash cần dạng C:/..., nơi khác giữ nguyên.
+node_path() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+
 http_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" || true; }
 
 # Chờ readiness UP của một dịch vụ ở cổng quản lý (nối qua cổng loopback đã publish), tối đa $3 giây.
@@ -231,7 +234,9 @@ assert_eq "/actuator/prometheus trên cổng ứng dụng của gateway" \
 # Đường duy nhất chạy đủ core-worker -> (token mep-core-worker) -> gateway -> (token mep-integration) -> core-api (ADR 0049).
 step "Vòng bán đầu–cuối có hóa đơn điện tử (2-4 phút)"
 command -v node >/dev/null 2>&1 || fail "cần Node (mep-web/.nvmrc) để chạy infra/docker/sales-einvoice-e2e.mjs"
+DEVICE_KEY_FILE="$(mktemp)"
 API_URL="http://127.0.0.1:${MEP_API_PORT}" KEYCLOAK_URL="http://127.0.0.1:${KEYCLOAK_PORT}" \
+  GATEWAY_URL="http://127.0.0.1:${MEP_GATEWAY_PORT}" DEVICE_KEY_FILE="$(node_path "$DEVICE_KEY_FILE")" \
   node infra/docker/sales-einvoice-e2e.mjs || fail "vòng bán đầu–cuối lỗi"
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -254,6 +259,28 @@ trace_line=$(printf '%s\n' "$api_log" | grep '^{"@timestamp"' | grep -m1 -E '"tr
 echo "OK  có dòng JSON mang traceId: ${trace_line:0:200}"
 non_json=$(printf '%s\n' "$api_log" | grep -v '^{' | grep -c . || true)
 echo "    (dòng không phải JSON trong log core-api: $non_json; banner khởi động của JVM nếu có)"
+
+# ---------------------------------------------------------------------------------------------------------------------
+step "Lõi tắt giữa chừng: máy chấm công giữ lượt quẹt và gửi lại (ADR 0062)"
+DEVICE_KEY=$(cat "$DEVICE_KEY_FILE")
+rm -f "$DEVICE_KEY_FILE"
+[ -n "$DEVICE_KEY" ] || fail "kịch bản đầu cuối không để lại khóa máy"
+PUNCH="{\"punches\":[{\"cardNo\":\"SMOKE-CARD\",\"punchedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}]}"
+punch() { # định dạng curl -w
+  curl -s --max-time 30 -o - -w "$1" -H 'Content-Type: application/json' -H "X-Device-Key: $DEVICE_KEY" -d "$PUNCH" \
+    "http://127.0.0.1:${MEP_GATEWAY_PORT}/api/timeclock/punches" || true
+}
+compose stop core-api >/dev/null
+down=$(punch ' %{http_code}')
+assert_eq "gateway khi lõi tắt" "${down##* }" "503"
+compose start core-api >/dev/null
+wait_readiness core-api "$MEP_API_MANAGEMENT_PORT" 240
+assert_eq "gửi lại sau khi lõi chạy" "$(punch '')" '{"accepted":1,"duplicates":0,"rejected":0}'
+assert_eq "gửi thêm lần nữa" "$(punch '')" '{"accepted":0,"duplicates":1,"rejected":0}'
+if compose logs --no-color core-api integration-gateway | grep -F -e "$DEVICE_KEY" -e SMOKE-CARD -e Rk1SMAEC >/dev/null; then
+  fail "log của lõi hoặc gateway mang khóa máy, mã thẻ hoặc dữ liệu sinh trắc"
+fi
+echo "OK  log không có khóa máy, mã thẻ hay dữ liệu sinh trắc"
 
 # ---------------------------------------------------------------------------------------------------------------------
 step "Số liệu bộ nhớ (thông tin)"

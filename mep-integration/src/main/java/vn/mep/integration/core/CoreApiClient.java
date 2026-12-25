@@ -4,6 +4,8 @@ import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import vn.mep.contracts.integration.IntegrationResultRequest;
+import vn.mep.contracts.integration.TimePunchBatch;
+import vn.mep.contracts.integration.TimePunchReceipt;
 import vn.mep.contracts.security.MeResponse;
 
 /**
@@ -51,5 +53,20 @@ public class CoreApiClient {
                 .body(result)
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    /** Chuyển lượt quẹt của một máy chấm công. Trả về nghĩa là lõi đã ghi xong; gửi lại an toàn (ADR 0062). */
+    public TimePunchReceipt sendTimePunches(TimePunchBatch batch) {
+        TimePunchReceipt receipt = restClient
+                .post()
+                .uri("/api/integration/time-punches")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(batch)
+                .retrieve()
+                .body(TimePunchReceipt.class);
+        if (receipt == null) {
+            throw new IllegalStateException("Lõi trả về thân rỗng khi nhận lượt quẹt");
+        }
+        return receipt;
     }
 }

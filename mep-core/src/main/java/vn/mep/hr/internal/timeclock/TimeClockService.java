@@ -1,5 +1,6 @@
 package vn.mep.hr.internal.timeclock;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -22,11 +23,13 @@ public class TimeClockService {
     private final TimeClockRepository clocks;
     private final HrLocks locks;
     private final PlatformApi platform;
+    private final Clock time;
 
-    TimeClockService(TimeClockRepository clocks, HrLocks locks, PlatformApi platform) {
+    TimeClockService(TimeClockRepository clocks, HrLocks locks, PlatformApi platform, Clock time) {
         this.clocks = clocks;
         this.locks = locks;
         this.platform = platform;
+        this.time = time;
     }
 
     @PreAuthorize("hasAuthority('hr.time-clock:read')")
@@ -60,6 +63,31 @@ public class TimeClockService {
         ETags.requireVersion(clock, expectedVersion);
         clock.change(name, location, status);
         return saved(clock);
+    }
+
+    /**
+     * Khóa vừa cấp. Chỉ có ở đây: hệ thống không giữ lại nên mất thì cấp khóa khác.
+     *
+     * @param key gửi ở header {@code X-Device-Key}
+     */
+    public record IssuedKey(TimeClock clock, String key) {
+
+        /** Không đưa khóa vào log. */
+        @Override
+        public String toString() {
+            return "IssuedKey[" + clock.getCode() + "]";
+        }
+    }
+
+    /** Cấp khóa mới; khóa cũ hết tác dụng ngay. */
+    @PreAuthorize("hasAuthority('hr.time-clock:update')")
+    @Transactional
+    public IssuedKey issueKey(UUID id, long expectedVersion) {
+        TimeClock clock = find(id);
+        ETags.requireVersion(clock, expectedVersion);
+        String key = DeviceKeys.generate();
+        clock.issueKey(DeviceKeys.hash(key), time.instant());
+        return new IssuedKey(saved(clock), key);
     }
 
     private TimeClock saved(TimeClock clock) {

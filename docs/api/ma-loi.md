@@ -349,6 +349,7 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-TIMESHEET-NOT-REVERSIBLE` | 409 | Bảng công không đảo được | Bảng công chưa ghi sổ, là phiếu đảo, hoặc đã có phiếu đảo. | Tải lại bảng công. |
 | `MEP-HR-TIME-CLOCK-INVALID` | 422 | Dữ liệu chấm công không hợp lệ | Thẻ đã gán cho người khác hoặc phân ca trùng trong khoảng ngày đó; ngày cuối trước ngày đầu; bổ sung lượt quẹt cho người chưa có thẻ, giờ ở tương lai hoặc cũ hơn 366 ngày. | Xem `errors[]`, sửa rồi gửi lại. |
 | `MEP-HR-TIME-CLOCK-CODE-TAKEN` | 409 | Mã máy chấm công đã có | Mã trùng một máy khác của doanh nghiệp (không phân biệt hoa thường). | Chọn mã khác. |
+| `MEP-HR-TIME-CLOCK-KEY-INVALID` | 422 | Khóa máy chấm công không đúng | Gateway chuyển lượt quẹt của một khóa sai, đã thay, hoặc của máy đã ngừng dùng; máy nhận 401. | Cấp khóa mới ở `PUT /api/time-clocks/{id}/key` rồi cài vào máy. |
 | `MEP-HR-TIME-PUNCH-CLOSED` | 409 | Ngày công đã duyệt | Bổ sung hoặc loại lượt quẹt của một ngày đã nằm trên bảng công đã duyệt. | Đảo bảng công đó trước. |
 | `MEP-HR-PAY-COMPONENT-INVALID` | 422 | Khoản lương không hợp lệ | Mã trùng tên hệ thống, công thức sai cú pháp, gọi khoản chưa hiệu lực hoặc gọi vòng, thiếu cách tính thuế, mức miễn thuế hoặc tài khoản, hoặc ngừng dùng khoản đang cần. | Xem `errors[]`, sửa rồi gửi lại. |
 | `MEP-HR-PAY-COMPONENT-CODE-TAKEN` | 409 | Mã khoản lương đã có | Đã có khoản lương mang mã này. | Chọn mã khác, hoặc lập phiên bản mới của khoản đang có. |

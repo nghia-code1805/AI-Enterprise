@@ -13,10 +13,13 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -34,6 +37,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.platform.internal.security.MepAuthenticationToken;
+import vn.mep.platform.internal.security.ServiceClient;
 import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
@@ -517,7 +522,141 @@ class TimeClockIT {
         assertThat(call(c, head, get("/api/punch-settings"), HEAD).status()).isEqualTo(403);
     }
 
+    @Test
+    void aDeviceWritesOnlyIntoItsOwnCompany() {
+        Company a = company();
+        Company b = company();
+        String keyA = issueKey(a);
+        String keyB = issueKey(b);
+        assertThat(keyA).matches("[A-Za-z0-9_-]{43}").isNotEqualTo(keyB);
+
+        String batch = punch("0001", "2027-02-01T01:09:00Z") + "," + punch("0001", "2027-02-01T01:09:00.900Z") + ","
+                + punch(" nv-9 ", "2027-01-31T01:00:00Z") + "," + punch("0002", "2027-02-01T01:11:00Z") + ","
+                + punch("0002", "2026-01-30T01:00:00Z") + "," + punch("thẻ", "2027-02-01T00:00:00Z");
+        assertThat(send(keyA, batch).body().toString())
+                .as("lượt lệch dưới một giây là một lượt; tương lai, quá cũ và thẻ sai dạng bị từ chối riêng")
+                .isEqualTo("{\"accepted\":2,\"duplicates\":1,\"rejected\":3}");
+        assertThat(send(keyA, batch).body().toString())
+                .as("máy gửi lại")
+                .isEqualTo("{\"accepted\":0,\"duplicates\":3,\"rejected\":3}");
+        assertThat(punchCount(a)).isEqualTo(2);
+        assertThat(punchCount(b)).isZero();
+        JsonNode stored = punches(a, "unmatched", "true").body().path("items").get(0);
+        assertThat(stored.path("cardNo").asString("")).isEqualTo("NV-9");
+        assertThat(stored.path("source").asString("")).isEqualTo("DEVICE");
+        assertThat(stored.path("createdBy").isNull()).as(stored.toString()).isTrue();
+
+        JsonNode device = theClock(a).body();
+        assertThat(device.path("rejectedPunches").asInt()).isEqualTo(6);
+        assertThat(device.path("lastReceivedAt").asString("")).startsWith("2027-02-01T01:00:00");
+        assertThat(device.path("lastRejectedAt").isString()).isTrue();
+        assertThat(theClock(b).body().path("lastReceivedAt").isNull()).isTrue();
+        assertThat(send(keyB, "").status()).as("danh sách rỗng là thử khóa").isEqualTo(200);
+        assertThat(theClock(b).body().path("lastReceivedAt").isString()).isTrue();
+    }
+
+    @Test
+    void aReplacedKeyOrARetiredDeviceIsRefused() {
+        Company c = company();
+        String first = issueKey(c);
+        String second = issueKey(c);
+        String one = punch("0001", "2027-02-01T00:55:00Z");
+        assertThat(send(first, one).text("code")).as("khóa đã thay").isEqualTo("MEP-HR-TIME-CLOCK-KEY-INVALID");
+        assertThat(send(second, one).status()).isEqualTo(200);
+
+        Reply current = theClock(c);
+        String path = "/api/time-clocks/" + current.text("id");
+        assertThat(call(c, admin, ifMatch(put(path), current, "{\"name\":\"Cổng 1\",\"status\":\"INACTIVE\"}"), ADMIN)
+                        .status())
+                .isEqualTo(200);
+        assertThat(send(second, one).text("code")).as("máy ngừng dùng").isEqualTo("MEP-HR-TIME-CLOCK-KEY-INVALID");
+        assertThat(theClock(c).body().path("lastReceivedAt").isString())
+                .as("sửa máy không xóa lần gửi gần nhất")
+                .isTrue();
+        assertThat(theClock(c).body().toString()).doesNotContain(second).doesNotContain(sha256(second));
+
+        assertThat(call(c, admin, ifMatch(put(path + "/key"), current, ""), ADMIN)
+                        .text("code"))
+                .isEqualTo("MEP-API-CONFLICT");
+        assertThat(call(c, staff, ifMatch(put(path + "/key"), theClock(c), ""), STAFF)
+                        .status())
+                .isEqualTo(403);
+        assertThat(AsTenantUser.count(
+                        "mep_app",
+                        c.tenant(),
+                        "select count(*) from plt.audit_log where cast(changes as text) like '%" + sha256(second)
+                                + "%'"))
+                .as("nhật ký thay đổi không giữ mã băm")
+                .isZero();
+    }
+
+    @Test
+    void onlyTheGatewayMaySendDevicePunches() {
+        Company c = company();
+        String key = issueKey(c);
+        String body = batchBody(key, punch("0001", "2027-02-01T00:55:00Z"));
+        assertThat(call(c, staff, postJson("/api/integration/time-punches", body), "integration.time-punch:write")
+                        .status())
+                .as("người của doanh nghiệp, dù cấu hình nhầm quyền")
+                .isEqualTo(403);
+        assertThat(service(body, "integration.callback:write").status()).isEqualTo(403);
+        assertThat(service(
+                                body.replace("\"cardNo\"", "\"fingerprint\":\"x\",\"cardNo\""),
+                                "integration.time-punch:write")
+                        .text("code"))
+                .isEqualTo("MEP-API-MALFORMED-BODY");
+        assertThat(service("{\"deviceKeySha256\":\"abc\",\"punches\":[]}", "integration.time-punch:write")
+                        .text("code"))
+                .isEqualTo("MEP-API-VALIDATION");
+        assertThat(punchCount(c)).isZero();
+    }
+
     // ---------------------------------------------------------------- công cụ
+
+    private Reply theClock(Company c) {
+        String id = call(c, admin, get("/api/time-clocks"), ADMIN)
+                .body()
+                .get(0)
+                .path("id")
+                .asString("");
+        return call(c, admin, get("/api/time-clocks/" + id), ADMIN);
+    }
+
+    private String issueKey(Company c) {
+        Reply current = theClock(c);
+        Reply issued =
+                call(c, admin, ifMatch(put("/api/time-clocks/" + current.text("id") + "/key"), current, ""), ADMIN);
+        assertThat(issued.status()).as(issued.body().toString()).isEqualTo(200);
+        return issued.text("key");
+    }
+
+    private static String punch(String cardNo, String at) {
+        return "{\"cardNo\":\"" + cardNo + "\",\"punchedAt\":\"" + at + "\"}";
+    }
+
+    private static String batchBody(String key, String punches) {
+        return "{\"deviceKeySha256\":\"" + sha256(key) + "\",\"punches\":[" + punches + "]}";
+    }
+
+    private Reply send(String key, String punches) {
+        return service(batchBody(key, punches), "integration.time-punch:write");
+    }
+
+    /** Gọi như gateway: client dịch vụ, không có tenant. */
+    private Reply service(String body, String permission) {
+        return reply(postJson("/api/integration/time-punches", body)
+                .with(authentication(
+                        new MepAuthenticationToken(new ServiceClient("mep-integration", Set.of(permission))))));
+    }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /** Bộ số liệu mục 9: ba ca, phân ca, nửa ngày phép của NV-4 và 64 lượt quẹt. */
     private Company sampleWeek() throws IOException {
@@ -837,11 +976,12 @@ class TimeClockIT {
     }
 
     private Reply call(UUID tenant, UUID user, MockHttpServletRequestBuilder request, String... permissions) {
+        return reply(request.with(authentication(TestPrincipals.user(tenant, user, permissions))));
+    }
+
+    private Reply reply(MockHttpServletRequestBuilder request) {
         try {
-            MockHttpServletResponse response = mvc.perform(
-                            request.with(authentication(TestPrincipals.user(tenant, user, permissions))))
-                    .andReturn()
-                    .getResponse();
+            MockHttpServletResponse response = mvc.perform(request).andReturn().getResponse();
             String body = response.getContentAsString(StandardCharsets.UTF_8);
             return new Reply(
                     response.getStatus(), json.readTree(body.isEmpty() ? "{}" : body), response.getHeader("ETag"));

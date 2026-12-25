@@ -252,6 +252,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-HR-TIMESHEET-NOT-REVERSIBLE': 'show-detail',
   'MEP-HR-TIME-CLOCK-INVALID': 'show-detail',
   'MEP-HR-TIME-CLOCK-CODE-TAKEN': 'show-detail',
+  'MEP-HR-TIME-CLOCK-KEY-INVALID': 'show-detail',
   'MEP-HR-TIME-PUNCH-CLOSED': 'show-detail',
   'MEP-HR-PAY-COMPONENT-INVALID': 'show-detail',
   'MEP-HR-PAY-COMPONENT-CODE-TAKEN': 'show-detail',

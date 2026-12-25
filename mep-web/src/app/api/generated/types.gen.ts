@@ -1166,6 +1166,11 @@ export type DepreciationRunView = {
     version: number;
 };
 
+export type DevicePunch = {
+    cardNo: string;
+    punchedAt: string;
+};
+
 export type DisableAccountRequest = {
     userId: string;
 };
@@ -5869,6 +5874,10 @@ export type TimeClockCreateRequest = {
     name: string;
 };
 
+export type TimeClockKeyView = {
+    key: string;
+};
+
 export type TimeClockStatus = 'ACTIVE' | 'INACTIVE';
 
 export type TimeClockUpdateRequest = {
@@ -5880,8 +5889,12 @@ export type TimeClockUpdateRequest = {
 export type TimeClockView = {
     code: string;
     id: string;
+    keyIssuedAt: string | null;
+    lastReceivedAt: string | null;
+    lastRejectedAt: string | null;
     location: string | null;
     name: string;
+    rejectedPunches: number;
     status: TimeClockStatus;
     version: number;
 };
@@ -5905,6 +5918,17 @@ export type TimePunchAddRequest = {
     employeeId: string;
     punchedAt: string;
     reason: string;
+};
+
+export type TimePunchBatch = {
+    deviceKeySha256: string;
+    punches: Array<DevicePunch>;
+};
+
+export type TimePunchReceipt = {
+    accepted: number;
+    duplicates: number;
+    rejected: number;
 };
 
 export type TimePunchVoidRequest = {
@@ -12880,6 +12904,31 @@ export type ResultResponses = {
      */
     200: unknown;
 };
+
+export type AcceptData = {
+    body: TimePunchBatch;
+    path?: never;
+    query?: never;
+    url: '/api/integration/time-punches';
+};
+
+export type AcceptErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type AcceptError = AcceptErrors[keyof AcceptErrors];
+
+export type AcceptResponses = {
+    /**
+     * OK
+     */
+    200: TimePunchReceipt;
+};
+
+export type AcceptResponse = AcceptResponses[keyof AcceptResponses];
 
 export type Get71Data = {
     body?: never;
@@ -24168,6 +24217,36 @@ export type Update4Responses = {
 };
 
 export type Update4Response = Update4Responses[keyof Update4Responses];
+
+export type IssueKeyData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/time-clocks/{id}/key';
+};
+
+export type IssueKeyErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type IssueKeyError = IssueKeyErrors[keyof IssueKeyErrors];
+
+export type IssueKeyResponses = {
+    /**
+     * OK
+     */
+    200: TimeClockKeyView;
+};
+
+export type IssueKeyResponse = IssueKeyResponses[keyof IssueKeyResponses];
 
 export type List6Data = {
     body?: never;

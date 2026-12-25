@@ -5271,6 +5271,22 @@
         ],
         "type" : "object"
       },
+      "DevicePunch" : {
+        "properties" : {
+          "cardNo" : {
+            "type" : "string"
+          },
+          "punchedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cardNo",
+          "punchedAt"
+        ],
+        "type" : "object"
+      },
       "DisableAccountRequest" : {
         "properties" : {
           "userId" : {
@@ -26780,6 +26796,17 @@
         ],
         "type" : "object"
       },
+      "TimeClockKeyView" : {
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "key"
+        ],
+        "type" : "object"
+      },
       "TimeClockStatus" : {
         "enum" : [
           "ACTIVE",
@@ -26822,6 +26849,27 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "keyIssuedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lastReceivedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lastRejectedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "location" : {
             "type" : [
               "string",
@@ -26830,6 +26878,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "rejectedPunches" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "status" : {
             "$ref" : "#/components/schemas/TimeClockStatus"
@@ -26842,8 +26894,12 @@
         "required" : [
           "code",
           "id",
+          "keyIssuedAt",
+          "lastReceivedAt",
+          "lastRejectedAt",
           "location",
           "name",
+          "rejectedPunches",
           "status",
           "version"
         ],
@@ -26956,6 +27012,46 @@
           "employeeId",
           "punchedAt",
           "reason"
+        ],
+        "type" : "object"
+      },
+      "TimePunchBatch" : {
+        "properties" : {
+          "deviceKeySha256" : {
+            "type" : "string"
+          },
+          "punches" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DevicePunch"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "deviceKeySha256",
+          "punches"
+        ],
+        "type" : "object"
+      },
+      "TimePunchReceipt" : {
+        "properties" : {
+          "accepted" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "duplicates" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rejected" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "accepted",
+          "duplicates",
+          "rejected"
         ],
         "type" : "object"
       },
@@ -40517,6 +40613,46 @@
         },
         "tags" : [
           "integration-callback-controller"
+        ]
+      }
+    },
+    "/api/integration/time-punches" : {
+      "post" : {
+        "operationId" : "accept",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimePunchBatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimePunchReceipt"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "device-punch-controller"
         ]
       }
     },
@@ -61047,6 +61183,58 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TimeClockView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "time-clock-controller"
+        ]
+      }
+    },
+    "/api/time-clocks/{id}/key" : {
+      "put" : {
+        "operationId" : "issueKey",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimeClockKeyView"
                 }
               }
             },

@@ -3,8 +3,10 @@
 // Chỉ dành cho stack dev trống (infra/docker/smoke.sh gọi). Cần Node 20+.
 //   API_URL=http://127.0.0.1:8180 KEYCLOAK_URL=http://127.0.0.1:8280 node infra/docker/sales-einvoice-e2e.mjs
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 
 const API = process.env.API_URL ?? 'http://127.0.0.1:8180';
+const GATEWAY = process.env.GATEWAY_URL ?? 'http://127.0.0.1:8190';
 const TOKEN_URL = `${process.env.KEYCLOAK_URL ?? 'http://127.0.0.1:8280'}/realms/mep/protocol/openid-connect/token`;
 const TAG = Date.now().toString(36).toUpperCase();
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
@@ -99,6 +101,10 @@ await grant(MAKER, 'E2E lập', [
   'sales.order:create',
   'sales.invoice:read',
   'sales.invoice:create',
+  'hr.time-clock:read',
+  'hr.time-clock:create',
+  'hr.time-clock:update',
+  'hr.time-punch:read',
 ]);
 await grant(
   APPROVER,
@@ -162,6 +168,31 @@ const bankRequest = await post(MAKER, '/api/bank-statement-requests', {
   periodTo: daysAgo(1),
 });
 check('yêu cầu lấy sao kê', bankRequest.status, 202);
+
+// Máy chấm công giả gửi lượt quẹt thẳng tới gateway (GĐ 5 lát 3c, ADR 0062).
+const device = await post(MAKER, '/api/time-clocks', { code: `MCC-${TAG}`, name: 'Cổng E2E' });
+const { key } = (await call(MAKER, 'PUT', `/api/time-clocks/${device.data.id}/key`, { etag: device.etag })).data;
+async function punch(deviceKey, extra = {}) {
+  const punches = [{ cardNo: `E2E-${TAG}`, punchedAt: new Date(Date.now() - 3_600_000).toISOString(), ...extra }];
+  const response = await fetch(`${GATEWAY}/api/timeclock/punches`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Device-Key': deviceKey },
+    body: JSON.stringify({ punches }),
+  });
+  return { status: response.status, text: await response.text() };
+}
+const at = new Date(Date.now() - 7_200_000).toISOString();
+const receipt = (accepted, duplicates) => `{"accepted":${accepted},"duplicates":${duplicates},"rejected":0}`;
+check('máy gửi lượt quẹt', (await punch(key, { punchedAt: at })).text, receipt(1, 0));
+check('máy gửi lại', (await punch(key, { punchedAt: at })).text, receipt(0, 1));
+check('khóa sai', (await punch('x'.repeat(43))).status, 401);
+const biometric = await punch(key, { fingerprint: 'Rk1SMAEC' });
+check('trường sinh trắc bị từ chối', biometric.status, 400);
+check('phản hồi không nhắc lại nội dung', biometric.text.includes('Rk1SMAEC'), false);
+const stored = (await get(MAKER, `/api/time-punches?unmatched=true&from=${daysAgo(1)}&to=${today}`)).data.items;
+check('lượt quẹt ở lõi', stored.filter((row) => row.cardNo === `E2E-${TAG}` && row.source === 'DEVICE').length, 1);
+// smoke.sh dùng khóa này để thử lúc lõi tắt.
+if (process.env.DEVICE_KEY_FILE) writeFileSync(process.env.DEVICE_KEY_FILE, key);
 
 const uom = (await post(MAKER, '/api/uoms', { code: `C${TAG}`, name: 'Cái', decimals: 0 })).data;
 const item = (

@@ -5,3 +5,5 @@ services:
       # Mức DEBUG riêng cho gói security: dòng "Từ chối token: audience không chứa …" là dòng log nằm trong một request (có traceId)
       # mà smoke tạo được bằng một token sai audience, vì ở mức INFO một request thành công không để lại dòng log nào.
       LOGGING_LEVEL_VN_MEP_PLATFORM_INTERNAL_SECURITY: DEBUG
+      # Cấp khóa máy chấm công cần đăng nhập hai lớp, mà token lấy bằng mật khẩu trực tiếp không bao giờ đạt (ADR 0023).
+      MEP_SECURITY_MFA_ENABLED: "false"

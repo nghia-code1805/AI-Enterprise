@@ -33,7 +33,7 @@ import vn.mep.testsupport.MepIntegrationTest;
 class PermissionCatalogIT {
 
     private static final String OPERATOR_PREFIX = "operator.";
-    private static final String CALLBACK = "integration.callback:write";
+    private static final Set<String> INTEGRATION = Set.of("integration.callback:write", "integration.time-punch:write");
     private static final Pattern HAS_AUTHORITY = Pattern.compile("hasAuthority\\('([^']+)'\\)");
     private static final Pattern PERMISSION_CODE = Pattern.compile("^\\s*-\\s+([a-z]+\\.[a-z-]+:[a-z]+)\\s*$");
 
@@ -59,7 +59,7 @@ class PermissionCatalogIT {
     @Test
     void everyAuthorityCheckedInMainCodeIsInTheCatalog() throws IOException {
         Set<String> inCode = authoritiesInMainCode();
-        inCode.removeIf(code -> code.startsWith(OPERATOR_PREFIX) || code.equals(CALLBACK));
+        inCode.removeIf(code -> code.startsWith(OPERATOR_PREFIX) || INTEGRATION.contains(code));
 
         assertThat(catalog()).containsAll(inCode);
     }
@@ -86,11 +86,11 @@ class PermissionCatalogIT {
         assertThat(catalog()).noneMatch(code -> code.startsWith(OPERATOR_PREFIX));
     }
 
-    /** Ghi kết quả tích hợp chỉ là việc của gateway (ADR 0049): vai trò của tenant giữ được thì tự "phát hành" được hóa đơn của mình. */
+    /** Ghi kết quả tích hợp và lượt quẹt của máy chỉ là việc của gateway (ADR 0049, 0062): vai trò của tenant không giữ được. */
     @Test
-    void theIntegrationCallbackAuthorityIsNeverInTheCatalog() throws IOException {
-        assertThat(authoritiesInMainCode()).contains(CALLBACK);
-        assertThat(catalog()).doesNotContain(CALLBACK);
+    void integrationAuthoritiesAreNeverInTheCatalog() throws IOException {
+        assertThat(authoritiesInMainCode()).containsAll(INTEGRATION);
+        assertThat(catalog()).doesNotContainAnyElementsOf(INTEGRATION);
     }
 
     private static Set<String> authoritiesInMainCode() throws IOException {

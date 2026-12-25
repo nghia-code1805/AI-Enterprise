@@ -53,18 +53,21 @@ Thêm hai mẫu `TIME_CARD` và `SHIFT_ASSIGNMENT`.
 {"punches": [{"cardNo": "0001", "punchedAt": "2027-01-04T07:55:00+07:00"}]}
 ```
 
-1. Gateway kiểm dạng: tối đa 1.000 lượt và 256 KiB; trường lạ là 400. Khóa sai dạng là 401, không hỏi lõi.
+1. Gateway kiểm dạng: tối đa 1.000 lượt và 256 KiB (quá cỡ là 413); trường lạ, mã thẻ gửi dạng số, giờ không có múi giờ là 400. Khóa sai dạng là 401, không hỏi lõi.
 2. Gateway băm khóa, gọi `POST /api/integration/time-punches` của lõi bằng token dịch vụ sẵn có.
 3. Lõi gọi hàm `hr.accept_time_punches`: tra máy đang dùng theo mã băm, ghi các lượt vào đúng doanh nghiệp, trả số đếm.
-4. Máy nhận `{accepted, duplicates, rejected}` chỉ sau khi lõi đã ghi xong. Lõi không trả lời thì máy nhận 503 và gửi lại.
+4. Máy nhận `{accepted, duplicates, rejected}` chỉ sau khi lõi đã ghi xong. Lõi không trả lời thì máy nhận 503 kèm `Retry-After` và gửi lại.
+5. Khóa không ứng với máy đang dùng nào thì lõi trả `422 MEP-HR-TIME-CLOCK-KEY-INVALID`, gateway đổi thành 401. Lõi không trả 401 ở đây, vì gateway sẽ hiểu là token của chính nó hỏng.
 
-Lượt có giờ ở tương lai quá 10 phút hoặc cũ hơn 366 ngày bị từ chối riêng từng lượt, các lượt khác vẫn nhận. Số lượt bị từ chối hiện ở danh sách máy, vì thường là máy sai giờ.
+Gửi danh sách rỗng là cách thử khóa lúc lắp máy.
+
+Lượt có mã thẻ sai dạng, giờ ở tương lai quá 10 phút hoặc cũ hơn 366 ngày bị từ chối riêng từng lượt, các lượt khác vẫn nhận. Danh sách máy hiện lần gửi gần nhất, tổng số lượt bị từ chối và lần từ chối gần nhất, vì thường là máy sai giờ.
 
 Gateway không lưu lượt quẹt, không ghi mã thẻ hay khóa vào log. Đường này phải mở ra ngoài cho máy ở xưởng; tài liệu triển khai ghi rõ chỉ mở đúng đường này, kèm giới hạn tốc độ ở load balancer.
 
 ### 3.3 Khóa của máy
 
-`PUT /api/time-clocks/{id}/key` sinh khóa mới (32 byte ngẫu nhiên), trả khóa **một lần**; khóa cũ hết tác dụng ngay. Dùng `PUT` vì phản hồi của `POST` nằm lại 24 giờ trong bảng chống gửi trùng. Lõi chỉ giữ SHA-256.
+`PUT /api/time-clocks/{id}/key` sinh khóa mới (32 byte ngẫu nhiên), trả khóa **một lần**; khóa cũ hết tác dụng ngay. Dùng `PUT` vì phản hồi của `POST` nằm lại 24 giờ trong bảng chống gửi trùng. Lõi chỉ giữ SHA-256, nhật ký thay đổi ghi `***`.
 
 ### 3.4 Bổ sung và loại lượt
 
