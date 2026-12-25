@@ -3071,6 +3071,14 @@ export type PageResultSalesOrderSummaryView = {
     totalPages: number;
 };
 
+export type PageResultSalesReportRow = {
+    items: Array<SalesReportRow>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultSalesReturnSummaryView = {
     items: Array<SalesReturnSummaryView>;
     page: number;
@@ -4522,6 +4530,16 @@ export type SalaryPayoutView = {
     payout: SalaryPayoutSummaryView;
 };
 
+export type SalesCostReconciliation = {
+    difference: string;
+    excessCost: string;
+    ledger: string;
+    report: string;
+    timingDifference: string;
+};
+
+export type SalesGrouping = 'MONTH' | 'CUSTOMER' | 'ITEM' | 'ORG_UNIT';
+
 export type SalesInvoiceApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -4706,6 +4724,43 @@ export type SalesOrderWriteRequest = {
     warehouseId: string;
 };
 
+export type SalesReconciliation = {
+    cost: SalesCostReconciliation | null;
+    dataAsOf: string;
+    from: string;
+    revenue: SalesRevenueReconciliation;
+    to: string;
+    uninvoiced: UninvoicedDeliveries;
+};
+
+export type SalesReport = {
+    costVisible: boolean;
+    dataAsOf: string;
+    from: string;
+    groupBy: SalesGrouping;
+    rows: PageResultSalesReportRow;
+    to: string;
+    total: SalesReportAmounts;
+};
+
+export type SalesReportAmounts = {
+    cost: string | null;
+    grossMarginPercent: string | null;
+    grossProfit: string | null;
+    netRevenue: string;
+    reduction: string;
+    revenue: string;
+};
+
+export type SalesReportRow = {
+    amounts: SalesReportAmounts;
+    code: string | null;
+    key: string | null;
+    name: string;
+    quantity: string | null;
+    uomCode: string | null;
+};
+
 export type SalesReturnApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -4789,6 +4844,12 @@ export type SalesReturnView = {
     vatAmount: string;
     version: number;
     warehouseId: string | null;
+};
+
+export type SalesRevenueReconciliation = {
+    difference: string;
+    ledger: string;
+    report: string;
 };
 
 export type SalesSettingUpdateRequest = {
@@ -5364,6 +5425,11 @@ export type TimesheetWriteRequest = {
 export type TopicChanges = {
     ids: Array<string>;
     topic: string;
+};
+
+export type UninvoicedDeliveries = {
+    cost: string | null;
+    lines: number;
 };
 
 export type UomConversionCreateRequest = {
@@ -10471,7 +10537,7 @@ export type Get68Responses = {
 
 export type Get68Response = Get68Responses[keyof Get68Responses];
 
-export type Export2Data = {
+export type Export3Data = {
     body?: never;
     path: {
         form: FinancialStatementForm;
@@ -10484,23 +10550,23 @@ export type Export2Data = {
     url: '/api/financial-statements/{form}/export';
 };
 
-export type Export2Errors = {
+export type Export3Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Export2Error = Export2Errors[keyof Export2Errors];
+export type Export3Error = Export3Errors[keyof Export3Errors];
 
-export type Export2Responses = {
+export type Export3Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Export2Response = Export2Responses[keyof Export2Responses];
+export type Export3Response = Export3Responses[keyof Export3Responses];
 
 export type List73Data = {
     body?: never;
@@ -11338,7 +11404,7 @@ export type List71Responses = {
 
 export type List71Response = List71Responses[keyof List71Responses];
 
-export type Export1Data = {
+export type Export2Data = {
     body?: never;
     path?: never;
     query: {
@@ -11347,23 +11413,23 @@ export type Export1Data = {
     url: '/api/income-tax-summaries/export';
 };
 
-export type Export1Errors = {
+export type Export2Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Export1Error = Export1Errors[keyof Export1Errors];
+export type Export2Error = Export2Errors[keyof Export2Errors];
 
-export type Export1Responses = {
+export type Export2Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Export1Response = Export1Responses[keyof Export1Responses];
+export type Export2Response = Export2Responses[keyof Export2Responses];
 
 export type List40Data = {
     body?: never;
@@ -15924,7 +15990,7 @@ export type CalculateResponses = {
 
 export type CalculateResponse = CalculateResponses[keyof CalculateResponses];
 
-export type ExportData = {
+export type Export1Data = {
     body?: never;
     path: {
         id: string;
@@ -15934,23 +16000,23 @@ export type ExportData = {
     url: '/api/payrolls/{id}/exports/{kind}';
 };
 
-export type ExportErrors = {
+export type Export1Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type ExportError = ExportErrors[keyof ExportErrors];
+export type Export1Error = Export1Errors[keyof Export1Errors];
 
-export type ExportResponses = {
+export type Export1Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type ExportResponse = ExportResponses[keyof ExportResponses];
+export type Export1Response = Export1Responses[keyof Export1Responses];
 
 export type History14Data = {
     body?: never;
@@ -18256,6 +18322,99 @@ export type Submit10Responses = {
 };
 
 export type Submit10Response = Submit10Responses[keyof Submit10Responses];
+
+export type ReportData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        groupBy: SalesGrouping;
+        orgUnitId?: string | null;
+        customerId?: string | null;
+        itemId?: string | null;
+        page: PageQuery;
+    };
+    url: '/api/reports/sales';
+};
+
+export type ReportErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ReportError = ReportErrors[keyof ReportErrors];
+
+export type ReportResponses = {
+    /**
+     * OK
+     */
+    200: SalesReport;
+};
+
+export type ReportResponse = ReportResponses[keyof ReportResponses];
+
+export type ExportData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        groupBy: SalesGrouping;
+        orgUnitId?: string | null;
+        customerId?: string | null;
+        itemId?: string | null;
+    };
+    url: '/api/reports/sales/export';
+};
+
+export type ExportErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportError = ExportErrors[keyof ExportErrors];
+
+export type ExportResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type ExportResponse = ExportResponses[keyof ExportResponses];
+
+export type ReconcileData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+    };
+    url: '/api/reports/sales/reconciliation';
+};
+
+export type ReconcileErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ReconcileError = ReconcileErrors[keyof ReconcileErrors];
+
+export type ReconcileResponses = {
+    /**
+     * OK
+     */
+    200: SalesReconciliation;
+};
+
+export type ReconcileResponse = ReconcileResponses[keyof ReconcileResponses];
 
 export type List18Data = {
     body?: never;

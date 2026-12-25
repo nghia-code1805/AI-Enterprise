@@ -119,30 +119,50 @@ class CostingJournal {
     }
 
     /**
-     * Bút toán chuyển tiếp phần của hàng đã rời kho sau cuối tháng, ghi ngày {@code date}. Lệnh đã đóng từ trước tháng của {@code date}
-     * không còn tính giá thành nữa nên phần của nó vào giá vốn: để ở 621 thì không tháng nào nhận được số đó.
+     * Nơi nhận một phần chênh lệch của hàng đã rời kho sau cuối tháng: kho, lệnh còn tính giá thành, hoặc (cả hai trống) giá vốn.
      */
-    List<LedgerLine> late(List<VarianceMoved> moved, LocalDate date, String description) {
+    record LateVariance(
+            UUID itemId,
+            @Nullable UUID warehouseId,
+            @Nullable ProductionOrderInfo order,
+            BigDecimal amount) {}
+
+    /**
+     * Quyết nơi nhận của từng phần ở ngày {@code date}. Lệnh đã đóng từ trước tháng của {@code date} không còn tính giá thành nữa nên phần
+     * của nó vào giá vốn: để ở 621 thì không tháng nào nhận được số đó.
+     */
+    List<LateVariance> lateVariances(List<VarianceMoved> moved, LocalDate date) {
         Set<UUID> ids = new TreeSet<>();
         moved.stream()
                 .map(VarianceMoved::productionOrderId)
                 .filter(Objects::nonNull)
                 .forEach(ids::add);
-        Map<UUID, UUID> workshops = new HashMap<>();
+        Map<UUID, ProductionOrderInfo> open = new HashMap<>();
         for (ProductionOrderInfo order : ids.isEmpty() ? List.<ProductionOrderInfo>of() : manufacturing.orders(ids)) {
             LocalDate closedOn = order.closedOn();
             if (closedOn == null || !closedOn.isBefore(date.withDayOfMonth(1))) {
-                workshops.put(order.id(), order.orgUnitId());
+                open.put(order.id(), order);
             }
         }
+        return moved.stream()
+                .map(part -> new LateVariance(
+                        part.itemId(),
+                        part.warehouseId(),
+                        part.productionOrderId() == null ? null : open.get(part.productionOrderId()),
+                        part.amount()))
+                .toList();
+    }
+
+    /** Bút toán chuyển tiếp phần của hàng đã rời kho sau cuối tháng, ghi ngày {@code date}. */
+    List<LedgerLine> late(List<LateVariance> variances, LocalDate date, String description) {
         Lines lines = new Lines();
-        for (VarianceMoved part : moved) {
+        for (LateVariance part : variances) {
             UUID warehouse = part.warehouseId();
-            UUID order = part.productionOrderId();
+            ProductionOrderInfo order = part.order();
             if (warehouse != null) {
                 debitStock(lines, part.itemId(), warehouse, date, part.amount());
-            } else if (order != null && workshops.containsKey(order)) {
-                lines.debit(accounts.material(date), workshops.get(order), order, part.amount());
+            } else if (order != null) {
+                lines.debit(accounts.material(date), order.orgUnitId(), order.id(), part.amount());
             } else {
                 lines.debit(accounts.costOfSales(date), null, null, part.amount());
             }

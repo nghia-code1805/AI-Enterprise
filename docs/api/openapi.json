@@ -13828,6 +13828,40 @@
         ],
         "type" : "object"
       },
+      "PageResultSalesReportRow" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SalesReportRow"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultSalesReturnSummaryView" : {
         "properties" : {
           "items" : {
@@ -20362,6 +20396,47 @@
         ],
         "type" : "object"
       },
+      "SalesCostReconciliation" : {
+        "properties" : {
+          "difference" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "excessCost" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "ledger" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "report" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "timingDifference" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "difference",
+          "excessCost",
+          "ledger",
+          "report",
+          "timingDifference"
+        ],
+        "type" : "object"
+      },
+      "SalesGrouping" : {
+        "enum" : [
+          "MONTH",
+          "CUSTOMER",
+          "ITEM",
+          "ORG_UNIT"
+        ],
+        "type" : "string"
+      },
       "SalesInvoiceApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -21257,6 +21332,175 @@
         ],
         "type" : "object"
       },
+      "SalesReconciliation" : {
+        "properties" : {
+          "cost" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/SalesCostReconciliation"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "revenue" : {
+            "$ref" : "#/components/schemas/SalesRevenueReconciliation"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "uninvoiced" : {
+            "$ref" : "#/components/schemas/UninvoicedDeliveries"
+          }
+        },
+        "required" : [
+          "cost",
+          "dataAsOf",
+          "from",
+          "revenue",
+          "to",
+          "uninvoiced"
+        ],
+        "type" : "object"
+      },
+      "SalesReport" : {
+        "properties" : {
+          "costVisible" : {
+            "type" : "boolean"
+          },
+          "dataAsOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "groupBy" : {
+            "$ref" : "#/components/schemas/SalesGrouping"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/PageResultSalesReportRow"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/SalesReportAmounts"
+          }
+        },
+        "required" : [
+          "costVisible",
+          "dataAsOf",
+          "from",
+          "groupBy",
+          "rows",
+          "to",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "SalesReportAmounts" : {
+        "properties" : {
+          "cost" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "grossMarginPercent" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "grossProfit" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "netRevenue" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "reduction" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "revenue" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cost",
+          "grossMarginPercent",
+          "grossProfit",
+          "netRevenue",
+          "reduction",
+          "revenue"
+        ],
+        "type" : "object"
+      },
+      "SalesReportRow" : {
+        "properties" : {
+          "amounts" : {
+            "$ref" : "#/components/schemas/SalesReportAmounts"
+          },
+          "code" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "key" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "uomCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "amounts",
+          "code",
+          "key",
+          "name",
+          "quantity",
+          "uomCode"
+        ],
+        "type" : "object"
+      },
       "SalesReturnApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -21678,6 +21922,28 @@
           "vatAmount",
           "version",
           "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "SalesRevenueReconciliation" : {
+        "properties" : {
+          "difference" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "ledger" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "report" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "difference",
+          "ledger",
+          "report"
         ],
         "type" : "object"
       },
@@ -24525,6 +24791,26 @@
         "required" : [
           "ids",
           "topic"
+        ],
+        "type" : "object"
+      },
+      "UninvoicedDeliveries" : {
+        "properties" : {
+          "cost" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lines" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "cost",
+          "lines"
         ],
         "type" : "object"
       },
@@ -34122,7 +34408,7 @@
     },
     "/api/financial-statements/{form}/export" : {
       "get" : {
-        "operationId" : "export_2",
+        "operationId" : "export_3",
         "parameters" : [
           {
             "in" : "path",
@@ -35627,7 +35913,7 @@
     },
     "/api/income-tax-summaries/export" : {
       "get" : {
-        "operationId" : "export_1",
+        "operationId" : "export_2",
         "parameters" : [
           {
             "in" : "query",
@@ -43765,7 +44051,7 @@
     },
     "/api/payrolls/{id}/exports/{kind}" : {
       "get" : {
-        "operationId" : "export",
+        "operationId" : "export_1",
         "parameters" : [
           {
             "in" : "path",
@@ -47952,6 +48238,253 @@
         },
         "tags" : [
           "receipt-controller"
+        ]
+      }
+    },
+    "/api/reports/sales" : {
+      "get" : {
+        "operationId" : "report",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/SalesGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "itemId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalesReport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "sales-report-controller"
+        ]
+      }
+    },
+    "/api/reports/sales/export" : {
+      "get" : {
+        "operationId" : "export",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "groupBy",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/SalesGrouping"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "itemId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "sales-report-controller"
+        ]
+      }
+    },
+    "/api/reports/sales/reconciliation" : {
+      "get" : {
+        "operationId" : "reconcile",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalesReconciliation"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "sales-report-controller"
         ]
       }
     },

@@ -572,6 +572,35 @@ class Gd2GateIT extends GateScenario {
         assertThat(isNull(read(Who.SELLER, SALES_ORDERS, salesOrder2), "closedAt"))
                 .isFalse();
 
+        if (expected == MOVING_AVERAGE) {
+            // Mục 1 của docs/phases/gd5/data/README.md.
+            String total = "118500000 80400000 38100000 32.15";
+            assertSales(
+                    "2027-01-01",
+                    "2027-03-31",
+                    "MONTH",
+                    total,
+                    "2027-01 45000000 30000000 15000000 33.33",
+                    "2027-02 73500000 50400000 23100000 31.43");
+            assertSales(
+                    "2027-01-01",
+                    "2027-03-31",
+                    "CUSTOMER",
+                    total,
+                    "KH1 112500000 76285714 36214286 32.19",
+                    "KH2 6000000 4114286 1885714 31.43");
+            assertSales("2027-01-01", "2027-03-31", "ITEM", total, "HH01 " + total + " 79");
+        } else {
+            assertSales(
+                    "2027-01-01",
+                    "2027-03-31",
+                    "ITEM",
+                    "118500000 80100000 38400000 32.41",
+                    "HH01 118500000 80100000 38400000 32.41 79");
+        }
+        assertSalesReconciled(
+                "2027-01-01", "2027-03-31", "118500000", expected.cogs() + " 0 0 " + expected.cogs(), "0 0");
+
         assertThat(count("select count(*) from acc.posting_event where status <> 'POSTED'"))
                 .as("không sự kiện nào nằm ở hàng đợi lỗi")
                 .isZero();

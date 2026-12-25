@@ -2,7 +2,6 @@ package vn.mep.reporting.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static vn.mep.testsupport.TenantFixtures.runAsTenant;
 
 import java.util.List;
 import java.util.UUID;
@@ -11,12 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.support.TransactionTemplate;
-import vn.mep.platform.kernel.Ids;
 import vn.mep.platform.kernel.ReportingQueries;
 import vn.mep.platform.kernel.TenantContext;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.MepPostgres;
+import vn.mep.testsupport.RawRows;
 import vn.mep.testsupport.SqlStates;
 import vn.mep.testsupport.TenantFixtures;
 
@@ -36,9 +34,6 @@ class BiViewsIT {
 
     @Autowired
     ReportingQueries queries;
-
-    @Autowired
-    TransactionTemplate tx;
 
     UUID mine;
     UUID other;
@@ -105,42 +100,96 @@ class BiViewsIT {
                         .value());
     }
 
-    private void seed(UUID tenant) {
-        UUID unit = TenantFixtures.ensureOrgUnit(tenant, Ids.newId());
-        runAsTenant(
-                tenant,
-                () -> tx.executeWithoutResult(status -> {
-                    UUID uom = Ids.newId();
-                    insert("""
-                    insert into md.uom (id, tenant_id, code, name, decimals, status, version, created_at, created_by, updated_at,
-                        updated_by)
-                    values (:id, :tenant, 'CAI', 'Cái', 0, 'ACTIVE', 0, now(), :actor, now(), :actor)
-                    """, uom, tenant, uom);
-                    insert("""
-                    insert into md.item (id, tenant_id, code, name, item_type, accounting_group, base_uom_id, tracking, has_expiry,
-                        status, version, created_at, created_by, updated_at, updated_by)
-                    values (:id, :tenant, 'HH01', 'Hàng 1', 'MERCHANDISE', 'MERCHANDISE', :ref, 'NONE', false, 'ACTIVE', 0, now(),
-                        :actor, now(), :actor)
-                    """, Ids.newId(), tenant, uom);
-                    insert("""
-                    insert into md.customer (id, tenant_id, code, name, credit_limit, payment_term_days, status, draft_editors, version,
-                        created_at, created_by, updated_at, updated_by)
-                    values (:id, :tenant, 'KH01', 'Khách 1', 0, 30, 'DRAFT', array[:actor]::uuid[], 0, now(), :actor, now(), :actor)
-                    """, Ids.newId(), tenant, uom);
-                    insert("""
-                    insert into md.warehouse (id, tenant_id, code, name, warehouse_type, org_unit_id, status, version, created_at,
-                        created_by, updated_at, updated_by)
-                    values (:id, :tenant, 'K01', 'Kho 1', 'STANDARD', :ref, 'ACTIVE', 0, now(), :actor, now(), :actor)
-                    """, Ids.newId(), tenant, unit);
-                }));
-    }
-
-    private void insert(String sql, UUID id, UUID tenant, UUID reference) {
-        jdbc.sql(sql)
-                .param("id", id)
-                .param("tenant", tenant)
-                .param("ref", reference)
-                .param("actor", TenantContext.SYSTEM_USER_ID)
-                .update();
+    /** Ít nhất một dòng cho mỗi view. */
+    private static void seed(UUID tenant) {
+        RawRows.write(tenant, rows -> {
+            UUID unit = rows.insert("md.org_unit", "unit_type", "LEGAL_ENTITY", "status", "ACTIVE");
+            UUID uom = rows.insert("md.uom", "status", "ACTIVE");
+            UUID item = rows.insert(
+                    "md.item",
+                    "item_type",
+                    "MERCHANDISE",
+                    "accounting_group",
+                    "MERCHANDISE",
+                    "base_uom_id",
+                    uom,
+                    "tracking",
+                    "NONE",
+                    "status",
+                    "ACTIVE");
+            UUID customer = rows.insert("md.customer", "status", "DRAFT");
+            UUID warehouse =
+                    rows.insert("md.warehouse", "warehouse_type", "STANDARD", "org_unit_id", unit, "status", "ACTIVE");
+            UUID delivery = rows.insert(
+                    "sal.delivery_line",
+                    "item_id",
+                    item,
+                    "warehouse_id",
+                    warehouse,
+                    "org_unit_id",
+                    unit,
+                    "base_quantity",
+                    2,
+                    "invoiced_quantity",
+                    1);
+            UUID invoice = rows.insert(
+                    "sal.invoice",
+                    "status",
+                    "POSTED",
+                    "customer_id",
+                    customer,
+                    "org_unit_id",
+                    unit,
+                    "total_amount",
+                    2,
+                    "einvoice_status",
+                    "ISSUED",
+                    "einvoice_job_id",
+                    unit,
+                    "einvoice_series",
+                    "K1",
+                    "einvoice_no",
+                    "1",
+                    "einvoice_date",
+                    "2027-01-05",
+                    "due_date",
+                    "2027-02-05");
+            rows.insert(
+                    "sal.invoice_line",
+                    "invoice_id",
+                    invoice,
+                    "delivery_line_id",
+                    delivery,
+                    "item_id",
+                    item,
+                    "vat_category",
+                    "STANDARD");
+            rows.insert(
+                    "acc.costing_run",
+                    "status",
+                    "POSTED",
+                    "doc_date",
+                    "2027-01-31",
+                    "period_year",
+                    2027,
+                    "period_month",
+                    1,
+                    "wip_method",
+                    "MATERIAL");
+            UUID entry =
+                    rows.insert("acc.journal_entry", "source_type", "MANUAL", "source_doc_type", "JOURNAL_VOUCHER");
+            rows.insert(
+                    "acc.journal_line",
+                    "journal_entry_id",
+                    entry,
+                    "account_code",
+                    "511",
+                    "system_code",
+                    "511",
+                    "debit",
+                    0,
+                    "credit",
+                    5);
+        });
     }
 }

@@ -26,6 +26,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -409,6 +411,53 @@ abstract class GateScenario {
         JsonNode view = read(who, base, id);
         assertThat(view.get("status").asString()).as(base).isEqualTo(status);
         return view;
+    }
+
+    /**
+     * Các nhóm của báo cáo doanh thu đúng thứ tự, mỗi nhóm {@code "<mã hoặc -> <thuần> <giá vốn> <lãi gộp> <%>[ <số lượng>]"}, rồi dòng
+     * tổng cùng dạng không có mã.
+     */
+    void assertSales(String from, String to, String groupBy, String total, String... groups) throws Exception {
+        JsonNode report =
+                tree(call(Who.CHIEF, get("/api/reports/sales?from=" + from + "&to=" + to + "&groupBy=" + groupBy)));
+        List<String> actual = new ArrayList<>();
+        for (JsonNode row : report.get("rows").get("items")) {
+            String code = isNull(row, "code") ? "-" : row.get("code").asString();
+            String quantity = isNull(row, "quantity")
+                    ? ""
+                    : " " + plain(new BigDecimal(row.get("quantity").asString()));
+            actual.add(code + " " + salesAmounts(row.get("amounts")) + quantity);
+        }
+        assertThat(actual).as("doanh thu theo %s", groupBy).containsExactly(groups);
+        assertThat(salesAmounts(report.get("total"))).as("tổng").isEqualTo(total);
+    }
+
+    private static String salesAmounts(JsonNode amounts) {
+        return Stream.of("netRevenue", "cost", "grossProfit", "grossMarginPercent")
+                .map(field -> isNull(amounts, field) ? "-" : amounts.get(field).asString())
+                .collect(Collectors.joining(" "));
+    }
+
+    /**
+     * Đối chiếu doanh thu với sổ cái: doanh thu khớp {@code revenue}; giá vốn {@code "<báo cáo> <lệch thời điểm> <vượt mức> <632>"}; không
+     * phần nào chưa giải thích được; {@code uninvoiced} là {@code "<số dòng> <giá vốn>"} đã giao chưa lên hóa đơn.
+     */
+    void assertSalesReconciled(String from, String to, String revenue, String cost, String uninvoiced)
+            throws Exception {
+        JsonNode result = tree(call(Who.CHIEF, get("/api/reports/sales/reconciliation?from=" + from + "&to=" + to)));
+        assertThat(texts(result.get("revenue"), "report", "ledger", "difference"))
+                .as("doanh thu %s – %s", from, to)
+                .isEqualTo(revenue + " " + revenue + " 0");
+        assertThat(texts(result.get("cost"), "report", "timingDifference", "excessCost", "ledger", "difference"))
+                .as("giá vốn %s – %s", from, to)
+                .isEqualTo(cost + " 0");
+        assertThat(result.get("uninvoiced").get("lines").asInt() + " "
+                        + result.get("uninvoiced").get("cost").asString())
+                .isEqualTo(uninvoiced);
+    }
+
+    private static String texts(JsonNode node, String... fields) {
+        return Stream.of(fields).map(field -> node.get(field).asString()).collect(Collectors.joining(" "));
     }
 
     void assertRefused(MvcResult result, String code) throws Exception {

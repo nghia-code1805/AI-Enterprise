@@ -90,6 +90,8 @@ Không quyền nào cần đăng nhập hai lớp. Doanh nghiệp đã có phả
 | `bi.sales_line` | Một phần doanh thu hoặc giá vốn của một mặt hàng ở một ngày (mục 4) | `sal.invoice(_line)`, `sal.sales_return(_line)`, `sal.delivery_line`, `sal.return_receipt_line`, `inv.cost_adjustment`, `acc.costing_run(_variance)`, `acc.costing_run_late_variance` | 0 |
 | `bi.cost_movement` | Giá vốn theo ngày hàng ra, vào kho | `sal.delivery_line`, `sal.return_receipt_line` | 0 |
 | `bi.ledger_movement` | Một dòng sổ cái, kèm nguồn và loại chứng từ | `acc.journal_entry`, `acc.journal_line` | 0 |
+| `bi.delivery_invoicing` | Một lần giao, lên hóa đơn hoặc đảo của một dòng giao hàng; cộng dồn là phần chưa lên hóa đơn | `sal.delivery_line`, `sal.invoice(_line)`, `inv.stock_move` | 0 |
+| `bi.costing_excess` | Chi phí vượt mức của một chứng từ giá thành | `acc.costing_run` | 0 |
 | `bi.item`, `bi.customer`, `bi.org_unit`, `bi.warehouse` | Tên để hiển thị | `md.*` | 0 |
 | `bi.stock_flow` | Một lần tăng hoặc giảm tồn của một mặt hàng ở một kho | `inv.stock_move(_line)`, `inv.cost_adjustment`, `inv.stock_count(_line)` | 1 |
 | `bi.stock_on_hand` | Tồn hiện tại theo mặt hàng, kho | `inv.stock_balance` | 1 |

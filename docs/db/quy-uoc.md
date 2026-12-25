@@ -200,6 +200,11 @@ Chỉ schema `bi` có view, và view của `bi` là nơi duy nhất được n�
 | `bi.customer` | `md.customer` |
 | `bi.org_unit` | `md.org_unit` |
 | `bi.warehouse` | `md.warehouse` |
+| `bi.sales_line` | `sal.invoice`, `sal.invoice_line`, `sal.delivery_line`, `sal.sales_return`, `sal.sales_return_line`, `sal.return_receipt_line`, `inv.cost_adjustment`, `pur.supplier_invoice`, `md.warehouse`, `acc.costing_run`, `acc.costing_run_variance`, `acc.costing_run_late_variance` |
+| `bi.cost_movement` | `sal.delivery_line`, `sal.return_receipt_line`, `sal.sales_return_line`, `inv.stock_move` |
+| `bi.delivery_invoicing` | `sal.delivery_line`, `sal.invoice`, `sal.invoice_line`, `inv.stock_move` |
+| `bi.costing_excess` | `acc.costing_run` |
+| `bi.ledger_movement` | `acc.journal_line`, `acc.journal_entry` |
 
 ## Hàm SECURITY DEFINER đa tenant
 

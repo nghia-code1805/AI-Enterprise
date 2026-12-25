@@ -344,6 +344,7 @@ class Gd3GateIT extends GateScenario {
         approve(Who.CHIEF, COSTING, reversal, "POSTED");
         assertReconciled("2027-02-28", "20900000", "5000000", "79330000", null);
         closeFebruary();
+        assertSalesReport();
 
         assertThat(count("select count(*) from acc.posting_event where status <> 'POSTED'"))
                 .as("không sự kiện nào nằm ở hàng đợi lỗi")
@@ -352,6 +353,28 @@ class Gd3GateIT extends GateScenario {
         assertThat(count("select count(*) from plt.document_integrity_issue"))
                 .as("mã băm của mọi chứng từ đã ghi sổ còn khớp")
                 .isZero();
+    }
+
+    /** Mục 2 của docs/phases/gd5/data/README.md; tháng 2 đã bị đảo rồi chốt lại nên cũng kiểm dấu của phiếu đảo. */
+    private void assertSalesReport() throws Exception {
+        String total = "54000000 43200000 10800000 20.00";
+        assertSales(
+                "2027-01-01",
+                "2027-02-28",
+                "MONTH",
+                total,
+                "2027-01 40000000 32000000 8000000 20.00",
+                "2027-02 14000000 11200000 2800000 20.00");
+        assertSales(
+                "2027-01-01",
+                "2027-02-28",
+                "CUSTOMER",
+                total,
+                "KH1 54000000 41900000 12100000 22.41",
+                "- 0 1300000 -1300000 -");
+        assertSalesReconciled("2027-01-01", "2027-01-31", "40000000", "32000000 0 800000 32800000", "0 0");
+        assertSalesReconciled("2027-02-01", "2027-02-20", "0", "300000 10900000 0 11200000", "2 10900000");
+        assertSalesReconciled("2027-02-01", "2027-02-28", "14000000", "11200000 0 0 11200000", "0 0");
     }
 
     /** Chốt tháng 2 rồi so mục 5 và 6 của bộ số liệu. */

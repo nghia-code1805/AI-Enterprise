@@ -72,6 +72,7 @@ public class CostingRunService {
     private final CostingLedgerReader ledgerReader;
     private final CostingMonths months;
     private final CostingJournal journal;
+    private final CostingLateVariances lateVariances;
     private final CostingDateGuard dates;
     private final InventoryApi inventory;
     private final HrApi hr;
@@ -90,6 +91,7 @@ public class CostingRunService {
             CostingLedgerReader ledgerReader,
             CostingMonths months,
             CostingJournal journal,
+            CostingLateVariances lateVariances,
             CostingDateGuard dates,
             InventoryApi inventory,
             HrApi hr,
@@ -106,6 +108,7 @@ public class CostingRunService {
         this.ledgerReader = ledgerReader;
         this.months = months;
         this.journal = journal;
+        this.lateVariances = lateVariances;
         this.dates = dates;
         this.inventory = inventory;
         this.hr = hr;
@@ -404,7 +407,9 @@ public class CostingRunService {
         }
         List<InventoryApi.VarianceMoved> moved =
                 inventory.applyProductionVariance(CostingRun.DOCUMENT_TYPE, run.requireId(), monthEnd, today, parts);
-        post(run, LedgerSource.COSTING_LATE, today, null, journal.late(moved, today, run.getDescription()));
+        List<CostingJournal.LateVariance> late = journal.lateVariances(moved, today);
+        post(run, LedgerSource.COSTING_LATE, today, null, journal.late(late, today, run.getDescription()));
+        lateVariances.record(run.requireId(), today, late);
     }
 
     private void post(

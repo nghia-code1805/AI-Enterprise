@@ -116,6 +116,8 @@ public final class DefaultRoleTemplates {
                     SALES_MANAGER,
                     "Duyệt đơn bán, chiết khấu trong hạn mức; không sửa hóa đơn đã phát hành",
                     List.of(
+                            "reporting.sales:read",
+                            "reporting.sales:export",
                             "sales.price-list:read",
                             "sales.price-list:create",
                             "sales.price-list:update",
@@ -385,6 +387,8 @@ public final class DefaultRoleTemplates {
                     CHIEF_ACCOUNTANT,
                     "Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính; không tự lập rồi tự duyệt cùng một chứng từ",
                     List.of(
+                            "reporting.sales:read",
+                            "reporting.sales:export",
                             "hr.payroll:read",
                             "purchasing.price:read",
                             "purchasing.order:read",
@@ -490,6 +494,8 @@ public final class DefaultRoleTemplates {
                     DIRECTOR,
                     "Duyệt ở hạn mức cao nhất, xem toàn bộ báo cáo, xác nhận ngoại lệ tách nhiệm",
                     List.of(
+                            "reporting.sales:read",
+                            "reporting.sales:export",
                             "platform.user-role:approve",
                             "platform.separation-exception:read",
                             "platform.separation-exception:approve",

@@ -376,6 +376,7 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
 |---|---|---|---|---|
 | `MEP-BI-UNAVAILABLE` | 503 | Báo cáo tạm thời không xem được | Bản sao đọc không với tới, câu truy vấn quá 15 giây hoặc bị bản sao hủy (ADR 0060). Phần khác của hệ thống vẫn chạy. | Cho thử lại sau ít phút; không chặn các màn hình khác. |
+| `MEP-BI-TOO-LARGE` | 422 | Báo cáo quá lớn | Báo cáo có hơn 10.000 dòng nhóm. | Nhắc thu hẹp khoảng ngày hoặc lọc thêm. |
 
 ## Quy tắc đặt mã cho module
 

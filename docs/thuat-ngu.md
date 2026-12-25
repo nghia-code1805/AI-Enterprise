@@ -192,6 +192,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cổng đọc báo cáo trên kết nối chỉ đọc, kèm mốc giờ của số liệu (`dataAsOf`; ADR 0060) | `ReportingQueries`, `Snapshot` | view của `bi` | platform (kernel) |
 | Đường đọc chung của mọi báo cáo, giữ kết quả 15 giây (ADR 0060) | `ReportReader` | — | reporting |
 | Phạm vi đơn vị và quyền xem giá vốn của một lần xem báo cáo (ADR 0060) | `ReportScope`, `ReportScopes` | — | reporting |
+| Báo cáo doanh thu và lãi gộp, theo ngày hóa đơn | `SalesReport`, `SalesGrouping` | `bi.sales_line` | reporting |
+| Đối chiếu báo cáo doanh thu với sổ cái: lệch thời điểm, chi phí vượt mức, hàng đã giao chưa lên hóa đơn | `SalesReconciliation` | `bi.cost_movement`, `bi.costing_excess`, `bi.delivery_invoicing`, `bi.ledger_movement` | reporting |
 | Chứng từ số dư đầu kỳ (`OPENING_BALANCE`, số `SDDK-…`; năm phần: số dư tài khoản loại 1–4, công nợ theo hóa đơn còn mở, thẻ TSCĐ, thẻ chi phí chờ phân bổ, chi phí dở dang theo lệnh; nạp qua khung nhập, duyệt thì ghi bút toán nguồn `OPENING` ngày chuyển đổi; ADR 0045) | `OpeningBalance`, `OpeningAccountLine`, `OpeningOpenItemLine`, `OpeningAssetLine`, `OpeningDeferredLine`, `OpeningWipLine`, `OpeningReconciliation` | `acc.opening_balance`, `acc.opening_balance_account_line`, `acc.opening_balance_open_item_line`, `acc.opening_balance_asset_line`, `acc.opening_balance_deferred_line`, `acc.opening_balance_wip_line` | accounting |
 | Lịch khấu hao đường thẳng theo tháng (công thức thuần, ADR 0038) | `DepreciationSchedule` | — | accounting |
 | Việc dở chặn khóa kỳ (mỗi nguồn ghi sổ cài một bean; ADR 0032) | `PeriodCloseCheck` | — | accounting |
@@ -209,6 +211,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Dở dang cuối tháng nhập theo kiểm kê | `CostingWipOverride` | `acc.costing_wip_override` | accounting |
 | Phần 622, 627 của một đơn vị chia cho một lệnh | `CostingAllocation` | `acc.costing_run_allocation` | accounting |
 | Phần chênh lệch giá thực tế so với giá tạm, theo nơi hàng đang ở hoặc đã đi (`STOCK`, `ORDER`, `COGS`) | `CostingVariance` | `acc.costing_run_variance` | accounting |
+| Phần chênh lệch giá thành của hàng đã rời kho sau cuối tháng, theo mặt hàng (`ORDER`, `COGS`; ghi cùng bút toán `COSTING_LATE`) | `CostingLateVariances` | `acc.costing_run_late_variance` | accounting |
 | Tiêu thức chia chi phí của một đơn vị (`LABOR_HOURS`, `MACHINE_HOURS`, `PIECEWORK`, `MATERIAL_COST`) | `CostAllocationBasis`, `AllocationBasis` | `acc.cost_allocation_basis` | accounting |
 | Cách tính dở dang (`MATERIAL` theo nguyên vật liệu, `EQUIVALENT_UNITS` theo sản lượng tương đương) | `WipMethod` | — | accounting |
 | Tồn cuối tháng và nơi đi trong tháng của một mặt hàng, cho giá thành | `InventoryApi.ProductionFlow` | — | inventory |
