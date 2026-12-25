@@ -87,6 +87,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0058](adr/0058-bang-luong-theo-thang.md) | Bảng lương (GĐ 4): một chứng từ mỗi pháp nhân mỗi tháng, tính ở worker, hai sự kiện HR-PAY và HR-INS; 622 theo lệnh chỉ với lương sản phẩm; chốt tháng đối với phiếu báo công đoạn, giá thành và khóa kỳ |
 | [0059](adr/0059-chi-luong-nop-bao-hiem-va-thue.md) | Chi lương (GĐ 4): phiếu chi thêm loại lương, tạm ứng, bảo hiểm, thuế (FIN-SAL); `finance` phụ thuộc `hr`, `hr` giữ số phải trả và danh sách từng người |
 | [0060](adr/0060-bao-cao-doc-cheo-schema-bang-view.md) | Báo cáo (GĐ 5): view trong `bi` nối thẳng bảng của module khác, chỉ đọc, `security_invoker` để RLS vẫn chặn; không dùng materialized view; `mep_app` không có quyền ở `bi`; giữ kết quả 15 giây trong bộ nhớ từng core-api |
+| [0061](adr/0061-lenh-chuyen-tien.md) | Lệnh chuyển tiền (GĐ 5): danh sách gom phiếu chi đã duyệt, không phải chứng từ; tài khoản nhận theo phiếu đã duyệt; người xuất tệp khác người duyệt; danh sách lương không lưu ở `finance` |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

@@ -31,3 +31,11 @@ Người dùng chọn các khuyến nghị (2026-12-16).
 - Phiếu thu và phiếu chi đã khớp vẫn sửa được trạng thái bình thường (không có phiếu đảo, ADR 0035–0036); nếu sau này có phiếu đảo, chứng từ đã khớp một dòng sao kê phải bị chặn đảo hoặc phải bỏ khớp trước.
 - Khóa advisory khớp theo tenant làm các lần khớp trong một doanh nghiệp xếp hàng; đủ cho tải của một đội kế toán, đo lại nếu có nhập khớp tự động hàng loạt.
 - Danh sách sao kê tính số dòng theo trạng thái bằng một truy vấn mỗi sao kê (tối đa 200 sao kê mỗi trang); chuyển sang cột tổng hợp nếu thành điểm nghẽn.
+
+## Cập nhật 2026-12-25 (GĐ 5 lát 2): nạp tệp, tự khớp, khớp nhiều dòng
+
+Chi tiết ở [bản thiết kế lát 2](../phases/gd5/thiet-ke-lat-2.md). Các điểm đổi so với quyết định ở trên:
+
+- **Quyết định 3:** thêm đường nạp tệp `.xlsx`, `.csv` theo mẫu cột khai cho từng quỹ. Tệp tối đa 1 MiB và vẫn cần `Idempotency-Key`. Dòng thiếu số tham chiếu thì kỳ không được chồng lên sao kê đã nạp.
+- **Quyết định 4:** thêm tự khớp khi nội dung có số chứng từ, hoặc số tham chiếu ngân hàng ghi trên phiếu thu trùng số tham chiếu của dòng, và chỉ đúng một phiếu thỏa. Vẫn không tự khớp theo số tiền và ngày. Một dòng khớp được cả một lệnh chuyển tiền ([ADR 0061](0061-lenh-chuyen-tien.md)); nhiều dòng khớp được một phiếu chi lương hoặc tạm ứng.
+- **Đường thứ ba:** gateway lấy sao kê qua việc tích hợp `BANK_STATEMENT_FETCH`; mới có bản giả lập.

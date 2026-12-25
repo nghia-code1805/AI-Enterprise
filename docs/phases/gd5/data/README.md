@@ -1,6 +1,6 @@
-# Bộ số liệu mẫu của GĐ 5: báo cáo và sổ kế toán (lát 0–1)
+# Bộ số liệu mẫu của GĐ 5
 
-Số tính tay để so với chương trình. Không có nghiệp vụ mới: dùng lại dữ liệu của [GĐ 1](../../gd1/data/README.md), [GĐ 2](../../gd2/data/README.md) và [GĐ 3](../../gd3/data/README.md), nên số của báo cáo phải khớp với sổ cái đã đối chiếu ở đó. Cách tính ở [bản thiết kế](../thiet-ke.md).
+Số tính tay để so với chương trình. Mục 1–6 (báo cáo và sổ kế toán, lát 0–1) không có nghiệp vụ mới: dùng lại dữ liệu của [GĐ 1](../../gd1/data/README.md), [GĐ 2](../../gd2/data/README.md) và [GĐ 3](../../gd3/data/README.md), nên số của báo cáo phải khớp với sổ cái đã đối chiếu ở đó. Cách tính ở [bản thiết kế](../thiet-ke.md).
 
 Test đỏ thì đối chiếu lại số tính tay, không sửa số cho khớp chương trình.
 
@@ -150,3 +150,46 @@ Cuối kỳ 111 là 37.600.000, 112 là 948.400.000; tổng bằng chỉ tiêu 1
 | K2 | 15/02 | 33311 | 2.500.000 | | | 16.500.000 |
 
 **Sổ kế toán chi tiết quỹ tiền mặt (S07a-DN), TK 111:** 05/02 thu 50.000.000 (112), chi 20.000.000 (334); 15/03 thu 10.000.000 (511) và 1.000.000 (33311); 20/03 thu 2.000.000 (711), chi 1.000.000 (811); 25/03 chi 4.000.000 (6417) và 400.000 (1331). Tồn cuối 37.600.000.
+
+## 7. Sao kê và tự khớp (lát 2a, 2b)
+
+Tệp [sao-ke-mau.csv](sao-ke-mau.csv), quỹ ngân hàng NH01. Cách tính ở [bản thiết kế lát 2](../thiet-ke-lat-2.md).
+
+**Đọc tệp:** bỏ ba dòng đầu, đọc 8 giao dịch, dừng ở dòng cộng (1 dòng bị bỏ qua). Số dư đầu 500.000.000; vào 22.015.000; ra 156.211.000; số dư cuối 365.804.000.
+
+**Phiếu có sẵn, đều đã duyệt ở quỹ NH01:**
+
+| Phiếu | Số tiền | Ghi chú |
+|---|---|---|
+| PT-2027-000001 | 22.000.000 | Số tham chiếu ngân hàng FT001 |
+| PC-2027-000001 | 55.000.000 | NCC1 |
+| PC-2027-000002 | 30.000.000 | NCC2, trả ngoài lệnh |
+| PC-2027-000003 | 18.000.000 | NCC3, lệnh LCT-2027-000001 |
+| PC-2027-000004 | 30.000.000 | NCC4, lệnh LCT-2027-000001 |
+| PC-2027-000005 | 23.200.000 | Lương hai người 12.500.000 và 10.700.000, lệnh LCT-2027-000002 |
+
+**Kết quả tự khớp:**
+
+| Dòng | Kết quả | Vì |
+|---|---|---|
+| FT001 | PT-2027-000001 | Trùng số tham chiếu |
+| FT002 | PC-2027-000001 | Nội dung có số phiếu, mất dấu gạch |
+| FT003 | Không khớp | Nội dung không có số phiếu. Gợi ý khớp tay: PC-2027-000002; **không** gợi ý PC-2027-000004 cùng số tiền, vì phiếu đó đã theo lệnh vừa khớp |
+| FT004 | LCT-2027-000001 | 18.000.000 + 30.000.000 = 48.000.000 |
+| FT005, FT006 | PC-2027-000005 | Hai dòng, cộng 23.200.000 bằng số tiền phiếu |
+| FT007, FT008 | Không khớp | Phí và lãi, bỏ qua kèm lý do |
+
+Khớp 5 dòng, còn 3. Nạp lại cùng tệp: từ chối. Nạp tệp khác có FT006 trở đi: từ chối vì trùng số tham chiếu.
+
+Ở lát 2a chưa có lệnh chuyển tiền: FT004 chưa khớp, FT003 được gợi ý cả hai phiếu 30.000.000, tự khớp 4 dòng.
+
+## 8. Tệp lệnh chuyển tiền (lát 2b)
+
+Lệnh LCT-2027-000001, mẫu chung. Diễn giải của hai phiếu là "Trả tiền thép tấm đợt 1" và "Trả tiền sơn/dung môi":
+
+| STT | Số tài khoản | Chủ tài khoản | Ngân hàng | Số tiền | Nội dung |
+|---|---|---|---|---|---|
+| 1 | 0071000123456 | CONG TY THEP DONG A | VIETCOMBANK | 18.000.000 | PC-2027-000003 LCT-2027-000001 Tra tien thep tam dot 1 |
+| 2 | 19012345678901 | CONG TY SON BAC HA | TECHCOMBANK | 30.000.000 | PC-2027-000004 LCT-2027-000001 Tra tien son dung moi |
+
+Tổng 48.000.000 bằng tổng hai phiếu chi. Số tài khoản dòng 1 còn số 0 đầu. Giới hạn nội dung đặt 20 ký tự thì còn `PC-2027-000003 LCT-2`.
