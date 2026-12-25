@@ -193,3 +193,53 @@ Lệnh LCT-2027-000001, mẫu chung. Diễn giải của hai phiếu là "Trả 
 | 2 | 19012345678901 | CONG TY SON BAC HA | TECHCOMBANK | 30.000.000 | PC-2027-000004 LCT-2027-000001 Tra tien son dung moi |
 
 Tổng 48.000.000 bằng tổng hai phiếu chi. Số tài khoản dòng 1 còn số 0 đầu. Giới hạn nội dung đặt 20 ký tự thì còn `PC-2027-000003 LCT-2`.
+
+## 9. Lượt quẹt và công (lát 3)
+
+Tệp [luot-quet-mau.csv](luot-quet-mau.csv): 64 lượt của máy `MCC1`, từ thứ Hai 04/01/2027 đến sáng Chủ nhật 10/01/2027. Cách tính ở [bản thiết kế lát 3](../thiet-ke-lat-3.md) mục 4. Số được tính bằng một chương trình riêng đếm từng phút rồi cộng tay lại, không lấy từ MEP.
+
+**Giả định:** nghỉ Chủ nhật, ngày 8 giờ, không có ngày lễ trong tuần. Bỏ qua 5 phút, bước làm tròn 15 phút, ở lại từ 30 phút mới nêu, quẹt lặp dưới 5 phút.
+
+| Ca | Giờ | Nghỉ giữa ca | Giờ chuẩn | Giờ đêm |
+|---|---|---|---|---|
+| `HC` (mặc định) | 08:00–17:00 | 12:00, 60 phút | 8 | 0 |
+| `C2` | 14:00–22:00 | Không trừ (ca liên tục) | 8 | 0 |
+| `C3` | 22:00–06:00 | Không trừ (ca liên tục) | 8 | 8 |
+
+| Thẻ | Phân ca | Việc riêng |
+|---|---|---|
+| `0001` | Mặc định | |
+| `0002` | Mặc định | |
+| `0003` | `C3` cả tuần | |
+| `0004` | Mặc định | Đơn phép năm 0,5 ngày thứ Sáu 08/01 đã duyệt |
+| `0005` | `C2` tới 06/01, `C3` từ 07/01 | |
+| `0099` | Chưa gán cho ai | Một lượt, phải hiện ở danh sách thẻ chưa gán |
+
+**Kết quả từng ngày** (giờ thường; ngày không nêu là đủ 8 giờ, không có gì cần xem):
+
+| Thẻ | Ngày | Vào – ra | Giờ thường | Giờ đêm | Cần xem |
+|---|---|---|---|---|---|
+| `0001` | 05/01 | 08:04 – 17:01 | 8 | 0 | Muộn 4 phút, trong mức bỏ qua |
+| `0002` | 05/01 | 08:20 – 17:00 | 7,5 | 0 | Muộn 20 phút, làm tròn thành 30 |
+| `0002` | 06/01 | 07:56 – 12:00 | 4 | 0 | Về sớm 300 phút; giờ nghỉ trưa không bị trừ hai lần |
+| `0002` | 07/01 | 07:58 – 19:40 | 8 | 0 | Ở lại 2,5 giờ ban ngày |
+| `0002` | 08/01 | 07:59 – 17:20 | 8 | 0 | Ở lại 20 phút, không nêu |
+| `0003` | 05/01 | 22:10 – 06:00 | 7,75 | 7,75 | Muộn 10 phút, làm tròn thành 15 |
+| `0003` | 08/01 | 21:57 – 07:30 | 8 | 8 | Ở lại 1,5 giờ ban ngày |
+| `0004` | 06/01 | 07:58, 08:00 | Để trống | | Thiếu lượt ra (lượt thứ hai là quẹt lặp) |
+| `0004` | 07/01 | | Để trống | | Không có lượt |
+| `0004` | 08/01 | 12:58 – 17:01 | 4 | 0 | Nghỉ phép nửa ngày, không báo đi muộn |
+| `0004` | 10/01 | 08:00 – 12:00 | | | Chủ nhật, có mặt 4 giờ ban ngày |
+| `0005` | 04/01 | 13:55 – 23:30 | 8 | 0 | Ở lại 1,5 giờ ban đêm |
+
+**Tổng tuần:**
+
+| Thẻ | Giờ thường | Giờ đêm | Giờ ngoài chuẩn ban ngày | Ban đêm |
+|---|---|---|---|---|
+| `0001` | 48 | 0 | 0 | 0 |
+| `0002` | 43,5 | 0 | 2,5 | 0 |
+| `0003` | 47,75 | 47,75 | 1,5 | 0 |
+| `0004` | 28 | 0 | 4 | 0 |
+| `0005` | 48 | 24 | 0 | 1,5 |
+
+Hai cột cuối chỉ vào bảng công khi người lập xác nhận. Bổ sung cho thẻ `0004` lượt 17:00 ngày 06/01 và hai lượt 08:00, 17:00 ngày 07/01 rồi tính lại thì giờ thường thành 44.

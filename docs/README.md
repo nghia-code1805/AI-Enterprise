@@ -88,6 +88,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0059](adr/0059-chi-luong-nop-bao-hiem-va-thue.md) | Chi lương (GĐ 4): phiếu chi thêm loại lương, tạm ứng, bảo hiểm, thuế (FIN-SAL); `finance` phụ thuộc `hr`, `hr` giữ số phải trả và danh sách từng người |
 | [0060](adr/0060-bao-cao-doc-cheo-schema-bang-view.md) | Báo cáo (GĐ 5): view trong `bi` nối thẳng bảng của module khác, chỉ đọc, `security_invoker` để RLS vẫn chặn; không dùng materialized view; `mep_app` không có quyền ở `bi`; giữ kết quả 15 giây trong bộ nhớ từng core-api |
 | [0061](adr/0061-lenh-chuyen-tien.md) | Lệnh chuyển tiền (GĐ 5): danh sách gom phiếu chi đã duyệt, không phải chứng từ; tài khoản nhận theo phiếu đã duyệt; người xuất tệp khác người duyệt; danh sách lương không lưu ở `finance` |
+| [0062](adr/0062-cham-cong-tu-luot-quet-the.md) | Chấm công từ lượt quẹt thẻ (GĐ 5): chỉ điền bảng công nháp; quên quẹt thì bổ sung lượt; ở lại quá ca phải xác nhận; không nhận dữ liệu sinh trắc; mỗi máy một khóa, gateway không lưu lượt quẹt |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
