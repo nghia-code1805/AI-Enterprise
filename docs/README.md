@@ -89,6 +89,8 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0060](adr/0060-bao-cao-doc-cheo-schema-bang-view.md) | Báo cáo (GĐ 5): view trong `bi` nối thẳng bảng của module khác, chỉ đọc, `security_invoker` để RLS vẫn chặn; không dùng materialized view; `mep_app` không có quyền ở `bi`; giữ kết quả 15 giây trong bộ nhớ từng core-api |
 | [0061](adr/0061-lenh-chuyen-tien.md) | Lệnh chuyển tiền (GĐ 5): danh sách gom phiếu chi đã duyệt, không phải chứng từ; tài khoản nhận theo phiếu đã duyệt; người xuất tệp khác người duyệt; danh sách lương không lưu ở `finance` |
 | [0062](adr/0062-cham-cong-tu-luot-quet-the.md) | Chấm công từ lượt quẹt thẻ (GĐ 5): chỉ điền bảng công nháp; quên quẹt thì bổ sung lượt; ở lại quá ca phải xác nhận; không nhận dữ liệu sinh trắc; mỗi máy một khóa, gateway không lưu lượt quẹt |
+| [0063](adr/0063-module-bao-tri-thiet-bi.md) | Bảo trì thiết bị (GĐ 5): module thứ 12 `maintenance`, schema `mnt`, không module nào phụ thuộc nó; phiếu bảo trì không duyệt, không mang tiền; phụ tùng qua phiếu xuất dùng chung có sẵn |
+| [0064](adr/0064-viec-theo-lich-cua-module-nghiep-vu.md) | Việc theo lịch của module nghiệp vụ (GĐ 5): module khai việc qua cổng `ScheduledTenantTask`, `platform` lo lịch, khóa, danh tính và đi qua từng doanh nghiệp |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 

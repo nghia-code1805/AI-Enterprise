@@ -243,3 +243,56 @@ Tệp [luot-quet-mau.csv](luot-quet-mau.csv): 64 lượt của máy `MCC1`, từ
 | `0005` | 48 | 24 | 0 | 1,5 |
 
 Hai cột cuối chỉ vào bảng công khi người lập xác nhận. Bổ sung cho thẻ `0004` lượt 17:00 ngày 06/01 và hai lượt 08:00, 17:00 ngày 07/01 rồi tính lại thì giờ thường thành 44.
+
+## 10. Bảo trì thiết bị (lát 4)
+
+Cách tính ở [bản thiết kế lát 4](../thiet-ke-lat-4.md) mục 4, 6 và 7.
+
+**Thiết bị:** xưởng `PX1` có trung tâm `TT1` gồm hai máy `M1`, `M2`, và trung tâm `TT2` có một máy `M3`.
+
+### 10.1 Phiếu tới hạn
+
+| Kế hoạch | Máy | Chu kỳ | Báo trước | Lần làm gần nhất |
+|---|---|---|---|---|
+| `KH1` | `M1` | 30 ngày | 5 ngày | 15/12/2026 |
+| `KH2` | `M3` | 100 giờ, theo phiếu báo của `TT2` | | 31/12/2026 |
+| `KH3` | `M2` | 90 ngày hoặc 500 giờ, theo đồng hồ | 0 | 10/12/2026, chỉ số 12.000 |
+
+- **`KH1`:** tới hạn 15/12 + 30 = 14/01/2027, phiếu lập đêm 09/01. Worker tắt đêm 09 và 10/01 thì phiếu lập đêm 11/01, vẫn một phiếu, vẫn hạn 14/01. Làm xong 12/01 thì hạn mới là 11/02, phiếu kế tiếp lập đêm 06/02.
+- **`KH2`:** phiếu báo đã ghi sổ ngày 05/01 là 30 giờ, 08/01 là 35, 13/01 là 38. Cộng dồn 30, 65, 103. Phiếu lập đêm 14/01. Phiếu báo ngày 15/01 thêm 20 giờ trong lúc phiếu còn mở: không có phiếu thứ hai. Làm xong 18/01 thì giờ đếm lại từ 0 kể từ ngày 19/01; phiếu báo của ngày 18/01 nhập muộn không tính.
+- **`KH3`:** 06/01 chỉ số 12.300. 10/01 thay đồng hồ, chỉ số cuối 12.410, đồng hồ mới bắt đầu từ 0. 25/01 chỉ số 95. Giờ cộng dồn = 410 + 95 = 505, quá 500 nên phiếu lập đêm 26/01, trước hạn theo ngày (10/03/2027).
+
+### 10.2 Chi phí của `M1` trong tháng 1
+
+Vòng bi (nguyên vật liệu): tồn 10 cái, 1.200.000 đồng, nên 120.000 mỗi cái. Dầu bôi trơn (nguyên vật liệu): tồn 20 lít, 1.000.000 đồng, nên 50.000 mỗi lít. Bộ cờ lê (công cụ): 350.000 đồng.
+
+| Phiếu | Khoản | Số tiền | Tài khoản |
+|---|---|---|---|
+| Sửa chữa | Xuất 3 vòng bi | 360.000 | 6272 |
+| | Đảo phiếu xuất trên | −360.000 | 6272 |
+| | Xuất lại 2 vòng bi | 240.000 | 6272 |
+| | Bộ cờ lê | 350.000 | 6273 |
+| | Hóa đơn dịch vụ, trước thuế | 1.500.000 | 6277 |
+| Định kỳ `KH1` | 4 lít dầu | 200.000 | 6272 |
+
+Phụ tùng 240.000 + 350.000 + 200.000 = 790.000. Dịch vụ 1.500.000. Cộng **2.290.000**, bằng phát sinh Nợ thuần của 6272 (440.000), 6273 (350.000) và 6277 (1.500.000).
+
+### 10.3 Giờ dừng máy và khả dụng
+
+| Máy | Từ | Tới | Giờ đồng hồ | Giờ mất | Lý do |
+|---|---|---|---|---|---|
+| `M1` | 05/01 08:00 | 05/01 14:00 | 6 | 5 | `BREAKDOWN` |
+| `M1` | 12/01 08:00 | 12/01 12:00 | 4 | 4 | `MAINTENANCE` |
+| `M2` | 30/01 08:00 | 02/02 08:00 | 72 | 18 | `BREAKDOWN` |
+| `M3` | 20/01 13:00 | 20/01 17:00 | 4 | 4 | `NO_MATERIAL` |
+| `M3` | 21/01 08:00 | 21/01 10:00 | 2 | 2 | `SETUP` |
+
+Lần dừng của `M2` có 40 trong 72 giờ thuộc tháng 1, nên 18 × 40 / 72 = 10 giờ mất vào tháng 1 và 8 giờ vào tháng 2.
+
+| Trung tâm | Tháng | Giờ máy đã báo | Giờ mất tính vào khả dụng | Bảo trì | Khả dụng |
+|---|---|---|---|---|---|
+| `TT1` | 1 | 320 | 5 + 10 = 15 | 4 | 320 / 335 = 95,52% |
+| `TT1` | 2 | 300 | 8 | 0 | 300 / 308 = 97,40% |
+| `TT2` | 1 | 150 | 4 + 2 = 6 | 0 | 150 / 156 = 96,15% |
+
+Số giờ đã báo ở bảng này đặt riêng để tính khả dụng, không nối với phiếu báo của mục 10.1.
