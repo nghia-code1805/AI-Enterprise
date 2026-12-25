@@ -43,4 +43,8 @@ public interface EquipmentRepository extends JpaRepository<Equipment, UUID> {
 
     @Query("select count(o) > 0 from MaintenanceOrder o where o.equipmentId = :id and o.status = 'OPEN'")
     boolean hasOpenOrder(@Param("id") UUID id);
+
+    @Query(
+            "select count(d) > 0 from Downtime d where d.equipmentId = :id and d.endedAt is null and d.cancelledAt is null")
+    boolean isDown(@Param("id") UUID id);
 }

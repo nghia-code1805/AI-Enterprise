@@ -233,6 +233,28 @@ class BiViewsIT {
                 "amount",
                 1);
         UUID center = rows.insert("mfg.work_center", "org_unit_id", unit, "status", "ACTIVE");
+        UUID machine = rows.insert("mnt.equipment", "org_unit_id", unit, "work_center_id", center, "status", "ACTIVE");
+        rows.insert(
+                "mnt.downtime",
+                "equipment_id",
+                machine,
+                "org_unit_id",
+                unit,
+                "started_at",
+                "2027-01-05 08:00+07",
+                "reason",
+                "BREAKDOWN");
+        UUID repair = rows.insert(
+                "mnt.maintenance_order",
+                "code",
+                "PBT-2027-000001",
+                "equipment_id",
+                machine,
+                "kind",
+                "REPAIR",
+                "status",
+                "OPEN");
+        rows.insert("mnt.order_part_issue", "maintenance_order_id", repair, "base_quantity", 1);
         UUID order = rows.insert(
                 "mfg.production_order",
                 "status",

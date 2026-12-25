@@ -13,16 +13,18 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.reporting.internal.support.ReportPeriod;
 
-/** Báo cáo sản xuất; quyền kiểm ở {@link ProductionReportService}, tệp xuất đồng bộ. */
+/** Báo cáo sản xuất; quyền kiểm ở {@link ProductionReportService} và {@link MaintenanceReportService}, tệp xuất đồng bộ. */
 @RestController
 @Profile("api")
 @RequestMapping("/api/reports")
 public class ProductionReportController {
 
     private final ProductionReportService service;
+    private final MaintenanceReportService maintenance;
 
-    ProductionReportController(ProductionReportService service) {
+    ProductionReportController(ProductionReportService service, MaintenanceReportService maintenance) {
         this.service = service;
+        this.maintenance = maintenance;
     }
 
     /** Tỷ lệ phế phẩm từ {@code from} đến {@code to} (bao gồm hai đầu, tối đa 24 tháng). */
@@ -84,5 +86,23 @@ public class ProductionReportController {
             @RequestParam(required = false) @Nullable UUID orgUnitId) {
         return service.exportEquipment(new EquipmentFigures.Criteria(ReportPeriod.of(from, to), orgUnitId))
                 .toResponse();
+    }
+
+    /** Bảo trì theo thiết bị: giờ dừng, phiếu định kỳ có hạn trong kỳ, chi phí phụ tùng và dịch vụ. */
+    @GetMapping("/maintenance")
+    public MaintenanceReport maintenance(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            PageQuery page) {
+        return maintenance.maintenance(ReportPeriod.of(from, to), orgUnitId, page);
+    }
+
+    @GetMapping("/maintenance/export")
+    public ResponseEntity<byte[]> exportMaintenance(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable UUID orgUnitId) {
+        return maintenance.export(ReportPeriod.of(from, to), orgUnitId).toResponse();
     }
 }

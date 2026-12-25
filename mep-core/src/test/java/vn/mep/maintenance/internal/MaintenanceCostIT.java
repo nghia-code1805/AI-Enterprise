@@ -255,6 +255,24 @@ class MaintenanceCostIT {
         post(c, issue(c, periodic, null));
         assertThat(cost(c, periodic)).isEqualTo("200000/0/200000");
 
+        // Báo cáo bảo trì của tháng ra đúng số trên phiếu; người không xem được giá vốn thì trống.
+        String report = "/api/reports/maintenance?from=2027-01-01&to=2027-01-31";
+        JsonNode machine = call(c, UUID.randomUUID(), get(report), "reporting.production:read", "inventory.cost:read")
+                .body()
+                .path("rows")
+                .path("items")
+                .get(0);
+        assertThat(machine.path("code").asString("")).isEqualTo("M1");
+        assertThat(machine.path("amounts").path("partsCost").asString("")).isEqualTo("790000");
+        assertThat(machine.path("amounts").path("serviceCost").asString("")).isEqualTo("1500000");
+        assertThat(machine.path("amounts").path("totalCost").asString("")).isEqualTo("2290000");
+        assertThat(call(c, UUID.randomUUID(), get(report), "reporting.production:read")
+                        .body()
+                        .path("total")
+                        .path("totalCost")
+                        .isNull())
+                .isTrue();
+
         processor.processBatch();
         processor.processBatch();
         Map<String, BigDecimal> ledger = expenses(c);

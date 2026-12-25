@@ -1,7 +1,9 @@
 package vn.mep.reporting.internal.support;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -13,6 +15,8 @@ import vn.mep.platform.kernel.FieldViolation;
 public record ReportPeriod(LocalDate from, LocalDate to) {
 
     static final int MAX_MONTHS = 24;
+
+    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -45,6 +49,16 @@ public record ReportPeriod(LocalDate from, LocalDate to) {
     /** Số ngày, tính cả hai đầu. */
     public long days() {
         return ChronoUnit.DAYS.between(from, to) + 1;
+    }
+
+    /** Thời điểm bắt đầu ngày đầu, theo giờ Việt Nam. */
+    public OffsetDateTime start() {
+        return from.atStartOfDay(ZONE).toOffsetDateTime();
+    }
+
+    /** Thời điểm hết ngày cuối, không thuộc khoảng. */
+    public OffsetDateTime end() {
+        return to.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime();
     }
 
     public String label() {

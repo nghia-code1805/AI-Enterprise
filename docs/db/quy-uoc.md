@@ -213,6 +213,10 @@ Chỉ schema `bi` có view, và view của `bi` là nơi duy nhất được n�
 | `bi.cash_account` | `fin.cash_account` |
 | `bi.cash_line` | `acc.journal_line`, `acc.journal_entry`, `fin.receipt`, `fin.payment`, `fin.cash_account` |
 | `bi.open_item` | `acc.open_item` |
+| `bi.equipment` | `mnt.equipment` |
+| `bi.equipment_downtime` | `mnt.downtime`, `mfg.work_center` |
+| `bi.maintenance_order` | `mnt.maintenance_order` |
+| `bi.maintenance_cost` | `mnt.order_part_issue`, `mnt.order_service`, `mnt.maintenance_order` |
 
 ## Hàm SECURITY DEFINER đa tenant
 

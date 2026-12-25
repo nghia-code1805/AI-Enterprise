@@ -27,8 +27,8 @@ import vn.mep.reporting.internal.support.ReportWorkbook.Column;
 @Service
 public class ProductionReportService {
 
-    private static final String READ = "reporting.production:read";
-    private static final String EXPORT = "reporting.production:export";
+    static final String READ = "reporting.production:read";
+    static final String EXPORT = "reporting.production:export";
 
     private final ReportScopes scopes;
     private final ReportReader reader;
@@ -131,7 +131,8 @@ public class ProductionReportService {
                 snapshot.dataAsOf(),
                 criteria.period().from(),
                 criteria.period().to(),
-                EquipmentEfficiency.NOTES,
+                snapshot.value().ongoing(),
+                EquipmentEfficiency.notes(snapshot.value().ongoing()),
                 ReportRows.page(
                         snapshot.value().rows().stream().map(EquipmentRow::of).toList(), page));
     }
@@ -147,6 +148,9 @@ public class ProductionReportService {
                     row.name(),
                     row.standardMachineHours(),
                     row.reportedMachineHours(),
+                    row.lostHours(),
+                    row.maintenanceHours(),
+                    row.availabilityPercent(),
                     row.performancePercent(),
                     row.goodQuantity(),
                     row.rejectedQuantity(),
@@ -157,12 +161,17 @@ public class ProductionReportService {
                 "Hiệu suất thiết bị",
                 criteria.period(),
                 snapshot,
-                withNotes(snapshot.value().conditions(), EquipmentEfficiency.NOTES),
+                withNotes(
+                        snapshot.value().conditions(),
+                        EquipmentEfficiency.notes(snapshot.value().ongoing())),
                 List.of(
                         Column.text("Mã", 40),
                         Column.text("Trung tâm công việc", 40),
                         Column.quantity("Giờ máy chuẩn"),
                         Column.quantity("Giờ máy đã báo"),
+                        Column.quantity("Giờ mất"),
+                        Column.quantity("Giờ bảo trì có kế hoạch"),
+                        Column.percent("Khả dụng (%)"),
                         Column.percent("Hiệu suất (%)"),
                         Column.quantity("Số đạt"),
                         Column.quantity("Số hỏng"),
@@ -215,13 +224,13 @@ public class ProductionReportService {
         return Arrays.asList(code, name, amounts.goodQuantity(), amounts.rejectedQuantity(), amounts.scrapPercent());
     }
 
-    private static List<String> withNotes(List<String> conditions, List<String> notes) {
+    static List<String> withNotes(List<String> conditions, List<String> notes) {
         List<String> lines = new ArrayList<>(conditions);
         lines.addAll(notes);
         return lines;
     }
 
-    private static ReportWorkbook workbook(
+    static ReportWorkbook workbook(
             String name,
             String title,
             ReportPeriod period,

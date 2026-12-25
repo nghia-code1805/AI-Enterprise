@@ -158,6 +158,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Kế hoạch bảo trì / phiếu bảo trì | `MaintenancePlan` / `MaintenanceOrder` | `mnt.maintenance_plan`, `mnt.maintenance_order` | maintenance |
 | Phụ tùng dự kiến / phụ tùng cần / phụ tùng đã xuất | `PlanPart` / `OrderPart` / `OrderPartLedger` | `mnt.maintenance_plan_part`, `mnt.order_part`, `mnt.order_part_issue` | maintenance |
 | Dịch vụ thuê ngoài của phiếu bảo trì | `OrderServiceLine` | `mnt.order_service` | maintenance |
+| Giờ dừng máy (lần dừng) / lý do dừng | `Downtime` / `DowntimeReason` | `mnt.downtime` | maintenance |
+| Báo cáo bảo trì theo thiết bị | `MaintenanceReport` | `bi.equipment_downtime`, `bi.maintenance_order`, `bi.maintenance_cost` | reporting |
 | Việc theo lịch của module nghiệp vụ | `ScheduledTenantTask`, `TenantTaskRunner` | `plt.job_run` | platform |
 | Lịch làm việc của một tháng / loại ngày | `WorkCalendar` / `DayType` | cột `day_type` của `hr.timesheet_line` | hr |
 | Bảng chấm công (`TIMESHEET`, số `BCC`) / dòng công | `Timesheet` / `TimesheetLine` | `hr.timesheet`, `hr.timesheet_line` | hr |
@@ -210,7 +212,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Báo cáo hàng chậm luân chuyển | `SlowMovingStock` | `bi.stock_flow`, `bi.stock_on_hand` | reporting |
 | Báo cáo tỷ lệ phế phẩm | `ScrapReport`, `ScrapGrouping` | `bi.operation_output` | reporting |
 | Báo cáo chi phí nhân công trên một sản phẩm | `LaborCostReport` | `bi.labor_cost` | reporting |
-| Báo cáo hiệu suất thiết bị theo trung tâm công việc (chưa phải OEE đầy đủ) | `EquipmentEfficiency` | `bi.operation_output` | reporting |
+| Báo cáo hiệu suất thiết bị theo trung tâm công việc (chưa phải OEE đầy đủ) | `EquipmentEfficiency` | `bi.operation_output`, `bi.equipment_downtime` | reporting |
 | Báo cáo dòng tiền theo sổ cái; chuyển nội bộ là phần chuyển giữa hai tài khoản tiền trong một bút toán | `CashFlowReport`, `CashFlowGrouping` | `bi.cash_line`, `bi.cash_account` | reporting |
 | Dự kiến thu, chi từ công nợ đang mở | `CashForecast` | `bi.open_item` | reporting |
 | Trang tổng quan | `ReportOverview` | nhiều view | reporting |

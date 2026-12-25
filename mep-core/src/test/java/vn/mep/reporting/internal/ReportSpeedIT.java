@@ -74,6 +74,7 @@ class ReportSpeedIT {
                 "scrap?groupBy=OPERATION&" + days,
                 "labor-cost?" + months,
                 "equipment-efficiency?" + days,
+                "maintenance?" + days,
                 "cash-flow?groupBy=DAY&" + days,
                 "cash-flow?groupBy=CASH_ACCOUNT&" + days,
                 "cash-forecast",
@@ -333,6 +334,25 @@ class ReportSpeedIT {
                         + ", 'production_order_id', " + ids.of("order", orderOfLine)
                         + ", 'production_order_operation_id', "
                         + ids.of("operation", orderOfLine));
+        UUID machine = rows.insert(
+                "mnt.equipment", "code", "MAY", "org_unit_id", unit, "work_center_id", center, "status", "ACTIVE");
+        UUID downtime = rows.insert(
+                "mnt.downtime",
+                "equipment_id",
+                machine,
+                "org_unit_id",
+                unit,
+                "work_center_id",
+                center,
+                "started_at",
+                "2026-01-01 08:00+07",
+                "ended_at",
+                "2026-01-01 08:30+07",
+                "lost_hours",
+                "0.5",
+                "reason",
+                "BREAKDOWN");
+        rows.copies("mnt.downtime", downtime, LINES, "'id', " + ids.of("downtime", "i"));
         UUID run = rows.insert(
                 "acc.costing_run",
                 "status",

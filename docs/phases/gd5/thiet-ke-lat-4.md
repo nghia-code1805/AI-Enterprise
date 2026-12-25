@@ -127,15 +127,22 @@ Mỗi lần dừng có giờ bắt đầu, giờ kết thúc và **giờ mất s
 - Một thiết bị không có hai lần dừng chồng giờ nhau, và tối đa một lần đang dừng.
 - Giờ mất không quá số giờ đồng hồ của lần dừng.
 - Lần dừng vắt qua hai kỳ báo cáo thì giờ mất chia theo tỷ lệ thời gian.
-- Ghi sai thì sửa (`If-Match`) hoặc hủy kèm lý do.
+- Ghi sai thì sửa (`If-Match`) hoặc hủy kèm lý do. Máy chạy lại thì sửa lần đang dừng, thêm giờ kết thúc và giờ mất.
+- Lần dừng chép đơn vị và trung tâm công việc của máy **lúc ghi**. Máy chuyển chỗ sau này thì giờ mất cũ vẫn thuộc nơi cũ.
+- Thiết bị còn đang dừng thì không ngừng dùng được; ghi giờ kết thúc trước.
 
 Báo cáo hiệu suất thiết bị có thêm:
 
 > Khả dụng = giờ máy đã báo / (giờ máy đã báo + giờ mất tính vào khả dụng)
 
-Đây là số gần đúng: coi thời gian máy phải chạy bằng thời gian đã chạy cộng thời gian mất. Giờ không ai báo thì không thấy. Vì vậy vẫn **chưa hiện OEE tổng** tới lát 6 (TK-11). Lần dừng chưa kết thúc không tính, báo cáo ghi rõ có mấy lần như vậy.
+Đây là số gần đúng: coi thời gian máy phải chạy bằng thời gian đã chạy cộng thời gian mất. Giờ không ai báo thì không thấy. Vì vậy vẫn **chưa hiện OEE tổng** tới lát 6 (TK-11). Lần dừng chưa kết thúc không tính, báo cáo ghi rõ có mấy lần như vậy. Trung tâm có giờ dừng mà không ai báo giờ máy vẫn hiện, khả dụng bằng 0.
 
-Báo cáo mới `GET /api/reports/maintenance?from=&to=` theo thiết bị: số lần hỏng, giờ mất, giờ mất trung bình mỗi lần hỏng, số phiếu làm đúng hạn và quá hạn, chi phí phụ tùng, chi phí dịch vụ; có `/export`. Dùng quyền `reporting.production:read|export` có sẵn. Hai view mới: `bi.equipment_downtime`, `bi.maintenance_cost`.
+Báo cáo mới `GET /api/reports/maintenance?from=&to=` theo thiết bị: số lần hỏng, giờ mất, giờ mất trung bình mỗi lần hỏng, số phiếu làm đúng hạn và quá hạn, chi phí phụ tùng, chi phí dịch vụ; có `/export`. Dùng quyền `reporting.production:read|export` có sẵn. Bốn view mới: `bi.equipment`, `bi.equipment_downtime`, `bi.maintenance_order`, `bi.maintenance_cost`.
+
+- Số lần hỏng đếm theo ngày bắt đầu, nên một lần hỏng vắt qua hai tháng chỉ đếm ở tháng đầu. Giờ mất trung bình lấy trọn giờ mất của các lần đó, không bị cắt theo kỳ.
+- Đúng hạn, quá hạn xét phiếu định kỳ có hạn trong kỳ: xong sau hạn, hoặc quá hạn mà còn mở, là quá hạn. Phiếu còn mở chưa tới hạn và phiếu đã hủy không đếm.
+- Chi phí theo ngày chứng từ, cùng ngày với bút toán. Ba số tiền trống khi thiếu `inventory.cost:read`.
+- Đơn vị của báo cáo này là đơn vị hiện tại của thiết bị.
 
 ## 8. API, quyền
 

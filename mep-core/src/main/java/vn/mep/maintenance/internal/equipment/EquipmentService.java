@@ -102,6 +102,11 @@ public class EquipmentService {
                         MaintenanceErrorCode.EQUIPMENT_IN_USE,
                         "Thiết bị " + current.getCode() + " còn phiếu bảo trì đang mở.");
             }
+            if (current.getStatus() == UsageStatus.ACTIVE && equipment.isDown(id)) {
+                throw new BusinessException(
+                        MaintenanceErrorCode.EQUIPMENT_IN_USE,
+                        "Thiết bị " + current.getCode() + " còn lần dừng máy chưa ghi giờ kết thúc.");
+            }
             retirement.retired(id);
         }
         // Ngừng dùng thì không bắt sửa đơn vị hay trung tâm đã ngừng dùng từ trước; đã đổi thì vẫn phải đúng.

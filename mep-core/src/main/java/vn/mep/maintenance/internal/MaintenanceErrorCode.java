@@ -42,7 +42,16 @@ public enum MaintenanceErrorCode implements ErrorCode {
     SERVICE_INVALID("MEP-MNT-SERVICE-INVALID", 422, "Dịch vụ không hợp lệ"),
 
     /** Dòng hóa đơn đã gắn vào một phiếu bảo trì. */
-    SERVICE_TAKEN("MEP-MNT-SERVICE-TAKEN", 409, "Dịch vụ đã gắn vào phiếu khác");
+    SERVICE_TAKEN("MEP-MNT-SERVICE-TAKEN", 409, "Dịch vụ đã gắn vào phiếu khác"),
+
+    /** Lần dừng máy sai giờ, giờ mất, thiết bị, thiếu ghi chú. */
+    DOWNTIME_INVALID("MEP-MNT-DOWNTIME-INVALID", 422, "Giờ dừng máy không hợp lệ"),
+
+    /** Hai lần dừng của một thiết bị chồng giờ nhau. */
+    DOWNTIME_OVERLAP("MEP-MNT-DOWNTIME-OVERLAP", 409, "Giờ dừng máy bị chồng"),
+
+    /** Sửa hoặc hủy lần dừng đã hủy. */
+    DOWNTIME_CANCELLED("MEP-MNT-DOWNTIME-CANCELLED", 409, "Lần dừng máy đã hủy");
 
     private final String code;
     private final int httpStatus;

@@ -290,6 +290,9 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-MNT-PARTS-EXCEEDED': 'show-detail',
   'MEP-MNT-SERVICE-INVALID': 'show-detail',
   'MEP-MNT-SERVICE-TAKEN': 'show-detail',
+  'MEP-MNT-DOWNTIME-INVALID': 'show-detail',
+  'MEP-MNT-DOWNTIME-OVERLAP': 'show-detail',
+  'MEP-MNT-DOWNTIME-CANCELLED': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

@@ -406,6 +406,9 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-MNT-PARTS-EXCEEDED` | 409 | Xuất vượt danh sách phụ tùng | Trình hoặc duyệt phiếu xuất nhiều hơn số còn được xuất của phiếu bảo trì. | Nhắc người bảo trì sửa danh sách phụ tùng. |
 | `MEP-MNT-SERVICE-INVALID` | 422 | Dịch vụ không hợp lệ | Gắn dòng hóa đơn không có, không phải hóa đơn dịch vụ, chưa ghi sổ; gỡ dòng đã gỡ. | Đánh dấu ô số hóa đơn. |
 | `MEP-MNT-SERVICE-TAKEN` | 409 | Dịch vụ đã gắn vào phiếu khác | Gắn dòng hóa đơn đang gắn ở một phiếu bảo trì. | Hiện `detail` có mã phiếu đang giữ. |
+| `MEP-MNT-DOWNTIME-INVALID` | 422 | Giờ dừng máy không hợp lệ | Giờ chưa tới, giờ kết thúc không sau giờ bắt đầu, giờ mất quá giờ đồng hồ, thiếu ghi chú khi lý do là khác. | Hiện `errors[]` tại ô tương ứng. |
+| `MEP-MNT-DOWNTIME-OVERLAP` | 409 | Giờ dừng máy bị chồng | Thiết bị đã có lần dừng chồng giờ, hoặc còn một lần chưa kết thúc. | Hiện `detail` có giờ của lần kia. |
+| `MEP-MNT-DOWNTIME-CANCELLED` | 409 | Lần dừng máy đã hủy | Sửa hoặc hủy lần dừng đã hủy. | Tải lại; ghi lần dừng mới nếu cần. |
 
 ## Quy tắc đặt mã cho module
 
