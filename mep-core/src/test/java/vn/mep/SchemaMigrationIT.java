@@ -22,7 +22,10 @@ class SchemaMigrationIT {
 
     @Test
     void flywayCreatesOneSchemaPerModule() {
-        List<String> schemas = jdbc.queryForList("select schema_name from information_schema.schemata", String.class);
+        // Không đọc information_schema.schemata: nó ẩn schema mà role đang nối không có quyền, và mep_app không có
+        // quyền
+        // ở bi (ADR 0060).
+        List<String> schemas = jdbc.queryForList("select nspname from pg_namespace", String.class);
 
         assertThat(schemas).containsAll(MODULE_SCHEMAS);
     }

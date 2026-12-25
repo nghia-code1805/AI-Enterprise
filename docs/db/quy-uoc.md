@@ -163,7 +163,7 @@ create trigger sales_order_line_forbid_change_when_header_posted
 
 - Ba role: `mep_owner` (Flyway, chủ bảng), `mep_app` (ứng dụng, chỉ DML), `mep_readonly` (chỉ `select`); chi tiết ở [ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md). Role tạo bởi `infra/db/init/01-roles.sql`. Role thứ tư `mep_cross_tenant` (`NOLOGIN BYPASSRLS`, `infra/db/init/03-cross-tenant.sql`) chỉ để làm chủ hàm `SECURITY DEFINER` đa tenant, xem [mục dưới](#hàm-security-definer-đa-tenant) và [ADR 0016](../adr/0016-ham-security-definer-da-tenant.md).
 - PUBLIC bị thu `CONNECT` và `TEMPORARY` trên database nghiệp vụ (`03-cross-tenant.sql`): role mới cần vào database phải được `grant connect on database mep` riêng; chỉ `mep_owner` giữ `TEMPORARY`. `DatabaseRolesIT` kiểm.
-- Quyền trên bảng và sequence mới **tự có** nhờ default privileges: mỗi schema có migration `V…__<schema>_grants.sql` cấp `usage` trên schema và `alter default privileges for role mep_owner in schema <schema> …`. Migration tạo bảng không cần `grant`. Thêm schema mới thì thêm migration cấp quyền tương ứng.
+- Quyền trên bảng và sequence mới **tự có** nhờ default privileges (trừ schema `bi`: chỉ `mep_readonly`, xem [mục dưới](#view-của-báo-cáo-schema-bi)): mỗi schema có migration `V…__<schema>_grants.sql` cấp `usage` trên schema và `alter default privileges for role mep_owner in schema <schema> …`. Migration tạo bảng không cần `grant`. Thêm schema mới thì thêm migration cấp quyền tương ứng.
 - **Bảng chỉ thêm dòng** (nhật ký thay đổi, sổ chỉ ghi thêm) thu bớt quyền ngay trong migration tạo bảng, kèm trigger `plt.append_only()` (ví dụ với `plt.audit_log`):
 
 ```sql
@@ -182,6 +182,24 @@ create trigger audit_log_forbid_truncate before truncate on plt.audit_log
 - **Bảng chứa bản sao nguyên văn của dữ liệu nghiệp vụ** (như `plt.idempotency_record`, chép thân phản hồi của mọi `POST`) thu `select` của role báo cáo ngay trong migration tạo bảng: `revoke select on plt.idempotency_record from mep_readonly;`. Báo cáo đọc dữ liệu nghiệp vụ từ bảng gốc, không cần bản sao bóng; `DatabaseRolesIT` kiểm. **Ngoại lệ có chủ ý:** `plt.audit_log` giữ `select` cho `mep_readonly` (báo cáo kiểm toán cần đọc lịch sử thay đổi, vẫn chịu RLS), xem [ADR 0017](../adr/0017-co-che-nghiep-vu-dung-chung.md), mục "Nhật ký thay đổi".
 - `mep_app` và `mep_readonly` chỉ được dùng schema, không tạo được đối tượng trong đó; `DatabaseRolesIT` kiểm điều này.
 - Migration dữ liệu trên bảng có `tenant_id` phải tự đặt `app.tenant_id`, vì RLS ép cả `mep_owner` ([ADR 0011](../adr/0011-rls-bien-phien-va-role-database.md)).
+
+## View của báo cáo (schema `bi`)
+
+Chỉ schema `bi` có view, và view của `bi` là nơi duy nhất được nối bảng của nhiều schema ([ADR 0060](../adr/0060-bao-cao-doc-cheo-schema-bang-view.md)). Chỉ `mep_readonly` đọc chúng, qua `ReportingQueries`; `mep_app` không có quyền nào ở `bi`, vì view đơn giản của PostgreSQL ghi xuyên được xuống bảng gốc.
+
+- `create view bi.<tên> with (security_invoker = true) as select …`: RLS và quyền của bảng gốc áp theo người gọi. Thiếu nó thì view đọc bằng quyền của `mep_owner`, nên bảng đã thu quyền của `mep_readonly` (lương, dữ liệu cá nhân) lại đọc được.
+- Liệt kê cột tường minh, có `tenant_id`; mọi phép nối so cả `tenant_id`. Có `comment on view`.
+- Không dùng materialized view: PostgreSQL không bật được RLS trên nó.
+- View chặn việc đổi kiểu và xóa cột nó dùng. Migration của module chủ cần đổi cột đó thì `drop view bi.…` rồi tạo lại view ngay trong cùng migration, để không có lúc nào thiếu view (ngoại lệ duy nhất của quy tắc "chỉ chạm schema của thư mục mình").
+- Thêm view thì thêm dòng vào bảng dưới và dữ liệu mẫu vào `BiViewsIT` (test duyệt mọi view trong catalog, view rỗng là đỏ).
+- Năm luật của `SchemaLintIT`: `VIEW_OUTSIDE_BI`, `VIEW_WITHOUT_SECURITY_INVOKER`, `VIEW_WITHOUT_TENANT_ID`, `VIEW_GRANTED_TO_APP`, `MATERIALIZED_VIEW`.
+
+| View | Bảng gốc |
+|---|---|
+| `bi.item` | `md.item`, `md.uom` |
+| `bi.customer` | `md.customer` |
+| `bi.org_unit` | `md.org_unit` |
+| `bi.warehouse` | `md.warehouse` |
 
 ## Hàm SECURITY DEFINER đa tenant
 

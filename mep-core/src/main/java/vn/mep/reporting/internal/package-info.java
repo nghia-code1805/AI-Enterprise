@@ -1,6 +1,6 @@
 /**
  * Phần nội bộ của module <b>Báo cáo &amp; phân tích</b>: domain, web, infra và các gói con
- * (dashboard, report).
+ * (support).
  * <p>
  * Module khác không được truy cập gói này; Spring Modulith chặn trong ModularityTests.
  */

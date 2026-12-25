@@ -59,8 +59,9 @@ class DatabaseRoleGuardIT {
     @Test
     void guardsAreRegisteredAsStartupChecksOfBothPools() {
         assertThat(context.getBeansOfType(DatabaseRoleGuard.class))
-                .containsOnlyKeys("databaseRoleGuard", "reportingDatabaseRoleGuard")
+                .containsOnlyKeys("databaseRoleGuard")
                 .allSatisfy((name, guard) -> assertThat(guard).isInstanceOf(SmartInitializingSingleton.class));
+        assertThat(context.getBean(ReportingRoleGuard.class)).isInstanceOf(SmartInitializingSingleton.class);
     }
 
     @Test

@@ -369,6 +369,14 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-QMS-INSPECTION-REQUIRED` | 409 | Hàng chưa qua kiểm tra chất lượng | Trình hoặc duyệt phiếu nhập mua, nhập sản phẩm có mặt hàng mang tiêu chuẩn đang dùng mà dòng chưa có kết luận, hoặc số đạt, không đạt khác lần kết luận sau cùng; mỗi dòng một mục `errors[]`. | Kiểm tra hàng, hoặc sửa dòng theo hai số trong thông báo. |
 | `MEP-QMS-NCR-INVALID` | 422 | Phiếu xử lý lỗi không hợp lệ | NCR sai bộ phận, mặt hàng, đơn vị; phiếu kiểm tra chưa kết luận; số lượng vượt số không đạt chưa có NCR; trả nhà cung cấp hàng không phải đầu vào; trình khi chưa ghi nguyên nhân. | Sửa trường được nêu. |
 
+## Mã lỗi của báo cáo (nhóm `BI`)
+
+`vn.mep.reporting.internal.ReportingErrorCode`.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-BI-UNAVAILABLE` | 503 | Báo cáo tạm thời không xem được | Bản sao đọc không với tới, câu truy vấn quá 15 giây hoặc bị bản sao hủy (ADR 0060). Phần khác của hệ thống vẫn chạy. | Cho thử lại sau ít phút; không chặn các màn hình khác. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.

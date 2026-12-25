@@ -71,9 +71,10 @@ class DatabaseRolesIT {
     @Test
     void appAndReadonlyRolesCanUseButNotCreateInEveryModuleSchema() {
         for (String schema : MODULE_SCHEMAS) {
+            // bi chỉ có view của báo cáo, đọc bằng mep_readonly: mep_app không có quyền nào ở đó (ADR 0060).
             assertThat(hasSchemaPrivilege("mep_app", schema, "USAGE"))
                     .as("mep_app USAGE %s", schema)
-                    .isTrue();
+                    .isEqualTo(!schema.equals("bi"));
             assertThat(hasSchemaPrivilege("mep_readonly", schema, "USAGE"))
                     .as("mep_readonly USAGE %s", schema)
                     .isTrue();
@@ -98,6 +99,10 @@ class DatabaseRolesIT {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
         assertThat(aclBySchema).containsKeys(MODULE_SCHEMAS.toArray(String[]::new));
+        assertThat(aclBySchema.remove("bi"))
+                .as("quyền mặc định trên view của schema bi")
+                .contains("mep_readonly=r/mep_owner")
+                .doesNotContain("mep_app");
         aclBySchema.forEach((schema, acl) -> assertThat(acl)
                 .as("quyền mặc định trên bảng của schema %s", schema)
                 .contains("mep_app=arwd/mep_owner", "mep_readonly=r/mep_owner"));

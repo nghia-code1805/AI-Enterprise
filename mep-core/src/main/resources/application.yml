@@ -93,16 +93,23 @@ mep:
     session-lock-timeout: 5s
     idle-in-transaction-timeout: 60s # transaction đã mở mà không gửi lệnh nào quá thời gian này thì PostgreSQL hủy phiên, khỏi giữ khóa và kết nối mãi
 
-  # Pool chỉ đọc cho module reporting (vn.mep.platform.internal.persistence.ReportingDataSourceConfiguration): bean
-  # reportingDataSource/reportingJdbcClient, không @Primary. Mặc định trỏ cùng database với role mep_readonly; môi trường thật
+  # Pool chỉ đọc cho module reporting (vn.mep.platform.internal.persistence.ReportingDataSourceConfiguration), đọc qua cổng
+  # ReportingQueries. Mặc định trỏ cùng database với role mep_readonly; môi trường thật
   # trỏ sang bản sao đọc bằng MEP_REPORTING_DB_*. Giá trị phiên (statement_timeout, lock_timeout) dùng lại connection-init-sql
-  # của spring.datasource.hikari. Role phải qua DatabaseRoleGuard (không superuser, không BYPASSRLS).
+  # của spring.datasource.hikari. Role không được superuser hay BYPASSRLS (nối được mà sai là từ chối khởi động); không nối được thì
+  # vẫn khởi động, chỉ báo cáo trả 503 (ADR 0019, mục "Cập nhật 2026-12-25").
   reporting:
     datasource:
       url: ${MEP_REPORTING_DB_URL:${spring.datasource.url}}
       username: ${MEP_REPORTING_DB_USER:mep_readonly}
       password: ${MEP_REPORTING_DB_PASSWORD:mep_readonly}
       maximum-pool-size: 5 # báo cáo ít kết nối; pool tạo lười, không giữ kết nối nhàn rỗi (minimum-idle 0)
+    query:
+      statement-timeout: 15s # một câu lệnh báo cáo chạy quá thì 503 MEP-BI-UNAVAILABLE
+      retry-after: 10s # vừa không nối được bản sao thì chừng này giây sau mới thử lại; trong lúc đó trả 503 ngay
+    cache:
+      ttl: 15s # giữ kết quả trong bộ nhớ của từng core-api (ADR 0060); cộng độ trễ bản sao phải dưới 20 giây (mục 9.7)
+      max-entries: 500
 
   # Outbox (ADR 0002, ADR 0017): poller của worker lấy sự kiện đến hạn, mỗi cặp (sự kiện, handler) chạy một transaction theo tenant.
   outbox:
@@ -228,8 +235,8 @@ management:
       # chạm database, để database trục trặc không làm orchestrator khởi động lại tiến trình), readiness trả lời "nhận request
       # được chưa" nên gồm pool chính của ứng dụng (bean dataSource, thành phần db/dataSource). Pool chỉ đọc của báo cáo
       # (reportingDataSource, có thể là bản sao đọc riêng) cố ý KHÔNG nằm ở đây: khi tiến trình đang chạy, nó hỏng thì api/worker vẫn ghi và
-      # đọc nghiệp vụ được, không được bị rút khỏi load balancer. Giới hạn: guard role của pool đọc mở một kết nối lúc khởi động, nên bản
-      # sao không với tới thì tiến trình không khởi động được (cố ý, để role sai không lọt). /actuator/health (tổng hợp, không dùng cho probe) vẫn gồm cả hai pool để người vận hành
+      # đọc nghiệp vụ được, không được bị rút khỏi load balancer; hỏng lúc khởi động
+      # cũng chỉ cảnh báo (ReportingRoleGuard). /actuator/health (tổng hợp, không dùng cho probe) vẫn gồm cả hai pool để người vận hành
       # thấy bản sao hỏng. show-components cho thấy tên và trạng thái thành phần (không có chi tiết).
       group:
         liveness:

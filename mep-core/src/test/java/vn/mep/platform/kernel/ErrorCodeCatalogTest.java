@@ -29,6 +29,7 @@ import vn.mep.platform.internal.legalparam.LegalParamErrorCode;
 import vn.mep.platform.internal.tenant.TenantErrorCode;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
 import vn.mep.quality.internal.QualityErrorCode;
+import vn.mep.reporting.internal.ReportingErrorCode;
 import vn.mep.sales.internal.SalesErrorCode;
 
 /**
@@ -43,7 +44,7 @@ class ErrorCodeCatalogTest {
 
     /** Dòng bảng của mã dùng chung: ô đầu là mã trong dấu backtick, thuộc nhóm {@code API} hoặc {@code PLT}. */
     private static final Pattern CATALOG_ROW =
-            Pattern.compile("^\\| `(MEP-(?:API|PLT|MD|ACC|FIN|INV|PUR|SAL|MFG|HR|QMS)-[A-Z0-9-]+)` \\|");
+            Pattern.compile("^\\| `(MEP-(?:API|PLT|MD|ACC|FIN|INV|PUR|SAL|MFG|HR|QMS|BI)-[A-Z0-9-]+)` \\|");
 
     /** Mọi mã của hai enum, theo thứ tự khai báo. */
     private static List<ErrorCode> allCodes() {
@@ -64,7 +65,8 @@ class ErrorCodeCatalogTest {
                         SalesErrorCode.values(),
                         ManufacturingErrorCode.values(),
                         HrErrorCode.values(),
-                        QualityErrorCode.values())
+                        QualityErrorCode.values(),
+                        ReportingErrorCode.values())
                 .flatMap(Stream::of)
                 .toList();
     }
@@ -167,6 +169,11 @@ class ErrorCodeCatalogTest {
                     .as("mã của %s bắt đầu bằng nhóm QMS", errorCode)
                     .startsWith("MEP-QMS-");
         }
+        for (ReportingErrorCode errorCode : ReportingErrorCode.values()) {
+            assertThat(errorCode.code())
+                    .as("mã của %s bắt đầu bằng nhóm BI", errorCode)
+                    .startsWith("MEP-BI-");
+        }
     }
 
     @Test
@@ -231,7 +238,7 @@ class ErrorCodeCatalogTest {
                 .isNotEmpty();
         assertThat(cataloged)
                 .as(
-                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode/ImportErrorCode/MasterDataErrorCode/AccountingErrorCode/FinanceErrorCode/InventoryErrorCode/PurchasingErrorCode/SalesErrorCode/ManufacturingErrorCode/HrErrorCode/QualityErrorCode",
+                        "Mã MEP-API-* hoặc MEP-PLT-* có ở %s nhưng không có trong CommonErrorCode/DocumentErrorCode/AccessErrorCode/TenantErrorCode/ApprovalErrorCode/LegalParamErrorCode/AccountRequestErrorCode/ImportErrorCode/MasterDataErrorCode/AccountingErrorCode/FinanceErrorCode/InventoryErrorCode/PurchasingErrorCode/SalesErrorCode/ManufacturingErrorCode/HrErrorCode/QualityErrorCode/ReportingErrorCode",
                         catalog)
                 .allMatch(inEnums::contains);
         assertThat(cataloged.stream().filter(code -> code.startsWith("MEP-PLT-")))

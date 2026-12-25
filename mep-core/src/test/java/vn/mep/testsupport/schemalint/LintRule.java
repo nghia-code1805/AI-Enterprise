@@ -95,5 +95,23 @@ public enum LintRule {
      * {@code plt.forbid_line_change_when_header_posted('<bảng chứng từ>', …)} ở {@code before insert or update or delete …
      * for each row}. Thiếu thì dòng của chứng từ đã ghi sổ sửa được và mã băm chứng từ không còn khớp (mục 12.2).
      */
-    DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER
+    DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER,
+
+    /** View nằm ngoài {@code bi}: chỉ báo cáo được đọc chéo schema bằng view (ADR 0060). */
+    VIEW_OUTSIDE_BI,
+
+    /**
+     * View không khai {@code security_invoker = true}: view chạy bằng quyền của chủ view, nên việc thu quyền đọc bảng nhạy cảm của
+     * {@code mep_readonly} không còn tác dụng (ADR 0060).
+     */
+    VIEW_WITHOUT_SECURITY_INVOKER,
+
+    /** View không có cột {@code tenant_id} kiểu {@code uuid}: không kiểm được dòng thuộc doanh nghiệp nào. */
+    VIEW_WITHOUT_TENANT_ID,
+
+    /** {@code mep_app} có quyền trên view: view đơn giản của PostgreSQL ghi xuyên được xuống bảng gốc (ADR 0060). */
+    VIEW_GRANTED_TO_APP,
+
+    /** Materialized view: PostgreSQL không bật được Row-Level Security trên nó nên dữ liệu mọi doanh nghiệp nằm chung (ADR 0060). */
+    MATERIALIZED_VIEW
 }

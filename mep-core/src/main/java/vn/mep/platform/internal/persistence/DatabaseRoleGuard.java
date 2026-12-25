@@ -2,6 +2,7 @@ package vn.mep.platform.internal.persistence;
 
 import java.util.List;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -40,9 +41,17 @@ final class DatabaseRoleGuard implements SmartInitializingSingleton {
             + " and pg_has_role(current_user, r.oid, 'MEMBER') order by r.rolname";
 
     private final JdbcClient jdbc;
+    private final String poolName;
 
+    @Autowired
     DatabaseRoleGuard(JdbcClient jdbc) {
+        this(jdbc, "mep-app");
+    }
+
+    /** @param poolName tên pool, chỉ để thông báo lỗi chỉ đúng chỗ cần sửa cấu hình */
+    DatabaseRoleGuard(JdbcClient jdbc, String poolName) {
         this.jdbc = jdbc;
+        this.poolName = poolName;
     }
 
     @Override
@@ -53,23 +62,23 @@ final class DatabaseRoleGuard implements SmartInitializingSingleton {
     /**
      * Kiểm role của kết nối hiện tại.
      *
-     * @throws IllegalStateException khi role là superuser, có {@code BYPASSRLS}, hoặc là thành viên của role như vậy
+     * @throws RoleBypassesRlsException khi role là superuser, có {@code BYPASSRLS}, hoặc là thành viên của role như vậy
      */
     public void verify() {
         CurrentRole role = jdbc.sql(CHECK_CURRENT_ROLE)
                 .query((rs, rowNum) -> new CurrentRole(rs.getString("rolname"), rs.getBoolean("bypasses_rls")))
                 .single();
         if (role.bypassesRls()) {
-            throw new IllegalStateException(
-                    "Role database '%s' là superuser hoặc có BYPASSRLS: Row-Level Security bị bỏ qua, từ chối khởi động (ADR 0011)."
-                            .formatted(role.name()));
+            throw new RoleBypassesRlsException(
+                    "Role database '%s' của pool %s là superuser hoặc có BYPASSRLS: Row-Level Security bị bỏ qua, từ chối khởi động (ADR 0011)."
+                            .formatted(role.name(), poolName));
         }
         List<String> inherited =
                 jdbc.sql(FIND_BYPASS_ROLES_MEMBER_OF).query(String.class).list();
         if (!inherited.isEmpty()) {
-            throw new IllegalStateException(
-                    "Role database '%s' là thành viên của role bỏ qua Row-Level Security %s: thừa hưởng quyền hoặc SET ROLE sang đó là vượt cách ly tenant, từ chối khởi động (ADR 0016)."
-                            .formatted(role.name(), quoted(inherited)));
+            throw new RoleBypassesRlsException(
+                    "Role database '%s' của pool %s là thành viên của role bỏ qua Row-Level Security %s: thừa hưởng quyền hoặc SET ROLE sang đó là vượt cách ly tenant, từ chối khởi động (ADR 0016)."
+                            .formatted(role.name(), poolName, quoted(inherited)));
         }
     }
 

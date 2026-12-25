@@ -28,7 +28,7 @@ Mỗi lần gọi:
 
 1. Lấy tenant từ `TenantContext`. Không có thì ném lỗi, không trả kết quả rỗng.
 2. Mở một transaction `READ ONLY`, `REPEATABLE READ` trên kết nối chỉ đọc. Mọi câu lệnh của một báo cáo thấy cùng một ảnh dữ liệu.
-3. Đặt `app.tenant_id` và `statement_timeout` (`mep.reporting.statement-timeout`, mặc định 15 giây) cho riêng transaction đó.
+3. Đặt `app.tenant_id` và `statement_timeout` (`mep.reporting.query.statement-timeout`, mặc định 15 giây) cho riêng transaction đó.
 4. Lấy `dataAsOf`: trên bản sao là giờ của giao dịch cuối đã phát lại, trên database chính là giờ hiện tại. Khi hệ thống không có giao dịch mới, giờ này cũ hơn thực tế; nó không bao giờ mới hơn thực tế.
 
 ### 2.2 Khi bản sao hỏng
@@ -39,14 +39,14 @@ Mỗi lần gọi:
 | Lúc khởi động, nối được nhưng tài khoản bỏ qua được RLS | **Từ chối khởi động**, như hiện nay |
 | Lần đọc đầu tiên sau khi nối lại được | Kiểm quyền tài khoản trước, đạt thì nhớ và đọc |
 | Kiểm quyền lúc đang chạy không đạt | Ghi lỗi, báo cáo trả 503 cho tới khi khởi động lại; phần khác vẫn chạy |
-| Không nối được lúc đọc | 503 `MEP-BI-UNAVAILABLE`; 10 giây kế tiếp trả 503 ngay, không thử nối, để không giữ hết luồng xử lý |
+| Không nối được lúc đọc | 503 `MEP-BI-UNAVAILABLE`; 10 giây kế tiếp (`mep.reporting.query.retry-after`) trả 503 ngay, không thử nối, để không giữ hết luồng xử lý |
 | Câu lệnh quá 15 giây, hoặc bị bản sao hủy | 503 `MEP-BI-UNAVAILABLE` |
 
 Kết nối chỉ đọc thêm: thời gian chờ nối 5 giây ở tầng driver, phát hiện kết nối bị giữ quá 60 giây, và tên pool trong thông báo lỗi.
 
 ### 2.3 Giữ kết quả 15 giây
 
-`ReportCache` trong `reporting`, dùng Caffeine đã có sẵn trong dự án:
+`ReportReader` trong `reporting`, đường đọc duy nhất của mọi báo cáo, dùng Caffeine đã có sẵn trong dự án (`mep.reporting.cache.*`):
 
 - Khóa: tenant, tên báo cáo, tập đơn vị (rỗng nghĩa là cả doanh nghiệp), có xem giá vốn hay không, tham số.
 - Hết hạn sau 15 giây kể từ lúc tính. Tối đa 500 kết quả.
@@ -255,7 +255,7 @@ Trang tổng hợp của MISA cho biết Điều 12 cho phép sửa mẫu nếu 
 
 | Lát | Nội dung | Xong khi |
 |---|---|---|
-| **0a** | Cổng đọc, kiểm quyền mềm, quyền `bi`, luật lint, bộ nhớ 15 giây, phạm vi đơn vị; các view tên | Test cách ly, bản sao hỏng, phạm vi xanh |
+| **0a** | Cổng đọc, kiểm quyền mềm, quyền trên schema `bi`, luật lint, bộ nhớ 15 giây, phạm vi đơn vị; các view tên. Mã quyền `reporting.*` (mục 2.5) thêm cùng endpoint đầu tiên dùng nó, ở 0b và 1a | Test cách ly, bản sao hỏng, phạm vi xanh |
 | **0b** | Doanh thu, lãi gộp, đối chiếu; bảng chênh lệch giá thành; xuất Excel | Khớp số tính tay GĐ 2, GĐ 3 |
 | **1a** | Tồn kho, sản xuất, dòng tiền, tổng quan | Khớp số tính tay GĐ 1, GĐ 2, GĐ 3; đo 100.000 dòng |
 | **1b** | Sổ kế toán theo mẫu | Khớp bộ GĐ 1 |

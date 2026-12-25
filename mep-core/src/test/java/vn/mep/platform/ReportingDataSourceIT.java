@@ -110,13 +110,14 @@ class ReportingDataSourceIT {
                 .as("JPA phải dùng pool chính, không phải pool đọc")
                 .isSameAs(dataSource);
         assertThat(flyway.info().applied()).isNotEmpty();
-        // Hai bộ bảo vệ role (lớp riêng tư của gói persistence nên tìm theo tên lớp): một cho pool chính, một cho pool
+        // Hai bộ bảo vệ role (lớp riêng tư của gói persistence nên tìm theo tên lớp): cứng cho pool chính, mềm cho pool
         // đọc.
-        long guards = java.util.Arrays.stream(context.getBeanDefinitionNames())
-                .map(context::getType)
-                .filter(type -> type != null && type.getSimpleName().equals("DatabaseRoleGuard"))
-                .count();
-        assertThat(guards).isEqualTo(2);
+        assertThat(java.util.Arrays.stream(context.getBeanDefinitionNames())
+                        .map(context::getType)
+                        .filter(java.util.Objects::nonNull)
+                        .map(Class::getSimpleName)
+                        .filter(name -> name.endsWith("RoleGuard")))
+                .containsExactlyInAnyOrder("DatabaseRoleGuard", "ReportingRoleGuard");
     }
 
     @Test

@@ -450,3 +450,16 @@ create policy doc_line_wrong_header_tenant_isolation on lint_bad.doc_line_wrong_
 create trigger doc_line_wrong_header_forbid_change_when_header_posted
     before update or delete on lint_bad.doc_line_wrong_header
     for each row execute function plt.forbid_line_change_when_header_posted('lint_bad.other_document', 'doc_id');
+
+-- Luật của view (ADR 0060). Mọi view ở đây đều nằm ngoài bi nên đều dính VIEW_OUTSIDE_BI; mỗi view sai thêm đúng một điều.
+create view lint_bad.view_ok_but_misplaced with (security_invoker = true) as
+    select tenant_id, id from lint_bad.doc_line_unguarded;
+-- VIEW_WITHOUT_SECURITY_INVOKER
+create view lint_bad.view_owner_rights as select tenant_id, id from lint_bad.doc_line_unguarded;
+-- VIEW_WITHOUT_TENANT_ID
+create view lint_bad.view_without_tenant with (security_invoker = true) as select id from lint_bad.doc_line_unguarded;
+-- VIEW_GRANTED_TO_APP
+create view lint_bad.view_for_app with (security_invoker = true) as select tenant_id, id from lint_bad.doc_line_unguarded;
+grant select on lint_bad.view_for_app to mep_app;
+-- MATERIALIZED_VIEW
+create materialized view lint_bad.report_snapshot as select tenant_id, id from lint_bad.doc_line_unguarded with no data;

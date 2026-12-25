@@ -10,6 +10,7 @@ import static vn.mep.testsupport.schemalint.LintRule.ENUM_TYPE;
 import static vn.mep.testsupport.schemalint.LintRule.FLOATING_POINT_OR_MONEY_COLUMN;
 import static vn.mep.testsupport.schemalint.LintRule.FOREIGN_KEY_WITHOUT_INDEX;
 import static vn.mep.testsupport.schemalint.LintRule.GLOBAL_TABLE_WITHOUT_MARKER;
+import static vn.mep.testsupport.schemalint.LintRule.MATERIALIZED_VIEW;
 import static vn.mep.testsupport.schemalint.LintRule.NUMERIC_WITHOUT_PRECISION;
 import static vn.mep.testsupport.schemalint.LintRule.PRIMARY_KEY_NOT_ID_UUID;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_ENABLED;
@@ -23,6 +24,10 @@ import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_WEAKENED;
 import static vn.mep.testsupport.schemalint.LintRule.TIMESTAMP_WITHOUT_TIME_ZONE;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_GRANTED_TO_APP;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_OUTSIDE_BI;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_WITHOUT_SECURITY_INVOKER;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_WITHOUT_TENANT_ID;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -123,7 +128,8 @@ class SchemaLintIT {
                         tuple(SECURITY_DEFINER_WRONG_OWNER, "lint_bad.definer_wrong_owner"),
                         tuple(DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER, "lint_bad.doc_unguarded"),
                         tuple(DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER, "lint_bad.doc_line_unguarded"),
-                        tuple(DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER, "lint_bad.doc_line_wrong_header"));
+                        tuple(DOCUMENT_LINE_WITHOUT_GUARD_TRIGGER, "lint_bad.doc_line_wrong_header"),
+                        tuple(MATERIALIZED_VIEW, "lint_bad.report_snapshot"));
         assertThat(violations)
                 .filteredOn(violation -> violation.rule() == DOCUMENT_TABLE_WITHOUT_GUARD_TRIGGER)
                 .extracting(SchemaViolation::detail)
@@ -168,6 +174,23 @@ class SchemaLintIT {
                         && violation.object().equals("lint_bad.definer_wrong_owner"))
                 .singleElement()
                 .satisfies(violation -> assertThat(violation.detail()).contains("mep_owner"));
+    }
+
+    /** Bốn luật của view (ADR 0060) bắt đúng view vi phạm luật đó, và view đủ điều kiện chỉ sai chỗ nằm ngoài {@code bi}. */
+    @Test
+    void viewRulesFlagOnlyTheViewsThatBreakThem() throws SQLException {
+        List<SchemaViolation> violations = lintFixture("db/lint/bad-conventions.sql", "lint_bad");
+
+        assertThat(violationsOf(violations, VIEW_OUTSIDE_BI))
+                .containsExactlyInAnyOrder(
+                        "lint_bad.view_ok_but_misplaced",
+                        "lint_bad.view_owner_rights",
+                        "lint_bad.view_without_tenant",
+                        "lint_bad.view_for_app");
+        assertThat(violationsOf(violations, VIEW_WITHOUT_SECURITY_INVOKER))
+                .containsExactly("lint_bad.view_owner_rights");
+        assertThat(violationsOf(violations, VIEW_WITHOUT_TENANT_ID)).containsExactly("lint_bad.view_without_tenant");
+        assertThat(violationsOf(violations, VIEW_GRANTED_TO_APP)).containsExactly("lint_bad.view_for_app");
     }
 
     private static List<String> violationsOf(List<SchemaViolation> violations, LintRule rule) {

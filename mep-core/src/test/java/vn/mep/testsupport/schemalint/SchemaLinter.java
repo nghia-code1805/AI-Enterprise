@@ -7,6 +7,7 @@ import static vn.mep.testsupport.schemalint.LintRule.ENUM_TYPE;
 import static vn.mep.testsupport.schemalint.LintRule.FLOATING_POINT_OR_MONEY_COLUMN;
 import static vn.mep.testsupport.schemalint.LintRule.FOREIGN_KEY_WITHOUT_INDEX;
 import static vn.mep.testsupport.schemalint.LintRule.GLOBAL_TABLE_WITHOUT_MARKER;
+import static vn.mep.testsupport.schemalint.LintRule.MATERIALIZED_VIEW;
 import static vn.mep.testsupport.schemalint.LintRule.NUMERIC_WITHOUT_PRECISION;
 import static vn.mep.testsupport.schemalint.LintRule.PRIMARY_KEY_NOT_ID_UUID;
 import static vn.mep.testsupport.schemalint.LintRule.RLS_NOT_ENABLED;
@@ -20,6 +21,10 @@ import static vn.mep.testsupport.schemalint.LintRule.TENANT_ID_NOT_UUID_NOT_NULL
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_MISSING;
 import static vn.mep.testsupport.schemalint.LintRule.TENANT_POLICY_WEAKENED;
 import static vn.mep.testsupport.schemalint.LintRule.TIMESTAMP_WITHOUT_TIME_ZONE;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_GRANTED_TO_APP;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_OUTSIDE_BI;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_WITHOUT_SECURITY_INVOKER;
+import static vn.mep.testsupport.schemalint.LintRule.VIEW_WITHOUT_TENANT_ID;
 
 import java.sql.Array;
 import java.sql.PreparedStatement;
@@ -140,6 +145,11 @@ public final class SchemaLinter {
         violations.addAll(definerFunctionsWithWrongOwner(scope));
         violations.addAll(documentTablesWithoutGuardTriggers(scope));
         violations.addAll(documentLinesWithoutGuardTrigger(scope));
+        violations.addAll(viewsOutsideBi(scope));
+        violations.addAll(viewsWithoutSecurityInvoker(scope));
+        violations.addAll(viewsWithoutTenantId(scope));
+        violations.addAll(viewsGrantedToApp(scope));
+        violations.addAll(materializedViews(scope));
         return violations;
     }
 
@@ -324,6 +334,63 @@ public final class SchemaLinter {
                         + " where sa.attname = 'tenant_id' and da.attname = 'tenant_id')"
                         + " order by obj, k.conname",
                 scope::bindTables);
+    }
+
+    private List<SchemaViolation> viewsOutsideBi(Scope scope) {
+        return views(
+                scope,
+                VIEW_OUTSIDE_BI,
+                "chỉ schema bi có view (báo cáo); module khác đọc qua API",
+                "''::text",
+                "n.nspname <> 'bi'");
+    }
+
+    private List<SchemaViolation> viewsWithoutSecurityInvoker(Scope scope) {
+        return views(
+                scope,
+                VIEW_WITHOUT_SECURITY_INVOKER,
+                "view phải khai with (security_invoker = true) để RLS và quyền của bảng gốc áp theo người gọi",
+                "''::text",
+                "not coalesce((select o.option_value::boolean from pg_options_to_table(c.reloptions) o"
+                        + " where o.option_name = 'security_invoker'), false)");
+    }
+
+    private List<SchemaViolation> viewsWithoutTenantId(Scope scope) {
+        return views(
+                scope,
+                VIEW_WITHOUT_TENANT_ID,
+                "view phải có cột tenant_id kiểu uuid",
+                "''::text",
+                "not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id'"
+                        + " and a.atttypid = 'uuid'::regtype and a.attnum > 0 and not a.attisdropped)");
+    }
+
+    private List<SchemaViolation> viewsGrantedToApp(Scope scope) {
+        return views(
+                scope,
+                VIEW_GRANTED_TO_APP,
+                "mep_app không được có quyền nào trên view; chỉ mep_readonly đọc",
+                "'quyền hiện tại ' || coalesce(c.relacl::text, '(mặc định)')",
+                "has_table_privilege('mep_app', c.oid, 'select, insert, update, delete')");
+    }
+
+    private List<SchemaViolation> materializedViews(Scope scope) {
+        return query(
+                MATERIALIZED_VIEW,
+                "không dùng materialized view: PostgreSQL không bật được row level security trên nó",
+                "select " + TABLE_NAME + " as obj, ''::text as extra" + FROM_TABLES
+                        + " where c.relkind = 'm' and n.nspname = any(?) order by obj",
+                scope::bindSchemas);
+    }
+
+    /** View thường (không phải materialized view) thỏa {@code condition}. */
+    private List<SchemaViolation> views(Scope scope, LintRule rule, String message, String extra, String condition) {
+        return query(
+                rule,
+                message,
+                "select " + TABLE_NAME + " as obj, " + extra + " as extra" + FROM_TABLES
+                        + " where c.relkind = 'v' and n.nspname = any(?) and " + condition + " order by obj",
+                scope::bindSchemas);
     }
 
     private List<SchemaViolation> enumTypes(Scope scope) {

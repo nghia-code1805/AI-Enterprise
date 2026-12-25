@@ -266,6 +266,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-QMS-INSPECTION-CONCLUDED': 'show-detail',
   'MEP-QMS-INSPECTION-REQUIRED': 'show-detail',
   'MEP-QMS-NCR-INVALID': 'show-detail',
+  'MEP-BI-UNAVAILABLE': 'busy-retry',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };
