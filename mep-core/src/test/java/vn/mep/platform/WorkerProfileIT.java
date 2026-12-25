@@ -109,7 +109,8 @@ class WorkerProfileIT {
 
     /**
      * Worker có bộ xử lý outbox đầy đủ (bộ xử lý, poller, job dọn). Handler nạp ở profile này chỉ có handler hạch toán
-     * của {@code accounting} (không gắn profile, ADR 0033) và handler chạy MRP của {@code manufacturing} (ADR 0053); handler mẫu chỉ nạp ở {@code MepWorkerIntegrationTest}.
+     * của {@code accounting} (không gắn profile, ADR 0033), handler chạy MRP của {@code manufacturing} (ADR 0053) và handler tính
+     * lương của {@code hr} (ADR 0058); handler mẫu chỉ nạp ở {@code MepWorkerIntegrationTest}.
      */
     @Test
     void workerProfileHasTheOutboxWorkerEvenWithoutHandlers() {
@@ -119,7 +120,9 @@ class WorkerProfileIT {
         assertThat(context.getBeansOfType(OutboxHandler.class).values())
                 .extracting(handler -> handler.getClass().getName())
                 .filteredOn(name -> !name.startsWith("vn.mep.accounting.internal.posting."))
-                .containsExactly("vn.mep.manufacturing.internal.mrp.MrpRequestedHandler");
+                .containsExactlyInAnyOrder(
+                        "vn.mep.hr.internal.payroll.PayrollCalculationHandler",
+                        "vn.mep.manufacturing.internal.mrp.MrpRequestedHandler");
     }
 
     /**

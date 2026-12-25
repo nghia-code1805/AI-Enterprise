@@ -32,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.accounting.internal.AccountingErrorCode;
+import vn.mep.hr.PieceworkSource;
 import vn.mep.hr.internal.personnel.Employee;
 import vn.mep.hr.internal.personnel.Employee.Employment;
 import vn.mep.hr.internal.personnel.EmployeeService;
@@ -164,6 +165,9 @@ class OperationReportIT {
 
     @Autowired
     DocumentIntegrityJob integrityJob;
+
+    @Autowired
+    PieceworkSource piecework;
 
     @Autowired
     MockMvc mvc;
@@ -533,6 +537,20 @@ class OperationReportIT {
                 .extracting(op -> plain(op.goodToDate()) + "/" + plain(op.rejectedToDate()))
                 .containsExactly("80/3", "50/0");
         assertThat(june.receivedInMonth()).isEqualByComparingTo("20");
+
+        assertThat(inTenant(p, () -> piecework.piecework(YearMonth.of(2026, 6))))
+                .as("cho bảng lương: theo người, phân xưởng, lệnh")
+                .extracting(total -> total.employeeId() + " " + total.orgUnitId() + " " + total.productionOrderId()
+                        + " " + plain(total.amount()) + " " + plain(total.laborHours()))
+                .containsExactlyInAnyOrder(
+                        p.an() + " " + p.workshop() + " " + order.requireId() + " 800000 8",
+                        p.binh() + " " + p.workshop() + " " + order.requireId() + " 750000 4");
+        assertThat(inTenant(p, () -> piecework.piecework(YearMonth.of(2026, 7))))
+                .singleElement()
+                .satisfies(total -> {
+                    assertThat(total.amount()).as("phiếu đảo trừ vào tháng đảo").isEqualByComparingTo("300000");
+                    assertThat(total.laborHours()).isEqualByComparingTo("2");
+                });
 
         ProductionActivity next = activity(p, YearMonth.of(2026, 7), order);
         assertThat(next.closed()).isTrue();

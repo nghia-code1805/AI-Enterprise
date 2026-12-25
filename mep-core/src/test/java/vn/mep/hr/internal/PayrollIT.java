@@ -1,0 +1,781 @@
+package vn.mep.hr.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static vn.mep.testsupport.web.ApiRequests.postJson;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.dhatim.fastexcel.reader.ReadableWorkbook;
+import org.dhatim.fastexcel.reader.Row;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import vn.mep.platform.internal.approval.ApprovalFlowService;
+import vn.mep.platform.internal.iam.AccessService;
+import vn.mep.platform.internal.outbox.OutboxProcessor;
+import vn.mep.platform.kernel.Ids;
+import vn.mep.testsupport.AsTenantUser;
+import vn.mep.testsupport.Concurrency;
+import vn.mep.testsupport.MepWorkerIntegrationTest;
+import vn.mep.testsupport.TenantFixtures;
+import vn.mep.testsupport.TestPrincipals;
+
+/**
+ * Bảng lương tháng (ADR 0058) qua API, core-worker tính. Số mong đợi của NV01, NV02 lấy từ docs/phases/gd4/data/README.md mục 3 (tính tay). Nhân viên,
+ * hợp đồng và bảng công ghi thẳng vào database vì đã có test riêng của chúng.
+ */
+@MepWorkerIntegrationTest
+class PayrollIT {
+
+    private static final String BASE = "/api/payrolls";
+    private static final String[] STAFF = {
+        "hr.salary:read",
+        "hr.payroll:read",
+        "hr.payroll:create",
+        "hr.payroll:update",
+        "hr.payroll:export",
+        "hr.pay-component:read",
+        "hr.pay-component:create",
+        "hr.pay-component:update",
+        "hr.setting:read",
+        "hr.setting:update",
+        "hr.dependent:read",
+        "hr.dependent:update",
+        "hr.timesheet:read",
+        "hr.timesheet:create",
+        "platform.import-batch:read",
+        "platform.import-batch:create",
+        "platform.import-batch:post"
+    };
+    private static final String[] APPROVER = {"hr.payroll:read", "hr.payroll:approve", "hr.timesheet:approve"};
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JsonMapper json;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    TransactionTemplate tx;
+
+    @Autowired
+    OutboxProcessor processor;
+
+    @Autowired
+    ApprovalFlowService flows;
+
+    @Autowired
+    AccessService access;
+
+    private UUID tenant = Ids.newId();
+    private UUID entity = Ids.newId();
+    private final UUID staff = UUID.randomUUID();
+    private final UUID head = UUID.randomUUID();
+    private final UUID director = UUID.randomUUID();
+
+    /** Chạy sau khi context đã migrate: khởi tạo ở trường thì hỏng khi lớp này chạy đầu tiên. */
+    @BeforeEach
+    void newTenant() {
+        tenant = TenantFixtures.newTenant();
+        entity = TenantFixtures.ensureOrgUnit(tenant, UUID.randomUUID());
+    }
+
+    @Test
+    void theMonthIsCalculatedByTheWorkerAndApprovedByTwoPeople() throws IOException {
+        company();
+        UUID nv01 = employee("NV01", 20_000_000, "ADMIN");
+        UUID nv02 = employee("NV02", 30_000_000, "SALES");
+        allowance(
+                nv02, component("MEAL", "CONTRACT", "\"EXEMPT_UP_TO\",\"exemptParam\":\"pit.exempt.meal\""), 1_500_000);
+        component("SALES_BONUS", "INPUT", "\"TAXABLE\"");
+        dependent(nv02);
+        String sheet = timesheet(List.of(nv01, nv02), 31);
+
+        Reply draft = create();
+        assertThat(draft.status()).as(draft.body().toString()).isEqualTo(201);
+        assertThat(draft.text("calcStatus")).isEqualTo("NONE");
+        assertThat(act(staff, draft, "submit", STAFF).error()).contains("calcStatus");
+        Reply entered = inputs(draft, input(nv02, "SALES_BONUS", "5000000"));
+        assertThat(entered.status()).as(entered.body().toString()).isEqualTo(200);
+        assertThat(entered.etag()).isNotEqualTo(draft.etag());
+
+        Reply requested = act(staff, entered, "calculate", STAFF);
+        assertThat(requested.status()).as(requested.body().toString()).isEqualTo(202);
+        assertThat(requested.text("calcStatus")).isEqualTo("REQUESTED");
+        assertThat(act(staff, requested, "calculate", STAFF).text("code")).isEqualTo("MEP-HR-PAYROLL-CALCULATING");
+        drain();
+        Reply first = reload(draft);
+        assertThat(first.text("calcStatus")).isEqualTo("DONE");
+        assertThat(issues(first)).isEqualTo("[]");
+        Reply done = calculated(first);
+        assertThat(count("select count(*) from hr.payslip"))
+                .as("tính lại không nhân đôi")
+                .isEqualTo(2);
+        assertThat(count("select count(*) from hr.payslip_line")).isEqualTo(lineCount(done));
+        assertThat(done.text("headcount")).isEqualTo("2");
+        assertThat(done.text("gross")).isEqualTo("56500000");
+        assertThat(done.text("employeeInsurance")).isEqualTo("5250000");
+        assertThat(done.text("incomeTax")).isEqualTo("665000");
+        assertThat(done.text("net")).isEqualTo("50585000");
+        assertThat(done.text("employerCost")).isEqualTo("11750000");
+
+        JsonNode slips =
+                call(staff, get(path(done) + "/payslips"), STAFF).body().path("items");
+        assertThat(slips).hasSize(2);
+        assertThat(slips.get(0).path("employeeCode").asString("")).isEqualTo("NV01");
+        assertThat(slips.get(0).path("net").asString("")).isEqualTo("17780000");
+        assertThat(slips.get(1).path("net").asString("")).isEqualTo("32805000");
+        assertThat(slips.get(1).path("taxable").asString("")).isEqualTo("10450000");
+        String slipPath = path(done) + "/payslips/" + slips.get(1).path("id").asString("");
+        JsonNode lines = call(staff, get(slipPath), STAFF).body().path("lines");
+        assertThat(lines)
+                .extracting(line -> line.path("componentCode").asString("") + " "
+                        + line.path("amount").asString(""))
+                .contains("TIME_WAGE 30000000", "MEAL 1500000", "SALES_BONUS 5000000", "INCOME_TAX 545000");
+
+        assertThat(call(head, get(path(done) + "/payslips"), APPROVER).status())
+                .as("không có quyền xem lương thì chỉ thấy số tổng")
+                .isEqualTo(403);
+        assertThat(call(head, get(slipPath + "/pdf"), APPROVER).status()).isEqualTo(403);
+        assertThat(pdfText(raw(staff, get(slipPath + "/pdf"), STAFF)))
+                .contains("PHIẾU LƯƠNG", "Bản chưa duyệt", "NV02", "32.805.000");
+        List<List<String>> table = xlsx(raw(staff, get(path(done) + "/exports/PAYROLL"), STAFF));
+        assertThat(table.getLast()).contains("Tổng cộng", "56500000", "50585000");
+        assertThat(xlsx(raw(staff, get(path(done) + "/exports/INSURANCE"), STAFF))
+                        .getLast())
+                .contains("50000000");
+        assertThat(xlsx(raw(staff, get(path(done) + "/exports/INCOME_TAX"), STAFF))
+                        .getLast())
+                .contains("665000");
+        assertThat(xlsx(raw(staff, get(path(done) + "/exports/OVERTIME"), STAFF)))
+                .hasSizeGreaterThan(3);
+
+        Reply waiting = act(staff, done, "submit", STAFF);
+        assertThat(waiting.text("status")).as(waiting.body().toString()).isEqualTo("PENDING_APPROVAL");
+        assertThat(inputs(waiting).text("code")).isEqualTo("MEP-PLT-DOCUMENT-INVALID-STATE");
+        Reply half = act(head, waiting, "approve", APPROVER);
+        assertThat(half.text("status")).as(half.body().toString()).isEqualTo("PENDING_APPROVAL");
+        assertThat(act(head, half, "approve", APPROVER).text("code")).startsWith("MEP-PLT-");
+        Reply approved = act(director, half, "approve", APPROVER);
+        assertThat(approved.text("status")).as(approved.body().toString()).isEqualTo("APPROVED");
+        assertThat(approved.text("docNo")).isEqualTo("BL-2027-000001");
+        assertThat(call(staff, get(path(done) + "/history"), STAFF).body())
+                .filteredOn(event -> event.path("action").asString("").equals("EDIT"))
+                .as("việc tính của worker không phải là sửa chứng từ")
+                .allSatisfy(
+                        event -> assertThat(event.path("actorId").asString("")).isEqualTo(staff.toString()));
+
+        assertThat(call(staff, postJson("/api/timesheets/" + sheet + "/reverse", "{}"), STAFF)
+                        .text("code"))
+                .isEqualTo("MEP-HR-PAYROLL-CLOSED");
+        assertThat(create().text("code")).isEqualTo("MEP-HR-PAYROLL-DUPLICATE");
+    }
+
+    @Test
+    void changedSourcesStopTheSubmissionAndTheApproval() {
+        company();
+        UUID person = employee("NV01", 60_000_000, "ADMIN");
+        timesheet(List.of(person), 31);
+        Reply done = calculated(create());
+        String dependent = dependent(person);
+        assertThat(act(staff, done, "submit", STAFF).text("code")).isEqualTo("MEP-HR-PAYROLL-STALE");
+
+        Reply waiting = act(staff, calculated(reload(done)), "submit", STAFF);
+        assertThat(waiting.text("status")).as(waiting.body().toString()).isEqualTo("PENDING_APPROVAL");
+        Reply seen = call(staff, get("/api/employees/" + person + "/dependents/" + dependent), STAFF);
+        assertThat(call(
+                                staff,
+                                delete("/api/employees/" + person + "/dependents/" + dependent)
+                                        .header("If-Match", Objects.requireNonNull(seen.etag(), seen.body()::toString)),
+                                STAFF)
+                        .status())
+                .isEqualTo(204);
+        assertThat(act(head, waiting, "approve", APPROVER).text("code")).isEqualTo("MEP-HR-PAYROLL-STALE");
+        Reply returned = call(
+                head,
+                withMatch(postJson(path(waiting) + "/return", "{\"comment\":\"Người phụ thuộc đã đổi\"}"), waiting),
+                APPROVER);
+        assertThat(returned.text("status")).as(returned.body().toString()).isEqualTo("DRAFT");
+        Reply moved = call(
+                staff,
+                withMatch(put(path(returned)), returned)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payDate\":\"2027-02-05\"}"),
+                STAFF);
+        assertThat(act(staff, calculated(moved), "submit", STAFF).text("status"))
+                .isEqualTo("PENDING_APPROVAL");
+    }
+
+    @Test
+    void peopleWithProblemsAreListedAndStopTheSubmission() {
+        company();
+        UUID worked = employee("NV01", 20_000_000, null);
+        employee("NV02", 20_000_000, "ADMIN");
+        UUID partly = employee("NV03", 20_000_000, "ADMIN");
+        timesheet(List.of(worked), 31);
+        tx(() -> {
+            sheet(entity, List.of(partly), 20);
+            return true;
+        });
+        Reply done = calculated(create());
+        assertThat(done.text("errorCount")).isEqualTo("2");
+        assertThat(issues(done))
+                .contains("Chưa chọn nhóm chi phí", "Chưa có bảng công", "Bảng công thiếu 9 ngày làm việc");
+        assertThat(act(staff, done, "submit", STAFF).error())
+                .startsWith("MEP-HR-PAYROLL-INVALID")
+                .contains("errorCount");
+        assertThat(call(staff, withMatch(delete(path(done)), done), STAFF).status())
+                .isEqualTo(204);
+        assertThat(count("select count(*) from hr.payslip")).isZero();
+    }
+
+    @Test
+    void monthlyInputsAndTheInsuranceOverrideAreChecked() {
+        company();
+        component("BONUS", "INPUT", "\"TAXABLE\"");
+        component("DUTY", "CONTRACT", "\"TAXABLE\"");
+        UUID person = employee("NV01", 20_000_000, "ADMIN");
+        timesheet(List.of(person), 31);
+        Reply draft = create();
+        assertThat(inputs(draft, input(UUID.randomUUID(), "BONUS", "1")).error())
+                .contains("inputs[0].employeeId");
+        assertThat(inputs(draft, input(person, "DUTY", "1")).error()).contains("inputs[0].componentCode");
+        assertThat(inputs(draft, input(person, "BONUS", "-1")).error()).contains("inputs[0].amount");
+        assertThat(inputs(draft, input(person, "BONUS", "1.5")).error()).contains("inputs[0].amount");
+        assertThat(inputs(draft, input(person, "BONUS", "1"), input(person, "bonus", "2"))
+                        .error())
+                .contains("inputs[1].componentCode");
+        Reply entered = inputs(draft, input(person, "ADJUSTMENT", "-1000000"));
+        assertThat(entered.status()).as(entered.body().toString()).isEqualTo(200);
+        assertThat(inputs(draft).text("code")).as("ETag cũ").isEqualTo("MEP-API-CONFLICT");
+
+        Reply exempted = call(
+                staff,
+                withMatch(put(path(entered) + "/overrides"), entered)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"overrides\":[{\"employeeId\":\"" + person
+                                + "\",\"contribute\":false,\"reason\":\"Đóng ở doanh nghiệp khác\"}]}"),
+                STAFF);
+        assertThat(exempted.status()).as(exempted.body().toString()).isEqualTo(200);
+        Reply done = calculated(exempted);
+        assertThat(done.text("gross")).isEqualTo("19000000");
+        assertThat(done.text("employeeInsurance")).isEqualTo("0");
+        assertThat(call(staff, get(path(done) + "/inputs"), STAFF).body().toString())
+                .contains("-1000000", "Đóng ở doanh nghiệp khác");
+
+        String csv = "legal_entity_code,pay_month,employee_code,component_code,amount,note\n" + entityCode()
+                + ",2027-01-15,NV01,%s,3000000,Thưởng\n";
+        assertThat(upload(csv.formatted("DUTY")).body().path("errorRows").asInt())
+                .isEqualTo(1);
+        Reply batch = upload(csv.formatted("bonus"));
+        assertThat(batch.body().path("errorRows").asInt())
+                .as(batch.body().toString())
+                .isZero();
+        Reply committed = call(
+                staff, withMatch(postJson("/api/import-batches/" + batch.text("id") + "/commit", "{}"), batch), STAFF);
+        assertThat(committed.status()).as(committed.body().toString()).isEqualTo(200);
+        assertThat(calculated(reload(done)).text("gross"))
+                .as("số nhập cũ còn nguyên")
+                .isEqualTo("22000000");
+    }
+
+    @Test
+    void anOlderRequestIsSkippedAndAPayrollIsForALegalEntity() {
+        company();
+        timesheet(List.of(employee("NV01", 20_000_000, "ADMIN")), 31);
+        Reply requested = act(staff, create(), "calculate", STAFF);
+        // Yêu cầu đầu đã quá hạn chờ: yêu cầu sau thay nó, cả hai sự kiện vẫn nằm trong outbox.
+        tx(() -> jdbc.sql("update hr.payroll set calc_requested_at = calc_requested_at - interval '16 minutes'")
+                .update());
+        assertThat(act(staff, requested, "calculate", STAFF).status()).isEqualTo(202);
+        drain();
+        assertThat(reload(requested).text("calcStatus")).isEqualTo("DONE");
+        assertThat(count("select calculated_no from hr.payroll")).isEqualTo(2);
+        assertThat(count("select version from hr.payroll"))
+                .as("chỉ một lần tính ghi kết quả")
+                .isEqualTo(3);
+
+        UUID factory = factory();
+        assertThat(call(staff, postJson(BASE, body(factory, "2027-02-01")), STAFF)
+                        .error())
+                .contains("orgUnitId");
+        assertThat(call(
+                                staff,
+                                postJson(
+                                        BASE,
+                                        "{\"orgUnitId\":\"" + entity
+                                                + "\",\"payMonth\":\"2027-02-01\",\"payDate\":\"2027-01-31\"}"),
+                                STAFF)
+                        .error())
+                .contains("payDate");
+        assertThat(call(staff, postJson(BASE, "{\"orgUnitId\":\"" + entity + "\",\"payMonth\":\"2027-02-01\"}"), STAFF)
+                        .text("payDate"))
+                .isEqualTo("2027-03-05");
+    }
+
+    @Test
+    void readersCannotWriteAndTenantsAreSeparate() {
+        company();
+        timesheet(List.of(employee("NV01", 20_000_000, "ADMIN")), 31);
+        Reply done = calculated(create());
+        assertThat(call(head, postJson(BASE, body(entity, "2027-02-01")), APPROVER)
+                        .status())
+                .isEqualTo(403);
+        assertThat(act(staff, done, "approve", STAFF).status()).isEqualTo(403);
+        assertThat(call(head, get(path(done)), "hr.payroll:read").text("net")).isEqualTo("17780000");
+        UUID other = TenantFixtures.newTenant();
+        for (String suffix : List.of("", "/payslips", "/issues", "/inputs", "/exports/PAYROLL")) {
+            assertThat(send(get(path(done) + suffix).with(authentication(TestPrincipals.user(other, staff, STAFF))))
+                            .status())
+                    .as(suffix)
+                    .isEqualTo(404);
+        }
+        for (String table :
+                List.of("payroll", "payroll_input", "payroll_override", "payslip", "payslip_line", "payroll_issue")) {
+            assertThat(AsTenantUser.count("mep_app", other, "select count(*) from hr." + table))
+                    .isZero();
+            assertThat(AsTenantUser.sqlState("mep_readonly", tenant, "select * from hr." + table))
+                    .as("role báo cáo không đọc được lương")
+                    .isEqualTo("42501");
+        }
+    }
+
+    @Test
+    void aLateTimesheetAndTheLastApprovalCannotBothWin() {
+        company();
+        UUID person = employee("NV01", 20_000_000, "ADMIN");
+        UUID factory = factory();
+        tx(() -> jdbc.sql("update hr.employee set org_unit_id = :unit")
+                .param("unit", factory)
+                .update());
+        timesheet(List.of(person), 29);
+        Reply waiting = act(staff, calculated(create()), "submit", STAFF);
+        Reply half = act(head, waiting, "approve", APPROVER);
+        Reply late = lateSheet(factory, person);
+        Reply lateWaiting = call(staff, postJson("/api/timesheets/" + late.text("id") + "/submit", "{}"), STAFF);
+        assertThat(lateWaiting.text("status")).as(lateWaiting.body().toString()).isEqualTo("PENDING_APPROVAL");
+
+        Iterator<Supplier<Reply>> both = List.<Supplier<Reply>>of(
+                        () -> act(director, half, "approve", APPROVER),
+                        () -> call(
+                                head,
+                                withMatch(
+                                        postJson("/api/timesheets/" + late.text("id") + "/approve", "{}"), lateWaiting),
+                                APPROVER))
+                .iterator();
+        List<String> outcomes = Concurrency.runTogether(2, Duration.ofSeconds(30), () -> {
+                    Supplier<Reply> mine;
+                    synchronized (both) {
+                        mine = both.next();
+                    }
+                    return mine.get();
+                })
+                .stream()
+                .map(outcome -> Objects.requireNonNull(outcome.value()))
+                .map(reply -> reply.status() == 200 ? reply.text("status") : reply.text("code"))
+                .toList();
+        assertThat(Set.copyOf(outcomes))
+                .isIn(Set.of("APPROVED", "MEP-HR-PAYROLL-CLOSED"), Set.of("POSTED", "MEP-HR-PAYROLL-STALE"));
+    }
+
+    @Test
+    void threeHundredPeopleAreCalculatedWithinHalfAMinute() {
+        company();
+        tx(() -> {
+            List<UUID> people = java.util.stream.IntStream.rangeClosed(1, 300)
+                    .mapToObj(i -> insertEmployee("NV%03d".formatted(i), 15_000_000 + i * 1000L, "DIRECT_LABOR"))
+                    .toList();
+            return sheet(entity, people, 31);
+        });
+        act(staff, create(), "calculate", STAFF);
+        long started = System.nanoTime();
+        drain();
+        Duration took = Duration.ofNanos(System.nanoTime() - started);
+        System.out.println("PayrollIT: 300 người tính trong " + took.toMillis() + " ms");
+        assertThat(count("select headcount from hr.payroll")).isEqualTo(300);
+        assertThat(count("select error_count from hr.payroll")).isZero();
+        assertThat(took).isLessThan(Duration.ofSeconds(30));
+    }
+
+    /** Vùng lương, ngày lễ 01/01 và luồng duyệt hai cấp. */
+    private void company() {
+        ok(postJson(
+                "/api/wage-regions",
+                "{\"orgUnitId\":\"" + entity + "\",\"region\":\"I\",\"effectiveFrom\":\"2026-01-01\"}"));
+        ok(postJson("/api/holidays", "{\"holidayDate\":\"2027-01-01\",\"name\":\"Tết Dương lịch\"}"));
+        AsTenantUser.callAsUser(
+                tenant,
+                staff,
+                () -> flows.create(
+                        "PAYROLL",
+                        "Bảng lương",
+                        null,
+                        null,
+                        1,
+                        true,
+                        List.of(roleOf(head, "TPNS"), roleOf(director, "GD"))),
+                "platform.role:create",
+                "platform.role:read",
+                "platform.user:create",
+                "platform.user:read",
+                "platform.user-role:create",
+                "platform.user-role:update",
+                "platform.approval-flow:read",
+                "platform.approval-flow:create");
+    }
+
+    private UUID roleOf(UUID user, String name) {
+        UUID role = access.createRole(name, null, Set.of()).role().requireId();
+        access.registerUser(user, "Người duyệt " + name);
+        access.assignRole(user, role, null, null);
+        return role;
+    }
+
+    private String component(String code, String appliesTo, String tax) {
+        String id = ok(postJson(
+                        "/api/pay-components",
+                        "{\"code\":\"" + code + "\",\"name\":\"" + code + "\",\"kind\":\"EARNING\",\"appliesTo\":\""
+                                + appliesTo + "\",\"printOrder\":10}"))
+                .text("id");
+        Reply version = ok(postJson(
+                "/api/pay-components/" + id + "/versions",
+                "{\"effectiveFrom\":\"2027-01-01\",\"formula\":\"AMOUNT\",\"taxTreatment\":" + tax + "}"));
+        assertThat(call(
+                                staff,
+                                withMatch(
+                                        postJson(
+                                                "/api/pay-components/" + id + "/versions/" + version.text("id")
+                                                        + "/activate",
+                                                "{}"),
+                                        version),
+                                STAFF)
+                        .status())
+                .isEqualTo(200);
+        return id;
+    }
+
+    private String dependent(UUID employee) {
+        return ok(postJson(
+                        "/api/employees/" + employee + "/dependents",
+                        "{\"fullName\":\"Nguyễn Văn Con\",\"relationship\":\"CHILD\",\"taxCode\":\""
+                                + (8_000_000_000L + Math.floorMod(employee.getLeastSignificantBits(), 999_999_999L))
+                                + "\",\"fromMonth\":\"2027-01-01\"}"))
+                .text("id");
+    }
+
+    private UUID employee(String code, long wage, @Nullable String costGroup) {
+        return tx(() -> insertEmployee(code, wage, costGroup));
+    }
+
+    private UUID insertEmployee(String code, long wage, @Nullable String costGroup) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("""
+                        insert into hr.employee (id, tenant_id, code, full_name, org_unit_id, status, hire_date, cost_group,
+                            version, created_at, created_by, updated_at, updated_by)
+                        values (:id, :tenant, :code, 'Nhân viên ' || :code, :unit, 'ACTIVE', '2026-01-01', cast(:group as text),
+                            0, now(), :user, now(), :user)
+                        """)
+                .param("id", id)
+                .param("tenant", tenant)
+                .param("code", code)
+                .param("unit", entity)
+                .param("group", costGroup)
+                .param("user", staff)
+                .update();
+        jdbc.sql("""
+                        insert into hr.contract (id, tenant_id, org_unit_id, doc_date, doc_no, status, retention_class, employee_id, kind,
+                            contract_type, effective_from, wage_type, wage, tax_method, social_insurance, health_insurance,
+                            unemployment_insurance, version, created_at, created_by, updated_at, updated_by)
+                        values (gen_random_uuid(), :tenant, :unit, '2026-01-01', 'HD-' || :code, 'APPROVED', 'R10', :id, 'NEW',
+                            'INDEFINITE', '2026-01-01', 'TIME', :wage, 'PROGRESSIVE', true, true, true, 0, now(), :user, now(), :user)
+                        """)
+                .param("id", id)
+                .param("tenant", tenant)
+                .param("code", code)
+                .param("unit", entity)
+                .param("wage", wage)
+                .param("user", staff)
+                .update();
+        return id;
+    }
+
+    private void allowance(UUID employee, String component, long amount) {
+        tx(() -> jdbc.sql("""
+                        insert into hr.contract_component (id, tenant_id, contract_id, component_id, amount, version, created_at,
+                            created_by, updated_at, updated_by)
+                        select gen_random_uuid(), tenant_id, id, :component, :amount, 0, now(), :user, now(), :user
+                        from hr.contract where employee_id = :employee
+                        """)
+                .param("component", UUID.fromString(component))
+                .param("amount", amount)
+                .param("employee", employee)
+                .param("user", staff)
+                .update());
+    }
+
+    /** Bảng công đã ghi sổ của tháng 01/2027: làm đủ ngày làm việc tới ngày {@code lastDay}, nghỉ lễ 01/01. */
+    private String timesheet(List<UUID> people, int lastDay) {
+        return tx(() -> sheet(entity, people, lastDay)).toString();
+    }
+
+    private UUID sheet(UUID unit, List<UUID> people, int lastDay) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("""
+                        insert into hr.timesheet (id, tenant_id, org_unit_id, doc_date, doc_no, status, retention_class, work_month,
+                            version, created_at, created_by, updated_at, updated_by)
+                        values (:id, :tenant, :unit, '2027-01-31', 'BCC-' || left(cast(:id as text), 8), 'DRAFT', 'R10',
+                            '2027-01-01', 0, now(), :user, now(), :user)
+                        """)
+                .param("id", id)
+                .param("tenant", tenant)
+                .param("unit", unit)
+                .param("user", staff)
+                .update();
+        jdbc.sql("""
+                        insert into hr.timesheet_line (id, tenant_id, timesheet_id, employee_id, work_date, day_type, work_hours,
+                            night_hours, overtime_day_hours, overtime_night_hours, leave_type, leave_days, version, created_at,
+                            created_by, updated_at, updated_by)
+                        select gen_random_uuid(), :tenant, :id, e.id, d.day,
+                            case when d.day = date '2027-01-01' then 'HOLIDAY' else 'NORMAL' end,
+                            case when d.day = date '2027-01-01' then 0 else 8 end, 0, 0, 0,
+                            case when d.day = date '2027-01-01' then 'HOLIDAY' end,
+                            case when d.day = date '2027-01-01' then 1 else 0 end, 0, now(), :user, now(), :user
+                        from hr.employee e cross join (
+                            select cast(g as date) as day
+                            from generate_series(timestamp '2027-01-01', timestamp '2027-01-01' + make_interval(days => :last - 1),
+                                interval '1 day') g
+                            where extract(isodow from g) < 7) d
+                        where e.id in (:people)
+                        """)
+                .param("id", id)
+                .param("tenant", tenant)
+                .param("people", people)
+                .param("last", lastDay)
+                .param("user", staff)
+                .update();
+        jdbc.sql("update hr.timesheet set status = 'POSTED' where id = :id")
+                .param("id", id)
+                .update();
+        return id;
+    }
+
+    /** Bảng công nháp của nhà máy cho ngày 30/01 mà bảng công chính bỏ sót. */
+    private Reply lateSheet(UUID factory, UUID person) {
+        Reply sheet = call(
+                staff,
+                postJson(
+                        "/api/timesheets",
+                        "{\"orgUnitId\":\"" + factory
+                                + "\",\"workMonth\":\"2027-01-01\",\"docDate\":\"2027-01-31\",\"lines\":[{\"employeeId\":\""
+                                + person + "\",\"workDate\":\"2027-01-30\",\"workHours\":8}]}"),
+                STAFF);
+        assertThat(sheet.status()).as(sheet.body().toString()).isEqualTo(201);
+        return new Reply(sheet.status(), sheet.body().path("header"), sheet.etag());
+    }
+
+    private UUID factory() {
+        return UUID.fromString(send(postJson(
+                                "/api/org-units",
+                                "{\"code\":\"NM\",\"name\":\"Nhà máy\",\"unitType\":\"FACTORY\",\"parentId\":\""
+                                        + entity + "\"}")
+                        .with(authentication(TestPrincipals.user(
+                                tenant, staff, "masterdata.org-unit:read", "masterdata.org-unit:create"))))
+                .text("id"));
+    }
+
+    private String entityCode() {
+        return tx(() -> jdbc.sql("select code from md.org_unit where id = :id")
+                .param("id", entity)
+                .query(String.class)
+                .single());
+    }
+
+    private static String body(UUID unit, String month) {
+        return "{\"orgUnitId\":\"" + unit + "\",\"payMonth\":\"" + month + "\",\"payDate\":\"2027-02-28\"}";
+    }
+
+    private Reply create() {
+        return call(
+                staff,
+                postJson(
+                        BASE,
+                        "{\"orgUnitId\":\"" + entity + "\",\"payMonth\":\"2027-01-15\",\"payDate\":\"2027-01-31\"}"),
+                STAFF);
+    }
+
+    private static String input(UUID employee, String component, String amount) {
+        return "{\"employeeId\":\"" + employee + "\",\"componentCode\":\"" + component + "\",\"amount\":\"" + amount
+                + "\"}";
+    }
+
+    private Reply inputs(Reply payroll, String... inputs) {
+        return call(
+                staff,
+                withMatch(put(path(payroll) + "/inputs"), payroll)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"inputs\":[" + String.join(",", inputs) + "]}"),
+                STAFF);
+    }
+
+    /** Yêu cầu tính rồi cho worker chạy hết. */
+    private Reply calculated(Reply payroll) {
+        Reply requested = act(staff, payroll, "calculate", STAFF);
+        assertThat(requested.status()).as(requested.body().toString()).isEqualTo(202);
+        drain();
+        Reply done = reload(payroll);
+        assertThat(done.text("calcStatus")).as(done.body().toString()).isEqualTo("DONE");
+        return done;
+    }
+
+    private void drain() {
+        while (processor.processBatch() > 0) {
+            // xử lý hết sự kiện đang chờ
+        }
+    }
+
+    private Reply reload(Reply payroll) {
+        return call(staff, get(path(payroll)), STAFF);
+    }
+
+    private String issues(Reply payroll) {
+        return call(staff, get(path(payroll) + "/issues"), STAFF).body().toString();
+    }
+
+    private long lineCount(Reply payroll) {
+        long lines = 0;
+        for (JsonNode slip :
+                call(staff, get(path(payroll) + "/payslips"), STAFF).body().path("items")) {
+            lines += call(
+                            staff,
+                            get(path(payroll) + "/payslips/" + slip.path("id").asString("")),
+                            STAFF)
+                    .body()
+                    .path("lines")
+                    .size();
+        }
+        return lines;
+    }
+
+    private long count(String sql) {
+        return tx(() -> jdbc.sql(sql).query(Long.class).single());
+    }
+
+    private <T> T tx(Supplier<T> action) {
+        return Objects.requireNonNull(AsTenantUser.callAsUser(tenant, staff, () -> tx.execute(status -> action.get())));
+    }
+
+    private static String pdfText(byte[] body) throws IOException {
+        try (PDDocument document = Loader.loadPDF(body)) {
+            return new PDFTextStripper().getText(document);
+        }
+    }
+
+    private static List<List<String>> xlsx(byte[] body) throws IOException {
+        try (ReadableWorkbook workbook = new ReadableWorkbook(new ByteArrayInputStream(body))) {
+            return workbook.getFirstSheet().read().stream()
+                    .map((Row row) -> row.stream()
+                            .map(cell -> cell == null ? "" : cell.getRawValue() == null ? "" : cell.getRawValue())
+                            .collect(Collectors.toList()))
+                    .toList();
+        }
+    }
+
+    private static String path(Reply payroll) {
+        return BASE + "/" + payroll.text("id");
+    }
+
+    private Reply act(UUID user, Reply payroll, String action, String... permissions) {
+        return call(user, withMatch(postJson(path(payroll) + "/" + action, "{}"), payroll), permissions);
+    }
+
+    private static MockHttpServletRequestBuilder withMatch(MockHttpServletRequestBuilder request, Reply seen) {
+        return request.header("If-Match", Objects.requireNonNull(seen.etag(), seen.body()::toString));
+    }
+
+    private Reply ok(MockHttpServletRequestBuilder request) {
+        Reply reply = call(staff, request, STAFF);
+        assertThat(reply.status()).as(reply.body().toString()).isEqualTo(201);
+        return reply;
+    }
+
+    private Reply upload(String csv) {
+        return call(
+                staff,
+                post("/api/import-batches")
+                        .param("kind", "PAY_INPUT")
+                        .param("fileName", "luong.csv")
+                        .contentType(MediaType.parseMediaType("text/csv"))
+                        .content(csv.getBytes(StandardCharsets.UTF_8)),
+                STAFF);
+    }
+
+    private record Reply(
+            int status, JsonNode body, @Nullable String etag) {
+
+        String text(String field) {
+            return body.path(field).asString("");
+        }
+
+        String error() {
+            return text("code") + " " + body.path("errors");
+        }
+    }
+
+    private Reply call(UUID user, MockHttpServletRequestBuilder request, String... permissions) {
+        return send(request.with(authentication(TestPrincipals.user(tenant, user, permissions))));
+    }
+
+    private byte[] raw(UUID user, MockHttpServletRequestBuilder request, String... permissions) {
+        MockHttpServletResponse response =
+                perform(request.with(authentication(TestPrincipals.user(tenant, user, permissions))));
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getHeader("Content-Disposition")).contains("attachment");
+        return response.getContentAsByteArray();
+    }
+
+    private Reply send(MockHttpServletRequestBuilder request) {
+        MockHttpServletResponse response = perform(request);
+        String body = new String(response.getContentAsByteArray(), StandardCharsets.UTF_8);
+        return new Reply(
+                response.getStatus(),
+                json.readTree(body.startsWith("{") || body.startsWith("[") ? body : "{}"),
+                response.getHeader("ETag"));
+    }
+
+    private MockHttpServletResponse perform(MockHttpServletRequestBuilder request) {
+        try {
+            return mvc.perform(request).andReturn().getResponse();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

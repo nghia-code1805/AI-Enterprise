@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.platform.kernel.Ids;
 import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.TenantFixtures;
@@ -49,7 +51,7 @@ class PayComponentIT {
         "platform.import-batch:post"
     };
 
-    private final UUID tenant = TenantFixtures.newTenant();
+    private UUID tenant = Ids.newId();
     private final UUID staff = UUID.randomUUID();
 
     @Autowired
@@ -57,6 +59,12 @@ class PayComponentIT {
 
     @Autowired
     JsonMapper json;
+
+    /** Chạy sau khi context đã migrate: khởi tạo ở trường thì hỏng khi lớp này chạy đầu tiên. */
+    @BeforeEach
+    void newTenant() {
+        tenant = TenantFixtures.newTenant();
+    }
 
     @Test
     void aVersionIsLockedOnceInUseAndChangedByANewOne() {

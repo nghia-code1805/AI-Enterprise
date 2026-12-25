@@ -53,7 +53,22 @@ public enum HrErrorCode implements ErrorCode {
     PAY_COMPONENT_CODE_TAKEN("MEP-HR-PAY-COMPONENT-CODE-TAKEN", 409, "Mã khoản lương đã có"),
 
     /** Phiên bản khoản lương không ở trạng thái cho phép thao tác. */
-    PAY_COMPONENT_INVALID_STATE("MEP-HR-PAY-COMPONENT-INVALID-STATE", 409, "Phiên bản khoản lương không đổi được");
+    PAY_COMPONENT_INVALID_STATE("MEP-HR-PAY-COMPONENT-INVALID-STATE", 409, "Phiên bản khoản lương không đổi được"),
+
+    /** Bảng lương sai pháp nhân, sai ngày trả, sai số nhập, chưa tính xong hoặc còn lỗi. */
+    PAYROLL_INVALID("MEP-HR-PAYROLL-INVALID", 422, "Bảng lương không hợp lệ"),
+
+    /** Pháp nhân đã có bảng lương còn hiệu lực của tháng. */
+    PAYROLL_DUPLICATE("MEP-HR-PAYROLL-DUPLICATE", 409, "Đã có bảng lương của tháng"),
+
+    /** Lần tính trước chưa xong. */
+    PAYROLL_CALCULATING("MEP-HR-PAYROLL-CALCULATING", 409, "Bảng lương đang được tính"),
+
+    /** Số liệu nguồn đã đổi sau lần tính. */
+    PAYROLL_STALE("MEP-HR-PAYROLL-STALE", 409, "Bảng lương không còn khớp số liệu nguồn"),
+
+    /** Tháng lương của người liên quan đã duyệt nên số liệu nguồn không đổi được nữa. */
+    PAYROLL_CLOSED("MEP-HR-PAYROLL-CLOSED", 409, "Bảng lương của tháng đã duyệt");
 
     private final String code;
     private final int httpStatus;

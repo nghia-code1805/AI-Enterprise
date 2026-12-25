@@ -5,7 +5,7 @@
  * <p>
  * Chứng từ chính: hợp đồng, đơn nghỉ, bảng công, bảng lương.<br>
  * Bảng dữ liệu cốt lõi: {@code employee, contract, dependent, shift, holiday, leave_request, timesheet, payroll, pay_component, payslip, payslip_line}.<br>
- * Gói con (trong {@code internal}): personnel, contract, calendar (thiết lập, lịch, ca), leave, timesheet.
+ * Gói con (trong {@code internal}): personnel, contract, calendar (thiết lập, lịch, ca), leave, timesheet, paycomponent, payroll.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */

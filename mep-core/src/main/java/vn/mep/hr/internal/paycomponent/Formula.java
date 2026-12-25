@@ -33,10 +33,12 @@ public final class Formula {
     private static final int MAX_INTEGER_DIGITS = 18;
     private static final int MAX_FRACTION_DIGITS = 10;
 
+    private final String source;
     private final Node root;
     private final Set<String> names;
 
-    private Formula(Node root, Set<String> names) {
+    private Formula(String source, Node root, Set<String> names) {
+        this.source = source;
         this.root = root;
         this.names = Collections.unmodifiableSet(names);
     }
@@ -52,7 +54,12 @@ public final class Formula {
         Parser parser = new Parser(text);
         Node root = parser.expression(0);
         parser.requireEnd();
-        return new Formula(root, parser.names);
+        return new Formula(text, root, parser.names);
+    }
+
+    /** Công thức như người dùng viết. */
+    public String source() {
+        return source;
     }
 
     /** Tên khoản lương và biến mà công thức dùng, theo thứ tự gặp. */

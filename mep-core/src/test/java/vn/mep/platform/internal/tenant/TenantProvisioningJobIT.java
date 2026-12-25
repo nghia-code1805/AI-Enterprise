@@ -72,8 +72,9 @@ class TenantProvisioningJobIT {
                                 group by f.doc_type order by f.doc_type
                                 """).query(String.class).list()));
         assertThat(flows)
-                .as("luồng duyệt mẫu của đơn bán, đơn bán ngoại lệ, báo giá, kiểm kê và xuất vượt định mức")
+                .as("luồng duyệt mẫu của đơn bán, đơn bán ngoại lệ, bảng lương, báo giá, kiểm kê và xuất vượt định mức")
                 .containsExactly(
+                        "PAYROLL:Trưởng phòng nhân sự>Giám đốc",
                         "QUOTATION:Trưởng phòng kinh doanh",
                         "SALES_ORDER:Trưởng phòng kinh doanh",
                         "SALES_ORDER_EXCEPTION:Trưởng phòng kinh doanh>Giám đốc",

@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.hr.internal.HrErrorCode;
 import vn.mep.hr.internal.HrLocks;
+import vn.mep.hr.internal.PayrollMonths;
 import vn.mep.hr.internal.PostedTimesheets;
 import vn.mep.hr.internal.PostedTimesheets.PostedDay;
 import vn.mep.hr.internal.StaffDirectory;
@@ -69,6 +70,7 @@ public class TimesheetService {
     private final WorkCalendars calendars;
     private final LeaveRequests leaves;
     private final HrLocks locks;
+    private final PayrollMonths payrollMonths;
     private final DocumentLifecycle lifecycle;
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
@@ -83,6 +85,7 @@ public class TimesheetService {
             WorkCalendars calendars,
             LeaveRequests leaves,
             HrLocks locks,
+            PayrollMonths payrollMonths,
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
@@ -95,6 +98,7 @@ public class TimesheetService {
         this.calendars = calendars;
         this.leaves = leaves;
         this.locks = locks;
+        this.payrollMonths = payrollMonths;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
@@ -197,7 +201,11 @@ public class TimesheetService {
         return saved(timesheet);
     }
 
-    /** Duyệt một cấp; đủ cấp thì ghi sổ ngay, không bút toán. */
+    /**
+     * Duyệt một cấp; đủ cấp thì ghi sổ ngay, không bút toán.
+     *
+     * @throws BusinessException {@code PAYROLL_CLOSED} khi có người mà bảng lương của tháng đã duyệt
+     */
     @PreAuthorize("hasAuthority('hr.timesheet:approve')")
     @Transactional
     public Timesheet approve(
@@ -209,6 +217,7 @@ public class TimesheetService {
             stepUp.require();
         }
         requireFits(timesheet);
+        payrollMonths.requireOpen(timesheet.getMonth(), employees(contents(timesheet)));
         if (lifecycle.approve(timesheet, comment, exceptionReason) == DocumentStatus.APPROVED) {
             Timesheet approved = timesheets.saveAndFlush(timesheet);
             lifecycle.markPosted(approved);
@@ -227,7 +236,7 @@ public class TimesheetService {
         return saved(timesheet);
     }
 
-    /** @throws BusinessException {@code TIMESHEET_NOT_REVERSIBLE} */
+    /** @throws BusinessException {@code TIMESHEET_NOT_REVERSIBLE}, {@code PAYROLL_CLOSED} */
     @PreAuthorize("hasAuthority('hr.timesheet:create')")
     @Transactional
     public Timesheet reverse(UUID id, @Nullable String note) {
@@ -242,6 +251,7 @@ public class TimesheetService {
                     HrErrorCode.TIMESHEET_NOT_REVERSIBLE,
                     "Bảng công " + original.getDocNo() + " đã có phiếu đảo " + existing.requireId() + ".");
         });
+        payrollMonths.requireOpen(original.getMonth(), employees(contents(original)));
         LocalDate today = LocalDate.now(clock);
         LocalDate docDate = today.isBefore(original.getDocDate()) ? original.getDocDate() : today;
         return saved(

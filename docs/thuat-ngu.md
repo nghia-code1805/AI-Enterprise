@@ -155,6 +155,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phụ cấp cố định của hợp đồng | `ContractComponent` | `hr.contract_component` | hr |
 | Phép tính một phiếu lương (thuần Java) | `PayrollCalculator` | — | hr |
 | Bảng lương tháng / phiếu lương (ADR 0058) | `Payroll` / `Payslip`, `PayslipLine` | `hr.payroll`, `hr.payslip`, `hr.payslip_line` | hr |
+| Số nhập của tháng lương / đổi việc đóng bảo hiểm của một người / vấn đề của bảng lương | `PayrollInput` / `PayrollOverride` / — | `hr.payroll_input`, `hr.payroll_override`, `hr.payroll_issue` | hr |
+| Yêu cầu tính bảng lương (sự kiện outbox) | `PayrollCalculationRequested` | — | hr |
 | Tạm ứng lương / đợt chi lương (ADR 0059) | `SalaryAdvance` / `SalaryPayout` | `hr.salary_advance`, `hr.salary_payout` | hr |
 | Cổng lấy tiền khoán từ xưởng (`manufacturing` cài) | `PieceworkSource` | — | hr, manufacturing |
 | Tài khoản kế toán chi tiết của tenant (mở dưới một tài khoản cấp 1 của danh mục; ADR 0029) | `Account` | `acc.account` | accounting |

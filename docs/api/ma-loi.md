@@ -344,6 +344,11 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-PAY-COMPONENT-INVALID` | 422 | Khoản lương không hợp lệ | Mã trùng tên hệ thống, công thức sai cú pháp, gọi khoản chưa hiệu lực hoặc gọi vòng, thiếu cách tính thuế, mức miễn thuế hoặc tài khoản, hoặc ngừng dùng khoản đang cần. | Xem `errors[]`, sửa rồi gửi lại. |
 | `MEP-HR-PAY-COMPONENT-CODE-TAKEN` | 409 | Mã khoản lương đã có | Đã có khoản lương mang mã này. | Chọn mã khác, hoặc lập phiên bản mới của khoản đang có. |
 | `MEP-HR-PAY-COMPONENT-INVALID-STATE` | 409 | Phiên bản khoản lương không đổi được | Sửa phiên bản đã đưa vào dùng, hoặc ngừng dùng phiên bản không đang dùng. | Lập phiên bản mới để đổi công thức. |
+| `MEP-HR-PAYROLL-INVALID` | 422 | Bảng lương không hợp lệ | Đơn vị không phải pháp nhân đang dùng, ngày trả ngoài khoảng, số nhập sai người, sai khoản hoặc sai số tiền; trình khi chưa tính xong, không có người nào hoặc còn lỗi. | Xem `errors[]`; lỗi của từng người ở `GET /api/payrolls/{id}/issues`. |
+| `MEP-HR-PAYROLL-DUPLICATE` | 409 | Đã có bảng lương của tháng | Pháp nhân đã có một bảng lương còn hiệu lực của tháng. | Dùng bảng lương đang có. |
+| `MEP-HR-PAYROLL-CALCULATING` | 409 | Bảng lương đang được tính | Yêu cầu tính khi lần trước chưa xong. | Chờ `calcStatus` thành `DONE`; quá 15 phút thì yêu cầu lại được. |
+| `MEP-HR-PAYROLL-STALE` | 409 | Bảng lương không còn khớp số liệu nguồn | Hợp đồng, bảng công, tiền khoán, người phụ thuộc, tham số hoặc số nhập đổi sau lần tính, thấy lúc trình hoặc duyệt. | Đang chờ duyệt thì trả về nháp; tính lại rồi trình. |
+| `MEP-HR-PAYROLL-CLOSED` | 409 | Bảng lương của tháng đã duyệt | Ghi sổ hoặc đảo bảng công có người mà bảng lương của tháng đã duyệt. | Điều chỉnh bằng khoản truy lĩnh, truy thu của tháng sau. |
 
 ## Mã lỗi của chất lượng (nhóm `QMS`)
 

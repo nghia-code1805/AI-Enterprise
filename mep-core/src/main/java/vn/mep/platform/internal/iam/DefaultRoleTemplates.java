@@ -33,6 +33,9 @@ public final class DefaultRoleTemplates {
     /** Vai trò mẫu duyệt cấp hai của phiếu xuất vượt định mức. */
     public static final String STOREKEEPER = "Thủ kho";
 
+    /** Vai trò duyệt cấp một của bảng lương. */
+    public static final String HR_MANAGER = "Trưởng phòng nhân sự";
+
     /** Mười ba vai trò mẫu theo thứ tự của mục 10.2. */
     public static final List<Template> ALL = List.of(
             new Template(
@@ -267,9 +270,13 @@ public final class DefaultRoleTemplates {
                             "hr.timesheet:create",
                             "hr.leave:read",
                             "hr.leave:create",
+                            "hr.payroll:read",
+                            "hr.payroll:create",
+                            "hr.payroll:update",
+                            "hr.payroll:export",
                             "masterdata.org-unit:read")),
             new Template(
-                    "Trưởng phòng nhân sự",
+                    HR_MANAGER,
                     "Duyệt hợp đồng, bảng công, bảng lương; không tự lập",
                     List.of(
                             "hr.salary:read",
@@ -285,6 +292,8 @@ public final class DefaultRoleTemplates {
                             "hr.timesheet:approve",
                             "hr.leave:read",
                             "hr.leave:approve",
+                            "hr.payroll:read",
+                            "hr.payroll:approve",
                             "masterdata.org-unit:read")),
             new Template(
                     "Kế toán viên",
@@ -371,6 +380,7 @@ public final class DefaultRoleTemplates {
                     CHIEF_ACCOUNTANT,
                     "Duyệt bút toán thủ công, khóa và mở kỳ, ký báo cáo tài chính; không tự lập rồi tự duyệt cùng một chứng từ",
                     List.of(
+                            "hr.payroll:read",
                             "purchasing.price:read",
                             "purchasing.order:read",
                             "purchasing.supplier-invoice:read",
@@ -490,6 +500,8 @@ public final class DefaultRoleTemplates {
                             "accounting.journal:read",
                             "accounting.period:read",
                             "accounting.costing:read",
+                            "hr.payroll:read",
+                            "hr.payroll:approve",
                             "hr.salary:read",
                             "inventory.cost:read",
                             "purchasing.price:read",

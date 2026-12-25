@@ -231,6 +231,17 @@ Vấn đề ghi ở `hr.payroll_issue`: mức `ERROR` chặn trình (thiếu b�
 
 Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy kế đầu kỳ, giảm trừ bản thân đủ 12 tháng, biểu thuế nhân 12.
 
+**Khi cài đặt (lát 3):**
+
+- `calc_status` không phải một cột: suy từ số thứ tự của lần yêu cầu gần nhất và của lần tính gần nhất. Nhờ vậy yêu cầu cũ tới muộn bị bỏ qua.
+- Bảng lương dừng ở `APPROVED`. Sự kiện hạch toán, `hr.payroll_cost_line`, phiếu đảo, `StockDateGuard`, `requirePieceworkOpen` và khóa kỳ ở lát 4. Cho tới lúc đó, bảng lương đã duyệt sai thì chỉ điều chỉnh được ở tháng sau.
+- Hoãn trừ tạm ứng (cột của `hr.payroll_override`) đi cùng tạm ứng ở lát 5; hiện tạm ứng là 0. Bảng tổng hợp thuế năm ở lát 6.
+- Bảng lương của tháng đã duyệt thì cả ghi sổ lẫn đảo bảng công có người trên đó đều bị từ chối (`409 MEP-HR-PAYROLL-CLOSED`), không chỉ đảo.
+- Mã băm tính trên mọi số liệu nguồn của mọi người, gồm công thức và tham số. Đổi ngày trả cũng phải tính lại.
+- Vấn đề mức lỗi chặn trình: chưa có bảng công, chưa chọn nhóm chi phí, và các lỗi của phép tính. Mức cảnh báo không chặn: thiếu ngày công, giờ ở phiếu báo công đoạn lớn hơn giờ trên bảng công (CC-6).
+- Số nhập của tháng gửi cả bộ (`PUT …/inputs`, `…/overrides`). Mẫu nhập `PAY_INPUT` thêm hoặc đè dòng cùng người, cùng khoản, và lập bảng lương nháp khi chưa có.
+- Số tiền của từng người (phiếu lương, số nhập, tệp xuất) cần thêm `hr.salary:read`; người chỉ có `hr.payroll:read` thấy số tổng.
+
 ## 8. Chi lương và nộp
 
 | Bảng | Nội dung |

@@ -19,7 +19,17 @@ public class HrLocks {
     /** Khóa độc quyền {@code resource} trong tenant hiện tại; gọi trong transaction đang chạy. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lock(String resource) {
-        jdbc.sql("select pg_advisory_xact_lock(hashtext(:resource), hashtext(cast(:tenant as text)))")
+        acquire("pg_advisory_xact_lock", resource);
+    }
+
+    /** Khóa chia sẻ: nhiều người giữ cùng lúc, chờ người giữ độc quyền. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockShared(String resource) {
+        acquire("pg_advisory_xact_lock_shared", resource);
+    }
+
+    private void acquire(String function, String resource) {
+        jdbc.sql("select " + function + "(hashtext(:resource), hashtext(cast(:tenant as text)))")
                 .param("resource", resource)
                 .param("tenant", TenantContext.requireTenantId())
                 .query(resultSet -> {});

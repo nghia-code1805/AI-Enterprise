@@ -30,6 +30,14 @@ interface ContractRepository extends JpaRepository<Contract, UUID> {
             """)
     List<Contract> approvedOf(@Param("employeeId") UUID employeeId);
 
+    /** Mọi bản đã duyệt có hiệu lực không sau {@code date}, theo nhân viên rồi theo ngày hiệu lực. */
+    @Query("""
+            select c from Contract c
+            where c.status = vn.mep.platform.kernel.DocumentStatus.APPROVED and c.effectiveFrom <= :date
+            order by c.employeeId, c.effectiveFrom
+            """)
+    List<Contract> approvedUpTo(@Param("date") LocalDate date);
+
     /** Bản đã duyệt có ngày hiệu lực lớn nhất không sau {@code date}; người gọi còn phải xét {@code endDate}. */
     @Query("""
             select c from Contract c

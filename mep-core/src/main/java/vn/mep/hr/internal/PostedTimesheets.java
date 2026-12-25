@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -32,15 +33,65 @@ public class PostedTimesheets {
             BigDecimal leaveDays,
             BigDecimal overtimeHours) {}
 
+    /**
+     * Một người trong một ngày, đủ số giờ cho bảng lương.
+     *
+     * @param dayType   tên của {@code DayType}
+     * @param leaveType tên của {@code LeaveType}
+     */
+    public record WorkedDay(
+            UUID employeeId,
+            LocalDate workDate,
+            String dayType,
+            BigDecimal workHours,
+            BigDecimal nightHours,
+            BigDecimal overtimeDayHours,
+            BigDecimal overtimeNightHours,
+            @Nullable String leaveType,
+            BigDecimal leaveDays) {}
+
+    /** Như {@link #days} với đủ số giờ của từng ngày. */
+    public List<WorkedDay> workedDays(Collection<UUID> employeeIds, LocalDate from, LocalDate to) {
+        return query(
+                "l.day_type, l.work_hours, l.night_hours, l.overtime_day_hours, l.overtime_night_hours",
+                employeeIds,
+                from,
+                to,
+                (rs, n) -> new WorkedDay(
+                        rs.getObject("employee_id", UUID.class),
+                        rs.getObject("work_date", LocalDate.class),
+                        rs.getString("day_type"),
+                        rs.getBigDecimal("work_hours"),
+                        rs.getBigDecimal("night_hours"),
+                        rs.getBigDecimal("overtime_day_hours"),
+                        rs.getBigDecimal("overtime_night_hours"),
+                        rs.getString("leave_type"),
+                        rs.getBigDecimal("leave_days")));
+    }
+
     /** Ngày công của các nhân viên trong {@code [from, to]}. */
     public List<PostedDay> days(Collection<UUID> employeeIds, LocalDate from, LocalDate to) {
+        return query(
+                "t.doc_no, l.overtime_day_hours + l.overtime_night_hours as overtime_hours",
+                employeeIds,
+                from,
+                to,
+                (rs, n) -> new PostedDay(
+                        rs.getObject("employee_id", UUID.class),
+                        rs.getObject("work_date", LocalDate.class),
+                        rs.getString("doc_no"),
+                        rs.getString("leave_type"),
+                        rs.getBigDecimal("leave_days"),
+                        rs.getBigDecimal("overtime_hours")));
+    }
+
+    private <T> List<T> query(
+            String columns, Collection<UUID> employeeIds, LocalDate from, LocalDate to, RowMapper<T> row) {
         if (employeeIds.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql("""
-                        select l.employee_id, l.work_date, t.doc_no, l.leave_type, l.leave_days,
-                               l.overtime_day_hours + l.overtime_night_hours as overtime_hours
-                        from hr.timesheet_line l
+        return jdbc.sql("select l.employee_id, l.work_date, l.leave_type, l.leave_days, " + columns + """
+                         from hr.timesheet_line l
                         join hr.timesheet t on t.tenant_id = l.tenant_id and t.id = l.timesheet_id
                         where l.employee_id in (:employees) and l.work_date between :from and :to
                           and t.status = 'POSTED' and t.reversal_of_id is null
@@ -51,13 +102,7 @@ public class PostedTimesheets {
                 .param("employees", Set.copyOf(employeeIds))
                 .param("from", from)
                 .param("to", to)
-                .query((rs, n) -> new PostedDay(
-                        rs.getObject("employee_id", UUID.class),
-                        rs.getObject("work_date", LocalDate.class),
-                        rs.getString("doc_no"),
-                        rs.getString("leave_type"),
-                        rs.getBigDecimal("leave_days"),
-                        rs.getBigDecimal("overtime_hours")))
+                .query(row)
                 .list();
     }
 }
