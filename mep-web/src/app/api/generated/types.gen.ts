@@ -649,6 +649,7 @@ export type CostingRunView = {
     exclusions: Array<CostingExclusionBody>;
     run: CostingRunSummaryView;
     sheets: Array<CostSheetView>;
+    unitsWithoutPayroll: Array<string>;
     wipOverrides: Array<CostingWipOverrideBody>;
 };
 
@@ -3339,6 +3340,10 @@ export type PayrollOverridesRequest = {
     overrides: Array<PayrollOverrideItem>;
 };
 
+export type PayrollReverseRequest = {
+    note: string | null;
+};
+
 export type PayrollSettingRequest = {
     extendedOvertime: boolean;
     fixedStandardDays: string | null;
@@ -3381,6 +3386,7 @@ export type PayrollView = {
     otherDeductions: string;
     payDate: string;
     payMonth: string;
+    reversalOfId: string | null;
     status: DocumentStatus;
     version: number;
 };
@@ -5809,7 +5815,7 @@ export type ReturnToDraft28Responses = {
 
 export type ReturnToDraft28Response = ReturnToDraft28Responses[keyof ReturnToDraft28Responses];
 
-export type Reverse10Data = {
+export type Reverse11Data = {
     body?: AllocationRunReverseRequest;
     path: {
         id: string;
@@ -5818,23 +5824,23 @@ export type Reverse10Data = {
     url: '/api/allocation-runs/{id}/reverse';
 };
 
-export type Reverse10Errors = {
+export type Reverse11Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse10Error = Reverse10Errors[keyof Reverse10Errors];
+export type Reverse11Error = Reverse11Errors[keyof Reverse11Errors];
 
-export type Reverse10Responses = {
+export type Reverse11Responses = {
     /**
      * OK
      */
     200: AllocationRunView;
 };
 
-export type Reverse10Response = Reverse10Responses[keyof Reverse10Responses];
+export type Reverse11Response = Reverse11Responses[keyof Reverse11Responses];
 
 export type Submit28Data = {
     body?: AllocationRunCommentRequest;
@@ -7077,7 +7083,7 @@ export type ReturnToDraft26Responses = {
 
 export type ReturnToDraft26Response = ReturnToDraft26Responses[keyof ReturnToDraft26Responses];
 
-export type Reverse9Data = {
+export type Reverse10Data = {
     body?: ClosingRunReverseRequest;
     path: {
         id: string;
@@ -7086,23 +7092,23 @@ export type Reverse9Data = {
     url: '/api/closing-runs/{id}/reverse';
 };
 
-export type Reverse9Errors = {
+export type Reverse10Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse9Error = Reverse9Errors[keyof Reverse9Errors];
+export type Reverse10Error = Reverse10Errors[keyof Reverse10Errors];
 
-export type Reverse9Responses = {
+export type Reverse10Responses = {
     /**
      * OK
      */
     200: ClosingRunView;
 };
 
-export type Reverse9Response = Reverse9Responses[keyof Reverse9Responses];
+export type Reverse10Response = Reverse10Responses[keyof Reverse10Responses];
 
 export type Submit26Data = {
     body?: ClosingRunCommentRequest;
@@ -7935,7 +7941,7 @@ export type ReturnToDraft24Responses = {
 
 export type ReturnToDraft24Response = ReturnToDraft24Responses[keyof ReturnToDraft24Responses];
 
-export type Reverse8Data = {
+export type Reverse9Data = {
     body?: CostingRunReverseRequest;
     path: {
         id: string;
@@ -7944,23 +7950,23 @@ export type Reverse8Data = {
     url: '/api/costing-runs/{id}/reverse';
 };
 
-export type Reverse8Errors = {
+export type Reverse9Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse8Error = Reverse8Errors[keyof Reverse8Errors];
+export type Reverse9Error = Reverse9Errors[keyof Reverse9Errors];
 
-export type Reverse8Responses = {
+export type Reverse9Responses = {
     /**
      * OK
      */
     200: CostingRunSummaryView;
 };
 
-export type Reverse8Response = Reverse8Responses[keyof Reverse8Responses];
+export type Reverse9Response = Reverse9Responses[keyof Reverse9Responses];
 
 export type Submit24Data = {
     body?: CostingRunCommentRequest;
@@ -9578,7 +9584,7 @@ export type ReturnToDraft22Responses = {
 
 export type ReturnToDraft22Response = ReturnToDraft22Responses[keyof ReturnToDraft22Responses];
 
-export type Reverse7Data = {
+export type Reverse8Data = {
     body?: DepreciationRunReverseRequest;
     path: {
         id: string;
@@ -9587,23 +9593,23 @@ export type Reverse7Data = {
     url: '/api/depreciation-runs/{id}/reverse';
 };
 
-export type Reverse7Errors = {
+export type Reverse8Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse7Error = Reverse7Errors[keyof Reverse7Errors];
+export type Reverse8Error = Reverse8Errors[keyof Reverse8Errors];
 
-export type Reverse7Responses = {
+export type Reverse8Responses = {
     /**
      * OK
      */
     200: DepreciationRunView;
 };
 
-export type Reverse7Response = Reverse7Responses[keyof Reverse7Responses];
+export type Reverse8Response = Reverse8Responses[keyof Reverse8Responses];
 
 export type Submit22Data = {
     body?: DepreciationRunCommentRequest;
@@ -10730,7 +10736,7 @@ export type ReturnToDraft21Responses = {
 
 export type ReturnToDraft21Response = ReturnToDraft21Responses[keyof ReturnToDraft21Responses];
 
-export type Reverse6Data = {
+export type Reverse7Data = {
     body?: FxRevaluationRunReverseRequest;
     path: {
         id: string;
@@ -10739,23 +10745,23 @@ export type Reverse6Data = {
     url: '/api/fx-revaluation-runs/{id}/reverse';
 };
 
-export type Reverse6Errors = {
+export type Reverse7Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse6Error = Reverse6Errors[keyof Reverse6Errors];
+export type Reverse7Error = Reverse7Errors[keyof Reverse7Errors];
 
-export type Reverse6Responses = {
+export type Reverse7Responses = {
     /**
      * OK
      */
     200: FxRevaluationRunView;
 };
 
-export type Reverse6Response = Reverse6Responses[keyof Reverse6Responses];
+export type Reverse7Response = Reverse7Responses[keyof Reverse7Responses];
 
 export type Submit21Data = {
     body?: FxRevaluationRunCommentRequest;
@@ -12182,7 +12188,7 @@ export type ReturnToDraft20Responses = {
 
 export type ReturnToDraft20Response = ReturnToDraft20Responses[keyof ReturnToDraft20Responses];
 
-export type Reverse5Data = {
+export type Reverse6Data = {
     body?: JournalVoucherReverseRequest;
     path: {
         id: string;
@@ -12191,23 +12197,23 @@ export type Reverse5Data = {
     url: '/api/journal-vouchers/{id}/reverse';
 };
 
-export type Reverse5Errors = {
+export type Reverse6Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse5Error = Reverse5Errors[keyof Reverse5Errors];
+export type Reverse6Error = Reverse6Errors[keyof Reverse6Errors];
 
-export type Reverse5Responses = {
+export type Reverse6Responses = {
     /**
      * OK
      */
     200: JournalVoucherView;
 };
 
-export type Reverse5Response = Reverse5Responses[keyof Reverse5Responses];
+export type Reverse6Response = Reverse6Responses[keyof Reverse6Responses];
 
 export type Submit20Data = {
     body?: JournalVoucherCommentRequest;
@@ -13435,7 +13441,7 @@ export type ReturnToDraft17Responses = {
 
 export type ReturnToDraft17Response = ReturnToDraft17Responses[keyof ReturnToDraft17Responses];
 
-export type Reverse4Data = {
+export type Reverse5Data = {
     body?: NettingVoucherReverseRequest;
     path: {
         id: string;
@@ -13444,23 +13450,23 @@ export type Reverse4Data = {
     url: '/api/netting-vouchers/{id}/reverse';
 };
 
-export type Reverse4Errors = {
+export type Reverse5Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse4Error = Reverse4Errors[keyof Reverse4Errors];
+export type Reverse5Error = Reverse5Errors[keyof Reverse5Errors];
 
-export type Reverse4Responses = {
+export type Reverse5Responses = {
     /**
      * OK
      */
     200: NettingVoucherView;
 };
 
-export type Reverse4Response = Reverse4Responses[keyof Reverse4Responses];
+export type Reverse5Response = Reverse5Responses[keyof Reverse5Responses];
 
 export type Submit17Data = {
     body?: NettingVoucherCommentRequest;
@@ -14248,7 +14254,7 @@ export type ReturnToDraft15Responses = {
 
 export type ReturnToDraft15Response = ReturnToDraft15Responses[keyof ReturnToDraft15Responses];
 
-export type Reverse3Data = {
+export type Reverse4Data = {
     body?: OperationReportReverseRequest;
     path: {
         id: string;
@@ -14257,23 +14263,23 @@ export type Reverse3Data = {
     url: '/api/operation-reports/{id}/reverse';
 };
 
-export type Reverse3Errors = {
+export type Reverse4Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Reverse3Error = Reverse3Errors[keyof Reverse3Errors];
+export type Reverse4Error = Reverse4Errors[keyof Reverse4Errors];
 
-export type Reverse3Responses = {
+export type Reverse4Responses = {
     /**
      * OK
      */
     200: OperationReportView;
 };
 
-export type Reverse3Response = Reverse3Responses[keyof Reverse3Responses];
+export type Reverse4Response = Reverse4Responses[keyof Reverse4Responses];
 
 export type Submit15Data = {
     body?: OperationReportCommentRequest;
@@ -15822,6 +15828,33 @@ export type ReturnToDraft13Responses = {
 };
 
 export type ReturnToDraft13Response = ReturnToDraft13Responses[keyof ReturnToDraft13Responses];
+
+export type Reverse3Data = {
+    body?: PayrollReverseRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/payrolls/{id}/reverse';
+};
+
+export type Reverse3Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Reverse3Error = Reverse3Errors[keyof Reverse3Errors];
+
+export type Reverse3Responses = {
+    /**
+     * OK
+     */
+    200: PayrollView;
+};
+
+export type Reverse3Response = Reverse3Responses[keyof Reverse3Responses];
 
 export type Submit13Data = {
     body?: PayrollCommentRequest;

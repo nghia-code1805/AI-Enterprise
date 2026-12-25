@@ -1,7 +1,9 @@
 package vn.mep.hr.internal;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.kernel.BusinessException;
 
 /**
- * Tháng lương nhìn từ phía nguồn số liệu: ghi sổ bảng công và duyệt bảng lương của cùng một tháng xếp hàng nhau, để không có ngày công nào lọt vào sau
- * lần so cuối của bảng lương (ADR 0058). Không kiểm quyền.
+ * Tháng lương nhìn từ phía nguồn số liệu: ghi sổ bảng công, phiếu báo công đoạn và duyệt bảng lương của cùng một tháng xếp hàng nhau, để không có ngày
+ * công hay tiền khoán nào lọt vào sau lần so cuối của bảng lương (ADR 0058). Không kiểm quyền.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -32,8 +34,8 @@ public class PayrollMonths {
     }
 
     /**
-     * Khóa tháng ở chế độ chia sẻ rồi bảo đảm chưa ai trong {@code employeeIds} có bảng lương đã duyệt của tháng: đổi ngày công của họ lúc này thì
-     * không bảng lương nào tính lại.
+     * Khóa tháng ở chế độ chia sẻ rồi bảo đảm chưa ai trong {@code employeeIds} có bảng lương đã duyệt của tháng: đổi ngày công hay tiền khoán
+     * của họ lúc này thì không bảng lương nào tính lại.
      *
      * @throws BusinessException {@code PAYROLL_CLOSED}
      */
@@ -57,9 +59,44 @@ public class PayrollMonths {
                 .ifPresent(docNo -> {
                     throw new BusinessException(
                             HrErrorCode.PAYROLL_CLOSED,
-                            "Bảng lương " + docNo + " của tháng đã duyệt và có người trên bảng công này: "
+                            "Bảng lương " + docNo + " của tháng đã duyệt và có người trên chứng từ này: "
                                     + "điều chỉnh ở khoản truy lĩnh, truy thu của tháng sau.");
                 });
+    }
+
+    /** Số bảng lương và phiếu đảo có ngày trong khoảng mà chưa duyệt đủ cấp. */
+    public long unapproved(LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                        select count(*) from hr.payroll
+                        where doc_date between :from and :to and status in ('DRAFT', 'PENDING_APPROVAL')
+                        """)
+                .param("from", from)
+                .param("to", to)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Pháp nhân có hợp đồng hiệu lực trong tháng mà chưa có bảng lương còn hiệu lực. */
+    public List<UUID> unitsWithoutPayroll(YearMonth month) {
+        return jdbc.sql("""
+                        select distinct c.org_unit_id
+                        from hr.contract c join hr.employee e on e.id = c.employee_id
+                        where c.status = 'APPROVED' and c.effective_from <= :end
+                          and coalesce(least(c.end_date, e.leave_date), :end) >= :start
+                          and not exists (select 1 from hr.contract later
+                                          where later.employee_id = c.employee_id and later.status = 'APPROVED'
+                                            and later.effective_from > c.effective_from and later.effective_from <= :start)
+                          and not exists (select 1 from hr.payroll p
+                                          where p.org_unit_id = c.org_unit_id and p.pay_month = :start
+                                            and p.reversal_of_id is null
+                                            and not exists (select 1 from hr.payroll r
+                                                            where r.reversal_of_id = p.id and r.status = 'POSTED'))
+                        order by c.org_unit_id
+                        """)
+                .param("start", month.atDay(1))
+                .param("end", month.atEndOfMonth())
+                .query(UUID.class)
+                .list();
     }
 
     private static String resource(YearMonth month) {

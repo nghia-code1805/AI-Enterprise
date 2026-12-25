@@ -36,10 +36,11 @@ import vn.mep.platform.kernel.TenantContext;
 class PayrollRunner {
 
     /** Con trước, cha sau. */
-    static final List<String> RESULT_TABLES = List.of("payroll_issue", "payslip_line", "payslip");
+    static final List<String> RESULT_TABLES = List.of("payroll_issue", "payroll_cost_line", "payslip_line", "payslip");
 
     private final PayrollRepository payrolls;
     private final PayrollSources sources;
+    private final PayrollCostLines costLines;
     private final NamedParameterJdbcTemplate jdbc;
     private final PlatformApi platform;
     private final Clock clock;
@@ -47,11 +48,13 @@ class PayrollRunner {
     PayrollRunner(
             PayrollRepository payrolls,
             PayrollSources sources,
+            PayrollCostLines costLines,
             NamedParameterJdbcTemplate jdbc,
             PlatformApi platform,
             Clock clock) {
         this.payrolls = payrolls;
         this.sources = sources;
+        this.costLines = costLines;
         this.jdbc = jdbc;
         this.platform = platform;
         this.clock = clock;
@@ -77,6 +80,7 @@ class PayrollRunner {
         List<Map<String, @Nullable Object>> lines = new ArrayList<>();
         List<Map<String, @Nullable Object>> issues = new ArrayList<>();
         List<PayslipResult.Totals> totals = new ArrayList<>();
+        List<PayrollCosts.Slip> costs = new ArrayList<>();
         for (Member member : source.members()) {
             PayslipResult result = PayrollCalculator.calculate(source.setup(), member.person());
             UUID slipId = Ids.newId();
@@ -95,6 +99,7 @@ class PayrollRunner {
                 issues.add(row);
             }
             totals.add(result.totals());
+            costs.add(new PayrollCosts.Slip(member.orgUnitId(), member.costGroup(), result.lines()));
         }
         for (String table : RESULT_TABLES) {
             jdbc.update("delete from hr." + table + " where payroll_id = :payroll", Map.of("payroll", payrollId));
@@ -102,6 +107,7 @@ class PayrollRunner {
         insert("payslip", slips);
         insert("payslip_line", lines);
         insert("payroll_issue", issues);
+        costLines.insert(payroll, PayrollCosts.of(costs));
         writeTotals(payroll, source, totals, errors(issues));
         platform.notifyChange(PayrollService.TOPIC, payrollId);
     }

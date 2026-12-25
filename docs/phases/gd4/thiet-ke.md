@@ -242,6 +242,19 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 - Số nhập của tháng gửi cả bộ (`PUT …/inputs`, `…/overrides`). Mẫu nhập `PAY_INPUT` thêm hoặc đè dòng cùng người, cùng khoản, và lập bảng lương nháp khi chưa có.
 - Số tiền của từng người (phiếu lương, số nhập, tệp xuất) cần thêm `hr.salary:read`; người chỉ có `hr.payroll:read` thấy số tổng.
 
+**Khi cài đặt (lát 4):**
+
+- `hr.payroll_cost_line` do core-worker ghi cùng kết quả tính, theo loại, tài khoản, đơn vị, lệnh. Phép gộp là `PayrollCosts` (thuần Java), khớp số tính tay ở mục 4 của [bộ số liệu](data/README.md).
+- Bảng lương đếm số bút toán phải chờ (`expected_entries`) và đã ghi (`posted_entries`): bộ hạch toán ghi hai bút toán ở hai transaction, đủ thì mới `POSTED`. Kế toán bỏ qua một sự kiện (`IGNORED`) thì bảng lương ở lại `APPROVED`, như mọi chứng từ khác.
+- Hai record cho bốn mã sự kiện, phân biệt bằng loại sự kiện của outbox. Chi phí âm theo lệnh có danh sách riêng `orderCostReductions`. Khoản khấu trừ và chi phí doanh nghiệp tự khai nằm ở `otherPayableLines` (thay tên `otherDeductionLines`).
+- Khoản chi phí doanh nghiệp tự khai (`EMPLOYER_COST`): Nợ tài khoản của nhóm chi phí / Có tài khoản của khoản lương.
+- Bảng lương tính bằng bản lát 3 chưa có dòng chi phí: trình và duyệt bị `MEP-HR-PAYROLL-STALE` để tính lại, không để "Đã ghi sổ" mà thiếu bút toán.
+- Mỗi cấp duyệt đều kiểm ngày chốt giá thành, không chỉ cấp cuối. Thứ tự khóa: ngày chốt, tháng lương, bảng lương.
+- Phiếu đảo chép số tổng và dòng chi phí, không chép phiếu lương từng người; không sửa, không tính lại. Tháng chỉ mở lại khi phiếu đảo đã ghi sổ.
+- `requirePieceworkOpen` xét theo tháng của ngày phiếu: đảo phiếu báo của tháng đã chốt lương thì lập phiếu đảo ngày của tháng sau, tiền khoán âm vào bảng lương tháng sau. Người không có trên bảng lương đã duyệt thì phiếu báo không bị chặn.
+- Giá thành và khóa kỳ chặn khi còn bảng lương **chưa duyệt đủ cấp**; phần đã duyệt mà chưa vào sổ đã có phép kiểm sự kiện chặn. Giá thành xét mọi bảng lương tới cuối tháng, không riêng tháng đó. Pháp nhân có hợp đồng mà chưa có bảng lương hiện ở `unitsWithoutPayroll` của `GET /api/costing-runs/{id}`, không chặn.
+- Kiểm "đã chi" khi đảo (`MEP-HR-PAYROLL-PAID`) và nhả tạm ứng đi cùng lát 5.
+
 ## 8. Chi lương và nộp
 
 | Bảng | Nội dung |

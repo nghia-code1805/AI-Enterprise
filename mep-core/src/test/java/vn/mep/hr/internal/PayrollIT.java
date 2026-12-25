@@ -12,8 +12,10 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.YearMonth;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -36,13 +38,19 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import vn.mep.accounting.internal.gl.FiscalPeriodService;
+import vn.mep.hr.HrApi;
 import vn.mep.platform.internal.approval.ApprovalFlowService;
+import vn.mep.platform.internal.document.DocumentIntegrityJob;
 import vn.mep.platform.internal.iam.AccessService;
 import vn.mep.platform.internal.outbox.OutboxProcessor;
 import vn.mep.platform.kernel.Ids;
+import vn.mep.platform.kernel.TenantInitializer;
 import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.Concurrency;
+import vn.mep.testsupport.CostingFixtures;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
+import vn.mep.testsupport.PayrollFixtures;
 import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
 
@@ -95,6 +103,18 @@ class PayrollIT {
 
     @Autowired
     AccessService access;
+
+    @Autowired
+    HrApi hr;
+
+    @Autowired
+    FiscalPeriodService periods;
+
+    @Autowired
+    List<TenantInitializer> initializers;
+
+    @Autowired
+    DocumentIntegrityJob integrityJob;
 
     private UUID tenant = Ids.newId();
     private UUID entity = Ids.newId();
@@ -201,6 +221,104 @@ class PayrollIT {
     }
 
     @Test
+    void twoEntriesPostThePayrollAndAReversalReopensTheMonth() {
+        company();
+        books();
+        UUID nv01 = employee("NV01", 20_000_000, "ADMIN");
+        UUID nv02 = employee("NV02", 30_000_000, "SALES");
+        dependent(nv02);
+        component("LOAN", "DEDUCTION", "INPUT", "null,\"accountCode\":\"1388\"");
+        String sheet = timesheet(List.of(nv01, nv02), 31);
+        assertThat(unitsWithoutPayroll()).containsExactly(entity);
+        Reply draft = create();
+        assertThat(unitsWithoutPayroll()).isEmpty();
+        Reply approved = approved(calculated(inputs(draft, input(nv01, "LOAN", "700000"))));
+        assertThat(approved.text("status")).isEqualTo("APPROVED");
+        assertThat(reverse(approved).text("code"))
+                .as("chưa ghi sổ thì chưa đảo được")
+                .isEqualTo("MEP-HR-PAYROLL-NOT-REVERSIBLE");
+
+        rule("HR-INS", "INACTIVE");
+        drain();
+        assertThat(reload(approved).text("status"))
+                .as("mới có HR-PAY, HR-INS nằm ở hàng đợi lỗi")
+                .isEqualTo("APPROVED");
+        rule("HR-INS", "ACTIVE");
+        String failed = tx(() -> jdbc.sql("select id from acc.posting_event where status = 'ERROR'")
+                .query(String.class)
+                .single());
+        String events = "/api/posting-events/" + failed;
+        Reply seen = call(staff, get(events), "accounting.posting-event:read");
+        assertThat(call(staff, withMatch(postJson(events + "/retry", "{}"), seen), "accounting.posting-event:post")
+                        .text("status"))
+                .isEqualTo("POSTED");
+        Reply posted = reload(approved);
+        assertThat(posted.text("status")).isEqualTo("POSTED");
+        assertThat(entry("HR-PAY")).containsExactlyInAnyOrder("6421 20000000", "6411 30000000", "334 -50000000");
+        assertThat(entry("HR-INS"))
+                .as("NV01 đóng 2.100.000, thuế 120.000; NV02 đóng 3.150.000, thuế 5.150.000 × 5%")
+                .containsExactlyInAnyOrder(
+                        "6421 4700000",
+                        "6411 7050000",
+                        "334 6327500",
+                        "3382 -1000000",
+                        "3383 -12750000",
+                        "3384 -2250000",
+                        "3386 -1000000",
+                        "3335 -377500",
+                        "1388 -700000");
+        assertThat(balances()).containsEntry("334", "-43672500");
+
+        assertThat(call(head, postJson(path(posted) + "/reverse", "{}"), APPROVER)
+                        .status())
+                .isEqualTo(403);
+        Reply reversal = reverse(posted);
+        assertThat(reversal.status()).as(reversal.body().toString()).isEqualTo(201);
+        assertThat(reversal.text("reversalOfId")).isEqualTo(posted.text("id"));
+        assertThat(reversal.text("net")).isEqualTo(posted.text("net"));
+        assertThat(reverse(posted).text("code")).isEqualTo("MEP-HR-PAYROLL-NOT-REVERSIBLE");
+        assertThat(act(staff, reversal, "calculate", STAFF).text("code")).isEqualTo("MEP-PLT-DOCUMENT-INVALID-STATE");
+        assertThat(inputs(reversal).text("code")).isEqualTo("MEP-PLT-DOCUMENT-INVALID-STATE");
+        assertThat(create().text("code")).as("bản gốc còn hiệu lực").isEqualTo("MEP-HR-PAYROLL-DUPLICATE");
+        assertThat(closeJanuary()).contains("còn 1 bảng lương chưa duyệt xong");
+
+        assertThat(approved(reversal).text("status")).isEqualTo("APPROVED");
+        assertThat(create().text("code")).as("phiếu đảo chưa vào sổ").isEqualTo("MEP-HR-PAYROLL-DUPLICATE");
+        drain();
+        assertThat(reload(reversal).text("status")).isEqualTo("POSTED");
+        assertThat(balances()).as("mọi tài khoản về 0").isEmpty();
+        assertThat(reverse(reversal).text("code")).as("không đảo phiếu đảo").isEqualTo("MEP-HR-PAYROLL-NOT-REVERSIBLE");
+        assertThat(unitsWithoutPayroll()).containsExactly(entity);
+        assertThat(call(staff, postJson("/api/timesheets/" + sheet + "/reverse", "{}"), STAFF)
+                        .status())
+                .as("tháng mở lại cho bảng công")
+                .isEqualTo(201);
+        assertThat(create().status()).isEqualTo(201);
+        integrityJob.run();
+        assertThat(tx(() -> jdbc.sql("select document_type from plt.document_integrity_issue")
+                        .query(String.class)
+                        .list()))
+                .as("chỉ bảng công do test ghi thẳng, không có mã băm; bảng lương và phiếu đảo băm lại vẫn khớp")
+                .containsExactly("TIMESHEET");
+    }
+
+    @Test
+    void aMonthWithClosedCostingKeepsItsPayroll() {
+        company();
+        timesheet(List.of(employee("NV01", 20_000_000, "ADMIN")), 31);
+        Reply waiting = act(staff, calculated(create()), "submit", STAFF);
+        UUID posted = tx(() -> PayrollFixtures.payroll(jdbc, tenant, Ids.newId(), YearMonth.of(2027, 1), "POSTED", 0));
+        tx(() -> {
+            CostingFixtures.closeMonth(jdbc, tenant, YearMonth.of(2027, 1));
+            return true;
+        });
+        assertThat(act(head, waiting, "approve", APPROVER).text("code")).isEqualTo("MEP-ACC-COSTING-CLOSED");
+        assertThat(call(staff, postJson(BASE + "/" + posted + "/reverse", "{}"), STAFF)
+                        .text("code"))
+                .isEqualTo("MEP-ACC-COSTING-CLOSED");
+    }
+
+    @Test
     void changedSourcesStopTheSubmissionAndTheApproval() {
         company();
         UUID person = employee("NV01", 60_000_000, "ADMIN");
@@ -231,7 +349,12 @@ class PayrollIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"payDate\":\"2027-02-05\"}"),
                 STAFF);
-        assertThat(act(staff, calculated(moved), "submit", STAFF).text("status"))
+        Reply again = calculated(moved);
+        tx(() -> jdbc.sql("delete from hr.payroll_cost_line").update());
+        assertThat(act(staff, again, "submit", STAFF).text("code"))
+                .as("kết quả của bản phát hành chưa có dòng chi phí")
+                .isEqualTo("MEP-HR-PAYROLL-STALE");
+        assertThat(act(staff, calculated(again), "submit", STAFF).text("status"))
                 .isEqualTo("PENDING_APPROVAL");
     }
 
@@ -359,8 +482,14 @@ class PayrollIT {
                     .as(suffix)
                     .isEqualTo(404);
         }
-        for (String table :
-                List.of("payroll", "payroll_input", "payroll_override", "payslip", "payslip_line", "payroll_issue")) {
+        for (String table : List.of(
+                "payroll",
+                "payroll_input",
+                "payroll_override",
+                "payslip",
+                "payslip_line",
+                "payroll_issue",
+                "payroll_cost_line")) {
             assertThat(AsTenantUser.count("mep_app", other, "select count(*) from hr." + table))
                     .isZero();
             assertThat(AsTenantUser.sqlState("mep_readonly", tenant, "select * from hr." + table))
@@ -426,6 +555,83 @@ class PayrollIT {
         assertThat(took).isLessThan(Duration.ofSeconds(30));
     }
 
+    /** Năm tài chính và quy tắc hạch toán mặc định. */
+    private void books() {
+        AsTenantUser.callAsUser(
+                tenant,
+                staff,
+                () -> {
+                    periods.openYear(2027);
+                    tx.executeWithoutResult(status -> initializers.forEach(TenantInitializer::initializeCurrentTenant));
+                    return true;
+                },
+                "accounting.period:create");
+    }
+
+    private void rule(String eventCode, String status) {
+        tx(() -> jdbc.sql("update acc.posting_rule set status = :status where event_code = :code")
+                .param("status", status)
+                .param("code", eventCode)
+                .update());
+    }
+
+    /** Trình rồi duyệt hai cấp. */
+    private Reply approved(Reply payroll) {
+        Reply waiting = act(staff, payroll, "submit", STAFF);
+        assertThat(waiting.text("status")).as(waiting.body().toString()).isEqualTo("PENDING_APPROVAL");
+        Reply half = act(head, waiting, "approve", APPROVER);
+        Reply done = act(director, half, "approve", APPROVER);
+        assertThat(done.status()).as(done.body().toString()).isEqualTo(200);
+        return done;
+    }
+
+    private Reply reverse(Reply payroll) {
+        return call(staff, postJson(path(payroll) + "/reverse", "{}"), STAFF);
+    }
+
+    private List<UUID> unitsWithoutPayroll() {
+        return tx(() -> hr.unitsWithoutPayroll(YearMonth.of(2027, 1)));
+    }
+
+    /** Dòng của bút toán sinh từ sự kiện, Nợ dương. */
+    private List<String> entry(String eventCode) {
+        return tx(
+                () -> jdbc.sql("""
+                        select l.account_code || ' ' || (l.debit - l.credit)
+                        from acc.posting_event p join acc.journal_line l on l.journal_entry_id = p.journal_entry_id
+                        where p.event_code = :code
+                        """).param("code", eventCode).query(String.class).list());
+    }
+
+    private Map<String, String> balances() {
+        return tx(() ->
+                jdbc
+                        .sql("""
+                        select account_code, cast(sum(debit - credit) as text) as net from acc.journal_line
+                        group by account_code having sum(debit) <> sum(credit)
+                        """)
+                        .query((rs, n) -> Map.entry(rs.getString("account_code"), rs.getString("net")))
+                        .list()
+                        .stream()
+                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+    }
+
+    /** Lý do kỳ tháng 1 chưa khóa được. */
+    private String closeJanuary() {
+        String january = call(staff, get("/api/fiscal-periods?year=2027"), "accounting.period:read")
+                .body()
+                .path(0)
+                .path("id")
+                .asString("");
+        Reply seen = call(staff, get("/api/fiscal-periods/" + january), "accounting.period:read");
+        return call(
+                        staff,
+                        withMatch(postJson("/api/fiscal-periods/" + january + "/close", "{}"), seen),
+                        "accounting.period:read",
+                        "accounting.period:approve")
+                .text("detail");
+    }
+
     /** Vùng lương, ngày lễ 01/01 và luồng duyệt hai cấp. */
     private void company() {
         ok(postJson(
@@ -461,10 +667,14 @@ class PayrollIT {
     }
 
     private String component(String code, String appliesTo, String tax) {
+        return component(code, "EARNING", appliesTo, tax);
+    }
+
+    private String component(String code, String kind, String appliesTo, String tax) {
         String id = ok(postJson(
                         "/api/pay-components",
-                        "{\"code\":\"" + code + "\",\"name\":\"" + code + "\",\"kind\":\"EARNING\",\"appliesTo\":\""
-                                + appliesTo + "\",\"printOrder\":10}"))
+                        "{\"code\":\"" + code + "\",\"name\":\"" + code + "\",\"kind\":\"" + kind
+                                + "\",\"appliesTo\":\"" + appliesTo + "\",\"printOrder\":10}"))
                 .text("id");
         Reply version = ok(postJson(
                 "/api/pay-components/" + id + "/versions",

@@ -81,14 +81,14 @@ public class InventoryPostings {
 
     /**
      * Như {@link #unposted(LocalDate)}, thêm sự kiện ghi chi phí sản xuất: dòng cố định ở 621, 622, 627 và các loại mà tài khoản chi phí
-     * đi theo sự kiện (hóa đơn dịch vụ, xuất dùng chung). Cho chứng từ giá thành.
+     * đi theo sự kiện (hóa đơn dịch vụ, xuất dùng chung, bảng lương). Cho chứng từ giá thành.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Unposted unpostedCosts(LocalDate asOf) {
         Set<String> accounts = accounts();
         accounts.addAll(List.of("621", "622", "627"));
         Set<String> codes = new TreeSet<>(DefaultPostingRules.codesTouching(accounts));
-        codes.addAll(List.of("PUR-SVC", "INV-OH", "INV-OH-REV"));
+        codes.addAll(List.of("PUR-SVC", "INV-OH", "INV-OH-REV", "HR-PAY", "HR-PAY-REV", "HR-INS", "HR-INS-REV"));
         return unposted(asOf, codes);
     }
 

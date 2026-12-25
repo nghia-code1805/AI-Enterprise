@@ -35,6 +35,9 @@ interface PayrollRepository extends JpaRepository<Payroll, UUID> {
             """)
     List<UUID> effectiveIds(@Param("orgUnitId") UUID orgUnitId, @Param("month") LocalDate month);
 
+    @Query("select p.id from Payroll p where p.reversalOfId = :originalId")
+    Optional<UUID> findReversalId(@Param("originalId") UUID originalId);
+
     @Query("""
             select p from Payroll p
             where p.payMonth between :from and :to and (:orgUnitId is null or p.orgUnitId = :orgUnitId)

@@ -1,5 +1,6 @@
 package vn.mep.hr.internal.payroll;
 
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -42,11 +43,13 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.StockDateGuard;
 
 /**
  * Bảng lương tháng (ADR 0058, thiết kế GĐ 4 mục 7): lập, nhập số của tháng, yêu cầu tính, trình, duyệt. Phép tính chạy ở core-worker
- * ({@link PayrollRunner}); kết quả đọc ở {@link PayslipQueries}. Lúc trình và mỗi lần duyệt, số liệu nguồn phải còn đúng như lúc tính. Mọi thao tác ghi kiểm
- * phạm vi theo pháp nhân.
+ * ({@link PayrollRunner}); kết quả đọc ở {@link PayslipQueries}. Lúc trình và mỗi lần duyệt, số liệu nguồn phải còn đúng như lúc tính. Duyệt đủ cấp thì phát
+ * sự kiện hạch toán ({@link PayrollPosting}); sai thì lập phiếu đảo, ghi sổ phiếu đảo xong thì lập được bảng lương mới cho tháng. Mọi thao tác ghi kiểm phạm vi
+ * theo pháp nhân.
  */
 @Service
 public class PayrollService {
@@ -76,6 +79,9 @@ public class PayrollService {
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
+    private final PayrollPosting posting;
+    private final StockDateGuard dates;
+    private final EntityManager entityManager;
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -90,6 +96,9 @@ public class PayrollService {
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
+            PayrollPosting posting,
+            StockDateGuard dates,
+            EntityManager entityManager,
             JdbcClient jdbc,
             Clock clock) {
         this.payrolls = payrolls;
@@ -102,6 +111,9 @@ public class PayrollService {
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.platform = platform;
+        this.posting = posting;
+        this.dates = dates;
+        this.entityManager = entityManager;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -163,7 +175,7 @@ public class PayrollService {
     @PreAuthorize("hasAuthority('hr.payroll:create')")
     @Transactional
     public Payroll update(UUID id, long expectedVersion, LocalDate payDate, @Nullable String note) {
-        Payroll payroll = draft(id, expectedVersion, CREATE);
+        Payroll payroll = editable(draft(id, expectedVersion, CREATE));
         requirePayDate(payroll.getMonth(), payDate);
         payroll.change(payDate, note);
         return saved(payroll);
@@ -237,7 +249,7 @@ public class PayrollService {
     @PreAuthorize("hasAuthority('hr.payroll:update')")
     @Transactional
     public Payroll calculate(UUID id, long expectedVersion) {
-        Payroll payroll = draft(id, expectedVersion, UPDATE);
+        Payroll payroll = editable(draft(id, expectedVersion, UPDATE));
         Instant now = clock.instant();
         Instant requestedAt = payroll.getCalcRequestedAt();
         if (payroll.getCalcStatus() == Payroll.CalcStatus.REQUESTED
@@ -260,7 +272,7 @@ public class PayrollService {
     public Payroll submit(UUID id, @Nullable String comment) {
         Payroll payroll = locked(id);
         requireScope(CREATE, payroll.getOrgUnitId());
-        if (payroll.getStatus() == DocumentStatus.DRAFT) {
+        if (payroll.getStatus() == DocumentStatus.DRAFT && !payroll.isReversal()) {
             if (payroll.getCalcStatus() != Payroll.CalcStatus.DONE) {
                 throw invalid("calcStatus", "Tính bảng lương xong rồi mới trình.");
             }
@@ -277,7 +289,12 @@ public class PayrollService {
         return saved(payroll);
     }
 
-    /** Duyệt một cấp. @throws BusinessException {@code PAYROLL_STALE}, lỗi của khung chứng từ */
+    /**
+     * Duyệt một cấp; đủ cấp thì phát sự kiện hạch toán, bộ hạch toán ghi sổ xong mới {@code POSTED}. Tháng đã chốt giá thành thì không duyệt được: chi
+     * phí nhân công của tháng không đổi được nữa. Thứ tự khóa: ngày chốt, rồi tháng lương, rồi bảng lương.
+     *
+     * @throws BusinessException {@code PAYROLL_STALE}, {@code COSTING_CLOSED}, lỗi của khung chứng từ
+     */
     @PreAuthorize("hasAuthority('hr.payroll:approve')")
     @Transactional
     public Payroll approve(UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
@@ -285,11 +302,47 @@ public class PayrollService {
         requireScope(APPROVE, payroll.getOrgUnitId());
         ETags.requireVersion(payroll, expectedVersion);
         if (payroll.getStatus() == DocumentStatus.PENDING_APPROVAL) {
+            dates.requireOpen(payroll.getDocDate());
             months.lockForApproval(payroll.getMonth());
-            requireFresh(payroll);
+            if (!payroll.isReversal()) {
+                requireFresh(payroll);
+            }
         }
-        lifecycle.approve(payroll, comment, exceptionReason);
+        if (lifecycle.approve(payroll, comment, exceptionReason) == DocumentStatus.APPROVED) {
+            Payroll approved = payrolls.saveAndFlush(payroll);
+            if (!posting.publish(approved)) {
+                lifecycle.markPosted(approved);
+            }
+        }
         return saved(payroll);
+    }
+
+    /**
+     * Lập phiếu đảo nháp của bảng lương đã ghi sổ, cùng tháng, cùng ngày hạch toán; đi cùng luồng duyệt. Ghi sổ phiếu đảo xong thì tháng mở lại cho
+     * bảng công, phiếu báo công đoạn và bảng lương mới.
+     *
+     * @throws BusinessException {@code PAYROLL_NOT_REVERSIBLE}, {@code COSTING_CLOSED}
+     */
+    @PreAuthorize("hasAuthority('hr.payroll:create')")
+    @Transactional
+    public Payroll reverse(UUID id, @Nullable String note) {
+        Payroll original = locked(id);
+        requireScope(CREATE, original.getOrgUnitId());
+        if (original.getStatus() != DocumentStatus.POSTED || original.isReversal()) {
+            throw new BusinessException(
+                    HrErrorCode.PAYROLL_NOT_REVERSIBLE, "Chỉ đảo được bảng lương đã ghi sổ và không phải phiếu đảo.");
+        }
+        payrolls.findReversalId(id).ifPresent(existing -> {
+            throw new BusinessException(
+                    HrErrorCode.PAYROLL_NOT_REVERSIBLE,
+                    "Bảng lương " + original.getDocNo() + " đã có phiếu đảo " + existing + ".");
+        });
+        dates.requireOpen(original.getDocDate());
+        Payroll reversal =
+                saved(Payroll.reversalOf(original, note == null ? "Đảo bảng lương " + original.getDocNo() : note));
+        posting.copyToReversal(original, reversal);
+        entityManager.refresh(reversal);
+        return reversal;
     }
 
     @PreAuthorize("hasAuthority('hr.payroll:approve')")
@@ -394,6 +447,12 @@ public class PayrollService {
                     HrErrorCode.PAYROLL_STALE,
                     "Hợp đồng, bảng công, tiền khoán, tham số hoặc số nhập đã đổi sau lần tính: tính lại rồi trình.");
         }
+        // Kết quả tính bằng bản phát hành chưa có dòng chi phí: duyệt thì bảng lương sẽ "Đã ghi sổ" mà không có bút
+        // toán.
+        if (payroll.getResult().getGross().signum() != 0 && !posting.hasCosts(payroll)) {
+            throw new BusinessException(
+                    HrErrorCode.PAYROLL_STALE, "Lần tính này chưa có phần chi phí để hạch toán: tính lại rồi trình.");
+        }
     }
 
     private static void requirePayDate(YearMonth month, LocalDate payDate) {
@@ -420,6 +479,15 @@ public class PayrollService {
         Payroll payroll = payrolls.findForLineEdit(id).orElseThrow(() -> notFound(id));
         requireScope(UPDATE, payroll.getOrgUnitId());
         requireDraft(payroll);
+        return editable(payroll);
+    }
+
+    /** Phiếu đảo mang đúng số của bản gốc nên không sửa, không tính lại; chỉ trình hoặc xóa. */
+    private static Payroll editable(Payroll payroll) {
+        if (payroll.isReversal()) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE, "Phiếu đảo bảng lương không sửa hay tính lại được.");
+        }
         return payroll;
     }
 

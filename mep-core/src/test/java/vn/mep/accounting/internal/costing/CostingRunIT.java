@@ -39,6 +39,8 @@ import vn.mep.accounting.internal.gl.GeneralLedger;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
 import vn.mep.accounting.internal.gl.LedgerSource;
+import vn.mep.hr.events.PayrollApproved;
+import vn.mep.hr.events.PayrollCostLine;
 import vn.mep.inventory.InventoryApi;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.internal.movement.StockMove;
@@ -60,6 +62,7 @@ import vn.mep.masterdata.internal.org.OrgUnitService;
 import vn.mep.masterdata.internal.org.OrgUnitType;
 import vn.mep.masterdata.internal.uom.UomService;
 import vn.mep.masterdata.internal.warehouse.WarehouseService;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.internal.outbox.OutboxProcessor;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.DocumentStatus;
@@ -69,6 +72,7 @@ import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
+import vn.mep.testsupport.PayrollFixtures;
 import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
 
@@ -157,6 +161,9 @@ class CostingRunIT {
 
     @Autowired
     OutboxProcessor processor;
+
+    @Autowired
+    PlatformApi platform;
 
     @Autowired
     MockMvc mvc;
@@ -346,6 +353,89 @@ class CostingRunIT {
         assertThat(costing(empty, postJson(RUNS, body(empty, 7, "", ""))).messages())
                 .as("không có gì để tính")
                 .contains("không có chi phí");
+    }
+
+    /** Bút toán lương theo lệnh đi thẳng vào 622 của lệnh; bảng lương chưa duyệt chặn giá thành. */
+    @Test
+    void payrollEntersTheCostOfItsOrdersAndMustBeApprovedFirst() {
+        Example e = example();
+        Plant p = e.p();
+        clock.setInstant(Instant.parse("2026-07-03T03:00:00Z"));
+        YearMonth june = YearMonth.of(2026, 6);
+        UUID draft = inTenant(p, () -> PayrollFixtures.payroll(jdbc, p.tenant(), p.factory(), june, "DRAFT", 0));
+        drain();
+        String body = body(p, 6, exclusion(p.workshop(), "6278", "800000"), "");
+        assertThat(costing(p, postJson(RUNS, body)).messages()).contains("còn 1 bảng lương chưa duyệt");
+        inTenant(
+                p,
+                () -> jdbc.sql("delete from hr.payroll where id = :id")
+                        .param("id", draft)
+                        .update());
+
+        UUID payroll = inTenant(p, () -> PayrollFixtures.payroll(jdbc, p.tenant(), p.factory(), june, "APPROVED", 1));
+        UUID reversal = inTenant(p, () -> PayrollFixtures.payroll(jdbc, p.tenant(), p.factory(), june, "APPROVED", 1));
+        publish(p, PayrollApproved.EVENT_TYPE, wages(e, payroll));
+        assertThat(costing(p, postJson(RUNS, body)).messages())
+                .as("lương đã duyệt nhưng chưa vào sổ cái")
+                .contains("1 đang chờ");
+        drain();
+        assertThat(postedEntry(e, payroll))
+                .containsExactlyInAnyOrder("622 K 900000", "622 - 600000", "622 B -100000", "334 - -1400000");
+        assertThat(inTenant(
+                        p,
+                        () -> jdbc.sql("select status from hr.payroll where id = :id")
+                                .param("id", payroll)
+                                .query(String.class)
+                                .single()))
+                .isEqualTo("POSTED");
+        publish(p, PayrollApproved.EVENT_TYPE_REVERSAL, wages(e, reversal));
+        drain();
+        assertThat(postedEntry(e, reversal))
+                .containsExactlyInAnyOrder("622 K -900000", "622 - -600000", "622 B 100000", "334 - 1400000");
+
+        String run = submittedJune(p);
+        assertThat(costing(p, get(run)).body().path("unitsWithoutPayroll").isArray())
+                .isTrue();
+    }
+
+    private PayrollApproved wages(Example e, UUID payroll) {
+        UUID workshop = e.p().workshop();
+        return new PayrollApproved(
+                PayrollApproved.DOCUMENT_TYPE,
+                payroll,
+                "BL-2026-000001",
+                MONTH_END,
+                e.p().factory(),
+                List.of(new PayrollCostLine("622", workshop, null, dec("600000"))),
+                List.of(new PayrollCostLine("622", workshop, e.k().requireId(), dec("900000"))),
+                List.of(),
+                List.of(new PayrollCostLine("622", workshop, e.b().requireId(), dec("100000"))),
+                dec("1400000"));
+    }
+
+    private void publish(Plant p, String type, PayrollApproved event) {
+        inTenant(p, () -> {
+            platform.publish(type, "hr.payroll", event.documentId(), event);
+            return true;
+        });
+    }
+
+    private List<String> postedEntry(Example e, UUID document) {
+        return inTenant(
+                e.p(),
+                () -> jdbc.sql("""
+                                select l.account_code, l.production_order_id, l.debit - l.credit as net
+                                from acc.journal_entry e join acc.journal_line l on l.journal_entry_id = e.id
+                                where e.source_doc_id = :document
+                                """)
+                        .param("document", document)
+                        .query((rs, row) -> {
+                            UUID order = rs.getObject("production_order_id", UUID.class);
+                            return rs.getString("account_code") + " "
+                                    + (order == null ? "-" : order.equals(e.k().requireId()) ? "K" : "B")
+                                    + " " + rs.getBigDecimal("net").toPlainString();
+                        })
+                        .list());
     }
 
     @Test

@@ -100,7 +100,8 @@ public class CostingRunController {
                         detail.wipOverrides().stream()
                                 .map(entry -> new CostingWipOverrideBody(
                                         entry.orderId(), entry.wipQuantity(), entry.materialAmount(), entry.reason()))
-                                .toList()));
+                                .toList(),
+                        detail.unitsWithoutPayroll()));
     }
 
     /** Chi phí nhân công, chi phí chung của từng đơn vị chia cho từng lệnh. */
@@ -315,11 +316,13 @@ public class CostingRunController {
             @Nullable UUID reversalOfId,
             long version) {}
 
+    /** {@code unitsWithoutPayroll}: cảnh báo pháp nhân có người có hợp đồng mà chưa lập bảng lương của tháng; không chặn chứng từ. */
     public record CostingRunView(
             CostingRunSummaryView run,
             List<CostSheetView> sheets,
             List<CostingExclusionBody> exclusions,
-            List<CostingWipOverrideBody> wipOverrides) {}
+            List<CostingWipOverrideBody> wipOverrides,
+            List<UUID> unitsWithoutPayroll) {}
 
     /**
      * Bảng giá thành của một lệnh: dở dang đầu, chi phí ba khoản mục (621 kèm chênh lệch bán thành phẩm đã dùng), phần vượt mức và phế

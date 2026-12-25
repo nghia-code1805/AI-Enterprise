@@ -2951,6 +2951,13 @@
             },
             "type" : "array"
           },
+          "unitsWithoutPayroll" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "wipOverrides" : {
             "items" : {
               "$ref" : "#/components/schemas/CostingWipOverrideBody"
@@ -2962,6 +2969,7 @@
           "exclusions",
           "run",
           "sheets",
+          "unitsWithoutPayroll",
           "wipOverrides"
         ],
         "type" : "object"
@@ -15002,6 +15010,22 @@
         ],
         "type" : "object"
       },
+      "PayrollReverseRequest" : {
+        "properties" : {
+          "note" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "note"
+        ],
+        "type" : "object"
+      },
       "PayrollSettingRequest" : {
         "properties" : {
           "extendedOvertime" : {
@@ -15186,6 +15210,13 @@
             "format" : "date",
             "type" : "string"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -15212,6 +15243,7 @@
           "otherDeductions",
           "payDate",
           "payMonth",
+          "reversalOfId",
           "status",
           "version"
         ],
@@ -25117,7 +25149,7 @@
     },
     "/api/allocation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_10",
+        "operationId" : "reverse_11",
         "parameters" : [
           {
             "in" : "path",
@@ -27405,7 +27437,7 @@
     },
     "/api/closing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_9",
+        "operationId" : "reverse_10",
         "parameters" : [
           {
             "in" : "path",
@@ -28922,7 +28954,7 @@
     },
     "/api/costing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_8",
+        "operationId" : "reverse_9",
         "parameters" : [
           {
             "in" : "path",
@@ -31854,7 +31886,7 @@
     },
     "/api/depreciation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_7",
+        "operationId" : "reverse_8",
         "parameters" : [
           {
             "in" : "path",
@@ -33936,7 +33968,7 @@
     },
     "/api/fx-revaluation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_6",
+        "operationId" : "reverse_7",
         "parameters" : [
           {
             "in" : "path",
@@ -36483,7 +36515,7 @@
     },
     "/api/journal-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_5",
+        "operationId" : "reverse_6",
         "parameters" : [
           {
             "in" : "path",
@@ -38748,7 +38780,7 @@
     },
     "/api/netting-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_4",
+        "operationId" : "reverse_5",
         "parameters" : [
           {
             "in" : "path",
@@ -40190,7 +40222,7 @@
     },
     "/api/operation-reports/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_3",
+        "operationId" : "reverse_4",
         "parameters" : [
           {
             "in" : "path",
@@ -42934,6 +42966,56 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/PayrollCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayrollView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payroll-controller"
+        ]
+      }
+    },
+    "/api/payrolls/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayrollReverseRequest"
               }
             }
           }

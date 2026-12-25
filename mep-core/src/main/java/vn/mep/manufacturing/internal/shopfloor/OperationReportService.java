@@ -51,6 +51,7 @@ import vn.mep.platform.kernel.StockDateGuard;
  *       số hỏng vào công đoạn của lệnh và {@code POSTED} trong cùng transaction.</li>
  *   <li><b>Đảo:</b> phiếu đảo mang đúng dòng của phiếu gốc và trừ lại; bị chặn khi công đoạn sau hoặc số đã nhập kho đã dùng tới phần đó, hoặc
  *       lệnh đã đóng. Duyệt phiếu đảo cần đăng nhập hai lớp (ADR 0023).</li>
+ *   <li><b>Tháng đã chốt lương:</b> trình, duyệt, lập phiếu đảo đều bị từ chối khi người trên phiếu có bảng lương đã duyệt của tháng đó (ADR 0058).</li>
  * </ul>
  */
 @Service
@@ -186,6 +187,7 @@ public class OperationReportService {
         OperationReport report = loaded(find(id));
         requireScope(CREATE, report.getOrgUnitId());
         checkReferences(report);
+        requirePayrollOpen(report, report.getDocDate());
         lifecycle.submit(report, comment);
         return saved(report);
     }
@@ -215,11 +217,13 @@ public class OperationReportService {
         requireFits(report, output.problems(orderIds, deltas));
         if (lifecycle.approve(report, comment, exceptionReason) == DocumentStatus.APPROVED) {
             dates.requireOpen(report.getDocDate());
+            requirePayrollOpen(report, report.getDocDate());
             OperationReport approved = reports.saveAndFlush(report);
             output.apply(orderIds, deltas);
             lifecycle.markPosted(approved);
             return saved(approved);
         }
+        requirePayrollOpen(report, report.getDocDate());
         return saved(report);
     }
 
@@ -264,6 +268,7 @@ public class OperationReportService {
         requireOpen(original.sortedLines().stream()
                 .map(OperationReportLine::content)
                 .toList());
+        requirePayrollOpen(original, date);
         String text = note == null || note.isBlank() ? "Đảo phiếu " + original.getDocNo() : note.strip();
         return saved(OperationReport.reversalOf(original, date, text));
     }
@@ -272,6 +277,15 @@ public class OperationReportService {
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
         return lifecycle.history(find(id));
+    }
+
+    /** Khóa tháng lương lấy sau khóa ngày chốt giá thành, cùng thứ tự với việc duyệt bảng lương. */
+    private void requirePayrollOpen(OperationReport report, LocalDate date) {
+        hr.requirePieceworkOpen(
+                date,
+                report.sortedLines().stream()
+                        .map(OperationReportLine::getEmployeeId)
+                        .collect(Collectors.toSet()));
     }
 
     /** Kiểm dạng và tham chiếu của nội dung nhập rồi dựng dòng kèm lệnh và đơn giá khoán của công đoạn. */

@@ -156,6 +156,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phép tính một phiếu lương (thuần Java) | `PayrollCalculator` | — | hr |
 | Bảng lương tháng / phiếu lương (ADR 0058) | `Payroll` / `Payslip`, `PayslipLine` | `hr.payroll`, `hr.payslip`, `hr.payslip_line` | hr |
 | Số nhập của tháng lương / đổi việc đóng bảo hiểm của một người / vấn đề của bảng lương | `PayrollInput` / `PayrollOverride` / — | `hr.payroll_input`, `hr.payroll_override`, `hr.payroll_issue` | hr |
+| Chi phí của bảng lương để hạch toán | `PayrollCosts`, `PayrollCostLines` | `hr.payroll_cost_line` | hr |
 | Yêu cầu tính bảng lương (sự kiện outbox) | `PayrollCalculationRequested` | — | hr |
 | Tạm ứng lương / đợt chi lương (ADR 0059) | `SalaryAdvance` / `SalaryPayout` | `hr.salary_advance`, `hr.salary_payout` | hr |
 | Cổng lấy tiền khoán từ xưởng (`manufacturing` cài) | `PieceworkSource` | — | hr, manufacturing |
@@ -248,7 +249,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | MFG-SCR | Nhập kho phế liệu thu hồi | manufacturing | `ProductionStockMoved` (loại `mfg.ScrapRecovered`) |
 | MFG-SCR-REV | Đảo phiếu nhập phế liệu | manufacturing | `ProductionStockMoved` (loại `mfg.ScrapRecoveryReversed`) |
 | HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved`, `PayrollContributionsAccrued` |
-| HR-PAY-REV, HR-INS-REV | Đảo bảng lương (ADR 0058) | hr | `PayrollReversed`, `PayrollContributionsReversed` |
+| HR-PAY-REV, HR-INS-REV | Đảo bảng lương (ADR 0058) | hr | `PayrollApproved` (loại `hr.PayrollReversed`), `PayrollContributionsAccrued` (loại `hr.PayrollContributionsReversed`) |
 | FIN-RCV | Thu tiền khách hàng | finance | `CustomerPaymentReceived` |
 | FIN-PAY | Trả tiền nhà cung cấp (ADR 0036) | finance | `SupplierPaymentMade` |
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |

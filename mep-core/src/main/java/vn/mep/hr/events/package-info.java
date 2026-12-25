@@ -1,9 +1,8 @@
 /**
  * Sự kiện công khai của module <b>Nhân sự – Tiền lương</b> (record bất biến, phát khi chứng từ được duyệt).
  * <p>
- * Sự kiện hạch toán: HR-PAY và HR-INS (cùng sinh từ {@code PayrollApproved}).
- * <p>
- * Tên record là dự kiến, chốt khi làm GĐ 4; bảng mã sự kiện ở docs/thuat-ngu.md.
+ * Sự kiện hạch toán của bảng lương: {@code PayrollApproved} (HR-PAY, HR-PAY-REV) và {@code PayrollContributionsAccrued} (HR-INS, HR-INS-REV),
+ * cùng phát khi bảng lương được duyệt đủ cấp. Bảng mã sự kiện ở docs/thuat-ngu.md.
  */
 @NamedInterface("events")
 @NullMarked

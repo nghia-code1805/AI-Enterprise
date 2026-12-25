@@ -68,7 +68,10 @@ public enum HrErrorCode implements ErrorCode {
     PAYROLL_STALE("MEP-HR-PAYROLL-STALE", 409, "Bảng lương không còn khớp số liệu nguồn"),
 
     /** Tháng lương của người liên quan đã duyệt nên số liệu nguồn không đổi được nữa. */
-    PAYROLL_CLOSED("MEP-HR-PAYROLL-CLOSED", 409, "Bảng lương của tháng đã duyệt");
+    PAYROLL_CLOSED("MEP-HR-PAYROLL-CLOSED", 409, "Bảng lương của tháng đã duyệt"),
+
+    /** Bảng lương chưa ghi sổ, là phiếu đảo hoặc đã có phiếu đảo. */
+    PAYROLL_NOT_REVERSIBLE("MEP-HR-PAYROLL-NOT-REVERSIBLE", 409, "Không đảo được bảng lương");
 
     private final String code;
     private final int httpStatus;

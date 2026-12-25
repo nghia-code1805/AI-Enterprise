@@ -89,6 +89,14 @@ public class Payroll extends DocumentEntity {
         this.note = header.note();
     }
 
+    /** Phiếu đảo nháp của bảng lương đã ghi sổ: cùng pháp nhân, tháng, ngày; số tổng và dòng chi phí chép bằng {@link PayrollPosting}. */
+    static Payroll reversalOf(Payroll original, String note) {
+        Payroll reversal =
+                new Payroll(new Header(original.getOrgUnitId(), original.getMonth(), original.getPayDate(), note));
+        reversal.reverseOf(original.requireId());
+        return reversal;
+    }
+
     /** Sửa phần không định danh; pháp nhân và tháng cố định từ lúc lập. */
     void change(LocalDate newPayDate, @Nullable String newNote) {
         requireDraft();
@@ -173,6 +181,10 @@ public class Payroll extends DocumentEntity {
         content.put("net", result.getNet().toPlainString());
         content.put("employerCost", result.getEmployerCost().toPlainString());
         return content;
+    }
+
+    public boolean isReversal() {
+        return getReversalOfId() != null;
     }
 
     public YearMonth getMonth() {

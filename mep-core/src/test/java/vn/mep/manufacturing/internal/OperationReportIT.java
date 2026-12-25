@@ -19,6 +19,8 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +35,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.hr.PieceworkSource;
+import vn.mep.hr.internal.HrErrorCode;
+import vn.mep.hr.internal.PayrollMonths;
 import vn.mep.hr.internal.personnel.Employee;
 import vn.mep.hr.internal.personnel.Employee.Employment;
 import vn.mep.hr.internal.personnel.EmployeeService;
@@ -74,6 +78,7 @@ import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.CostingFixtures;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
+import vn.mep.testsupport.PayrollFixtures;
 import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
 
@@ -132,6 +137,9 @@ class OperationReportIT {
 
     @Autowired
     ManufacturingApi manufacturing;
+
+    @Autowired
+    PayrollMonths payrollMonths;
 
     @Autowired
     StockMoveService moves;
@@ -286,6 +294,64 @@ class OperationReportIT {
         assertThatThrownBy(() -> approve(p, submitted))
                 .satisfies(e -> assertCode(e, AccountingErrorCode.COSTING_CLOSED));
         assertThat(good(p, order)).as("số đếm của lệnh không đổi").containsOnly("0");
+    }
+
+    @Test
+    void aMonthWhosePayrollIsApprovedRefusesReportsOfItsPeople() {
+        Plant p = plant();
+        ProductionOrder order = openOrder(p, "100");
+        OperationReport posted = post(p, DAY, "1", line(cut(order), p.an(), "10"));
+        OperationReport waiting = submit(p, DAY, "2", line(cut(order), p.an(), "20"));
+        OperationReport draft = create(p, DAY, "3", line(cut(order), p.an(), "30"));
+        inTenant(
+                p,
+                () -> PayrollFixtures.payroll(
+                        jdbc, p.tenant(), p.workshop(), YearMonth.from(DAY), "APPROVED", 1, p.an()));
+        assertThatThrownBy(() -> approve(p, waiting)).satisfies(e -> assertCode(e, HrErrorCode.PAYROLL_CLOSED));
+        assertThatThrownBy(() -> as(p, p.foreman(), () -> reports.submit(draft.requireId(), null), FOREMAN))
+                .satisfies(e -> assertCode(e, HrErrorCode.PAYROLL_CLOSED));
+        assertThatThrownBy(() -> reversal(p, posted, DAY)).satisfies(e -> assertCode(e, HrErrorCode.PAYROLL_CLOSED));
+        assertThat(reversal(p, posted, DAY.plusMonths(1)).getStatus())
+                .as("đảo vào tháng sau: tháng đó trừ lại tiền khoán")
+                .isEqualTo(DocumentStatus.PENDING_APPROVAL);
+        post(p, DAY, "4", line(cut(order), p.binh(), "5"));
+    }
+
+    @Test
+    void aReportWaitsForThePayrollThatIsBeingApproved() {
+        Plant p = plant();
+        ProductionOrder order = openOrder(p, "100");
+        OperationReport waiting = submit(p, DAY, "1", line(cut(order), p.an(), "20"));
+        CountDownLatch locked = new CountDownLatch(1);
+        AtomicBoolean payrollFirst = new AtomicBoolean(true);
+        List<Concurrency.Outcome<String>> outcomes = Concurrency.runTogether(2, TIMEOUT, () -> {
+            if (payrollFirst.getAndSet(false)) {
+                return inTenant(p, () -> {
+                    payrollMonths.lockForApproval(YearMonth.from(DAY));
+                    locked.countDown();
+                    pause();
+                    PayrollFixtures.payroll(jdbc, p.tenant(), p.workshop(), YearMonth.from(DAY), "APPROVED", 1, p.an());
+                    return "payroll";
+                });
+            }
+            locked.await();
+            approve(p, waiting);
+            return "report";
+        });
+        assertThat(outcomes)
+                .filteredOn(outcome -> outcome.value() == null)
+                .singleElement()
+                .satisfies(outcome -> assertCode(Objects.requireNonNull(outcome.error()), HrErrorCode.PAYROLL_CLOSED));
+        assertThat(good(p, order)).as("số đếm của lệnh không đổi").containsOnly("0");
+    }
+
+    /** Đủ lâu để phiếu báo tới chỗ chờ khóa tháng lương. */
+    private static void pause() {
+        try {
+            Thread.sleep(500);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

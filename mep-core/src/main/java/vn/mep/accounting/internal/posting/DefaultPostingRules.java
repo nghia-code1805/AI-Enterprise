@@ -459,6 +459,70 @@ class DefaultPostingRules implements TenantInitializer {
                 side, accountCode, null, "total", null, null, null, orgUnitField, null, null, "productionOrderId");
     }
 
+    /** HR-PAY: chi phí lương theo tài khoản, đơn vị và lệnh / Có 334; chi phí âm nằm bên Có. */
+    static final DefaultRule HR_PAY = new DefaultRule(
+            "HR-PAY",
+            "Lương phải trả: Nợ tài khoản chi phí theo nhóm chi phí của nhân viên, lương sản phẩm vào 622 theo lệnh / Có 334 "
+                    + "(thiết kế GĐ 4 mục 7.3)",
+            wageLines(PostingSide.DEBIT, PostingSide.CREDIT));
+
+    /** HR-PAY-REV: ngược HR-PAY. */
+    static final DefaultRule HR_PAY_REV = new DefaultRule(
+            "HR-PAY-REV",
+            "Đảo lương phải trả: Nợ 334 / Có tài khoản chi phí đúng số của bảng lương gốc (thiết kế GĐ 4 mục 7.3)",
+            wageLines(PostingSide.CREDIT, PostingSide.DEBIT));
+
+    /** HR-INS: phần doanh nghiệp đóng vào chi phí, phần người lao động trừ ở 334 / Có 338, 3335. */
+    static final DefaultRule HR_INS = new DefaultRule(
+            "HR-INS",
+            "Trích và khấu trừ bảo hiểm, kinh phí công đoàn, thuế TNCN: Nợ tài khoản chi phí phần doanh nghiệp, Nợ 334 phần người "
+                    + "lao động / Có 3382, 3383, 3384, 3386, 3335 và tài khoản của khoản khấu trừ khác (thiết kế GĐ 4 mục 7.3)",
+            contributionLines(PostingSide.DEBIT, PostingSide.CREDIT));
+
+    /** HR-INS-REV: ngược HR-INS. */
+    static final DefaultRule HR_INS_REV = new DefaultRule(
+            "HR-INS-REV",
+            "Đảo trích và khấu trừ của bảng lương: đổi bên đúng số của bảng lương gốc (thiết kế GĐ 4 mục 7.3)",
+            contributionLines(PostingSide.CREDIT, PostingSide.DEBIT));
+
+    /** Bên {@code cost} mang chi phí, bên {@code payable} mang phải trả. */
+    private static List<PostingRuleLineSpec> wageLines(PostingSide cost, PostingSide payable) {
+        return List.of(
+                payrollLine(cost, "costLines", null),
+                payrollLine(cost, "orderCostLines", "line.productionOrderId"),
+                payrollLine(payable, "costReductions", null),
+                payrollLine(payable, "orderCostReductions", "line.productionOrderId"),
+                new PostingRuleLineSpec(payable, "334", null, "total", null, null, null, null));
+    }
+
+    private static List<PostingRuleLineSpec> contributionLines(PostingSide cost, PostingSide payable) {
+        return List.of(
+                payrollLine(cost, "employerCostLines", null),
+                new PostingRuleLineSpec(cost, "334", null, "employeeTotal", null, null, null, null),
+                new PostingRuleLineSpec(payable, "3382", null, "unionFee", null, null, null, null),
+                new PostingRuleLineSpec(payable, "3383", null, "socialInsurance", null, null, null, null),
+                new PostingRuleLineSpec(payable, "3384", null, "healthInsurance", null, null, null, null),
+                new PostingRuleLineSpec(payable, "3386", null, "unemploymentInsurance", null, null, null, null),
+                new PostingRuleLineSpec(payable, "3335", null, "incomeTax", null, null, null, null),
+                new PostingRuleLineSpec(
+                        payable, null, "line.accountCode", "line.amount", "otherPayableLines", null, null, null));
+    }
+
+    private static PostingRuleLineSpec payrollLine(PostingSide side, String list, @Nullable String orderField) {
+        return new PostingRuleLineSpec(
+                side,
+                null,
+                "line.accountCode",
+                "line.amount",
+                list,
+                null,
+                null,
+                "line.orgUnitId",
+                null,
+                null,
+                orderField);
+    }
+
     private static PostingRuleLineSpec overheadLine(PostingSide side) {
         return new PostingRuleLineSpec(
                 side, null, "line.expenseAccountCode", "line.amount", "lines", null, null, "line.expenseOrgUnitId");
@@ -489,7 +553,11 @@ class DefaultPostingRules implements TenantInitializer {
             MFG_RCV,
             MFG_RCV_REV,
             MFG_SCR,
-            MFG_SCR_REV);
+            MFG_SCR_REV,
+            HR_PAY,
+            HR_PAY_REV,
+            HR_INS,
+            HR_INS_REV);
 
     /** Mã sự kiện của các quy tắc mặc định có dòng ở một trong các tài khoản đã cho. */
     static List<String> codesTouching(Collection<String> accounts) {

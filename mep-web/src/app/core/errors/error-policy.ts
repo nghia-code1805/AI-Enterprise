@@ -252,6 +252,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-HR-PAYROLL-CALCULATING': 'show-detail',
   'MEP-HR-PAYROLL-STALE': 'show-detail',
   'MEP-HR-PAYROLL-CLOSED': 'show-detail',
+  'MEP-HR-PAYROLL-NOT-REVERSIBLE': 'show-detail',
   'MEP-QMS-PLAN-INVALID': 'show-detail',
   'MEP-QMS-PLAN-INVALID-STATE': 'show-detail',
   'MEP-QMS-INSPECTION-INVALID': 'show-detail',

@@ -26,6 +26,7 @@ import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
 import vn.mep.accounting.internal.gl.LedgerSource;
 import vn.mep.accounting.internal.posting.InventoryPostings;
+import vn.mep.hr.HrApi;
 import vn.mep.inventory.InventoryApi;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
@@ -45,7 +46,8 @@ import vn.mep.platform.kernel.StepUp;
  * <ul>
  *   <li>Tháng phải đã kết thúc, đúng thứ tự: tháng trước đã chốt giá thành hoặc không có gì để chốt, tháng sau chưa có chứng từ. Mỗi
  *       tháng một chứng từ còn hiệu lực.</li>
- *   <li>Mọi sự kiện đụng kho và chi phí sản xuất tới cuối tháng phải đã vào sổ cái, nếu không giá thành thiếu chi phí.</li>
+ *   <li>Mọi sự kiện đụng kho và chi phí sản xuất tới cuối tháng phải đã vào sổ cái và không còn bảng lương chưa duyệt, nếu không giá thành
+ *       thiếu chi phí.</li>
  *   <li>Số không tính được thì báo mọi lỗi một lần ({@code COSTING_INVALID}); lúc trình, số tính lại phải trùng chứng từ, nếu không
  *       {@code COSTING_STALE}.</li>
  *   <li>Duyệt đủ cấp thì tính lại dưới khóa, đưa chênh lệch vào giá trị tồn, ghi bút toán MFG-CLOSE rồi {@code POSTED} trong cùng
@@ -72,6 +74,7 @@ public class CostingRunService {
     private final CostingJournal journal;
     private final CostingDateGuard dates;
     private final InventoryApi inventory;
+    private final HrApi hr;
     private final InventoryPostings postings;
     private final GeneralLedger ledger;
     private final DocumentLifecycle lifecycle;
@@ -89,6 +92,7 @@ public class CostingRunService {
             CostingJournal journal,
             CostingDateGuard dates,
             InventoryApi inventory,
+            HrApi hr,
             InventoryPostings postings,
             GeneralLedger ledger,
             DocumentLifecycle lifecycle,
@@ -104,6 +108,7 @@ public class CostingRunService {
         this.journal = journal;
         this.dates = dates;
         this.inventory = inventory;
+        this.hr = hr;
         this.postings = postings;
         this.ledger = ledger;
         this.lifecycle = lifecycle;
@@ -121,12 +126,17 @@ public class CostingRunService {
             List<CostingExclusion.Entry> exclusions,
             List<CostingWipOverride.Entry> wipOverrides) {}
 
-    /** Chứng từ kèm bảng giá thành và phần nhập tay. */
+    /**
+     * Chứng từ kèm bảng giá thành và phần nhập tay.
+     *
+     * @param unitsWithoutPayroll pháp nhân có người có hợp đồng mà chưa lập bảng lương của tháng; trống khi chứng từ đã ghi sổ
+     */
     record Detail(
             CostingRun run,
             List<Costing.Sheet> sheets,
             List<CostingExclusion.Entry> exclusions,
-            List<CostingWipOverride.Entry> wipOverrides) {}
+            List<CostingWipOverride.Entry> wipOverrides,
+            List<UUID> unitsWithoutPayroll) {}
 
     /**
      * Chứng từ có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
@@ -151,7 +161,14 @@ public class CostingRunService {
     @Transactional(readOnly = true)
     Detail get(UUID id) {
         CostingRun run = find(id);
-        return new Detail(run, run.sheets(), run.exclusions(), run.wipOverrides());
+        return new Detail(
+                run,
+                run.sheets(),
+                run.exclusions(),
+                run.wipOverrides(),
+                run.getStatus() == DocumentStatus.POSTED || run.getReversalOfId() != null
+                        ? List.of()
+                        : hr.unitsWithoutPayroll(run.period()));
     }
 
     @PreAuthorize("hasAuthority('accounting.costing:read')")
@@ -467,11 +484,15 @@ public class CostingRunService {
                     "không tính lại được vì tháng sau đã có chứng từ giá thành; đảo hoặc xóa chứng từ đó trước.");
         }
         requirePreviousCosted(period);
+        long payrolls = hr.unapprovedPayrolls(LocalDate.EPOCH, end);
+        if (payrolls > 0) {
+            throw invalid(period, "còn " + payrolls + " bảng lương chưa duyệt xong nên thiếu chi phí nhân công.");
+        }
         InventoryPostings.Unposted unposted = postings.unpostedCosts(end);
         if (unposted.waiting() > 0 || unposted.errors() > 0) {
             throw invalid(
                     period,
-                    "còn sự kiện kho, sản xuất chưa vào sổ cái: " + unposted.waiting() + " đang chờ, "
+                    "còn sự kiện kho, sản xuất, lương chưa vào sổ cái: " + unposted.waiting() + " đang chờ, "
                             + unposted.errors() + " lỗi ở hàng đợi hạch toán.");
         }
     }

@@ -197,6 +197,16 @@ public class PayrollController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Lập phiếu đảo nháp cùng tháng: 201 kèm {@code Location} và {@code ETag}. */
+    @PostMapping("/{id}/reverse")
+    public ResponseEntity<PayrollView> reverse(
+            @PathVariable UUID id, @Valid @RequestBody(required = false) @Nullable PayrollReverseRequest request) {
+        Payroll reversal = service.reverse(id, request == null ? null : blankToNull(request.note()));
+        return ResponseEntity.created(location(reversal))
+                .eTag(ETags.of(reversal))
+                .body(view(reversal));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -275,6 +285,7 @@ public class PayrollController {
                 payroll.getPayDate(),
                 payroll.getStatus(),
                 payroll.getNote(),
+                payroll.getReversalOfId(),
                 payroll.getCalcStatus(),
                 payroll.getCalcRequestedAt(),
                 result.getCalculatedAt(),
@@ -328,6 +339,9 @@ public class PayrollController {
             @Nullable @Size(max = 500) String comment,
             @Nullable @Size(max = 500) String exceptionReason) {}
 
+    public record PayrollReverseRequest(
+            @Nullable @Size(max = 1000) String note) {}
+
     /** Số tổng là của lần tính gần nhất đã xong; {@code calcStatus} là {@code REQUESTED} thì số đang hiện là của lần trước. */
     public record PayrollView(
             UUID id,
@@ -337,6 +351,7 @@ public class PayrollController {
             LocalDate payDate,
             DocumentStatus status,
             @Nullable String note,
+            @Nullable UUID reversalOfId,
             Payroll.CalcStatus calcStatus,
             @Nullable Instant calcRequestedAt,
             @Nullable Instant calculatedAt,

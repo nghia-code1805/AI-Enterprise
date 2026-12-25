@@ -348,7 +348,8 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-PAYROLL-DUPLICATE` | 409 | Đã có bảng lương của tháng | Pháp nhân đã có một bảng lương còn hiệu lực của tháng. | Dùng bảng lương đang có. |
 | `MEP-HR-PAYROLL-CALCULATING` | 409 | Bảng lương đang được tính | Yêu cầu tính khi lần trước chưa xong. | Chờ `calcStatus` thành `DONE`; quá 15 phút thì yêu cầu lại được. |
 | `MEP-HR-PAYROLL-STALE` | 409 | Bảng lương không còn khớp số liệu nguồn | Hợp đồng, bảng công, tiền khoán, người phụ thuộc, tham số hoặc số nhập đổi sau lần tính, thấy lúc trình hoặc duyệt. | Đang chờ duyệt thì trả về nháp; tính lại rồi trình. |
-| `MEP-HR-PAYROLL-CLOSED` | 409 | Bảng lương của tháng đã duyệt | Ghi sổ hoặc đảo bảng công có người mà bảng lương của tháng đã duyệt. | Điều chỉnh bằng khoản truy lĩnh, truy thu của tháng sau. |
+| `MEP-HR-PAYROLL-CLOSED` | 409 | Bảng lương của tháng đã duyệt | Ghi sổ hoặc đảo bảng công, phiếu báo công đoạn có người mà bảng lương của tháng đã duyệt. | Điều chỉnh bằng khoản truy lĩnh, truy thu của tháng sau, hoặc đảo bảng lương trước. |
+| `MEP-HR-PAYROLL-NOT-REVERSIBLE` | 409 | Không đảo được bảng lương | Bảng lương chưa ghi sổ, là phiếu đảo, hoặc đã có phiếu đảo. | Chờ bộ hạch toán ghi đủ bút toán; đã có phiếu đảo thì duyệt phiếu đó. |
 
 ## Mã lỗi của chất lượng (nhóm `QMS`)
 
