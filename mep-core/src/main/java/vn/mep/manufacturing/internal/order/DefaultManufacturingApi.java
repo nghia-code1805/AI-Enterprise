@@ -140,6 +140,46 @@ class DefaultManufacturingApi implements ManufacturingApi {
                 .toList();
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<WorkCenterInfo> workCenter(UUID workCenterId) {
+        return jdbc.sql(
+                        "select id, code, name, org_unit_id, status = 'ACTIVE' as active from mfg.work_center where id = :id")
+                .param("id", workCenterId)
+                .query((rs, row) -> new WorkCenterInfo(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("code"),
+                        rs.getString("name"),
+                        rs.getObject("org_unit_id", UUID.class),
+                        rs.getBoolean("active")))
+                .optional();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<UUID> workCenterIdByCode(String code) {
+        return jdbc.sql("select id from mfg.work_center where lower(code) = lower(:code)")
+                .param("code", code)
+                .query(UUID.class)
+                .optional();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal machineHours(UUID workCenterId, LocalDate after) {
+        return jdbc.sql("""
+                        select coalesce(sum(case when r.reversal_of_id is null then l.machine_hours else -l.machine_hours end), 0)
+                        from mfg.operation_report r
+                        join mfg.operation_report_line l on l.operation_report_id = r.id
+                        join mfg.production_order_operation op on op.id = l.production_order_operation_id
+                        where r.status = 'POSTED' and r.doc_date > :after and op.work_center_id = :center
+                        """)
+                .param("after", after)
+                .param("center", workCenterId)
+                .query(BigDecimal.class)
+                .single();
+    }
+
     private Map<UUID, Effort> efforts(LocalDate from, LocalDate to) {
         Map<UUID, Effort> efforts = new HashMap<>();
         jdbc.sql("""

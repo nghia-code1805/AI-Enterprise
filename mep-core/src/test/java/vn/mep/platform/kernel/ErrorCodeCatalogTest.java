@@ -19,6 +19,7 @@ import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.hr.internal.HrErrorCode;
 import vn.mep.inventory.internal.InventoryErrorCode;
+import vn.mep.maintenance.internal.MaintenanceErrorCode;
 import vn.mep.manufacturing.internal.ManufacturingErrorCode;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.platform.internal.account.AccountRequestErrorCode;
@@ -44,7 +45,7 @@ class ErrorCodeCatalogTest {
 
     /** Dòng bảng của mã dùng chung: ô đầu là mã trong dấu backtick, thuộc nhóm {@code API} hoặc {@code PLT}. */
     private static final Pattern CATALOG_ROW =
-            Pattern.compile("^\\| `(MEP-(?:API|PLT|MD|ACC|FIN|INV|PUR|SAL|MFG|HR|QMS|BI)-[A-Z0-9-]+)` \\|");
+            Pattern.compile("^\\| `(MEP-(?:API|PLT|MD|ACC|FIN|INV|PUR|SAL|MFG|HR|QMS|BI|MNT)-[A-Z0-9-]+)` \\|");
 
     /** Mọi mã của hai enum, theo thứ tự khai báo. */
     private static List<ErrorCode> allCodes() {
@@ -66,7 +67,8 @@ class ErrorCodeCatalogTest {
                         ManufacturingErrorCode.values(),
                         HrErrorCode.values(),
                         QualityErrorCode.values(),
-                        ReportingErrorCode.values())
+                        ReportingErrorCode.values(),
+                        MaintenanceErrorCode.values())
                 .flatMap(Stream::of)
                 .toList();
     }
@@ -173,6 +175,11 @@ class ErrorCodeCatalogTest {
             assertThat(errorCode.code())
                     .as("mã của %s bắt đầu bằng nhóm BI", errorCode)
                     .startsWith("MEP-BI-");
+        }
+        for (MaintenanceErrorCode errorCode : MaintenanceErrorCode.values()) {
+            assertThat(errorCode.code())
+                    .as("mã của %s bắt đầu bằng nhóm MNT", errorCode)
+                    .startsWith("MEP-MNT-");
         }
     }
 

@@ -3,7 +3,7 @@ package vn.mep.platform.internal.iam;
 import java.util.List;
 
 /**
- * Mười ba vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
+ * Mười bốn vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
  * tự sửa sau đó. {@code permissions} là các quyền mà vai trò <b>được làm</b>; quyền thuộc chức năng chưa làm (kho, mua hàng,
  * sản xuất, lương, quỹ…) chưa có trong danh mục nên chưa liệt kê: module cài đặt chức năng thêm quyền vào danh mục cùng
  * migration và vào bảng này. Vai trò chưa có quyền nào vẫn được tạo để doanh nghiệp thấy đủ bộ vai trò của mục 10.2.
@@ -36,7 +36,7 @@ public final class DefaultRoleTemplates {
     /** Vai trò duyệt cấp một của bảng lương. */
     public static final String HR_MANAGER = "Trưởng phòng nhân sự";
 
-    /** Mười ba vai trò mẫu theo thứ tự của mục 10.2. */
+    /** Mười bốn vai trò mẫu theo thứ tự của mục 10.2. */
     public static final List<Template> ALL = List.of(
             new Template(
                     ENTERPRISE_ADMIN,
@@ -174,6 +174,7 @@ public final class DefaultRoleTemplates {
                             "reporting.inventory:read",
                             "purchasing.order:read",
                             "manufacturing.order:read",
+                            "maintenance.order:read",
                             "inventory.stock-move:read",
                             "inventory.stock-move:create",
                             "inventory.stock-move:update",
@@ -213,6 +214,9 @@ public final class DefaultRoleTemplates {
                             "manufacturing.order:cancel",
                             "manufacturing.operation-report:read",
                             "manufacturing.operation-report:create",
+                            "maintenance.equipment:read",
+                            "maintenance.order:read",
+                            "maintenance.order:create",
                             "inventory.stock-move:read",
                             "inventory.stock-move:create",
                             "inventory.stock-move:update",
@@ -253,6 +257,27 @@ public final class DefaultRoleTemplates {
                             "quality.ncr:create",
                             "inventory.stock-move:read",
                             "manufacturing.order:read",
+                            "masterdata.item:read",
+                            "masterdata.uom-conversion:read",
+                            "masterdata.org-unit:read",
+                            "masterdata.uom:read",
+                            "masterdata.warehouse:read")),
+            new Template(
+                    "Nhân viên bảo trì",
+                    "Thiết bị, chỉ số giờ máy, kế hoạch và phiếu bảo trì; không xuất kho phụ tùng",
+                    List.of(
+                            "maintenance.equipment:read",
+                            "maintenance.equipment:create",
+                            "maintenance.equipment:update",
+                            "maintenance.plan:read",
+                            "maintenance.plan:create",
+                            "maintenance.plan:update",
+                            "maintenance.order:read",
+                            "maintenance.order:create",
+                            "maintenance.order:update",
+                            "maintenance.order:cancel",
+                            "manufacturing.work-center:read",
+                            "inventory.stock-balance:read",
                             "masterdata.item:read",
                             "masterdata.uom-conversion:read",
                             "masterdata.org-unit:read",

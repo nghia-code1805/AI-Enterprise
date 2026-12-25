@@ -17,7 +17,7 @@ Quy ước gốc: `CLAUDE.md` (mục Flyway), [`docs/db/quy-uoc.md`](../../../do
 | sales | `sal` | hr | `hr` |
 | purchasing | `pur` | accounting | `acc` |
 | inventory | `inv` | finance | `fin` |
-| | | reporting | `bi` |
+| maintenance | `mnt` | reporting | `bi` |
 
 Bảng thuộc module làm chủ dữ liệu (mục 5). Một migration chỉ chạm schema của thư mục chứa nó.
 

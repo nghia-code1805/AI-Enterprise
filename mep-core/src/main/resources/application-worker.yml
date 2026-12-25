@@ -73,6 +73,11 @@ mep:
     document-integrity:
       cron: "0 0 4 1 * *" # 04:00 ngày 1 hằng tháng: tính lại mã băm của chứng từ đã ghi sổ (mục 12.2, ADR 0044)
       lock-at-least-for: PT30S
+    # Việc theo lịch của module nghiệp vụ (ScheduledTenantTask, ADR 0064): mỗi việc một mục, thiếu cron thì worker không khởi động.
+    maintenance-due-orders:
+      cron: "0 15 0 * * *" # 00:15 hằng ngày: lập phiếu bảo trì tới hạn (ADR 0063)
+    time-punch-purge:
+      cron: "0 30 3 * * *" # 03:30 hằng ngày: xóa lượt quẹt quá 24 tháng (ADR 0062)
 
 # Cổng quản lý riêng cho số liệu Prometheus, health và probe (xem application-api.yml): không mở ra ngoài mạng nội bộ.
 management:

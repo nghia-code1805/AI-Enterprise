@@ -434,11 +434,17 @@ class AccessServiceIT {
         List<String> directorCodes =
                 as(admin, tenant, user, () -> service.getRole(director)).permissionCodes();
 
-        assertThat(first).isEqualTo(13);
+        assertThat(first).isEqualTo(14);
         assertThat(second).isZero();
         assertThat(names.names())
-                .hasSize(13)
-                .contains("Kế toán trưởng", "Thủ quỹ", "Trưởng phòng nhân sự", "Nhân viên chất lượng", "Giám đốc");
+                .hasSize(14)
+                .contains(
+                        "Kế toán trưởng",
+                        "Thủ quỹ",
+                        "Trưởng phòng nhân sự",
+                        "Nhân viên chất lượng",
+                        "Nhân viên bảo trì",
+                        "Giám đốc");
         assertThat(directorCodes).contains("platform.user-role:approve", "sales.order:approve");
     }
 

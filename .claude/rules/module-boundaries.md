@@ -29,12 +29,13 @@ Quy tắc bắt buộc ở `CLAUDE.md` gốc ("Quy tắc module"); file này nó
 - `hr`: `platform`, `platform :: kernel`, `masterdata`; không bao giờ khai `manufacturing` (ADR 0054); tiền khoán đọc qua cổng `PieceworkSource` ở gói gốc `hr` do `manufacturing` cài (ADR 0058). `manufacturing`: như `hr` cộng `inventory`, `inventory :: events` (lát 1) và gói gốc `hr` để tra nhân viên (lát 2); gói gốc `sales` để đọc đơn bán chưa giao (`SalesApi`) và gói gốc `purchasing` để đọc hàng đang về và lập đề nghị mua nháp (`PurchasingApi`), cho MRP (ADR 0053); `sales`, `purchasing` không bao giờ khai `manufacturing`; không khai `accounting`.
 - `reporting`: `platform`, `platform :: kernel`, `masterdata` (tên đơn vị trong phạm vi được xem); đọc số liệu của module khác bằng view của `bi` (ADR 0060), không gọi API của chúng; không module nào khai `reporting`
 - `quality`: `platform`, `platform :: kernel`, `masterdata`, gói gốc `inventory` (cài cổng `ReceiptInspection`, đọc `InventoryApi.moveLine`) và gói gốc `manufacturing` (`ManufacturingApi.operation`); không module nào khai `quality` (ADR 0055).
+- `maintenance`: `platform`, `platform :: kernel`, `masterdata`, gói gốc `manufacturing` (trung tâm công việc, giờ máy) và gói gốc `accounting` (đọc thẻ tài sản cố định, được phép vì `accounting` không phụ thuộc nó); không module nào khai `maintenance`, cần dữ liệu bảo trì thì khai cổng để nó cài (ADR 0063).
 - Các module còn lại chưa giới hạn bằng `allowedDependencies`, nhưng vẫn theo chiều nghiệp vụ → masterdata → platform và không tạo vòng.
 - `"sales"` trong `allowedDependencies` chỉ mở gói gốc; gói events cần ghi riêng `"sales :: events"`.
 
 ## Bẫy thường gặp
 
 - Module trong danh sách trên gọi `AccountingApi` hoặc dùng `accounting.events` → vòng phụ thuộc. Cách xử lý: đảo phụ thuộc + ADR (skill `mep-module-boundary`).
-- Thêm gói cấp 1 mới dưới `vn.mep` trong `mep-core` mà không có `@ApplicationModule` → `ModularityTests` fail. Không thêm module ngoài 11 module khi chưa có ADR.
+- Thêm gói cấp 1 mới dưới `vn.mep` trong `mep-core` mà không có `@ApplicationModule` → `ModularityTests` fail. Không thêm module ngoài 12 module khi chưa có ADR.
 - Spring `ApplicationEventPublisher` không thay cho outbox: sự kiện hạch toán và tích hợp luôn đi qua `plt.outbox_event` (ADR 0002).
 - Sau khi sửa `package-info.java`, thêm phụ thuộc mới hoặc chuyển lớp giữa các gói: chạy `/modularity`.

@@ -1,7 +1,7 @@
 import { MODULE_CATALOG } from './app.modules';
 
 describe('MODULE_CATALOG', () => {
-  it('đủ 11 phân hệ của đặc tả với nhãn tiếng Việt', () => {
+  it('đủ 12 phân hệ của đặc tả với nhãn tiếng Việt', () => {
     expect(MODULE_CATALOG.map((m) => [m.code, m.label])).toEqual([
       ['platform', 'Quản trị hệ thống'],
       ['masterdata', 'Danh mục'],
@@ -14,6 +14,7 @@ describe('MODULE_CATALOG', () => {
       ['quality', 'Chất lượng'],
       ['hr', 'Nhân sự'],
       ['reporting', 'Báo cáo'],
+      ['maintenance', 'Bảo trì'],
     ]);
   });
 
@@ -30,6 +31,7 @@ describe('MODULE_CATALOG', () => {
       quality: 3,
       hr: 4,
       reporting: 5,
+      maintenance: 5,
     });
   });
 

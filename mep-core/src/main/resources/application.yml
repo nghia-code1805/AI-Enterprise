@@ -63,7 +63,7 @@ spring:
     password: ${MEP_DB_MIGRATION_PASSWORD:mep_owner}
     # Mỗi module một schema và một thư mục migration (docs/adr/0005).
     # Bảng lịch sử Flyway nằm ở schema đầu tiên (plt). Migration luôn ghi rõ tên schema.
-    schemas: plt,md,sal,pur,inv,mfg,qms,hr,acc,fin,bi
+    schemas: plt,md,sal,pur,inv,mfg,qms,hr,acc,fin,bi,mnt
     create-schemas: true
     locations:
       - classpath:db/migration/plt
@@ -77,6 +77,7 @@ spring:
       - classpath:db/migration/acc
       - classpath:db/migration/fin
       - classpath:db/migration/bi
+      - classpath:db/migration/mnt
   modulith:
     # Chỉ gói có @ApplicationModule mới là module. Cần vì mep-contracts (vn.mep.contracts) cũng nằm dưới vn.mep
     # nhưng không phải module của lõi. ModularityTests chặn gói cấp 1 nào trong mep-core quên khai báo.

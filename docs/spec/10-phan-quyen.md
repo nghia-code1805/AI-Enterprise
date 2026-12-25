@@ -21,6 +21,7 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 | Thủ kho | Phiếu nhập, xuất, chuyển, kiểm kê ở kho được giao | Sửa đơn giá; sửa tồn không qua phiếu |
 | Quản đốc, kế hoạch | Lệnh sản xuất, báo công đoạn, yêu cầu cấp NVL | Xuất kho trực tiếp |
 | Nhân viên chất lượng | Tiêu chuẩn kiểm tra, phiếu kiểm tra, lập phiếu xử lý lỗi (NCR) | Xác nhận nhập kho; duyệt cách xử lý hàng lỗi |
+| Nhân viên bảo trì | Thiết bị, chỉ số giờ máy, kế hoạch và phiếu bảo trì | Xuất kho phụ tùng |
 | Nhân sự | Hồ sơ, chấm công, tính lương | Duyệt chi lương |
 | Trưởng phòng nhân sự | Duyệt hợp đồng, bảng công, nghỉ phép, tạm ứng, bảng lương (cấp một) | Lập bảng lương; duyệt chi lương |
 | Kế toán viên | Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi | Khóa hoặc mở kỳ |

@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -63,6 +64,7 @@ public class JobRunner {
     private final Clock clock;
     private final MeterRegistry meters;
     private final String instanceId;
+    private final Set<String> registered = ConcurrentHashMap.newKeySet();
 
     public JobRunner(WorkerScope scope, JobRunStore store, Clock clock, MeterRegistry meters) {
         this.scope = scope;
@@ -78,9 +80,15 @@ public class JobRunner {
      * sẽ vô hình nếu chuỗi {@code failure} chỉ xuất hiện lúc đó. Job gọi hàm này ở constructor với tên của mình; gọi lại vô hại.
      */
     public void register(String jobName) {
+        registered.add(jobName);
         resultCounter(jobName, "success");
         resultCounter(jobName, "failure");
         durationTimer(jobName);
+    }
+
+    /** Tên này đã có job nào đăng ký chưa. */
+    public boolean isRegistered(String jobName) {
+        return registered.contains(jobName);
     }
 
     /**

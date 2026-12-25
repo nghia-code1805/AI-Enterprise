@@ -30,7 +30,7 @@ class ModularityTests {
     }
 
     @Test
-    void coreHasExactlyTheElevenModulesOfTheSpec() {
+    void coreHasExactlyTheTwelveModulesOfTheSpec() {
         assertThat(moduleIdentifiers())
                 .containsExactlyInAnyOrder(
                         "platform",
@@ -43,7 +43,8 @@ class ModularityTests {
                         "hr",
                         "accounting",
                         "finance",
-                        "reporting");
+                        "reporting",
+                        "maintenance");
     }
 
     /** Gói cấp 1 thiếu @ApplicationModule sẽ không được kiểm tra ranh giới, nên không được phép tồn tại. */

@@ -294,6 +294,19 @@ public final class MepArchitectureRules {
                             + " (mục 9.2; ADR 0002)")
             .allowEmptyShould(true);
 
+    /** Module nghiệp vụ khai việc theo lịch qua {@code ScheduledTenantTask}, không tự đặt lịch (ADR 0064). */
+    public static final ArchRule SCHEDULED_ONLY_IN_PLATFORM = noMethods()
+            .that()
+            .areDeclaredInClassesThat()
+            .resideOutsideOfPackage("vn.mep.platform..")
+            .should()
+            .beMetaAnnotatedWith(Scheduled.class)
+            .orShould()
+            .beMetaAnnotatedWith(Schedules.class)
+            .because("job tự viết ở module dễ thiếu khóa, job_run, danh tính hệ thống hay phạm vi tenant;"
+                    + " cài platform.kernel.ScheduledTenantTask để platform chạy hộ (ADR 0064)")
+            .allowEmptyShould(true);
+
     /**
      * Mọi lịch {@code @Scheduled} có {@code cron} phải khai {@code zone} không rỗng. Không khai thì Spring dùng múi giờ
      * của JVM: worker chạy trong container UTC sẽ chạy job "02:30 hằng ngày" lúc 09:30 giờ Việt Nam, giữa giờ làm việc.
@@ -470,6 +483,7 @@ public final class MepArchitectureRules {
             NO_SYSTEM_CLOCK,
             CONTROLLERS_ONLY_IN_API_PROFILE,
             SCHEDULED_ONLY_IN_WORKER_PROFILE,
+            SCHEDULED_ONLY_IN_PLATFORM,
             SCHEDULED_CRON_HAS_ZONE,
             CONTROLLERS_DO_NOT_USE_REPOSITORIES,
             NO_FIELD_INJECTION,

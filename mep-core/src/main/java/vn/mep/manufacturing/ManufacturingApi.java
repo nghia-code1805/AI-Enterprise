@@ -1,5 +1,7 @@
 package vn.mep.manufacturing;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
@@ -33,4 +35,16 @@ public interface ManufacturingApi {
      * {@code month} và chưa có phiếu kho nào tới cuối tháng thì không có.
      */
     List<ProductionActivity> activity(YearMonth month);
+
+    /** Trung tâm công việc ở mọi trạng thái; trống khi tenant không có. */
+    Optional<WorkCenterInfo> workCenter(UUID workCenterId);
+
+    /** Id trung tâm công việc theo mã, không phân biệt hoa thường, ở mọi trạng thái; cho mẫu nhập. */
+    Optional<UUID> workCenterIdByCode(String code);
+
+    /** Trung tâm công việc; {@code orgUnitId} là phân xưởng của nó. */
+    record WorkCenterInfo(UUID id, String code, String name, UUID orgUnitId, boolean active) {}
+
+    /** Giờ máy của trung tâm trên các phiếu báo công đoạn đã ghi sổ có ngày sau {@code after}; phiếu đảo trừ lại. */
+    BigDecimal machineHours(UUID workCenterId, LocalDate after);
 }

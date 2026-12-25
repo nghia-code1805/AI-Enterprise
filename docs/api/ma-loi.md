@@ -387,6 +387,21 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-BI-UNAVAILABLE` | 503 | Báo cáo tạm thời không xem được | Bản sao đọc không với tới, câu truy vấn quá 15 giây hoặc bị bản sao hủy (ADR 0060). Phần khác của hệ thống vẫn chạy. | Cho thử lại sau ít phút; không chặn các màn hình khác. |
 | `MEP-BI-TOO-LARGE` | 422 | Báo cáo quá lớn | Báo cáo có hơn 10.000 dòng nhóm. | Nhắc thu hẹp khoảng ngày hoặc lọc thêm. |
 
+## Mã lỗi của bảo trì (nhóm `MNT`)
+
+`vn.mep.maintenance.internal.MaintenanceErrorCode`.
+
+| Mã | HTTP | Tiêu đề | Khi nào | Giao diện nên |
+|---|---|---|---|---|
+| `MEP-MNT-CODE-TAKEN` | 409 | Mã đã được dùng | Khai thiết bị hoặc kế hoạch bảo trì trùng mã (không phân biệt hoa thường). | Đánh dấu ô mã. |
+| `MEP-MNT-EQUIPMENT-INVALID` | 422 | Thiết bị không hợp lệ | Đơn vị, trung tâm công việc hoặc thẻ tài sản không dùng được; đơn vị không phải phân xưởng của trung tâm; thêm máy thứ hai vào trung tâm đang có kế hoạch tính giờ theo phiếu báo, hoặc chuyển máy đó đi nơi khác. | Hiện `errors[]` ở từng ô. |
+| `MEP-MNT-EQUIPMENT-IN-USE` | 409 | Thiết bị còn việc dở | Ngừng dùng thiết bị còn phiếu bảo trì đang mở. | Dẫn tới phiếu đang mở của thiết bị. |
+| `MEP-MNT-METER-READING-INVALID` | 422 | Chỉ số giờ máy không hợp lệ | Chỉ số nhỏ hơn dòng trước hoặc lớn hơn dòng sau, ngày ở tương lai, thay đồng hồ vào giữa; loại dòng không phải sau cùng hoặc đang là mốc của một lần bảo trì. | Hiện `errors[]` ở từng ô. |
+| `MEP-MNT-PLAN-INVALID` | 422 | Kế hoạch bảo trì không hợp lệ | Thiếu chu kỳ, nguồn giờ không khớp, báo trước không ngắn hơn chu kỳ, thiết bị chưa có chỉ số đồng hồ, trung tâm có nhiều máy. | Hiện `errors[]` ở từng ô. |
+| `MEP-MNT-ORDER-INVALID` | 422 | Phiếu bảo trì không hợp lệ | Thiết bị hoặc kế hoạch không dùng được; ngày làm xong ở tương lai hoặc trước lần làm gần nhất; thiếu chỉ số đồng hồ khi hoàn thành. | Hiện `errors[]` ở từng ô. |
+| `MEP-MNT-ORDER-ALREADY-OPEN` | 409 | Kế hoạch đã có phiếu đang mở | Lập sớm phiếu của kế hoạch đang có phiếu mở, kể cả phiếu hệ thống vừa lập. | Dẫn tới phiếu đang mở. |
+| `MEP-MNT-ORDER-CLOSED` | 409 | Phiếu bảo trì đã đóng | Sửa, hoàn thành hoặc hủy phiếu đã hoàn thành hay đã hủy. | Tải lại phiếu. |
+
 ## Quy tắc đặt mã cho module
 
 - Dạng `MEP-<NHÓM>-<TÊN>`, khớp `^MEP-[A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)*$`; toàn hệ thống không trùng mã.

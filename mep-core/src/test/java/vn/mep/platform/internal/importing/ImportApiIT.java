@@ -254,7 +254,7 @@ class ImportApiIT {
                 // trình và lệnh đang làm
                 // của
                 // manufacturing.
-                .andExpect(jsonPath("$.length()").value(26))
+                .andExpect(jsonPath("$.length()").value(28))
                 .andExpect(jsonPath("$[?(@.kind=='ITEM')].columns[0].name").value("code"));
         mvc.perform(get("/api/import-templates/CUSTOMER?format=csv").with(user(tenant)))
                 .andExpect(status().isOk())

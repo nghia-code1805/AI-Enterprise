@@ -1,6 +1,6 @@
 import { InjectionToken } from '@angular/core';
 
-/** Một phân hệ nghiệp vụ (một trong 11 module của lõi) trong menu và route của giao diện. */
+/** Một phân hệ nghiệp vụ (một trong 12 module của lõi) trong menu và route của giao diện. */
 export interface MepModuleInfo {
   /** Mã module của lõi: đường dẫn `/<code>`, tiền tố mã quyền `<code>.` và tên thư mục `features/<code>`. */
   readonly code: string;

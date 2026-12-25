@@ -18,6 +18,7 @@ import vn.mep.platform.internal.integration.IntegrationJobStore.ClaimedJob;
 import vn.mep.platform.internal.integration.IntegrationJobStore.JobCount;
 import vn.mep.platform.internal.job.JobRunner;
 import vn.mep.platform.internal.job.WorkerScope;
+import vn.mep.platform.internal.tenant.TenantSweep;
 import vn.mep.platform.kernel.BusinessException;
 
 /**

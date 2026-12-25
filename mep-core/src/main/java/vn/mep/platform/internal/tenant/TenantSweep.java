@@ -1,16 +1,15 @@
-package vn.mep.platform.internal.integration;
+package vn.mep.platform.internal.tenant;
 
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
-import vn.mep.platform.internal.tenant.TenantDirectory;
 
-/** Đi qua mọi tenant đang hoạt động theo trang. */
+/** Đi qua mọi tenant đang hoạt động theo trang; dùng cho job chạy theo từng tenant. */
 @Component
 @Profile("worker")
-class TenantSweep {
+public class TenantSweep {
 
     private final TenantDirectory directory;
 
@@ -18,7 +17,7 @@ class TenantSweep {
         this.directory = directory;
     }
 
-    void forEachActive(Consumer<UUID> action) {
+    public void forEachActive(Consumer<UUID> action) {
         UUID after = null;
         while (true) {
             List<UUID> tenants = directory.activeTenantIds(after, TenantDirectory.MAX_BATCH);

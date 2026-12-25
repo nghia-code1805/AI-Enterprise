@@ -25,6 +25,7 @@ const FEATURES: Record<ModuleCode, () => Promise<Routes>> = {
   quality: () => import('./features/quality/quality.routes').then((m) => m.QUALITY_ROUTES),
   hr: () => import('./features/hr/hr.routes').then((m) => m.HR_ROUTES),
   reporting: () => import('./features/reporting/reporting.routes').then((m) => m.REPORTING_ROUTES),
+  maintenance: () => import('./features/maintenance/maintenance.routes').then((m) => m.MAINTENANCE_ROUTES),
 };
 
 /**

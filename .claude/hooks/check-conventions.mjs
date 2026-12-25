@@ -23,7 +23,7 @@ const MIGRATION_DIR = 'mep-core/src/main/resources/db/migration';
 /** Module của lõi → schema PostgreSQL (CLAUDE.md, bảng module). */
 const SCHEMA_OF = {
   platform: 'plt', masterdata: 'md', sales: 'sal', purchasing: 'pur', inventory: 'inv',
-  manufacturing: 'mfg', quality: 'qms', hr: 'hr', accounting: 'acc', finance: 'fin', reporting: 'bi',
+  manufacturing: 'mfg', quality: 'qms', hr: 'hr', accounting: 'acc', finance: 'fin', reporting: 'bi', maintenance: 'mnt',
 };
 const SCHEMAS = Object.values(SCHEMA_OF);
 /** Module mà accounting phụ thuộc `events` → không được phụ thuộc ngược accounting (vòng phụ thuộc). */
@@ -152,7 +152,7 @@ function checkJava(rel, src) {
     const cross = new Set();
     for (const lit of literals) {
       if (!/\b(?:select|insert|update|delete|from|join)\b/i.test(lit.text)) continue;
-      for (const m of lit.text.matchAll(/\b(plt|md|sal|pur|inv|mfg|qms|hr|acc|fin|bi)\.([a-z_][a-z0-9_]*)\b(?!\s*\()/gi)) {
+      for (const m of lit.text.matchAll(/\b(plt|md|sal|pur|inv|mfg|qms|hr|acc|fin|bi|mnt)\.([a-z_][a-z0-9_]*)\b(?!\s*\()/gi)) {
         if (m[1].toLowerCase() !== own) cross.add(`${lineOf(lit.index)} (${m[0]})`);
       }
     }

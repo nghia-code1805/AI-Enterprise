@@ -14,7 +14,7 @@ src/app/
 ├── core/         cấu hình chạy, auth, chuỗi HTTP, lỗi, polling, phiên và quyền, state (withPagedList, withDocument), shell
 ├── shared/       decimal (chỗ duy nhất tính tiền), định dạng vi-VN, *mepCan, kiểu chứng từ, hợp đồng Notifier
 │   └── ui/       mep-ui: lớp duy nhất import PrimeNG; cổng @ui (index.ts) và @ui/shell (shell.ts)
-├── features/     11 phân hệ, nạp lazy (features/<module>/)
+├── features/     12 phân hệ, nạp lazy (features/<module>/)
 └── dev/          /dev/showcase, chỉ có ở bản dev
 ```
 

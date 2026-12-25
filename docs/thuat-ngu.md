@@ -154,6 +154,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cách suy ra công từ lượt quẹt / công suy ra của một ngày | `PunchSetting` / `PunchedDay` | `hr.punch_setting` | hr |
 | Lượt quẹt máy tự gửi: thân gateway chuyển / số đếm trả về | `TimePunchBatch` / `TimePunchReceipt` | (`mep-contracts`) `hr.time_punch` | hr |
 | Máy chấm công / thẻ chấm công / phân ca / lượt quẹt thẻ | `TimeClock` / `TimeCard` / `ShiftAssignment` / `TimePunch` | `hr.time_clock`, `hr.time_card`, `hr.shift_assignment`, `hr.time_punch` | hr |
+| Thiết bị / chỉ số giờ máy | `Equipment` / `MeterReading` | `mnt.equipment`, `mnt.meter_reading` | maintenance |
+| Kế hoạch bảo trì / phiếu bảo trì | `MaintenancePlan` / `MaintenanceOrder` | `mnt.maintenance_plan`, `mnt.maintenance_order` | maintenance |
+| Việc theo lịch của module nghiệp vụ | `ScheduledTenantTask`, `TenantTaskRunner` | `plt.job_run` | platform |
 | Lịch làm việc của một tháng / loại ngày | `WorkCalendar` / `DayType` | cột `day_type` của `hr.timesheet_line` | hr |
 | Bảng chấm công (`TIMESHEET`, số `BCC`) / dòng công | `Timesheet` / `TimesheetLine` | `hr.timesheet`, `hr.timesheet_line` | hr |
 | Đơn nghỉ (`LEAVE_REQUEST`, số `DNP`) / số ngày phép năm | `LeaveRequest` / `LeaveEntitlement` | `hr.leave_request`, `hr.leave_entitlement` | hr |

@@ -6,11 +6,18 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -46,5 +53,35 @@ class ApiSchemaNamesTest {
                 .as(
                         "tên kiểu lồng trong controller trùng nhau: đặt tên có tiền tố của tài nguyên (OrgUnitCreateRequest)")
                 .isEmpty();
+    }
+
+    /** Enum gộp như record: hai enum cùng tên ngắn thì API của phân hệ này ghi giá trị của phân hệ kia. */
+    @Test
+    void enumsSeenByTheApiHaveUniqueSimpleNames() {
+        Set<JavaClass> seen = new HashSet<>();
+        Deque<JavaClass> open = new ArrayDeque<>();
+        PRODUCTION.stream()
+                .filter(c -> c.isAnnotatedWith(RestController.class))
+                .flatMap(c -> c.getMethods().stream())
+                .filter(m -> m.isMetaAnnotatedWith(RequestMapping.class))
+                .flatMap(m -> Stream.concat(Stream.of(m.getReturnType()), m.getParameterTypes().stream()))
+                .flatMap(type -> type.getAllInvolvedRawTypes().stream())
+                .forEach(open::add);
+        while (!open.isEmpty()) {
+            JavaClass type = open.pop().getBaseComponentType();
+            if (type.getPackageName().startsWith("vn.mep") && seen.add(type) && type.isRecord()) {
+                type.getFields().forEach(field -> open.addAll(field.getType().getAllInvolvedRawTypes()));
+            }
+        }
+        Map<String, Set<String>> byName = new TreeMap<>();
+        seen.stream()
+                .filter(JavaClass::isEnum)
+                .forEach(type -> byName.computeIfAbsent(type.getSimpleName(), name -> new TreeSet<>())
+                        .add(type.getName()));
+
+        assertThat(byName).containsKey("MaintenanceOrderKind");
+        assertThat(byName.values())
+                .as("enum trùng tên ngắn ở API: đặt tên có tiền tố của tài nguyên (MaintenanceOrderKind)")
+                .allSatisfy(classes -> assertThat(classes).hasSize(1));
     }
 }

@@ -8,7 +8,7 @@ argument-hint: "<tên quyết định>"
 
 ## Khi nào bắt buộc có ADR
 
-- Đổi chiều phụ thuộc module, thêm module ngoài 11 module, đảo phụ thuộc với accounting (hệ quả ADR 0003).
+- Đổi chiều phụ thuộc module, thêm module ngoài 12 module, đảo phụ thuộc với accounting (hệ quả ADR 0003).
 - Chốt một mục trong "Điểm chưa chốt" của `.claude/CLAUDE.md`.
 - Làm khác đặc tả hoặc khác một ADR đã chấp nhận.
 - Đưa thêm hạ tầng/công nghệ (broker, cache, thư viện lớn), đổi nhánh Spring Boot.

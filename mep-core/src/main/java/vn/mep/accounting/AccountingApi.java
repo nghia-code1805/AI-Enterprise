@@ -1,15 +1,25 @@
 package vn.mep.accounting;
 
+import java.util.Optional;
+import java.util.UUID;
+
 /**
  * API công khai của module <b>Kế toán</b>: module khác chỉ được dùng interface này
- * và các kiểu trong gói {@code events}, không chạm vào {@code internal}.
+ * và các kiểu trong gói {@code events}, không chạm vào {@code internal}. Mọi hàm gọi trong transaction, không kiểm quyền: người gọi đã
+ * kiểm quyền của mình.
  * <p>
- * Chưa có phương thức; thêm dần khi làm GĐ 1. Dự kiến cung cấp:
- * <ul>
- *   <li>hệ thống tài khoản (cho cấu hình và giao diện);</li>
- *   <li>trạng thái kỳ kế toán (còn mở hay đã khóa).</li>
- * </ul>
- * <p>
- * <b>Lưu ý:</b> Accounting phụ thuộc {@code events} của sales, purchasing, inventory, manufacturing, hr, finance. Các module đó KHÔNG được gọi interface này (sẽ tạo vòng phụ thuộc, ModularityTests báo lỗi); cách xử lý xem CLAUDE.md, mục "Bẫy đã biết".
+ * <b>Lưu ý:</b> Accounting phụ thuộc {@code events} của sales, purchasing, inventory, manufacturing, hr, finance. Các module đó KHÔNG được
+ * gọi interface này (sẽ tạo vòng phụ thuộc, ModularityTests báo lỗi); cách xử lý xem CLAUDE.md, mục "Bẫy đã biết". Module mà accounting
+ * không phụ thuộc thì gọi được: hiện là {@code maintenance} (ADR 0063).
  */
-public interface AccountingApi {}
+public interface AccountingApi {
+
+    /** Thẻ tài sản cố định của tenant hiện tại; trống khi không có. */
+    Optional<FixedAssetInfo> fixedAsset(UUID fixedAssetId);
+
+    /** Id thẻ tài sản cố định theo mã, không phân biệt hoa thường; cho mẫu nhập. */
+    Optional<UUID> fixedAssetIdByCode(String code);
+
+    /** Thẻ tài sản cố định. */
+    record FixedAssetInfo(UUID id, String code, String name) {}
+}

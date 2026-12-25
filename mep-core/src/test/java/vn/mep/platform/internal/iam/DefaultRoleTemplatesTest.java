@@ -8,11 +8,11 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import vn.mep.platform.internal.iam.DefaultRoleTemplates.Template;
 
-/** Mười ba vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
+/** Mười bốn vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
 class DefaultRoleTemplatesTest {
 
     @Test
-    void hasTheThirteenRolesOfSpecSectionTenTwoWithUniqueNames() {
+    void hasTheFourteenRolesOfSpecSectionTenTwoWithUniqueNames() {
         List<String> names =
                 DefaultRoleTemplates.ALL.stream().map(Template::name).toList();
 
@@ -25,6 +25,7 @@ class DefaultRoleTemplatesTest {
                         "Thủ kho",
                         "Quản đốc, kế hoạch",
                         "Nhân viên chất lượng",
+                        "Nhân viên bảo trì",
                         "Nhân sự",
                         "Trưởng phòng nhân sự",
                         "Kế toán viên",

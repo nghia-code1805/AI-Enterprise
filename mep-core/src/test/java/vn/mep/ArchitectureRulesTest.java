@@ -16,6 +16,7 @@ import static vn.mep.MepArchitectureRules.NO_SPRING_DATA_PAGING_IN_CONTROLLERS;
 import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
 import static vn.mep.MepArchitectureRules.ROUNDING_ONLY_IN_AMOUNTS;
 import static vn.mep.MepArchitectureRules.SCHEDULED_CRON_HAS_ZONE;
+import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_PLATFORM;
 import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_WORKER_PROFILE;
 import static vn.mep.MepArchitectureRules.TENANT_NOT_FROM_REQUEST;
 import static vn.mep.MepArchitectureRules.TENANT_SCOPE_ONLY_IN_ENTRY_POINTS;
@@ -124,6 +125,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import vn.mep.platform.internal.document.fixture.DocumentLifecycleFixture;
 import vn.mep.platform.internal.security.fixture.SecurityEntryPointFixture;
+import vn.mep.platform.internal.web.idempotency.IdempotencyPurgeJob;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.DocumentEntity;
 
@@ -492,6 +494,14 @@ class ArchitectureRulesTest {
     void cronWithoutZoneIsRejected() {
         assertThat(violates(SCHEDULED_CRON_HAS_ZONE, ArchFixtures.CronJobWithoutZone.class))
                 .isTrue();
+    }
+
+    @Test
+    void moduleCannotScheduleItsOwnJob() {
+        assertThat(violates(SCHEDULED_ONLY_IN_PLATFORM, ArchFixtures.CronJobWithZone.class))
+                .isTrue();
+        assertThat(violates(SCHEDULED_ONLY_IN_PLATFORM, IdempotencyPurgeJob.class))
+                .isFalse();
     }
 
     @Test

@@ -20,8 +20,8 @@
 |---|---|
 | `mnt.equipment` | Mã, tên, đơn vị, trung tâm công việc, thẻ TSCĐ, số máy của hãng, ngày đưa vào dùng, trạng thái |
 | `mnt.meter_reading` | Chỉ số đồng hồ giờ máy: ngày, chỉ số, giờ cộng dồn; dòng thay đồng hồ. Chỉ thêm |
-| `mnt.plan` | Kế hoạch: thiết bị, việc phải làm, số ngày, số giờ, nguồn giờ, báo trước mấy ngày, lần làm gần nhất, ngày tới hạn, trạng thái |
-| `mnt.plan_part` | Phụ tùng dự kiến của kế hoạch |
+| `mnt.maintenance_plan` | Kế hoạch: thiết bị, việc phải làm, số ngày, số giờ, nguồn giờ, báo trước mấy ngày, lần làm gần nhất, ngày tới hạn, trạng thái |
+| `mnt.maintenance_plan_part` | Phụ tùng dự kiến của kế hoạch |
 | `mnt.maintenance_order` | Phiếu bảo trì: mã, loại, thiết bị, kế hoạch, ngày tới hạn, ngày dự kiến làm, số giờ dự kiến, kho lấy phụ tùng, kết quả, trạng thái |
 | `mnt.order_part` | Phụ tùng cần: mặt hàng, số lượng, tài khoản chi phí, số đã xuất |
 | `mnt.order_part_issue` | Mỗi dòng phiếu xuất đã ghi sổ một dòng, kèm giá trị; phiếu đảo mang số âm. Chỉ thêm |
@@ -57,6 +57,9 @@ Trung tâm có nhiều máy thì phiếu báo không cho biết máy nào chạy
 - Giờ tính từ **ngày sau** lần làm gần nhất. Phiếu báo nhập muộn cho ngày trước đó không tính.
 - Chỉ số đồng hồ không được giảm. Thay đồng hồ thì ghi một dòng gồm chỉ số cuối của đồng hồ cũ và chỉ số đầu của đồng hồ mới; giờ cộng dồn không mất.
 - Lần làm tính từ **ngày làm xong thật**, không từ ngày tới hạn. Làm sớm hay muộn thì kỳ sau dời theo.
+- Báo trước phải ngắn hơn chu kỳ, nếu không phiếu của kỳ sau hiện ra ngay đêm phiếu này đóng.
+- Kế hoạch theo đồng hồ cần thiết bị đã có chỉ số ở ngày làm gần nhất hoặc trước đó.
+- Chỉ số ghi bổ sung vào giữa được, miễn nằm giữa hai dòng kề. Gõ sai thì loại dòng sau cùng kèm lý do; dòng đang là mốc của một lần bảo trì thì không loại được.
 - Kiểm định an toàn theo luật có hạn cố định thì sửa tay ngày tới hạn của kế hoạch sau mỗi lần làm **[CM]**.
 
 ## 5. Phiếu bảo trì (BT-3)
@@ -73,6 +76,7 @@ Trạng thái: `OPEN` → `DONE` hoặc `CANCELLED`. Hai trạng thái cuối kh
 - **Hoàn thành** (`POST …/{id}/complete`): ngày làm xong, việc đã làm, số giờ công của thợ (chỉ để xem, không quy tiền). Kế hoạch dùng đồng hồ thì phải nhập chỉ số lúc đó. Từ chối khi còn phiếu xuất phụ tùng chưa ghi sổ hoặc lần dừng máy của phiếu chưa đóng.
 - **Hủy** (`…/cancel`): lý do 10–500 ký tự, chưa có phụ tùng nào còn xuất. Phiếu định kỳ bị hủy là **bỏ qua kỳ này**: kỳ sau tính từ ngày hủy. Nếu không, đêm sau phiếu lại hiện ra.
 - Danh sách lọc được phiếu quá hạn.
+- Phiếu tới hạn theo giờ máy ghi hạn là ngày lập. Phiếu báo công đoạn bị đảo sau đó không rút phiếu đã lập; không cần làm nữa thì hủy.
 
 Việc theo lịch `maintenance-due-orders` chạy 00:15 mỗi ngày (ADR 0064), chép việc phải làm và phụ tùng dự kiến từ kế hoạch sang phiếu.
 

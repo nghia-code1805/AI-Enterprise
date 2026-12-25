@@ -4,7 +4,7 @@
  *
  *   node .claude/skills/mep-migration/scripts/new-migration.mjs <schema> <mo_ta_snake_case> [--table <ten_bang>] [--document] [--dry-run]
  *
- *   <schema>      một trong: plt md sal pur inv mfg qms hr acc fin bi
+ *   <schema>      một trong: plt md sal pur inv mfg qms hr acc fin bi mnt
  *   <mo_ta>       snake_case ASCII, ví dụ create_sales_order
  *   --table       thêm khung bảng nghiệp vụ theo docs/db/quy-uoc.md: id uuid, tenant_id, cột audit not null không default,
  *                 version bigint, RLS (enable + force + policy nullif), comment bảng
@@ -24,7 +24,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 
 const BASE = join(ROOT, 'mep-core', 'src', 'main', 'resources', 'db', 'migration');
 const MODULE_OF = {
   plt: 'platform', md: 'masterdata', sal: 'sales', pur: 'purchasing', inv: 'inventory',
-  mfg: 'manufacturing', qms: 'quality', hr: 'hr', acc: 'accounting', fin: 'finance', bi: 'reporting',
+  mfg: 'manufacturing', qms: 'quality', hr: 'hr', acc: 'accounting', fin: 'finance', bi: 'reporting', mnt: 'maintenance',
 };
 
 const args = process.argv.slice(2);

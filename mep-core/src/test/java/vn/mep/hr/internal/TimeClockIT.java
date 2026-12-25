@@ -17,6 +17,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -39,6 +40,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.security.ServiceClient;
+import vn.mep.platform.internal.task.TenantTaskRunner;
+import vn.mep.platform.kernel.ScheduledTenantTask;
 import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
@@ -91,6 +94,12 @@ class TimeClockIT {
 
     @Autowired
     MutableClock clock;
+
+    @Autowired
+    TenantTaskRunner tasks;
+
+    @Autowired
+    List<ScheduledTenantTask> scheduled;
 
     @BeforeEach
     void afterTheSampleWeek() {
@@ -636,6 +645,41 @@ class TimeClockIT {
 
     private static String batchBody(String key, String punches) {
         return "{\"deviceKeySha256\":\"" + sha256(key) + "\",\"punches\":[" + punches + "]}";
+    }
+
+    /** Lượt quẹt quá 24 tháng bị xóa (ADR 0062 mục 10); hàm database tự giữ hạn đó và chỉ chạm tenant của transaction. */
+    @Test
+    void punchesOlderThanTwentyFourMonthsArePurgedPerTenant() {
+        // Mốc của hàm là giờ của database, nên mọi ngày ở đây tính từ giờ thật.
+        ZonedDateTime today = ZonedDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        ZonedDateTime longAgo = today.minusMonths(25);
+        clock.setInstant(longAgo.plusDays(3).toInstant());
+        Company c = company();
+        Company other = company();
+        String old = PUNCH_HEADER + "MCC1,0001,%1$s,07:55\nMCC1,0001,%1$s,17:01\n".formatted(longAgo.toLocalDate());
+        load(c, "TIME_PUNCH", old);
+        load(other, "TIME_PUNCH", old);
+        clock.setInstant(today.toInstant());
+        load(c, "TIME_PUNCH", PUNCH_HEADER + "MCC1,0001," + today.minusDays(3).toLocalDate() + ",07:55\n");
+
+        String call = "select hr.purge_time_punches(%s, 100)";
+        assertThat(AsTenantUser.sqlState("mep_app", c.tenant(), call.formatted("now() - interval '23 months'")))
+                .as("mốc mới hơn 24 tháng")
+                .isEqualTo("22023");
+        assertThat(AsTenantUser.sqlState("mep_app", c.tenant(), "delete from hr.time_punch"))
+                .as("ứng dụng không tự xóa được")
+                .isEqualTo("42501");
+        assertThat(AsTenantUser.count("mep_app", c.tenant(), call.formatted("now() - interval '26 months'")))
+                .as("chưa có dòng nào cũ hơn 26 tháng")
+                .isZero();
+        assertThat(punchCount(c)).isEqualTo(3);
+
+        tasks.run(scheduled.stream()
+                .filter(task -> task.name().equals("time-punch-purge"))
+                .findFirst()
+                .orElseThrow());
+        assertThat(punchCount(c)).as("chỉ còn lượt mới").isEqualTo(1);
+        assertThat(punchCount(other)).isZero();
     }
 
     private Reply send(String key, String punches) {

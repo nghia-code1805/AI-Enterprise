@@ -42,7 +42,7 @@ mep/                         một Git repo, Maven multi-module
 │       ├── masterdata/      org, customer, supplier, item, warehouse
 │       ├── sales/  purchasing/  inventory/
 │       ├── manufacturing/   bom, routing, mrp, order, shopfloor
-│       ├── quality/  hr/
+│       ├── quality/  hr/  maintenance/
 │       ├── accounting/      gl, receivable, payable, asset, costing, tax
 │       ├── finance/         cash, bank, budget, loan
 │       └── reporting/       chỉ đọc, DataSource trỏ bản sao
@@ -56,7 +56,7 @@ sales/                       (mẫu bên trong một module)
 └── internal/                domain, web, infra — module khác không được chạm
 ```
 
-Tổng hợp module: 11 module trong lõi và 3 module Maven nằm ngoài lõi.
+Tổng hợp module: 12 module trong lõi và 3 module Maven nằm ngoài lõi.
 
 | Module | Nằm ở | Gói con | Schema | Việc chính |
 |---|---|---|---|---|
@@ -67,6 +67,7 @@ Tổng hợp module: 11 module trong lõi và 3 module Maven nằm ngoài lõi.
 | inventory | mep-core | movement, balance, lot, reservation, valuation | `inv` | Phiếu kho, tồn theo lô và vị trí, giữ hàng, giá xuất kho |
 | manufacturing | mep-core | bom, routing, mrp, order, shopfloor | `mfg` | Định mức, quy trình công nghệ, MRP, lệnh sản xuất, báo công đoạn |
 | quality | mep-core | inspection, ncr | `qms` | Kiểm tra đầu vào, trong quá trình, thành phẩm; xử lý hàng lỗi |
+| maintenance | mep-core | equipment, plan, order | `mnt` | Thiết bị, chỉ số giờ máy, kế hoạch và phiếu bảo trì |
 | hr | mep-core | personnel, timekeeping, payroll | `hr` | Hồ sơ, hợp đồng, chấm công, lương, bảo hiểm, thuế TNCN |
 | accounting | mep-core | gl, receivable, payable, asset, costing, tax | `acc` | Bộ hạch toán, sổ cái, công nợ, TSCĐ, giá thành, thuế, báo cáo tài chính |
 | finance | mep-core | cash, bank, budget, loan | `fin` | Thu chi, ngân hàng, dòng tiền, ngân sách, khoản vay |

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.internal.job.JobRunner;
 import vn.mep.platform.internal.job.WorkerScope;
+import vn.mep.platform.internal.tenant.TenantSweep;
 import vn.mep.platform.kernel.BusinessException;
 
 /**

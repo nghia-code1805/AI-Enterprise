@@ -53,7 +53,7 @@ class TenantProvisioningJobIT {
 
         job.run();
 
-        assertThat(roleNames(tenant)).hasSize(13).contains(DefaultRoleTemplates.ENTERPRISE_ADMIN, "Giám đốc");
+        assertThat(roleNames(tenant)).hasSize(14).contains(DefaultRoleTemplates.ENTERPRISE_ADMIN, "Giám đốc");
         assertThat(provisioned(tenant)).isTrue();
         Long finRcvRules = asTenant(
                 tenant,
@@ -107,7 +107,7 @@ class TenantProvisioningJobIT {
         job.run();
         job.run();
 
-        assertThat(roleNames(tenant)).hasSize(13);
+        assertThat(roleNames(tenant)).hasSize(14);
         Long users = asTenant(
                 tenant,
                 () -> tx.execute(s -> jdbc.sql("select count(*) from plt.app_user")
