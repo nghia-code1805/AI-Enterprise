@@ -73,3 +73,14 @@ Phương án đã loại:
   - bình quân cuối kỳ để sau.
 - **[CM]** Kế toán cần đối chiếu: phương pháp được phép theo TT99 và VAS 02; giá theo kho hay toàn doanh nghiệp.
 - Xem lại khi: có khách cần bình quân cuối kỳ hoặc giá đích danh, hoặc khóa dòng tồn thành nút thắt.
+
+## Cập nhật 2026-12-26: chuyển ô trong cùng kho và gợi ý lô (GĐ 5 lát 5)
+
+Chi tiết ở [bản thiết kế lát 5](../phases/gd5/thiet-ke-lat-5.md); người dùng duyệt cùng bản thiết kế đó.
+
+1. **Chuyển ô không phải phiếu kho.** Đổi vị trí của hàng trong cùng một kho ghi vào bảng chỉ thêm `inv.bin_transfer`, có hiệu lực ngay, một người làm, không duyệt, không số chứng từ. Nguyên tắc "tồn chỉ đổi qua phiếu kho" giữ nguyên với (mặt hàng, kho): số lượng, giá trị và lớp giá không đổi. Chỉ số theo (vị trí, lô) đổi.
+2. **Vẫn một nơi ghi tồn, một khóa.** Chuyển ô đi qua `StockLedger` và khóa cùng dòng tồn (mặt hàng, kho) như phiếu kho, nên không xen giữa một phiếu đang ghi sổ.
+3. **Gợi ý lô tách khỏi giá.** Hàng lấy ra theo hạn dùng; giá vẫn theo phương pháp của doanh nghiệp. Lấy lô khác gợi ý thì dòng phiếu ghi nhận, không chặn.
+4. **Dòng xuất lập từ chứng từ nguồn được dùng đơn vị cơ sở** thay cho đơn vị của nguồn. Nguồn vốn đã so và cộng số lượng theo đơn vị cơ sở.
+
+Phương án đã loại: dùng phiếu chuyển kho với kho đi trùng kho đến. Phiếu đó cần hai người và đòi hai kho khác nhau; cất hàng mỗi ngày hàng chục lần thì không ai làm.

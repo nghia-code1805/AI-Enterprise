@@ -296,3 +296,81 @@ Lần dừng của `M2` có 40 trong 72 giờ thuộc tháng 1, nên 18 × 40 / 
 | `TT2` | 1 | 150 | 4 + 2 = 6 | 0 | 150 / 156 = 96,15% |
 
 Số giờ đã báo ở bảng này đặt riêng để tính khả dụng, không nối với phiếu báo của mục 10.1.
+
+## 11. Kho nâng cao (lát 5)
+
+Cách tính ở [bản thiết kế lát 5](../thiet-ke-lat-5.md). Mọi số ở ngày 10/01/2027, kho `KHO1`.
+
+### 11.1 Tồn ban đầu
+
+Thứ tự đi lấy: `A-01` là 10, `A-02` 20, `A-03` 30, `A-04` 40, `A-05` 50, `A-06` 60. Các ô `B-01` tới `B-04` không khai.
+
+| Mặt hàng | Lô | Hạn dùng | Nhập lần đầu | Ô | Tồn |
+|---|---|---|---|---|---|
+| `SUA` (hộp; thùng = 24 hộp) | `L1` | 31/12/2026 | 01/10/2026 | `A-03` | 10 |
+| | `L2` | 20/01/2027 | 05/12/2026 | `A-02` | 30 |
+| | `L3` | 15/03/2027 | 02/12/2026 | `A-01` | 50 |
+| | `L3` | | | `A-04` | 20 |
+| | `L4` | 15/03/2027 | 20/12/2026 | `B-01` | 100 |
+| `VAI` (mét, theo lô, không hạn dùng) | `B1` | | 03/11/2026 | `B-03` | 40 |
+| | `A9` | | 01/12/2026 | `B-04` | 60 |
+| `OC` (cái, không theo lô) | | | | `A-04` | 500 |
+| | | | | chưa xếp ô | 300 |
+
+Tồn của kho: `SUA` 210, `VAI` 100, `OC` 800.
+
+### 11.2 Gợi ý khi xuất
+
+| Phiếu | Cần | Gợi ý theo thứ tự |
+|---|---|---|
+| `X1` (đơn bán 4 thùng `SUA`) | 96 hộp | `L2` ở `A-02` 30; `L3` ở `A-01` 50; `L3` ở `A-04` 16 |
+| `X2`, lập sau khi `X1` đã trình | 40 hộp `SUA` | `L3` ở `A-04` 4; `L4` ở `B-01` 36 |
+| `X3` | 600 `OC` | `A-04` 500; chưa xếp ô 100 |
+| Hỏi thử khi chưa có phiếu nào | 50 mét `VAI` | `B1` 40; `A9` 10 (theo ngày nhập, không theo tên lô) |
+| Hỏi thử khi chưa có phiếu nào | 300 hộp `SUA` | 200 hộp theo thứ tự trên, thiếu 100; 10 hộp nằm ở lô hết hạn |
+
+### 11.3 Ghi nhận lô khác gợi ý
+
+- `X1`, `X2` theo gợi ý: không dòng nào bị ghi nhận, dù duyệt `X2` trước `X1`.
+- `X1` theo gợi ý và đã ghi sổ, `X2` lấy 40 hộp `L4`: kho còn 4 hộp `L3`, nên ghi nhận `SKIPPED_EARLIER`, lô bị bỏ qua là `L3`.
+- Phiếu xuất hủy 10 hộp `L1`: ghi nhận `EXPIRED`.
+
+### 11.4 Danh sách lấy hàng của `X1`, `X2`, `X3`
+
+| Ô | Mặt hàng | Lô | Số lượng | Chia |
+|---|---|---|---|---|
+| `A-01` | `SUA` | `L3` | 50 | `X1` 50 |
+| `A-02` | `SUA` | `L2` | 30 | `X1` 30 |
+| `A-04` | `OC` | | 500 | `X3` 500 |
+| `A-04` | `SUA` | `L3` | 20 | `X1` 16, `X2` 4 |
+| `B-01` | `SUA` | `L4` | 36 | `X2` 36 |
+| chưa xếp ô | `OC` | | 100 | `X3` 100 |
+
+Tổng 736 = 96 + 40 + 600.
+
+### 11.5 Gợi ý ô cất hàng
+
+`A-01` là ô cố định của `SUA`, `A-05` là ô cố định của `VAI`. `A-05`, `A-06`, `B-02` đang trống; một phiếu nhập nháp nhắm tới `B-02`.
+
+Cất `SUA` lô `L4`: `A-01` (`FIXED`), `B-01` (`SAME_LOT`), `A-02`, `A-03`, `A-04` (`SAME_ITEM`), `A-06` (`EMPTY`). Không có `A-05` và `B-02`.
+
+### 11.6 Chuyển ô
+
+`X3` đang chờ duyệt, đã chọn 100 `OC` chưa xếp ô.
+
+- Chuyển 250 `OC` từ chưa xếp ô sang `A-06`: bị từ chối, chỉ còn chuyển được 200.
+- Chuyển 200: chưa xếp ô còn 100, `A-06` có 200, `A-04` vẫn 500. Tổng vẫn 800, giá trị tồn không đổi.
+- Sau đó duyệt `X3`: `A-04` và chưa xếp ô về 0, `A-06` còn 200, bằng tồn của kho 800 − 600.
+
+### 11.7 Cảnh báo
+
+Tính trên tồn ban đầu, với số đang giữ ở cột thứ ba.
+
+| Mặt hàng | Tồn | Đang giữ | Khả dụng | Tồn tối thiểu | Kết quả |
+|---|---|---|---|---|---|
+| `SUA` | 210 | 60 | 150 | 250 | Thiếu 100; 10 hộp ở lô hết hạn |
+| `OC` | 800 | 350 | 450 | 500 | Thiếu 50 |
+| `VAI` | 100 | 0 | 100 | 100 | Không cảnh báo (bằng mức) |
+| `KEO` (chưa từng nhập) | 0 | 0 | 0 | 20 | Thiếu 20 |
+
+Hạn dùng: `L1` quá hạn 10 ngày; `L2` còn 10 ngày; `L3`, `L4` còn 64 ngày. Báo trước 60 ngày thì hiện `L1`, `L2`; báo trước 90 ngày thì hiện cả bốn.
