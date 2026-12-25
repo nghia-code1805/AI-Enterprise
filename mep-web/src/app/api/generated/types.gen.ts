@@ -2005,7 +2005,7 @@ export type JournalVoucherWriteRequest = {
     orgUnitId: string;
 };
 
-export type Kind = 'MISSING_DAYS' | 'OVERTIME_MONTH' | 'OVERTIME_YEAR';
+export type Kind = 'MISSING_DAYS' | 'OVERTIME_MONTH' | 'OVERTIME_YEAR' | 'PUNCH_MISMATCH' | 'OVERTIME_NOT_PUNCHED';
 
 export type LaborCostReport = {
     costVisible: boolean;
@@ -4274,6 +4274,42 @@ export type ProductionSettingView = {
     overProductionPercent: string;
 };
 
+export type PunchFinding = {
+    issue: PunchIssue;
+    minutes: number | null;
+};
+
+export type PunchIssue = 'NO_SHIFT' | 'SHIFT_INCOMPLETE' | 'NO_PUNCH' | 'MISSING_PUNCH' | 'OUTSIDE_SHIFT' | 'LATE' | 'EARLY_LEAVE' | 'OVERSTAY' | 'WORKED_ON_DAY_OFF' | 'PUNCH_ON_LEAVE';
+
+export type PunchSettingRequest = {
+    duplicateMinutes: number;
+    graceMinutes: number;
+    overtimeMinMinutes: number;
+    roundingMinutes: number;
+};
+
+export type PunchSettingView = {
+    duplicateMinutes: number;
+    graceMinutes: number;
+    overtimeMinMinutes: number;
+    roundingMinutes: number;
+    version: number;
+};
+
+export type PunchedDay = {
+    employeeId: string;
+    extraDayHours: string;
+    extraNightHours: string;
+    findings: Array<PunchFinding>;
+    firstPunch: string | null;
+    lastPunch: string | null;
+    manualPunches: number;
+    nightHours: string;
+    shiftId: string | null;
+    workDate: string;
+    workHours: string;
+};
+
 export type PurchaseOrderApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -5875,6 +5911,11 @@ export type TimePunchVoidRequest = {
     reason: string;
 };
 
+export type TimesheetApplyPunchesRequest = {
+    includeSubUnits: boolean | null;
+    overtime: Array<TimesheetOvertimeRequest> | null;
+};
+
 export type TimesheetApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -5916,8 +5957,25 @@ export type TimesheetLineView = {
     workHours: string;
 };
 
+export type TimesheetOvertimeRequest = {
+    dayHours: string | null;
+    employeeId: string;
+    nightHours: string | null;
+    workDate: string;
+};
+
 export type TimesheetPrefillRequest = {
     includeSubUnits: boolean | null;
+};
+
+export type TimesheetPunchDayView = {
+    day: PunchedDay;
+    line: TimesheetLineView | null;
+};
+
+export type TimesheetPunchReviewView = {
+    days: Array<TimesheetPunchDayView>;
+    incompleteShifts: Array<string>;
 };
 
 export type TimesheetReverseRequest = {
@@ -15035,30 +15093,30 @@ export type Create36Responses = {
 
 export type Create36Response = Create36Responses[keyof Create36Responses];
 
-export type CurrentData = {
+export type Current1Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/opening-balances/current';
 };
 
-export type CurrentErrors = {
+export type Current1Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type CurrentError = CurrentErrors[keyof CurrentErrors];
+export type Current1Error = Current1Errors[keyof Current1Errors];
 
-export type CurrentResponses = {
+export type Current1Responses = {
     /**
      * OK
      */
     200: OpeningBalanceView;
 };
 
-export type CurrentResponse = CurrentResponses[keyof CurrentResponses];
+export type Current1Response = Current1Responses[keyof Current1Responses];
 
 export type Delete35Data = {
     body?: never;
@@ -18433,6 +18491,59 @@ export type Update26Responses = {
 };
 
 export type Update26Response = Update26Responses[keyof Update26Responses];
+
+export type CurrentData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/punch-settings';
+};
+
+export type CurrentErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CurrentError = CurrentErrors[keyof CurrentErrors];
+
+export type CurrentResponses = {
+    /**
+     * OK
+     */
+    200: PunchSettingView;
+};
+
+export type CurrentResponse = CurrentResponses[keyof CurrentResponses];
+
+export type ChangeData = {
+    body: PunchSettingRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/punch-settings';
+};
+
+export type ChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ChangeError = ChangeErrors[keyof ChangeErrors];
+
+export type ChangeResponses = {
+    /**
+     * OK
+     */
+    200: PunchSettingView;
+};
+
+export type ChangeResponse = ChangeResponses[keyof ChangeResponses];
 
 export type List26Data = {
     body?: never;
@@ -24282,6 +24393,36 @@ export type Update3Responses = {
 
 export type Update3Response = Update3Responses[keyof Update3Responses];
 
+export type ApplyPunchesData = {
+    body: TimesheetApplyPunchesRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/timesheets/{id}/apply-punches';
+};
+
+export type ApplyPunchesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ApplyPunchesError = ApplyPunchesErrors[keyof ApplyPunchesErrors];
+
+export type ApplyPunchesResponses = {
+    /**
+     * OK
+     */
+    200: TimesheetSummaryView;
+};
+
+export type ApplyPunchesResponse = ApplyPunchesResponses[keyof ApplyPunchesResponses];
+
 export type Approve1Data = {
     body?: TimesheetApproveRequest;
     headers?: {
@@ -24395,6 +24536,35 @@ export type PrefillResponses = {
 };
 
 export type PrefillResponse = PrefillResponses[keyof PrefillResponses];
+
+export type PunchReviewData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        includeSubUnits?: boolean;
+    };
+    url: '/api/timesheets/{id}/punch-review';
+};
+
+export type PunchReviewErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type PunchReviewError = PunchReviewErrors[keyof PunchReviewErrors];
+
+export type PunchReviewResponses = {
+    /**
+     * OK
+     */
+    200: TimesheetPunchReviewView;
+};
+
+export type PunchReviewResponse = PunchReviewResponses[keyof PunchReviewResponses];
 
 export type ReturnToDraft1Data = {
     body?: TimesheetCommentRequest;

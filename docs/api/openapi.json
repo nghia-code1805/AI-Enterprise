@@ -9137,7 +9137,9 @@
         "enum" : [
           "MISSING_DAYS",
           "OVERTIME_MONTH",
-          "OVERTIME_YEAR"
+          "OVERTIME_YEAR",
+          "PUNCH_MISMATCH",
+          "OVERTIME_NOT_PUNCHED"
         ],
         "type" : "string"
       },
@@ -19149,6 +19151,178 @@
         ],
         "type" : "object"
       },
+      "PunchFinding" : {
+        "properties" : {
+          "issue" : {
+            "$ref" : "#/components/schemas/PunchIssue"
+          },
+          "minutes" : {
+            "format" : "int32",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "issue",
+          "minutes"
+        ],
+        "type" : "object"
+      },
+      "PunchIssue" : {
+        "enum" : [
+          "NO_SHIFT",
+          "SHIFT_INCOMPLETE",
+          "NO_PUNCH",
+          "MISSING_PUNCH",
+          "OUTSIDE_SHIFT",
+          "LATE",
+          "EARLY_LEAVE",
+          "OVERSTAY",
+          "WORKED_ON_DAY_OFF",
+          "PUNCH_ON_LEAVE"
+        ],
+        "type" : "string"
+      },
+      "PunchSettingRequest" : {
+        "properties" : {
+          "duplicateMinutes" : {
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "graceMinutes" : {
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "overtimeMinMinutes" : {
+            "format" : "int32",
+            "maximum" : 240,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "roundingMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "duplicateMinutes",
+          "graceMinutes",
+          "overtimeMinMinutes",
+          "roundingMinutes"
+        ],
+        "type" : "object"
+      },
+      "PunchSettingView" : {
+        "properties" : {
+          "duplicateMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "graceMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "overtimeMinMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "roundingMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "duplicateMinutes",
+          "graceMinutes",
+          "overtimeMinMinutes",
+          "roundingMinutes",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "PunchedDay" : {
+        "properties" : {
+          "employeeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "extraDayHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "extraNightHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "findings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PunchFinding"
+            },
+            "type" : "array"
+          },
+          "firstPunch" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lastPunch" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "manualPunches" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nightHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "shiftId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "workHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "employeeId",
+          "extraDayHours",
+          "extraNightHours",
+          "findings",
+          "firstPunch",
+          "lastPunch",
+          "manualPunches",
+          "nightHours",
+          "shiftId",
+          "workDate",
+          "workHours"
+        ],
+        "type" : "object"
+      },
       "PurchaseOrderApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -26798,6 +26972,32 @@
         ],
         "type" : "object"
       },
+      "TimesheetApplyPunchesRequest" : {
+        "properties" : {
+          "includeSubUnits" : {
+            "type" : [
+              "boolean",
+              "null"
+            ]
+          },
+          "overtime" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TimesheetOvertimeRequest"
+            },
+            "maxItems" : 10000,
+            "minItems" : 0,
+            "type" : [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "includeSubUnits",
+          "overtime"
+        ],
+        "type" : "object"
+      },
       "TimesheetApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -27006,6 +27206,39 @@
         ],
         "type" : "object"
       },
+      "TimesheetOvertimeRequest" : {
+        "properties" : {
+          "dayHours" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "employeeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nightHours" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "dayHours",
+          "employeeId",
+          "nightHours",
+          "workDate"
+        ],
+        "type" : "object"
+      },
       "TimesheetPrefillRequest" : {
         "properties" : {
           "includeSubUnits" : {
@@ -27017,6 +27250,49 @@
         },
         "required" : [
           "includeSubUnits"
+        ],
+        "type" : "object"
+      },
+      "TimesheetPunchDayView" : {
+        "properties" : {
+          "day" : {
+            "$ref" : "#/components/schemas/PunchedDay"
+          },
+          "line" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/TimesheetLineView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "day",
+          "line"
+        ],
+        "type" : "object"
+      },
+      "TimesheetPunchReviewView" : {
+        "properties" : {
+          "days" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TimesheetPunchDayView"
+            },
+            "type" : "array"
+          },
+          "incompleteShifts" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "days",
+          "incompleteShifts"
         ],
         "type" : "object"
       },
@@ -44300,7 +44576,7 @@
     },
     "/api/opening-balances/current" : {
       "get" : {
-        "operationId" : "current",
+        "operationId" : "current_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -50282,6 +50558,87 @@
         },
         "tags" : [
           "production-setting-controller"
+        ]
+      }
+    },
+    "/api/punch-settings" : {
+      "get" : {
+        "operationId" : "current",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PunchSettingView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "punch-setting-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "change",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PunchSettingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PunchSettingView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "punch-setting-controller"
         ]
       }
     },
@@ -61139,6 +61496,68 @@
         ]
       }
     },
+    "/api/timesheets/{id}/apply-punches" : {
+      "post" : {
+        "operationId" : "applyPunches",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimesheetApplyPunchesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimesheetSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "timesheet-controller"
+        ]
+      }
+    },
     "/api/timesheets/{id}/approve" : {
       "post" : {
         "operationId" : "approve_1",
@@ -61328,6 +61747,56 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TimesheetSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "timesheet-controller"
+        ]
+      }
+    },
+    "/api/timesheets/{id}/punch-review" : {
+      "get" : {
+        "operationId" : "punchReview",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "includeSubUnits",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimesheetPunchReviewView"
                 }
               }
             },

@@ -151,6 +151,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Nhóm chi phí tiền lương / cách trả lương / cách khấu trừ thuế | `CostGroup` / `WageType` / `TaxMethod` | cột của `hr.employee`, `hr.contract` | hr |
 | Che giá trị ở nhật ký thay đổi | `@AuditRedacted` | — | platform |
 | Thiết lập chấm công / ngày lễ / vùng lương tối thiểu / ca làm việc | `PayrollSetting` / `Holiday` / `WageRegion` / `Shift` | `hr.payroll_setting`, `hr.holiday`, `hr.wage_region`, `hr.shift` | hr |
+| Cách suy ra công từ lượt quẹt / công suy ra của một ngày | `PunchSetting` / `PunchedDay` | `hr.punch_setting` | hr |
 | Máy chấm công / thẻ chấm công / phân ca / lượt quẹt thẻ | `TimeClock` / `TimeCard` / `ShiftAssignment` / `TimePunch` | `hr.time_clock`, `hr.time_card`, `hr.shift_assignment`, `hr.time_punch` | hr |
 | Lịch làm việc của một tháng / loại ngày | `WorkCalendar` / `DayType` | cột `day_type` của `hr.timesheet_line` | hr |
 | Bảng chấm công (`TIMESHEET`, số `BCC`) / dòng công | `Timesheet` / `TimesheetLine` | `hr.timesheet`, `hr.timesheet_line` | hr |

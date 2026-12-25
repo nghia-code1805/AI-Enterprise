@@ -9,15 +9,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +55,7 @@ class TimeClockIT {
         "hr.setting:update",
         "hr.timesheet:read",
         "hr.timesheet:create",
+        "hr.leave:create",
         "hr.time-clock:read",
         "hr.time-card:read",
         "hr.time-card:create",
@@ -63,7 +70,7 @@ class TimeClockIT {
         "platform.import-batch:create",
         "platform.import-batch:post"
     };
-    private static final String[] HEAD = {"hr.timesheet:read", "hr.timesheet:approve"};
+    private static final String[] HEAD = {"hr.timesheet:read", "hr.timesheet:approve", "hr.leave:approve"};
     private static final String PUNCH_HEADER = "clock_code,card_no,punch_date,punch_time\n";
     private static final String REASON = "\"reason\":\"Quên quẹt thẻ, tổ trưởng xác nhận\"";
 
@@ -351,7 +358,331 @@ class TimeClockIT {
         }
     }
 
+    /** Số ở docs/phases/gd5/data/README.md mục 9, tính bằng chương trình riêng. */
+    @Test
+    void theSampleWeekMatchesTheIndependentCalculation() throws IOException {
+        Company c = sampleWeek();
+        Reply sheet = timesheet(c);
+        Reply filled = call(c, staff, act(path(sheet) + "/prefill", sheet), STAFF);
+        assertThat(checks(c, sheet))
+                .as("điền sẵn 8 giờ mỗi ngày khác với lượt quẹt")
+                .contains("PUNCH_MISMATCH");
+
+        JsonNode review =
+                call(c, staff, get(path(sheet) + "/punch-review"), STAFF).body();
+        assertThat(review.path("incompleteShifts")).isEmpty();
+        assertThat(inWeek(review))
+                .containsExactly(
+                        "1 01-05 8/0/0/0 08:04-17:01",
+                        "2 01-05 7.5/0/0/0 08:20-17:00 LATE 20",
+                        "2 01-06 4/0/0/0 07:56-12:00 EARLY_LEAVE 300",
+                        "2 01-07 8/0/2.5/0 07:58-19:40 OVERSTAY 150",
+                        "3 01-05 7.75/7.75/0/0 22:10-06:00 LATE 10",
+                        "3 01-08 8/8/1.5/0 21:57-07:30 OVERSTAY 90",
+                        "4 01-06 0/0/0/0 07:58-08:00 MISSING_PUNCH",
+                        "4 01-07 0/0/0/0 NO_PUNCH",
+                        "4 01-08 4/0/0/0 12:58-17:01",
+                        "4 01-10 0/0/4/0 08:00-12:00 WORKED_ON_DAY_OFF 240",
+                        "5 01-04 8/0/0/1.5 13:55-23:30 OVERSTAY 90");
+
+        Reply applied = apply(c, sheet, filled, "[]");
+        assertThat(applied.status()).as(applied.body().toString()).isEqualTo(200);
+        assertThat(totals(c, sheet))
+                .as("giờ thường, giờ đêm, làm thêm ngày, làm thêm đêm; ngày không có lượt không còn 8 giờ")
+                .containsExactly("48/0/0/0", "43.5/0/0/0", "47.75/47.75/0/0", "28/0/0/0", "48/24/0/0");
+        assertThat(checks(c, sheet)).doesNotContain("PUNCH_MISMATCH").doesNotContain("OVERTIME_NOT_PUNCHED");
+        assertThat(call(c, head, get(path(sheet) + "/punch-review"), HEAD).status())
+                .as("giờ vào, giờ ra cần quyền xem lượt quẹt")
+                .isEqualTo(403);
+    }
+
+    @Test
+    void overtimeIsConfirmedDayByDayAndSurvivesFillingAgain() throws IOException {
+        Company c = sampleWeek();
+        Reply sheet = timesheet(c);
+        UUID second = c.employees().get(1);
+        assertThat(apply(c, sheet, sheet, "[" + overtime(second, "2027-01-07", "3") + "]")
+                        .error())
+                .startsWith("MEP-HR-TIMESHEET-INVALID")
+                .contains("overtime[0].dayHours");
+        assertThat(apply(c, sheet, sheet, "[" + overtime(UUID.randomUUID(), "2027-01-07", "1") + "]")
+                        .error())
+                .contains("overtime[0].workDate");
+        Reply once = apply(
+                c,
+                sheet,
+                sheet,
+                "[" + overtime(second, "2027-01-07", "2.5") + ","
+                        + overtime(c.employees().get(3), "2027-01-10", "4") + "]");
+        assertThat(once.status()).as(once.body().toString()).isEqualTo(200);
+        assertThat(totals(c, sheet))
+                .containsExactly("48/0/0/0", "43.5/0/2.5/0", "47.75/47.75/0/0", "28/0/4/0", "48/24/0/0");
+
+        load(
+                c,
+                "TIMESHEET",
+                "org_unit_code,employee_code,work_date,shift_code,work_hours,overtime_day_hours,leave_type,leave_days\n"
+                        + unitCode(c) + ",NV-1,2027-01-06,HC,8,2,,\n");
+        assertThat(checks(c, sheet))
+                .as("giờ làm thêm gõ tay mà không có lượt quẹt")
+                .contains("OVERTIME_NOT_PUNCHED", "\"2.0000\"");
+        Reply current = call(c, staff, get(path(sheet)), STAFF);
+        Reply twice = apply(c, sheet, current, "[]");
+        assertThat(twice.status()).as(twice.body().toString()).isEqualTo(200);
+        assertThat(totals(c, sheet))
+                .as("điền lại không mất giờ làm thêm đã có")
+                .containsExactly("48/0/2/0", "43.5/0/2.5/0", "47.75/47.75/0/0", "28/0/4/0", "48/24/0/0");
+    }
+
+    @Test
+    void whoeverEditsPunchesDoesNotApproveTheTimesheet() throws IOException {
+        Company c = sampleWeek();
+        Reply sheet = timesheet(c);
+        UUID fourth = c.employees().get(3);
+        String[] both =
+                Stream.of(STAFF, HEAD).flatMap(Arrays::stream).distinct().toArray(String[]::new);
+        UUID editor = UUID.randomUUID();
+        for (String at : List.of("2027-01-06T17:00:00", "2027-01-07T08:00:00", "2027-01-07T17:00:00")) {
+            assertThat(call(c, editor, postJson("/api/time-punches", punch(fourth, at + "+07:00")), both)
+                            .status())
+                    .isEqualTo(201);
+        }
+        Reply applied = apply(c, sheet, sheet, null);
+        assertThat(totals(c, sheet).get(3)).as("bổ sung ba lượt cho thẻ 0004").isEqualTo("44/0/0/0");
+        JsonNode review =
+                call(c, staff, get(path(sheet) + "/punch-review"), STAFF).body();
+        assertThat(review.toString()).contains("\"manualPunches\":2");
+
+        Reply waiting = call(c, staff, act(path(sheet) + "/submit", applied), STAFF);
+        assertThat(waiting.status()).as(waiting.body().toString()).isEqualTo(200);
+        assertThat(call(c, editor, act(path(sheet) + "/approve", waiting), both).text("code"))
+                .isEqualTo("MEP-PLT-SEPARATION-VIOLATION");
+        assertThat(call(c, head, act(path(sheet) + "/approve", waiting), HEAD).text("status"))
+                .isEqualTo("POSTED");
+        assertThat(checks(c, sheet)).as("bảng công đã duyệt vẫn so được").doesNotContain("PUNCH_MISMATCH");
+        load(c, "TIME_PUNCH", PUNCH_HEADER + "MCC1,0004,2027-01-06,07:00\nMCC1,0002,2027-01-06,17:05\n");
+        assertThat(checks(c, sheet)).as("tệp tới muộn làm lệch, người xem thấy").contains("PUNCH_MISMATCH");
+    }
+
+    @Test
+    void theLastNightShiftOfTheMonthEndsInTheNextMonth() {
+        Company c = company();
+        clock.setInstant(Instant.parse("2027-02-03T01:00:00Z"));
+        load(c, "SHIFT_ASSIGNMENT", "employee_code,shift_code,from_date,to_date\nNV-3,C3,2027-01-04,\n");
+        load(c, "TIME_PUNCH", PUNCH_HEADER + "MCC1,0003,2027-01-31,21:58\nMCC1,0003,2027-02-01,06:01\n");
+        call(
+                c,
+                staff,
+                ifMatch(
+                        put("/api/payroll-settings"),
+                        call(c, staff, get("/api/payroll-settings"), STAFF),
+                        "{\"restDays\":[],\"hoursPerDay\":8,\"standardDaysMode\":\"CALENDAR\",\"reducedAccidentRate\":false,"
+                                + "\"extendedOvertime\":false}"),
+                STAFF);
+        Reply sheet = timesheet(c);
+        apply(c, sheet, sheet, "[]");
+        assertThat(totals(c, sheet)).containsExactly("0/0/0/0", "0/0/0/0", "8/8/0/0", "0/0/0/0", "0/0/0/0");
+    }
+
+    @Test
+    void aShiftWithoutBreakStartMustBeCompletedFirst() {
+        Company c = company();
+        assertThat(shift(c.tenant(), "CU", "07:00", "16:00", 60, null, false).status())
+                .isEqualTo(201);
+        load(c, "SHIFT_ASSIGNMENT", "employee_code,shift_code,from_date,to_date\nNV-1,CU,2027-01-04,\n");
+        load(c, "TIME_PUNCH", PUNCH_HEADER + "MCC1,0001,2027-01-05,06:58\nMCC1,0001,2027-01-05,16:01\n");
+        Reply sheet = timesheet(c);
+        assertThat(call(c, staff, get(path(sheet) + "/punch-review"), STAFF)
+                        .body()
+                        .path("incompleteShifts")
+                        .toString())
+                .isEqualTo("[\"CU\"]");
+        assertThat(apply(c, sheet, sheet, "[]").error())
+                .startsWith("MEP-HR-TIMESHEET-INVALID")
+                .contains("ca CU");
+    }
+
+    @Test
+    void theFourNumbersAreChecked() {
+        Company c = company();
+        Reply current = call(c, staff, get("/api/punch-settings"), STAFF);
+        assertThat(current.body().toString())
+                .contains("\"graceMinutes\":0", "\"roundingMinutes\":1", "\"overtimeMinMinutes\":30");
+        assertThat(punchSetting(c, current, 5, 7).error())
+                .startsWith("MEP-HR-SETTING-INVALID")
+                .contains("roundingMinutes");
+        assertThat(punchSetting(c, current, 90, 15).status()).isEqualTo(400);
+        assertThat(punchSetting(c, current, 5, 15).status()).isEqualTo(200);
+        assertThat(punchSetting(c, current, 5, 30).text("code")).isEqualTo("MEP-API-CONFLICT");
+        assertThat(call(c, head, get("/api/punch-settings"), HEAD).status()).isEqualTo(403);
+    }
+
     // ---------------------------------------------------------------- công cụ
+
+    /** Bộ số liệu mục 9: ba ca, phân ca, nửa ngày phép của NV-4 và 64 lượt quẹt. */
+    private Company sampleWeek() throws IOException {
+        Company c = company();
+        assertThat(shift(c.tenant(), "C2", "14:00", "22:00", 0, null, false).status())
+                .isEqualTo(201);
+        assertThat(punchSetting(c, call(c, staff, get("/api/punch-settings"), STAFF), 5, 15)
+                        .status())
+                .isEqualTo(200);
+        load(
+                c,
+                "SHIFT_ASSIGNMENT",
+                "employee_code,shift_code,from_date,to_date\nNV-3,C3,2027-01-01,\nNV-5,C2,2027-01-01,2027-01-06\n"
+                        + "NV-5,C3,2027-01-07,\n");
+        String fourth = c.employees().get(3).toString();
+        assertThat(call(
+                                c,
+                                staff,
+                                postJson(
+                                        "/api/leave-entitlements",
+                                        "{\"employeeId\":\"" + fourth
+                                                + "\",\"year\":2027,\"entitledDays\":12,\"openingUsedDays\":0}"),
+                                STAFF)
+                        .status())
+                .isEqualTo(201);
+        Reply leave = call(
+                c,
+                staff,
+                postJson(
+                        "/api/leave-requests",
+                        "{\"docDate\":\"2027-01-05\",\"employeeId\":\"" + fourth
+                                + "\",\"leaveType\":\"ANNUAL\",\"fromDate\":\"2027-01-08\",\"toDate\":\"2027-01-08\",\"days\":0.5}"),
+                STAFF);
+        String path = "/api/leave-requests/" + leave.text("id");
+        Reply waiting = call(c, staff, postJson(path + "/submit", "{}"), STAFF);
+        assertThat(call(c, head, act(path + "/approve", waiting), HEAD).text("status"))
+                .isEqualTo("APPROVED");
+        load(c, "TIME_PUNCH", Files.readString(Path.of("../docs/phases/gd5/data/luot-quet-mau.csv")));
+        return c;
+    }
+
+    private Reply punchSetting(Company c, Reply seen, int grace, int step) {
+        return call(
+                c,
+                staff,
+                ifMatch(
+                        put("/api/punch-settings"),
+                        seen,
+                        "{\"graceMinutes\":" + grace + ",\"roundingMinutes\":" + step
+                                + ",\"overtimeMinMinutes\":30,\"duplicateMinutes\":5}"),
+                STAFF);
+    }
+
+    private Reply timesheet(Company c) {
+        Reply sheet = call(
+                c,
+                staff,
+                postJson(
+                        "/api/timesheets",
+                        "{\"orgUnitId\":\"" + c.unit()
+                                + "\",\"workMonth\":\"2027-01-01\",\"docDate\":\"2027-01-31\",\"lines\":[]}"),
+                STAFF);
+        assertThat(sheet.status()).as(sheet.body().toString()).isEqualTo(201);
+        return sheet;
+    }
+
+    private static String path(Reply sheet) {
+        return "/api/timesheets/" + sheet.body().path("header").path("id").asString("");
+    }
+
+    private Reply apply(Company c, Reply sheet, Reply seen, @Nullable String overtime) {
+        String body = "{\"includeSubUnits\":false" + (overtime == null ? "" : ",\"overtime\":" + overtime) + "}";
+        return call(
+                c,
+                staff,
+                postJson(path(sheet) + "/apply-punches", body)
+                        .header("If-Match", Objects.requireNonNull(seen.etag(), seen.body()::toString)),
+                STAFF);
+    }
+
+    private static String overtime(UUID employee, String date, String dayHours) {
+        return "{\"employeeId\":\"" + employee + "\",\"workDate\":\"" + date + "\",\"dayHours\":\"" + dayHours + "\"}";
+    }
+
+    private String checks(Company c, Reply sheet) {
+        return call(c, staff, get(path(sheet) + "/checks"), STAFF).body().toString();
+    }
+
+    private String unitCode(Company c) {
+        return call(c, staff, get("/api/org-units/" + c.unit()), "masterdata.org-unit:read")
+                .text("code");
+    }
+
+    /** Tổng của bảng công theo từng nhân viên. */
+    private List<String> totals(Company c, Reply sheet) {
+        JsonNode lines = call(c, staff, get(path(sheet)), STAFF).body().path("lines");
+        return c.employees().stream()
+                .map(employee -> Stream.of("workHours", "nightHours", "overtimeDayHours", "overtimeNightHours")
+                        .map(field -> {
+                            BigDecimal total = BigDecimal.ZERO;
+                            for (JsonNode line : lines) {
+                                if (line.path("employeeId").asString("").equals(employee.toString())) {
+                                    total = total.add(
+                                            new BigDecimal(line.path(field).asString("0")));
+                                }
+                            }
+                            return total.stripTrailingZeros().toPlainString();
+                        })
+                        .collect(Collectors.joining("/")))
+                .toList();
+    }
+
+    private static final Set<String> SIMPLE_DAYS = Set.of("1 01-05", "4 01-08");
+
+    /** Các ngày 04–10/01 có điều cần xem hoặc được bảng số liệu nêu, viết gọn. */
+    private List<String> inWeek(JsonNode review) {
+        List<String> days = new ArrayList<>();
+        for (JsonNode row : review.path("days")) {
+            JsonNode day = row.path("day");
+            String date = day.path("workDate").asString("");
+            if (date.compareTo("2027-01-04") < 0 || date.compareTo("2027-01-10") > 0) {
+                continue;
+            }
+            // Mã NV-1…NV-5 theo thứ tự mã nên đi cùng thứ tự của kết quả.
+            String who = String.valueOf(
+                    1 + employeeOrder(review, day.path("employeeId").asString("")));
+            StringBuilder text = new StringBuilder(who + " " + date.substring(5) + " "
+                    + Stream.of("workHours", "nightHours", "extraDayHours", "extraNightHours")
+                            .map(field -> new BigDecimal(day.path(field).asString("0"))
+                                    .stripTrailingZeros()
+                                    .toPlainString())
+                            .collect(Collectors.joining("/")));
+            if (day.path("firstPunch").isString()) {
+                text.append(" ").append(time(day, "firstPunch")).append("-").append(time(day, "lastPunch"));
+            }
+            for (JsonNode finding : day.path("findings")) {
+                text.append(" ").append(finding.path("issue").asString(""));
+                if (finding.path("minutes").isNumber()) {
+                    text.append(" ").append(finding.path("minutes").asInt());
+                }
+            }
+            if (!day.path("findings").isEmpty() || SIMPLE_DAYS.contains(who + " " + date.substring(5))) {
+                days.add(text.toString());
+            }
+        }
+        return days;
+    }
+
+    private static int employeeOrder(JsonNode review, String employee) {
+        List<String> seen = new ArrayList<>();
+        for (JsonNode row : review.path("days")) {
+            String id = row.path("day").path("employeeId").asString("");
+            if (!seen.contains(id)) {
+                seen.add(id);
+            }
+        }
+        return seen.indexOf(employee);
+    }
+
+    private static String time(JsonNode day, String field) {
+        return Instant.parse(day.path(field).asString(""))
+                .atZone(ZoneId.of("Asia/Ho_Chi_Minh"))
+                .toLocalTime()
+                .toString();
+    }
 
     private Company company() {
         UUID tenant = TenantFixtures.newTenant();

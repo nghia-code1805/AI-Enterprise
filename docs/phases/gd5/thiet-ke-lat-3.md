@@ -71,7 +71,7 @@ Gateway không lưu lượt quẹt, không ghi mã thẻ hay khóa vào log. Đ�
 - `POST /api/time-punches`: nhân viên, giờ, lý do 10–500 ký tự. Người đó phải có thẻ hiệu lực ngày ấy.
 - `POST /api/time-punches/{id}/void`: loại một lượt, kèm lý do.
 - Bị từ chối khi ngày đó đã nằm trên bảng công đã duyệt (`409 MEP-HR-TIME-PUNCH-CLOSED`): đảo bảng công trước.
-- **Người đã bổ sung hoặc loại lượt của một ngày trong bảng công thì không duyệt được bảng công đó.** Họ đã sửa số liệu của nó, dù không chạm vào chứng từ.
+- **Người đã bổ sung hoặc loại lượt của một ngày trong bảng công thì không duyệt được bảng công đó.** Họ đã sửa số liệu của nó, dù không chạm vào chứng từ. Xét cả tháng của mọi nhân viên có dòng trên bảng công, vì loại một lượt có thể làm mất cả dòng; không có ngoại lệ của Giám đốc.
 
 ## 4. Suy ra công
 
@@ -86,13 +86,13 @@ Ranh giới giữa hai ngày là **điểm giữa** giờ ra của ca hôm trư�
 ### 4.2 Từ lượt ra giờ
 
 1. Các lượt cách lượt giữ lại trước đó dưới 5 phút coi là quẹt lặp, bỏ.
-2. Giờ vào là lượt đầu, giờ ra là lượt cuối. Lượt ở giữa chỉ để xem.
+2. Giờ vào là lượt đầu, giờ ra là lượt cuối. Lượt ở giữa chỉ để xem. Quẹt lặp lúc ra (16:58 rồi 17:01) thì giờ ra là lượt sau cùng. Giây không tính.
 3. **Đi muộn, về sớm** trong mức bỏ qua thì coi như đúng giờ. Vượt mức thì tính cả phần muộn, làm tròn lên theo bước.
 4. **Giờ thường** là giờ có mặt trong ca trừ nghỉ giữa ca, tối đa giờ chuẩn của ca. Ca dài hơn giờ chuẩn (ca 12 giờ) thì phần dư là giờ ngoài chuẩn.
 5. **Giờ đêm** là phần giờ thường nằm trong 22:00–06:00, không quá số giờ đêm khai ở ca.
 6. **Giờ ngoài chuẩn** gồm phần dư của ca và phần ở lại sau ca, làm tròn xuống theo bước, chia ngày và đêm theo đồng hồ. Dưới mức tối thiểu thì không nêu. Đến sớm trước ca không tính.
-7. **Có đơn nghỉ một phần ngày** thì giờ thường tối đa bằng phần ngày còn lại; đủ phần đó thì không báo đi muộn, về sớm.
-8. **Ngày nghỉ hằng tuần, ngày lễ:** mọi giờ có mặt trừ nghỉ giữa ca là giờ ngoài chuẩn.
+7. **Có đơn nghỉ một phần ngày** thì giờ thường tối đa bằng phần ngày còn lại; đủ phần đó thì không báo đi muộn, về sớm. Đơn không ghi nghỉ đầu hay cuối ca, nên mức bỏ qua và làm tròn áp vào **số phút còn thiếu** so với phần phải làm. Làm nhiều hơn phần đó thì phần dư là giờ ngoài chuẩn.
+8. **Ngày nghỉ hằng tuần, ngày lễ:** mọi giờ có mặt trừ nghỉ giữa ca là giờ ngoài chuẩn, không áp mức bỏ qua.
 
 Ca có nghỉ giữa ca mà chưa khai `break_start` thì không tính được, báo ngay ở đầu kết quả. Nếu không biết giờ nghỉ, người về lúc 12:00 sẽ bị trừ oan một giờ.
 
@@ -100,7 +100,9 @@ Ca có nghỉ giữa ca mà chưa khai `break_start` thì không tính được,
 
 | Loại | Khi nào | Bảng công |
 |---|---|---|
-| `NO_PUNCH` | Ngày làm việc không có lượt, không có đơn nghỉ | Để trống |
+| `NO_SHIFT` | Có lượt nhưng chưa phân ca và doanh nghiệp không có ca mặc định | Để trống |
+| `SHIFT_INCOMPLETE` | Ca có nghỉ giữa ca mà chưa khai giờ bắt đầu nghỉ | Chưa điền được (`422`), nêu mã ca |
+| `NO_PUNCH` | Ngày làm việc không có lượt, đơn nghỉ không phủ hết ngày | Để trống |
 | `MISSING_PUNCH` | Chỉ có một lượt | Để trống |
 | `OUTSIDE_SHIFT` | Có lượt nhưng không chạm ca | Để trống |
 | `LATE`, `EARLY_LEAVE` | Quá mức bỏ qua; kèm số phút thật | Điền số đã trừ |
@@ -125,7 +127,7 @@ Làm tròn 15 hay 30 phút theo hướng bất lợi cho người lao động c�
 
 ## 5. Điền vào bảng công
 
-`GET /api/timesheets/{id}/punch-review`: từng người từng ngày có ca, giờ vào, giờ ra, giờ đề xuất, các điều cần xem, và dòng đang có trên bảng công.
+`GET /api/timesheets/{id}/punch-review`: từng người từng ngày có ca, giờ vào, giờ ra, giờ đề xuất, các điều cần xem, và dòng đang có trên bảng công. Cần thêm quyền `hr.time-punch:read` vì có giờ vào, giờ ra. Kèm số lượt nhập tay của ngày, để người duyệt thấy.
 
 `POST /api/timesheets/{id}/apply-punches` (`If-Match`), thân gồm `includeSubUnits` và danh sách giờ làm thêm được xác nhận:
 

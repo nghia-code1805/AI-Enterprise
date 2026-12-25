@@ -3,11 +3,11 @@ package vn.mep.hr.internal.timeclock;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,7 +45,7 @@ public class TimePunchService {
 
     private final PunchLedger ledger;
     private final TimeCardRepository cards;
-    private final ShiftPlans plans;
+    private final PunchDays punchDays;
     private final StaffDirectory staff;
     private final PostedTimesheets posted;
     private final MasterDataApi masterData;
@@ -55,7 +55,7 @@ public class TimePunchService {
     TimePunchService(
             PunchLedger ledger,
             TimeCardRepository cards,
-            ShiftPlans plans,
+            PunchDays punchDays,
             StaffDirectory staff,
             PostedTimesheets posted,
             MasterDataApi masterData,
@@ -63,7 +63,7 @@ public class TimePunchService {
             Clock clock) {
         this.ledger = ledger;
         this.cards = cards;
-        this.plans = plans;
+        this.punchDays = punchDays;
         this.staff = staff;
         this.posted = posted;
         this.masterData = masterData;
@@ -104,7 +104,7 @@ public class TimePunchService {
         if (problem != null) {
             throw invalid(new FieldViolation("punchedAt", problem));
         }
-        LocalDate workDate = workDateOf(employeeId, at);
+        LocalDate workDate = punchDays.workDateOf(employeeId, at);
         if (cards.ofEmployees(List.of(employeeId), workDate, workDate).isEmpty()) {
             throw invalid(new FieldViolation(
                     "employeeId", "Nhân viên không có thẻ chấm công hiệu lực ngày " + workDate + "; gán thẻ trước."));
@@ -124,9 +124,10 @@ public class TimePunchService {
     @Transactional
     public TimePunch markVoided(UUID id, String reason) {
         TimePunch punch = find(id);
-        for (Staff employee : staff.lock(ownersOf(punch)).values()) {
+        Map<UUID, LocalDate> workDates = punchDays.workDatesOf(punch);
+        for (Staff employee : staff.lock(workDates.keySet()).values()) {
             masterData.requireWriteScope(CANCEL, employee.orgUnitId(), "lượt quẹt của đơn vị này");
-            requireOpen(employee.id(), workDateOf(employee.id(), punch.punchedAt()));
+            requireOpen(employee.id(), Objects.requireNonNull(workDates.get(employee.id())));
         }
         if (!ledger.markVoided(id, reason, CurrentUser.require().userId(), clock.instant())) {
             throw new BusinessException(CommonErrorCode.CONFLICT, "Lượt quẹt này đã bị loại trước đó.");
@@ -142,22 +143,6 @@ public class TimePunchService {
         platform.notifyChange(TOPIC, user);
     }
 
-    /** Người mà lượt này có thể tính công cho: người giữ thẻ ở ngày quẹt hoặc ngày kề (ca đêm quẹt ra vào sáng hôm sau). */
-    private Collection<UUID> ownersOf(TimePunch punch) {
-        if (punch.cardNo() == null) {
-            return punch.employeeId() == null ? List.of() : List.of(punch.employeeId());
-        }
-        LocalDate day = local(punch.punchedAt()).toLocalDate();
-        List<UUID> owners = new ArrayList<>();
-        for (UUID holder : ledger.holders(punch.cardNo(), day.minusDays(1), day.plusDays(1))) {
-            LocalDate workDate = workDateOf(holder, punch.punchedAt());
-            if (!cards.ofEmployees(List.of(holder), workDate, workDate).isEmpty()) {
-                owners.add(holder);
-            }
-        }
-        return owners;
-    }
-
     private void requireOpen(UUID employeeId, LocalDate workDate) {
         List<PostedDay> days = posted.days(List.of(employeeId), workDate, workDate);
         if (!days.isEmpty()) {
@@ -166,16 +151,6 @@ public class TimePunchService {
                     "Ngày công " + workDate + " đã nằm trên bảng công "
                             + days.getFirst().docNo() + " đã duyệt; đảo bảng công trước.");
         }
-    }
-
-    private LocalDate workDateOf(UUID employeeId, Instant at) {
-        LocalDateTime time = local(at);
-        LocalDate day = time.toLocalDate();
-        return plans.of(List.of(employeeId), day.minusDays(1), day.plusDays(1)).workDateOf(employeeId, time);
-    }
-
-    private LocalDateTime local(Instant at) {
-        return LocalDateTime.ofInstant(at, clock.getZone());
     }
 
     private Instant startOf(LocalDate date) {

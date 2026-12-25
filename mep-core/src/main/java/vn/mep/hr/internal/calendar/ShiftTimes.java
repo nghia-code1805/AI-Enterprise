@@ -36,6 +36,21 @@ public record ShiftTimes(
         return startOn(date).plusMinutes(lengthMinutes);
     }
 
+    /** Giờ vào, tính bằng phút kể từ 0 giờ của ngày bắt đầu ca. */
+    public int startMinute() {
+        return startTime.toSecondOfDay() / 60;
+    }
+
+    /** Giờ ra, tính như {@link #startMinute}; ca đêm thì lớn hơn 1440. */
+    public int endMinute() {
+        return startMinute() + lengthMinutes;
+    }
+
+    /** Lúc bắt đầu nghỉ, tính như {@link #startMinute}; ca không khai thì là giờ ra. */
+    public int breakStartMinute() {
+        return breakStart == null ? endMinute() : startMinute() + offset(startTime, breakStart);
+    }
+
     /** Số phút từ {@code start} tới {@code time}, {@code time} trước {@code start} là của ngày hôm sau. */
     static int offset(LocalTime start, LocalTime time) {
         return Math.floorMod((int) Duration.between(start, time).toMinutes(), DAY);

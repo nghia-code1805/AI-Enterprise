@@ -59,6 +59,12 @@ final class ShiftPlan {
                 middle(shift.endOn(date), (after == null ? shift : after).startOn(date.plusDays(1))));
     }
 
+    /** Như {@link #windowOf}; ngày không có ca thì là ngày theo lịch. */
+    Window dayOf(UUID employeeId, LocalDate date) {
+        Window window = windowOf(employeeId, date);
+        return window == null ? new Window(date.atStartOfDay(), date.plusDays(1).atStartOfDay()) : window;
+    }
+
     /** Ngày công của một lượt quẹt; không có ca thì là ngày theo lịch. */
     LocalDate workDateOf(UUID employeeId, LocalDateTime time) {
         LocalDate day = time.toLocalDate();

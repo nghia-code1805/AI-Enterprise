@@ -6,7 +6,7 @@ import java.time.LocalTime;
 import vn.mep.platform.kernel.Amounts;
 
 /** Độ dài ca và phần ca nằm trong giờ ban đêm; thuần Java. */
-final class NightHours {
+public final class NightHours {
 
     /** Giờ làm việc ban đêm từ 22 giờ đến 6 giờ (Bộ luật Lao động 2019, Điều 106): khung giờ, không phải mức tiền hay tỷ lệ. */
     private static final int NIGHT_START = 22 * 60;
@@ -20,6 +20,12 @@ final class NightHours {
     static int lengthMinutes(LocalTime start, LocalTime end) {
         int minutes = (int) Duration.between(start, end).toMinutes();
         return minutes > 0 ? minutes : minutes + DAY;
+    }
+
+    /** Phút thứ {@code minute}, kể từ 0 giờ của một ngày bất kỳ, nằm trong giờ ban đêm. */
+    public static boolean isNight(int minute) {
+        int ofDay = Math.floorMod(minute, DAY);
+        return ofDay >= NIGHT_START || ofDay < NIGHT_END;
     }
 
     /** Số giờ của ca nằm trong 22:00–06:00. */

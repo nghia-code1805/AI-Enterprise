@@ -154,6 +154,38 @@ class PunchLedger {
         return statement.query(ROW).list();
     }
 
+    /** Lượt chưa bị loại trong {@code [from, to)} của các thẻ, và lượt nhập tay của các nhân viên. */
+    List<TimePunch> effective(Collection<UUID> employeeIds, Collection<String> cardNos, Instant from, Instant to) {
+        if (employeeIds.isEmpty() || cardNos.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        select p.*, p.employee_id as holder_id from hr.time_punch p
+                        where p.punched_at >= :from and p.punched_at < :to and p.voided_at is null
+                          and (p.card_no in (:cards) or p.employee_id in (:employees))
+                        """)
+                .param("from", Timestamp.from(from))
+                .param("to", Timestamp.from(to))
+                .param("cards", cardNos)
+                .param("employees", employeeIds)
+                .query(ROW)
+                .list();
+    }
+
+    /** Lượt trong {@code [from, to)} mà {@code user} đã bổ sung hoặc đã loại. */
+    List<TimePunch> touchedBy(UUID user, Instant from, Instant to) {
+        return jdbc.sql("""
+                        select p.*, p.employee_id as holder_id from hr.time_punch p
+                        where p.punched_at >= :from and p.punched_at < :to
+                          and ((p.source = 'MANUAL' and p.created_by = :user) or p.voided_by = :user)
+                        """)
+                .param("from", Timestamp.from(from))
+                .param("to", Timestamp.from(to))
+                .param("user", user)
+                .query(ROW)
+                .list();
+    }
+
     /** Nhân viên từng giữ một thẻ ở ít nhất một trong các ngày. */
     Set<UUID> holders(String cardNo, LocalDate from, LocalDate to) {
         return Set.copyOf(jdbc.sql("""

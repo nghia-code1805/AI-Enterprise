@@ -46,6 +46,11 @@ public class TimeCard extends TenantEntity {
         this.validTo = to;
     }
 
+    /** Thẻ còn dùng ở {@code date}. */
+    boolean covers(LocalDate date) {
+        return !date.isBefore(validFrom) && (validTo == null || !date.isAfter(validTo));
+    }
+
     public String getCardNo() {
         return cardNo;
     }

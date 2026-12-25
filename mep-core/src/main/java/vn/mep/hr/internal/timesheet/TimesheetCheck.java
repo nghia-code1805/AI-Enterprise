@@ -6,8 +6,8 @@ import java.util.UUID;
 /**
  * Điều cần kiểm trên bảng công, không chặn trình hay duyệt.
  *
- * @param actual số thực tế: giờ làm thêm, hoặc số ngày làm việc không có dòng
- * @param limit  giới hạn giờ của luật; 0 với {@code MISSING_DAYS}
+ * @param actual số thực tế: giờ làm thêm, số ngày, hoặc số giờ dư, tùy loại
+ * @param limit  giới hạn giờ của luật; 0 với loại không có giới hạn
  */
 public record TimesheetCheck(Kind kind, UUID employeeId, BigDecimal actual, BigDecimal limit) {
 
@@ -18,6 +18,10 @@ public record TimesheetCheck(Kind kind, UUID employeeId, BigDecimal actual, BigD
         /** Vượt giờ làm thêm của tháng. */
         OVERTIME_MONTH,
         /** Vượt giờ làm thêm của năm. */
-        OVERTIME_YEAR
+        OVERTIME_YEAR,
+        /** Số ngày mà giờ thường khác giờ suy ra từ lượt quẹt; {@code limit} là 0. */
+        PUNCH_MISMATCH,
+        /** Số giờ làm thêm nhiều hơn lượt quẹt cho thấy; {@code limit} là 0. */
+        OVERTIME_NOT_PUNCHED
     }
 }

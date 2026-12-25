@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.hr.internal.calendar.DayType;
 import vn.mep.hr.internal.leave.LeaveType;
+import vn.mep.hr.internal.timeclock.PunchedDay;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -100,6 +101,38 @@ public class TimesheetController {
                 id, ETags.parseIfMatch(ifMatch), request != null && Boolean.TRUE.equals(request.includeSubUnits())));
     }
 
+    /** Công suy ra từ lượt quẹt thẻ cạnh dòng đang có; cần thêm quyền {@code hr.time-punch:read}. */
+    @GetMapping("/{id}/punch-review")
+    public TimesheetPunchReviewView punchReview(
+            @PathVariable UUID id, @RequestParam(defaultValue = "false") boolean includeSubUnits) {
+        TimesheetService.PunchReview review = service.punchReview(id, includeSubUnits);
+        return new TimesheetPunchReviewView(
+                review.incompleteShifts(),
+                review.days().stream()
+                        .map(reviewed -> new TimesheetPunchDayView(
+                                reviewed.day(), reviewed.line() == null ? null : view(reviewed.line())))
+                        .toList());
+    }
+
+    /** Điền giờ thường từ lượt quẹt thẻ, giữ giờ làm thêm trừ ngày có trong {@code overtime}. Trả phần đầu; đọc dòng ở {@code GET}. */
+    @PostMapping("/{id}/apply-punches")
+    public ResponseEntity<TimesheetSummaryView> applyPunches(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody TimesheetApplyPunchesRequest request) {
+        List<TimesheetOvertimeRequest> overtime = request.overtime() == null ? List.of() : request.overtime();
+        return summaryWithETag(service.applyPunches(
+                id,
+                ETags.parseIfMatch(ifMatch),
+                Boolean.TRUE.equals(request.includeSubUnits()),
+                overtime.stream()
+                        .map(day -> new PunchLines.Overtime(
+                                new TimesheetLine.Key(day.employeeId(), day.workDate()),
+                                zeroIfNull(day.dayHours()),
+                                zeroIfNull(day.nightHours())))
+                        .toList()));
+    }
+
     @PostMapping("/{id}/submit")
     public ResponseEntity<TimesheetSummaryView> submit(
             @PathVariable UUID id, @Valid @RequestBody(required = false) @Nullable TimesheetCommentRequest request) {
@@ -143,7 +176,7 @@ public class TimesheetController {
         return service.history(id);
     }
 
-    /** Điều cần kiểm, không chặn duyệt: ngày làm việc thiếu dòng, vượt giờ làm thêm. */
+    /** Điều cần kiểm, không chặn duyệt: ngày làm việc thiếu dòng, vượt giờ làm thêm, khác lượt quẹt thẻ. */
     @GetMapping("/{id}/checks")
     public List<TimesheetCheck> checks(@PathVariable UUID id) {
         return service.checks(id);
@@ -253,6 +286,23 @@ public class TimesheetController {
             @Nullable BigDecimal leaveDays) {}
 
     public record TimesheetPrefillRequest(@Nullable Boolean includeSubUnits) {}
+
+    public record TimesheetApplyPunchesRequest(
+            @Nullable Boolean includeSubUnits,
+            @Nullable @Size(max = 10000) List<@NotNull @Valid TimesheetOvertimeRequest> overtime) {}
+
+    /** Giờ làm thêm được xác nhận cho một ngày; số bỏ trống là 0. */
+    public record TimesheetOvertimeRequest(
+            @NotNull UUID employeeId,
+            @NotNull LocalDate workDate,
+            @Nullable BigDecimal dayHours,
+            @Nullable BigDecimal nightHours) {}
+
+    /** {@code incompleteShifts} là mã ca phải khai giờ bắt đầu nghỉ trước khi điền được. */
+    public record TimesheetPunchReviewView(List<String> incompleteShifts, List<TimesheetPunchDayView> days) {}
+
+    public record TimesheetPunchDayView(
+            PunchedDay day, @Nullable TimesheetLineView line) {}
 
     public record TimesheetCommentRequest(
             @Nullable @Size(max = 500) String comment) {}

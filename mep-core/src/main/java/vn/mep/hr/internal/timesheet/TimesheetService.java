@@ -25,17 +25,22 @@ import vn.mep.hr.internal.PostedTimesheets;
 import vn.mep.hr.internal.PostedTimesheets.PostedDay;
 import vn.mep.hr.internal.StaffDirectory;
 import vn.mep.hr.internal.StaffDirectory.Staff;
+import vn.mep.hr.internal.calendar.ShiftTimes;
 import vn.mep.hr.internal.calendar.WorkCalendar;
 import vn.mep.hr.internal.calendar.WorkCalendars;
 import vn.mep.hr.internal.calendar.WorkCalendars.ShiftHours;
 import vn.mep.hr.internal.leave.LeaveRequest;
 import vn.mep.hr.internal.leave.LeaveRequests;
+import vn.mep.hr.internal.timeclock.PunchDays;
+import vn.mep.hr.internal.timeclock.PunchFinding.PunchIssue;
+import vn.mep.hr.internal.timeclock.PunchedDay;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -69,6 +74,7 @@ public class TimesheetService {
     private final PostedTimesheets posted;
     private final WorkCalendars calendars;
     private final LeaveRequests leaves;
+    private final PunchDays punches;
     private final HrLocks locks;
     private final PayrollMonths payrollMonths;
     private final DocumentLifecycle lifecycle;
@@ -84,6 +90,7 @@ public class TimesheetService {
             PostedTimesheets posted,
             WorkCalendars calendars,
             LeaveRequests leaves,
+            PunchDays punches,
             HrLocks locks,
             PayrollMonths payrollMonths,
             DocumentLifecycle lifecycle,
@@ -97,6 +104,7 @@ public class TimesheetService {
         this.posted = posted;
         this.calendars = calendars;
         this.leaves = leaves;
+        this.punches = punches;
         this.locks = locks;
         this.payrollMonths = payrollMonths;
         this.lifecycle = lifecycle;
@@ -178,6 +186,105 @@ public class TimesheetService {
                         .toList());
     }
 
+    /**
+     * Công của tháng suy ra từ lượt quẹt, cạnh dòng đang có (thiết kế GĐ 5 lát 3 mục 5).
+     *
+     * @param incompleteShifts mã ca có nghỉ giữa ca mà chưa khai giờ bắt đầu nghỉ: khai xong mới điền được
+     */
+    public record PunchReview(List<String> incompleteShifts, List<ReviewedDay> days) {}
+
+    /** Một ngày công và dòng đang có của nó. */
+    public record ReviewedDay(PunchedDay day, @Nullable TimesheetLine line) {}
+
+    /** Bỏ qua ngày nghỉ không ai quẹt và không có dòng. Ngày đã nằm trên bảng công khác thì không có mặt. */
+    @PreAuthorize("hasAuthority('hr.timesheet:read') and hasAuthority('hr.time-punch:read')")
+    @Transactional(readOnly = true)
+    public PunchReview punchReview(UUID id, boolean includeSubUnits) {
+        Timesheet timesheet = find(id);
+        Map<TimesheetLine.Key, TimesheetLine> lines = timesheet.sortedLines().stream()
+                .collect(Collectors.toMap(line -> line.content().key(), line -> line));
+        List<PunchedDay> days = punchedDays(timesheet, peopleOf(timesheet, includeSubUnits));
+        return new PunchReview(
+                incompleteShifts(days),
+                days.stream()
+                        .map(day -> new ReviewedDay(day, lines.get(PunchLines.key(day))))
+                        .filter(reviewed -> reviewed.line() != null
+                                || reviewed.day().firstPunch() != null
+                                || !reviewed.day().findings().isEmpty())
+                        .toList());
+    }
+
+    /**
+     * Điền giờ thường của mọi ngày đã qua từ lượt quẹt; giờ làm thêm đang có được giữ, trừ ngày có trong {@code overtime}.
+     *
+     * @param overtime giờ làm thêm được xác nhận, không vượt số giờ lượt quẹt cho thấy
+     * @throws BusinessException {@code TIMESHEET_INVALID} khi giờ xác nhận sai hoặc có ca chưa khai giờ nghỉ; như {@link #update}
+     */
+    @PreAuthorize("hasAuthority('hr.timesheet:create')")
+    @Transactional
+    public Timesheet applyPunches(
+            UUID id, long expectedVersion, boolean includeSubUnits, List<PunchLines.Overtime> overtime) {
+        Timesheet timesheet = editable(id, expectedVersion);
+        List<Staff> people = peopleOf(timesheet, includeSubUnits);
+        List<PunchedDay> days = punchedDays(timesheet, people);
+        List<String> incomplete = incompleteShifts(days);
+        List<FieldViolation> violations = new ArrayList<>(PunchLines.problems(days, overtime));
+        if (!incomplete.isEmpty()) {
+            violations.add(new FieldViolation(
+                    "shifts", "Khai giờ bắt đầu nghỉ giữa ca cho ca " + String.join(", ", incomplete) + " trước."));
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(
+                    HrErrorCode.TIMESHEET_INVALID,
+                    "Chưa điền được từ lượt quẹt.",
+                    violations.stream().limit(MAX_VIOLATIONS).toList());
+        }
+        YearMonth month = timesheet.getMonth();
+        return written(
+                timesheet,
+                PunchLines.merge(
+                        contents(timesheet),
+                        days,
+                        overtime,
+                        calendars.between(month.atDay(1), month.atEndOfMonth()),
+                        leaveDays(people.stream().map(Staff::id).toList(), month)));
+    }
+
+    private List<Staff> peopleOf(Timesheet timesheet, boolean includeSubUnits) {
+        UUID unit = timesheet.getOrgUnitId();
+        YearMonth month = timesheet.getMonth();
+        return staff.inUnits(includeSubUnits ? within(unit) : Set.of(unit), month.atDay(1), month.atEndOfMonth());
+    }
+
+    /** Công suy ra của các nhân viên, trừ ngày đã nằm trên bảng công đã duyệt khác. */
+    private List<PunchedDay> punchedDays(Timesheet timesheet, Collection<Staff> people) {
+        YearMonth month = timesheet.getMonth();
+        List<UUID> ids = people.stream().map(Staff::id).toList();
+        Map<TimesheetLine.Key, TimesheetRules.LeaveDay> leaveDays = leaveDays(ids, month);
+        Map<TimesheetLine.Key, String> elsewhere = elsewhere(ids, month);
+        elsewhere.values().removeIf(docNo -> docNo.equals(timesheet.getDocNo()));
+        return punches
+                .of(people, month, calendars.between(month.atDay(1), month.atEndOfMonth()), (employee, date) -> {
+                    TimesheetRules.LeaveDay leave = leaveDays.get(new TimesheetLine.Key(employee, date));
+                    return leave == null ? BigDecimal.ZERO : leave.days();
+                })
+                .stream()
+                .filter(day -> !elsewhere.containsKey(PunchLines.key(day)))
+                .toList();
+    }
+
+    private List<String> incompleteShifts(List<PunchedDay> days) {
+        Set<UUID> incomplete = days.stream()
+                .filter(day -> day.has(PunchIssue.SHIFT_INCOMPLETE))
+                .map(PunchedDay::shiftId)
+                .collect(Collectors.toSet());
+        return calendars.shiftTimes().values().stream()
+                .filter(shift -> incomplete.contains(shift.id()))
+                .map(ShiftTimes::code)
+                .sorted()
+                .toList();
+    }
+
     @PreAuthorize("hasAuthority('hr.timesheet:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
@@ -204,7 +311,8 @@ public class TimesheetService {
     /**
      * Duyệt một cấp; đủ cấp thì ghi sổ ngay, không bút toán.
      *
-     * @throws BusinessException {@code PAYROLL_CLOSED} khi có người mà bảng lương của tháng đã duyệt
+     * @throws BusinessException {@code PAYROLL_CLOSED} khi có người mà bảng lương của tháng đã duyệt; {@code SEPARATION_VIOLATION} khi người
+     *     duyệt đã bổ sung hoặc loại lượt quẹt của tháng
      */
     @PreAuthorize("hasAuthority('hr.timesheet:approve')")
     @Transactional
@@ -217,6 +325,7 @@ public class TimesheetService {
             stepUp.require();
         }
         requireFits(timesheet);
+        requireNotPunchEditor(timesheet);
         payrollMonths.requireOpen(timesheet.getMonth(), employees(contents(timesheet)));
         if (lifecycle.approve(timesheet, comment, exceptionReason) == DocumentStatus.APPROVED) {
             Timesheet approved = timesheets.saveAndFlush(timesheet);
@@ -234,6 +343,17 @@ public class TimesheetService {
         ETags.requireVersion(timesheet, expectedVersion);
         lifecycle.returnToDraft(timesheet, comment);
         return saved(timesheet);
+    }
+
+    /** Người đã bổ sung hoặc loại lượt quẹt của tháng thì không duyệt: họ đã tác động tới số giờ được trả tiền (ADR 0062). */
+    private void requireNotPunchEditor(Timesheet timesheet) {
+        if (!timesheet.isReversal()
+                && punches.editedBy(
+                        CurrentUser.require().userId(), employees(contents(timesheet)), timesheet.getMonth())) {
+            throw new BusinessException(
+                    DocumentErrorCode.SEPARATION_VIOLATION,
+                    "Bạn đã bổ sung hoặc loại lượt quẹt thẻ của nhân viên trên bảng công này; người khác phải duyệt.");
+        }
     }
 
     /** @throws BusinessException {@code TIMESHEET_NOT_REVERSIBLE}, {@code PAYROLL_CLOSED} */
@@ -264,7 +384,7 @@ public class TimesheetService {
         return lifecycle.history(find(id));
     }
 
-    /** Điều cần kiểm trước khi duyệt: ngày làm việc thiếu dòng, vượt giờ làm thêm của tháng và của năm. Phiếu đảo thì không có. */
+    /** Điều cần kiểm trước khi duyệt: ngày làm việc thiếu dòng, vượt giờ làm thêm của tháng và của năm, khác lượt quẹt thẻ. Phiếu đảo thì không có. */
     @PreAuthorize("hasAuthority('hr.timesheet:read')")
     @Transactional(readOnly = true)
     public List<TimesheetCheck> checks(UUID id) {
@@ -310,6 +430,9 @@ public class TimesheetService {
             over(TimesheetCheck.Kind.OVERTIME_MONTH, employee, own, monthElsewhere, monthLimit, checks);
             over(TimesheetCheck.Kind.OVERTIME_YEAR, employee, own, yearElsewhere, yearLimit, checks);
         }
+        Map<TimesheetLine.Key, TimesheetLine.Content> lines =
+                contents(timesheet).stream().collect(Collectors.toMap(TimesheetLine.Content::key, line -> line));
+        checks.addAll(PunchLines.checks(punchedDays(timesheet, staff.of(ids).values()), lines));
         return checks;
     }
 
