@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,9 +31,12 @@ import vn.mep.inventory.MoveDirection;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.StockPartnerType;
 import vn.mep.inventory.internal.CostVisibility;
+import vn.mep.inventory.internal.InventoryErrorCode;
 import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
@@ -183,6 +187,7 @@ public class StockMoveController {
     }
 
     private static List<StockMoveService.LineInput> lines(List<StockMoveLineRequest> lines) {
+        requireCompleteUse(lines);
         return lines.stream()
                 .map(line -> new StockMoveService.LineInput(
                         line.sourceLineId(),
@@ -200,6 +205,28 @@ public class StockMoveController {
                         overhead(line),
                         line.amount()))
                 .toList();
+    }
+
+    /** Nêu dở nơi chịu chi phí thì từ chối: bỏ qua sẽ khiến phiếu lập từ chứng từ nguồn dùng tài khoản gợi ý thay cho cái người lập chọn. */
+    private static void requireCompleteUse(List<StockMoveLineRequest> lines) {
+        List<FieldViolation> violations = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            StockMoveLineRequest line = lines.get(i);
+            String account = line.expenseAccountCode();
+            boolean complete = account != null && !account.isBlank() && line.expenseOrgUnitId() != null;
+            boolean any = account != null
+                    || line.expenseOrgUnitId() != null
+                    || line.allocationMonths() != null
+                    || line.allocationStart() != null
+                    || line.allocationExpenseAccountCode() != null;
+            if (any && !complete) {
+                violations.add(new FieldViolation(
+                        "lines[" + i + "].expenseAccountCode", "Nhập cả tài khoản và đơn vị chịu chi phí."));
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new BusinessException(InventoryErrorCode.STOCK_MOVE_INVALID, "Phiếu kho không hợp lệ.", violations);
+        }
     }
 
     private static @Nullable OverheadUse overhead(StockMoveLineRequest line) {

@@ -401,6 +401,11 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-MNT-ORDER-INVALID` | 422 | Phiếu bảo trì không hợp lệ | Thiết bị hoặc kế hoạch không dùng được; ngày làm xong ở tương lai hoặc trước lần làm gần nhất; thiếu chỉ số đồng hồ khi hoàn thành. | Hiện `errors[]` ở từng ô. |
 | `MEP-MNT-ORDER-ALREADY-OPEN` | 409 | Kế hoạch đã có phiếu đang mở | Lập sớm phiếu của kế hoạch đang có phiếu mở, kể cả phiếu hệ thống vừa lập. | Dẫn tới phiếu đang mở. |
 | `MEP-MNT-ORDER-CLOSED` | 409 | Phiếu bảo trì đã đóng | Sửa, hoàn thành hoặc hủy phiếu đã hoàn thành hay đã hủy. | Tải lại phiếu. |
+| `MEP-MNT-ORDER-IN-USE` | 409 | Phiếu bảo trì còn việc dở | Hoàn thành hoặc hủy khi còn phiếu xuất phụ tùng chưa ghi sổ; hủy phiếu đã xuất phụ tùng hoặc đã gắn hóa đơn dịch vụ. | Hiện `detail`, dẫn tới phiếu xuất hoặc danh sách dịch vụ. |
+| `MEP-MNT-PARTS-INVALID` | 422 | Phụ tùng không hợp lệ | Thiếu kho, kho gửi bán, mặt hàng không phải vật liệu hay công cụ, trùng dòng, sai tài khoản, giảm dưới số đã xuất; hoặc phiếu xuất không khớp danh sách. | Hiện `errors[]` ở từng ô. |
+| `MEP-MNT-PARTS-EXCEEDED` | 409 | Xuất vượt danh sách phụ tùng | Trình hoặc duyệt phiếu xuất nhiều hơn số còn được xuất của phiếu bảo trì. | Nhắc người bảo trì sửa danh sách phụ tùng. |
+| `MEP-MNT-SERVICE-INVALID` | 422 | Dịch vụ không hợp lệ | Gắn dòng hóa đơn không có, không phải hóa đơn dịch vụ, chưa ghi sổ; gỡ dòng đã gỡ. | Đánh dấu ô số hóa đơn. |
+| `MEP-MNT-SERVICE-TAKEN` | 409 | Dịch vụ đã gắn vào phiếu khác | Gắn dòng hóa đơn đang gắn ở một phiếu bảo trì. | Hiện `detail` có mã phiếu đang giữ. |
 
 ## Quy tắc đặt mã cho module
 

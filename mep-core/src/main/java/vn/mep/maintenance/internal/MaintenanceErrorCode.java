@@ -27,7 +27,22 @@ public enum MaintenanceErrorCode implements ErrorCode {
     ORDER_ALREADY_OPEN("MEP-MNT-ORDER-ALREADY-OPEN", 409, "Kế hoạch đã có phiếu đang mở"),
 
     /** Sửa, hoàn thành hoặc hủy phiếu đã đóng. */
-    ORDER_CLOSED("MEP-MNT-ORDER-CLOSED", 409, "Phiếu bảo trì đã đóng");
+    ORDER_CLOSED("MEP-MNT-ORDER-CLOSED", 409, "Phiếu bảo trì đã đóng"),
+
+    /** Đóng phiếu khi còn phiếu xuất chưa ghi sổ; hủy phiếu đã xuất phụ tùng hoặc đã gắn dịch vụ. */
+    ORDER_IN_USE("MEP-MNT-ORDER-IN-USE", 409, "Phiếu bảo trì còn việc dở"),
+
+    /** Danh sách phụ tùng sai kho, mặt hàng, tài khoản, hoặc phiếu xuất không khớp danh sách. */
+    PARTS_INVALID("MEP-MNT-PARTS-INVALID", 422, "Phụ tùng không hợp lệ"),
+
+    /** Phiếu xuất vượt số phụ tùng còn được xuất. */
+    PARTS_EXCEEDED("MEP-MNT-PARTS-EXCEEDED", 409, "Xuất vượt danh sách phụ tùng"),
+
+    /** Dòng hóa đơn dịch vụ không có, chưa ghi sổ, hoặc đã gỡ. */
+    SERVICE_INVALID("MEP-MNT-SERVICE-INVALID", 422, "Dịch vụ không hợp lệ"),
+
+    /** Dòng hóa đơn đã gắn vào một phiếu bảo trì. */
+    SERVICE_TAKEN("MEP-MNT-SERVICE-TAKEN", 409, "Dịch vụ đã gắn vào phiếu khác");
 
     private final String code;
     private final int httpStatus;

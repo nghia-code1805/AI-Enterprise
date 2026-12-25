@@ -156,6 +156,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Máy chấm công / thẻ chấm công / phân ca / lượt quẹt thẻ | `TimeClock` / `TimeCard` / `ShiftAssignment` / `TimePunch` | `hr.time_clock`, `hr.time_card`, `hr.shift_assignment`, `hr.time_punch` | hr |
 | Thiết bị / chỉ số giờ máy | `Equipment` / `MeterReading` | `mnt.equipment`, `mnt.meter_reading` | maintenance |
 | Kế hoạch bảo trì / phiếu bảo trì | `MaintenancePlan` / `MaintenanceOrder` | `mnt.maintenance_plan`, `mnt.maintenance_order` | maintenance |
+| Phụ tùng dự kiến / phụ tùng cần / phụ tùng đã xuất | `PlanPart` / `OrderPart` / `OrderPartLedger` | `mnt.maintenance_plan_part`, `mnt.order_part`, `mnt.order_part_issue` | maintenance |
+| Dịch vụ thuê ngoài của phiếu bảo trì | `OrderServiceLine` | `mnt.order_service` | maintenance |
 | Việc theo lịch của module nghiệp vụ | `ScheduledTenantTask`, `TenantTaskRunner` | `plt.job_run` | platform |
 | Lịch làm việc của một tháng / loại ngày | `WorkCalendar` / `DayType` | cột `day_type` của `hr.timesheet_line` | hr |
 | Bảng chấm công (`TIMESHEET`, số `BCC`) / dòng công | `Timesheet` / `TimesheetLine` | `hr.timesheet`, `hr.timesheet_line` | hr |

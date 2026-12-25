@@ -773,6 +773,9 @@ public class StockMoveService {
         }
         UUID lotId = resolveLot(path, direction, item, baseQuantity, input, violations);
         OverheadUse overhead = input.overhead();
+        if (overhead == null && moveType == MoveType.OVERHEAD && sourceLineId != null) {
+            overhead = suggestedUse(sourceLines.get(sourceLineId));
+        }
         if (moveType == MoveType.OVERHEAD) {
             checkOverhead(path, docDate, overhead, item, warehouses.from(), violations);
         } else if (overhead != null) {
@@ -892,6 +895,12 @@ public class StockMoveService {
                     path + "allocationExpenseAccountCode",
                     "Xuất qua 242: nhập tài khoản chi phí được phân bổ vào (627, 641, 642)."));
         }
+    }
+
+    private static @Nullable OverheadUse suggestedUse(SourceDraft.@Nullable Line line) {
+        String account = line == null ? null : line.expenseAccount();
+        UUID orgUnit = line == null ? null : line.expenseOrgUnitId();
+        return account == null || orgUnit == null ? null : new OverheadUse(account, orgUnit, null, null, null);
     }
 
     private static boolean isExpenseAccount(String account) {

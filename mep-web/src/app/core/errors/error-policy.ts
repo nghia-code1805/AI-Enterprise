@@ -285,6 +285,11 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-MNT-ORDER-INVALID': 'show-detail',
   'MEP-MNT-ORDER-ALREADY-OPEN': 'show-detail',
   'MEP-MNT-ORDER-CLOSED': 'show-detail',
+  'MEP-MNT-ORDER-IN-USE': 'show-detail',
+  'MEP-MNT-PARTS-INVALID': 'show-detail',
+  'MEP-MNT-PARTS-EXCEEDED': 'show-detail',
+  'MEP-MNT-SERVICE-INVALID': 'show-detail',
+  'MEP-MNT-SERVICE-TAKEN': 'show-detail',
   'MEP-WEB-NETWORK': 'busy-retry',
   'MEP-WEB-UNEXPECTED': 'show-detail',
 };

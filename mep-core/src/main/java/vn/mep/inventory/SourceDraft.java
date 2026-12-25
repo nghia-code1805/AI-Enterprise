@@ -33,11 +33,21 @@ public record SourceDraft(
      * @param uomId        đơn vị của dòng nguồn
      * @param quantity     phần còn lại theo đơn vị đó
      * @param unitCost     đơn giá nhập theo đơn vị đó (VND, scale 4) cho phiếu nhập; trống với phiếu xuất (giá do kho tính)
+     * @param expenseAccount   tài khoản chi phí gợi ý, chỉ với phiếu xuất dùng chung; người lập phiếu đổi được
+     * @param expenseOrgUnitId đơn vị chịu chi phí gợi ý, chỉ dùng khi có tài khoản
      */
     public record Line(
             UUID sourceLineId,
             UUID itemId,
             UUID uomId,
             BigDecimal quantity,
-            @Nullable BigDecimal unitCost) {}
+            @Nullable BigDecimal unitCost,
+            @Nullable String expenseAccount,
+            @Nullable UUID expenseOrgUnitId) {
+
+        /** Dòng không gợi ý nơi chịu chi phí. */
+        public Line(UUID sourceLineId, UUID itemId, UUID uomId, BigDecimal quantity, @Nullable BigDecimal unitCost) {
+            this(sourceLineId, itemId, uomId, quantity, unitCost, null, null);
+        }
+    }
 }

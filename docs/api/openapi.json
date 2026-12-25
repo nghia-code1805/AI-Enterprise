@@ -10349,6 +10349,22 @@
         ],
         "type" : "object"
       },
+      "MaintenanceOrderCapitalDocumentRequest" : {
+        "properties" : {
+          "docNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "docNo"
+        ],
+        "type" : "object"
+      },
       "MaintenanceOrderCompleteRequest" : {
         "properties" : {
           "doneOn" : {
@@ -10380,6 +10396,28 @@
           "laborHours",
           "meterReading",
           "workDone"
+        ],
+        "type" : "object"
+      },
+      "MaintenanceOrderCostView" : {
+        "properties" : {
+          "parts" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "services" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "total" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "parts",
+          "services",
+          "total"
         ],
         "type" : "object"
       },
@@ -10438,6 +10476,155 @@
         ],
         "type" : "string"
       },
+      "MaintenanceOrderPartView" : {
+        "properties" : {
+          "expenseAccountCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "issuedAmount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "issuedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "expenseAccountCode",
+          "id",
+          "issuedAmount",
+          "issuedQuantity",
+          "itemId",
+          "quantity"
+        ],
+        "type" : "object"
+      },
+      "MaintenanceOrderPartsView" : {
+        "properties" : {
+          "parts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MaintenanceOrderPartView"
+            },
+            "type" : "array"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "parts",
+          "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "MaintenanceOrderServiceRemoveRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 10,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "MaintenanceOrderServiceRequest" : {
+        "properties" : {
+          "invoiceDocNo" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "invoiceLineNo" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "invoiceDocNo",
+          "invoiceLineNo"
+        ],
+        "type" : "object"
+      },
+      "MaintenanceOrderServiceView" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "invoiceDocDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "invoiceDocNo" : {
+            "type" : "string"
+          },
+          "invoiceLineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "removeReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "removedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "amount",
+          "description",
+          "id",
+          "invoiceDocDate",
+          "invoiceDocNo",
+          "invoiceLineNo",
+          "removeReason",
+          "removedAt"
+        ],
+        "type" : "object"
+      },
       "MaintenanceOrderStatus" : {
         "enum" : [
           "OPEN",
@@ -10483,6 +10670,12 @@
               "null"
             ]
           },
+          "capitalDocNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "closedAt" : {
             "format" : "date-time",
             "type" : [
@@ -10499,6 +10692,16 @@
           },
           "code" : {
             "type" : "string"
+          },
+          "cost" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/MaintenanceOrderCostView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           },
           "description" : {
             "type" : "string"
@@ -10559,6 +10762,13 @@
               "null"
             ]
           },
+          "partsWarehouseId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "plannedOn" : {
             "format" : "date",
             "type" : [
@@ -10582,9 +10792,11 @@
         },
         "required" : [
           "cancelReason",
+          "capitalDocNo",
           "closedAt",
           "closedBy",
           "code",
+          "cost",
           "description",
           "doneOn",
           "dueOn",
@@ -10595,10 +10807,61 @@
           "kind",
           "laborHours",
           "maintenancePlanId",
+          "partsWarehouseId",
           "plannedOn",
           "status",
           "version",
           "workDone"
+        ],
+        "type" : "object"
+      },
+      "MaintenancePartRequest" : {
+        "properties" : {
+          "expenseAccountCode" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "expenseAccountCode",
+          "itemId",
+          "quantity"
+        ],
+        "type" : "object"
+      },
+      "MaintenancePartsRequest" : {
+        "properties" : {
+          "parts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MaintenancePartRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "parts",
+          "warehouseId"
         ],
         "type" : "object"
       },
@@ -10701,6 +10964,52 @@
           "code",
           "content",
           "equipmentId"
+        ],
+        "type" : "object"
+      },
+      "MaintenancePlanPartView" : {
+        "properties" : {
+          "expenseAccountCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "expenseAccountCode",
+          "itemId",
+          "quantity"
+        ],
+        "type" : "object"
+      },
+      "MaintenancePlanPartsView" : {
+        "properties" : {
+          "parts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MaintenancePlanPartView"
+            },
+            "type" : "array"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "parts",
+          "warehouseId"
         ],
         "type" : "object"
       },
@@ -30021,7 +30330,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_85",
+        "operationId" : "get_86",
         "parameters" : [
           {
             "in" : "path",
@@ -30152,7 +30461,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_65",
+        "operationId" : "get_66",
         "parameters" : [
           {
             "in" : "path",
@@ -30400,7 +30709,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_84",
+        "operationId" : "get_85",
         "parameters" : [
           {
             "in" : "path",
@@ -31096,7 +31405,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_64",
+        "operationId" : "get_65",
         "parameters" : [
           {
             "in" : "path",
@@ -31503,7 +31812,7 @@
     },
     "/api/bank-statement-requests/{id}" : {
       "get" : {
-        "operationId" : "get_83",
+        "operationId" : "get_84",
         "parameters" : [
           {
             "in" : "path",
@@ -31812,7 +32121,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_82",
+        "operationId" : "get_83",
         "parameters" : [
           {
             "in" : "path",
@@ -32448,7 +32757,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_63",
+        "operationId" : "get_64",
         "parameters" : [
           {
             "in" : "path",
@@ -32790,7 +33099,7 @@
     },
     "/api/cash-accounts/{cashAccountId}/statement-layout" : {
       "get" : {
-        "operationId" : "get_62",
+        "operationId" : "get_63",
         "parameters" : [
           {
             "in" : "path",
@@ -32891,7 +33200,7 @@
     },
     "/api/cash-accounts/{cashAccountId}/transfer-layout" : {
       "get" : {
-        "operationId" : "get_61",
+        "operationId" : "get_62",
         "parameters" : [
           {
             "in" : "path",
@@ -32992,7 +33301,7 @@
     },
     "/api/cash-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_60",
+        "operationId" : "get_61",
         "parameters" : [
           {
             "in" : "path",
@@ -33240,7 +33549,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_81",
+        "operationId" : "get_82",
         "parameters" : [
           {
             "in" : "path",
@@ -33888,7 +34197,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_59",
+        "operationId" : "get_60",
         "parameters" : [
           {
             "in" : "path",
@@ -34653,7 +34962,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_58",
+        "operationId" : "get_59",
         "parameters" : [
           {
             "in" : "path",
@@ -35238,7 +35547,7 @@
     },
     "/api/currencies/{id}" : {
       "get" : {
-        "operationId" : "get_57",
+        "operationId" : "get_58",
         "parameters" : [
           {
             "in" : "path",
@@ -36146,7 +36455,7 @@
     },
     "/api/customers/{customerId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_56",
+        "operationId" : "get_57",
         "parameters" : [
           {
             "in" : "path",
@@ -36265,7 +36574,7 @@
     },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_55",
+        "operationId" : "get_56",
         "parameters" : [
           {
             "in" : "path",
@@ -36783,7 +37092,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_54",
+        "operationId" : "get_55",
         "parameters" : [
           {
             "in" : "path",
@@ -37152,7 +37461,7 @@
     },
     "/api/deferred-expenses/{id}" : {
       "get" : {
-        "operationId" : "get_53",
+        "operationId" : "get_54",
         "parameters" : [
           {
             "in" : "path",
@@ -37441,7 +37750,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_52",
+        "operationId" : "get_53",
         "parameters" : [
           {
             "in" : "path",
@@ -37689,7 +37998,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_80",
+        "operationId" : "get_81",
         "parameters" : [
           {
             "in" : "path",
@@ -38290,7 +38599,7 @@
     },
     "/api/employees/{employeeId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_51",
+        "operationId" : "get_52",
         "parameters" : [
           {
             "in" : "path",
@@ -38554,7 +38863,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_50",
+        "operationId" : "get_51",
         "parameters" : [
           {
             "in" : "path",
@@ -38673,7 +38982,7 @@
     },
     "/api/employees/{employeeId}/private" : {
       "get" : {
-        "operationId" : "get_49",
+        "operationId" : "get_50",
         "parameters" : [
           {
             "in" : "path",
@@ -38823,7 +39132,7 @@
     },
     "/api/employees/{id}" : {
       "get" : {
-        "operationId" : "get_48",
+        "operationId" : "get_49",
         "parameters" : [
           {
             "in" : "path",
@@ -39034,7 +39343,7 @@
     },
     "/api/equipment/{id}" : {
       "get" : {
-        "operationId" : "get_47",
+        "operationId" : "get_48",
         "parameters" : [
           {
             "in" : "path",
@@ -39432,7 +39741,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_79",
+        "operationId" : "get_80",
         "parameters" : [
           {
             "in" : "path",
@@ -39473,7 +39782,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_78",
+        "operationId" : "get_79",
         "parameters" : [
           {
             "in" : "path",
@@ -39642,7 +39951,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_77",
+        "operationId" : "get_78",
         "parameters" : [
           {
             "in" : "path",
@@ -39892,7 +40201,7 @@
     },
     "/api/fixed-assets/{id}" : {
       "get" : {
-        "operationId" : "get_46",
+        "operationId" : "get_47",
         "parameters" : [
           {
             "in" : "path",
@@ -40140,7 +40449,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_76",
+        "operationId" : "get_77",
         "parameters" : [
           {
             "in" : "path",
@@ -40717,7 +41026,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_75",
+        "operationId" : "get_76",
         "parameters" : [
           {
             "in" : "path",
@@ -41227,7 +41536,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_45",
+        "operationId" : "get_46",
         "parameters" : [
           {
             "in" : "path",
@@ -41635,7 +41944,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_44",
+        "operationId" : "get_45",
         "parameters" : [
           {
             "in" : "path",
@@ -41920,7 +42229,7 @@
     },
     "/api/inventory-reconciliation" : {
       "get" : {
-        "operationId" : "get_74",
+        "operationId" : "get_75",
         "parameters" : [
           {
             "in" : "query",
@@ -42051,7 +42360,7 @@
     },
     "/api/item-plannings/{id}" : {
       "get" : {
-        "operationId" : "get_43",
+        "operationId" : "get_44",
         "parameters" : [
           {
             "in" : "path",
@@ -42238,7 +42547,7 @@
     },
     "/api/items/{id}" : {
       "get" : {
-        "operationId" : "get_42",
+        "operationId" : "get_43",
         "parameters" : [
           {
             "in" : "path",
@@ -42437,7 +42746,7 @@
     },
     "/api/items/{itemId}/uom-conversions/{id}" : {
       "get" : {
-        "operationId" : "get_41",
+        "operationId" : "get_42",
         "parameters" : [
           {
             "in" : "path",
@@ -42622,7 +42931,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_73",
+        "operationId" : "get_74",
         "parameters" : [
           {
             "in" : "path",
@@ -42810,7 +43119,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_40",
+        "operationId" : "get_41",
         "parameters" : [
           {
             "in" : "path",
@@ -43497,7 +43806,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_39",
+        "operationId" : "get_40",
         "parameters" : [
           {
             "in" : "path",
@@ -43865,7 +44174,7 @@
     },
     "/api/ledger-books/{form}" : {
       "get" : {
-        "operationId" : "get_72",
+        "operationId" : "get_73",
         "parameters" : [
           {
             "in" : "path",
@@ -44235,7 +44544,7 @@
     },
     "/api/locations/{id}" : {
       "get" : {
-        "operationId" : "get_38",
+        "operationId" : "get_39",
         "parameters" : [
           {
             "in" : "path",
@@ -44512,7 +44821,7 @@
     },
     "/api/maintenance-orders/{id}" : {
       "get" : {
-        "operationId" : "get_37",
+        "operationId" : "get_38",
         "parameters" : [
           {
             "in" : "path",
@@ -44673,6 +44982,68 @@
         ]
       }
     },
+    "/api/maintenance-orders/{id}/capital-document" : {
+      "put" : {
+        "operationId" : "capitalDocument",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenanceOrderCapitalDocumentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenanceOrderView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-order-controller"
+        ]
+      }
+    },
     "/api/maintenance-orders/{id}/complete" : {
       "post" : {
         "operationId" : "complete_1",
@@ -44732,6 +45103,260 @@
         },
         "tags" : [
           "maintenance-order-controller"
+        ]
+      }
+    },
+    "/api/maintenance-orders/{id}/parts" : {
+      "get" : {
+        "operationId" : "parts",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenanceOrderPartsView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-order-cost-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "replaceParts",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenancePartsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenanceOrderPartsView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-order-cost-controller"
+        ]
+      }
+    },
+    "/api/maintenance-orders/{id}/services" : {
+      "get" : {
+        "operationId" : "services",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/MaintenanceOrderServiceView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-order-cost-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "attachService",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenanceOrderServiceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenanceOrderServiceView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-order-cost-controller"
+        ]
+      }
+    },
+    "/api/maintenance-orders/{id}/services/{serviceId}/remove" : {
+      "post" : {
+        "operationId" : "removeService",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "serviceId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenanceOrderServiceRemoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenanceOrderServiceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-order-cost-controller"
         ]
       }
     },
@@ -44934,6 +45559,107 @@
         ]
       }
     },
+    "/api/maintenance-plans/{id}/parts" : {
+      "get" : {
+        "operationId" : "get_37",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenancePlanPartsView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-plan-part-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "replace",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenancePartsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenancePlanPartsView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "maintenance-plan-part-controller"
+        ]
+      }
+    },
     "/api/me" : {
       "get" : {
         "operationId" : "me",
@@ -45044,7 +45770,7 @@
     },
     "/api/mrp-runs/{id}" : {
       "get" : {
-        "operationId" : "get_71",
+        "operationId" : "get_72",
         "parameters" : [
           {
             "in" : "path",
@@ -46598,7 +47324,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_70",
+        "operationId" : "get_71",
         "parameters" : [
           {
             "in" : "path",
@@ -49449,7 +50175,7 @@
     },
     "/api/payroll-reconciliation" : {
       "get" : {
-        "operationId" : "get_69",
+        "operationId" : "get_70",
         "parameters" : [
           {
             "in" : "query",
@@ -57570,7 +58296,7 @@
     },
     "/api/salary-payouts/{id}" : {
       "get" : {
-        "operationId" : "get_68",
+        "operationId" : "get_69",
         "parameters" : [
           {
             "in" : "path",
@@ -64124,7 +64850,7 @@
     },
     "/api/transfer-orders/{id}" : {
       "get" : {
-        "operationId" : "get_67",
+        "operationId" : "get_68",
         "parameters" : [
           {
             "in" : "path",
@@ -65077,7 +65803,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_66",
+        "operationId" : "get_67",
         "parameters" : [
           {
             "in" : "path",

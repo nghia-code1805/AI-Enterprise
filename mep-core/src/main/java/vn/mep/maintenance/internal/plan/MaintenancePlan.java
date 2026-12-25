@@ -81,6 +81,9 @@ public class MaintenancePlan extends TenantEntity {
     @Column(name = "status", nullable = false)
     private UsageStatus status = UsageStatus.ACTIVE;
 
+    @Column(name = "parts_warehouse_id")
+    private @Nullable UUID partsWarehouseId;
+
     /** Dành cho JPA. */
     protected MaintenancePlan() {
         this.code = "";
@@ -197,5 +200,14 @@ public class MaintenancePlan extends TenantEntity {
 
     public UsageStatus getStatus() {
         return status;
+    }
+
+    /** Kho lấy phụ tùng. */
+    public @Nullable UUID getPartsWarehouseId() {
+        return partsWarehouseId;
+    }
+
+    void takePartsFrom(@Nullable UUID warehouseId) {
+        this.partsWarehouseId = warehouseId;
     }
 }

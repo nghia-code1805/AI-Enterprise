@@ -3,6 +3,7 @@ package vn.mep.purchasing;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -26,6 +27,28 @@ public interface PurchasingApi {
      * @throws vn.mep.platform.kernel.BusinessException {@code MEP-PUR-REQUISITION-INVALID}
      */
     UUID createRequisition(UUID orgUnitId, LocalDate docDate, String description, List<RequisitionLineDraft> lines);
+
+    /**
+     * Dòng dịch vụ thứ {@code lineNo} của hóa đơn mua có số chứng từ {@code docNo}; trống khi không có hoặc hóa đơn không phải hóa đơn dịch
+     * vụ. {@code maintenance} gắn nó vào phiếu bảo trì (ADR 0063). Không kiểm quyền: người gọi tự ẩn số tiền.
+     */
+    Optional<ServiceInvoiceLine> serviceInvoiceLine(String docNo, int lineNo);
+
+    /**
+     * Một dòng hóa đơn mua dịch vụ.
+     *
+     * @param docDate ngày chứng từ của hóa đơn
+     * @param amount  số tiền trước thuế (VND)
+     * @param posted  hóa đơn đã ghi sổ; chưa ghi sổ thì còn đổi được
+     */
+    record ServiceInvoiceLine(
+            UUID lineId,
+            String docNo,
+            int lineNo,
+            LocalDate docDate,
+            String description,
+            BigDecimal amount,
+            boolean posted) {}
 
     /**
      * Hàng đang về của một mặt hàng.

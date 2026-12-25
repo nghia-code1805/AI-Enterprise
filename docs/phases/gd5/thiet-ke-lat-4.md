@@ -92,6 +92,10 @@ Việc theo lịch `maintenance-due-orders` chạy 00:15 mỗi ngày (ADR 0064),
 - Tài khoản gợi ý khi đơn vị là phân xưởng: nguyên vật liệu vào `6272`, công cụ vào `6273`. Đơn vị khác thì người lập tự chọn. Chọn được 627, 641, 642 hoặc 242 như phiếu xuất dùng chung hiện nay.
 - Dùng không hết thì đảo phiếu xuất rồi lập lại; chưa có phiếu trả riêng một phần.
 - Phiếu đã hoàn thành thì không xuất thêm, nhưng vẫn đảo được phiếu xuất cũ.
+- Danh sách nằm ở `PUT …/{id}/parts`, mỗi mặt hàng một dòng, số lượng theo đơn vị cơ sở. Bỏ một dòng là đặt số lượng 0, không xóa. Không giảm được xuống dưới số đã xuất.
+- Một phiếu lấy phụ tùng ở một kho. Cần kho khác thì xuất xong kho này rồi đổi kho.
+- Tài khoản trên danh sách chỉ nhận 627, 641, 642. Phân bổ qua 242 cần số tháng nên thủ kho chọn lúc lập phiếu xuất.
+- Phiếu xuất nêu tài khoản mà thiếu đơn vị chịu chi phí thì bị từ chối, không âm thầm dùng tài khoản gợi ý.
 
 Cổng `StockMoveSource` đổi một chỗ: dòng gợi ý mang thêm tài khoản và đơn vị chịu chi phí, để thủ kho không phải gõ. Không thêm loại phiếu, mã sự kiện hay quy tắc hạch toán.
 
@@ -99,15 +103,17 @@ Cổng `StockMoveSource` đổi một chỗ: dòng gợi ý mang thêm tài kho�
 
 Hóa đơn dịch vụ lập như hiện nay. Sau khi hóa đơn ghi sổ, người bảo trì gắn **dòng** hóa đơn vào phiếu, kể cả phiếu đã hoàn thành vì hóa đơn thường về sau. Mỗi dòng gắn cho một phiếu. Gắn nhầm thì gỡ kèm lý do. Số tiền là số trước thuế.
 
-`PurchasingApi` thêm hàm đọc một dòng hóa đơn dịch vụ.
+`PurchasingApi` thêm hàm đọc một dòng hóa đơn dịch vụ theo **số chứng từ và số dòng**: người bảo trì không có quyền xem hóa đơn mua, nên kế toán cho họ số này.
+
+Còn dịch vụ đang gắn thì không hủy được phiếu; gỡ ra trước.
 
 ### 6.3 Sửa chữa lớn
 
-Phiếu có ô ghi số chứng từ 242 hoặc ghi tăng tài sản do kế toán lập. Ô này chỉ để tra cứu, không cộng vào chi phí.
+Phiếu có ô ghi số chứng từ 242 hoặc ghi tăng tài sản do kế toán lập. Ô này chỉ để tra cứu, không cộng vào chi phí. Ghi được cả khi phiếu đã hoàn thành (`PUT …/{id}/capital-document`).
 
 ### 6.4 Chi phí của thiết bị
 
-Bằng giá trị phụ tùng đã xuất cộng dịch vụ đã gắn. Phụ tùng qua 242 tính đủ ngay lúc xuất, dù sổ cái phân bổ dần. Tiền công thợ trong doanh nghiệp không gồm. Xem số tiền cần quyền `inventory.cost:read`.
+Bằng giá trị phụ tùng đã xuất cộng dịch vụ đã gắn. Phụ tùng qua 242 tính đủ ngay lúc xuất, dù sổ cái phân bổ dần. Tiền công thợ trong doanh nghiệp không gồm. Xem số tiền cần quyền `inventory.cost:read`; thiếu quyền thì ô tiền trống. Chi phí của một phiếu ở `GET /api/maintenance-orders/{id}`; tổng theo máy và theo tháng làm ở báo cáo của lát 4c.
 
 ## 7. Giờ dừng máy và OEE (BT-4, Q-7) **[CM]**
 
@@ -136,8 +142,8 @@ Báo cáo mới `GET /api/reports/maintenance?from=&to=` theo thiết bị: số
 | Đường | Việc |
 |---|---|
 | `/api/equipment` | Danh sách, tạo, sửa; `GET|POST …/{id}/meter-readings` |
-| `/api/maintenance-plans` | Danh sách, tạo, sửa, ngừng dùng |
-| `/api/maintenance-orders` | Danh sách, lập, sửa phiếu mở, `/complete`, `/cancel`, `/services`, `/services/{id}/remove` |
+| `/api/maintenance-plans` | Danh sách, tạo, sửa, ngừng dùng, `/parts` |
+| `/api/maintenance-orders` | Danh sách, lập, sửa phiếu mở, `/complete`, `/cancel`, `/parts`, `/services`, `/services/{id}/remove`, `/capital-document` |
 | `/api/downtimes` | Ghi, sửa, `/cancel` |
 
 | Quyền mới | Vai trò mẫu nhận |

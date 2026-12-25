@@ -44,9 +44,11 @@ public class MaintenanceOrderController {
     static final String BASE_PATH = "/api/maintenance-orders";
 
     private final MaintenanceOrderService service;
+    private final OrderCosts costs;
 
-    MaintenanceOrderController(MaintenanceOrderService service) {
+    MaintenanceOrderController(MaintenanceOrderService service, OrderCosts costs) {
         this.service = service;
+        this.costs = costs;
     }
 
     @GetMapping
@@ -62,7 +64,7 @@ public class MaintenanceOrderController {
                     PageQuery pageQuery) {
         return PageResult.of(
                         service.page(new Filter(equipmentId, planId, kind, status, overdue), pageQuery.toPageable()))
-                .map(MaintenanceOrderController::view);
+                .map(order -> view(order, null));
     }
 
     @GetMapping("/{id}")
@@ -91,7 +93,7 @@ public class MaintenanceOrderController {
         }
         return ResponseEntity.created(URI.create(BASE_PATH + "/" + created.requireId()))
                 .eTag(ETags.of(created))
-                .body(view(created));
+                .body(view(created, costs.visibleCost(created.requireId())));
     }
 
     @PutMapping("/{id}")
@@ -127,11 +129,22 @@ public class MaintenanceOrderController {
                 service.cancel(id, ETags.parseIfMatch(ifMatch), request.reason().strip()));
     }
 
-    private static ResponseEntity<MaintenanceOrderView> withETag(MaintenanceOrder order) {
-        return ResponseEntity.ok().eTag(ETags.of(order)).body(view(order));
+    /** Sửa chữa lớn: ghi số chứng từ 242 hoặc ghi tăng do kế toán lập; trống là xóa. */
+    @PutMapping("/{id}/capital-document")
+    public ResponseEntity<MaintenanceOrderView> capitalDocument(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody MaintenanceOrderCapitalDocumentRequest request) {
+        String docNo = request.docNo();
+        return withETag(service.capitalDocument(
+                id, ETags.parseIfMatch(ifMatch), docNo == null || docNo.isBlank() ? null : docNo.strip()));
     }
 
-    private static MaintenanceOrderView view(MaintenanceOrder order) {
+    private ResponseEntity<MaintenanceOrderView> withETag(MaintenanceOrder order) {
+        return ResponseEntity.ok().eTag(ETags.of(order)).body(view(order, costs.visibleCost(order.requireId())));
+    }
+
+    private static MaintenanceOrderView view(MaintenanceOrder order, OrderCosts.@Nullable Cost cost) {
         return new MaintenanceOrderView(
                 order.requireId(),
                 order.getCode(),
@@ -150,6 +163,9 @@ public class MaintenanceOrderController {
                 order.getCancelReason(),
                 order.getClosedAt(),
                 order.getClosedBy(),
+                order.getPartsWarehouseId(),
+                order.getCapitalDocNo(),
+                cost == null ? null : new MaintenanceOrderCostView(cost.parts(), cost.services(), cost.total()),
                 Objects.requireNonNull(order.getVersion(), "version"));
     }
 
@@ -183,6 +199,13 @@ public class MaintenanceOrderController {
     public record MaintenanceOrderCancelRequest(
             @NotBlank @Size(min = 10, max = 500) String reason) {}
 
+    public record MaintenanceOrderCapitalDocumentRequest(
+            @Nullable @Size(max = 50) String docNo) {}
+
+    /** Phụ tùng đã xuất và dịch vụ đã gắn, trước thuế; không gồm tiền công thợ trong doanh nghiệp. */
+    public record MaintenanceOrderCostView(BigDecimal parts, BigDecimal services, BigDecimal total) {}
+
+    /** {@code cost} trống ở danh sách và khi thiếu quyền {@code inventory.cost:read}. */
     public record MaintenanceOrderView(
             UUID id,
             String code,
@@ -201,5 +224,8 @@ public class MaintenanceOrderController {
             @Nullable String cancelReason,
             @Nullable Instant closedAt,
             @Nullable UUID closedBy,
+            @Nullable UUID partsWarehouseId,
+            @Nullable String capitalDocNo,
+            @Nullable MaintenanceOrderCostView cost,
             long version) {}
 }

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -68,6 +69,27 @@ class DefaultPurchasingApi implements PurchasingApi {
                             Amounts.quantity(line.quantity().multiply(factor)))));
         }
         return supplies;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<ServiceInvoiceLine> serviceInvoiceLine(String docNo, int lineNo) {
+        return jdbc.sql("""
+                        select l.id, i.doc_no, l.line_no, i.doc_date, l.description, l.amount, i.status = 'POSTED' as posted
+                        from pur.supplier_invoice i join pur.supplier_invoice_service_line l on l.supplier_invoice_id = i.id
+                        where i.doc_no = :docNo and l.line_no = :lineNo
+                        """)
+                .param("docNo", docNo)
+                .param("lineNo", lineNo)
+                .query((rs, row) -> new ServiceInvoiceLine(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("doc_no"),
+                        rs.getInt("line_no"),
+                        rs.getObject("doc_date", LocalDate.class),
+                        rs.getString("description"),
+                        rs.getBigDecimal("amount"),
+                        rs.getBoolean("posted")))
+                .optional();
     }
 
     @Override

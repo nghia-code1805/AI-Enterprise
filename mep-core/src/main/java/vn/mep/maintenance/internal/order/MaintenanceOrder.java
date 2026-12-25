@@ -77,6 +77,12 @@ public class MaintenanceOrder extends TenantEntity {
     @Column(name = "closed_by")
     private @Nullable UUID closedBy;
 
+    @Column(name = "parts_warehouse_id")
+    private @Nullable UUID partsWarehouseId;
+
+    @Column(name = "capital_doc_no", length = 50)
+    private @Nullable String capitalDocNo;
+
     /** Dành cho JPA. */
     protected MaintenanceOrder() {
         this.code = "";
@@ -104,6 +110,7 @@ public class MaintenanceOrder extends TenantEntity {
         order.maintenancePlanId = plan.requireId();
         order.dueOn = dueOn;
         order.dueReason = reason;
+        order.partsWarehouseId = plan.getPartsWarehouseId();
         return order;
     }
 
@@ -191,5 +198,23 @@ public class MaintenanceOrder extends TenantEntity {
 
     public @Nullable UUID getClosedBy() {
         return closedBy;
+    }
+
+    /** Kho lấy phụ tùng; trống khi phiếu chưa có danh sách phụ tùng. */
+    public @Nullable UUID getPartsWarehouseId() {
+        return partsWarehouseId;
+    }
+
+    void takePartsFrom(@Nullable UUID warehouseId) {
+        this.partsWarehouseId = warehouseId;
+    }
+
+    /** Số chứng từ 242 hoặc ghi tăng của sửa chữa lớn, do kế toán lập; chỉ để tra cứu, không cộng vào chi phí. */
+    public @Nullable String getCapitalDocNo() {
+        return capitalDocNo;
+    }
+
+    void capitalizedBy(@Nullable String docNo) {
+        this.capitalDocNo = docNo;
     }
 }

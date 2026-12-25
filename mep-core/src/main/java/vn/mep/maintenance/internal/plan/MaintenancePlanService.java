@@ -1,5 +1,7 @@
 package vn.mep.maintenance.internal.plan;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -20,6 +22,9 @@ import vn.mep.maintenance.internal.equipment.Equipment;
 import vn.mep.maintenance.internal.equipment.EquipmentRepository;
 import vn.mep.maintenance.internal.equipment.EquipmentRetirement;
 import vn.mep.maintenance.internal.equipment.MeterService;
+import vn.mep.maintenance.internal.part.PartInput;
+import vn.mep.maintenance.internal.part.PartLine;
+import vn.mep.maintenance.internal.part.PartRules;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
@@ -34,6 +39,9 @@ public class MaintenancePlanService implements EquipmentRetirement {
     public static final String TOPIC = "mnt.maintenance_plan";
 
     private final MaintenancePlanRepository plans;
+    private final PlanPartRepository parts;
+    private final PartRules partRules;
+    private final EntityManager entityManager;
     private final EquipmentRepository equipment;
     private final MeterService meters;
     private final PlanHours hours;
@@ -44,6 +52,9 @@ public class MaintenancePlanService implements EquipmentRetirement {
 
     MaintenancePlanService(
             MaintenancePlanRepository plans,
+            PlanPartRepository parts,
+            PartRules partRules,
+            EntityManager entityManager,
             EquipmentRepository equipment,
             MeterService meters,
             PlanHours hours,
@@ -52,6 +63,9 @@ public class MaintenancePlanService implements EquipmentRetirement {
             PlatformApi platform,
             Clock clock) {
         this.plans = plans;
+        this.parts = parts;
+        this.partRules = partRules;
+        this.entityManager = entityManager;
         this.equipment = equipment;
         this.meters = meters;
         this.hours = hours;
@@ -98,8 +112,44 @@ public class MaintenancePlanService implements EquipmentRetirement {
         ETags.requireVersion(plan, expectedVersion);
         requireScope("maintenance.plan:update", plan.getEquipmentId(), plan.getCode());
         requireValid(violations(plan.getEquipmentId(), content, status));
+        if (status == UsageStatus.ACTIVE && plan.getStatus() != UsageStatus.ACTIVE) {
+            // Lúc kế hoạch ngừng dùng thì mặt hàng, kho của nó ngừng dùng được.
+            PartRules.requireValid(partRules.violations(
+                    plan.getPartsWarehouseId(),
+                    parts.of(id).stream().map(PlanPart::toInput).toList()));
+        }
         plan.change(content, startHours(plan.getEquipmentId(), content), status);
         return saved(plan);
+    }
+
+    /** Danh sách phụ tùng dự kiến. */
+    public record PlanParts(MaintenancePlan plan, List<PlanPart> lines) {}
+
+    @PreAuthorize("hasAuthority('maintenance.plan:read')")
+    @Transactional(readOnly = true)
+    public PlanParts parts(UUID id) {
+        return new PlanParts(find(id), parts.of(id));
+    }
+
+    /**
+     * Thay cả danh sách phụ tùng dự kiến; phiếu đã lập không đổi theo.
+     *
+     * @throws BusinessException {@code PARTS_INVALID}, {@code CONFLICT}, {@code FORBIDDEN}
+     */
+    @PreAuthorize("hasAuthority('maintenance.plan:update')")
+    @Transactional
+    public PlanParts replaceParts(UUID id, long expectedVersion, @Nullable UUID warehouseId, List<PartInput> wanted) {
+        lock.acquire();
+        MaintenancePlan plan = find(id);
+        ETags.requireVersion(plan, expectedVersion);
+        requireScope("maintenance.plan:update", plan.getEquipmentId(), plan.getCode());
+        PartRules.requireValid(partRules.violations(warehouseId, wanted));
+        entityManager.lock(plan, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+        plan.takePartsFrom(warehouseId);
+        parts.saveAll(PartLine.merge(parts.allOf(id), wanted, input -> new PlanPart(id, input)));
+        plans.saveAndFlush(plan);
+        platform.notifyChange(TOPIC, id);
+        return new PlanParts(plan, parts.of(id));
     }
 
     @Override

@@ -1,10 +1,11 @@
 /**
  * <b>Bảo trì thiết bị</b> – schema PostgreSQL {@code mnt}, làm ở GĐ 5 (ADR 0063).
  * <p>
- * Thiết bị, chỉ số giờ máy, kế hoạch bảo trì định kỳ và phiếu bảo trì. Phiếu bảo trì là phiếu làm việc: không duyệt, không mang tiền,
- * không bút toán.<br>
- * Bảng dữ liệu cốt lõi: {@code equipment, meter_reading, maintenance_plan, maintenance_order}.<br>
- * Gói con (trong {@code internal}): equipment, plan, order.
+ * Thiết bị, chỉ số giờ máy, kế hoạch bảo trì định kỳ và phiếu bảo trì. Phiếu bảo trì là phiếu làm việc: không duyệt,
+ * không bút toán; tiền trên phiếu chép lại của phiếu xuất kho và hóa đơn dịch vụ đã ghi sổ.<br>
+ * Bảng dữ liệu cốt lõi: {@code equipment, meter_reading, maintenance_plan, maintenance_plan_part, maintenance_order, order_part,
+ * order_part_issue, order_service}.<br>
+ * Gói con (trong {@code internal}): equipment, plan, part, order.
  * <p>
  * Không module nào khai module này: ai cần dữ liệu bảo trì thì khai cổng để module này cài.
  * <p>
@@ -12,7 +13,15 @@
  */
 @ApplicationModule(
         displayName = "Bảo trì thiết bị",
-        allowedDependencies = {"platform", "platform :: kernel", "masterdata", "manufacturing", "accounting"})
+        allowedDependencies = {
+            "platform",
+            "platform :: kernel",
+            "masterdata",
+            "inventory",
+            "purchasing",
+            "manufacturing",
+            "accounting"
+        })
 @NullMarked
 package vn.mep.maintenance;
 
