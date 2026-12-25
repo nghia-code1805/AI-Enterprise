@@ -1,0 +1,36 @@
+# Chồng lên compose.staging.yml: một bản sao chỉ đọc của PostgreSQL (streaming replication) và core-api-1 đọc báo cáo từ đó. Chỉ
+# replica-scenario.sh dùng, ở project riêng `mep-replica`.
+services:
+  postgres-replica:
+    image: postgres:17-alpine
+    user: postgres
+    environment:
+      PGPASSWORD: replicator
+    # Lần đầu chép cả cụm từ database chính rồi chạy ở chế độ phát lại. hot_standby_feedback giảm việc truy vấn dài bị hủy (ADR 0060).
+    entrypoint:
+      - sh
+      - -c
+      - |
+        chmod 0700 "$$PGDATA"
+        if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+          pg_basebackup -h postgres -U replicator -D "$$PGDATA" -R -X stream -C -S mep_replica || exit 1
+        fi
+        exec postgres -c hot_standby_feedback=on
+    volumes:
+      - replicadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mep -d mep"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  core-api-1:
+    ports:
+      - "127.0.0.1:${STAGING_PORT:-18180}:8180"
+    environment:
+      MEP_REPORTING_DB_URL: jdbc:postgresql://postgres-replica:5432/mep
+      # accountant.a của realm dev được xem báo cáo dòng tiền.
+      SPRING_APPLICATION_JSON: '{"mep":{"security":{"static-grants":{"0193a000-0000-7000-8000-0000000000a3":["reporting.cash:read"]}}}}'
+
+volumes:
+  replicadata:

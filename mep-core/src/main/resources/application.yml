@@ -182,6 +182,9 @@ logging:
   structured:
     format:
       console: ecs
+  level:
+    # Báo cáo hỏng hoặc quá lớn đã được lõi ghi log và trả ProblemDetail; Caffeine ghi lại cùng lỗi đó kèm stack trace ở WARN.
+    com.github.benmanes.caffeine.cache.LocalAsyncCache: ERROR
 
 management:
   # Tracing (M6, ADR 0019): chỉ lan truyền traceparent (W3C) và gắn traceId vào log/ProblemDetail/nhật ký; không có collector

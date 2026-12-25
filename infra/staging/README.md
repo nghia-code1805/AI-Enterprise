@@ -12,6 +12,12 @@ bash infra/staging/rolling-scenario.sh roll2   # tải liên tục + cuốn chi�
 bash infra/staging/staging.sh down             # down -v CHỈ project mep-staging
 ```
 
+Báo cáo đọc từ một bản sao PostgreSQL thật (streaming replication, `compose.replica.yml`): project riêng `mep-replica`, cùng cổng gốc nên đừng chạy cùng lúc với staging; khoảng 2 phút rưỡi, tự dọn khi thoát. Chạy lại khi đổi pool đọc, `ReportingQueries` hoặc nâng bản PostgreSQL.
+
+```bash
+bash infra/staging/replica-scenario.sh staging # thẻ ảnh mep-core
+```
+
 | Dịch vụ | Địa chỉ |
 |---|---|
 | API qua nginx | `http://localhost:18180` |

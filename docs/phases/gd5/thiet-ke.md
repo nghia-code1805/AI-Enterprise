@@ -254,7 +254,7 @@ Trang tổng hợp của MISA cho biết Điều 12 cho phép sửa mẫu nếu 
 | Khớp số | Chạy dữ liệu của `Gd2GateIT`, `Gd3GateIT` rồi so với số tính tay; bộ GĐ 1 cho dòng tiền và sổ kế toán |
 | Hiệu năng | 100.000 dòng hóa đơn: mỗi báo cáo dưới 2 giây, đo riêng, không nằm trong `verify` |
 
-Đọc từ bản sao thật (PostgreSQL chạy ở chế độ phát lại) kiểm tay một lần ở staging và ghi kết quả vào nhật ký, vì dựng bản sao trong mỗi lượt test quá nặng.
+Đọc từ bản sao thật (PostgreSQL chạy ở chế độ phát lại) kiểm bằng kịch bản `infra/staging/replica-scenario.sh`, chạy tay và ghi kết quả vào nhật ký, vì dựng bản sao trong mỗi lượt test quá nặng.
 
 ## 12. Chia lát
 
