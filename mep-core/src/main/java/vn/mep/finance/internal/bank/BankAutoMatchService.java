@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,7 +70,7 @@ public class BankAutoMatchService {
     @PreAuthorize("hasAuthority('finance.bank-statement:update')")
     @Transactional
     public Result autoMatch(UUID statementId) {
-        locks.lock(BankStatementService.MATCH_LOCK);
+        locks.lock(FinanceLocks.BANK_SETTLEMENT);
         BankStatement statement = statements
                 .findById(statementId)
                 .orElseThrow(
@@ -85,7 +84,7 @@ public class BankAutoMatchService {
                     .filter(line -> line.getDirection() == direction)
                     .toList();
             if (CurrentUser.require().hasPermission(BankStatementService.readPermission(direction))) {
-                pick(statement.getCashAccountId(), direction.docType(), side, picks, remaining);
+                pick(statement.getCashAccountId(), direction, side, picks, remaining);
             } else {
                 side.forEach(line -> remaining.put(line, AutoMatchReason.NO_PERMISSION));
             }
@@ -104,61 +103,97 @@ public class BankAutoMatchService {
 
     private void pick(
             UUID cash,
-            BankMatchDocType type,
+            BankDirection direction,
             List<BankStatementLine> side,
             List<Pick> picks,
             Map<BankStatementLine, AutoMatchReason> remaining) {
         Map<UUID, Set<String>> numbers = new HashMap<>();
-        Set<String> allNumbers = new TreeSet<>();
         Set<String> allRefs = new TreeSet<>();
         for (BankStatementLine line : side) {
-            Set<String> found = DocumentNumbers.in(line.getDescription());
-            numbers.put(line.requireId(), found);
-            allNumbers.addAll(found);
-            if (type == BankMatchDocType.RECEIPT && line.getBankRef() != null) {
+            numbers.put(line.requireId(), DocumentNumbers.in(line.getDescription()));
+            if (direction == BankDirection.IN && line.getBankRef() != null) {
                 allRefs.add(lower(line.getBankRef()));
             }
         }
-        Map<String, Document> byNumber = documents.byNumbers(type, allNumbers).stream()
-                .collect(Collectors.toMap(document -> Objects.requireNonNull(document.docNo()), document -> document));
+        Map<String, Document> byNumber = new HashMap<>();
+        for (BankMatchDocType type : direction.docTypes()) {
+            Set<String> ofType = numbers.values().stream()
+                    .flatMap(found -> of(type, found).stream())
+                    .collect(Collectors.toCollection(TreeSet::new));
+            documents
+                    .byNumbers(type, ofType)
+                    .forEach(document -> byNumber.put(Objects.requireNonNull(document.docNo()), document));
+        }
         Map<String, List<Document>> byRef = documents.byBankRefs(cash, allRefs).stream()
                 .collect(Collectors.groupingBy(document -> lower(Objects.requireNonNull(document.bankRef()))));
         for (BankStatementLine line : side) {
             Set<String> found = Objects.requireNonNull(numbers.get(line.requireId()));
-            if (found.size() > 1) {
-                remaining.put(line, AutoMatchReason.AMBIGUOUS);
-                continue;
-            }
-            Map<UUID, Document> candidates = new LinkedHashMap<>();
-            found.stream()
-                    .map(byNumber::get)
-                    .filter(Objects::nonNull)
-                    .forEach(document -> candidates.put(document.id(), document));
-            boolean numbered = !candidates.isEmpty();
-            if (line.getBankRef() != null) {
-                byRef.getOrDefault(lower(line.getBankRef()), List.of())
-                        .forEach(document -> candidates.put(document.id(), document));
-            }
-            if (candidates.isEmpty()) {
-                remaining.put(
-                        line, found.isEmpty() ? AutoMatchReason.NO_REFERENCE : AutoMatchReason.DOCUMENT_NOT_FOUND);
-                continue;
-            }
-            // Số phiếu chỉ một phiếu, số tham chiếu chỉ phiếu khác: hai dấu hiệu trái nhau thì để người dùng quyết.
-            if (numbered && candidates.size() > 1) {
-                remaining.put(line, AutoMatchReason.AMBIGUOUS);
-                continue;
-            }
-            List<Document> usable = candidates.values().stream()
-                    .filter(document -> document.problem(cash, line.getAmount()) == null)
-                    .toList();
-            if (usable.size() == 1) {
-                picks.add(new Pick(line, usable.get(0)));
-            } else {
-                AutoMatchReason first = candidates.values().iterator().next().problem(cash, line.getAmount());
-                remaining.put(line, usable.isEmpty() && first != null ? first : AutoMatchReason.AMBIGUOUS);
+            List<Document> sameRef =
+                    line.getBankRef() == null ? List.of() : byRef.getOrDefault(lower(line.getBankRef()), List.of());
+            AutoMatchReason reason = pickOne(cash, direction, line, found, byNumber, sameRef, picks);
+            if (reason != null) {
+                remaining.put(line, reason);
             }
         }
+    }
+
+    /** Thêm vào {@code picks} khi chỉ có đúng một phiếu; không thì trả lý do. */
+    private static @Nullable AutoMatchReason pickOne(
+            UUID cash,
+            BankDirection direction,
+            BankStatementLine line,
+            Set<String> found,
+            Map<String, Document> byNumber,
+            List<Document> sameRef,
+            List<Pick> picks) {
+        List<Document> numbered = new ArrayList<>();
+        boolean mentioned = false;
+        for (BankMatchDocType type : direction.docTypes()) {
+            Set<String> ofType = of(type, found);
+            if (ofType.size() > 1) {
+                return AutoMatchReason.AMBIGUOUS;
+            }
+            mentioned |= !ofType.isEmpty();
+            ofType.stream().map(byNumber::get).filter(Objects::nonNull).forEach(numbered::add);
+        }
+        if (numbered.isEmpty() && sameRef.isEmpty()) {
+            return mentioned ? AutoMatchReason.DOCUMENT_NOT_FOUND : AutoMatchReason.NO_REFERENCE;
+        }
+        // Các dấu hiệu chỉ hai nơi khác nhau: phiếu chi không nằm trong lệnh được nêu, hoặc số tham chiếu của phiếu
+        // khác.
+        for (Document order : numbered) {
+            if (order.type() == BankMatchDocType.TRANSFER_ORDER
+                    && numbered.stream()
+                            .anyMatch(payment -> payment.type() == BankMatchDocType.PAYMENT
+                                    && !order.id().equals(payment.orderId()))) {
+                return AutoMatchReason.AMBIGUOUS;
+            }
+        }
+        if (!numbered.isEmpty()
+                && sameRef.stream()
+                        .anyMatch(other -> numbered.stream()
+                                .noneMatch(document -> document.id().equals(other.id())))) {
+            return AutoMatchReason.AMBIGUOUS;
+        }
+        List<Document> candidates = numbered.isEmpty() ? sameRef : numbered;
+        List<Document> usable = candidates.stream()
+                .filter(document -> document.problem(cash, line.getAmount()) == null)
+                .toList();
+        if (usable.isEmpty()) {
+            return candidates.get(0).problem(cash, line.getAmount());
+        }
+        // Nêu cả phiếu và lệnh của nó mà cả hai cùng vừa số tiền thì lệnh chỉ có một phiếu: khớp phiếu.
+        if (usable.size() > 1 && numbered.isEmpty()) {
+            return AutoMatchReason.AMBIGUOUS;
+        }
+        picks.add(new Pick(line, usable.get(0)));
+        return null;
+    }
+
+    private static Set<String> of(BankMatchDocType type, Set<String> numbers) {
+        return numbers.stream()
+                .filter(number -> number.startsWith(type.prefix() + "-"))
+                .collect(Collectors.toSet());
     }
 
     /** Các dòng cùng trỏ một phiếu phải vừa với phiếu đó, nếu không thì không dòng nào trong nhóm được khớp. */
@@ -168,8 +203,15 @@ public class BankAutoMatchService {
         List<BankStatementLine> changed = new ArrayList<>();
         Map<UUID, List<Pick>> byDocument = picks.stream()
                 .collect(Collectors.groupingBy(pick -> pick.document().id()));
+        Set<UUID> ordersOfPayments = picks.stream()
+                .map(pick -> pick.document().orderId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
         for (List<Pick> group : byDocument.values()) {
-            AutoMatchReason problem = groupProblem(group);
+            Document document = group.get(0).document();
+            boolean orderAndItsPayment = ordersOfPayments.contains(document.id())
+                    || (document.orderId() != null && byDocument.containsKey(document.orderId()));
+            AutoMatchReason problem = orderAndItsPayment ? AutoMatchReason.AMBIGUOUS : groupProblem(group);
             for (Pick pick : group) {
                 if (problem == null) {
                     pick.line()

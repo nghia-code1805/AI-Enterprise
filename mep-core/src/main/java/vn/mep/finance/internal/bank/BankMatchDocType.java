@@ -1,25 +1,49 @@
 package vn.mep.finance.internal.bank;
 
-/** Loại chứng từ một dòng sao kê khớp tới; mỗi loại ứng với một bảng của {@code fin}. */
+/** Loại chứng từ một dòng sao kê khớp tới. */
 public enum BankMatchDocType {
-    RECEIPT("fin.receipt", "phiếu thu", "false", "d.bank_ref"),
-    PAYMENT("fin.payment", "phiếu chi", "(d.kind in ('SALARY', 'SALARY_ADVANCE'))", "cast(null as varchar)");
+    RECEIPT("PT", "phiếu thu", """
+            select r.id, r.doc_no, r.doc_date, r.cash_account_id, r.amount, r.status, r.description, r.bank_ref,
+                false as shared, false as settled_elsewhere, null::uuid as order_id, null::varchar as order_code
+            from fin.receipt r
+            """),
+    PAYMENT("PC", "phiếu chi", """
+            select p.id, p.doc_no, p.doc_date, p.cash_account_id, p.amount, p.status, p.description, null::varchar as bank_ref,
+                p.kind in ('SALARY', 'SALARY_ADVANCE') as shared,
+                exists (select 1 from fin.bank_statement_line b
+                        where b.matched_doc_type = 'TRANSFER_ORDER' and b.matched_doc_id = o.id) as settled_elsewhere,
+                o.id as order_id, o.code as order_code
+            from fin.payment p
+            left join fin.transfer_order_line t on t.payment_id = p.id and t.status = 'ACTIVE'
+            left join fin.transfer_order o on o.id = t.transfer_order_id
+            """),
+    /** Lệnh chuyển tiền: chỉ tính phiếu còn hiệu lực trong lệnh; chưa xuất tệp thì ngân hàng chưa thể trả. */
+    TRANSFER_ORDER("LCT", "lệnh chuyển tiền", """
+            select o.id, o.code as doc_no, o.order_date as doc_date, o.cash_account_id,
+                (select coalesce(sum(t.amount), 0) from fin.transfer_order_line t
+                 where t.transfer_order_id = o.id and t.status = 'ACTIVE') as amount,
+                case o.status when 'EXPORTED' then 'APPROVED' else 'DRAFT' end as status,
+                'Lệnh chuyển tiền ' || o.code as description, null::varchar as bank_ref, false as shared,
+                exists (select 1 from fin.transfer_order_line t join fin.bank_statement_line b
+                            on b.matched_doc_type = 'PAYMENT' and b.matched_doc_id = t.payment_id
+                        where t.transfer_order_id = o.id and t.status = 'ACTIVE') as settled_elsewhere,
+                null::uuid as order_id, null::varchar as order_code
+            from fin.transfer_order o
+            """);
 
-    private final String table;
+    private final String prefix;
     private final String label;
-    private final String sharedSql;
-    private final String bankRefSql;
+    private final String source;
 
-    BankMatchDocType(String table, String label, String sharedSql, String bankRefSql) {
-        this.table = table;
+    BankMatchDocType(String prefix, String label, String source) {
+        this.prefix = prefix;
         this.label = label;
-        this.sharedSql = sharedSql;
-        this.bankRefSql = bankRefSql;
+        this.source = source;
     }
 
-    /** Tên bảng đầy đủ schema (hằng của mã, không bao giờ từ request, nên ghép vào câu SQL được). */
-    String table() {
-        return table;
+    /** Phần chữ đứng đầu số chứng từ. */
+    String prefix() {
+        return prefix;
     }
 
     /** Tên hiển thị, chữ thường. */
@@ -27,13 +51,8 @@ public enum BankMatchDocType {
         return label;
     }
 
-    /** Biểu thức SQL (bí danh {@code d}): nhiều dòng sao kê cùng khớp được một chứng từ loại này hay không. */
-    String sharedSql() {
-        return sharedSql;
-    }
-
-    /** Biểu thức SQL (bí danh {@code d}): số tham chiếu ngân hàng ghi trên chứng từ. */
-    String bankRefSql() {
-        return bankRefSql;
+    /** Câu SQL đọc chứng từ loại này với các cột mà {@link MatchableDocuments} cần (hằng của mã, không bao giờ từ request). */
+    String source() {
+        return source;
     }
 }

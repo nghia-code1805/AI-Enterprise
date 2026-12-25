@@ -21,7 +21,10 @@ import org.dhatim.fastexcel.reader.ReadableWorkbook;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -43,11 +46,13 @@ import vn.mep.testsupport.TestPrincipals;
  * thuế, không nộp quá số phải nộp. Bảng lương ghi thẳng; đường đi đủ từ lúc tính ở {@code PayrollIT}.
  */
 @MepWorkerIntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
 class SalaryPaymentIT {
 
     private static final String ADVANCES = "/api/salary-advances";
     private static final String PAYOUTS = "/api/salary-payouts";
     private static final String PAYMENTS = "/api/payments";
+    private static final String ORDERS = "/api/transfer-orders";
     private static final String[] HR = {
         "hr.payroll:read",
         "hr.payroll:update",
@@ -297,6 +302,75 @@ class SalaryPaymentIT {
         assertThat(payout("CASH", binh).status())
                 .as("lập đợt khác cho người bị trả lại")
                 .isEqualTo(201);
+    }
+
+    @Test
+    void thePayrollTransferFileComesFromTheApprovedPayoutAndIsKeptNowhere(CapturedOutput output) throws IOException {
+        String payout = id(payout("BANK"));
+        Reply payment = approve(submit(payment("SALARY", bank, "2027-01-31", "30000000", payable(payout))));
+        String[] treasury = {
+            "finance.transfer-order:read",
+            "finance.transfer-order:create",
+            "finance.transfer-order:export",
+            "finance.payment:read"
+        };
+        Reply order = call(
+                maker,
+                postJson(
+                        ORDERS,
+                        "{\"cashAccountId\":\"" + bank + "\",\"orderDate\":\"2027-01-31\",\"paymentIds\":[\""
+                                + payment.text("id") + "\"]}"),
+                treasury);
+        assertThat(order.text("kind")).as(order.body().toString()).isEqualTo("PAYROLL");
+        String exports = ORDERS + "/" + order.text("id") + "/exports";
+        assertThat(call(maker, withMatch(postJson(exports, "{}"), order), treasury)
+                        .status())
+                .as("kế toán viên không được xem lương")
+                .isEqualTo(403);
+
+        String[] staff = {
+            "finance.transfer-order:read",
+            "finance.transfer-order:export",
+            "hr.payroll:export",
+            "hr.salary:read",
+            "hr.employee-bank-account:read"
+        };
+        changeAccount(binh, "9999999999");
+        Reply exported = call(hrStaff, withMatch(postJson(exports, "{}"), order), staff);
+        assertThat(exported.text("rowCount")).as(exported.body().toString()).isEqualTo("2");
+        assertThat(exported.text("total")).isEqualTo("30000000");
+        MockHttpServletResponse file = perform(get(exports + "/" + exported.text("id") + "/file")
+                .with(authentication(TestPrincipals.user(tenant, hrStaff, staff))));
+        try (ReadableWorkbook workbook = new ReadableWorkbook(new ByteArrayInputStream(file.getContentAsByteArray()))) {
+            assertThat(workbook.getFirstSheet().read().toString())
+                    .as("theo bản chụp lúc duyệt")
+                    .contains("0011000001", "0011000002", "10000000", "20000000", "PC-2027-000001 LCT-2027-000001")
+                    .doesNotContain("9999999999");
+        }
+
+        assertThat(output.getAll()).doesNotContain("0011000001", "0011000002");
+        assertThat(tx(() -> jdbc.sql("select count(*) from plt.idempotency_record where convert_from(response_body,"
+                                + " 'UTF8') like '%0011000001%'")
+                        .query(Long.class)
+                        .single()))
+                .isZero();
+        assertThat(tx(() -> jdbc.sql("select count(*) from plt.audit_log where entity_type like 'fin.transfer%'"
+                                + " and to_jsonb(audit_log)::text like '%0011000001%'")
+                        .query(Long.class)
+                        .single()))
+                .isZero();
+
+        Reply seen = call(hrStaff, get(PAYOUTS + "/" + payout), HR);
+        String line = PAYOUTS + "/" + payout + "/lines/"
+                + seen.body().path("lines").path(0).path("id").asString("") + "/return";
+        assertThat(call(hrStaff, withMatch(postJson(line, returned("2027-02-01")), seen), HR)
+                        .status())
+                .isEqualTo(200);
+        Reply again = call(maker, get(ORDERS + "/" + order.text("id")), treasury);
+        assertThat(call(hrStaff, withMatch(postJson(exports, "{}"), again), staff)
+                        .text("code"))
+                .as("một người đã bị trả lại tiền thì danh sách không còn bằng phiếu")
+                .isEqualTo("MEP-FIN-TRANSFER-ORDER-STALE");
     }
 
     @Test

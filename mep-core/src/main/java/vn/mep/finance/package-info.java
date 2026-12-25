@@ -10,6 +10,7 @@
  * Đã có (ADR 0036): phiếu chi {@code payment}/{@code payment_line} (FIN-PAY, gói con {@code internal.payment}).<br>
  * Đã có (ADR 0037): sao kê ngân hàng {@code bank_statement}/{@code bank_statement_line} và đối chiếu với phiếu thu, phiếu chi (gói con
  * {@code internal.bank}).<br>
+ * Đã có (ADR 0061): lệnh chuyển tiền {@code transfer_order}, xuất tệp cho ngân hàng (gói con {@code internal.transfer}).<br>
  * Gói con làm tiếp (trong {@code internal}): budget, loan.
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, và gói gốc {@code hr} để trả lương, nộp bảo hiểm và thuế

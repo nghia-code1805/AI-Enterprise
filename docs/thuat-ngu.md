@@ -240,6 +240,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Dòng sao kê ngân hàng | `BankStatementLine` | `fin.bank_statement_line` | finance |
 | Mẫu tệp sao kê của một quỹ | `StatementLayout` | `fin.statement_layout` | finance |
 | Tự khớp sao kê; lý do chưa khớp | `BankAutoMatchService`; `AutoMatchReason` | – | finance |
+| Lệnh chuyển tiền: gom phiếu chi đã duyệt để xuất tệp cho ngân hàng (mã `LCT-…`, không phải chứng từ; ADR 0061) | `TransferOrder`, `TransferOrderLine` | `fin.transfer_order`, `fin.transfer_order_line` | finance |
+| Một lần xuất tệp chuyển tiền (chỉ thêm) | `TransferOrderExport` | `fin.transfer_order_export` | finance |
+| Mẫu tệp chuyển tiền của một quỹ | `TransferLayout`, `TransferFormat` | `fin.transfer_layout` | finance |
+| Người nhận chuyển khoản lương, chỉ sống trong bộ nhớ | `SalaryPayee` | – | hr |
 | Ngân sách / khoản vay | `Budget` / `Loan` | `fin.budget`, `fin.loan` | finance |
 
 **Vòng đời chứng từ** ([mục 1](spec/01-tom-tat-gia-dinh.md), nguyên tắc 5): Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ = `DRAFT → PENDING_APPROVAL → APPROVED → POSTED` (dự kiến). Sửa chứng từ đã ghi sổ bằng chứng từ đảo, không có trạng thái "đã xóa".

@@ -16,8 +16,10 @@ import vn.mep.hr.HrApi;
 import vn.mep.hr.PayableKind;
 import vn.mep.hr.PayrollBalances;
 import vn.mep.hr.SalaryPayable;
+import vn.mep.hr.SalaryPayee;
 import vn.mep.hr.internal.PayrollMonths;
 import vn.mep.hr.internal.payout.Contributions;
+import vn.mep.hr.internal.payout.PayeeLists;
 import vn.mep.hr.internal.payout.SalaryPayables;
 
 /** Cài {@link HrApi} dưới RLS của tenant hiện tại: đọc nhân viên ở đây, phần bảng lương và chi lương ủy quyền cho {@link PayrollMonths}, {@link SalaryPayables}, {@link Contributions}. */
@@ -28,12 +30,19 @@ class EmployeeDirectory implements HrApi {
     private final PayrollMonths months;
     private final SalaryPayables payables;
     private final Contributions contributions;
+    private final PayeeLists payees;
 
-    EmployeeDirectory(JdbcClient jdbc, PayrollMonths months, SalaryPayables payables, Contributions contributions) {
+    EmployeeDirectory(
+            JdbcClient jdbc,
+            PayrollMonths months,
+            SalaryPayables payables,
+            Contributions contributions,
+            PayeeLists payees) {
         this.jdbc = jdbc;
         this.months = months;
         this.payables = payables;
         this.contributions = contributions;
+        this.payees = payees;
     }
 
     @Transactional
@@ -93,6 +102,12 @@ class EmployeeDirectory implements HrApi {
     @Override
     public SalaryPayable claimPayable(PayableKind kind, UUID id, UUID paymentId) {
         return payables.claim(kind, id, paymentId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<SalaryPayee> salaryPayees(PayableKind kind, UUID id) {
+        return payees.forTransfer(kind, id);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

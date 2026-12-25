@@ -21,8 +21,7 @@ public enum PaymentKind {
     }
 
     /** Loại khoản phải trả ở {@code hr}; trống khi phiếu không trỏ tới khoản nào. */
-    @Nullable
-    PayableKind payable() {
+    public @Nullable PayableKind payable() {
         return payable;
     }
 

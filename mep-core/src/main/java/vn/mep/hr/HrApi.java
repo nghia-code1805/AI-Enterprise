@@ -53,6 +53,13 @@ public interface HrApi {
      */
     SalaryPayable claimPayable(PayableKind kind, UUID id, UUID paymentId);
 
+    /**
+     * Người nhận chuyển khoản của một khoản đã trả, đủ số tài khoản và số tiền từng người, theo bản chụp lúc duyệt; người đã bị ngân hàng trả
+     * lại tiền không còn trong danh sách. Đòi người dùng hiện tại có quyền {@code hr.payroll:export}, {@code hr.salary:read} và
+     * {@code hr.employee-bank-account:read}. Bên gọi không được lưu hay ghi log danh sách.
+     */
+    List<SalaryPayee> salaryPayees(PayableKind kind, UUID id);
+
     /** Phiếu chi đang giữ khoản này đã duyệt đủ cấp: ghi là đã trả ngày {@code paidOn}. */
     void settlePayable(PayableKind kind, UUID id, UUID paymentId, LocalDate paidOn);
 

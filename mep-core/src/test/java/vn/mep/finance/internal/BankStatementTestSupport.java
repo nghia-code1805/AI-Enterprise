@@ -227,6 +227,10 @@ abstract class BankStatementTestSupport {
                 + cash + "\",\"supplierId\":\"" + company.supplier() + "\",\"payeeName\":\"Trần Văn B\""
                 + ",\"supplierBankAccountId\":\"" + company.supplierAccount() + "\",\"amount\":\"" + amount
                 + "\",\"description\":\"Trả tiền hàng\",\"lines\":[]}";
+        return approvedPayment(company, body);
+    }
+
+    protected String approvedPayment(Company company, String body) throws Exception {
         String id = idOf(mvc.perform(postJson(PAYMENTS, body).with(company.asPaymentMaker()))
                 .andExpect(status().isCreated())
                 .andReturn());

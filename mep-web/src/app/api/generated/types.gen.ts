@@ -228,7 +228,7 @@ export type BankIgnoreRequest = {
     reason: string;
 };
 
-export type BankMatchDocType = 'RECEIPT' | 'PAYMENT';
+export type BankMatchDocType = 'RECEIPT' | 'PAYMENT' | 'TRANSFER_ORDER';
 
 export type BankMatchMethod = 'AUTO' | 'MANUAL';
 
@@ -1324,6 +1324,8 @@ export type FieldViolation = {
      */
     message: string;
 };
+
+export type FileFormat = 'XLSX' | 'CSV';
 
 export type FinancialStatement = {
     companyName: string | null;
@@ -3398,6 +3400,14 @@ export type PageResultSupplierView = {
 
 export type PageResultTimesheetSummaryView = {
     items: Array<TimesheetSummaryView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultTransferOrderSummaryView = {
+    items: Array<TransferOrderSummaryView>;
     page: number;
     size: number;
     totalItems: number;
@@ -5783,6 +5793,110 @@ export type TopicChanges = {
     topic: string;
 };
 
+export type TransferBankCode = {
+    bankName: string;
+    code: string;
+};
+
+export type TransferCancelRequest = {
+    reason: string | null;
+};
+
+export type TransferCandidateView = {
+    amount: string;
+    description: string;
+    docDate: string;
+    docNo: string;
+    kind: PaymentKind;
+    payeeName: string;
+    paymentId: string;
+};
+
+export type TransferExportResultView = {
+    changedAccounts: Array<string>;
+    exportNo: number;
+    id: string;
+    rowCount: number;
+    total: string;
+};
+
+export type TransferExportView = {
+    exportNo: number;
+    exportedAt: string;
+    exportedBy: string;
+    fileSha256: string;
+    id: string;
+    rowCount: number;
+    total: string;
+};
+
+export type TransferFailRequest = {
+    reason: string;
+};
+
+export type TransferField = 'STT' | 'ACCOUNT_NO' | 'ACCOUNT_HOLDER' | 'BANK_NAME' | 'BANK_CODE' | 'AMOUNT' | 'CONTENT';
+
+export type TransferKind = 'SUPPLIER' | 'PAYROLL';
+
+export type TransferLayoutBody = {
+    bankCodes: Array<TransferBankCode>;
+    columns: Array<TransferLayoutColumn>;
+    contentMaxLength: number;
+    fileFormat: FileFormat;
+    maxRows: number;
+};
+
+export type TransferLayoutColumn = {
+    field: TransferField;
+    title: string;
+};
+
+export type TransferLineStatus = 'ACTIVE' | 'FAILED' | 'CANCELLED';
+
+export type TransferOrderCreateRequest = {
+    cashAccountId: string;
+    orderDate: string;
+    paymentIds: Array<string>;
+};
+
+export type TransferOrderLineView = {
+    amount: string;
+    failReason: string | null;
+    id: string;
+    lineNo: number;
+    payeeName: string;
+    paymentId: string;
+    paymentNo: string | null;
+    status: TransferLineStatus;
+};
+
+export type TransferOrderSummaryView = {
+    cashAccountId: string;
+    code: string;
+    id: string;
+    kind: TransferKind;
+    orderDate: string;
+    paymentCount: number;
+    status: TransferStatus;
+    total: string;
+};
+
+export type TransferOrderView = {
+    cancelReason: string | null;
+    cashAccountId: string;
+    code: string;
+    exports: Array<TransferExportView>;
+    id: string;
+    kind: TransferKind;
+    lines: Array<TransferOrderLineView>;
+    orderDate: string;
+    status: TransferStatus;
+    total: string;
+    version: number;
+};
+
+export type TransferStatus = 'OPEN' | 'EXPORTED' | 'CANCELLED';
+
 export type TrialBalanceRow = {
     accountCode: string;
     accountName: string;
@@ -6013,7 +6127,7 @@ export type WorkCenterView = {
     version: number;
 };
 
-export type List63Data = {
+export type List64Data = {
     body?: never;
     path?: never;
     query: {
@@ -6023,48 +6137,48 @@ export type List63Data = {
     url: '/api/account-requests';
 };
 
-export type List63Errors = {
+export type List64Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List63Error = List63Errors[keyof List63Errors];
+export type List64Error = List64Errors[keyof List64Errors];
 
-export type List63Responses = {
+export type List64Responses = {
     /**
      * OK
      */
     200: PageResultAccountRequestView;
 };
 
-export type List63Response = List63Responses[keyof List63Responses];
+export type List64Response = List64Responses[keyof List64Responses];
 
-export type Create63Data = {
+export type Create64Data = {
     body: CreateAccountRequest;
     path?: never;
     query?: never;
     url: '/api/account-requests';
 };
 
-export type Create63Errors = {
+export type Create64Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create63Error = Create63Errors[keyof Create63Errors];
+export type Create64Error = Create64Errors[keyof Create64Errors];
 
-export type Create63Responses = {
+export type Create64Responses = {
     /**
      * OK
      */
     200: AccountRequestView;
 };
 
-export type Create63Response = Create63Responses[keyof Create63Responses];
+export type Create64Response = Create64Responses[keyof Create64Responses];
 
 export type DisableData = {
     body: DisableAccountRequest;
@@ -6116,7 +6230,7 @@ export type ImportCsvResponses = {
 
 export type ImportCsvResponse = ImportCsvResponses[keyof ImportCsvResponses];
 
-export type Get76Data = {
+export type Get78Data = {
     body?: never;
     path: {
         id: string;
@@ -6125,25 +6239,25 @@ export type Get76Data = {
     url: '/api/account-requests/{id}';
 };
 
-export type Get76Errors = {
+export type Get78Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get76Error = Get76Errors[keyof Get76Errors];
+export type Get78Error = Get78Errors[keyof Get78Errors];
 
-export type Get76Responses = {
+export type Get78Responses = {
     /**
      * OK
      */
     200: AccountRequestView;
 };
 
-export type Get76Response = Get76Responses[keyof Get76Responses];
+export type Get78Response = Get78Responses[keyof Get78Responses];
 
-export type List62Data = {
+export type List63Data = {
     body?: never;
     path?: never;
     query: {
@@ -6151,6 +6265,118 @@ export type List62Data = {
         pageQuery: PageQuery;
     };
     url: '/api/accounts';
+};
+
+export type List63Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type List63Error = List63Errors[keyof List63Errors];
+
+export type List63Responses = {
+    /**
+     * OK
+     */
+    200: PageResultAccountView;
+};
+
+export type List63Response = List63Responses[keyof List63Responses];
+
+export type Create63Data = {
+    body: AccountCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/accounts';
+};
+
+export type Create63Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Create63Error = Create63Errors[keyof Create63Errors];
+
+export type Create63Responses = {
+    /**
+     * OK
+     */
+    200: AccountView;
+};
+
+export type Create63Response = Create63Responses[keyof Create63Responses];
+
+export type Get59Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/accounts/{id}';
+};
+
+export type Get59Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Get59Error = Get59Errors[keyof Get59Errors];
+
+export type Get59Responses = {
+    /**
+     * OK
+     */
+    200: AccountView;
+};
+
+export type Get59Response = Get59Responses[keyof Get59Responses];
+
+export type Update62Data = {
+    body: AccountUpdateRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/accounts/{id}';
+};
+
+export type Update62Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Update62Error = Update62Errors[keyof Update62Errors];
+
+export type Update62Responses = {
+    /**
+     * OK
+     */
+    200: AccountView;
+};
+
+export type Update62Response = Update62Responses[keyof Update62Responses];
+
+export type List62Data = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        status?: DocumentStatus;
+        pageQuery: PageQuery;
+    };
+    url: '/api/allocation-runs';
 };
 
 export type List62Errors = {
@@ -6166,16 +6392,16 @@ export type List62Responses = {
     /**
      * OK
      */
-    200: PageResultAccountView;
+    200: PageResultAllocationRunSummaryView;
 };
 
 export type List62Response = List62Responses[keyof List62Responses];
 
 export type Create62Data = {
-    body: AccountCreateRequest;
+    body: AllocationRunCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/accounts';
+    url: '/api/allocation-runs';
 };
 
 export type Create62Errors = {
@@ -6191,122 +6417,10 @@ export type Create62Responses = {
     /**
      * OK
      */
-    200: AccountView;
-};
-
-export type Create62Response = Create62Responses[keyof Create62Responses];
-
-export type Get58Data = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/accounts/{id}';
-};
-
-export type Get58Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type Get58Error = Get58Errors[keyof Get58Errors];
-
-export type Get58Responses = {
-    /**
-     * OK
-     */
-    200: AccountView;
-};
-
-export type Get58Response = Get58Responses[keyof Get58Responses];
-
-export type Update61Data = {
-    body: AccountUpdateRequest;
-    headers?: {
-        'If-Match'?: string | null;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/accounts/{id}';
-};
-
-export type Update61Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type Update61Error = Update61Errors[keyof Update61Errors];
-
-export type Update61Responses = {
-    /**
-     * OK
-     */
-    200: AccountView;
-};
-
-export type Update61Response = Update61Responses[keyof Update61Responses];
-
-export type List61Data = {
-    body?: never;
-    path?: never;
-    query: {
-        from: string;
-        to: string;
-        status?: DocumentStatus;
-        pageQuery: PageQuery;
-    };
-    url: '/api/allocation-runs';
-};
-
-export type List61Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type List61Error = List61Errors[keyof List61Errors];
-
-export type List61Responses = {
-    /**
-     * OK
-     */
-    200: PageResultAllocationRunSummaryView;
-};
-
-export type List61Response = List61Responses[keyof List61Responses];
-
-export type Create61Data = {
-    body: AllocationRunCreateRequest;
-    path?: never;
-    query?: never;
-    url: '/api/allocation-runs';
-};
-
-export type Create61Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type Create61Error = Create61Errors[keyof Create61Errors];
-
-export type Create61Responses = {
-    /**
-     * OK
-     */
     200: AllocationRunView;
 };
 
-export type Create61Response = Create61Responses[keyof Create61Responses];
+export type Create62Response = Create62Responses[keyof Create62Responses];
 
 export type Delete37Data = {
     body?: never;
@@ -6336,7 +6450,7 @@ export type Delete37Responses = {
     200: unknown;
 };
 
-export type Get75Data = {
+export type Get77Data = {
     body?: never;
     path: {
         id: string;
@@ -6345,23 +6459,23 @@ export type Get75Data = {
     url: '/api/allocation-runs/{id}';
 };
 
-export type Get75Errors = {
+export type Get77Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get75Error = Get75Errors[keyof Get75Errors];
+export type Get77Error = Get77Errors[keyof Get77Errors];
 
-export type Get75Responses = {
+export type Get77Responses = {
     /**
      * OK
      */
     200: AllocationRunView;
 };
 
-export type Get75Response = Get75Responses[keyof Get75Responses];
+export type Get77Response = Get77Responses[keyof Get77Responses];
 
 export type Approve31Data = {
     body?: AllocationRunApproveRequest;
@@ -6562,30 +6676,30 @@ export type FlowsResponses = {
 
 export type FlowsResponse = FlowsResponses[keyof FlowsResponses];
 
-export type Create60Data = {
+export type Create61Data = {
     body: CreateFlowRequest;
     path?: never;
     query?: never;
     url: '/api/approval-flows';
 };
 
-export type Create60Errors = {
+export type Create61Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create60Error = Create60Errors[keyof Create60Errors];
+export type Create61Error = Create61Errors[keyof Create61Errors];
 
-export type Create60Responses = {
+export type Create61Responses = {
     /**
      * OK
      */
     200: FlowView;
 };
 
-export type Create60Response = Create60Responses[keyof Create60Responses];
+export type Create61Response = Create61Responses[keyof Create61Responses];
 
 export type FlowData = {
     body?: never;
@@ -6614,7 +6728,7 @@ export type FlowResponses = {
 
 export type FlowResponse = FlowResponses[keyof FlowResponses];
 
-export type Update60Data = {
+export type Update61Data = {
     body: UpdateFlowRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -6626,25 +6740,25 @@ export type Update60Data = {
     url: '/api/approval-flows/{id}';
 };
 
-export type Update60Errors = {
+export type Update61Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Update60Error = Update60Errors[keyof Update60Errors];
+export type Update61Error = Update61Errors[keyof Update61Errors];
 
-export type Update60Responses = {
+export type Update61Responses = {
     /**
      * OK
      */
     200: FlowView;
 };
 
-export type Update60Response = Update60Responses[keyof Update60Responses];
+export type Update61Response = Update61Responses[keyof Update61Responses];
 
-export type List60Data = {
+export type List61Data = {
     body?: never;
     path?: never;
     query: {
@@ -6656,48 +6770,48 @@ export type List60Data = {
     url: '/api/asset-acquisitions';
 };
 
-export type List60Errors = {
+export type List61Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List60Error = List60Errors[keyof List60Errors];
+export type List61Error = List61Errors[keyof List61Errors];
 
-export type List60Responses = {
+export type List61Responses = {
     /**
      * OK
      */
     200: PageResultAssetAcquisitionView;
 };
 
-export type List60Response = List60Responses[keyof List60Responses];
+export type List61Response = List61Responses[keyof List61Responses];
 
-export type Create59Data = {
+export type Create60Data = {
     body: AssetAcquisitionWriteRequest;
     path?: never;
     query?: never;
     url: '/api/asset-acquisitions';
 };
 
-export type Create59Errors = {
+export type Create60Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create59Error = Create59Errors[keyof Create59Errors];
+export type Create60Error = Create60Errors[keyof Create60Errors];
 
-export type Create59Responses = {
+export type Create60Responses = {
     /**
      * OK
      */
     200: AssetAcquisitionView;
 };
 
-export type Create59Response = Create59Responses[keyof Create59Responses];
+export type Create60Response = Create60Responses[keyof Create60Responses];
 
 export type Delete31Data = {
     body?: never;
@@ -6727,7 +6841,7 @@ export type Delete31Responses = {
     200: unknown;
 };
 
-export type Get57Data = {
+export type Get58Data = {
     body?: never;
     path: {
         id: string;
@@ -6736,25 +6850,25 @@ export type Get57Data = {
     url: '/api/asset-acquisitions/{id}';
 };
 
-export type Get57Errors = {
+export type Get58Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get57Error = Get57Errors[keyof Get57Errors];
+export type Get58Error = Get58Errors[keyof Get58Errors];
 
-export type Get57Responses = {
+export type Get58Responses = {
     /**
      * OK
      */
     200: AssetAcquisitionView;
 };
 
-export type Get57Response = Get57Responses[keyof Get57Responses];
+export type Get58Response = Get58Responses[keyof Get58Responses];
 
-export type Update59Data = {
+export type Update60Data = {
     body: AssetAcquisitionWriteRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -6766,23 +6880,23 @@ export type Update59Data = {
     url: '/api/asset-acquisitions/{id}';
 };
 
-export type Update59Errors = {
+export type Update60Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Update59Error = Update59Errors[keyof Update59Errors];
+export type Update60Error = Update60Errors[keyof Update60Errors];
 
-export type Update59Responses = {
+export type Update60Responses = {
     /**
      * OK
      */
     200: AssetAcquisitionView;
 };
 
-export type Update59Response = Update59Responses[keyof Update59Responses];
+export type Update60Response = Update60Responses[keyof Update60Responses];
 
 export type Approve30Data = {
     body?: AssetAcquisitionApproveRequest;
@@ -6898,7 +7012,7 @@ export type Submit28Responses = {
 
 export type Submit28Response = Submit28Responses[keyof Submit28Responses];
 
-export type List59Data = {
+export type List60Data = {
     body?: never;
     path?: never;
     query: {
@@ -6908,23 +7022,23 @@ export type List59Data = {
     url: '/api/bank-statements';
 };
 
-export type List59Errors = {
+export type List60Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List59Error = List59Errors[keyof List59Errors];
+export type List60Error = List60Errors[keyof List60Errors];
 
-export type List59Responses = {
+export type List60Responses = {
     /**
      * OK
      */
     200: PageResultBankStatementView;
 };
 
-export type List59Response = List59Responses[keyof List59Responses];
+export type List60Response = List60Responses[keyof List60Responses];
 
 export type ImportStatementData = {
     body: BankStatementImportRequest;
@@ -7016,7 +7130,7 @@ export type ImportFileResponses = {
 
 export type ImportFileResponse = ImportFileResponses[keyof ImportFileResponses];
 
-export type Get74Data = {
+export type Get76Data = {
     body?: never;
     path: {
         id: string;
@@ -7025,23 +7139,23 @@ export type Get74Data = {
     url: '/api/bank-statements/{id}';
 };
 
-export type Get74Errors = {
+export type Get76Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get74Error = Get74Errors[keyof Get74Errors];
+export type Get76Error = Get76Errors[keyof Get76Errors];
 
-export type Get74Responses = {
+export type Get76Responses = {
     /**
      * OK
      */
     200: BankStatementView;
 };
 
-export type Get74Response = Get74Responses[keyof Get74Responses];
+export type Get76Response = Get76Responses[keyof Get76Responses];
 
 export type AutoMatchData = {
     body?: never;
@@ -7249,7 +7363,7 @@ export type Suggestions1Responses = {
 
 export type Suggestions1Response = Suggestions1Responses[keyof Suggestions1Responses];
 
-export type List58Data = {
+export type List59Data = {
     body?: never;
     path?: never;
     query: {
@@ -7260,48 +7374,48 @@ export type List58Data = {
     url: '/api/boms';
 };
 
-export type List58Errors = {
+export type List59Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List58Error = List58Errors[keyof List58Errors];
+export type List59Error = List59Errors[keyof List59Errors];
 
-export type List58Responses = {
+export type List59Responses = {
     /**
      * OK
      */
     200: PageResultBomSummaryView;
 };
 
-export type List58Response = List58Responses[keyof List58Responses];
+export type List59Response = List59Responses[keyof List59Responses];
 
-export type Create58Data = {
+export type Create59Data = {
     body: BomCreateRequest;
     path?: never;
     query?: never;
     url: '/api/boms';
 };
 
-export type Create58Errors = {
+export type Create59Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create58Error = Create58Errors[keyof Create58Errors];
+export type Create59Error = Create59Errors[keyof Create59Errors];
 
-export type Create58Responses = {
+export type Create59Responses = {
     /**
      * OK
      */
     200: BomView;
 };
 
-export type Create58Response = Create58Responses[keyof Create58Responses];
+export type Create59Response = Create59Responses[keyof Create59Responses];
 
 export type Effective4Data = {
     body?: never;
@@ -7359,7 +7473,7 @@ export type Delete30Responses = {
     200: unknown;
 };
 
-export type Get56Data = {
+export type Get57Data = {
     body?: never;
     path: {
         id: string;
@@ -7368,25 +7482,25 @@ export type Get56Data = {
     url: '/api/boms/{id}';
 };
 
-export type Get56Errors = {
+export type Get57Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get56Error = Get56Errors[keyof Get56Errors];
+export type Get57Error = Get57Errors[keyof Get57Errors];
 
-export type Get56Responses = {
+export type Get57Responses = {
     /**
      * OK
      */
     200: BomView;
 };
 
-export type Get56Response = Get56Responses[keyof Get56Responses];
+export type Get57Response = Get57Responses[keyof Get57Responses];
 
-export type Update58Data = {
+export type Update59Data = {
     body: BomUpdateRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -7398,23 +7512,23 @@ export type Update58Data = {
     url: '/api/boms/{id}';
 };
 
-export type Update58Errors = {
+export type Update59Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Update58Error = Update58Errors[keyof Update58Errors];
+export type Update59Error = Update59Errors[keyof Update59Errors];
 
-export type Update58Responses = {
+export type Update59Responses = {
     /**
      * OK
      */
     200: BomView;
 };
 
-export type Update58Response = Update58Responses[keyof Update58Responses];
+export type Update59Response = Update59Responses[keyof Update59Responses];
 
 export type Activate3Data = {
     body?: never;
@@ -7503,7 +7617,7 @@ export type Deactivate6Responses = {
 
 export type Deactivate6Response = Deactivate6Responses[keyof Deactivate6Responses];
 
-export type List57Data = {
+export type List58Data = {
     body?: never;
     path?: never;
     query: {
@@ -7513,48 +7627,105 @@ export type List57Data = {
     url: '/api/cash-accounts';
 };
 
-export type List57Errors = {
+export type List58Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List57Error = List57Errors[keyof List57Errors];
+export type List58Error = List58Errors[keyof List58Errors];
 
-export type List57Responses = {
+export type List58Responses = {
     /**
      * OK
      */
     200: PageResultCashAccountView;
 };
 
-export type List57Response = List57Responses[keyof List57Responses];
+export type List58Response = List58Responses[keyof List58Responses];
 
-export type Create57Data = {
+export type Create58Data = {
     body: CashAccountCreateRequest;
     path?: never;
     query?: never;
     url: '/api/cash-accounts';
 };
 
-export type Create57Errors = {
+export type Create58Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create57Error = Create57Errors[keyof Create57Errors];
+export type Create58Error = Create58Errors[keyof Create58Errors];
 
-export type Create57Responses = {
+export type Create58Responses = {
     /**
      * OK
      */
     200: CashAccountView;
 };
 
-export type Create57Response = Create57Responses[keyof Create57Responses];
+export type Create58Response = Create58Responses[keyof Create58Responses];
+
+export type Get56Data = {
+    body?: never;
+    path: {
+        cashAccountId: string;
+    };
+    query?: never;
+    url: '/api/cash-accounts/{cashAccountId}/statement-layout';
+};
+
+export type Get56Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Get56Error = Get56Errors[keyof Get56Errors];
+
+export type Get56Responses = {
+    /**
+     * OK
+     */
+    200: StatementLayoutView;
+};
+
+export type Get56Response = Get56Responses[keyof Get56Responses];
+
+export type Update58Data = {
+    body: StatementLayoutWriteRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        cashAccountId: string;
+    };
+    query?: never;
+    url: '/api/cash-accounts/{cashAccountId}/statement-layout';
+};
+
+export type Update58Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Update58Error = Update58Errors[keyof Update58Errors];
+
+export type Update58Responses = {
+    /**
+     * OK
+     */
+    200: StatementLayoutView;
+};
+
+export type Update58Response = Update58Responses[keyof Update58Responses];
 
 export type Get55Data = {
     body?: never;
@@ -7562,7 +7733,7 @@ export type Get55Data = {
         cashAccountId: string;
     };
     query?: never;
-    url: '/api/cash-accounts/{cashAccountId}/statement-layout';
+    url: '/api/cash-accounts/{cashAccountId}/transfer-layout';
 };
 
 export type Get55Errors = {
@@ -7578,13 +7749,13 @@ export type Get55Responses = {
     /**
      * OK
      */
-    200: StatementLayoutView;
+    200: TransferLayoutBody;
 };
 
 export type Get55Response = Get55Responses[keyof Get55Responses];
 
 export type Update57Data = {
-    body: StatementLayoutWriteRequest;
+    body: TransferLayoutBody;
     headers?: {
         'If-Match'?: string | null;
     };
@@ -7592,7 +7763,7 @@ export type Update57Data = {
         cashAccountId: string;
     };
     query?: never;
-    url: '/api/cash-accounts/{cashAccountId}/statement-layout';
+    url: '/api/cash-accounts/{cashAccountId}/transfer-layout';
 };
 
 export type Update57Errors = {
@@ -7608,7 +7779,7 @@ export type Update57Responses = {
     /**
      * OK
      */
-    200: StatementLayoutView;
+    200: TransferLayoutBody;
 };
 
 export type Update57Response = Update57Responses[keyof Update57Responses];
@@ -7670,7 +7841,7 @@ export type Update56Responses = {
 
 export type Update56Response = Update56Responses[keyof Update56Responses];
 
-export type List56Data = {
+export type List57Data = {
     body?: never;
     path?: never;
     query: {
@@ -7682,48 +7853,48 @@ export type List56Data = {
     url: '/api/closing-runs';
 };
 
-export type List56Errors = {
+export type List57Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List56Error = List56Errors[keyof List56Errors];
+export type List57Error = List57Errors[keyof List57Errors];
 
-export type List56Responses = {
+export type List57Responses = {
     /**
      * OK
      */
     200: PageResultClosingRunSummaryView;
 };
 
-export type List56Response = List56Responses[keyof List56Responses];
+export type List57Response = List57Responses[keyof List57Responses];
 
-export type Create56Data = {
+export type Create57Data = {
     body: ClosingRunCreateRequest;
     path?: never;
     query?: never;
     url: '/api/closing-runs';
 };
 
-export type Create56Errors = {
+export type Create57Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create56Error = Create56Errors[keyof Create56Errors];
+export type Create57Error = Create57Errors[keyof Create57Errors];
 
-export type Create56Responses = {
+export type Create57Responses = {
     /**
      * OK
      */
     200: ClosingRunView;
 };
 
-export type Create56Response = Create56Responses[keyof Create56Responses];
+export type Create57Response = Create57Responses[keyof Create57Responses];
 
 export type Delete36Data = {
     body?: never;
@@ -7753,7 +7924,7 @@ export type Delete36Responses = {
     200: unknown;
 };
 
-export type Get73Data = {
+export type Get75Data = {
     body?: never;
     path: {
         id: string;
@@ -7762,23 +7933,23 @@ export type Get73Data = {
     url: '/api/closing-runs/{id}';
 };
 
-export type Get73Errors = {
+export type Get75Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get73Error = Get73Errors[keyof Get73Errors];
+export type Get75Error = Get75Errors[keyof Get75Errors];
 
-export type Get73Responses = {
+export type Get75Responses = {
     /**
      * OK
      */
     200: ClosingRunView;
 };
 
-export type Get73Response = Get73Responses[keyof Get73Responses];
+export type Get75Response = Get75Responses[keyof Get75Responses];
 
 export type Approve29Data = {
     body?: ClosingRunApproveRequest;
@@ -7951,7 +8122,7 @@ export type Submit27Responses = {
 
 export type Submit27Response = Submit27Responses[keyof Submit27Responses];
 
-export type List55Data = {
+export type List56Data = {
     body?: never;
     path?: never;
     query: {
@@ -7963,48 +8134,48 @@ export type List55Data = {
     url: '/api/contracts';
 };
 
-export type List55Errors = {
+export type List56Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List55Error = List55Errors[keyof List55Errors];
+export type List56Error = List56Errors[keyof List56Errors];
 
-export type List55Responses = {
+export type List56Responses = {
     /**
      * OK
      */
     200: PageResultContractView;
 };
 
-export type List55Response = List55Responses[keyof List55Responses];
+export type List56Response = List56Responses[keyof List56Responses];
 
-export type Create55Data = {
+export type Create56Data = {
     body: ContractWriteRequest;
     path?: never;
     query?: never;
     url: '/api/contracts';
 };
 
-export type Create55Errors = {
+export type Create56Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create55Error = Create55Errors[keyof Create55Errors];
+export type Create56Error = Create56Errors[keyof Create56Errors];
 
-export type Create55Responses = {
+export type Create56Responses = {
     /**
      * OK
      */
     200: ContractView;
 };
 
-export type Create55Response = Create55Responses[keyof Create55Responses];
+export type Create56Response = Create56Responses[keyof Create56Responses];
 
 export type ApproveBatchData = {
     body: ContractBatchRequest;
@@ -8310,55 +8481,55 @@ export type WarningsResponses = {
 
 export type WarningsResponse = WarningsResponses[keyof WarningsResponses];
 
-export type List54Data = {
+export type List55Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/cost-allocation-bases';
 };
 
-export type List54Errors = {
+export type List55Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List54Error = List54Errors[keyof List54Errors];
+export type List55Error = List55Errors[keyof List55Errors];
 
-export type List54Responses = {
+export type List55Responses = {
     /**
      * OK
      */
     200: Array<CostAllocationBasisView>;
 };
 
-export type List54Response = List54Responses[keyof List54Responses];
+export type List55Response = List55Responses[keyof List55Responses];
 
-export type Create54Data = {
+export type Create55Data = {
     body: CostAllocationBasisCreateRequest;
     path?: never;
     query?: never;
     url: '/api/cost-allocation-bases';
 };
 
-export type Create54Errors = {
+export type Create55Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create54Error = Create54Errors[keyof Create54Errors];
+export type Create55Error = Create55Errors[keyof Create55Errors];
 
-export type Create54Responses = {
+export type Create55Responses = {
     /**
      * OK
      */
     200: CostAllocationBasisView;
 };
 
-export type Create54Response = Create54Responses[keyof Create54Responses];
+export type Create55Response = Create55Responses[keyof Create55Responses];
 
 export type Delete28Data = {
     body?: never;
@@ -8471,7 +8642,7 @@ export type ChangeCostingPolicyResponses = {
 
 export type ChangeCostingPolicyResponse = ChangeCostingPolicyResponses[keyof ChangeCostingPolicyResponses];
 
-export type List53Data = {
+export type List54Data = {
     body?: never;
     path?: never;
     query: {
@@ -8483,48 +8654,48 @@ export type List53Data = {
     url: '/api/costing-runs';
 };
 
-export type List53Errors = {
+export type List54Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List53Error = List53Errors[keyof List53Errors];
+export type List54Error = List54Errors[keyof List54Errors];
 
-export type List53Responses = {
+export type List54Responses = {
     /**
      * OK
      */
     200: PageResultCostingRunSummaryView;
 };
 
-export type List53Response = List53Responses[keyof List53Responses];
+export type List54Response = List54Responses[keyof List54Responses];
 
-export type Create53Data = {
+export type Create54Data = {
     body: CostingRunCreateRequest;
     path?: never;
     query?: never;
     url: '/api/costing-runs';
 };
 
-export type Create53Errors = {
+export type Create54Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create53Error = Create53Errors[keyof Create53Errors];
+export type Create54Error = Create54Errors[keyof Create54Errors];
 
-export type Create53Responses = {
+export type Create54Responses = {
     /**
      * OK
      */
     200: CostingRunSummaryView;
 };
 
-export type Create53Response = Create53Responses[keyof Create53Responses];
+export type Create54Response = Create54Responses[keyof Create54Responses];
 
 export type Delete27Data = {
     body?: never;
@@ -8836,7 +9007,7 @@ export type VariancesResponses = {
 
 export type VariancesResponse = VariancesResponses[keyof VariancesResponses];
 
-export type List52Data = {
+export type List53Data = {
     body?: never;
     path?: never;
     query: {
@@ -8845,48 +9016,48 @@ export type List52Data = {
     url: '/api/currencies';
 };
 
-export type List52Errors = {
+export type List53Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List52Error = List52Errors[keyof List52Errors];
+export type List53Error = List53Errors[keyof List53Errors];
 
-export type List52Responses = {
+export type List53Responses = {
     /**
      * OK
      */
     200: PageResultCurrencyView;
 };
 
-export type List52Response = List52Responses[keyof List52Responses];
+export type List53Response = List53Responses[keyof List53Responses];
 
-export type Create52Data = {
+export type Create53Data = {
     body: CurrencyCreateRequest;
     path?: never;
     query?: never;
     url: '/api/currencies';
 };
 
-export type Create52Errors = {
+export type Create53Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create52Error = Create52Errors[keyof Create52Errors];
+export type Create53Error = Create53Errors[keyof Create53Errors];
 
-export type Create52Responses = {
+export type Create53Responses = {
     /**
      * OK
      */
     200: CurrencyView;
 };
 
-export type Create52Response = Create52Responses[keyof Create52Responses];
+export type Create53Response = Create53Responses[keyof Create53Responses];
 
 export type Get51Data = {
     body?: never;
@@ -9290,7 +9461,7 @@ export type DeactivateCustomerSupplierLinkResponses = {
 
 export type DeactivateCustomerSupplierLinkResponse = DeactivateCustomerSupplierLinkResponses[keyof DeactivateCustomerSupplierLinkResponses];
 
-export type List50Data = {
+export type List51Data = {
     body?: never;
     path?: never;
     query: {
@@ -9298,60 +9469,6 @@ export type List50Data = {
         status?: PartnerStatus;
     };
     url: '/api/customers';
-};
-
-export type List50Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type List50Error = List50Errors[keyof List50Errors];
-
-export type List50Responses = {
-    /**
-     * OK
-     */
-    200: PageResultCustomerView;
-};
-
-export type List50Response = List50Responses[keyof List50Responses];
-
-export type Create50Data = {
-    body: CustomerCreateRequest;
-    path?: never;
-    query?: never;
-    url: '/api/customers';
-};
-
-export type Create50Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type Create50Error = Create50Errors[keyof Create50Errors];
-
-export type Create50Responses = {
-    /**
-     * OK
-     */
-    200: CustomerView;
-};
-
-export type Create50Response = Create50Responses[keyof Create50Responses];
-
-export type List51Data = {
-    body?: never;
-    path: {
-        customerId: string;
-    };
-    query: {
-        pageQuery: PageQuery;
-    };
-    url: '/api/customers/{customerId}/bank-accounts';
 };
 
 export type List51Errors = {
@@ -9367,18 +9484,16 @@ export type List51Responses = {
     /**
      * OK
      */
-    200: PageResultCustomerBankAccountView;
+    200: PageResultCustomerView;
 };
 
 export type List51Response = List51Responses[keyof List51Responses];
 
 export type Create51Data = {
-    body: CustomerBankAccountCreateRequest;
-    path: {
-        customerId: string;
-    };
+    body: CustomerCreateRequest;
+    path?: never;
     query?: never;
-    url: '/api/customers/{customerId}/bank-accounts';
+    url: '/api/customers';
 };
 
 export type Create51Errors = {
@@ -9394,10 +9509,66 @@ export type Create51Responses = {
     /**
      * OK
      */
-    200: CustomerBankAccountView;
+    200: CustomerView;
 };
 
 export type Create51Response = Create51Responses[keyof Create51Responses];
+
+export type List52Data = {
+    body?: never;
+    path: {
+        customerId: string;
+    };
+    query: {
+        pageQuery: PageQuery;
+    };
+    url: '/api/customers/{customerId}/bank-accounts';
+};
+
+export type List52Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type List52Error = List52Errors[keyof List52Errors];
+
+export type List52Responses = {
+    /**
+     * OK
+     */
+    200: PageResultCustomerBankAccountView;
+};
+
+export type List52Response = List52Responses[keyof List52Responses];
+
+export type Create52Data = {
+    body: CustomerBankAccountCreateRequest;
+    path: {
+        customerId: string;
+    };
+    query?: never;
+    url: '/api/customers/{customerId}/bank-accounts';
+};
+
+export type Create52Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Create52Error = Create52Errors[keyof Create52Errors];
+
+export type Create52Responses = {
+    /**
+     * OK
+     */
+    200: CustomerBankAccountView;
+};
+
+export type Create52Response = Create52Responses[keyof Create52Responses];
 
 export type Get50Data = {
     body?: never;
@@ -9545,7 +9716,7 @@ export type Approve26Responses = {
 
 export type Approve26Response = Approve26Responses[keyof Approve26Responses];
 
-export type Cancel5Data = {
+export type Cancel6Data = {
     body?: never;
     headers?: {
         'If-Match'?: string | null;
@@ -9557,23 +9728,23 @@ export type Cancel5Data = {
     url: '/api/customers/{id}/cancel';
 };
 
-export type Cancel5Errors = {
+export type Cancel6Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel5Error = Cancel5Errors[keyof Cancel5Errors];
+export type Cancel6Error = Cancel6Errors[keyof Cancel6Errors];
 
-export type Cancel5Responses = {
+export type Cancel6Responses = {
     /**
      * OK
      */
     200: CustomerView;
 };
 
-export type Cancel5Response = Cancel5Responses[keyof Cancel5Responses];
+export type Cancel6Response = Cancel6Responses[keyof Cancel6Responses];
 
 export type SetCreditLimitData = {
     body: CustomerCreditLimitRequest;
@@ -9665,7 +9836,7 @@ export type Reactivate3Responses = {
 
 export type Reactivate3Response = Reactivate3Responses[keyof Reactivate3Responses];
 
-export type List49Data = {
+export type List50Data = {
     body?: never;
     path?: never;
     query: {
@@ -9677,48 +9848,48 @@ export type List49Data = {
     url: '/api/deferred-expense-recognitions';
 };
 
-export type List49Errors = {
+export type List50Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List49Error = List49Errors[keyof List49Errors];
+export type List50Error = List50Errors[keyof List50Errors];
 
-export type List49Responses = {
+export type List50Responses = {
     /**
      * OK
      */
     200: PageResultDeferredExpenseRecognitionView;
 };
 
-export type List49Response = List49Responses[keyof List49Responses];
+export type List50Response = List50Responses[keyof List50Responses];
 
-export type Create49Data = {
+export type Create50Data = {
     body: DeferredExpenseRecognitionWriteRequest;
     path?: never;
     query?: never;
     url: '/api/deferred-expense-recognitions';
 };
 
-export type Create49Errors = {
+export type Create50Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create49Error = Create49Errors[keyof Create49Errors];
+export type Create50Error = Create50Errors[keyof Create50Errors];
 
-export type Create49Responses = {
+export type Create50Responses = {
     /**
      * OK
      */
     200: DeferredExpenseRecognitionView;
 };
 
-export type Create49Response = Create49Responses[keyof Create49Responses];
+export type Create50Response = Create50Responses[keyof Create50Responses];
 
 export type Delete26Data = {
     body?: never;
@@ -9919,7 +10090,7 @@ export type Submit24Responses = {
 
 export type Submit24Response = Submit24Responses[keyof Submit24Responses];
 
-export type List75Data = {
+export type List76Data = {
     body?: never;
     path?: never;
     query: {
@@ -9929,23 +10100,23 @@ export type List75Data = {
     url: '/api/deferred-expenses';
 };
 
-export type List75Errors = {
+export type List76Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List75Error = List75Errors[keyof List75Errors];
+export type List76Error = List76Errors[keyof List76Errors];
 
-export type List75Responses = {
+export type List76Responses = {
     /**
      * OK
      */
     200: PageResultDeferredExpenseView;
 };
 
-export type List75Response = List75Responses[keyof List75Responses];
+export type List76Response = List76Responses[keyof List76Responses];
 
 export type Get47Data = {
     body?: never;
@@ -10004,7 +10175,7 @@ export type Update48Responses = {
 
 export type Update48Response = Update48Responses[keyof Update48Responses];
 
-export type List74Data = {
+export type List75Data = {
     body?: never;
     path?: never;
     query: {
@@ -10014,25 +10185,25 @@ export type List74Data = {
     url: '/api/delivery-lines';
 };
 
-export type List74Errors = {
+export type List75Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List74Error = List74Errors[keyof List74Errors];
+export type List75Error = List75Errors[keyof List75Errors];
 
-export type List74Responses = {
+export type List75Responses = {
     /**
      * OK
      */
     200: PageResultDeliveryLineView;
 };
 
-export type List74Response = List74Responses[keyof List74Responses];
+export type List75Response = List75Responses[keyof List75Responses];
 
-export type List48Data = {
+export type List49Data = {
     body?: never;
     path?: never;
     query: {
@@ -10043,48 +10214,48 @@ export type List48Data = {
     url: '/api/demand-forecasts';
 };
 
-export type List48Errors = {
+export type List49Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List48Error = List48Errors[keyof List48Errors];
+export type List49Error = List49Errors[keyof List49Errors];
 
-export type List48Responses = {
+export type List49Responses = {
     /**
      * OK
      */
     200: PageResultDemandForecastView;
 };
 
-export type List48Response = List48Responses[keyof List48Responses];
+export type List49Response = List49Responses[keyof List49Responses];
 
-export type Create48Data = {
+export type Create49Data = {
     body: DemandForecastCreateRequest;
     path?: never;
     query?: never;
     url: '/api/demand-forecasts';
 };
 
-export type Create48Errors = {
+export type Create49Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create48Error = Create48Errors[keyof Create48Errors];
+export type Create49Error = Create49Errors[keyof Create49Errors];
 
-export type Create48Responses = {
+export type Create49Responses = {
     /**
      * OK
      */
     200: DemandForecastView;
 };
 
-export type Create48Response = Create48Responses[keyof Create48Responses];
+export type Create49Response = Create49Responses[keyof Create49Responses];
 
 export type Delete25Data = {
     body?: never;
@@ -10171,7 +10342,7 @@ export type Update47Responses = {
 
 export type Update47Response = Update47Responses[keyof Update47Responses];
 
-export type List47Data = {
+export type List48Data = {
     body?: never;
     path?: never;
     query: {
@@ -10183,48 +10354,48 @@ export type List47Data = {
     url: '/api/depreciation-runs';
 };
 
-export type List47Errors = {
+export type List48Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List47Error = List47Errors[keyof List47Errors];
+export type List48Error = List48Errors[keyof List48Errors];
 
-export type List47Responses = {
+export type List48Responses = {
     /**
      * OK
      */
     200: PageResultDepreciationRunSummaryView;
 };
 
-export type List47Response = List47Responses[keyof List47Responses];
+export type List48Response = List48Responses[keyof List48Responses];
 
-export type Create47Data = {
+export type Create48Data = {
     body: DepreciationRunCreateRequest;
     path?: never;
     query?: never;
     url: '/api/depreciation-runs';
 };
 
-export type Create47Errors = {
+export type Create48Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create47Error = Create47Errors[keyof Create47Errors];
+export type Create48Error = Create48Errors[keyof Create48Errors];
 
-export type Create47Responses = {
+export type Create48Responses = {
     /**
      * OK
      */
     200: DepreciationRunView;
 };
 
-export type Create47Response = Create47Responses[keyof Create47Responses];
+export type Create48Response = Create48Responses[keyof Create48Responses];
 
 export type Delete35Data = {
     body?: never;
@@ -10254,7 +10425,7 @@ export type Delete35Responses = {
     200: unknown;
 };
 
-export type Get72Data = {
+export type Get74Data = {
     body?: never;
     path: {
         id: string;
@@ -10263,23 +10434,23 @@ export type Get72Data = {
     url: '/api/depreciation-runs/{id}';
 };
 
-export type Get72Errors = {
+export type Get74Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get72Error = Get72Errors[keyof Get72Errors];
+export type Get74Error = Get74Errors[keyof Get74Errors];
 
-export type Get72Responses = {
+export type Get74Responses = {
     /**
      * OK
      */
     200: DepreciationRunView;
 };
 
-export type Get72Response = Get72Responses[keyof Get72Responses];
+export type Get74Response = Get74Responses[keyof Get74Responses];
 
 export type Approve24Data = {
     body?: DepreciationRunApproveRequest;
@@ -10480,7 +10651,7 @@ export type Issues1Responses = {
 
 export type Issues1Response = Issues1Responses[keyof Issues1Responses];
 
-export type List44Data = {
+export type List45Data = {
     body?: never;
     path?: never;
     query: {
@@ -10491,50 +10662,50 @@ export type List44Data = {
     url: '/api/employees';
 };
 
-export type List44Errors = {
+export type List45Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List44Error = List44Errors[keyof List44Errors];
+export type List45Error = List45Errors[keyof List45Errors];
 
-export type List44Responses = {
+export type List45Responses = {
     /**
      * OK
      */
     200: PageResultEmployeeView;
 };
 
-export type List44Response = List44Responses[keyof List44Responses];
+export type List45Response = List45Responses[keyof List45Responses];
 
-export type Create44Data = {
+export type Create45Data = {
     body: EmployeeCreateRequest;
     path?: never;
     query?: never;
     url: '/api/employees';
 };
 
-export type Create44Errors = {
+export type Create45Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create44Error = Create44Errors[keyof Create44Errors];
+export type Create45Error = Create45Errors[keyof Create45Errors];
 
-export type Create44Responses = {
+export type Create45Responses = {
     /**
      * OK
      */
     200: EmployeeView;
 };
 
-export type Create44Response = Create44Responses[keyof Create44Responses];
+export type Create45Response = Create45Responses[keyof Create45Responses];
 
-export type List46Data = {
+export type List47Data = {
     body?: never;
     path: {
         employeeId: string;
@@ -10543,25 +10714,25 @@ export type List46Data = {
     url: '/api/employees/{employeeId}/bank-accounts';
 };
 
-export type List46Errors = {
+export type List47Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List46Error = List46Errors[keyof List46Errors];
+export type List47Error = List47Errors[keyof List47Errors];
 
-export type List46Responses = {
+export type List47Responses = {
     /**
      * OK
      */
     200: Array<EmployeeBankAccountView>;
 };
 
-export type List46Response = List46Responses[keyof List46Responses];
+export type List47Response = List47Responses[keyof List47Responses];
 
-export type Create46Data = {
+export type Create47Data = {
     body: EmployeeBankAccountCreateRequest;
     path: {
         employeeId: string;
@@ -10570,23 +10741,23 @@ export type Create46Data = {
     url: '/api/employees/{employeeId}/bank-accounts';
 };
 
-export type Create46Errors = {
+export type Create47Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create46Error = Create46Errors[keyof Create46Errors];
+export type Create47Error = Create47Errors[keyof Create47Errors];
 
-export type Create46Responses = {
+export type Create47Responses = {
     /**
      * OK
      */
     200: EmployeeBankAccountView;
 };
 
-export type Create46Response = Create46Responses[keyof Create46Responses];
+export type Create47Response = Create47Responses[keyof Create47Responses];
 
 export type Get45Data = {
     body?: never;
@@ -10647,7 +10818,7 @@ export type Update46Responses = {
 
 export type Update46Response = Update46Responses[keyof Update46Responses];
 
-export type List45Data = {
+export type List46Data = {
     body?: never;
     path: {
         employeeId: string;
@@ -10656,25 +10827,25 @@ export type List45Data = {
     url: '/api/employees/{employeeId}/dependents';
 };
 
-export type List45Errors = {
+export type List46Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List45Error = List45Errors[keyof List45Errors];
+export type List46Error = List46Errors[keyof List46Errors];
 
-export type List45Responses = {
+export type List46Responses = {
     /**
      * OK
      */
     200: Array<DependentView>;
 };
 
-export type List45Response = List45Responses[keyof List45Responses];
+export type List46Response = List46Responses[keyof List46Responses];
 
-export type Create45Data = {
+export type Create46Data = {
     body: DependentWriteRequest;
     path: {
         employeeId: string;
@@ -10683,23 +10854,23 @@ export type Create45Data = {
     url: '/api/employees/{employeeId}/dependents';
 };
 
-export type Create45Errors = {
+export type Create46Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create45Error = Create45Errors[keyof Create45Errors];
+export type Create46Error = Create46Errors[keyof Create46Errors];
 
-export type Create45Responses = {
+export type Create46Responses = {
     /**
      * OK
      */
     200: DependentView;
 };
 
-export type Create45Response = Create45Responses[keyof Create45Responses];
+export type Create46Response = Create46Responses[keyof Create46Responses];
 
 export type Delete24Data = {
     body?: never;
@@ -10930,7 +11101,7 @@ export type Update43Responses = {
 
 export type Update43Response = Update43Responses[keyof Update43Responses];
 
-export type List43Data = {
+export type List44Data = {
     body?: never;
     path?: never;
     query: {
@@ -10940,48 +11111,48 @@ export type List43Data = {
     url: '/api/exchange-rates';
 };
 
-export type List43Errors = {
+export type List44Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List43Error = List43Errors[keyof List43Errors];
+export type List44Error = List44Errors[keyof List44Errors];
 
-export type List43Responses = {
+export type List44Responses = {
     /**
      * OK
      */
     200: PageResultExchangeRateView;
 };
 
-export type List43Response = List43Responses[keyof List43Responses];
+export type List44Response = List44Responses[keyof List44Responses];
 
-export type Create43Data = {
+export type Create44Data = {
     body: ExchangeRateCreateRequest;
     path?: never;
     query?: never;
     url: '/api/exchange-rates';
 };
 
-export type Create43Errors = {
+export type Create44Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create43Error = Create43Errors[keyof Create43Errors];
+export type Create44Error = Create44Errors[keyof Create44Errors];
 
-export type Create43Responses = {
+export type Create44Responses = {
     /**
      * OK
      */
     200: ExchangeRateView;
 };
 
-export type Create43Response = Create43Responses[keyof Create43Responses];
+export type Create44Response = Create44Responses[keyof Create44Responses];
 
 export type Effective2Data = {
     body?: never;
@@ -11011,13 +11182,128 @@ export type Effective2Responses = {
 
 export type Effective2Response = Effective2Responses[keyof Effective2Responses];
 
-export type Get71Data = {
+export type Get73Data = {
     body?: never;
     path: {
         id: string;
     };
     query?: never;
     url: '/api/exchange-rates/{id}';
+};
+
+export type Get73Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Get73Error = Get73Errors[keyof Get73Errors];
+
+export type Get73Responses = {
+    /**
+     * OK
+     */
+    200: ExchangeRateView;
+};
+
+export type Get73Response = Get73Responses[keyof Get73Responses];
+
+export type Get72Data = {
+    body?: never;
+    path: {
+        form: FinancialStatementForm;
+    };
+    query: {
+        from: string;
+        to: string;
+    };
+    url: '/api/financial-statements/{form}';
+};
+
+export type Get72Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Get72Error = Get72Errors[keyof Get72Errors];
+
+export type Get72Responses = {
+    /**
+     * OK
+     */
+    200: FinancialStatement;
+};
+
+export type Get72Response = Get72Responses[keyof Get72Responses];
+
+export type Export5Data = {
+    body?: never;
+    path: {
+        form: FinancialStatementForm;
+    };
+    query: {
+        from: string;
+        to: string;
+        format: StatementFileFormat;
+    };
+    url: '/api/financial-statements/{form}/export';
+};
+
+export type Export5Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Export5Error = Export5Errors[keyof Export5Errors];
+
+export type Export5Responses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type Export5Response = Export5Responses[keyof Export5Responses];
+
+export type List74Data = {
+    body?: never;
+    path?: never;
+    query: {
+        year: number;
+    };
+    url: '/api/fiscal-periods';
+};
+
+export type List74Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type List74Error = List74Errors[keyof List74Errors];
+
+export type List74Responses = {
+    /**
+     * OK
+     */
+    200: Array<FiscalPeriodView>;
+};
+
+export type List74Response = List74Responses[keyof List74Responses];
+
+export type Get71Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/fiscal-periods/{id}';
 };
 
 export type Get71Errors = {
@@ -11033,125 +11319,10 @@ export type Get71Responses = {
     /**
      * OK
      */
-    200: ExchangeRateView;
-};
-
-export type Get71Response = Get71Responses[keyof Get71Responses];
-
-export type Get70Data = {
-    body?: never;
-    path: {
-        form: FinancialStatementForm;
-    };
-    query: {
-        from: string;
-        to: string;
-    };
-    url: '/api/financial-statements/{form}';
-};
-
-export type Get70Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type Get70Error = Get70Errors[keyof Get70Errors];
-
-export type Get70Responses = {
-    /**
-     * OK
-     */
-    200: FinancialStatement;
-};
-
-export type Get70Response = Get70Responses[keyof Get70Responses];
-
-export type Export4Data = {
-    body?: never;
-    path: {
-        form: FinancialStatementForm;
-    };
-    query: {
-        from: string;
-        to: string;
-        format: StatementFileFormat;
-    };
-    url: '/api/financial-statements/{form}/export';
-};
-
-export type Export4Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type Export4Error = Export4Errors[keyof Export4Errors];
-
-export type Export4Responses = {
-    /**
-     * OK
-     */
-    200: string;
-};
-
-export type Export4Response = Export4Responses[keyof Export4Responses];
-
-export type List73Data = {
-    body?: never;
-    path?: never;
-    query: {
-        year: number;
-    };
-    url: '/api/fiscal-periods';
-};
-
-export type List73Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type List73Error = List73Errors[keyof List73Errors];
-
-export type List73Responses = {
-    /**
-     * OK
-     */
-    200: Array<FiscalPeriodView>;
-};
-
-export type List73Response = List73Responses[keyof List73Responses];
-
-export type Get69Data = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/fiscal-periods/{id}';
-};
-
-export type Get69Errors = {
-    /**
-     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
-     */
-    default: ProblemDetail;
-};
-
-export type Get69Error = Get69Errors[keyof Get69Errors];
-
-export type Get69Responses = {
-    /**
-     * OK
-     */
     200: FiscalPeriodView;
 };
 
-export type Get69Response = Get69Responses[keyof Get69Responses];
+export type Get71Response = Get71Responses[keyof Get71Responses];
 
 export type Close4Data = {
     body?: never;
@@ -11238,7 +11409,7 @@ export type OpenYearResponses = {
 
 export type OpenYearResponse = OpenYearResponses[keyof OpenYearResponses];
 
-export type List72Data = {
+export type List73Data = {
     body?: never;
     path?: never;
     query: {
@@ -11248,23 +11419,23 @@ export type List72Data = {
     url: '/api/fixed-assets';
 };
 
-export type List72Errors = {
+export type List73Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List72Error = List72Errors[keyof List72Errors];
+export type List73Error = List73Errors[keyof List73Errors];
 
-export type List72Responses = {
+export type List73Responses = {
     /**
      * OK
      */
     200: PageResultFixedAssetView;
 };
 
-export type List72Response = List72Responses[keyof List72Responses];
+export type List73Response = List73Responses[keyof List73Responses];
 
 export type Get41Data = {
     body?: never;
@@ -11323,7 +11494,7 @@ export type Update42Responses = {
 
 export type Update42Response = Update42Responses[keyof Update42Responses];
 
-export type List42Data = {
+export type List43Data = {
     body?: never;
     path?: never;
     query: {
@@ -11335,48 +11506,48 @@ export type List42Data = {
     url: '/api/fx-revaluation-runs';
 };
 
-export type List42Errors = {
+export type List43Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List42Error = List42Errors[keyof List42Errors];
+export type List43Error = List43Errors[keyof List43Errors];
 
-export type List42Responses = {
+export type List43Responses = {
     /**
      * OK
      */
     200: PageResultFxRevaluationRunSummaryView;
 };
 
-export type List42Response = List42Responses[keyof List42Responses];
+export type List43Response = List43Responses[keyof List43Responses];
 
-export type Create42Data = {
+export type Create43Data = {
     body: FxRevaluationRunCreateRequest;
     path?: never;
     query?: never;
     url: '/api/fx-revaluation-runs';
 };
 
-export type Create42Errors = {
+export type Create43Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create42Error = Create42Errors[keyof Create42Errors];
+export type Create43Error = Create43Errors[keyof Create43Errors];
 
-export type Create42Responses = {
+export type Create43Responses = {
     /**
      * OK
      */
     200: FxRevaluationRunView;
 };
 
-export type Create42Response = Create42Responses[keyof Create42Responses];
+export type Create43Response = Create43Responses[keyof Create43Responses];
 
 export type Delete34Data = {
     body?: never;
@@ -11406,7 +11577,7 @@ export type Delete34Responses = {
     200: unknown;
 };
 
-export type Get68Data = {
+export type Get70Data = {
     body?: never;
     path: {
         id: string;
@@ -11415,23 +11586,23 @@ export type Get68Data = {
     url: '/api/fx-revaluation-runs/{id}';
 };
 
-export type Get68Errors = {
+export type Get70Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get68Error = Get68Errors[keyof Get68Errors];
+export type Get70Error = Get70Errors[keyof Get70Errors];
 
-export type Get68Responses = {
+export type Get70Responses = {
     /**
      * OK
      */
     200: FxRevaluationRunView;
 };
 
-export type Get68Response = Get68Responses[keyof Get68Responses];
+export type Get70Response = Get70Responses[keyof Get70Responses];
 
 export type Approve23Data = {
     body?: FxRevaluationRunApproveRequest;
@@ -11684,7 +11855,7 @@ export type RemoveHolidayResponses = {
     200: unknown;
 };
 
-export type List41Data = {
+export type List42Data = {
     body?: never;
     path?: never;
     query: {
@@ -11693,23 +11864,23 @@ export type List41Data = {
     url: '/api/import-batches';
 };
 
-export type List41Errors = {
+export type List42Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List41Error = List41Errors[keyof List41Errors];
+export type List42Error = List42Errors[keyof List42Errors];
 
-export type List41Responses = {
+export type List42Responses = {
     /**
      * OK
      */
     200: PageResultImportBatchView;
 };
 
-export type List41Response = List41Responses[keyof List41Responses];
+export type List42Response = List42Responses[keyof List42Responses];
 
 export type UploadData = {
     body?: never;
@@ -11739,7 +11910,7 @@ export type UploadResponses = {
 
 export type UploadResponse = UploadResponses[keyof UploadResponses];
 
-export type Get67Data = {
+export type Get69Data = {
     body?: never;
     path: {
         id: string;
@@ -11748,25 +11919,25 @@ export type Get67Data = {
     url: '/api/import-batches/{id}';
 };
 
-export type Get67Errors = {
+export type Get69Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get67Error = Get67Errors[keyof Get67Errors];
+export type Get69Error = Get69Errors[keyof Get69Errors];
 
-export type Get67Responses = {
+export type Get69Responses = {
     /**
      * OK
      */
     200: ImportBatchView;
 };
 
-export type Get67Response = Get67Responses[keyof Get67Responses];
+export type Get69Response = Get69Responses[keyof Get69Responses];
 
-export type Cancel4Data = {
+export type Cancel5Data = {
     body?: never;
     headers?: {
         'If-Match'?: string | null;
@@ -11778,23 +11949,23 @@ export type Cancel4Data = {
     url: '/api/import-batches/{id}/cancel';
 };
 
-export type Cancel4Errors = {
+export type Cancel5Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel4Error = Cancel4Errors[keyof Cancel4Errors];
+export type Cancel5Error = Cancel5Errors[keyof Cancel5Errors];
 
-export type Cancel4Responses = {
+export type Cancel5Responses = {
     /**
      * OK
      */
     200: ImportBatchView;
 };
 
-export type Cancel4Response = Cancel4Responses[keyof Cancel4Responses];
+export type Cancel5Response = Cancel5Responses[keyof Cancel5Responses];
 
 export type CommitData = {
     body?: never;
@@ -11907,7 +12078,7 @@ export type TemplateResponses = {
 
 export type TemplateResponse = TemplateResponses[keyof TemplateResponses];
 
-export type List71Data = {
+export type List72Data = {
     body?: never;
     path?: never;
     query: {
@@ -11917,25 +12088,25 @@ export type List71Data = {
     url: '/api/income-tax-summaries';
 };
 
-export type List71Errors = {
+export type List72Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List71Error = List71Errors[keyof List71Errors];
+export type List72Error = List72Errors[keyof List72Errors];
 
-export type List71Responses = {
+export type List72Responses = {
     /**
      * OK
      */
     200: PageResultIncomeTaxSummaryView;
 };
 
-export type List71Response = List71Responses[keyof List71Responses];
+export type List72Response = List72Responses[keyof List72Responses];
 
-export type Export3Data = {
+export type Export4Data = {
     body?: never;
     path?: never;
     query: {
@@ -11944,25 +12115,25 @@ export type Export3Data = {
     url: '/api/income-tax-summaries/export';
 };
 
-export type Export3Errors = {
+export type Export4Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Export3Error = Export3Errors[keyof Export3Errors];
+export type Export4Error = Export4Errors[keyof Export4Errors];
 
-export type Export3Responses = {
+export type Export4Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Export3Response = Export3Responses[keyof Export3Responses];
+export type Export4Response = Export4Responses[keyof Export4Responses];
 
-export type List40Data = {
+export type List41Data = {
     body?: never;
     path?: never;
     query: {
@@ -11974,48 +12145,48 @@ export type List40Data = {
     url: '/api/inspection-plans';
 };
 
-export type List40Errors = {
+export type List41Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List40Error = List40Errors[keyof List40Errors];
+export type List41Error = List41Errors[keyof List41Errors];
 
-export type List40Responses = {
+export type List41Responses = {
     /**
      * OK
      */
     200: PageResultInspectionPlanSummaryView;
 };
 
-export type List40Response = List40Responses[keyof List40Responses];
+export type List41Response = List41Responses[keyof List41Responses];
 
-export type Create41Data = {
+export type Create42Data = {
     body: InspectionPlanCreateRequest;
     path?: never;
     query?: never;
     url: '/api/inspection-plans';
 };
 
-export type Create41Errors = {
+export type Create42Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create41Error = Create41Errors[keyof Create41Errors];
+export type Create42Error = Create42Errors[keyof Create42Errors];
 
-export type Create41Responses = {
+export type Create42Responses = {
     /**
      * OK
      */
     200: InspectionPlanView;
 };
 
-export type Create41Response = Create41Responses[keyof Create41Responses];
+export type Create42Response = Create42Responses[keyof Create42Responses];
 
 export type Delete23Data = {
     body?: never;
@@ -12162,7 +12333,7 @@ export type Deactivate4Responses = {
 
 export type Deactivate4Response = Deactivate4Responses[keyof Deactivate4Responses];
 
-export type List70Data = {
+export type List71Data = {
     body?: never;
     path?: never;
     query: {
@@ -12175,23 +12346,23 @@ export type List70Data = {
     url: '/api/inspections';
 };
 
-export type List70Errors = {
+export type List71Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List70Error = List70Errors[keyof List70Errors];
+export type List71Error = List71Errors[keyof List71Errors];
 
-export type List70Responses = {
+export type List71Responses = {
     /**
      * OK
      */
     200: PageResultInspectionSummaryView;
 };
 
-export type List70Response = List70Responses[keyof List70Responses];
+export type List71Response = List71Responses[keyof List71Responses];
 
 export type CreateForOperationData = {
     body: InspectionFromOperationRequest;
@@ -12358,7 +12529,7 @@ export type ConcludeResponses = {
 
 export type ConcludeResponse = ConcludeResponses[keyof ConcludeResponses];
 
-export type List69Data = {
+export type List70Data = {
     body?: never;
     path?: never;
     query: {
@@ -12368,23 +12539,23 @@ export type List69Data = {
     url: '/api/integration-jobs';
 };
 
-export type List69Errors = {
+export type List70Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List69Error = List69Errors[keyof List69Errors];
+export type List70Error = List70Errors[keyof List70Errors];
 
-export type List69Responses = {
+export type List70Responses = {
     /**
      * OK
      */
     200: PageResultIntegrationJobView;
 };
 
-export type List69Response = List69Responses[keyof List69Responses];
+export type List70Response = List70Responses[keyof List70Responses];
 
 export type ResultData = {
     body: IntegrationResultRequest;
@@ -12411,7 +12582,7 @@ export type ResultResponses = {
     200: unknown;
 };
 
-export type Get66Data = {
+export type Get68Data = {
     body?: never;
     path?: never;
     query: {
@@ -12420,25 +12591,25 @@ export type Get66Data = {
     url: '/api/inventory-reconciliation';
 };
 
-export type Get66Errors = {
+export type Get68Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get66Error = Get66Errors[keyof Get66Errors];
+export type Get68Error = Get68Errors[keyof Get68Errors];
 
-export type Get66Responses = {
+export type Get68Responses = {
     /**
      * OK
      */
     200: InventoryReconciliation;
 };
 
-export type Get66Response = Get66Responses[keyof Get66Responses];
+export type Get68Response = Get68Responses[keyof Get68Responses];
 
-export type List39Data = {
+export type List40Data = {
     body?: never;
     path?: never;
     query: {
@@ -12448,48 +12619,48 @@ export type List39Data = {
     url: '/api/item-plannings';
 };
 
-export type List39Errors = {
+export type List40Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List39Error = List39Errors[keyof List39Errors];
+export type List40Error = List40Errors[keyof List40Errors];
 
-export type List39Responses = {
+export type List40Responses = {
     /**
      * OK
      */
     200: PageResultItemPlanningView;
 };
 
-export type List39Response = List39Responses[keyof List39Responses];
+export type List40Response = List40Responses[keyof List40Responses];
 
-export type Create40Data = {
+export type Create41Data = {
     body: ItemPlanningCreateRequest;
     path?: never;
     query?: never;
     url: '/api/item-plannings';
 };
 
-export type Create40Errors = {
+export type Create41Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create40Error = Create40Errors[keyof Create40Errors];
+export type Create41Error = Create41Errors[keyof Create41Errors];
 
-export type Create40Responses = {
+export type Create41Responses = {
     /**
      * OK
      */
     200: ItemPlanningView;
 };
 
-export type Create40Response = Create40Responses[keyof Create40Responses];
+export type Create41Response = Create41Responses[keyof Create41Responses];
 
 export type Get38Data = {
     body?: never;
@@ -12548,7 +12719,7 @@ export type Update39Responses = {
 
 export type Update39Response = Update39Responses[keyof Update39Responses];
 
-export type List37Data = {
+export type List38Data = {
     body?: never;
     path?: never;
     query: {
@@ -12558,48 +12729,48 @@ export type List37Data = {
     url: '/api/items';
 };
 
-export type List37Errors = {
+export type List38Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List37Error = List37Errors[keyof List37Errors];
+export type List38Error = List38Errors[keyof List38Errors];
 
-export type List37Responses = {
+export type List38Responses = {
     /**
      * OK
      */
     200: PageResultItemView;
 };
 
-export type List37Response = List37Responses[keyof List37Responses];
+export type List38Response = List38Responses[keyof List38Responses];
 
-export type Create38Data = {
+export type Create39Data = {
     body: ItemCreateRequest;
     path?: never;
     query?: never;
     url: '/api/items';
 };
 
-export type Create38Errors = {
+export type Create39Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create38Error = Create38Errors[keyof Create38Errors];
+export type Create39Error = Create39Errors[keyof Create39Errors];
 
-export type Create38Responses = {
+export type Create39Responses = {
     /**
      * OK
      */
     200: ItemView;
 };
 
-export type Create38Response = Create38Responses[keyof Create38Responses];
+export type Create39Response = Create39Responses[keyof Create39Responses];
 
 export type Get37Data = {
     body?: never;
@@ -12658,7 +12829,7 @@ export type Update38Responses = {
 
 export type Update38Response = Update38Responses[keyof Update38Responses];
 
-export type List38Data = {
+export type List39Data = {
     body?: never;
     path: {
         itemId: string;
@@ -12669,25 +12840,25 @@ export type List38Data = {
     url: '/api/items/{itemId}/uom-conversions';
 };
 
-export type List38Errors = {
+export type List39Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List38Error = List38Errors[keyof List38Errors];
+export type List39Error = List39Errors[keyof List39Errors];
 
-export type List38Responses = {
+export type List39Responses = {
     /**
      * OK
      */
     200: PageResultUomConversionView;
 };
 
-export type List38Response = List38Responses[keyof List38Responses];
+export type List39Response = List39Responses[keyof List39Responses];
 
-export type Create39Data = {
+export type Create40Data = {
     body: UomConversionCreateRequest;
     path: {
         itemId: string;
@@ -12696,23 +12867,23 @@ export type Create39Data = {
     url: '/api/items/{itemId}/uom-conversions';
 };
 
-export type Create39Errors = {
+export type Create40Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create39Error = Create39Errors[keyof Create39Errors];
+export type Create40Error = Create40Errors[keyof Create40Errors];
 
-export type Create39Responses = {
+export type Create40Responses = {
     /**
      * OK
      */
     200: UomConversionView;
 };
 
-export type Create39Response = Create39Responses[keyof Create39Responses];
+export type Create40Response = Create40Responses[keyof Create40Responses];
 
 export type Get36Data = {
     body?: never;
@@ -12773,7 +12944,7 @@ export type Update37Responses = {
 
 export type Update37Response = Update37Responses[keyof Update37Responses];
 
-export type List68Data = {
+export type List69Data = {
     body?: never;
     path?: never;
     query: {
@@ -12785,25 +12956,25 @@ export type List68Data = {
     url: '/api/journal-entries';
 };
 
-export type List68Errors = {
+export type List69Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List68Error = List68Errors[keyof List68Errors];
+export type List69Error = List69Errors[keyof List69Errors];
 
-export type List68Responses = {
+export type List69Responses = {
     /**
      * OK
      */
     200: PageResultJournalEntryView;
 };
 
-export type List68Response = List68Responses[keyof List68Responses];
+export type List69Response = List69Responses[keyof List69Responses];
 
-export type Get65Data = {
+export type Get67Data = {
     body?: never;
     path: {
         id: string;
@@ -12812,25 +12983,25 @@ export type Get65Data = {
     url: '/api/journal-entries/{id}';
 };
 
-export type Get65Errors = {
+export type Get67Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get65Error = Get65Errors[keyof Get65Errors];
+export type Get67Error = Get67Errors[keyof Get67Errors];
 
-export type Get65Responses = {
+export type Get67Responses = {
     /**
      * OK
      */
     200: JournalEntryDetailView;
 };
 
-export type Get65Response = Get65Responses[keyof Get65Responses];
+export type Get67Response = Get67Responses[keyof Get67Responses];
 
-export type List36Data = {
+export type List37Data = {
     body?: never;
     path?: never;
     query: {
@@ -12842,48 +13013,48 @@ export type List36Data = {
     url: '/api/journal-vouchers';
 };
 
-export type List36Errors = {
+export type List37Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List36Error = List36Errors[keyof List36Errors];
+export type List37Error = List37Errors[keyof List37Errors];
 
-export type List36Responses = {
+export type List37Responses = {
     /**
      * OK
      */
     200: PageResultJournalVoucherSummaryView;
 };
 
-export type List36Response = List36Responses[keyof List36Responses];
+export type List37Response = List37Responses[keyof List37Responses];
 
-export type Create37Data = {
+export type Create38Data = {
     body: JournalVoucherWriteRequest;
     path?: never;
     query?: never;
     url: '/api/journal-vouchers';
 };
 
-export type Create37Errors = {
+export type Create38Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create37Error = Create37Errors[keyof Create37Errors];
+export type Create38Error = Create38Errors[keyof Create38Errors];
 
-export type Create37Responses = {
+export type Create38Responses = {
     /**
      * OK
      */
     200: JournalVoucherView;
 };
 
-export type Create37Response = Create37Responses[keyof Create37Responses];
+export type Create38Response = Create38Responses[keyof Create38Responses];
 
 export type Delete21Data = {
     body?: never;
@@ -13195,7 +13366,7 @@ export type ChangeEntitlementResponses = {
 
 export type ChangeEntitlementResponse = ChangeEntitlementResponses[keyof ChangeEntitlementResponses];
 
-export type List35Data = {
+export type List36Data = {
     body?: never;
     path?: never;
     query: {
@@ -13208,48 +13379,48 @@ export type List35Data = {
     url: '/api/leave-requests';
 };
 
-export type List35Errors = {
+export type List36Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List35Error = List35Errors[keyof List35Errors];
+export type List36Error = List36Errors[keyof List36Errors];
 
-export type List35Responses = {
+export type List36Responses = {
     /**
      * OK
      */
     200: PageResultLeaveRequestView;
 };
 
-export type List35Response = List35Responses[keyof List35Responses];
+export type List36Response = List36Responses[keyof List36Responses];
 
-export type Create36Data = {
+export type Create37Data = {
     body: LeaveRequestWriteRequest;
     path?: never;
     query?: never;
     url: '/api/leave-requests';
 };
 
-export type Create36Errors = {
+export type Create37Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create36Error = Create36Errors[keyof Create36Errors];
+export type Create37Error = Create37Errors[keyof Create37Errors];
 
-export type Create36Responses = {
+export type Create37Responses = {
     /**
      * OK
      */
     200: LeaveRequestView;
 };
 
-export type Create36Response = Create36Responses[keyof Create36Responses];
+export type Create37Response = Create37Responses[keyof Create37Responses];
 
 export type Delete20Data = {
     body?: never;
@@ -13366,7 +13537,7 @@ export type Approve21Responses = {
 
 export type Approve21Response = Approve21Responses[keyof Approve21Responses];
 
-export type Cancel3Data = {
+export type Cancel4Data = {
     body: LeaveCancelRequest;
     path: {
         id: string;
@@ -13375,23 +13546,23 @@ export type Cancel3Data = {
     url: '/api/leave-requests/{id}/cancel';
 };
 
-export type Cancel3Errors = {
+export type Cancel4Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel3Error = Cancel3Errors[keyof Cancel3Errors];
+export type Cancel4Error = Cancel4Errors[keyof Cancel4Errors];
 
-export type Cancel3Responses = {
+export type Cancel4Responses = {
     /**
      * OK
      */
     200: LeaveRequestView;
 };
 
-export type Cancel3Response = Cancel3Responses[keyof Cancel3Responses];
+export type Cancel4Response = Cancel4Responses[keyof Cancel4Responses];
 
 export type History20Data = {
     body?: never;
@@ -13477,7 +13648,7 @@ export type Submit20Responses = {
 
 export type Submit20Response = Submit20Responses[keyof Submit20Responses];
 
-export type Get64Data = {
+export type Get66Data = {
     body?: never;
     path: {
         form: LedgerBookForm;
@@ -13492,25 +13663,25 @@ export type Get64Data = {
     url: '/api/ledger-books/{form}';
 };
 
-export type Get64Errors = {
+export type Get66Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get64Error = Get64Errors[keyof Get64Errors];
+export type Get66Error = Get66Errors[keyof Get66Errors];
 
-export type Get64Responses = {
+export type Get66Responses = {
     /**
      * OK
      */
     200: LedgerBook;
 };
 
-export type Get64Response = Get64Responses[keyof Get64Responses];
+export type Get66Response = Get66Responses[keyof Get66Responses];
 
-export type Export2Data = {
+export type Export3Data = {
     body?: never;
     path: {
         form: LedgerBookForm;
@@ -13525,23 +13696,23 @@ export type Export2Data = {
     url: '/api/ledger-books/{form}/export';
 };
 
-export type Export2Errors = {
+export type Export3Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Export2Error = Export2Errors[keyof Export2Errors];
+export type Export3Error = Export3Errors[keyof Export3Errors];
 
-export type Export2Responses = {
+export type Export3Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Export2Response = Export2Responses[keyof Export2Responses];
+export type Export3Response = Export3Responses[keyof Export3Responses];
 
 export type LegalParamsInForceData = {
     body?: never;
@@ -13598,7 +13769,7 @@ export type LegalParamHistoryResponses = {
 
 export type LegalParamHistoryResponse = LegalParamHistoryResponses[keyof LegalParamHistoryResponses];
 
-export type List34Data = {
+export type List35Data = {
     body?: never;
     path?: never;
     query: {
@@ -13608,48 +13779,48 @@ export type List34Data = {
     url: '/api/locations';
 };
 
-export type List34Errors = {
+export type List35Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List34Error = List34Errors[keyof List34Errors];
+export type List35Error = List35Errors[keyof List35Errors];
 
-export type List34Responses = {
+export type List35Responses = {
     /**
      * OK
      */
     200: PageResultLocationView;
 };
 
-export type List34Response = List34Responses[keyof List34Responses];
+export type List35Response = List35Responses[keyof List35Responses];
 
-export type Create35Data = {
+export type Create36Data = {
     body: LocationCreateRequest;
     path?: never;
     query?: never;
     url: '/api/locations';
 };
 
-export type Create35Errors = {
+export type Create36Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create35Error = Create35Errors[keyof Create35Errors];
+export type Create36Error = Create36Errors[keyof Create36Errors];
 
-export type Create35Responses = {
+export type Create36Responses = {
     /**
      * OK
      */
     200: LocationView;
 };
 
-export type Create35Response = Create35Responses[keyof Create35Responses];
+export type Create36Response = Create36Responses[keyof Create36Responses];
 
 export type Get33Data = {
     body?: never;
@@ -13761,7 +13932,7 @@ export type MeResponses = {
 
 export type MeResponse2 = MeResponses[keyof MeResponses];
 
-export type List33Data = {
+export type List34Data = {
     body?: never;
     path?: never;
     query: {
@@ -13770,23 +13941,23 @@ export type List33Data = {
     url: '/api/mrp-runs';
 };
 
-export type List33Errors = {
+export type List34Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List33Error = List33Errors[keyof List33Errors];
+export type List34Error = List34Errors[keyof List34Errors];
 
-export type List33Responses = {
+export type List34Responses = {
     /**
      * OK
      */
     200: PageResultMrpRunSummaryView;
 };
 
-export type List33Response = List33Responses[keyof List33Responses];
+export type List34Response = List34Responses[keyof List34Responses];
 
 export type RequestData = {
     body: MrpRunCreateRequest;
@@ -13813,7 +13984,7 @@ export type RequestResponses = {
 
 export type RequestResponse = RequestResponses[keyof RequestResponses];
 
-export type Get63Data = {
+export type Get65Data = {
     body?: never;
     path: {
         id: string;
@@ -13822,25 +13993,25 @@ export type Get63Data = {
     url: '/api/mrp-runs/{id}';
 };
 
-export type Get63Errors = {
+export type Get65Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get63Error = Get63Errors[keyof Get63Errors];
+export type Get65Error = Get65Errors[keyof Get65Errors];
 
-export type Get63Responses = {
+export type Get65Responses = {
     /**
      * OK
      */
     200: MrpRunView;
 };
 
-export type Get63Response = Get63Responses[keyof Get63Responses];
+export type Get65Response = Get65Responses[keyof Get65Responses];
 
-export type List67Data = {
+export type List68Data = {
     body?: never;
     path?: never;
     query: {
@@ -13851,23 +14022,23 @@ export type List67Data = {
     url: '/api/mrp-suggestions';
 };
 
-export type List67Errors = {
+export type List68Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List67Error = List67Errors[keyof List67Errors];
+export type List68Error = List68Errors[keyof List68Errors];
 
-export type List67Responses = {
+export type List68Responses = {
     /**
      * OK
      */
     200: PageResultMrpSuggestionView;
 };
 
-export type List67Response = List67Responses[keyof List67Responses];
+export type List68Response = List68Responses[keyof List68Responses];
 
 export type ConvertData = {
     body: MrpConversionRequest;
@@ -13894,7 +14065,7 @@ export type ConvertResponses = {
 
 export type ConvertResponse = ConvertResponses[keyof ConvertResponses];
 
-export type List32Data = {
+export type List33Data = {
     body?: never;
     path?: never;
     query: {
@@ -13907,48 +14078,48 @@ export type List32Data = {
     url: '/api/ncrs';
 };
 
-export type List32Errors = {
+export type List33Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List32Error = List32Errors[keyof List32Errors];
+export type List33Error = List33Errors[keyof List33Errors];
 
-export type List32Responses = {
+export type List33Responses = {
     /**
      * OK
      */
     200: PageResultNcrView;
 };
 
-export type List32Response = List32Responses[keyof List32Responses];
+export type List33Response = List33Responses[keyof List33Responses];
 
-export type Create34Data = {
+export type Create35Data = {
     body: NcrWriteRequest;
     path?: never;
     query?: never;
     url: '/api/ncrs';
 };
 
-export type Create34Errors = {
+export type Create35Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create34Error = Create34Errors[keyof Create34Errors];
+export type Create35Error = Create35Errors[keyof Create35Errors];
 
-export type Create34Responses = {
+export type Create35Responses = {
     /**
      * OK
      */
     200: NcrView;
 };
 
-export type Create34Response = Create34Responses[keyof Create34Responses];
+export type Create35Response = Create35Responses[keyof Create35Responses];
 
 export type Delete19Data = {
     body?: never;
@@ -14149,7 +14320,7 @@ export type Submit19Responses = {
 
 export type Submit19Response = Submit19Responses[keyof Submit19Responses];
 
-export type List31Data = {
+export type List32Data = {
     body?: never;
     path?: never;
     query: {
@@ -14161,48 +14332,48 @@ export type List31Data = {
     url: '/api/netting-vouchers';
 };
 
-export type List31Errors = {
+export type List32Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List31Error = List31Errors[keyof List31Errors];
+export type List32Error = List32Errors[keyof List32Errors];
 
-export type List31Responses = {
+export type List32Responses = {
     /**
      * OK
      */
     200: PageResultNettingVoucherSummaryView;
 };
 
-export type List31Response = List31Responses[keyof List31Responses];
+export type List32Response = List32Responses[keyof List32Responses];
 
-export type Create33Data = {
+export type Create34Data = {
     body: NettingVoucherWriteRequest;
     path?: never;
     query?: never;
     url: '/api/netting-vouchers';
 };
 
-export type Create33Errors = {
+export type Create34Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create33Error = Create33Errors[keyof Create33Errors];
+export type Create34Error = Create34Errors[keyof Create34Errors];
 
-export type Create33Responses = {
+export type Create34Responses = {
     /**
      * OK
      */
     200: NettingVoucherView;
 };
 
-export type Create33Response = Create33Responses[keyof Create33Responses];
+export type Create34Response = Create34Responses[keyof Create34Responses];
 
 export type Delete18Data = {
     body?: never;
@@ -14598,30 +14769,30 @@ export type GetOpenItemResponses = {
 
 export type GetOpenItemResponse = GetOpenItemResponses[keyof GetOpenItemResponses];
 
-export type Create32Data = {
+export type Create33Data = {
     body: OpeningBalanceCreateRequest;
     path?: never;
     query?: never;
     url: '/api/opening-balances';
 };
 
-export type Create32Errors = {
+export type Create33Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create32Error = Create32Errors[keyof Create32Errors];
+export type Create33Error = Create33Errors[keyof Create33Errors];
 
-export type Create32Responses = {
+export type Create33Responses = {
     /**
      * OK
      */
     200: OpeningBalanceView;
 };
 
-export type Create32Response = Create32Responses[keyof Create32Responses];
+export type Create33Response = Create33Responses[keyof Create33Responses];
 
 export type CurrentData = {
     body?: never;
@@ -14676,7 +14847,7 @@ export type Delete33Responses = {
     200: unknown;
 };
 
-export type Get62Data = {
+export type Get64Data = {
     body?: never;
     path: {
         id: string;
@@ -14685,23 +14856,23 @@ export type Get62Data = {
     url: '/api/opening-balances/{id}';
 };
 
-export type Get62Errors = {
+export type Get64Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get62Error = Get62Errors[keyof Get62Errors];
+export type Get64Error = Get64Errors[keyof Get64Errors];
 
-export type Get62Responses = {
+export type Get64Responses = {
     /**
      * OK
      */
     200: OpeningBalanceView;
 };
 
-export type Get62Response = Get62Responses[keyof Get62Responses];
+export type Get64Response = Get64Responses[keyof Get64Responses];
 
 export type AccountLinesData = {
     body?: never;
@@ -14962,7 +15133,7 @@ export type WipLinesResponses = {
 
 export type WipLinesResponse = WipLinesResponses[keyof WipLinesResponses];
 
-export type List30Data = {
+export type List31Data = {
     body?: never;
     path?: never;
     query: {
@@ -14974,48 +15145,48 @@ export type List30Data = {
     url: '/api/operation-reports';
 };
 
-export type List30Errors = {
+export type List31Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List30Error = List30Errors[keyof List30Errors];
+export type List31Error = List31Errors[keyof List31Errors];
 
-export type List30Responses = {
+export type List31Responses = {
     /**
      * OK
      */
     200: PageResultOperationReportSummaryView;
 };
 
-export type List30Response = List30Responses[keyof List30Responses];
+export type List31Response = List31Responses[keyof List31Responses];
 
-export type Create31Data = {
+export type Create32Data = {
     body: OperationReportWriteRequest;
     path?: never;
     query?: never;
     url: '/api/operation-reports';
 };
 
-export type Create31Errors = {
+export type Create32Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create31Error = Create31Errors[keyof Create31Errors];
+export type Create32Error = Create32Errors[keyof Create32Errors];
 
-export type Create31Responses = {
+export type Create32Responses = {
     /**
      * OK
      */
     200: OperationReportView;
 };
 
-export type Create31Response = Create31Responses[keyof Create31Responses];
+export type Create32Response = Create32Responses[keyof Create32Responses];
 
 export type Delete17Data = {
     body?: never;
@@ -15243,7 +15414,7 @@ export type Submit16Responses = {
 
 export type Submit16Response = Submit16Responses[keyof Submit16Responses];
 
-export type List66Data = {
+export type List67Data = {
     body?: never;
     path?: never;
     query?: {
@@ -15253,23 +15424,23 @@ export type List66Data = {
     url: '/api/operator/account-requests';
 };
 
-export type List66Errors = {
+export type List67Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List66Error = List66Errors[keyof List66Errors];
+export type List67Error = List67Errors[keyof List67Errors];
 
-export type List66Responses = {
+export type List67Responses = {
     /**
      * OK
      */
     200: Array<OpenAccountRequest>;
 };
 
-export type List66Response = List66Responses[keyof List66Responses];
+export type List67Response = List67Responses[keyof List67Responses];
 
 export type ClaimData = {
     body?: never;
@@ -15498,7 +15669,7 @@ export type SuspendResponses = {
     200: unknown;
 };
 
-export type List29Data = {
+export type List30Data = {
     body?: never;
     path?: never;
     query: {
@@ -15507,48 +15678,48 @@ export type List29Data = {
     url: '/api/org-units';
 };
 
-export type List29Errors = {
+export type List30Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List29Error = List29Errors[keyof List29Errors];
+export type List30Error = List30Errors[keyof List30Errors];
 
-export type List29Responses = {
+export type List30Responses = {
     /**
      * OK
      */
     200: PageResultOrgUnitView;
 };
 
-export type List29Response = List29Responses[keyof List29Responses];
+export type List30Response = List30Responses[keyof List30Responses];
 
-export type Create30Data = {
+export type Create31Data = {
     body: OrgUnitCreateRequest;
     path?: never;
     query?: never;
     url: '/api/org-units';
 };
 
-export type Create30Errors = {
+export type Create31Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create30Error = Create30Errors[keyof Create30Errors];
+export type Create31Error = Create31Errors[keyof Create31Errors];
 
-export type Create30Responses = {
+export type Create31Responses = {
     /**
      * OK
      */
     200: OrgUnitView;
 };
 
-export type Create30Response = Create30Responses[keyof Create30Responses];
+export type Create31Response = Create31Responses[keyof Create31Responses];
 
 export type Get29Data = {
     body?: never;
@@ -15607,7 +15778,7 @@ export type Update30Responses = {
 
 export type Update30Response = Update30Responses[keyof Update30Responses];
 
-export type List28Data = {
+export type List29Data = {
     body?: never;
     path?: never;
     query: {
@@ -15618,48 +15789,48 @@ export type List28Data = {
     url: '/api/pay-components';
 };
 
-export type List28Errors = {
+export type List29Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List28Error = List28Errors[keyof List28Errors];
+export type List29Error = List29Errors[keyof List29Errors];
 
-export type List28Responses = {
+export type List29Responses = {
     /**
      * OK
      */
     200: PageResultPayComponentView;
 };
 
-export type List28Response = List28Responses[keyof List28Responses];
+export type List29Response = List29Responses[keyof List29Responses];
 
-export type Create29Data = {
+export type Create30Data = {
     body: PayComponentCreateRequest;
     path?: never;
     query?: never;
     url: '/api/pay-components';
 };
 
-export type Create29Errors = {
+export type Create30Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create29Error = Create29Errors[keyof Create29Errors];
+export type Create30Error = Create30Errors[keyof Create30Errors];
 
-export type Create29Responses = {
+export type Create30Responses = {
     /**
      * OK
      */
     200: PayComponentView;
 };
 
-export type Create29Response = Create29Responses[keyof Create29Responses];
+export type Create30Response = Create30Responses[keyof Create30Responses];
 
 export type BuiltInNamesData = {
     body?: never;
@@ -15972,7 +16143,7 @@ export type Deactivate3Responses = {
 
 export type Deactivate3Response = Deactivate3Responses[keyof Deactivate3Responses];
 
-export type List27Data = {
+export type List28Data = {
     body?: never;
     path?: never;
     query: {
@@ -15984,48 +16155,48 @@ export type List27Data = {
     url: '/api/payments';
 };
 
-export type List27Errors = {
+export type List28Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List27Error = List27Errors[keyof List27Errors];
+export type List28Error = List28Errors[keyof List28Errors];
 
-export type List27Responses = {
+export type List28Responses = {
     /**
      * OK
      */
     200: PageResultPaymentSummaryView;
 };
 
-export type List27Response = List27Responses[keyof List27Responses];
+export type List28Response = List28Responses[keyof List28Responses];
 
-export type Create28Data = {
+export type Create29Data = {
     body: PaymentWriteRequest;
     path?: never;
     query?: never;
     url: '/api/payments';
 };
 
-export type Create28Errors = {
+export type Create29Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create28Error = Create28Errors[keyof Create28Errors];
+export type Create29Error = Create29Errors[keyof Create29Errors];
 
-export type Create28Responses = {
+export type Create29Responses = {
     /**
      * OK
      */
     200: PaymentView;
 };
 
-export type Create28Response = Create28Responses[keyof Create28Responses];
+export type Create29Response = Create29Responses[keyof Create29Responses];
 
 export type ContributionsDueData = {
     body?: never;
@@ -16306,7 +16477,7 @@ export type Submit15Responses = {
 
 export type Submit15Response = Submit15Responses[keyof Submit15Responses];
 
-export type Get61Data = {
+export type Get63Data = {
     body?: never;
     path?: never;
     query: {
@@ -16315,23 +16486,23 @@ export type Get61Data = {
     url: '/api/payroll-reconciliation';
 };
 
-export type Get61Errors = {
+export type Get63Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get61Error = Get61Errors[keyof Get61Errors];
+export type Get63Error = Get63Errors[keyof Get63Errors];
 
-export type Get61Responses = {
+export type Get63Responses = {
     /**
      * OK
      */
     200: PayrollReconciliation;
 };
 
-export type Get61Response = Get61Responses[keyof Get61Responses];
+export type Get63Response = Get63Responses[keyof Get63Responses];
 
 export type Setting1Data = {
     body?: never;
@@ -16386,7 +16557,7 @@ export type ChangeSettingResponses = {
 
 export type ChangeSettingResponse = ChangeSettingResponses[keyof ChangeSettingResponses];
 
-export type List26Data = {
+export type List27Data = {
     body?: never;
     path?: never;
     query: {
@@ -16399,48 +16570,48 @@ export type List26Data = {
     url: '/api/payrolls';
 };
 
-export type List26Errors = {
+export type List27Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List26Error = List26Errors[keyof List26Errors];
+export type List27Error = List27Errors[keyof List27Errors];
 
-export type List26Responses = {
+export type List27Responses = {
     /**
      * OK
      */
     200: PageResultPayrollView;
 };
 
-export type List26Response = List26Responses[keyof List26Responses];
+export type List27Response = List27Responses[keyof List27Responses];
 
-export type Create27Data = {
+export type Create28Data = {
     body: PayrollCreateRequest;
     path?: never;
     query?: never;
     url: '/api/payrolls';
 };
 
-export type Create27Errors = {
+export type Create28Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create27Error = Create27Errors[keyof Create27Errors];
+export type Create28Error = Create28Errors[keyof Create28Errors];
 
-export type Create27Responses = {
+export type Create28Responses = {
     /**
      * OK
      */
     200: PayrollView;
 };
 
-export type Create27Response = Create27Responses[keyof Create27Responses];
+export type Create28Response = Create28Responses[keyof Create28Responses];
 
 export type Delete15Data = {
     body?: never;
@@ -16587,7 +16758,7 @@ export type CalculateResponses = {
 
 export type CalculateResponse = CalculateResponses[keyof CalculateResponses];
 
-export type Export1Data = {
+export type Export2Data = {
     body?: never;
     path: {
         id: string;
@@ -16597,23 +16768,23 @@ export type Export1Data = {
     url: '/api/payrolls/{id}/exports/{kind}';
 };
 
-export type Export1Errors = {
+export type Export2Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Export1Error = Export1Errors[keyof Export1Errors];
+export type Export2Error = Export2Errors[keyof Export2Errors];
 
-export type Export1Responses = {
+export type Export2Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Export1Response = Export1Responses[keyof Export1Responses];
+export type Export2Response = Export2Responses[keyof Export2Responses];
 
 export type History14Data = {
     body?: never;
@@ -16950,7 +17121,7 @@ export type PermissionsResponses = {
 
 export type PermissionsResponse = PermissionsResponses[keyof PermissionsResponses];
 
-export type List25Data = {
+export type List26Data = {
     body?: never;
     path?: never;
     query: {
@@ -16961,48 +17132,48 @@ export type List25Data = {
     url: '/api/plan-lines';
 };
 
-export type List25Errors = {
+export type List26Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List25Error = List25Errors[keyof List25Errors];
+export type List26Error = List26Errors[keyof List26Errors];
 
-export type List25Responses = {
+export type List26Responses = {
     /**
      * OK
      */
     200: PageResultPlanLineView;
 };
 
-export type List25Response = List25Responses[keyof List25Responses];
+export type List26Response = List26Responses[keyof List26Responses];
 
-export type Create26Data = {
+export type Create27Data = {
     body: PlanLineCreateRequest;
     path?: never;
     query?: never;
     url: '/api/plan-lines';
 };
 
-export type Create26Errors = {
+export type Create27Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create26Error = Create26Errors[keyof Create26Errors];
+export type Create27Error = Create27Errors[keyof Create27Errors];
 
-export type Create26Responses = {
+export type Create27Responses = {
     /**
      * OK
      */
     200: PlanLineView;
 };
 
-export type Create26Response = Create26Responses[keyof Create26Responses];
+export type Create27Response = Create27Responses[keyof Create27Responses];
 
 export type Delete14Data = {
     body?: never;
@@ -17089,7 +17260,7 @@ export type Update26Responses = {
 
 export type Update26Response = Update26Responses[keyof Update26Responses];
 
-export type List24Data = {
+export type List25Data = {
     body?: never;
     path?: never;
     query: {
@@ -17099,48 +17270,48 @@ export type List24Data = {
     url: '/api/planned-costs';
 };
 
-export type List24Errors = {
+export type List25Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List24Error = List24Errors[keyof List24Errors];
+export type List25Error = List25Errors[keyof List25Errors];
 
-export type List24Responses = {
+export type List25Responses = {
     /**
      * OK
      */
     200: PageResultPlannedCostView;
 };
 
-export type List24Response = List24Responses[keyof List24Responses];
+export type List25Response = List25Responses[keyof List25Responses];
 
-export type Create25Data = {
+export type Create26Data = {
     body: PlannedCostCreateRequest;
     path?: never;
     query?: never;
     url: '/api/planned-costs';
 };
 
-export type Create25Errors = {
+export type Create26Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create25Error = Create25Errors[keyof Create25Errors];
+export type Create26Error = Create26Errors[keyof Create26Errors];
 
-export type Create25Responses = {
+export type Create26Responses = {
     /**
      * OK
      */
     200: PlannedCostView;
 };
 
-export type Create25Response = Create25Responses[keyof Create25Responses];
+export type Create26Response = Create26Responses[keyof Create26Responses];
 
 export type Effective1Data = {
     body?: never;
@@ -17456,7 +17627,7 @@ export type ReactivatePostingRuleResponses = {
 
 export type ReactivatePostingRuleResponse = ReactivatePostingRuleResponses[keyof ReactivatePostingRuleResponses];
 
-export type List23Data = {
+export type List24Data = {
     body?: never;
     path?: never;
     query: {
@@ -17467,48 +17638,48 @@ export type List23Data = {
     url: '/api/price-lists';
 };
 
-export type List23Errors = {
+export type List24Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List23Error = List23Errors[keyof List23Errors];
+export type List24Error = List24Errors[keyof List24Errors];
 
-export type List23Responses = {
+export type List24Responses = {
     /**
      * OK
      */
     200: PageResultPriceListSummaryView;
 };
 
-export type List23Response = List23Responses[keyof List23Responses];
+export type List24Response = List24Responses[keyof List24Responses];
 
-export type Create24Data = {
+export type Create25Data = {
     body: PriceListCreateRequest;
     path?: never;
     query?: never;
     url: '/api/price-lists';
 };
 
-export type Create24Errors = {
+export type Create25Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create24Error = Create24Errors[keyof Create24Errors];
+export type Create25Error = Create25Errors[keyof Create25Errors];
 
-export type Create24Responses = {
+export type Create25Responses = {
     /**
      * OK
      */
     200: PriceListView;
 };
 
-export type Create24Response = Create24Responses[keyof Create24Responses];
+export type Create25Response = Create25Responses[keyof Create25Responses];
 
 export type SuggestedPriceData = {
     body?: never;
@@ -17657,7 +17828,7 @@ export type Reactivate1Responses = {
 
 export type Reactivate1Response = Reactivate1Responses[keyof Reactivate1Responses];
 
-export type List22Data = {
+export type List23Data = {
     body?: never;
     path?: never;
     query: {
@@ -17669,48 +17840,48 @@ export type List22Data = {
     url: '/api/production-orders';
 };
 
-export type List22Errors = {
+export type List23Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List22Error = List22Errors[keyof List22Errors];
+export type List23Error = List23Errors[keyof List23Errors];
 
-export type List22Responses = {
+export type List23Responses = {
     /**
      * OK
      */
     200: PageResultProductionOrderSummaryView;
 };
 
-export type List22Response = List22Responses[keyof List22Responses];
+export type List23Response = List23Responses[keyof List23Responses];
 
-export type Create23Data = {
+export type Create24Data = {
     body: ProductionOrderWriteRequest;
     path?: never;
     query?: never;
     url: '/api/production-orders';
 };
 
-export type Create23Errors = {
+export type Create24Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create23Error = Create23Errors[keyof Create23Errors];
+export type Create24Error = Create24Errors[keyof Create24Errors];
 
-export type Create23Responses = {
+export type Create24Responses = {
     /**
      * OK
      */
     200: ProductionOrderView;
 };
 
-export type Create23Response = Create23Responses[keyof Create23Responses];
+export type Create24Response = Create24Responses[keyof Create24Responses];
 
 export type Delete13Data = {
     body?: never;
@@ -18022,7 +18193,7 @@ export type Update23Responses = {
 
 export type Update23Response = Update23Responses[keyof Update23Responses];
 
-export type List21Data = {
+export type List22Data = {
     body?: never;
     path?: never;
     query: {
@@ -18034,48 +18205,48 @@ export type List21Data = {
     url: '/api/purchase-orders';
 };
 
-export type List21Errors = {
+export type List22Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List21Error = List21Errors[keyof List21Errors];
+export type List22Error = List22Errors[keyof List22Errors];
 
-export type List21Responses = {
+export type List22Responses = {
     /**
      * OK
      */
     200: PageResultPurchaseOrderSummaryView;
 };
 
-export type List21Response = List21Responses[keyof List21Responses];
+export type List22Response = List22Responses[keyof List22Responses];
 
-export type Create22Data = {
+export type Create23Data = {
     body: PurchaseOrderWriteRequest;
     path?: never;
     query?: never;
     url: '/api/purchase-orders';
 };
 
-export type Create22Errors = {
+export type Create23Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create22Error = Create22Errors[keyof Create22Errors];
+export type Create23Error = Create23Errors[keyof Create23Errors];
 
-export type Create22Responses = {
+export type Create23Responses = {
     /**
      * OK
      */
     200: PurchaseOrderView;
 };
 
-export type Create22Response = Create22Responses[keyof Create22Responses];
+export type Create23Response = Create23Responses[keyof Create23Responses];
 
 export type CreateFromRequisitionData = {
     body: PurchaseOrderFromRequisitionRequest;
@@ -18384,7 +18555,7 @@ export type Update21Responses = {
 
 export type Update21Response = Update21Responses[keyof Update21Responses];
 
-export type List20Data = {
+export type List21Data = {
     body?: never;
     path?: never;
     query: {
@@ -18396,48 +18567,48 @@ export type List20Data = {
     url: '/api/quotations';
 };
 
-export type List20Errors = {
+export type List21Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List20Error = List20Errors[keyof List20Errors];
+export type List21Error = List21Errors[keyof List21Errors];
 
-export type List20Responses = {
+export type List21Responses = {
     /**
      * OK
      */
     200: PageResultQuotationSummaryView;
 };
 
-export type List20Response = List20Responses[keyof List20Responses];
+export type List21Response = List21Responses[keyof List21Responses];
 
-export type Create21Data = {
+export type Create22Data = {
     body: QuotationWriteRequest;
     path?: never;
     query?: never;
     url: '/api/quotations';
 };
 
-export type Create21Errors = {
+export type Create22Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create21Error = Create21Errors[keyof Create21Errors];
+export type Create22Error = Create22Errors[keyof Create22Errors];
 
-export type Create21Responses = {
+export type Create22Responses = {
     /**
      * OK
      */
     200: QuotationView;
 };
 
-export type Create21Response = Create21Responses[keyof Create21Responses];
+export type Create22Response = Create22Responses[keyof Create22Responses];
 
 export type Delete11Data = {
     body?: never;
@@ -18638,7 +18809,7 @@ export type Submit11Responses = {
 
 export type Submit11Response = Submit11Responses[keyof Submit11Responses];
 
-export type List65Data = {
+export type List66Data = {
     body?: never;
     path?: never;
     query: {
@@ -18648,25 +18819,25 @@ export type List65Data = {
     url: '/api/receipt-lines';
 };
 
-export type List65Errors = {
+export type List66Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List65Error = List65Errors[keyof List65Errors];
+export type List66Error = List66Errors[keyof List66Errors];
 
-export type List65Responses = {
+export type List66Responses = {
     /**
      * OK
      */
     200: PageResultGoodsReceiptLineView;
 };
 
-export type List65Response = List65Responses[keyof List65Responses];
+export type List66Response = List66Responses[keyof List66Responses];
 
-export type List19Data = {
+export type List20Data = {
     body?: never;
     path?: never;
     query: {
@@ -18678,48 +18849,48 @@ export type List19Data = {
     url: '/api/receipts';
 };
 
-export type List19Errors = {
+export type List20Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List19Error = List19Errors[keyof List19Errors];
+export type List20Error = List20Errors[keyof List20Errors];
 
-export type List19Responses = {
+export type List20Responses = {
     /**
      * OK
      */
     200: PageResultReceiptSummaryView;
 };
 
-export type List19Response = List19Responses[keyof List19Responses];
+export type List20Response = List20Responses[keyof List20Responses];
 
-export type Create20Data = {
+export type Create21Data = {
     body: ReceiptWriteRequest;
     path?: never;
     query?: never;
     url: '/api/receipts';
 };
 
-export type Create20Errors = {
+export type Create21Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create20Error = Create20Errors[keyof Create20Errors];
+export type Create21Error = Create21Errors[keyof Create21Errors];
 
-export type Create20Responses = {
+export type Create21Responses = {
     /**
      * OK
      */
     200: ReceiptView;
 };
 
-export type Create20Response = Create20Responses[keyof Create20Responses];
+export type Create21Response = Create21Responses[keyof Create21Responses];
 
 export type Delete10Data = {
     body?: never;
@@ -19274,7 +19445,7 @@ export type ReportResponses = {
 
 export type ReportResponse = ReportResponses[keyof ReportResponses];
 
-export type ExportData = {
+export type Export1Data = {
     body?: never;
     path?: never;
     query: {
@@ -19288,23 +19459,23 @@ export type ExportData = {
     url: '/api/reports/sales/export';
 };
 
-export type ExportErrors = {
+export type Export1Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type ExportError = ExportErrors[keyof ExportErrors];
+export type Export1Error = Export1Errors[keyof Export1Errors];
 
-export type ExportResponses = {
+export type Export1Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type ExportResponse = ExportResponses[keyof ExportResponses];
+export type Export1Response = Export1Responses[keyof Export1Responses];
 
 export type ReconcileData = {
     body?: never;
@@ -19452,7 +19623,7 @@ export type ExportSlowMovingStockResponses = {
 
 export type ExportSlowMovingStockResponse = ExportSlowMovingStockResponses[keyof ExportSlowMovingStockResponses];
 
-export type List18Data = {
+export type List19Data = {
     body?: never;
     path?: never;
     query: {
@@ -19464,48 +19635,48 @@ export type List18Data = {
     url: '/api/requisitions';
 };
 
-export type List18Errors = {
+export type List19Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List18Error = List18Errors[keyof List18Errors];
+export type List19Error = List19Errors[keyof List19Errors];
 
-export type List18Responses = {
+export type List19Responses = {
     /**
      * OK
      */
     200: PageResultRequisitionSummaryView;
 };
 
-export type List18Response = List18Responses[keyof List18Responses];
+export type List19Response = List19Responses[keyof List19Responses];
 
-export type Create19Data = {
+export type Create20Data = {
     body: RequisitionWriteRequest;
     path?: never;
     query?: never;
     url: '/api/requisitions';
 };
 
-export type Create19Errors = {
+export type Create20Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create19Error = Create19Errors[keyof Create19Errors];
+export type Create20Error = Create20Errors[keyof Create20Errors];
 
-export type Create19Responses = {
+export type Create20Responses = {
     /**
      * OK
      */
     200: RequisitionView;
 };
 
-export type Create19Response = Create19Responses[keyof Create19Responses];
+export type Create20Response = Create20Responses[keyof Create20Responses];
 
 export type Delete9Data = {
     body?: never;
@@ -19706,7 +19877,7 @@ export type Submit9Responses = {
 
 export type Submit9Response = Submit9Responses[keyof Submit9Responses];
 
-export type List17Data = {
+export type List18Data = {
     body?: never;
     path?: never;
     query: {
@@ -19716,48 +19887,48 @@ export type List17Data = {
     url: '/api/rfqs';
 };
 
-export type List17Errors = {
+export type List18Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List17Error = List17Errors[keyof List17Errors];
+export type List18Error = List18Errors[keyof List18Errors];
 
-export type List17Responses = {
+export type List18Responses = {
     /**
      * OK
      */
     200: PageResultRfqSummaryView;
 };
 
-export type List17Response = List17Responses[keyof List17Responses];
+export type List18Response = List18Responses[keyof List18Responses];
 
-export type Create18Data = {
+export type Create19Data = {
     body: RfqCreateRequest;
     path?: never;
     query?: never;
     url: '/api/rfqs';
 };
 
-export type Create18Errors = {
+export type Create19Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create18Error = Create18Errors[keyof Create18Errors];
+export type Create19Error = Create19Errors[keyof Create19Errors];
 
-export type Create18Responses = {
+export type Create19Responses = {
     /**
      * OK
      */
     200: RfqView;
 };
 
-export type Create18Response = Create18Responses[keyof Create18Responses];
+export type Create19Response = Create19Responses[keyof Create19Responses];
 
 export type Get16Data = {
     body?: never;
@@ -19816,7 +19987,7 @@ export type Update17Responses = {
 
 export type Update17Response = Update17Responses[keyof Update17Responses];
 
-export type Cancel2Data = {
+export type Cancel3Data = {
     body: RfqCancelRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -19828,23 +19999,23 @@ export type Cancel2Data = {
     url: '/api/rfqs/{id}/cancel';
 };
 
-export type Cancel2Errors = {
+export type Cancel3Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel2Error = Cancel2Errors[keyof Cancel2Errors];
+export type Cancel3Error = Cancel3Errors[keyof Cancel3Errors];
 
-export type Cancel2Responses = {
+export type Cancel3Responses = {
     /**
      * OK
      */
     200: RfqView;
 };
 
-export type Cancel2Response = Cancel2Responses[keyof Cancel2Responses];
+export type Cancel3Response = Cancel3Responses[keyof Cancel3Responses];
 
 export type Close1Data = {
     body: RfqCloseRequest;
@@ -20044,7 +20215,7 @@ export type UpdateRoleResponses = {
 
 export type UpdateRoleResponse = UpdateRoleResponses[keyof UpdateRoleResponses];
 
-export type List16Data = {
+export type List17Data = {
     body?: never;
     path?: never;
     query: {
@@ -20055,48 +20226,48 @@ export type List16Data = {
     url: '/api/routings';
 };
 
-export type List16Errors = {
+export type List17Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List16Error = List16Errors[keyof List16Errors];
+export type List17Error = List17Errors[keyof List17Errors];
 
-export type List16Responses = {
+export type List17Responses = {
     /**
      * OK
      */
     200: PageResultRoutingSummaryView;
 };
 
-export type List16Response = List16Responses[keyof List16Responses];
+export type List17Response = List17Responses[keyof List17Responses];
 
-export type Create17Data = {
+export type Create18Data = {
     body: RoutingCreateRequest;
     path?: never;
     query?: never;
     url: '/api/routings';
 };
 
-export type Create17Errors = {
+export type Create18Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create17Error = Create17Errors[keyof Create17Errors];
+export type Create18Error = Create18Errors[keyof Create18Errors];
 
-export type Create17Responses = {
+export type Create18Responses = {
     /**
      * OK
      */
     200: RoutingView;
 };
 
-export type Create17Response = Create17Responses[keyof Create17Responses];
+export type Create18Response = Create18Responses[keyof Create18Responses];
 
 export type EffectiveData = {
     body?: never;
@@ -20298,7 +20469,7 @@ export type Deactivate1Responses = {
 
 export type Deactivate1Response = Deactivate1Responses[keyof Deactivate1Responses];
 
-export type List15Data = {
+export type List16Data = {
     body?: never;
     path?: never;
     query: {
@@ -20311,48 +20482,48 @@ export type List15Data = {
     url: '/api/salary-advances';
 };
 
-export type List15Errors = {
+export type List16Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List15Error = List15Errors[keyof List15Errors];
+export type List16Error = List16Errors[keyof List16Errors];
 
-export type List15Responses = {
+export type List16Responses = {
     /**
      * OK
      */
     200: PageResultSalaryAdvanceView;
 };
 
-export type List15Response = List15Responses[keyof List15Responses];
+export type List16Response = List16Responses[keyof List16Responses];
 
-export type Create16Data = {
+export type Create17Data = {
     body: SalaryAdvanceWriteRequest;
     path?: never;
     query?: never;
     url: '/api/salary-advances';
 };
 
-export type Create16Errors = {
+export type Create17Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create16Error = Create16Errors[keyof Create16Errors];
+export type Create17Error = Create17Errors[keyof Create17Errors];
 
-export type Create16Responses = {
+export type Create17Responses = {
     /**
      * OK
      */
     200: SalaryAdvanceView;
 };
 
-export type Create16Response = Create16Responses[keyof Create16Responses];
+export type Create17Response = Create17Responses[keyof Create17Responses];
 
 export type Delete7Data = {
     body?: never;
@@ -20580,7 +20751,7 @@ export type Submit8Responses = {
 
 export type Submit8Response = Submit8Responses[keyof Submit8Responses];
 
-export type List14Data = {
+export type List15Data = {
     body?: never;
     path?: never;
     query: {
@@ -20592,50 +20763,50 @@ export type List14Data = {
     url: '/api/salary-payouts';
 };
 
-export type List14Errors = {
+export type List15Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List14Error = List14Errors[keyof List14Errors];
+export type List15Error = List15Errors[keyof List15Errors];
 
-export type List14Responses = {
+export type List15Responses = {
     /**
      * OK
      */
     200: PageResultSalaryPayoutSummaryView;
 };
 
-export type List14Response = List14Responses[keyof List14Responses];
+export type List15Response = List15Responses[keyof List15Responses];
 
-export type Create15Data = {
+export type Create16Data = {
     body: SalaryPayoutCreateRequest;
     path?: never;
     query?: never;
     url: '/api/salary-payouts';
 };
 
-export type Create15Errors = {
+export type Create16Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create15Error = Create15Errors[keyof Create15Errors];
+export type Create16Error = Create16Errors[keyof Create16Errors];
 
-export type Create15Responses = {
+export type Create16Responses = {
     /**
      * OK
      */
     200: SalaryPayoutView;
 };
 
-export type Create15Response = Create15Responses[keyof Create15Responses];
+export type Create16Response = Create16Responses[keyof Create16Responses];
 
-export type Get60Data = {
+export type Get62Data = {
     body?: never;
     path: {
         id: string;
@@ -20644,25 +20815,25 @@ export type Get60Data = {
     url: '/api/salary-payouts/{id}';
 };
 
-export type Get60Errors = {
+export type Get62Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get60Error = Get60Errors[keyof Get60Errors];
+export type Get62Error = Get62Errors[keyof Get62Errors];
 
-export type Get60Responses = {
+export type Get62Responses = {
     /**
      * OK
      */
     200: SalaryPayoutView;
 };
 
-export type Get60Response = Get60Responses[keyof Get60Responses];
+export type Get62Response = Get62Responses[keyof Get62Responses];
 
-export type Cancel1Data = {
+export type Cancel2Data = {
     body?: never;
     headers?: {
         'If-Match'?: string | null;
@@ -20674,23 +20845,23 @@ export type Cancel1Data = {
     url: '/api/salary-payouts/{id}/cancel';
 };
 
-export type Cancel1Errors = {
+export type Cancel2Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel1Error = Cancel1Errors[keyof Cancel1Errors];
+export type Cancel2Error = Cancel2Errors[keyof Cancel2Errors];
 
-export type Cancel1Responses = {
+export type Cancel2Responses = {
     /**
      * OK
      */
     200: SalaryPayoutView;
 };
 
-export type Cancel1Response = Cancel1Responses[keyof Cancel1Responses];
+export type Cancel2Response = Cancel2Responses[keyof Cancel2Responses];
 
 export type MarkReturnedData = {
     body: SalaryPayoutReturnRequest;
@@ -20750,7 +20921,7 @@ export type PayeesResponses = {
 
 export type PayeesResponse = PayeesResponses[keyof PayeesResponses];
 
-export type List13Data = {
+export type List14Data = {
     body?: never;
     path?: never;
     query: {
@@ -20763,48 +20934,48 @@ export type List13Data = {
     url: '/api/sales-invoices';
 };
 
-export type List13Errors = {
+export type List14Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List13Error = List13Errors[keyof List13Errors];
+export type List14Error = List14Errors[keyof List14Errors];
 
-export type List13Responses = {
+export type List14Responses = {
     /**
      * OK
      */
     200: PageResultSalesInvoiceSummaryView;
 };
 
-export type List13Response = List13Responses[keyof List13Responses];
+export type List14Response = List14Responses[keyof List14Responses];
 
-export type Create14Data = {
+export type Create15Data = {
     body: SalesInvoiceWriteRequest;
     path?: never;
     query?: never;
     url: '/api/sales-invoices';
 };
 
-export type Create14Errors = {
+export type Create15Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create14Error = Create14Errors[keyof Create14Errors];
+export type Create15Error = Create15Errors[keyof Create15Errors];
 
-export type Create14Responses = {
+export type Create15Responses = {
     /**
      * OK
      */
     200: SalesInvoiceView;
 };
 
-export type Create14Response = Create14Responses[keyof Create14Responses];
+export type Create15Response = Create15Responses[keyof Create15Responses];
 
 export type Delete6Data = {
     body?: never;
@@ -21062,7 +21233,7 @@ export type Submit7Responses = {
 
 export type Submit7Response = Submit7Responses[keyof Submit7Responses];
 
-export type List12Data = {
+export type List13Data = {
     body?: never;
     path?: never;
     query: {
@@ -21074,48 +21245,48 @@ export type List12Data = {
     url: '/api/sales-orders';
 };
 
-export type List12Errors = {
+export type List13Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List12Error = List12Errors[keyof List12Errors];
+export type List13Error = List13Errors[keyof List13Errors];
 
-export type List12Responses = {
+export type List13Responses = {
     /**
      * OK
      */
     200: PageResultSalesOrderSummaryView;
 };
 
-export type List12Response = List12Responses[keyof List12Responses];
+export type List13Response = List13Responses[keyof List13Responses];
 
-export type Create13Data = {
+export type Create14Data = {
     body: SalesOrderWriteRequest;
     path?: never;
     query?: never;
     url: '/api/sales-orders';
 };
 
-export type Create13Errors = {
+export type Create14Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create13Error = Create13Errors[keyof Create13Errors];
+export type Create14Error = Create14Errors[keyof Create14Errors];
 
-export type Create13Responses = {
+export type Create14Responses = {
     /**
      * OK
      */
     200: SalesOrderView;
 };
 
-export type Create13Response = Create13Responses[keyof Create13Responses];
+export type Create14Response = Create14Responses[keyof Create14Responses];
 
 export type CreateFromQuotationData = {
     body: SalesOrderFromQuotationRequest;
@@ -21371,7 +21542,7 @@ export type Submit6Responses = {
 
 export type Submit6Response = Submit6Responses[keyof Submit6Responses];
 
-export type List11Data = {
+export type List12Data = {
     body?: never;
     path?: never;
     query: {
@@ -21384,48 +21555,48 @@ export type List11Data = {
     url: '/api/sales-returns';
 };
 
-export type List11Errors = {
+export type List12Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List11Error = List11Errors[keyof List11Errors];
+export type List12Error = List12Errors[keyof List12Errors];
 
-export type List11Responses = {
+export type List12Responses = {
     /**
      * OK
      */
     200: PageResultSalesReturnSummaryView;
 };
 
-export type List11Response = List11Responses[keyof List11Responses];
+export type List12Response = List12Responses[keyof List12Responses];
 
-export type Create12Data = {
+export type Create13Data = {
     body: SalesReturnCreateRequest;
     path?: never;
     query?: never;
     url: '/api/sales-returns';
 };
 
-export type Create12Errors = {
+export type Create13Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create12Error = Create12Errors[keyof Create12Errors];
+export type Create13Error = Create13Errors[keyof Create13Errors];
 
-export type Create12Responses = {
+export type Create13Responses = {
     /**
      * OK
      */
     200: SalesReturnView;
 };
 
-export type Create12Response = Create12Responses[keyof Create12Responses];
+export type Create13Response = Create13Responses[keyof Create13Responses];
 
 export type ReturnableLinesData = {
     body?: never;
@@ -21794,55 +21965,55 @@ export type ExceptionsResponses = {
 
 export type ExceptionsResponse = ExceptionsResponses[keyof ExceptionsResponses];
 
-export type List10Data = {
+export type List11Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/shifts';
 };
 
-export type List10Errors = {
+export type List11Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List10Error = List10Errors[keyof List10Errors];
+export type List11Error = List11Errors[keyof List11Errors];
 
-export type List10Responses = {
+export type List11Responses = {
     /**
      * OK
      */
     200: Array<ShiftView>;
 };
 
-export type List10Response = List10Responses[keyof List10Responses];
+export type List11Response = List11Responses[keyof List11Responses];
 
-export type Create11Data = {
+export type Create12Data = {
     body: ShiftCreateRequest;
     path?: never;
     query?: never;
     url: '/api/shifts';
 };
 
-export type Create11Errors = {
+export type Create12Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create11Error = Create11Errors[keyof Create11Errors];
+export type Create12Error = Create12Errors[keyof Create12Errors];
 
-export type Create11Responses = {
+export type Create12Responses = {
     /**
      * OK
      */
     200: ShiftView;
 };
 
-export type Create11Response = Create11Responses[keyof Create11Responses];
+export type Create12Response = Create12Responses[keyof Create12Responses];
 
 export type Get9Data = {
     body?: never;
@@ -21931,7 +22102,7 @@ export type BalancesResponses = {
 
 export type BalancesResponse = BalancesResponses[keyof BalancesResponses];
 
-export type List9Data = {
+export type List10Data = {
     body?: never;
     path?: never;
     query: {
@@ -21944,48 +22115,48 @@ export type List9Data = {
     url: '/api/stock-counts';
 };
 
-export type List9Errors = {
+export type List10Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List9Error = List9Errors[keyof List9Errors];
+export type List10Error = List10Errors[keyof List10Errors];
 
-export type List9Responses = {
+export type List10Responses = {
     /**
      * OK
      */
     200: PageResultStockCountSummaryView;
 };
 
-export type List9Response = List9Responses[keyof List9Responses];
+export type List10Response = List10Responses[keyof List10Responses];
 
-export type Create10Data = {
+export type Create11Data = {
     body: StockCountCreateRequest;
     path?: never;
     query?: never;
     url: '/api/stock-counts';
 };
 
-export type Create10Errors = {
+export type Create11Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create10Error = Create10Errors[keyof Create10Errors];
+export type Create11Error = Create11Errors[keyof Create11Errors];
 
-export type Create10Responses = {
+export type Create11Responses = {
     /**
      * OK
      */
     200: StockCountView;
 };
 
-export type Create10Response = Create10Responses[keyof Create10Responses];
+export type Create11Response = Create11Responses[keyof Create11Responses];
 
 export type Delete3Data = {
     body?: never;
@@ -22247,7 +22418,7 @@ export type LocationBalancesResponses = {
 
 export type LocationBalancesResponse = LocationBalancesResponses[keyof LocationBalancesResponses];
 
-export type List8Data = {
+export type List9Data = {
     body?: never;
     path?: never;
     query: {
@@ -22261,48 +22432,48 @@ export type List8Data = {
     url: '/api/stock-moves';
 };
 
-export type List8Errors = {
+export type List9Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List8Error = List8Errors[keyof List8Errors];
+export type List9Error = List9Errors[keyof List9Errors];
 
-export type List8Responses = {
+export type List9Responses = {
     /**
      * OK
      */
     200: PageResultStockMoveSummaryView;
 };
 
-export type List8Response = List8Responses[keyof List8Responses];
+export type List9Response = List9Responses[keyof List9Responses];
 
-export type Create9Data = {
+export type Create10Data = {
     body: StockMoveCreateRequest;
     path?: never;
     query?: never;
     url: '/api/stock-moves';
 };
 
-export type Create9Errors = {
+export type Create10Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create9Error = Create9Errors[keyof Create9Errors];
+export type Create10Error = Create10Errors[keyof Create10Errors];
 
-export type Create9Responses = {
+export type Create10Responses = {
     /**
      * OK
      */
     200: StockMoveDetailView;
 };
 
-export type Create9Response = Create9Responses[keyof Create9Responses];
+export type Create10Response = Create10Responses[keyof Create10Responses];
 
 export type CreateFromSourceData = {
     body: StockMoveFromSourceRequest;
@@ -22555,7 +22726,7 @@ export type Submit3Responses = {
 
 export type Submit3Response = Submit3Responses[keyof Submit3Responses];
 
-export type List7Data = {
+export type List8Data = {
     body?: never;
     path?: never;
     query: {
@@ -22567,48 +22738,48 @@ export type List7Data = {
     url: '/api/supplier-invoices';
 };
 
-export type List7Errors = {
+export type List8Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List7Error = List7Errors[keyof List7Errors];
+export type List8Error = List8Errors[keyof List8Errors];
 
-export type List7Responses = {
+export type List8Responses = {
     /**
      * OK
      */
     200: PageResultSupplierInvoiceSummaryView;
 };
 
-export type List7Response = List7Responses[keyof List7Responses];
+export type List8Response = List8Responses[keyof List8Responses];
 
-export type Create8Data = {
+export type Create9Data = {
     body: SupplierInvoiceWriteRequest;
     path?: never;
     query?: never;
     url: '/api/supplier-invoices';
 };
 
-export type Create8Errors = {
+export type Create9Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create8Error = Create8Errors[keyof Create8Errors];
+export type Create9Error = Create9Errors[keyof Create9Errors];
 
-export type Create8Responses = {
+export type Create9Responses = {
     /**
      * OK
      */
     200: SupplierInvoiceView;
 };
 
-export type Create8Response = Create8Responses[keyof Create8Responses];
+export type Create9Response = Create9Responses[keyof Create9Responses];
 
 export type Delete1Data = {
     body?: never;
@@ -22809,7 +22980,7 @@ export type Submit2Responses = {
 
 export type Submit2Response = Submit2Responses[keyof Submit2Responses];
 
-export type List5Data = {
+export type List6Data = {
     body?: never;
     path?: never;
     query: {
@@ -22819,48 +22990,48 @@ export type List5Data = {
     url: '/api/suppliers';
 };
 
-export type List5Errors = {
+export type List6Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List5Error = List5Errors[keyof List5Errors];
+export type List6Error = List6Errors[keyof List6Errors];
 
-export type List5Responses = {
+export type List6Responses = {
     /**
      * OK
      */
     200: PageResultSupplierView;
 };
 
-export type List5Response = List5Responses[keyof List5Responses];
+export type List6Response = List6Responses[keyof List6Responses];
 
-export type Create6Data = {
+export type Create7Data = {
     body: SupplierCreateRequest;
     path?: never;
     query?: never;
     url: '/api/suppliers';
 };
 
-export type Create6Errors = {
+export type Create7Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create6Error = Create6Errors[keyof Create6Errors];
+export type Create7Error = Create7Errors[keyof Create7Errors];
 
-export type Create6Responses = {
+export type Create7Responses = {
     /**
      * OK
      */
     200: SupplierView;
 };
 
-export type Create6Response = Create6Responses[keyof Create6Responses];
+export type Create7Response = Create7Responses[keyof Create7Responses];
 
 export type Get5Data = {
     body?: never;
@@ -22949,7 +23120,7 @@ export type Approve2Responses = {
 
 export type Approve2Response = Approve2Responses[keyof Approve2Responses];
 
-export type CancelData = {
+export type Cancel1Data = {
     body?: never;
     headers?: {
         'If-Match'?: string | null;
@@ -22961,23 +23132,23 @@ export type CancelData = {
     url: '/api/suppliers/{id}/cancel';
 };
 
-export type CancelErrors = {
+export type Cancel1Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type CancelError = CancelErrors[keyof CancelErrors];
+export type Cancel1Error = Cancel1Errors[keyof Cancel1Errors];
 
-export type CancelResponses = {
+export type Cancel1Responses = {
     /**
      * OK
      */
     200: SupplierView;
 };
 
-export type CancelResponse = CancelResponses[keyof CancelResponses];
+export type Cancel1Response = Cancel1Responses[keyof Cancel1Responses];
 
 export type DeactivateData = {
     body?: never;
@@ -23039,7 +23210,7 @@ export type ReactivateResponses = {
 
 export type ReactivateResponse = ReactivateResponses[keyof ReactivateResponses];
 
-export type List6Data = {
+export type List7Data = {
     body?: never;
     path: {
         supplierId: string;
@@ -23050,25 +23221,25 @@ export type List6Data = {
     url: '/api/suppliers/{supplierId}/bank-accounts';
 };
 
-export type List6Errors = {
+export type List7Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List6Error = List6Errors[keyof List6Errors];
+export type List7Error = List7Errors[keyof List7Errors];
 
-export type List6Responses = {
+export type List7Responses = {
     /**
      * OK
      */
     200: PageResultSupplierBankAccountView;
 };
 
-export type List6Response = List6Responses[keyof List6Responses];
+export type List7Response = List7Responses[keyof List7Responses];
 
-export type Create7Data = {
+export type Create8Data = {
     body: SupplierBankAccountCreateRequest;
     path: {
         supplierId: string;
@@ -23077,23 +23248,23 @@ export type Create7Data = {
     url: '/api/suppliers/{supplierId}/bank-accounts';
 };
 
-export type Create7Errors = {
+export type Create8Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create7Error = Create7Errors[keyof Create7Errors];
+export type Create8Error = Create8Errors[keyof Create8Errors];
 
-export type Create7Responses = {
+export type Create8Responses = {
     /**
      * OK
      */
     200: SupplierBankAccountView;
 };
 
-export type Create7Response = Create7Responses[keyof Create7Responses];
+export type Create8Response = Create8Responses[keyof Create8Responses];
 
 export type Get4Data = {
     body?: never;
@@ -23154,7 +23325,7 @@ export type Update5Responses = {
 
 export type Update5Response = Update5Responses[keyof Update5Responses];
 
-export type List64Data = {
+export type List65Data = {
     body?: never;
     path?: never;
     query?: {
@@ -23163,23 +23334,23 @@ export type List64Data = {
     url: '/api/system-accounts';
 };
 
-export type List64Errors = {
+export type List65Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List64Error = List64Errors[keyof List64Errors];
+export type List65Error = List65Errors[keyof List65Errors];
 
-export type List64Responses = {
+export type List65Responses = {
     /**
      * OK
      */
     200: Array<SystemAccountView>;
 };
 
-export type List64Response = List64Responses[keyof List64Responses];
+export type List65Response = List65Responses[keyof List65Responses];
 
 export type SettingsData = {
     body?: never;
@@ -23263,7 +23434,7 @@ export type Update4Responses = {
 
 export type Update4Response = Update4Responses[keyof Update4Responses];
 
-export type List4Data = {
+export type List5Data = {
     body?: never;
     path?: never;
     query: {
@@ -23276,48 +23447,48 @@ export type List4Data = {
     url: '/api/timesheets';
 };
 
-export type List4Errors = {
+export type List5Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type List4Error = List4Errors[keyof List4Errors];
+export type List5Error = List5Errors[keyof List5Errors];
 
-export type List4Responses = {
+export type List5Responses = {
     /**
      * OK
      */
     200: PageResultTimesheetSummaryView;
 };
 
-export type List4Response = List4Responses[keyof List4Responses];
+export type List5Response = List5Responses[keyof List5Responses];
 
-export type Create5Data = {
+export type Create6Data = {
     body: TimesheetWriteRequest;
     path?: never;
     query?: never;
     url: '/api/timesheets';
 };
 
-export type Create5Errors = {
+export type Create6Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Create5Error = Create5Errors[keyof Create5Errors];
+export type Create6Error = Create6Errors[keyof Create6Errors];
 
-export type Create5Responses = {
+export type Create6Responses = {
     /**
      * OK
      */
     200: TimesheetView;
 };
 
-export type Create5Response = Create5Responses[keyof Create5Responses];
+export type Create6Response = Create6Responses[keyof Create6Responses];
 
 export type DeleteData = {
     body?: never;
@@ -23601,6 +23772,233 @@ export type Submit1Responses = {
 };
 
 export type Submit1Response = Submit1Responses[keyof Submit1Responses];
+
+export type List4Data = {
+    body?: never;
+    path?: never;
+    query: {
+        cashAccountId?: string | null;
+        status?: TransferStatus;
+        pageQuery: PageQuery;
+    };
+    url: '/api/transfer-orders';
+};
+
+export type List4Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type List4Error = List4Errors[keyof List4Errors];
+
+export type List4Responses = {
+    /**
+     * OK
+     */
+    200: PageResultTransferOrderSummaryView;
+};
+
+export type List4Response = List4Responses[keyof List4Responses];
+
+export type Create5Data = {
+    body: TransferOrderCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/transfer-orders';
+};
+
+export type Create5Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Create5Error = Create5Errors[keyof Create5Errors];
+
+export type Create5Responses = {
+    /**
+     * OK
+     */
+    200: TransferOrderView;
+};
+
+export type Create5Response = Create5Responses[keyof Create5Responses];
+
+export type CandidatesData = {
+    body?: never;
+    path?: never;
+    query: {
+        cashAccountId: string;
+    };
+    url: '/api/transfer-orders/candidates';
+};
+
+export type CandidatesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CandidatesError = CandidatesErrors[keyof CandidatesErrors];
+
+export type CandidatesResponses = {
+    /**
+     * OK
+     */
+    200: Array<TransferCandidateView>;
+};
+
+export type CandidatesResponse = CandidatesResponses[keyof CandidatesResponses];
+
+export type Get61Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/transfer-orders/{id}';
+};
+
+export type Get61Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Get61Error = Get61Errors[keyof Get61Errors];
+
+export type Get61Responses = {
+    /**
+     * OK
+     */
+    200: TransferOrderView;
+};
+
+export type Get61Response = Get61Responses[keyof Get61Responses];
+
+export type CancelData = {
+    body: TransferCancelRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/transfer-orders/{id}/cancel';
+};
+
+export type CancelErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CancelError = CancelErrors[keyof CancelErrors];
+
+export type CancelResponses = {
+    /**
+     * OK
+     */
+    200: TransferOrderView;
+};
+
+export type CancelResponse = CancelResponses[keyof CancelResponses];
+
+export type ExportData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/transfer-orders/{id}/exports';
+};
+
+export type ExportErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ExportError = ExportErrors[keyof ExportErrors];
+
+export type ExportResponses = {
+    /**
+     * OK
+     */
+    200: TransferExportResultView;
+};
+
+export type ExportResponse = ExportResponses[keyof ExportResponses];
+
+export type FileData = {
+    body?: never;
+    path: {
+        id: string;
+        exportId: string;
+    };
+    query?: never;
+    url: '/api/transfer-orders/{id}/exports/{exportId}/file';
+};
+
+export type FileErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type FileError = FileErrors[keyof FileErrors];
+
+export type FileResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type FileResponse = FileResponses[keyof FileResponses];
+
+export type FailData = {
+    body: TransferFailRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+        lineId: string;
+    };
+    query?: never;
+    url: '/api/transfer-orders/{id}/lines/{lineId}/fail';
+};
+
+export type FailErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type FailError = FailErrors[keyof FailErrors];
+
+export type FailResponses = {
+    /**
+     * OK
+     */
+    200: TransferOrderView;
+};
+
+export type FailResponse = FailResponses[keyof FailResponses];
 
 export type List3Data = {
     body?: never;
@@ -24012,7 +24410,7 @@ export type Delete32Responses = {
     200: unknown;
 };
 
-export type Get59Data = {
+export type Get60Data = {
     body?: never;
     path: {
         id: string;
@@ -24021,23 +24419,23 @@ export type Get59Data = {
     url: '/api/vat-deduction-runs/{id}';
 };
 
-export type Get59Errors = {
+export type Get60Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Get59Error = Get59Errors[keyof Get59Errors];
+export type Get60Error = Get60Errors[keyof Get60Errors];
 
-export type Get59Responses = {
+export type Get60Responses = {
     /**
      * OK
      */
     200: VatDeductionRunView;
 };
 
-export type Get59Response = Get59Responses[keyof Get59Responses];
+export type Get60Response = Get60Responses[keyof Get60Responses];
 
 export type ApproveData = {
     body?: VatDeductionRunApproveRequest;

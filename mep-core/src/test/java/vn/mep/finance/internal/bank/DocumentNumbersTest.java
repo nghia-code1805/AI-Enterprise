@@ -28,7 +28,7 @@ class DocumentNumbersTest {
                 "PC-2027-0000012",
                 "XPC-2027-000001",
                 "PC-2027-00001",
-                "LCT-2027-000001",
+                "XLCT-2027-000001",
                 "2027000001",
                 "ĐPC2027000001"
             })
@@ -38,7 +38,7 @@ class DocumentNumbersTest {
 
     @Test
     void listsEachDifferentNumberOnce() {
-        assertThat(DocumentNumbers.in("PC-2027-000001 PC2027000001 PT-2027-000009"))
-                .containsExactly("PC-2027-000001", "PT-2027-000009");
+        assertThat(DocumentNumbers.in("PC-2027-000001 PC2027000001 LCT 2027 000009"))
+                .containsExactly("PC-2027-000001", "LCT-2027-000009");
     }
 }

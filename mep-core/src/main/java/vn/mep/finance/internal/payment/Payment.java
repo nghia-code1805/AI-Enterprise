@@ -204,6 +204,11 @@ public class Payment extends DocumentEntity {
         return supplierId;
     }
 
+    /** Đợt chi lương hoặc tạm ứng ở {@code hr} mà phiếu này trả; trống với loại khác. */
+    public @Nullable UUID getPayableId() {
+        return payroll().payableId();
+    }
+
     /** Phần riêng của phiếu chi lương, bảo hiểm, thuế; rỗng với phiếu chi nhà cung cấp. */
     PaymentPayroll payroll() {
         return payroll == null ? new PaymentPayroll(null, null, null) : payroll;

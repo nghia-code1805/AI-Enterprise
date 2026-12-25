@@ -9,12 +9,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.hr.PayableKind;
+import vn.mep.hr.SalaryPayee;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 
 /** Danh sách người nhận tiền đầy đủ số tài khoản, để gửi ngân hàng hoặc ký nhận tiền mặt. */
 @Component
-class PayeeLists {
+public class PayeeLists {
 
     private final JdbcClient jdbc;
 
@@ -64,5 +65,26 @@ class PayeeLists {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "Không có danh sách người nhận của khoản " + id);
         }
         return payees;
+    }
+
+    /** Người nhận chuyển khoản để lập tệp cho ngân hàng, chỉ theo bản chụp; người đã bị trả lại tiền thì đợt chi khác trả. */
+    @PreAuthorize("hasAuthority('hr.payroll:export') and hasAuthority('hr.salary:read') "
+            + "and hasAuthority('hr.employee-bank-account:read')")
+    @Transactional(readOnly = true)
+    public List<SalaryPayee> forTransfer(PayableKind kind, UUID id) {
+        return jdbc.sql(
+                        kind == PayableKind.SALARY
+                                ? "select l.bank_name, l.account_no, l.account_holder, l.amount from hr.salary_payout_line l"
+                                        + " where l.salary_payout_id = :id and l.status = 'ACTIVE' order by l.line_no"
+                                : "select l.bank_name, l.account_no, l.account_holder, l.amount from hr.salary_advance_line l"
+                                        + " join hr.employee e on e.id = l.employee_id"
+                                        + " where l.salary_advance_id = :id order by lower(e.code)")
+                .param("id", id)
+                .query((rs, n) -> new SalaryPayee(
+                        rs.getString("bank_name"),
+                        rs.getString("account_no"),
+                        rs.getString("account_holder"),
+                        rs.getBigDecimal("amount")))
+                .list();
     }
 }

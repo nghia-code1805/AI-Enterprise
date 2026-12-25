@@ -89,7 +89,7 @@ Ngân hàng có thể ghi nợ một lần cho cả lô, hoặc từng món. Tô
 | Ghi nợ từng nhà cung cấp | Từng phiếu chi, một–một như cũ |
 | Ghi nợ từng nhân viên | Phiếu chi lương; nhiều dòng khớp một phiếu, tổng không vượt số tiền phiếu |
 
-- Lệnh đã khớp thì các phiếu trong đó coi như đã khớp, không khớp riêng được; và ngược lại.
+- Lệnh đã khớp thì các phiếu trong đó coi như đã khớp, không khớp riêng được; và ngược lại. Lệnh chưa xuất tệp thì chưa khớp được.
 - Khớp tay dùng được cả ba cách, cùng điều kiện.
 - Dòng tự khớp mang dấu `AUTO`, dòng khớp tay `MANUAL`. Bỏ khớp như cũ.
 
@@ -118,6 +118,13 @@ Ngân hàng có thể ghi nợ một lần cho cả lô, hoặc từng món. Tô
 | Ngân hàng chưa trả một phiếu `POST …/{id}/lines/{lineId}/fail` | `:cancel` | Như trên, cho riêng phiếu đó |
 
 Xuất và tải tách làm hai vì phản hồi của `POST` được lưu lại 24 giờ để chống gửi trùng (ADR 0014). Trả tệp ở đó thì số tài khoản và lương nằm lại trong bảng lưu.
+
+Thêm khi cài đặt:
+
+- Xuất, hủy và ghi phiếu chưa trả đều cần `If-Match`, nên người xuất biết khi lệnh vừa bị đổi.
+- Lệnh đã khớp sao kê, hoặc có phiếu đã khớp riêng, thì không xuất lại được.
+- Tệp không lưu mà dựng lại lúc tải, giống từng byte với lúc xuất; mã băm là của chính tệp đó. Mẫu tệp đổi giữa hai bước thì `409 MEP-FIN-TRANSFER-ORDER-STALE`.
+- Lập, xuất, hủy lệnh và khớp sao kê xếp hàng ở cùng một khóa theo doanh nghiệp.
 
 Lệnh `PAYROLL` khi xuất cần thêm ba quyền mà danh sách chi lương hiện đòi: `hr.payroll:export`, `hr.salary:read`, `hr.employee-bank-account:read`. Lệnh `SUPPLIER` cần thêm `masterdata.supplier-bank-account:read`.
 

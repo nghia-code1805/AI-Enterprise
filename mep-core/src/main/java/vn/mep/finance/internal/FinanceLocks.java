@@ -12,6 +12,12 @@ import vn.mep.platform.kernel.TenantContext;
 @Component
 public class FinanceLocks {
 
+    /**
+     * Mọi việc làm đổi câu trả lời "khoản này ngân hàng trả chưa": khớp sao kê, lập, xuất, hủy lệnh chuyển tiền. Xếp hàng ở đây nên một
+     * phiếu chi không vừa vào lệnh vừa được khớp.
+     */
+    public static final String BANK_SETTLEMENT = "fin.bank_settlement";
+
     private final JdbcClient jdbc;
 
     FinanceLocks(JdbcClient jdbc) {

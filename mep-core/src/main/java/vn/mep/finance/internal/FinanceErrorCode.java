@@ -34,7 +34,16 @@ public enum FinanceErrorCode implements ErrorCode {
     /** Sao kê (số hiệu) hoặc giao dịch (số tham chiếu ngân hàng) đã được nhập cho tài khoản này. */
     STATEMENT_DUPLICATE("MEP-FIN-STATEMENT-DUPLICATE", 409, "Sao kê đã được nhập"),
     /** Không khớp, bỏ qua hoặc bỏ khớp được dòng sao kê: sai quỹ, chiều, số tiền, phiếu chưa duyệt hay đã khớp dòng khác. */
-    MATCH_INVALID("MEP-FIN-MATCH-INVALID", 422, "Không khớp được dòng sao kê");
+    MATCH_INVALID("MEP-FIN-MATCH-INVALID", 422, "Không khớp được dòng sao kê"),
+
+    /** Phiếu chi không vào được lệnh chuyển tiền, hoặc lệnh không xuất ra tệp đúng mẫu được. */
+    TRANSFER_ORDER_INVALID("MEP-FIN-TRANSFER-ORDER-INVALID", 422, "Lệnh chuyển tiền không hợp lệ"),
+    /** Lệnh ở trạng thái không làm được việc này: đã hủy, đã khớp sao kê, tệp quá hạn tải. */
+    TRANSFER_ORDER_INVALID_STATE("MEP-FIN-TRANSFER-ORDER-INVALID-STATE", 409, "Lệnh chuyển tiền sai trạng thái"),
+    /** Danh sách người nhận hoặc mẫu tệp đã khác lúc duyệt phiếu hay lúc xuất. */
+    TRANSFER_ORDER_STALE("MEP-FIN-TRANSFER-ORDER-STALE", 409, "Dữ liệu của lệnh chuyển tiền đã đổi"),
+    /** Người xuất đã duyệt phiếu trong lệnh, hoặc người hủy chính là người đã xuất. */
+    TRANSFER_ORDER_SEPARATION("MEP-FIN-TRANSFER-ORDER-SEPARATION", 422, "Phải là người khác làm việc này");
 
     private final String code;
     private final int httpStatus;
