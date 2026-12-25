@@ -374,3 +374,94 @@ Tính trên tồn ban đầu, với số đang giữ ở cột thứ ba.
 | `KEO` (chưa từng nhập) | 0 | 0 | 0 | 20 | Thiếu 20 |
 
 Hạn dùng: `L1` quá hạn 10 ngày; `L2` còn 10 ngày; `L3`, `L4` còn 64 ngày. Báo trước 60 ngày thì hiện `L1`, `L2`; báo trước 90 ngày thì hiện cả bốn.
+
+## 12. Năng lực và lịch xưởng (lát 6)
+
+Cách tính ở [bản thiết kế lát 6](../thiet-ke-lat-6.md). Giờ gốc là thứ Hai 11/01/2027, 08:00. Nghỉ Chủ nhật.
+
+Các số ở 12.2 đến 12.4 đã đối chiếu với một chương trình riêng xếp theo lưới từng phút.
+
+### 12.1 Dữ liệu
+
+Ca `HC`: 08:00–17:00, nghỉ 12:00–13:00, tức 8 giờ.
+
+| Trung tâm | Chỗ làm | Hiệu suất | Ca |
+|---|---|---|---|
+| `TT1` | 2 (`M1`, `M2`) | 80% | `HC` |
+| `TT2` | 1 (`M3`) | 100% | `HC` |
+
+`M2` có phiếu bảo trì đang mở, dự kiến 12/01, 4 giờ.
+
+| Lệnh | Số lượng | Bắt đầu | Hạn | Công đoạn 1 | Công đoạn 2 |
+|---|---|---|---|---|---|
+| `L1` | 100 | 11/01 | 13/01 | `TT1`, 0,08 giờ/cái → 8 / 80% = 10 giờ | `TT2`, 0,06 → 6 giờ |
+| `L2` | 200 | 11/01 | 14/01 | `TT1`, 0,04 → 8 / 80% = 10 giờ | `TT2`, 0,05 → 10 giờ |
+| `L3` | 50 | 12/01 | 14/01 | `TT2`, 0,08 → 4 giờ | `TT1`, 0,064 → 3,2 / 80% = 4 giờ |
+
+### 12.2 Lịch lần đầu
+
+| Lệnh, công đoạn | Chỗ làm | Bắt đầu | Kết thúc | Giờ chờ |
+|---|---|---|---|---|
+| `L1`-1 | `M1` | T2 11/01 08:00 | T3 12/01 10:00 | 0 |
+| `L1`-2 | `M3` | T3 12/01 10:00 | T3 12/01 17:00 | 0 |
+| `L2`-1 | `M2` | T2 11/01 08:00 | T3 12/01 15:00 | 0 |
+| `L2`-2 | `M3` | T4 13/01 08:00 | T5 14/01 10:00 | 2 |
+| `L3`-1 | `M3` | T5 14/01 10:00 | T5 14/01 15:00 | 18 |
+| `L3`-2 | `M1` | T5 14/01 15:00 | T6 15/01 10:00 | 0 |
+
+- `L2`-1 vào `M2` dù sáng thứ Ba máy bảo trì: xong 15:00 thứ Ba. Chờ `M1` thì tới 12:00 thứ Tư mới xong.
+- `L3`-1 làm được từ 08:00 thứ Ba. Chỗ trống 08:00–10:00 của `M3` chỉ có 2 giờ, không đủ 4 giờ. Giờ chờ: thứ Ba 8, thứ Tư 8, thứ Năm 2.
+- `L1`, `L2` kịp hạn. `L3` xong 15/01, **trễ 1 ngày**, nơi chờ lâu nhất là `TT2`. Điểm nghẽn: `TT2`.
+
+Tải (giờ đã xếp / giờ có):
+
+| Trung tâm | 11/01 | 12/01 | 13/01 | 14/01 | 15/01 | Cộng |
+|---|---|---|---|---|---|---|
+| `TT1` | 16 / 16 | 4 / 12 | 0 / 16 | 2 / 16 | 2 / 16 | 24 |
+| `TT2` | 0 / 8 | 6 / 8 | 8 / 8 | 6 / 8 | 0 / 8 | 20 |
+
+### 12.3 Sau khi ghim `L3`-1 vào 08:00 ngày 12/01
+
+| Lệnh, công đoạn | Chỗ làm | Bắt đầu | Kết thúc |
+|---|---|---|---|
+| `L3`-1 | `M3` | T3 12/01 08:00 | T3 12/01 12:00 |
+| `L1`-1 | `M1` | T2 11/01 08:00 | T3 12/01 10:00 |
+| `L1`-2 | `M3` | T3 12/01 13:00 | T4 13/01 10:00 |
+| `L2`-1 | `M2` | T2 11/01 08:00 | T3 12/01 15:00 |
+| `L2`-2 | `M3` | T4 13/01 10:00 | T5 14/01 12:00 |
+| `L3`-2 | `M1` | T3 12/01 13:00 | T3 12/01 17:00 |
+
+Cả ba lệnh kịp hạn. Bỏ ghim và đặt `L3` ưu tiên số 1 cũng ra đúng lịch này.
+
+### 12.4 Ca qua đêm
+
+`TT3` một chỗ, 100%, ca 22:00–06:00 nghỉ 02:00–02:30, tức 7,5 giờ. Việc 10 giờ làm được từ 20:00 thứ Bảy 16/01.
+
+- Chủ nhật nghỉ: ca thứ Bảy làm 7,5 giờ tới 06:00 Chủ nhật; còn 2,5 giờ làm từ 22:00 thứ Hai, xong **00:30 thứ Ba 19/01**.
+- Có ngày riêng mở Chủ nhật 17/01: còn 2,5 giờ làm từ 22:00 Chủ nhật, xong **00:30 thứ Hai 18/01**.
+- Tải tính theo ngày bắt đầu ca: 16/01 là 7,5 giờ; phần còn lại là 2,5 giờ ở ngày 18/01, hoặc 17/01 khi có ngày riêng.
+
+### 12.5 Số còn phải làm
+
+Lệnh 100 cái. Công đoạn 1 đã đạt 60, hỏng 3. Công đoạn 2 đã đạt 50, hỏng 2.
+
+- Công đoạn 1 còn 100 − 60 = 40, nên tổng cộng sẽ giao 100.
+- Công đoạn 2 còn nhỏ hơn giữa 100 − 50 = 50 và 100 − 50 − 2 = 48, tức 48.
+- Lệnh xong với 98 cái, thiếu 2.
+
+### 12.6 OEE của `TT2` tháng 1/2027
+
+Tháng có 31 ngày, 5 Chủ nhật, nghỉ lễ 01/01, nên 25 ngày làm việc × 8 giờ × 1 máy = **200 giờ kế hoạch**. Dữ liệu ở mục này đặt riêng, không nối với lịch ở trên.
+
+| Khoản | Giờ |
+|---|---|
+| Bảo trì có kế hoạch | 4 |
+| Không có việc | 16 |
+| Giờ máy đã báo | 150 |
+| Giờ mất đã ghi | 6 |
+| Giờ chuẩn của số đã làm | 135 |
+
+- Khả dụng = 150 / (200 − 4 − 16) = 150 / 180 = 83,33%.
+- Hiệu suất = 135 / 150 = 90%. Chất lượng 950 đạt trên 1.000 = 95%.
+- OEE = 150/180 × 135/150 × 95% = **71,25%**. Nhân ba số đã làm tròn sẽ ra 71,247%.
+- Giờ chưa rõ lý do = 180 − 150 − 6 = 24.
