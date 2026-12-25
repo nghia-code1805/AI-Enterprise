@@ -101,6 +101,7 @@ public class ReceiptService {
             String payerName,
             BigDecimal amount,
             String description,
+            @Nullable String bankRef,
             List<Allocation> lines) {
 
         public ReceiptContent {
@@ -361,7 +362,8 @@ public class ReceiptService {
                 content.customerId(),
                 content.payerName(),
                 content.amount(),
-                content.description());
+                content.description(),
+                content.bankRef());
     }
 
     private Receipt find(UUID id) {

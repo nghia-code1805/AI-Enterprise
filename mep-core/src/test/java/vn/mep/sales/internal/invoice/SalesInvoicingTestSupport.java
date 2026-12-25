@@ -318,6 +318,7 @@ public abstract class SalesInvoicingTestSupport {
                                 "Người nộp",
                                 new BigDecimal(amount),
                                 "Thu tiền hóa đơn",
+                                null,
                                 List.of(new ReceiptService.Allocation(
                                         "SALES_INVOICE", invoice, new BigDecimal(amount))))),
                         TREASURER)

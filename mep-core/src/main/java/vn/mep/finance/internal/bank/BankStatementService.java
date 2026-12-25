@@ -3,13 +3,11 @@ package vn.mep.finance.internal.bank;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -34,8 +32,8 @@ import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 
 /**
- * Sao kê ngân hàng và đối chiếu (ADR 0037): nhập sao kê của một tài khoản ngân hàng, khớp một–một từng dòng với phiếu thu (tiền
- * vào) hoặc phiếu chi (tiền ra) đã duyệt của cùng quỹ và cùng số tiền, bỏ qua dòng ngoài hệ thống kèm lý do, bỏ khớp. Không tạo
+ * Sao kê ngân hàng và đối chiếu (ADR 0037): nhập sao kê của một tài khoản ngân hàng, khớp từng dòng với phiếu thu (tiền vào) hoặc
+ * phiếu chi (tiền ra) đã duyệt của cùng quỹ và cùng số tiền (phiếu chi lương nhận nhiều dòng), bỏ qua dòng ngoài hệ thống kèm lý do, bỏ khớp. Không tạo
  * bút toán và không đổi phiếu: kế toán lập phiếu kế toán cho dòng bỏ qua (phí, lãi) nếu cần ghi sổ.
  */
 @Service
@@ -56,6 +54,7 @@ public class BankStatementService {
     private final BankStatementLineRepository lines;
     private final CashAccountRepository cashAccounts;
     private final FinanceLocks locks;
+    private final MatchableDocuments documents;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -65,6 +64,7 @@ public class BankStatementService {
             BankStatementLineRepository lines,
             CashAccountRepository cashAccounts,
             FinanceLocks locks,
+            MatchableDocuments documents,
             PlatformApi platform,
             JdbcClient jdbc,
             Clock clock) {
@@ -72,6 +72,7 @@ public class BankStatementService {
         this.lines = lines;
         this.cashAccounts = cashAccounts;
         this.locks = locks;
+        this.documents = documents;
         this.platform = platform;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -168,6 +169,9 @@ public class BankStatementService {
                     "Số dư cuối kỳ " + request.closingBalance().toPlainString()
                             + " không khớp số dư đầu kỳ cộng tiền vào trừ tiền ra (" + expected.toPlainString() + ")");
         }
+        if (request.fileSha256() != null) {
+            requireNewFile(request, request.fileSha256());
+        }
         if (statements.existsByCashAccountIdAndStatementNoIgnoreCase(request.cashAccountId(), request.statementNo())) {
             throw new BusinessException(
                     FinanceErrorCode.STATEMENT_DUPLICATE,
@@ -197,7 +201,8 @@ public class BankStatementService {
                 request.periodFrom(),
                 request.periodTo(),
                 request.openingBalance(),
-                request.closingBalance()));
+                request.closingBalance(),
+                request.fileSha256()));
         List<BankStatementLine> saved = new ArrayList<>(request.lines().size());
         int lineNo = 1;
         for (BankStatementImport.Line line : request.lines()) {
@@ -215,6 +220,38 @@ public class BankStatementService {
         return statement;
     }
 
+    /**
+     * Chống nạp trùng từ tệp. Dòng không có số tham chiếu thì không phân biệt được hai giao dịch giống nhau, nên chỉ cần một trong hai sao kê có
+     * dòng như vậy là kỳ của chúng không được chồng nhau.
+     */
+    private void requireNewFile(BankStatementImport request, String fileSha256) {
+        if (statements.existsByCashAccountIdAndFileSha256(request.cashAccountId(), fileSha256)) {
+            throw new BusinessException(
+                    FinanceErrorCode.STATEMENT_DUPLICATE, "Tệp này đã được nạp cho tài khoản ngân hàng này");
+        }
+        boolean missingRef = request.lines().stream().anyMatch(line -> line.bankRef() == null);
+        jdbc.sql("""
+                        select s.statement_no from fin.bank_statement s
+                        where s.cash_account_id = :cash and s.period_from <= :to and s.period_to >= :from
+                          and (:missingRef or exists (select 1 from fin.bank_statement_line l
+                               where l.tenant_id = s.tenant_id and l.statement_id = s.id and l.bank_ref is null))
+                        order by s.period_from limit 1
+                        """)
+                .param("cash", request.cashAccountId())
+                .param("from", request.periodFrom())
+                .param("to", request.periodTo())
+                .param("missingRef", missingRef)
+                .query(String.class)
+                .optional()
+                .ifPresent(overlapping -> {
+                    throw new BusinessException(
+                            FinanceErrorCode.STATEMENT_DUPLICATE,
+                            "Kỳ của tệp chồng lên sao kê \"" + overlapping
+                                    + "\" mà có giao dịch thiếu số tham chiếu nên không biết giao dịch nào đã nhập. Xuất lại tệp với"
+                                    + " kỳ nối tiếp.");
+                });
+    }
+
     /** Gợi ý phiếu khớp cho một dòng chưa xử lý: ngày chứng từ gần ngày giao dịch nhất đứng trước. */
     @PreAuthorize("hasAuthority('finance.bank-statement:read')")
     @Transactional(readOnly = true)
@@ -225,30 +262,38 @@ public class BankStatementService {
         if (line.getMatchStatus() != BankMatchStatus.UNMATCHED) {
             return List.of();
         }
-        BankMatchDocType docType = line.getDirection().docType();
-        return jdbc.sql("select d.id, d.doc_no, d.doc_date, d.amount, d.description from " + docType.table() + " d"
-                        + " where d.cash_account_id = :cash and d.amount = :amount and d.status in ('APPROVED', 'POSTED')"
-                        + " and not exists (select 1 from fin.bank_statement_line l where l.matched_doc_type = :type"
-                        + " and l.matched_doc_id = d.id)"
-                        + " order by abs(d.doc_date - cast(:txDate as date)), d.doc_date, d.id limit "
-                        + SUGGESTION_LIMIT)
-                .param("cash", statement.getCashAccountId())
-                .param("amount", line.getAmount())
-                .param("type", docType.name())
-                .param("txDate", line.getTxDate())
-                .query((rs, i) -> new MatchSuggestion(
-                        docType,
-                        rs.getObject("id", UUID.class),
-                        rs.getString("doc_no"),
-                        rs.getObject("doc_date", LocalDate.class),
-                        rs.getBigDecimal("amount"),
-                        Objects.requireNonNull(rs.getString("description"))))
-                .list();
+        Set<String> numbers = DocumentNumbers.in(line.getDescription());
+        return documents
+                .candidates(
+                        line.getDirection().docType(), statement.getCashAccountId(), line.getAmount(), line.getTxDate())
+                .stream()
+                .filter(document -> isPlausible(document, line, numbers))
+                .limit(SUGGESTION_LIMIT)
+                .map(document -> new MatchSuggestion(
+                        document.type(),
+                        document.id(),
+                        document.docNo(),
+                        document.docDate(),
+                        document.amount(),
+                        document.description()))
+                .toList();
+    }
+
+    /**
+     * Phiếu nhận nhiều dòng thì dòng nào nhỏ hơn cũng vừa, kể cả dòng phí: chỉ gợi ý khi số tiền đúng bằng phần còn lại, phiếu đã có dòng
+     * khớp, hoặc nội dung có số phiếu.
+     */
+    private static boolean isPlausible(
+            MatchableDocuments.Document document, BankStatementLine line, Set<String> numbers) {
+        return !document.shared()
+                || document.remaining().compareTo(line.getAmount()) == 0
+                || document.matched().signum() > 0
+                || numbers.contains(document.docNo());
     }
 
     /**
      * Khớp một dòng chưa xử lý với phiếu thu (dòng tiền vào) hoặc phiếu chi (tiền ra): cùng quỹ, cùng số tiền, phiếu đã duyệt và
-     * chưa khớp dòng nào khác.
+     * chưa khớp dòng nào khác. Phiếu chi lương, tạm ứng nhận nhiều dòng miễn tổng không vượt số tiền phiếu.
      *
      * @throws BusinessException {@code NOT_FOUND}, {@code CONFLICT}, {@code MATCH_INVALID}
      */
@@ -263,37 +308,22 @@ public class BankStatementService {
         BankStatementLine line = lockedLine(statementId, lineId, expectedVersion);
         requireUnmatched(line, "khớp");
         BankMatchDocType docType = line.getDirection().docType();
-        String label = docType == BankMatchDocType.RECEIPT ? "Phiếu thu" : "Phiếu chi";
-        String lowerLabel = docType == BankMatchDocType.RECEIPT ? "phiếu thu" : "phiếu chi";
-        DocRow doc = jdbc.sql(
-                        "select cash_account_id, amount, status from " + docType.table() + " where id = :id for share")
-                .param("id", docId)
-                .query((rs, i) -> new DocRow(
-                        rs.getObject("cash_account_id", UUID.class),
-                        rs.getBigDecimal("amount"),
-                        Objects.requireNonNull(rs.getString("status"))))
-                .optional()
+        MatchableDocuments.Document document = documents
+                .findForShare(docType, docId)
                 .orElseThrow(() -> new BusinessException(
-                        FinanceErrorCode.MATCH_INVALID, lowerLabel + " " + docId + " không có trong doanh nghiệp"));
-        if (!doc.cashAccountId().equals(statement.getCashAccountId())) {
-            throw new BusinessException(
-                    FinanceErrorCode.MATCH_INVALID, label + " thuộc quỹ khác với tài khoản ngân hàng của sao kê");
+                        FinanceErrorCode.MATCH_INVALID,
+                        docType.label() + " " + docId + " không có trong doanh nghiệp"));
+        AutoMatchReason problem = document.problem(statement.getCashAccountId(), line.getAmount());
+        if (problem != null) {
+            throw new BusinessException(FinanceErrorCode.MATCH_INVALID, explain(problem, document, line));
         }
-        if (!"APPROVED".equals(doc.status()) && !"POSTED".equals(doc.status())) {
-            throw new BusinessException(
-                    FinanceErrorCode.MATCH_INVALID, label + " chưa được duyệt nên chưa khớp được với sao kê");
-        }
-        if (doc.amount().compareTo(line.getAmount()) != 0) {
-            throw new BusinessException(
-                    FinanceErrorCode.MATCH_INVALID,
-                    "Số tiền " + lowerLabel + " (" + doc.amount().toPlainString() + ") khác số tiền dòng sao kê ("
-                            + line.getAmount().toPlainString() + ")");
-        }
-        if (lines.existsByMatchedDocTypeAndMatchedDocId(docType, docId)) {
-            throw new BusinessException(
-                    FinanceErrorCode.MATCH_INVALID, label + " đã được khớp với một dòng sao kê khác");
-        }
-        line.match(docType, docId, CurrentUser.require().userId(), Instant.now(clock));
+        line.match(
+                docType,
+                docId,
+                document.shared(),
+                BankMatchMethod.MANUAL,
+                CurrentUser.require().userId(),
+                Instant.now(clock));
         BankStatementLine saved = lines.saveAndFlush(line);
         platform.notifyChange(TOPIC, statementId);
         return saved;
@@ -341,12 +371,34 @@ public class BankStatementService {
         return saved;
     }
 
+    private static String explain(
+            AutoMatchReason problem, MatchableDocuments.Document document, BankStatementLine line) {
+        String label = document.type().label();
+        return switch (problem) {
+            case OTHER_CASH_ACCOUNT -> "Quỹ của " + label + " khác với tài khoản ngân hàng của sao kê";
+            case NOT_APPROVED -> "Chưa duyệt " + label + " nên chưa khớp được với sao kê";
+            case ALREADY_MATCHED -> "Dòng sao kê khác đã khớp " + label + " này";
+            default ->
+                document.shared()
+                        ? "Số tiền dòng sao kê (" + line.getAmount().toPlainString() + ") vượt phần còn lại của "
+                                + label + " (" + document.remaining().toPlainString() + ")"
+                        : "Số tiền " + label + " (" + document.amount().toPlainString()
+                                + ") khác số tiền dòng sao kê ("
+                                + line.getAmount().toPlainString() + ")";
+        };
+    }
+
+    /** Quyền xem loại phiếu ứng với chiều của dòng. */
+    static String readPermission(BankDirection direction) {
+        return direction == BankDirection.IN ? "finance.receipt:read" : "finance.payment:read";
+    }
+
     /**
      * Gợi ý và khớp cho thấy số chứng từ, ngày, số tiền và diễn giải của phiếu, nên người gọi phải được xem loại phiếu đó
      * ({@code finance.receipt:read} cho dòng tiền vào, {@code finance.payment:read} cho dòng tiền ra); hai quyền này không cần MFA.
      */
     private static void requireDocumentRead(BankDirection direction) {
-        String permission = direction == BankDirection.IN ? "finance.receipt:read" : "finance.payment:read";
+        String permission = readPermission(direction);
         if (!CurrentUser.require().hasPermission(permission)) {
             throw new AccessDeniedException("Thiếu quyền " + permission);
         }
@@ -404,6 +456,4 @@ public class BankStatementService {
     private static BusinessException notFound(String what, UUID id) {
         return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy " + what + " " + id);
     }
-
-    private record DocRow(UUID cashAccountId, BigDecimal amount, String status) {}
 }

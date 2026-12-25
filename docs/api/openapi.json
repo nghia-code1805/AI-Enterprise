@@ -971,6 +971,59 @@
         ],
         "type" : "object"
       },
+      "AutoMatchReason" : {
+        "enum" : [
+          "NO_REFERENCE",
+          "DOCUMENT_NOT_FOUND",
+          "AMBIGUOUS",
+          "OTHER_CASH_ACCOUNT",
+          "NOT_APPROVED",
+          "ALREADY_MATCHED",
+          "AMOUNT_DIFFERS",
+          "NO_PERMISSION"
+        ],
+        "type" : "string"
+      },
+      "BankAutoMatchRemaining" : {
+        "properties" : {
+          "lineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "$ref" : "#/components/schemas/AutoMatchReason"
+          }
+        },
+        "required" : [
+          "lineId",
+          "lineNo",
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "BankAutoMatchView" : {
+        "properties" : {
+          "matched" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remaining" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BankAutoMatchRemaining"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "matched",
+          "remaining"
+        ],
+        "type" : "object"
+      },
       "BankDirection" : {
         "enum" : [
           "IN",
@@ -995,6 +1048,13 @@
         "enum" : [
           "RECEIPT",
           "PAYMENT"
+        ],
+        "type" : "string"
+      },
+      "BankMatchMethod" : {
+        "enum" : [
+          "AUTO",
+          "MANUAL"
         ],
         "type" : "string"
       },
@@ -1052,6 +1112,108 @@
           "docId",
           "docNo",
           "docType"
+        ],
+        "type" : "object"
+      },
+      "BankStatementFileLine" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "balance" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "bankRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "$ref" : "#/components/schemas/BankDirection"
+          },
+          "row" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "txDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "balance",
+          "bankRef",
+          "description",
+          "direction",
+          "row",
+          "txDate"
+        ],
+        "type" : "object"
+      },
+      "BankStatementFilePreview" : {
+        "properties" : {
+          "closingBalance" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "errors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FieldViolation"
+            },
+            "type" : "array"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BankStatementFileLine"
+            },
+            "type" : "array"
+          },
+          "openingBalance" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "skippedRows" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalIn" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "totalOut" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "transactionCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "closingBalance",
+          "errors",
+          "lines",
+          "openingBalance",
+          "skippedRows",
+          "totalIn",
+          "totalOut",
+          "transactionCount"
         ],
         "type" : "object"
       },
@@ -1170,6 +1332,16 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "matchMethod" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/BankMatchMethod"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "matchStatus" : {
             "$ref" : "#/components/schemas/BankMatchStatus"
           },
@@ -1221,6 +1393,7 @@
           "id",
           "ignoreReason",
           "lineNo",
+          "matchMethod",
           "matchStatus",
           "matchedAt",
           "matchedBy",
@@ -3423,6 +3596,14 @@
         ],
         "type" : "string"
       },
+      "CsvDelimiter" : {
+        "enum" : [
+          "COMMA",
+          "SEMICOLON",
+          "TAB"
+        ],
+        "type" : "string"
+      },
       "CurrencyCreateRequest" : {
         "properties" : {
           "code" : {
@@ -4036,6 +4217,14 @@
           "updatedBy"
         ],
         "type" : "object"
+      },
+      "DateFormat" : {
+        "enum" : [
+          "DMY_SLASH",
+          "DMY_DASH",
+          "YMD_DASH"
+        ],
+        "type" : "string"
       },
       "DayOfWeek" : {
         "enum" : [
@@ -19608,6 +19797,12 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "bankRef" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "cashAccountId" : {
             "format" : "uuid",
             "type" : "string"
@@ -19660,6 +19855,7 @@
         },
         "required" : [
           "amount",
+          "bankRef",
           "cashAccountId",
           "customerId",
           "description",
@@ -19680,6 +19876,14 @@
           "amount" : {
             "format" : "decimal",
             "type" : "string"
+          },
+          "bankRef" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "cashAccountId" : {
             "format" : "uuid",
@@ -19718,6 +19922,7 @@
         },
         "required" : [
           "amount",
+          "bankRef",
           "cashAccountId",
           "customerId",
           "description",
@@ -23438,6 +23643,152 @@
         ],
         "type" : "string"
       },
+      "StatementLayoutView" : {
+        "properties" : {
+          "amountColumn" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "balanceColumn" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "creditColumn" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "csvDelimiter" : {
+            "$ref" : "#/components/schemas/CsvDelimiter"
+          },
+          "dateColumn" : {
+            "type" : "string"
+          },
+          "dateFormat" : {
+            "$ref" : "#/components/schemas/DateFormat"
+          },
+          "debitColumn" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "descriptionColumns" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "refColumn" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "thousandsSeparator" : {
+            "$ref" : "#/components/schemas/ThousandsSeparator"
+          }
+        },
+        "required" : [
+          "amountColumn",
+          "balanceColumn",
+          "creditColumn",
+          "csvDelimiter",
+          "dateColumn",
+          "dateFormat",
+          "debitColumn",
+          "descriptionColumns",
+          "refColumn",
+          "thousandsSeparator"
+        ],
+        "type" : "object"
+      },
+      "StatementLayoutWriteRequest" : {
+        "properties" : {
+          "amountColumn" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "balanceColumn" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "creditColumn" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "csvDelimiter" : {
+            "$ref" : "#/components/schemas/CsvDelimiter"
+          },
+          "dateColumn" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "dateFormat" : {
+            "$ref" : "#/components/schemas/DateFormat"
+          },
+          "debitColumn" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "descriptionColumns" : {
+            "items" : {
+              "maxLength" : 200,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 5,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "refColumn" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "thousandsSeparator" : {
+            "$ref" : "#/components/schemas/ThousandsSeparator"
+          }
+        },
+        "required" : [
+          "amountColumn",
+          "balanceColumn",
+          "creditColumn",
+          "csvDelimiter",
+          "dateColumn",
+          "dateFormat",
+          "debitColumn",
+          "descriptionColumns",
+          "refColumn",
+          "thousandsSeparator"
+        ],
+        "type" : "object"
+      },
       "StockBalanceView" : {
         "properties" : {
           "availableQuantity" : {
@@ -25686,6 +26037,13 @@
         ],
         "type" : "string"
       },
+      "ThousandsSeparator" : {
+        "enum" : [
+          "COMMA",
+          "DOT"
+        ],
+        "type" : "string"
+      },
       "TimesheetApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -27203,7 +27561,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_75",
+        "operationId" : "get_76",
         "parameters" : [
           {
             "in" : "path",
@@ -27334,7 +27692,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_57",
+        "operationId" : "get_58",
         "parameters" : [
           {
             "in" : "path",
@@ -27373,7 +27731,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_60",
+        "operationId" : "update_61",
         "parameters" : [
           {
             "in" : "path",
@@ -27582,7 +27940,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_74",
+        "operationId" : "get_75",
         "parameters" : [
           {
             "in" : "path",
@@ -28069,7 +28427,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_59",
+        "operationId" : "update_60",
         "parameters" : [
           {
             "in" : "path",
@@ -28278,7 +28636,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_56",
+        "operationId" : "get_57",
         "parameters" : [
           {
             "in" : "path",
@@ -28317,7 +28675,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_58",
+        "operationId" : "update_59",
         "parameters" : [
           {
             "in" : "path",
@@ -28683,9 +29041,187 @@
         ]
       }
     },
+    "/api/bank-statements/file-preview" : {
+      "post" : {
+        "operationId" : "previewFile",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "cashAccountId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "Content-Type",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            },
+            "text/csv" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BankStatementFilePreview"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "bank-statement-controller"
+        ]
+      }
+    },
+    "/api/bank-statements/from-file" : {
+      "post" : {
+        "operationId" : "importFile",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "cashAccountId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "statementNo",
+            "required" : true,
+            "schema" : {
+              "maxLength" : 50,
+              "minLength" : 0,
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "periodFrom",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "periodTo",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "openingBalance",
+            "required" : false,
+            "schema" : {
+              "format" : "decimal",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "closingBalance",
+            "required" : false,
+            "schema" : {
+              "format" : "decimal",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "Content-Type",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            },
+            "text/csv" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BankStatementView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "bank-statement-controller"
+        ]
+      }
+    },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_73",
+        "operationId" : "get_74",
         "parameters" : [
           {
             "in" : "path",
@@ -28703,6 +29239,47 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BankStatementView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "bank-statement-controller"
+        ]
+      }
+    },
+    "/api/bank-statements/{id}/auto-match" : {
+      "post" : {
+        "operationId" : "autoMatch",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BankAutoMatchView"
                 }
               }
             },
@@ -29280,7 +29857,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_55",
+        "operationId" : "get_56",
         "parameters" : [
           {
             "in" : "path",
@@ -29319,7 +29896,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_57",
+        "operationId" : "update_58",
         "parameters" : [
           {
             "in" : "path",
@@ -29620,6 +30197,107 @@
         ]
       }
     },
+    "/api/cash-accounts/{cashAccountId}/statement-layout" : {
+      "get" : {
+        "operationId" : "get_55",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "cashAccountId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StatementLayoutView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "statement-layout-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_57",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "cashAccountId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StatementLayoutWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StatementLayoutView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "statement-layout-controller"
+        ]
+      }
+    },
     "/api/cash-accounts/{id}" : {
       "get" : {
         "operationId" : "get_54",
@@ -29870,7 +30548,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_72",
+        "operationId" : "get_73",
         "parameters" : [
           {
             "in" : "path",
@@ -34319,7 +34997,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_71",
+        "operationId" : "get_72",
         "parameters" : [
           {
             "in" : "path",
@@ -35693,7 +36371,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_70",
+        "operationId" : "get_71",
         "parameters" : [
           {
             "in" : "path",
@@ -35734,7 +36412,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_69",
+        "operationId" : "get_70",
         "parameters" : [
           {
             "in" : "path",
@@ -35903,7 +36581,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_68",
+        "operationId" : "get_69",
         "parameters" : [
           {
             "in" : "path",
@@ -36401,7 +37079,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_67",
+        "operationId" : "get_68",
         "parameters" : [
           {
             "in" : "path",
@@ -36978,7 +37656,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_66",
+        "operationId" : "get_67",
         "parameters" : [
           {
             "in" : "path",
@@ -38141,7 +38819,7 @@
     },
     "/api/inventory-reconciliation" : {
       "get" : {
-        "operationId" : "get_65",
+        "operationId" : "get_66",
         "parameters" : [
           {
             "in" : "query",
@@ -38843,7 +39521,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_64",
+        "operationId" : "get_65",
         "parameters" : [
           {
             "in" : "path",
@@ -40086,7 +40764,7 @@
     },
     "/api/ledger-books/{form}" : {
       "get" : {
-        "operationId" : "get_63",
+        "operationId" : "get_64",
         "parameters" : [
           {
             "in" : "path",
@@ -40714,7 +41392,7 @@
     },
     "/api/mrp-runs/{id}" : {
       "get" : {
-        "operationId" : "get_62",
+        "operationId" : "get_63",
         "parameters" : [
           {
             "in" : "path",
@@ -42268,7 +42946,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_61",
+        "operationId" : "get_62",
         "parameters" : [
           {
             "in" : "path",
@@ -45119,7 +45797,7 @@
     },
     "/api/payroll-reconciliation" : {
       "get" : {
-        "operationId" : "get_60",
+        "operationId" : "get_61",
         "parameters" : [
           {
             "in" : "query",
@@ -53159,7 +53837,7 @@
     },
     "/api/salary-payouts/{id}" : {
       "get" : {
-        "operationId" : "get_59",
+        "operationId" : "get_60",
         "parameters" : [
           {
             "in" : "path",
@@ -59275,7 +59953,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_58",
+        "operationId" : "get_59",
         "parameters" : [
           {
             "in" : "path",

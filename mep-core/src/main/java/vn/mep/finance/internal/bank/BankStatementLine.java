@@ -64,6 +64,14 @@ public class BankStatementLine extends TenantEntity {
     @Column(name = "matched_by")
     private @Nullable UUID matchedBy;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "match_method")
+    private @Nullable BankMatchMethod matchMethod;
+
+    /** Phiếu được khớp nhận nhiều dòng (phiếu chi lương); chỉ mục "một phiếu một dòng" bỏ qua các dòng này. */
+    @Column(name = "match_shared", nullable = false)
+    private boolean matchShared;
+
     @Column(name = "ignore_reason", length = 500)
     private @Nullable String ignoreReason;
 
@@ -143,13 +151,20 @@ public class BankStatementLine extends TenantEntity {
         return matchedBy;
     }
 
+    /** Trống khi dòng chưa khớp; dòng khớp trước khi có cột này là khớp tay. */
+    public @Nullable BankMatchMethod getMatchMethod() {
+        return matchStatus == BankMatchStatus.MATCHED && matchMethod == null ? BankMatchMethod.MANUAL : matchMethod;
+    }
+
     public @Nullable String getIgnoreReason() {
         return ignoreReason;
     }
 
     /** Khớp với một chứng từ; người gọi đã kiểm dòng còn {@code UNMATCHED} và chứng từ hợp lệ. */
-    void match(BankMatchDocType docType, UUID docId, UUID by, Instant at) {
+    void match(BankMatchDocType docType, UUID docId, boolean shared, BankMatchMethod method, UUID by, Instant at) {
         this.matchStatus = BankMatchStatus.MATCHED;
+        this.matchMethod = Objects.requireNonNull(method, "method");
+        this.matchShared = shared;
         this.matchedDocType = Objects.requireNonNull(docType, "docType");
         this.matchedDocId = Objects.requireNonNull(docId, "docId");
         this.matchedBy = Objects.requireNonNull(by, "by");
@@ -170,6 +185,8 @@ public class BankStatementLine extends TenantEntity {
     /** Đưa về chưa xử lý (bỏ khớp hoặc bỏ việc bỏ qua). */
     void reset() {
         this.matchStatus = BankMatchStatus.UNMATCHED;
+        this.matchMethod = null;
+        this.matchShared = false;
         this.matchedDocType = null;
         this.matchedDocId = null;
         this.matchedBy = null;

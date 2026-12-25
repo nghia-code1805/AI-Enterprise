@@ -21,8 +21,11 @@ public interface BankStatementLineRepository extends JpaRepository<BankStatement
 
     Optional<BankStatementLine> findByIdAndStatementId(UUID id, UUID statementId);
 
-    /** Chứng từ đã được khớp với một dòng sao kê (khớp một–một). */
-    boolean existsByMatchedDocTypeAndMatchedDocId(BankMatchDocType docType, UUID docId);
+    /** Nạp và khóa các dòng chưa xử lý của một sao kê, theo số dòng. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from BankStatementLine l where l.statementId = :statementId"
+            + " and l.matchStatus = vn.mep.finance.internal.bank.BankMatchStatus.UNMATCHED order by l.lineNo")
+    List<BankStatementLine> findUnmatchedForUpdate(@Param("statementId") UUID statementId);
 
     /** Nạp và khóa dòng ({@code FOR UPDATE}): khớp, bỏ qua và bỏ khớp xếp hàng ở đây. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

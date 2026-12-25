@@ -1,0 +1,149 @@
+package vn.mep.finance.internal.bank;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Phiếu thu, phiếu chi nhìn từ phía sao kê, và luật duy nhất cho biết một phiếu khớp được một dòng hay không: khớp tay, gợi ý và tự khớp
+ * đều hỏi {@link Document#problem}. Đọc để khớp thì gọi dưới khóa {@code MATCH_LOCK} của {@link BankStatementService}.
+ */
+@Component
+class MatchableDocuments {
+
+    /** Số phiếu chi lương đọc để gợi ý; mỗi tháng chỉ có vài phiếu. */
+    private static final int SUGGESTION_SCAN = 200;
+
+    private final JdbcClient jdbc;
+
+    MatchableDocuments(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * @param shared  nhiều dòng sao kê cùng khớp được phiếu này (ngân hàng ghi nợ từng nhân viên)
+     * @param matched tổng số tiền các dòng đã khớp với phiếu
+     */
+    record Document(
+            BankMatchDocType type,
+            UUID id,
+            @Nullable String docNo,
+            LocalDate docDate,
+            UUID cashAccountId,
+            BigDecimal amount,
+            String status,
+            String description,
+            @Nullable String bankRef,
+            boolean shared,
+            BigDecimal matched) {
+
+        BigDecimal remaining() {
+            return amount.subtract(matched);
+        }
+
+        /** Lý do phiếu không khớp được một dòng {@code lineAmount} của quỹ {@code cash}; {@code null} là khớp được. */
+        @Nullable
+        AutoMatchReason problem(UUID cash, BigDecimal lineAmount) {
+            if (!cashAccountId.equals(cash)) {
+                return AutoMatchReason.OTHER_CASH_ACCOUNT;
+            }
+            if (!"APPROVED".equals(status) && !"POSTED".equals(status)) {
+                return AutoMatchReason.NOT_APPROVED;
+            }
+            if (shared ? remaining().signum() == 0 : matched.signum() > 0) {
+                return AutoMatchReason.ALREADY_MATCHED;
+            }
+            boolean fits = shared ? lineAmount.compareTo(remaining()) <= 0 : lineAmount.compareTo(amount) == 0;
+            return fits ? null : AutoMatchReason.AMOUNT_DIFFERS;
+        }
+    }
+
+    /** Phiếu theo id, giữ khóa chia sẻ tới hết transaction. */
+    Optional<Document> findForShare(BankMatchDocType type, UUID id) {
+        return jdbc.sql(select(type) + " where d.id = :id for share of d")
+                .param("type", type.name())
+                .param("id", id)
+                .query((rs, row) -> document(type, rs))
+                .optional();
+    }
+
+    /** Phiếu có số trong {@code docNos}, ở mọi quỹ và trạng thái. */
+    List<Document> byNumbers(BankMatchDocType type, Collection<String> docNos) {
+        if (docNos.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql(select(type) + " where d.doc_no in (:numbers) for share of d")
+                .param("type", type.name())
+                .param("numbers", docNos)
+                .query((rs, row) -> document(type, rs))
+                .list();
+    }
+
+    /** Phiếu thu của quỹ {@code cash} mang một trong các số tham chiếu ngân hàng {@code refs} (không phân biệt hoa thường). */
+    List<Document> byBankRefs(UUID cash, Collection<String> refs) {
+        if (refs.isEmpty()) {
+            return List.of();
+        }
+        BankMatchDocType type = BankMatchDocType.RECEIPT;
+        return jdbc.sql(select(type)
+                        + " where d.cash_account_id = :cash and lower(d.bank_ref) in (:refs) for share of d")
+                .param("type", type.name())
+                .param("cash", cash)
+                .param(
+                        "refs",
+                        refs.stream().map(ref -> ref.toLowerCase(Locale.ROOT)).toList())
+                .query((rs, row) -> document(type, rs))
+                .list();
+    }
+
+    /** Phiếu có thể ứng với dòng {@code amount} ngày {@code txDate}, ngày chứng từ gần nhất đứng trước. */
+    List<Document> candidates(BankMatchDocType type, UUID cash, BigDecimal amount, LocalDate txDate) {
+        return jdbc
+                .sql(select(type) + " where d.cash_account_id = :cash and d.status in ('APPROVED', 'POSTED')"
+                        + " and (d.amount = :amount or (" + type.sharedSql() + " and d.amount > :amount))"
+                        + " order by abs(d.doc_date - cast(:txDate as date)), d.doc_date, d.id limit "
+                        + SUGGESTION_SCAN)
+                .param("type", type.name())
+                .param("cash", cash)
+                .param("amount", amount)
+                .param("txDate", txDate)
+                .query((rs, row) -> document(type, rs))
+                .list()
+                .stream()
+                .filter(document -> document.problem(cash, amount) == null)
+                .toList();
+    }
+
+    /** Tên bảng và biểu thức là hằng của {@link BankMatchDocType}, không bao giờ từ request. */
+    private static String select(BankMatchDocType type) {
+        return "select d.id, d.doc_no, d.doc_date, d.cash_account_id, d.amount, d.status, d.description, "
+                + type.bankRefSql() + " as bank_ref, " + type.sharedSql() + " as shared,"
+                + " coalesce((select sum(l.amount) from fin.bank_statement_line l where l.matched_doc_type = :type"
+                + " and l.matched_doc_id = d.id), 0) as matched from " + type.table() + " d";
+    }
+
+    private static Document document(BankMatchDocType type, ResultSet rs) throws SQLException {
+        return new Document(
+                type,
+                rs.getObject("id", UUID.class),
+                rs.getString("doc_no"),
+                rs.getObject("doc_date", LocalDate.class),
+                rs.getObject("cash_account_id", UUID.class),
+                rs.getBigDecimal("amount"),
+                Objects.requireNonNull(rs.getString("status")),
+                Objects.requireNonNull(rs.getString("description")),
+                rs.getString("bank_ref"),
+                rs.getBoolean("shared"),
+                rs.getBigDecimal("matched"));
+    }
+}

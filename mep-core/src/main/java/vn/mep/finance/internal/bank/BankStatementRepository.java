@@ -10,5 +10,7 @@ public interface BankStatementRepository extends JpaRepository<BankStatement, UU
 
     boolean existsByCashAccountIdAndStatementNoIgnoreCase(UUID cashAccountId, String statementNo);
 
+    boolean existsByCashAccountIdAndFileSha256(UUID cashAccountId, String fileSha256);
+
     Page<BankStatement> findByCashAccountId(UUID cashAccountId, Pageable pageable);
 }

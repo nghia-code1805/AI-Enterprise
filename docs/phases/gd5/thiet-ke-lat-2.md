@@ -38,7 +38,7 @@ Chưa khai mẫu lệnh thì dùng mẫu chung: STT, số tài khoản, chủ t�
 
 ### 3.1 API
 
-- `POST /api/bank-statements/file-preview?cashAccountId=`: đọc thử, không ghi. Trả tổng tiền vào, ra, số dư, 20 dòng đầu, và mọi lỗi.
+- `POST /api/bank-statements/file-preview?cashAccountId=`: đọc thử, không ghi. Trả tổng tiền vào, ra, số dư, 20 dòng đầu, và mọi lỗi. Tệp sai vẫn là 200, chỗ sai nằm ở `errors[]`.
 - `POST /api/bank-statements/from-file?cashAccountId=&statementNo=&periodFrom=&periodTo=&openingBalance=&closingBalance=`: đọc rồi ghi.
 
 Thân là tệp thô, tối đa 1 MiB, **vẫn cần `Idempotency-Key`**. Không thêm ngoại lệ nào cho ADR 0030. Quyền `finance.bank-statement:create` như cũ.
@@ -46,7 +46,7 @@ Thân là tệp thô, tối đa 1 MiB, **vẫn cần `Idempotency-Key`**. Không
 ### 3.2 Cách đọc
 
 1. Tìm dòng đầu tiên có đủ các tiêu đề đã khai. Các dòng phía trên (tên ngân hàng, kỳ) bị bỏ qua.
-2. Đọc từng dòng tới dòng đầu tiên **không có ngày**. Phần còn lại (dòng cộng, chữ ký) bị bỏ qua và được đếm trong kết quả.
+2. Đọc từng dòng tới dòng đầu tiên **không có ngày**. Phần còn lại (dòng cộng, chữ ký) bị bỏ qua và được đếm trong kết quả. Thêm khi cài đặt: dòng không có ngày nằm **trước** giao dịch đầu (số dư đầu kỳ) cũng bị bỏ qua; dòng có ngày và số tiền nằm **sau** dòng không có ngày là lỗi, để không âm thầm mất giao dịch khi tệp chen dòng giữa các trang.
 3. Một dòng có cả ghi nợ lẫn ghi có, không có số nào, hoặc số lẻ là lỗi.
 4. Mọi lỗi báo một lần, kèm số dòng của tệp, tối đa 50 lỗi.
 

@@ -7,6 +7,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.TenantEntity;
 
@@ -36,6 +39,11 @@ public class BankStatement extends TenantEntity {
     @Column(name = "closing_balance", nullable = false, updatable = false, precision = 19, scale = 0)
     private BigDecimal closingBalance;
 
+    /** SHA-256 của tệp đã nạp; trống khi sao kê gửi qua JSON. */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "file_sha256", updatable = false, length = 64)
+    private @Nullable String fileSha256;
+
     /** Dành cho JPA. */
     protected BankStatement() {
         this.cashAccountId = new UUID(0L, 0L);
@@ -52,13 +60,15 @@ public class BankStatement extends TenantEntity {
             LocalDate periodFrom,
             LocalDate periodTo,
             BigDecimal openingBalance,
-            BigDecimal closingBalance) {
+            BigDecimal closingBalance,
+            @Nullable String fileSha256) {
         this.cashAccountId = Objects.requireNonNull(cashAccountId, "cashAccountId");
         this.statementNo = Objects.requireNonNull(statementNo, "statementNo");
         this.periodFrom = Objects.requireNonNull(periodFrom, "periodFrom");
         this.periodTo = Objects.requireNonNull(periodTo, "periodTo");
         this.openingBalance = Amounts.vnd(Objects.requireNonNull(openingBalance, "openingBalance"));
         this.closingBalance = Amounts.vnd(Objects.requireNonNull(closingBalance, "closingBalance"));
+        this.fileSha256 = fileSha256;
     }
 
     public UUID getCashAccountId() {

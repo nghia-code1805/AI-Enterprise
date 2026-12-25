@@ -238,6 +238,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Bước nạp dữ liệu mặc định của một module khi khởi tạo tenant (quy tắc hạch toán mặc định của accounting; ADR 0035) | `TenantInitializer` | — | platform (`kernel`) |
 | Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |
 | Dòng sao kê ngân hàng | `BankStatementLine` | `fin.bank_statement_line` | finance |
+| Mẫu tệp sao kê của một quỹ | `StatementLayout` | `fin.statement_layout` | finance |
+| Tự khớp sao kê; lý do chưa khớp | `BankAutoMatchService`; `AutoMatchReason` | – | finance |
 | Ngân sách / khoản vay | `Budget` / `Loan` | `fin.budget`, `fin.loan` | finance |
 
 **Vòng đời chứng từ** ([mục 1](spec/01-tom-tat-gia-dinh.md), nguyên tắc 5): Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ = `DRAFT → PENDING_APPROVAL → APPROVED → POSTED` (dự kiến). Sửa chứng từ đã ghi sổ bằng chứng từ đảo, không có trạng thái "đã xóa".

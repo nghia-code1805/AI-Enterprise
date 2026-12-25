@@ -38,4 +38,5 @@ Chi tiết ở [bản thiết kế lát 2](../phases/gd5/thiet-ke-lat-2.md). Cá
 
 - **Quyết định 3:** thêm đường nạp tệp `.xlsx`, `.csv` theo mẫu cột khai cho từng quỹ. Tệp tối đa 1 MiB và vẫn cần `Idempotency-Key`. Dòng thiếu số tham chiếu thì kỳ không được chồng lên sao kê đã nạp.
 - **Quyết định 4:** thêm tự khớp khi nội dung có số chứng từ, hoặc số tham chiếu ngân hàng ghi trên phiếu thu trùng số tham chiếu của dòng, và chỉ đúng một phiếu thỏa. Vẫn không tự khớp theo số tiền và ngày. Một dòng khớp được cả một lệnh chuyển tiền ([ADR 0061](0061-lenh-chuyen-tien.md)); nhiều dòng khớp được một phiếu chi lương hoặc tạm ứng.
+- **Dấu vết:** dòng đã khớp mang `match_method` (`AUTO`, `MANUAL`). Phiếu nhận nhiều dòng thì dòng mang `match_shared`, chỉ mục "một phiếu một dòng" bỏ qua các dòng này; tổng không vượt số tiền phiếu do service kiểm dưới khóa.
 - **Đường thứ ba:** gateway lấy sao kê qua việc tích hợp `BANK_STATEMENT_FETCH`; mới có bản giả lập.

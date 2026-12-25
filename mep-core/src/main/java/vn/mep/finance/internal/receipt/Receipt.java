@@ -48,6 +48,10 @@ public class Receipt extends DocumentEntity {
     @Column(name = "description", nullable = false)
     private String description;
 
+    /** Số tham chiếu giao dịch trên báo có của ngân hàng; dấu hiệu tự khớp với sao kê. */
+    @Column(name = "bank_ref", length = 100)
+    private @Nullable String bankRef;
+
     /** Dòng phân bổ; nạp lười, lưu và xóa theo phiếu. */
     @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReceiptLine> lines = new ArrayList<>();
@@ -60,7 +64,8 @@ public class Receipt extends DocumentEntity {
             UUID customerId,
             String payerName,
             BigDecimal amount,
-            String description) {
+            String description,
+            @Nullable String bankRef) {
 
         Header {
             Objects.requireNonNull(orgUnitId, "orgUnitId");
@@ -90,6 +95,7 @@ public class Receipt extends DocumentEntity {
         this.payerName = header.payerName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
+        this.bankRef = header.bankRef();
         replaceLines(lines);
     }
 
@@ -121,6 +127,10 @@ public class Receipt extends DocumentEntity {
         content.put("payerName", payerName);
         content.put("amount", amount);
         content.put("description", description);
+        // Chỉ có khi dùng tới: phiếu ghi sổ trước khi có trường này giữ nguyên mã băm.
+        if (bankRef != null) {
+            content.put("bankRef", bankRef);
+        }
         content.put(
                 "lines", sortedLines().stream().map(ReceiptLine::contentForHash).toList());
         return content;
@@ -144,6 +154,10 @@ public class Receipt extends DocumentEntity {
 
     public String getDescription() {
         return description;
+    }
+
+    public @Nullable String getBankRef() {
+        return bankRef;
     }
 
     /** Dòng theo số dòng (chỉ đọc). */
@@ -173,6 +187,7 @@ public class Receipt extends DocumentEntity {
         this.payerName = header.payerName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
+        this.bankRef = header.bankRef();
     }
 
     /**

@@ -136,6 +136,9 @@ public class ReceiptController {
                 request.payerName().strip(),
                 Objects.requireNonNull(request.amount(), "amount"),
                 request.description().strip(),
+                request.bankRef() == null || request.bankRef().isBlank()
+                        ? null
+                        : request.bankRef().strip(),
                 request.lines().stream()
                         .map(line -> new ReceiptService.Allocation(
                                 line.settleDocType().strip(),
@@ -176,6 +179,7 @@ public class ReceiptController {
                 receipt.getAmount(),
                 receipt.unallocatedAmount(),
                 receipt.getDescription(),
+                receipt.getBankRef(),
                 receipt.sortedLines().stream()
                         .map(line -> new ReceiptLineView(
                                 line.getLineNo(), line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
@@ -192,6 +196,7 @@ public class ReceiptController {
             @NotBlank @Size(max = 200) String payerName,
             @NotNull BigDecimal amount,
             @NotBlank @Size(max = 1000) String description,
+            @Nullable @Size(max = 100) String bankRef,
             @NotNull @Size(max = 200) List<@NotNull @Valid ReceiptAllocationRequest> lines) {}
 
     /** Một dòng phân bổ: chứng từ công nợ được đóng và số tiền đóng. */
@@ -234,6 +239,7 @@ public class ReceiptController {
             BigDecimal amount,
             BigDecimal unallocatedAmount,
             String description,
+            @Nullable String bankRef,
             List<ReceiptLineView> lines,
             long version) {}
 }
