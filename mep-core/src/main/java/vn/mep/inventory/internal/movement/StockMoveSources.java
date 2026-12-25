@@ -14,7 +14,7 @@ import vn.mep.platform.kernel.FieldViolation;
 
 /** Các bean {@link StockMoveSource} theo cặp (loại chứng từ nguồn, loại phiếu); hai bean cùng cặp thì lõi không khởi động (ADR 0051). */
 @Component
-class StockMoveSources {
+public class StockMoveSources {
 
     private final Map<String, Map<MoveType, StockMoveSource>> byType = new HashMap<>();
 
@@ -38,7 +38,7 @@ class StockMoveSources {
      *
      * @throws BusinessException {@code SOURCE_UNAVAILABLE} khi chưa có nguồn, {@code STOCK_MOVE_INVALID} khi phải nêu loại phiếu
      */
-    StockMoveSource require(String sourceDocType, @Nullable MoveType moveType) {
+    public StockMoveSource require(String sourceDocType, @Nullable MoveType moveType) {
         Map<MoveType, StockMoveSource> candidates = byType.getOrDefault(sourceDocType, Map.of());
         if (moveType == null && candidates.size() > 1) {
             throw new BusinessException(

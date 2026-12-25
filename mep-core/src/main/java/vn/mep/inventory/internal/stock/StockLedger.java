@@ -207,6 +207,18 @@ public class StockLedger {
     }
 
     /**
+     * Đổi vị trí của {@code quantity} trong cùng kho (chuyển ô, ADR 0046): tồn, giá trị, lớp giá và phần đang giữ của kho không đổi.
+     * Dòng tồn phải đã khóa ({@link #lock}), nên không xen giữa một phiếu đang ghi sổ.
+     *
+     * @throws BusinessException {@code INSUFFICIENT_STOCK}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void moveWithin(Place from, @Nullable UUID toLocationId, boolean serial, BigDecimal quantity, String what) {
+        takeFromPlace(from, quantity, InventoryErrorCode.INSUFFICIENT_STOCK, what);
+        putToPlace(new Place(from.itemId(), from.warehouseId(), toLocationId, from.lotId()), serial, quantity);
+    }
+
+    /**
      * Hoàn một lần nhập đã ghi sổ (ghi sổ phiếu đảo của dòng nhập, hoặc phía kho đến của phiếu chuyển): trừ đúng số lượng và
      * giá trị của dòng gốc. Không lấn hàng đang giữ; bình quân: tồn về 0 thì giá trị phải về đúng 0 và giá trị không âm; FIFO:
      * mọi lớp do dòng gốc tạo phải còn nguyên.

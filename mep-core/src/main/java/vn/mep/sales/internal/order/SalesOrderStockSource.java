@@ -88,7 +88,8 @@ class SalesOrderStockSource implements StockMoveSource {
                     ? BigDecimal.ZERO
                     : Amounts.divide(
                             remainingBase.multiply(line.quantity()), line.baseQuantity(), Amounts.QUANTITY_SCALE);
-            lines.add(new SourceDraft.Line(line.id(), line.itemId(), line.uomId(), remaining, null));
+            lines.add(SourceDraft.Line.ofIssue(
+                    line.id(), line.itemId(), line.uomId(), remaining, remainingBase.max(BigDecimal.ZERO)));
         }
         return new SourceDraft(order.warehouseId(), StockPartnerType.CUSTOMER, order.customerId(), lines);
     }

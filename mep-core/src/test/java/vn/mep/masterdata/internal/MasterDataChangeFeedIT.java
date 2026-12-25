@@ -73,7 +73,7 @@ class MasterDataChangeFeedIT {
         assertThat(announced(tenant, "md.warehouse", warehouse.requireId())).isEqualTo(1);
 
         Location zone =
-                as(tenant, () -> locations.create(warehouse.requireId(), "Z1", "Khu 1", LocationType.ZONE, null));
+                as(tenant, () -> locations.create(warehouse.requireId(), "Z1", "Khu 1", LocationType.ZONE, null, null));
         assertThat(announced(tenant, "md.location", zone.requireId())).isEqualTo(1);
     }
 

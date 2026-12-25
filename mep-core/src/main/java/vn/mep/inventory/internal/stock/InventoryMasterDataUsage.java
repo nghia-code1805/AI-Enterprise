@@ -101,6 +101,9 @@ class InventoryMasterDataUsage implements MasterDataUsage {
                         > 0) {
                     reasons.add("Vị trí còn biên bản kiểm kê chưa ghi sổ.");
                 }
+                if (count("select count(*) from inv.item_warehouse_setting where fixed_location_id = :id", id) > 0) {
+                    reasons.add("Vị trí đang là ô cố định của mặt hàng.");
+                }
             }
             default -> {
                 // Khách hàng, nhà cung cấp: kho không chặn.

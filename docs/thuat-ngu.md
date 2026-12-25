@@ -89,6 +89,11 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Hàng bán bị trả lại, giảm giá sau bán (`SALES_RETURN`, số `TL`; GĐ 2 lát 5) | `SalesReturn`, `SalesReturnLine` | `sal.sales_return`, `sal.sales_return_line` | sales |
 | Hàng trả lại đã về kho | — | `sal.return_receipt_line` | sales |
 | Biên bản kiểm kê kho (`STOCK_COUNT`, số `KK`; duyệt đủ hai cấp thì tự điều chỉnh tồn; GĐ 2 lát 5) | `StockCount`, `StockCountLine` | `inv.stock_count`, `inv.stock_count_line` | inventory |
+| Chuyển ô trong cùng kho (một người làm, có hiệu lực ngay, không đổi giá trị; GĐ 5 lát 5) | `BinTransfer` | `inv.bin_transfer` | inventory |
+| Cấu hình mặt hàng theo kho: ô cố định, tồn tối thiểu, số ngày báo trước hạn dùng | `ItemWarehouseSetting` | `inv.item_warehouse_setting` | inventory |
+| Gợi ý lấy hàng (lô hết hạn trước, rồi lô nhập trước) / gợi ý ô cất hàng | `PickSuggestionService` / `PutAwayService` | (tính lúc xem) | inventory |
+| Dòng xuất lấy lô khác lô phải lấy trước | `LotIssue` (`SKIPPED_EARLIER`, `EXPIRED`), `LotDeviation` | `inv.stock_move_line.lot_issue`, `skipped_lot_id` | inventory |
+| Thứ tự đi lấy hàng của vị trí | `Location.pickOrder`, `StorageLocation` | `md.location.pick_order` | masterdata |
 | Đối chiếu tồn kho – sổ cái (giá trị tồn theo nhóm hàng so với số dư 152–157, tính lúc xem; GĐ 2 lát 6) | `InventoryReconciliation`, `InventoryApi.valuation` | (không có bảng) | accounting |
 | Đơn bán, đơn mua đang dở đầu kỳ (phần chưa giao, chưa nhận của đơn ở sổ cũ, nhập từ tệp; GĐ 2 lát 6) | `openingRef`, `isOpening()` của `SalesOrder`, `PurchaseOrder` | cột `opening_ref` của `sal.sales_order`, `pur.purchase_order` | sales, purchasing |
 | Lệnh sản xuất đang làm đầu kỳ (phần chưa nhập kho của lệnh ở sổ cũ, nhập từ tệp; GĐ 3 lát 6) | `openingRef`, `isOpening()` của `ProductionOrder` | cột `opening_ref` của `mfg.production_order` | manufacturing |

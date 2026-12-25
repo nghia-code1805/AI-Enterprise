@@ -3,6 +3,7 @@ package vn.mep.masterdata;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -171,6 +172,12 @@ public interface MasterDataApi {
 
     /** Vị trí của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
     Optional<LocationInfo> location(UUID locationId);
+
+    /**
+     * Mọi vị trí của kho (mọi trạng thái), theo đường đi lấy hàng: thứ tự khai trước, vị trí không khai đứng sau theo mã khu, kệ, ô
+     * (GĐ 5 lát 5). Không khóa dòng.
+     */
+    List<StorageLocation> storageLocations(UUID warehouseId);
 
     /**
      * Hệ số quy đổi {@code uomId} sang đơn vị cơ sở của mặt hàng: 1 {@code uomId} = hệ số đơn vị cơ sở. Đơn vị cơ sở trả 1;

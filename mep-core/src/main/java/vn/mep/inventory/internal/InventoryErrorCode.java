@@ -35,7 +35,16 @@ public enum InventoryErrorCode implements ErrorCode {
     STOCK_COUNT_INVALID("MEP-INV-STOCK-COUNT-INVALID", 422, "Biên bản kiểm kê không hợp lệ"),
 
     /** Tồn hệ thống đã đổi sau khi chép vào biên bản kiểm kê. */
-    STOCK_COUNT_STALE("MEP-INV-STOCK-COUNT-STALE", 409, "Số hệ thống của biên bản kiểm kê đã cũ");
+    STOCK_COUNT_STALE("MEP-INV-STOCK-COUNT-STALE", 409, "Số hệ thống của biên bản kiểm kê đã cũ"),
+
+    /** Lần chuyển ô sai: vị trí không thuộc kho, hai đầu trùng nhau, thiếu lô, số lượng quy đổi bằng 0. */
+    BIN_TRANSFER_INVALID("MEP-INV-BIN-TRANSFER-INVALID", 422, "Lần chuyển ô không hợp lệ"),
+
+    /** Phần hàng muốn chuyển đã được phiếu chờ duyệt chọn ở đúng ô và lô đó. */
+    BIN_TRANSFER_CONFLICT("MEP-INV-BIN-TRANSFER-CONFLICT", 409, "Hàng ở ô này đang chờ xuất"),
+
+    /** Cấu hình mặt hàng theo kho sai: ô cố định không dùng được, báo trước hạn dùng cho mặt hàng không có hạn. */
+    ITEM_SETTING_INVALID("MEP-INV-ITEM-SETTING-INVALID", 422, "Cấu hình mặt hàng theo kho không hợp lệ");
 
     private final String code;
     private final int httpStatus;

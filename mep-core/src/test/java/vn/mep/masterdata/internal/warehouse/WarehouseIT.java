@@ -285,20 +285,20 @@ class WarehouseIT {
                 tenant,
                 keeper,
                 plantOne.requireId(),
-                () -> locations.create(own.requireId(), "A", "Khu A", LocationType.ZONE, null),
+                () -> locations.create(own.requireId(), "A", "Khu A", LocationType.ZONE, null, null),
                 keeperPermissions);
         AsTenantUser.callWithScopedGrants(
                 tenant,
                 keeper,
                 plantOne.requireId(),
-                () -> locations.create(underOwn.requireId(), "A", "Khu A", LocationType.ZONE, null),
+                () -> locations.create(underOwn.requireId(), "A", "Khu A", LocationType.ZONE, null, null),
                 keeperPermissions);
         assertCode(
                 () -> AsTenantUser.callWithScopedGrants(
                         tenant,
                         keeper,
                         plantOne.requireId(),
-                        () -> locations.create(other.requireId(), "A", "Khu A", LocationType.ZONE, null),
+                        () -> locations.create(other.requireId(), "A", "Khu A", LocationType.ZONE, null, null),
                         keeperPermissions),
                 CommonErrorCode.FORBIDDEN);
 
@@ -310,7 +310,7 @@ class WarehouseIT {
                         keeper,
                         plantOne.requireId(),
                         () -> locations.update(
-                                foreign.requireId(), foreign.getVersion(), "Đổi tên", null, MasterStatus.ACTIVE),
+                                foreign.requireId(), foreign.getVersion(), "Đổi tên", null, MasterStatus.ACTIVE, null),
                         keeperPermissions),
                 CommonErrorCode.FORBIDDEN);
         assertThat(AsTenantUser.callWithScopedGrants(
@@ -318,7 +318,12 @@ class WarehouseIT {
                                 keeper,
                                 plantOne.requireId(),
                                 () -> locations.update(
-                                        zone.requireId(), zone.getVersion(), "Khu A (đổi)", null, MasterStatus.ACTIVE),
+                                        zone.requireId(),
+                                        zone.getVersion(),
+                                        "Khu A (đổi)",
+                                        null,
+                                        MasterStatus.ACTIVE,
+                                        null),
                                 keeperPermissions)
                         .getName())
                 .isEqualTo("Khu A (đổi)");
@@ -329,7 +334,7 @@ class WarehouseIT {
                         tenant,
                         keeper,
                         workshop.requireId(),
-                        () -> locations.create(own.requireId(), "C", "Khu C", LocationType.ZONE, null),
+                        () -> locations.create(own.requireId(), "C", "Khu C", LocationType.ZONE, null, null),
                         keeperPermissions),
                 CommonErrorCode.FORBIDDEN);
 
@@ -338,7 +343,7 @@ class WarehouseIT {
                 tenant,
                 keeper,
                 null,
-                () -> locations.create(other.requireId(), "D", "Khu D", LocationType.ZONE, null),
+                () -> locations.create(other.requireId(), "D", "Khu D", LocationType.ZONE, null, null),
                 keeperPermissions);
         assertThat(AsTenantUser.callWithScopedGrants(
                         tenant,
@@ -366,7 +371,7 @@ class WarehouseIT {
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant,
-                        () -> locations.create(warehouse.requireId(), "A", "A", LocationType.ZONE, null),
+                        () -> locations.create(warehouse.requireId(), "A", "A", LocationType.ZONE, null, null),
                         "masterdata.location:read"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(tenant, () -> locations.page(null, PageRequest.of(0, 5))))
@@ -429,14 +434,14 @@ class WarehouseIT {
     }
 
     private Location location(UUID tenant, Warehouse warehouse, String code, LocationType type, UUID parent) {
-        return as(tenant, () -> locations.create(warehouse.requireId(), code, "Vị trí " + code, type, parent));
+        return as(tenant, () -> locations.create(warehouse.requireId(), code, "Vị trí " + code, type, parent, null));
     }
 
     private Location setLocationStatus(UUID tenant, Location location, MasterStatus status) {
         return as(tenant, () -> {
             Location current = locations.get(location.requireId());
             return locations.update(
-                    current.requireId(), current.getVersion(), current.getName(), current.getParentId(), status);
+                    current.requireId(), current.getVersion(), current.getName(), current.getParentId(), status, null);
         });
     }
 

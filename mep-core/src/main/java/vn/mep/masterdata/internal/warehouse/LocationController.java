@@ -1,6 +1,8 @@
 package vn.mep.masterdata.internal.warehouse;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -63,7 +65,8 @@ public class LocationController {
                 request.code(),
                 request.name().strip(),
                 request.locationType(),
-                request.parentId());
+                request.parentId(),
+                request.pickOrder());
         return ResponseEntity.created(URI.create("/api/locations/" + location.requireId()))
                 .eTag(ETags.of(location))
                 .body(view(location));
@@ -75,7 +78,12 @@ public class LocationController {
             @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
             @Valid @RequestBody LocationUpdateRequest request) {
         Location location = service.update(
-                id, ETags.parseIfMatch(ifMatch), request.name().strip(), request.parentId(), request.status());
+                id,
+                ETags.parseIfMatch(ifMatch),
+                request.name().strip(),
+                request.parentId(),
+                request.status(),
+                request.pickOrder());
         return ResponseEntity.ok().eTag(ETags.of(location)).body(view(location));
     }
 
@@ -87,7 +95,8 @@ public class LocationController {
                 location.getName(),
                 location.getLocationType(),
                 location.getParentId(),
-                location.getStatus());
+                location.getStatus(),
+                location.getPickOrder());
     }
 
     public record LocationCreateRequest(
@@ -98,13 +107,15 @@ public class LocationController {
 
             @NotBlank @Size(max = 200) String name,
             @NotNull LocationType locationType,
-            @Nullable UUID parentId) {}
+            @Nullable UUID parentId,
+            @Nullable @Min(0) @Max(1_000_000) Integer pickOrder) {}
 
-    /** Thay nguyên tên, vị trí cha và trạng thái (mã, kho và loại không đổi). */
+    /** Thay nguyên tên, vị trí cha, trạng thái và thứ tự đi lấy hàng (mã, kho và loại không đổi). */
     public record LocationUpdateRequest(
             @NotBlank @Size(max = 200) String name,
             @Nullable UUID parentId,
-            @NotNull MasterStatus status) {}
+            @NotNull MasterStatus status,
+            @Nullable @Min(0) @Max(1_000_000) Integer pickOrder) {}
 
     public record LocationView(
             UUID id,
@@ -113,5 +124,6 @@ public class LocationController {
             String name,
             LocationType locationType,
             @Nullable UUID parentId,
-            MasterStatus status) {}
+            MasterStatus status,
+            @Nullable Integer pickOrder) {}
 }

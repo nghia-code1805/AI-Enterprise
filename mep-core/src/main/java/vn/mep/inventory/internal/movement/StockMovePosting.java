@@ -20,6 +20,7 @@ import vn.mep.inventory.events.OverheadMaterialIssued;
 import vn.mep.inventory.events.StockTransferred;
 import vn.mep.inventory.internal.stock.CostingMethod;
 import vn.mep.inventory.internal.stock.Lot;
+import vn.mep.inventory.internal.stock.LotAge;
 import vn.mep.inventory.internal.stock.Lots;
 import vn.mep.inventory.internal.stock.StockLedger;
 import vn.mep.inventory.internal.stock.StockLedger.BalanceKey;
@@ -46,14 +47,21 @@ class StockMovePosting {
     private final StockLedger ledger;
     private final MasterDataApi masterData;
     private final Lots lots;
+    private final LotChecks lotChecks;
     private final PlatformApi platform;
     private final StockDateGuard dates;
 
     StockMovePosting(
-            StockLedger ledger, MasterDataApi masterData, Lots lots, PlatformApi platform, StockDateGuard dates) {
+            StockLedger ledger,
+            MasterDataApi masterData,
+            Lots lots,
+            LotChecks lotChecks,
+            PlatformApi platform,
+            StockDateGuard dates) {
         this.ledger = ledger;
         this.masterData = masterData;
         this.lots = lots;
+        this.lotChecks = lotChecks;
         this.platform = platform;
         this.dates = dates;
     }
@@ -154,6 +162,10 @@ class StockMovePosting {
                     amountOf(line),
                     from.id(),
                     from.type() == WarehouseType.CONSIGNMENT));
+        }
+        for (LotChecks.Finding finding : lotChecks.of(move, true)) {
+            LotAge skipped = finding.skipped();
+            finding.line().recordLotIssue(finding.issue(), skipped == null ? null : skipped.lotId());
         }
         if (move.direction() == MoveDirection.TRANSFER) {
             publishTransfer(move, from, Objects.requireNonNull(to, "to"), lines, items);

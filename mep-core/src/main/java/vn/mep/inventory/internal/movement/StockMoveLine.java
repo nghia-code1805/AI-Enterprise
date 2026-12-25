@@ -2,6 +2,8 @@ package vn.mep.inventory.internal.movement;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -13,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.inventory.internal.stock.LotIssue;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentLine;
@@ -138,6 +141,13 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
     @Column(name = "allocation_expense_account", length = 20)
     private @Nullable String allocationExpenseAccount;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lot_issue")
+    private @Nullable LotIssue lotIssue;
+
+    @Column(name = "skipped_lot_id")
+    private @Nullable UUID skippedLotId;
+
     protected StockMoveLine() {
         this.itemId = new UUID(0, 0);
         this.uomId = new UUID(0, 0);
@@ -222,6 +232,25 @@ public class StockMoveLine extends TenantEntity implements DocumentLine {
     void valuate(BigDecimal value) {
         this.amount = Amounts.vnd(value);
         this.unitCost = Amounts.divide(this.amount, quantity, Amounts.UNIT_PRICE_SCALE);
+    }
+
+    /**
+     * Ghi nhận dòng xuất đã lấy lô khác lô phải lấy trước (thiết kế GĐ 5 lát 5 mục 4.4); gọi lúc ghi sổ, như {@link #valuate}. Không vào mã
+     * băm: đây là nhận xét của hệ thống về phiếu, không phải nội dung người lập ký.
+     *
+     * @param skipped lô bị bỏ qua, chỉ khi {@code issue} là {@code SKIPPED_EARLIER}
+     */
+    void recordLotIssue(LotIssue issue, @Nullable UUID skipped) {
+        this.lotIssue = issue;
+        this.skippedLotId = skipped;
+    }
+
+    public @Nullable LotIssue getLotIssue() {
+        return lotIssue;
+    }
+
+    public @Nullable UUID getSkippedLotId() {
+        return skippedLotId;
     }
 
     /** Nơi chịu chi phí; chỉ dòng xuất dùng chung. */

@@ -34,6 +34,9 @@ public class Location extends TenantEntity {
     @Column(name = "parent_id")
     private @Nullable UUID parentId;
 
+    @Column(name = "pick_order")
+    private @Nullable Integer pickOrder;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private MasterStatus status;
@@ -47,12 +50,19 @@ public class Location extends TenantEntity {
         this.status = MasterStatus.ACTIVE;
     }
 
-    public Location(UUID warehouseId, String code, String name, LocationType locationType, @Nullable UUID parentId) {
+    public Location(
+            UUID warehouseId,
+            String code,
+            String name,
+            LocationType locationType,
+            @Nullable UUID parentId,
+            @Nullable Integer pickOrder) {
         this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
         this.code = Objects.requireNonNull(code, "code");
         this.name = Objects.requireNonNull(name, "name");
         this.locationType = Objects.requireNonNull(locationType, "locationType");
         this.parentId = parentId;
+        this.pickOrder = pickOrder;
         this.status = MasterStatus.ACTIVE;
     }
 
@@ -76,13 +86,20 @@ public class Location extends TenantEntity {
         return parentId;
     }
 
+    /** Thứ tự đi lấy hàng, số nhỏ trước; trống thì đứng sau, xếp theo mã. */
+    public @Nullable Integer getPickOrder() {
+        return pickOrder;
+    }
+
     public MasterStatus getStatus() {
         return status;
     }
 
-    public void update(String newName, @Nullable UUID newParentId, MasterStatus newStatus) {
+    public void update(
+            String newName, @Nullable UUID newParentId, MasterStatus newStatus, @Nullable Integer newPickOrder) {
         this.name = Objects.requireNonNull(newName, "newName");
         this.parentId = newParentId;
+        this.pickOrder = newPickOrder;
         this.status = Objects.requireNonNull(newStatus, "newStatus");
     }
 }

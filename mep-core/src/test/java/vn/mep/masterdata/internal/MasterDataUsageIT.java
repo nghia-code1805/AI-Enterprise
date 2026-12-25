@@ -190,8 +190,8 @@ class MasterDataUsageIT {
         UUID orgUnit = TenantFixtures.ensureOrgUnit(tenant, UUID.randomUUID());
         Warehouse warehouse =
                 as(tenant, () -> warehouses.create("SD-KHO1", "Kho đang dùng", WarehouseType.STANDARD, orgUnit, null));
-        Location location =
-                as(tenant, () -> locations.create(warehouse.requireId(), "SD-A", "Khu A", LocationType.ZONE, null));
+        Location location = as(
+                tenant, () -> locations.create(warehouse.requireId(), "SD-A", "Khu A", LocationType.ZONE, null, null));
         probe.mark(MasterDataKind.LOCATION, location.requireId(), UsageCheck.DEACTIVATE, "Còn tồn ở vị trí");
         // kho có vị trí đang dùng bị chặn trước bằng HAS_ACTIVE_CHILDREN, nên thử ở một kho chưa có vị trí
         Warehouse empty = as(
@@ -201,7 +201,12 @@ class MasterDataUsageIT {
         assertInUse(() -> as(
                 tenant,
                 () -> locations.update(
-                        location.requireId(), location.getVersion(), location.getName(), null, MasterStatus.INACTIVE)));
+                        location.requireId(),
+                        location.getVersion(),
+                        location.getName(),
+                        null,
+                        MasterStatus.INACTIVE,
+                        null)));
         assertInUse(() -> as(
                 tenant,
                 () -> warehouses.update(

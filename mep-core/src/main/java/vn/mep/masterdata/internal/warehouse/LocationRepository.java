@@ -19,6 +19,8 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
 
     boolean existsByParentIdAndStatus(UUID parentId, MasterStatus status);
 
+    Optional<Location> findByWarehouseIdAndCodeIgnoreCase(UUID warehouseId, String code);
+
     Page<Location> findByWarehouseId(UUID warehouseId, Pageable pageable);
 
     /** Nạp và khóa dòng vị trí (FOR UPDATE): ngừng dùng vị trí xếp hàng với phiếu kho đang chọn nó (khóa chia sẻ). */

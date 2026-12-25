@@ -254,6 +254,9 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-INV-COSTING-POLICY-LOCKED` | 409 | Không đổi được phương pháp giá xuất kho | Đổi giữa bình quân di động và FIFO khi năm hiện tại đã có phiếu kho ghi sổ (nhất quán trong niên độ). | Đổi từ đầu năm sau, trước phiếu kho đầu tiên. |
 | `MEP-INV-STOCK-COUNT-INVALID` | 422 | Biên bản kiểm kê không hợp lệ | Lập, nhập số đếm hoặc trình biên bản: kho không dùng được hoặc là kho hàng gửi bán, dòng trùng chỗ để hàng, số đếm sai, còn dòng chưa đếm, hàng thừa của mặt hàng hết tồn thiếu đơn giá. | Sửa theo `errors[]`. |
 | `MEP-INV-STOCK-COUNT-STALE` | 409 | Số hệ thống của biên bản kiểm kê đã cũ | Trình hoặc duyệt biên bản khi tồn đã đổi (có phiếu kho ghi sổ) sau lúc chép số hệ thống. | Trả biên bản về nháp, chép lại (`POST …/recalculate`), đếm lại các dòng nêu ở `errors[]` rồi trình lại. |
+| `MEP-INV-BIN-TRANSFER-INVALID` | 422 | Lần chuyển ô không hợp lệ | Chuyển ô trong kho sai: kho không dùng được, ô không thuộc kho hoặc ô đến đã ngừng dùng, hai đầu trùng nhau, thiếu số lô hoặc lô không có, đơn vị tính không quy đổi được. `errors[]` theo dòng; không dòng nào được chuyển. | Sửa dòng bị báo. Ô trống là "chưa xếp ô". |
+| `MEP-INV-BIN-TRANSFER-CONFLICT` | 409 | Hàng ở ô này đang chờ xuất | Phần hàng muốn chuyển đã được phiếu xuất hoặc phiếu chuyển kho chờ duyệt chọn ở đúng ô và lô đó. | Chuyển số còn lại ghi trong `errors[]`, hoặc duyệt hay trả phiếu đó về nháp trước. |
+| `MEP-INV-ITEM-SETTING-INVALID` | 422 | Cấu hình mặt hàng theo kho không hợp lệ | Ô cố định không thuộc kho, đã ngừng dùng hoặc còn vị trí con; mặt hàng không lưu kho; đặt số ngày báo trước cho mặt hàng không có hạn dùng. | Chọn một ô đang dùng của kho; để trống số ngày báo trước. |
 
 ## Mã lỗi của mua hàng (nhóm `PUR`)
 

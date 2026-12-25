@@ -28,6 +28,7 @@ import vn.mep.inventory.StockMoveSource;
 import vn.mep.inventory.StockMoveView;
 import vn.mep.inventory.internal.InventoryErrorCode;
 import vn.mep.inventory.internal.stock.Lot;
+import vn.mep.inventory.internal.stock.LotIssue;
 import vn.mep.inventory.internal.stock.Lots;
 import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.ItemInfo;
@@ -42,6 +43,8 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.CursorPage;
+import vn.mep.platform.kernel.CursorQuery;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -69,6 +72,7 @@ public class StockMoveService {
     private final ObjectProvider<ReceiptInspection> inspection;
     private final MasterDataApi masterData;
     private final Lots lots;
+    private final LotChecks lotChecks;
     private final DocumentLifecycle lifecycle;
     private final PlatformApi platform;
     private final StepUp stepUp;
@@ -82,6 +86,7 @@ public class StockMoveService {
             ObjectProvider<ReceiptInspection> inspection,
             MasterDataApi masterData,
             Lots lots,
+            LotChecks lotChecks,
             DocumentLifecycle lifecycle,
             PlatformApi platform,
             StepUp stepUp,
@@ -93,6 +98,7 @@ public class StockMoveService {
         this.inspection = inspection;
         this.masterData = masterData;
         this.lots = lots;
+        this.lotChecks = lotChecks;
         this.lifecycle = lifecycle;
         this.platform = platform;
         this.stepUp = stepUp;
@@ -102,7 +108,8 @@ public class StockMoveService {
 
     /**
      * Một dòng do người dùng gửi. Phiếu lập tay: {@code itemId}, {@code uomId} bắt buộc, {@code sourceLineId} trống; phiếu lập
-     * từ nguồn: {@code sourceLineId} bắt buộc, mặt hàng, đơn vị và đơn giá lấy từ nguồn (gửi kèm thì bị từ chối).
+     * từ nguồn: {@code sourceLineId} bắt buộc, mặt hàng, đơn vị và đơn giá lấy từ nguồn (gửi kèm thì bị từ chối), trừ dòng xuất được nêu
+     * {@code uomId} là đơn vị cơ sở của mặt hàng.
      *
      * @param unitCost chỉ cho dòng nhập tồn đầu kỳ, và dòng phế liệu của lệnh sản xuất khi muốn đổi giá ước tính
      * @param lotNo    số lô hoặc serial; dòng nhập tạo lô mới khi chưa có, dòng xuất và chuyển phải trỏ lô đã có
@@ -239,12 +246,7 @@ public class StockMoveService {
             @Nullable DocumentStatus status,
             @Nullable UUID warehouseId,
             Pageable pageable) {
-        if (to.isBefore(from)) {
-            throw new BusinessException(
-                    CommonErrorCode.VALIDATION,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("to", "Ngày cuối phải không trước ngày đầu.")));
-        }
+        requireRange(from, to);
         return moves.page(from, to, direction == null ? null : direction.name(), status, warehouseId, pageable);
     }
 
@@ -555,6 +557,62 @@ public class StockMoveService {
         return lifecycle.history(find(id));
     }
 
+    /** Một dòng xuất lấy lô khác lô phải lấy trước. */
+    public record LotCheck(
+            UUID lineId,
+            int lineNo,
+            LotIssue issue,
+            @Nullable UUID skippedLotId,
+            @Nullable String skippedLotNo) {}
+
+    /**
+     * Các dòng của phiếu xuất lấy lô khác lô phải lấy trước, cho người duyệt xem; chỉ cảnh báo. Phiếu đã ghi sổ thì trả điều đã ghi nhận
+     * lúc đó, không xét lại.
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:read')")
+    @Transactional(readOnly = true)
+    public List<LotCheck> lotChecks(UUID id) {
+        StockMove move = find(id);
+        if (move.getStatus() == DocumentStatus.POSTED) {
+            List<LotCheck> recorded = new ArrayList<>();
+            for (StockMoveLine line : move.sortedLines()) {
+                LotIssue issue = line.getLotIssue();
+                if (issue != null) {
+                    UUID skipped = line.getSkippedLotId();
+                    recorded.add(new LotCheck(
+                            line.requireId(),
+                            line.getLineNo(),
+                            issue,
+                            skipped,
+                            skipped == null
+                                    ? null
+                                    : lots.byId(skipped).map(Lot::getLotNo).orElse(null)));
+                }
+            }
+            return recorded;
+        }
+        return lotChecks.of(move, false).stream()
+                .map(finding -> new LotCheck(
+                        finding.line().requireId(),
+                        finding.line().getLineNo(),
+                        finding.issue(),
+                        finding.skipped() == null ? null : finding.skipped().lotId(),
+                        finding.skipped() == null ? null : finding.skipped().lotNo()))
+                .toList();
+    }
+
+    /** Dòng xuất đã ghi sổ mà lấy lô khác lô phải lấy trước, ngày phiếu trong {@code [from, to]}, theo thứ tự lập. */
+    @PreAuthorize("hasAuthority('inventory.stock-move:read')")
+    @Transactional(readOnly = true)
+    public CursorPage<LotDeviation> lotDeviations(
+            LocalDate from, LocalDate to, @Nullable UUID warehouseId, CursorQuery cursor) {
+        requireRange(from, to);
+        return CursorPage.of(
+                moves.lotDeviations(from, to, warehouseId, cursor.after(), cursor.limitPlusOne()),
+                cursor.size(),
+                LotDeviation::lineId);
+    }
+
     /** Số lô theo id của các dòng, cho phản hồi. */
     @PreAuthorize("hasAuthority('inventory.stock-move:read')")
     @Transactional(readOnly = true)
@@ -692,18 +750,20 @@ public class StockMoveService {
                 return null;
             }
             boolean ownCost = moveType == MoveType.PRODUCTION_SCRAP;
-            if (itemId != null || uomId != null || (unitCost != null && !ownCost)) {
+            boolean inBaseUom = uomId != null && issuesInBaseUom(direction, uomId, sourceLine);
+            if (itemId != null || (uomId != null && !inBaseUom) || (unitCost != null && !ownCost)) {
                 violations.add(new FieldViolation(
                         path + "itemId", "Mặt hàng, đơn vị tính và đơn giá của dòng lấy từ chứng từ nguồn."));
             }
-            if (cappedBySource(moveType) && input.quantity().compareTo(sourceLine.quantity()) > 0) {
+            BigDecimal remaining = inBaseUom ? remainingBase(sourceLine) : sourceLine.quantity();
+            if (cappedBySource(moveType) && input.quantity().compareTo(remaining) > 0) {
                 violations.add(new FieldViolation(
-                        path + "quantity",
-                        "Vượt phần còn lại của dòng nguồn ("
-                                + sourceLine.quantity().toPlainString() + ")."));
+                        path + "quantity", "Vượt phần còn lại của dòng nguồn (" + remaining.toPlainString() + ")."));
             }
             itemId = sourceLine.itemId();
-            uomId = sourceLine.uomId();
+            if (!inBaseUom) {
+                uomId = sourceLine.uomId();
+            }
             if (!ownCost || unitCost == null) {
                 unitCost = sourceLine.unitCost();
             } else if (unitCost.signum() <= 0) {
@@ -903,6 +963,28 @@ public class StockMoveService {
         return account == null || orgUnit == null ? null : new OverheadUse(account, orgUnit, null, null, null);
     }
 
+    /**
+     * Dòng xuất lập từ nguồn được dùng đơn vị cơ sở thay cho đơn vị của nguồn (TK-70): một thùng 24 hộp thì lô còn 50 hộp không ghi trọn
+     * được theo thùng. Dòng nhập thì không, vì đơn giá đi theo đơn vị của nguồn.
+     */
+    private boolean issuesInBaseUom(MoveDirection direction, UUID uomId, SourceDraft.Line sourceLine) {
+        return direction == MoveDirection.ISSUE
+                && masterData
+                        .item(sourceLine.itemId())
+                        .map(item -> item.baseUomId().equals(uomId))
+                        .orElse(false);
+    }
+
+    private BigDecimal remainingBase(SourceDraft.Line line) {
+        BigDecimal base = line.baseQuantity();
+        return base != null
+                ? base
+                : masterData
+                        .uomFactor(line.itemId(), line.uomId())
+                        .map(factor -> Amounts.quantity(line.quantity().multiply(factor)))
+                        .orElse(BigDecimal.ZERO);
+    }
+
     private static boolean isExpenseAccount(String account) {
         return account.startsWith("627") || account.startsWith("641") || account.startsWith("642");
     }
@@ -1058,6 +1140,15 @@ public class StockMoveService {
                                         ? BigDecimal.ZERO
                                         : line.getRejectedBaseQuantity()))
                         .toList());
+    }
+
+    private static void requireRange(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION,
+                    "Khoảng ngày không hợp lệ.",
+                    List.of(new FieldViolation("to", "Ngày cuối phải không trước ngày đầu.")));
+        }
     }
 
     private StockMove find(UUID id) {

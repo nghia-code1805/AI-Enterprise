@@ -23,7 +23,7 @@ import vn.mep.platform.kernel.ImportTarget;
 
 /**
  * Nhập kho hàng loạt (ADR 0030): mỗi dòng tạo một kho qua {@code WarehouseService.create}; đơn vị sở hữu cho bằng mã đơn vị tổ chức
- * (đã có, đang dùng). Vị trí trong kho không nhập hàng loạt (làm tay, có lọc theo phạm vi đơn vị).
+ * (đã có, đang dùng). Vị trí trong kho nhập bằng {@link LocationImportTarget}.
  */
 @Component
 class WarehouseImportTarget implements ImportTarget {

@@ -12,6 +12,8 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
 
     boolean existsByCodeIgnoreCase(String code);
 
+    Optional<Warehouse> findByCodeIgnoreCase(String code);
+
     /** Nạp và khóa dòng kho (FOR UPDATE): sửa, ngừng dùng kho xếp hàng với việc đặt vị trí vào kho. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from Warehouse w where w.id = :id")

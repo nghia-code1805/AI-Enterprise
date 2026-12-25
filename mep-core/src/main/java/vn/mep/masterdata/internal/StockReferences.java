@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -15,6 +16,7 @@ import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.LocationInfo;
+import vn.mep.masterdata.StorageLocation;
 import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.WarehouseType;
@@ -108,6 +110,29 @@ public class StockReferences {
                         rs.getString("code"),
                         MasterStatus.ACTIVE.name().equals(rs.getString("status"))))
                 .optional();
+    }
+
+    /** Cây vị trí sâu tối đa ba cấp (khu, kệ, ô), nên đường dẫn mã chỉ cần nối hai cấp cha. */
+    @Transactional
+    public List<StorageLocation> storageLocations(UUID warehouseId) {
+        return jdbc.sql("""
+                        select l.id, l.code, l.status,
+                            l.status = 'ACTIVE' and not exists (
+                                select 1 from md.location child where child.parent_id = l.id and child.status = 'ACTIVE') as bin
+                        from md.location l
+                        left join md.location parent on parent.id = l.parent_id
+                        left join md.location root on root.id = parent.parent_id
+                        where l.warehouse_id = :warehouse
+                        order by l.pick_order nulls last,
+                            lower(concat_ws('/', root.code, parent.code, l.code)) collate "C", l.id
+                        """)
+                .param("warehouse", warehouseId)
+                .query((rs, n) -> new StorageLocation(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("code"),
+                        MasterStatus.ACTIVE.name().equals(rs.getString("status")),
+                        rs.getBoolean("bin")))
+                .list();
     }
 
     @Transactional

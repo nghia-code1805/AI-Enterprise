@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -50,6 +51,24 @@ interface StockMoveRepository extends JpaRepository<StockMove, UUID> {
                   where r.reversalOfId = m.id and r.status = vn.mep.platform.kernel.DocumentStatus.POSTED)
             """)
     List<OpeningLine> openingLines();
+
+    @Query("""
+            select new vn.mep.inventory.internal.movement.LotDeviation(
+                l.id, m.id, m.docNo, m.docDate, m.warehouseId, l.lineNo, l.itemId, l.lotId, lot.lotNo, l.baseQuantity,
+                l.lotIssue, l.skippedLotId, skipped.lotNo, m.createdBy)
+            from StockMoveLine l join l.stockMove m join Lot lot on lot.id = l.lotId
+                left join Lot skipped on skipped.id = l.skippedLotId
+            where l.lotIssue is not null and m.docDate between :from and :to
+              and (:warehouseId is null or m.warehouseId = :warehouseId)
+              and (:after is null or l.id > :after)
+            order by l.id
+            """)
+    List<LotDeviation> lotDeviations(
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to,
+            @Param("warehouseId") @Nullable UUID warehouseId,
+            @Param("after") @Nullable UUID after,
+            Limit limit);
 
     @Query("""
             select m from StockMove m

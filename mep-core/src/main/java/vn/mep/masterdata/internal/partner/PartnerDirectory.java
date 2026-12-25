@@ -3,6 +3,7 @@ package vn.mep.masterdata.internal.partner;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -19,6 +20,7 @@ import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.LocationInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.PartnerInfo;
+import vn.mep.masterdata.StorageLocation;
 import vn.mep.masterdata.SupplierBankAccountInfo;
 import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.WarehouseInfo;
@@ -282,6 +284,11 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public Optional<LocationInfo> location(UUID locationId) {
         return stock.location(locationId);
+    }
+
+    @Override
+    public List<StorageLocation> storageLocations(UUID warehouseId) {
+        return stock.storageLocations(warehouseId);
     }
 
     @Override

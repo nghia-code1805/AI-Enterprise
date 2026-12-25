@@ -32,6 +32,7 @@ import vn.mep.inventory.MoveType;
 import vn.mep.inventory.StockPartnerType;
 import vn.mep.inventory.internal.CostVisibility;
 import vn.mep.inventory.internal.InventoryErrorCode;
+import vn.mep.inventory.internal.stock.LotIssue;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.DocumentStatus;
@@ -176,6 +177,15 @@ public class StockMoveController {
         return service.history(id);
     }
 
+    /** Dòng của phiếu xuất lấy lô khác lô phải lấy trước, hoặc lô đã hết hạn: chỉ cảnh báo cho người duyệt. */
+    @GetMapping("/{id}/lot-checks")
+    public List<StockMoveLotCheckView> lotChecks(@PathVariable UUID id) {
+        return service.lotChecks(id).stream()
+                .map(check -> new StockMoveLotCheckView(
+                        check.lineId(), check.lineNo(), check.issue(), check.skippedLotId(), check.skippedLotNo()))
+                .toList();
+    }
+
     private ResponseEntity<StockMoveDetailView> created(StockMove move) {
         return ResponseEntity.created(URI.create(BASE_PATH + "/" + move.requireId()))
                 .eTag(ETags.of(move))
@@ -284,7 +294,9 @@ public class StockMoveController {
                                 line.getOriginalLineId(),
                                 line.getRejectedQuantity(),
                                 line.getInspectionNote(),
-                                line.getOverhead()))
+                                line.getOverhead(),
+                                line.getLotIssue(),
+                                line.getSkippedLotId()))
                         .toList());
     }
 
@@ -305,7 +317,7 @@ public class StockMoveController {
 
     /**
      * Một dòng gửi lên. Phiếu lập tay: {@code itemId}, {@code uomId} bắt buộc; phiếu từ nguồn: {@code sourceLineId} bắt buộc,
-     * mặt hàng, đơn vị, đơn giá theo nguồn. {@code unitCost} chỉ cho nhập tồn đầu kỳ và phế liệu thu hồi. {@code rejectedQuantity} (số không đạt
+     * mặt hàng, đơn vị, đơn giá theo nguồn; riêng dòng xuất được nêu {@code uomId} là đơn vị cơ sở của mặt hàng. {@code unitCost} chỉ cho nhập tồn đầu kỳ và phế liệu thu hồi. {@code rejectedQuantity} (số không đạt
      * kiểm tra đầu vào, không vào kho) và {@code inspectionNote} chỉ cho dòng nhập mua và nhập sản phẩm. Năm trường cuối chỉ cho
      * phiếu xuất dùng chung: tài khoản và đơn vị chịu chi phí, và lịch phân bổ khi tài khoản là 242.
      */
@@ -386,7 +398,16 @@ public class StockMoveController {
             @Nullable UUID originalLineId,
             @Nullable BigDecimal rejectedQuantity,
             @Nullable String inspectionNote,
-            @Nullable OverheadUse overhead) {}
+            @Nullable OverheadUse overhead,
+            @Nullable LotIssue lotIssue,
+            @Nullable UUID skippedLotId) {}
+
+    public record StockMoveLotCheckView(
+            UUID lineId,
+            int lineNo,
+            LotIssue lotIssue,
+            @Nullable UUID skippedLotId,
+            @Nullable String skippedLotNo) {}
 
     public record StockMoveDetailView(
             UUID id,

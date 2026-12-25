@@ -36,11 +36,13 @@ import vn.mep.accounting.internal.voucher.JournalVoucherService;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.internal.movement.StockMove;
 import vn.mep.inventory.internal.movement.StockMoveService;
+import vn.mep.inventory.internal.placement.PickSuggestionService;
 import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.WarehouseType;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.item.ItemService;
 import vn.mep.masterdata.internal.item.ItemType;
+import vn.mep.masterdata.internal.item.UomConversionService;
 import vn.mep.masterdata.internal.partner.CustomerService;
 import vn.mep.masterdata.internal.uom.UomService;
 import vn.mep.masterdata.internal.warehouse.WarehouseService;
@@ -110,6 +112,8 @@ class SalesIT {
     private static final String[] MASTER = {
         "masterdata.uom:create",
         "masterdata.item:create",
+        "masterdata.item:update",
+        "masterdata.uom-conversion:create",
         "masterdata.warehouse:create",
         "masterdata.customer:create",
         "accounting.period:create"
@@ -152,6 +156,12 @@ class SalesIT {
 
     @Autowired
     ItemService items;
+
+    @Autowired
+    UomConversionService conversions;
+
+    @Autowired
+    PickSuggestionService picks;
 
     @Autowired
     WarehouseService warehouses;
@@ -475,6 +485,111 @@ class SalesIT {
                                 .single()))
                 .as("nội dung băm của đơn bán và phiếu xuất ổn định qua lần nạp lại")
                 .isZero();
+    }
+
+    @Test
+    void anOrderInCartonsIsDeliveredInFullByTheSuggestionInBaseUnitsAcrossOddLots() {
+        Company c = withCreditLimit(company("TH"), "100000000");
+        UUID carton =
+                as(c, c.keeper(), () -> uoms.create("TH-THUNG", "Thùng", 2).requireId(), MASTER);
+        UUID milk = as(
+                c,
+                c.keeper(),
+                () -> {
+                    UUID id = items.create(
+                                    "TH-SUA", "Sữa", ItemType.MERCHANDISE, null, c.uom(), ItemTracking.LOT, false, null)
+                            .requireId();
+                    conversions.create(id, carton, new BigDecimal("24"));
+                    return id;
+                },
+                MASTER);
+        // Hai lô lẻ thùng: 50 / 24 không ghi được bằng bốn chữ số lẻ.
+        for (String[] lot : new String[][] {{"L1", "50"}, {"L2", "46"}}) {
+            StockMove receipt = as(
+                    c,
+                    c.keeper(),
+                    () -> moves.create(new StockMoveService.ManualInput(
+                            MoveType.OPENING,
+                            DAY,
+                            c.warehouse(),
+                            null,
+                            null,
+                            List.of(new StockMoveService.LineInput(
+                                    null,
+                                    milk,
+                                    c.uom(),
+                                    new BigDecimal(lot[1]),
+                                    new BigDecimal("100"),
+                                    null,
+                                    null,
+                                    lot[0],
+                                    null,
+                                    null)))),
+                    KEEPER);
+            as(c, c.keeper(), () -> moves.submit(receipt.requireId(), null), KEEPER);
+            as(c, c.manager(), () -> moves.approve(receipt.requireId(), 1, null, null), KEEPER);
+        }
+        SalesOrder draft = as(
+                c,
+                c.seller(),
+                () -> orders.create(new SalesOrderService.OrderContent(
+                        c.org(),
+                        DAY,
+                        c.customer(),
+                        c.warehouse(),
+                        null,
+                        "Bán sữa theo thùng",
+                        List.of(new SalesLinePricing.LineInput(
+                                milk, carton, new BigDecimal("4"), new BigDecimal("5000"), null)))),
+                SELLER);
+        as(c, c.seller(), () -> orders.submit(draft.requireId(), null), SELLER);
+        UUID line = approveOrder(c, c.manager(), draft.requireId())
+                .sortedLines()
+                .get(0)
+                .requireId();
+        assertOrderLine(c, line, "96", "0");
+
+        PickSuggestionService.Suggestion suggestion = as(
+                c, c.keeper(), () -> picks.forSource(SalesOrder.DOCUMENT_TYPE, draft.requireId(), null, null), KEEPER);
+        assertThat(suggestion.lines())
+                .extracting(PickSuggestionService.Pick::quantity)
+                .usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("50"), new BigDecimal("46"));
+        StockMove delivery = as(
+                c,
+                c.keeper(),
+                () -> moves.createFromSource(new StockMoveService.SourceInput(
+                        SalesOrder.DOCUMENT_TYPE,
+                        draft.requireId(),
+                        DAY,
+                        null,
+                        suggestion.lines().stream()
+                                .map(pick -> new StockMoveService.LineInput(
+                                        pick.sourceLineId(),
+                                        null,
+                                        pick.uomId(),
+                                        pick.quantity(),
+                                        null,
+                                        pick.locationId(),
+                                        null,
+                                        pick.lotNo(),
+                                        null,
+                                        null))
+                                .toList())),
+                KEEPER);
+        as(c, c.keeper(), () -> moves.submit(delivery.requireId(), null), KEEPER);
+        as(c, c.manager(), () -> moves.approve(delivery.requireId(), 1, null, null), KEEPER);
+
+        assertOrderLine(c, line, "0", "96");
+        assertThat(reservedOf(c, milk, c.warehouse())).isEqualByComparingTo("0");
+        assertThat(as(
+                                c,
+                                c.keeper(),
+                                () -> picks.forSource(SalesOrder.DOCUMENT_TYPE, draft.requireId(), null, null),
+                                KEEPER)
+                        .demands())
+                .as("đơn đã giao đủ")
+                .isEmpty();
     }
 
     @Test

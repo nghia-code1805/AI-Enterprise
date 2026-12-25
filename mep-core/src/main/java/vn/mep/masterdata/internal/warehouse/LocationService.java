@@ -67,7 +67,13 @@ public class LocationService {
 
     @PreAuthorize("hasAuthority('masterdata.location:create')")
     @Transactional
-    public Location create(UUID warehouseId, String code, String name, LocationType type, @Nullable UUID parentId) {
+    public Location create(
+            UUID warehouseId,
+            String code,
+            String name,
+            LocationType type,
+            @Nullable UUID parentId,
+            @Nullable Integer pickOrder) {
         locks.lock(LOCK);
         Warehouse warehouse = warehouses.findForShare(warehouseId).orElseThrow(LocationService::warehouseInactive);
         if (warehouse.getStatus() != MasterStatus.ACTIVE) {
@@ -79,14 +85,20 @@ public class LocationService {
                     MasterDataErrorCode.CODE_TAKEN, "Mã vị trí \"" + code + "\" đã được dùng trong kho này");
         }
         requireParentFits(warehouseId, type, parentId);
-        Location saved = locations.saveAndFlush(new Location(warehouseId, code, name, type, parentId));
+        Location saved = locations.saveAndFlush(new Location(warehouseId, code, name, type, parentId, pickOrder));
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
     }
 
     @PreAuthorize("hasAuthority('masterdata.location:update')")
     @Transactional
-    public Location update(UUID id, long expectedVersion, String name, @Nullable UUID parentId, MasterStatus status) {
+    public Location update(
+            UUID id,
+            long expectedVersion,
+            String name,
+            @Nullable UUID parentId,
+            MasterStatus status,
+            @Nullable Integer pickOrder) {
         locks.lock(LOCK);
         Location location = locations.findById(id).orElseThrow(() -> MasterDataNotFound.of("vị trí", id));
         Warehouse owner =
@@ -116,7 +128,7 @@ public class LocationService {
             locations.findForUpdate(id);
             usage.requireDeactivatable(MasterDataKind.LOCATION, id, "vị trí \"" + location.getName() + "\"");
         }
-        location.update(name, parentId, status);
+        location.update(name, parentId, status, pickOrder);
         Location saved = locations.saveAndFlush(location);
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
