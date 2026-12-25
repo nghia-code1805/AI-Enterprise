@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -108,12 +109,14 @@ class FinancialStatementIT {
     void quarterOneStatementsMatchTheHandComputedFigures() throws Exception {
         Company company = company();
         createAccount(company, "6351", "Lãi vay phải trả", "635", "INTEREST");
-        bookQuarter(company, partners(company));
+        Partners partners = partners(company);
+        bookQuarter(company, partners);
         for (int month = 1; month <= 3; month++) {
             postClosingRun(company, month);
         }
 
         assertCashFlowReport(company);
+        assertLedgerBooks(company, partners);
         JsonNode b01 = statement(company, "B01", "2027-01-01", "2027-03-31");
         assertThat(b01.get("formCode").asString()).isEqualTo("B01-DN");
         assertThat(b01.get("official").asBoolean()).isFalse();
@@ -275,6 +278,115 @@ class FinancialStatementIT {
         StringBuilder text = new StringBuilder();
         for (String field : List.of("opening", "receipts", "payments", "internalIn", "internalOut", "closing")) {
             text.append(' ').append(amounts.get(field).asString());
+        }
+        return text.toString();
+    }
+
+    /** Mục 6 của docs/phases/gd5/data/README.md. */
+    private void assertLedgerBooks(Company company, Partners partners) throws Exception {
+        JsonNode trialBalance = ledgerBook(company, "S06", null, null);
+        List<String> accounts = new ArrayList<>();
+        for (JsonNode row : trialBalance.get("accounts")) {
+            assertThat(row.get("accountName").asString()).isNotBlank();
+            accounts.add(row.get("accountCode").asString() + sides(row, "opening", "turnover", "closing"));
+        }
+        assertThat(accounts)
+                .containsExactly(
+                        "111 0 0 63000000 25400000 37600000 0",
+                        "112 0 0 1454500000 506100000 948400000 0",
+                        "131 0 0 192500000 159500000 49500000 16500000",
+                        "1331 0 0 19000000 18000000 1000000 0",
+                        "1332 0 0 24000000 0 24000000 0",
+                        "156 0 0 150000000 111000000 39000000 0",
+                        "211 0 0 240000000 0 240000000 0",
+                        "2141 0 0 0 4000000 0 4000000",
+                        "242 0 0 36000000 3000000 33000000 0",
+                        "331 0 0 150000000 165000000 50000000 65000000",
+                        "33311 0 0 18500000 18500000 0 0",
+                        "3334 0 0 0 3100000 0 3100000",
+                        "334 0 0 20000000 40000000 0 20000000",
+                        "335 0 0 0 2500000 0 2500000",
+                        "3411 0 0 0 300000000 0 300000000",
+                        "41111 0 0 0 1000000000 0 1000000000",
+                        "4212 0 0 28600000 40000000 0 11400000",
+                        "511 0 0 185000000 185000000 0 0",
+                        "515 0 0 500000 500000 0 0",
+                        "521 0 0 5000000 5000000 0 0",
+                        "632 0 0 111000000 111000000 0 0",
+                        "6351 0 0 5000000 5000000 0 0",
+                        "6417 0 0 4000000 4000000 0 0",
+                        "6421 0 0 40000000 40000000 0 0",
+                        "6424 0 0 4000000 4000000 0 0",
+                        "6427 0 0 3000000 3000000 0 0",
+                        "711 0 0 2000000 2000000 0 0",
+                        "811 0 0 1000000 1000000 0 0",
+                        "82111 0 0 3100000 3100000 0 0",
+                        "911 0 0 211100000 211100000 0 0");
+        assertThat(sides(trialBalance, "opening", "turnover", "closing"))
+                .isEqualTo(" 0 0 2970800000 2970800000 1422500000 1422500000");
+
+        assertThat(bookLines(ledgerBook(company, "S31", null, partners.k1())))
+                .containsExactly(
+                        "2027-01-20 511 150000000 0 150000000 0",
+                        "2027-01-20 33311 15000000 0 165000000 0",
+                        "2027-02-15 112 0 110000000 55000000 0",
+                        "2027-02-20 521 0 5000000 50000000 0",
+                        "2027-02-20 33311 0 500000 49500000 0");
+        assertThat(bookLines(ledgerBook(company, "S31", null, partners.k2())))
+                .containsExactly(
+                        "2027-01-25 112 0 44000000 0 44000000",
+                        "2027-02-15 511 25000000 0 0 19000000",
+                        "2027-02-15 33311 2500000 0 0 16500000");
+        JsonNode cash = ledgerBook(company, "S07A", null, null);
+        assertThat(bookLines(cash))
+                .containsExactly(
+                        "2027-02-05 112 50000000 0 50000000 0",
+                        "2027-02-05 334 0 20000000 30000000 0",
+                        "2027-03-15 511 10000000 0 40000000 0",
+                        "2027-03-15 33311 1000000 0 41000000 0",
+                        "2027-03-20 711 2000000 0 43000000 0",
+                        "2027-03-20 811 0 1000000 42000000 0",
+                        "2027-03-25 6417 0 4000000 38000000 0",
+                        "2027-03-25 1331 0 400000 37600000 0");
+        assertThat(sides(cash, "opening", "turnover", "closing")).isEqualTo(" 0 0 63000000 25400000 37600000 0");
+    }
+
+    private JsonNode ledgerBook(Company company, String form, @Nullable String account, @Nullable UUID partner)
+            throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/ledger-books/" + form)
+                .param("from", "2027-01-01")
+                .param("to", "2027-03-31")
+                .param("size", "200")
+                .with(company.as("accounting.ledger-book:read"));
+        if (account != null) {
+            request.param("accountCode", account);
+        }
+        if (partner != null) {
+            request.param("partnerId", partner.toString());
+        }
+        return json.readTree(mvc.perform(request)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray());
+    }
+
+    private static List<String> bookLines(JsonNode book) {
+        List<String> lines = new ArrayList<>();
+        for (JsonNode line : book.get("lines").get("items")) {
+            List<String> counters = new ArrayList<>();
+            line.get("counterAccounts").forEach(counter -> counters.add(counter.asString()));
+            lines.add(line.get("entryDate").asString() + " " + String.join("+", counters) + " "
+                    + line.get("debit").asString() + " " + line.get("credit").asString() + sides(line, "balance"));
+        }
+        return lines;
+    }
+
+    private static String sides(JsonNode node, String... fields) {
+        StringBuilder text = new StringBuilder();
+        for (String field : fields) {
+            text.append(' ').append(node.get(field).get("debit").asString());
+            text.append(' ').append(node.get(field).get("credit").asString());
         }
         return text.toString();
     }

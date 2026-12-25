@@ -143,3 +143,7 @@ Các ràng buộc:
 - văn bản gốc TT99 được đối chiếu;
 - có MFG-CLOSE (621, 622, 627, 154 sau kết chuyển giá thành);
 - có hóa đơn và phiếu kho (dòng tiền theo chứng từ nguồn).
+
+## Cập nhật 2026-12-25: sổ kế toán theo mẫu
+
+Bảng cân đối số phát sinh và sáu sổ khác của Phụ lục III TT99 làm ở GĐ 5 lát 1b ([thiết kế GĐ 5 mục 10](../phases/gd5/thiet-ke.md)), cùng cách với báo cáo tài chính: tính từ sổ cái lúc xem, không lưu bản, xuất PDF và Excel. Điều 12, 13 TT99 (sửa mẫu, ký và lưu sổ điện tử) chưa đối chiếu toàn văn **[CM]**.

@@ -60,6 +60,12 @@ public interface MasterDataApi {
      */
     Optional<CustomerBillingInfo> customerBilling(UUID customerId);
 
+    /** Mã và tên khách hàng, ở mọi trạng thái, không khóa dòng: đầu sổ chi tiết công nợ. Không có khách hàng thì rỗng. */
+    Optional<PartnerInfo> customer(UUID customerId);
+
+    /** Như {@link #customer} cho nhà cung cấp. */
+    Optional<PartnerInfo> supplier(UUID supplierId);
+
     /**
      * Pháp nhân đứng đầu nhánh cây tổ chức chứa {@code orgUnitId}: người bán trên hóa đơn điện tử. Không có đơn vị thì rỗng.
      */

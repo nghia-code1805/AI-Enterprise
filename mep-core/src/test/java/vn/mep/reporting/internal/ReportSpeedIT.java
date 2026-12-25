@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +25,7 @@ import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
 
 /**
- * Đo tốc độ báo cáo với 100.000 dòng mỗi loại trải trên 24 tháng: mỗi báo cáo phải dưới 2 giây (BC-10). Không nằm trong {@code verify} vì
+ * Đo tốc độ báo cáo với 100.000 dòng mỗi loại trải trên 24 tháng: mỗi báo cáo và một trang sổ kế toán phải dưới 2 giây (BC-10). Không nằm trong {@code verify} vì
  * số đo phụ thuộc máy; chạy riêng bằng {@code -Dit.test=ReportSpeedIT -Dmep.reports.speed=true}.
  */
 @MepIntegrationTest
@@ -38,6 +39,9 @@ class ReportSpeedIT {
     private static final int ITEMS = 1_000;
     private static final int CUSTOMERS = 500;
     private static final Duration LIMIT = Duration.ofSeconds(2);
+
+    /** Tệp sổ kế toán dài gần giới hạn dòng: người dùng chờ tải, chỉ cần không gần hạn 30 giây của một request. */
+    private static final Duration EXPORT_LIMIT = Duration.ofSeconds(15);
 
     private static final String PARENT = "((i - 1) / " + PER_DOCUMENT + " + 1)";
     private static final String LINE_NO = "'line_no', (i - 1) % " + PER_DOCUMENT + " + 1";
@@ -74,18 +78,32 @@ class ReportSpeedIT {
                 "cash-flow?groupBy=CASH_ACCOUNT&" + days,
                 "cash-forecast",
                 "overview");
+        List<String> books = List.of(
+                "S03A?from=2026-12-01&to=2026-12-31",
+                "S03B?accountCode=112&from=2026-01-01&to=2026-12-31",
+                "S06?from=2026-01-01&to=2026-12-31",
+                "S08?from=2026-01-01&to=2026-12-31");
+        List<String> files = List.of(
+                "S08/export?format=PDF&from=2026-01-01&to=2026-04-30",
+                "S03B/export?format=XLSX&accountCode=112&from=2026-01-01&to=2026-12-31",
+                "S03A/export?format=XLSX&from=2026-01-01&to=2026-11-30");
         Map<String, Long> millis = new LinkedHashMap<>();
-        for (String uri : uris) {
+        for (String uri : Stream.of(
+                        uris.stream().map("/api/reports/"::concat),
+                        Stream.concat(books.stream(), files.stream()).map("/api/ledger-books/"::concat))
+                .flatMap(all -> all)
+                .toList()) {
             long start = System.nanoTime();
-            MvcResult result = mvc.perform(get("/api/reports/" + uri)
-                            .with(authentication(TestPrincipals.user(
-                                    tenant,
-                                    UUID.randomUUID(),
-                                    "reporting.sales:read",
-                                    "reporting.inventory:read",
-                                    "reporting.production:read",
-                                    "reporting.cash:read",
-                                    "inventory.cost:read"))))
+            MvcResult result = mvc.perform(get(uri).with(authentication(TestPrincipals.user(
+                            tenant,
+                            UUID.randomUUID(),
+                            "reporting.sales:read",
+                            "reporting.inventory:read",
+                            "reporting.production:read",
+                            "reporting.cash:read",
+                            "accounting.ledger-book:read",
+                            "accounting.ledger-book:export",
+                            "inventory.cost:read"))))
                     .andReturn();
             millis.put(uri, Duration.ofNanos(System.nanoTime() - start).toMillis());
             assertThat(result.getResponse().getStatus())
@@ -93,7 +111,10 @@ class ReportSpeedIT {
                     .isEqualTo(200);
         }
         millis.forEach((uri, time) -> System.out.printf("SPEED %6d ms  %s%n", time, uri));
-        assertThat(millis).allSatisfy((uri, time) -> assertThat(time).as(uri).isLessThan(LIMIT.toMillis()));
+        assertThat(millis)
+                .allSatisfy((uri, time) -> assertThat(time)
+                        .as(uri)
+                        .isLessThan((uri.contains("/export") ? EXPORT_LIMIT : LIMIT).toMillis()));
     }
 
     private static void seed(RawRows rows, UUID tenant) {

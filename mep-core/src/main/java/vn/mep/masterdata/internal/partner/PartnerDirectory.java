@@ -18,6 +18,7 @@ import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.LocationInfo;
 import vn.mep.masterdata.MasterDataApi;
+import vn.mep.masterdata.PartnerInfo;
 import vn.mep.masterdata.SupplierBankAccountInfo;
 import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.WarehouseInfo;
@@ -142,6 +143,25 @@ class PartnerDirectory implements MasterDataApi {
                         rs.getString("tax_code"),
                         rs.getString("address"),
                         rs.getInt("payment_term_days")))
+                .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<PartnerInfo> customer(UUID customerId) {
+        return partner("md.customer", customerId);
+    }
+
+    @Transactional
+    @Override
+    public Optional<PartnerInfo> supplier(UUID supplierId) {
+        return partner("md.supplier", supplierId);
+    }
+
+    private Optional<PartnerInfo> partner(String table, UUID id) {
+        return jdbc.sql("select code, name from " + table + " where id = :id")
+                .param("id", id)
+                .query((rs, row) -> new PartnerInfo(rs.getString("code"), rs.getString("name")))
                 .optional();
     }
 

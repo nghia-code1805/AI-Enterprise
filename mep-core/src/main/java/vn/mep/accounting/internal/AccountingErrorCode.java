@@ -29,6 +29,9 @@ public enum AccountingErrorCode implements ErrorCode {
     /** Nhãn trình bày báo cáo tài chính không áp được cho nút danh mục của tài khoản chi tiết (ADR 0043). */
     REPORT_TAG_INVALID("MEP-ACC-REPORT-TAG-INVALID", 422, "Nhãn báo cáo không hợp lệ cho tài khoản"),
 
+    /** Sổ kế toán có nhiều dòng hơn mức một tệp xuất cho phép (thiết kế GĐ 5 mục 10.3). */
+    LEDGER_BOOK_TOO_LARGE("MEP-ACC-LEDGER-BOOK-TOO-LARGE", 422, "Sổ kế toán quá dài"),
+
     /** Tài khoản không hạch toán được: không có, tổng hợp, ngừng dùng hoặc chưa (hết) hiệu lực tại ngày hạch toán (ADR 0032). */
     ACCOUNT_NOT_POSTABLE("MEP-ACC-ACCOUNT-NOT-POSTABLE", 422, "Tài khoản không hạch toán được"),
 

@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 final class StatementXlsxWriter {
 
     static final String CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private static final String NUMBER_FORMAT = "#,##0;(#,##0);\"\"";
+    static final String NUMBER_FORMAT = "#,##0;(#,##0);\"\"";
 
     private StatementXlsxWriter() {}
 

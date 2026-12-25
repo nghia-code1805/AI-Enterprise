@@ -3495,6 +3495,47 @@
         ],
         "type" : "object"
       },
+      "CursorPageLedgerBookLine" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LedgerBookLine"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "items",
+          "nextCursor"
+        ],
+        "type" : "object"
+      },
+      "CursorQuery" : {
+        "properties" : {
+          "after" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "after",
+          "size"
+        ],
+        "type" : "object"
+      },
       "CustomerBankAccountCreateRequest" : {
         "properties" : {
           "accountHolder" : {
@@ -9124,6 +9165,285 @@
           "HOLIDAY"
         ],
         "type" : "string"
+      },
+      "LedgerBook" : {
+        "properties" : {
+          "account" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LedgerBookAccount"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "accounts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TrialBalanceRow"
+            },
+            "type" : "array"
+          },
+          "carriedForward" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LedgerBookAmounts"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "closing" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LedgerBookAmounts"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "companyName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "form" : {
+            "$ref" : "#/components/schemas/LedgerBookForm"
+          },
+          "formCode" : {
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "lines" : {
+            "$ref" : "#/components/schemas/CursorPageLedgerBookLine"
+          },
+          "official" : {
+            "type" : "boolean"
+          },
+          "opening" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LedgerBookAmounts"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "partner" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LedgerBookPartner"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "quarterToDate" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LedgerBookAmounts"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "turnover" : {
+            "$ref" : "#/components/schemas/LedgerBookAmounts"
+          }
+        },
+        "required" : [
+          "account",
+          "accounts",
+          "carriedForward",
+          "closing",
+          "companyName",
+          "form",
+          "formCode",
+          "from",
+          "lines",
+          "official",
+          "opening",
+          "partner",
+          "quarterToDate",
+          "title",
+          "to",
+          "turnover"
+        ],
+        "type" : "object"
+      },
+      "LedgerBookAccount" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "LedgerBookAmounts" : {
+        "properties" : {
+          "credit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "debit" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "credit",
+          "debit"
+        ],
+        "type" : "object"
+      },
+      "LedgerBookForm" : {
+        "enum" : [
+          "S03A",
+          "S03B",
+          "S06",
+          "S07A",
+          "S08",
+          "S31",
+          "S38"
+        ],
+        "type" : "string"
+      },
+      "LedgerBookLine" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "balance" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LedgerBookAmounts"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "counterAccounts" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "credit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "debit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docType" : {
+            "type" : "string"
+          },
+          "entryDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "entryId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "journalNo" : {
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "journalPage" : {
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "lineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "balance",
+          "counterAccounts",
+          "credit",
+          "debit",
+          "description",
+          "docId",
+          "docNo",
+          "docType",
+          "entryDate",
+          "entryId",
+          "journalNo",
+          "journalPage",
+          "lineId"
+        ],
+        "type" : "object"
+      },
+      "LedgerBookPartner" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "$ref" : "#/components/schemas/PartnerType"
+          }
+        },
+        "required" : [
+          "code",
+          "id",
+          "name",
+          "type"
+        ],
+        "type" : "object"
       },
       "LedgerSource" : {
         "enum" : [
@@ -25739,6 +26059,33 @@
         ],
         "type" : "object"
       },
+      "TrialBalanceRow" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "accountName" : {
+            "type" : "string"
+          },
+          "closing" : {
+            "$ref" : "#/components/schemas/LedgerBookAmounts"
+          },
+          "opening" : {
+            "$ref" : "#/components/schemas/LedgerBookAmounts"
+          },
+          "turnover" : {
+            "$ref" : "#/components/schemas/LedgerBookAmounts"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "accountName",
+          "closing",
+          "opening",
+          "turnover"
+        ],
+        "type" : "object"
+      },
       "TurnoverAmounts" : {
         "properties" : {
           "averageValue" : {
@@ -26856,7 +27203,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_74",
+        "operationId" : "get_75",
         "parameters" : [
           {
             "in" : "path",
@@ -27235,7 +27582,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_73",
+        "operationId" : "get_74",
         "parameters" : [
           {
             "in" : "path",
@@ -28338,7 +28685,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_72",
+        "operationId" : "get_73",
         "parameters" : [
           {
             "in" : "path",
@@ -29523,7 +29870,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_71",
+        "operationId" : "get_72",
         "parameters" : [
           {
             "in" : "path",
@@ -33972,7 +34319,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_70",
+        "operationId" : "get_71",
         "parameters" : [
           {
             "in" : "path",
@@ -35346,7 +35693,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_69",
+        "operationId" : "get_70",
         "parameters" : [
           {
             "in" : "path",
@@ -35387,7 +35734,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_68",
+        "operationId" : "get_69",
         "parameters" : [
           {
             "in" : "path",
@@ -35445,7 +35792,7 @@
     },
     "/api/financial-statements/{form}/export" : {
       "get" : {
-        "operationId" : "export_3",
+        "operationId" : "export_4",
         "parameters" : [
           {
             "in" : "path",
@@ -35556,7 +35903,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_67",
+        "operationId" : "get_68",
         "parameters" : [
           {
             "in" : "path",
@@ -36054,7 +36401,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_66",
+        "operationId" : "get_67",
         "parameters" : [
           {
             "in" : "path",
@@ -36631,7 +36978,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_65",
+        "operationId" : "get_66",
         "parameters" : [
           {
             "in" : "path",
@@ -36950,7 +37297,7 @@
     },
     "/api/income-tax-summaries/export" : {
       "get" : {
-        "operationId" : "export_2",
+        "operationId" : "export_3",
         "parameters" : [
           {
             "in" : "query",
@@ -37794,7 +38141,7 @@
     },
     "/api/inventory-reconciliation" : {
       "get" : {
-        "operationId" : "get_64",
+        "operationId" : "get_65",
         "parameters" : [
           {
             "in" : "query",
@@ -38496,7 +38843,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_63",
+        "operationId" : "get_64",
         "parameters" : [
           {
             "in" : "path",
@@ -39734,6 +40081,185 @@
         },
         "tags" : [
           "leave-controller"
+        ]
+      }
+    },
+    "/api/ledger-books/{form}" : {
+      "get" : {
+        "operationId" : "get_63",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "form",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/LedgerBookForm"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "accountCode",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/CursorQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LedgerBook"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "ledger-book-controller"
+        ]
+      }
+    },
+    "/api/ledger-books/{form}/export" : {
+      "get" : {
+        "operationId" : "export_2",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "form",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/LedgerBookForm"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "accountCode",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "format",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/StatementFileFormat"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "ledger-book-controller"
         ]
       }
     },
