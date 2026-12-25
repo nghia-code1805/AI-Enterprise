@@ -15,6 +15,8 @@ public interface ItemRepository extends JpaRepository<Item, UUID> {
 
     boolean existsByCodeIgnoreCase(String code);
 
+    Optional<Item> findByCodeIgnoreCase(String code);
+
     Page<Item> findByStatus(MasterStatus status, Pageable pageable);
 
     /** Nạp và giữ khóa chia sẻ (FOR SHARE): mặt hàng không bị ngừng dùng khi quy đổi đang được thêm vào. */

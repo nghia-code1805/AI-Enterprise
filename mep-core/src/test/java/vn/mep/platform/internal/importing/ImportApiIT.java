@@ -251,7 +251,7 @@ class ImportApiIT {
                 // 0045),
                 // tồn đầu kỳ và cấu hình theo kho của inventory, đơn đang dở của sales và purchasing, mười một mẫu của
                 // hr, BOM, quy trình và lệnh đang làm của manufacturing, thiết bị và kế hoạch bảo trì của maintenance.
-                .andExpect(jsonPath("$.length()").value(30))
+                .andExpect(jsonPath("$.length()").value(31))
                 .andExpect(jsonPath("$[?(@.kind=='ITEM')].columns[0].name").value("code"));
         mvc.perform(get("/api/import-templates/CUSTOMER?format=csv").with(user(tenant)))
                 .andExpect(status().isOk())

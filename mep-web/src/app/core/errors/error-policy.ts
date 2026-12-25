@@ -106,6 +106,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-MD-EXCHANGE-RATE-INVALID': 'field-errors',
   'MEP-MD-CREDIT-LIMIT-CHANGE-PENDING': 'show-detail',
   'MEP-MD-CREDIT-LIMIT-CHANGE-STALE': 'show-detail',
+  'MEP-MD-BARCODE-TAKEN': 'show-detail',
   'MEP-ACC-CODE-TAKEN': 'show-detail',
   'MEP-ACC-SYSTEM-ACCOUNT-INVALID': 'show-detail',
   'MEP-ACC-PARENT-INVALID': 'show-detail',

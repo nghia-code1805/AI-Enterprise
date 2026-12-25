@@ -23,6 +23,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,10 +33,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.mep.inventory.InventoryApi;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.SourceDraft;
 import vn.mep.inventory.internal.InventoryErrorCode;
@@ -47,6 +52,7 @@ import vn.mep.inventory.internal.placement.PutAwayService.PutAwayReason;
 import vn.mep.inventory.internal.stock.CostingMethod;
 import vn.mep.inventory.internal.stock.CostingPolicyService;
 import vn.mep.inventory.internal.stock.LotIssue;
+import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.WarehouseType;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
@@ -65,11 +71,14 @@ import vn.mep.platform.internal.iam.AccessService;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CursorQuery;
+import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.platform.kernel.ImportIssue;
 import vn.mep.platform.kernel.ImportRecord;
 import vn.mep.platform.kernel.ImportTarget;
+import vn.mep.platform.kernel.PageQuery;
+import vn.mep.platform.kernel.SheetReader;
 import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.Concurrency;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
@@ -138,6 +147,15 @@ class PlacementIT {
 
     @Autowired
     ItemWarehouseSettingService settings;
+
+    @Autowired
+    PickingListService pickingLists;
+
+    @Autowired
+    StockAlertService alerts;
+
+    @Autowired
+    InventoryApi inventory;
 
     @Autowired
     StockMoveService moves;
@@ -778,7 +796,155 @@ class PlacementIT {
                 .containsExactly("fixed_location_code", "expiry_warning_days", "fixed_location_code");
     }
 
+    @Test
+    void thePickingListMergesPlacesAlongTheRouteAndSharesThemBetweenTheMoves() throws Exception {
+        Company c = stocked("PL");
+        UUID first = orderOfCartons(c, "4", "96");
+        UUID x1 = submitted(c, fromSource(first, suggestFor(c, first)));
+        UUID second = order(c, c.milk(), "40");
+        UUID x2 = submitted(c, fromSource(second, suggestFor(c, second)));
+        UUID third = order(c, c.screw(), "600");
+        UUID x3 = submitted(c, fromSource(third, suggestFor(c, third)));
+
+        PickingList list = pickingList(c, x1, x2, x3);
+        assertThat(list.lines())
+                .extracting(PlacementIT::text)
+                .containsExactly(
+                        "A-01 PL-SUA L3 50 = 1:50",
+                        "A-02 PL-SUA L2 30 = 1:30",
+                        "A-04 PL-OC null 500 = 3:500",
+                        "A-04 PL-SUA L3 20 = 1:16 2:4",
+                        "B-01 PL-SUA L4 36 = 2:36",
+                        "null PL-OC null 100 = 3:100");
+        assertThat(list.lines().stream()
+                        .map(PickingList.PickingLine::quantity)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo("736");
+
+        var keeper = authentication(TestPrincipals.user(c.tenant(), c.keeper(), KEEPER));
+        String url = "/api/picking-list/export?moveIds=" + x1 + "," + x2 + "," + x3 + "&format=";
+        byte[] pdf = mvc.perform(get(url + "PDF").with(keeper))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(document))
+                    .contains("DANH SÁCH LẤY HÀNG - KHO PL-K1", "A-04", "Chưa xếp ô", "15/03/2027");
+        }
+        byte[] xlsx = mvc.perform(get(url + "XLSX").with(keeper))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+        assertThat(SheetReader.read(xlsx, SheetReader.Format.XLSX, ',', 100))
+                .anySatisfy(row -> assertThat(row.cells()).contains("PL-SUA - Sữa", "L4", "36", "(2)\u00a036"));
+
+        approve(c, x1);
+        assertThatThrownBy(() -> pickingList(c, x1, x2))
+                .as("đã ghi sổ thì hàng đã đi")
+                .satisfies(e -> assertCode(e, DocumentErrorCode.DOCUMENT_INVALID_STATE));
+        UUID receipt = submitted(c, opening(c, DAY, stock(c.screw(), null, null, "B-02", "1")));
+        assertThatThrownBy(() -> pickingList(c, receipt)).satisfies(e -> assertCode(e, CommonErrorCode.VALIDATION));
+        assertThatThrownBy(() -> pickingList(c)).satisfies(e -> assertCode(e, CommonErrorCode.VALIDATION));
+    }
+
+    @Test
+    void warningsNameItemsBelowTheMinimumOfTheWarehouseAndLotsAboutToExpire() throws Exception {
+        Company c = stocked("PW");
+        UUID candy = AsTenantUser.callAsUser(
+                c.tenant(),
+                UUID.randomUUID(),
+                () -> items.create("PW-KEO", "Kẹo", ItemType.MERCHANDISE, null, c.box(), ItemTracking.NONE, false, null)
+                        .requireId(),
+                MASTER);
+        setting(c, c.milk(), new ItemWarehouseSettingService.Values(null, new BigDecimal("250"), 60));
+        setting(c, c.screw(), new ItemWarehouseSettingService.Values(null, new BigDecimal("500"), null));
+        setting(c, c.cloth(), new ItemWarehouseSettingService.Values(null, new BigDecimal("100"), null));
+        setting(c, candy, new ItemWarehouseSettingService.Values(null, new BigDecimal("20"), null));
+        inTenant(
+                c,
+                () -> inventory.reserve(
+                        "TEST_ORDER",
+                        UUID.randomUUID(),
+                        List.of(
+                                new InventoryApi.ReserveLine(
+                                        UUID.randomUUID(), c.milk(), c.main(), new BigDecimal("60")),
+                                new InventoryApi.ReserveLine(
+                                        UUID.randomUUID(), c.screw(), c.main(), new BigDecimal("350")))));
+
+        assertThat(as(c, c.keeper(), () -> alerts.lowStock(c.main(), firstPage()), KEEPER)
+                        .items())
+                .extracting(
+                        StockAlertService.LowStockItem::itemCode,
+                        low -> plain(low.available()),
+                        low -> plain(low.shortage()),
+                        low -> plain(low.expiredQuantity()))
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("PW-KEO", "0", "20", "0"),
+                        org.assertj.core.groups.Tuple.tuple("PW-OC", "450", "50", "0"),
+                        org.assertj.core.groups.Tuple.tuple("PW-SUA", "150", "100", "10"));
+
+        assertThat(expiring(c)).as("báo trước 60 ngày").containsExactly("L1 -10 10", "L2 10 30");
+        as(
+                c,
+                c.keeper(),
+                () -> settings.change(
+                        c.main(), c.milk(), 1, new ItemWarehouseSettingService.Values(null, new BigDecimal("250"), 90)),
+                KEEPER);
+        assertThat(expiring(c))
+                .as("báo trước 90 ngày; một lô ở nhiều ô là một dòng")
+                .containsExactly("L1 -10 10", "L2 10 30", "L3 64 70", "L4 64 100");
+
+        // Mặt hàng ngừng dùng thì thôi nhắc.
+        as(
+                c,
+                c.keeper(),
+                () -> items.update(candy, 0, "Kẹo", AccountingGroup.MERCHANDISE, null, MasterStatus.INACTIVE),
+                MASTER);
+        var keeper = authentication(TestPrincipals.user(c.tenant(), c.keeper(), KEEPER));
+        mvc.perform(get("/api/low-stock-items?size=1&page=1").with(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[0].itemCode").value("PW-SUA"))
+                .andExpect(jsonPath("$.items[0].shortage").value("100.0000"));
+        mvc.perform(get("/api/expiring-lots?warehouseId=" + c.other()).with(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(get("/api/expiring-lots").with(authentication(TestPrincipals.newUser(c.tenant()))))
+                .andExpect(status().isForbidden());
+    }
+
     // ---- hỗ trợ ----
+
+    private PickingList pickingList(Company c, UUID... moveIds) {
+        return as(c, c.keeper(), () -> pickingLists.of(List.of(moveIds)), KEEPER);
+    }
+
+    /** "ô mặt-hàng lô số-lượng = phiếu:phần ...". */
+    private static String text(PickingList.PickingLine line) {
+        StringBuilder text = new StringBuilder(
+                line.locationCode() + " " + line.itemCode() + " " + line.lotNo() + " " + plain(line.quantity()) + " =");
+        line.parts()
+                .forEach(part ->
+                        text.append(" ").append(part.sequence()).append(":").append(plain(part.quantity())));
+        return text.toString();
+    }
+
+    private static String plain(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
+    }
+
+    private static PageQuery firstPage() {
+        return new PageQuery(0, 50, Sort.unsorted());
+    }
+
+    /** "lô số-ngày-còn-lại tồn". */
+    private List<String> expiring(Company c) {
+        return as(c, c.keeper(), () -> alerts.expiringLots(c.main(), firstPage()), KEEPER).items().stream()
+                .map(lot -> lot.lotNo() + " " + lot.daysLeft() + " " + plain(lot.quantity()))
+                .toList();
+    }
 
     /** Tồn ban đầu của số tính tay mục 11.1. */
     private Company stocked(String code) {

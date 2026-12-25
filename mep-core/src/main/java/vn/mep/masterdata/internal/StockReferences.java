@@ -9,10 +9,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.AccountingGroup;
+import vn.mep.masterdata.BarcodeInfo;
 import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.LocationInfo;
@@ -30,6 +32,18 @@ import vn.mep.masterdata.WarehouseType;
 @Component
 public class StockReferences {
 
+    private static final RowMapper<ItemInfo> ITEM = (rs, n) -> new ItemInfo(
+            rs.getObject("id", UUID.class),
+            rs.getString("code"),
+            rs.getString("name"),
+            AccountingGroup.valueOf(rs.getString("accounting_group")),
+            rs.getObject("base_uom_id", UUID.class),
+            ItemTracking.valueOf(rs.getString("tracking")),
+            rs.getBoolean("has_expiry"),
+            !"SERVICE".equals(rs.getString("item_type")),
+            MasterStatus.ACTIVE.name().equals(rs.getString("status")),
+            VatCategory.valueOf(rs.getString("vat_category")));
+
     private final JdbcClient jdbc;
 
     StockReferences(JdbcClient jdbc) {
@@ -42,19 +56,33 @@ public class StockReferences {
                         select id, code, name, item_type, accounting_group, base_uom_id, tracking, has_expiry, status,
                             vat_category
                         from md.item where id = :id for share
+                        """).param("id", itemId).query(ITEM).optional();
+    }
+
+    @Transactional
+    public Map<UUID, ItemInfo> items(Collection<UUID> itemIds) {
+        Map<UUID, ItemInfo> items = new HashMap<>();
+        if (itemIds.isEmpty()) {
+            return items;
+        }
+        jdbc.sql("""
+                        select id, code, name, item_type, accounting_group, base_uom_id, tracking, has_expiry, status,
+                            vat_category
+                        from md.item where id = any(:ids)
                         """)
-                .param("id", itemId)
-                .query((rs, n) -> new ItemInfo(
-                        rs.getObject("id", UUID.class),
-                        rs.getString("code"),
-                        rs.getString("name"),
-                        AccountingGroup.valueOf(rs.getString("accounting_group")),
-                        rs.getObject("base_uom_id", UUID.class),
-                        ItemTracking.valueOf(rs.getString("tracking")),
-                        rs.getBoolean("has_expiry"),
-                        !"SERVICE".equals(rs.getString("item_type")),
-                        MasterStatus.ACTIVE.name().equals(rs.getString("status")),
-                        VatCategory.valueOf(rs.getString("vat_category"))))
+                .param("ids", itemIds.toArray(UUID[]::new))
+                .query(ITEM)
+                .list()
+                .forEach(item -> items.put(item.id(), item));
+        return items;
+    }
+
+    @Transactional
+    public Optional<BarcodeInfo> barcode(String code) {
+        return jdbc.sql("select item_id, uom_id from md.item_barcode where code = :code and status = 'ACTIVE'")
+                .param("code", code)
+                .query((rs, n) ->
+                        new BarcodeInfo(rs.getObject("item_id", UUID.class), rs.getObject("uom_id", UUID.class)))
                 .optional();
     }
 
@@ -116,7 +144,7 @@ public class StockReferences {
     @Transactional
     public List<StorageLocation> storageLocations(UUID warehouseId) {
         return jdbc.sql("""
-                        select l.id, l.code, l.status,
+                        select l.id, l.parent_id, l.code, l.name, l.status,
                             l.status = 'ACTIVE' and not exists (
                                 select 1 from md.location child where child.parent_id = l.id and child.status = 'ACTIVE') as bin
                         from md.location l
@@ -129,7 +157,9 @@ public class StockReferences {
                 .param("warehouse", warehouseId)
                 .query((rs, n) -> new StorageLocation(
                         rs.getObject("id", UUID.class),
+                        rs.getObject("parent_id", UUID.class),
                         rs.getString("code"),
+                        rs.getString("name"),
                         MasterStatus.ACTIVE.name().equals(rs.getString("status")),
                         rs.getBoolean("bin")))
                 .list();

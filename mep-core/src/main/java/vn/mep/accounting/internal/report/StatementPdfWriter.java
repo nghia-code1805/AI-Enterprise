@@ -8,6 +8,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import vn.mep.platform.kernel.PdfText;
 
 /**
  * Bản PDF khổ A4 của báo cáo tài chính (ADR 0043, mục 9), dựng bằng Apache PDFBox với {@link PdfText}. Phông chỉ có kiểu

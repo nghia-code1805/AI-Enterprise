@@ -140,7 +140,7 @@ Tem không mang mã doanh nghiệp. Mã các loại không đổi sau khi tạo 
 
 `GET /api/stock-labels` trả PDF:
 
-- Mặt hàng (`itemIds`), lô (`lotIds`, hoặc `stockMoveId` để in mọi lô của một phiếu nhập), vị trí (`locationIds`, hoặc `warehouseId` để in cả kho).
+- Mặt hàng (`itemIds`), lô (`lotIds`, hoặc `stockMoveId` để in mọi lô của một phiếu nhập), vị trí (`locationIds`, hoặc `warehouseId` để in cả kho, kèm `underLocationId` để chỉ in một khu hay một kệ).
 - Khổ `ROLL_50X30` (mỗi trang một tem 50 × 30 mm) hoặc `A4_24` (24 tem 70 × 37 mm).
 - Số bản mỗi tem 1–100; tối đa 500 tem mỗi lần.
 - Trên tem có mã QR, mã, tên rút gọn; tem lô có thêm hạn dùng.

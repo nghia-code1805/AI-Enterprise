@@ -93,6 +93,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cấu hình mặt hàng theo kho: ô cố định, tồn tối thiểu, số ngày báo trước hạn dùng | `ItemWarehouseSetting` | `inv.item_warehouse_setting` | inventory |
 | Gợi ý lấy hàng (lô hết hạn trước, rồi lô nhập trước) / gợi ý ô cất hàng | `PickSuggestionService` / `PutAwayService` | (tính lúc xem) | inventory |
 | Dòng xuất lấy lô khác lô phải lấy trước | `LotIssue` (`SKIPPED_EARLIER`, `EXPIRED`), `LotDeviation` | `inv.stock_move_line.lot_issue`, `skipped_lot_id` | inventory |
+| Danh sách đi lấy hàng của nhiều phiếu chờ duyệt | `PickingList` | (tính lúc xem) | inventory |
+| Cảnh báo dưới tồn tối thiểu / lô sắp hết hạn | `LowStockItem` / `ExpiringLot` (`StockAlertService`) | (tính lúc xem) | inventory |
+| Tem QR của mặt hàng, lô, vị trí; tra mã vừa quét | `LabelCode`, `StockLabelService`, `ScanService` | (không có bảng) | inventory |
+| Mã vạch của nhà sản xuất, theo đơn vị tính | `ItemBarcode`, `MasterDataApi.barcode` | `md.item_barcode` | masterdata |
 | Thứ tự đi lấy hàng của vị trí | `Location.pickOrder`, `StorageLocation` | `md.location.pick_order` | masterdata |
 | Đối chiếu tồn kho – sổ cái (giá trị tồn theo nhóm hàng so với số dư 152–157, tính lúc xem; GĐ 2 lát 6) | `InventoryReconciliation`, `InventoryApi.valuation` | (không có bảng) | accounting |
 | Đơn bán, đơn mua đang dở đầu kỳ (phần chưa giao, chưa nhận của đơn ở sổ cũ, nhập từ tệp; GĐ 2 lát 6) | `openingRef`, `isOpening()` của `SalesOrder`, `PurchaseOrder` | cột `opening_ref` của `sal.sales_order`, `pur.purchase_order` | sales, purchasing |

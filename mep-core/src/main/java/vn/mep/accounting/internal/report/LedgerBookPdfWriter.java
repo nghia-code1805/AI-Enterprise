@@ -13,6 +13,7 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.jspecify.annotations.Nullable;
 import vn.mep.accounting.internal.report.LedgerBookLayout.Column;
 import vn.mep.accounting.internal.report.LedgerBookLayout.Row;
+import vn.mep.platform.kernel.PdfText;
 
 /** Bản PDF khổ A4 của sổ kế toán, bảng có kẻ ô và tiêu đề cột lặp lại ở mỗi trang. */
 final class LedgerBookPdfWriter {

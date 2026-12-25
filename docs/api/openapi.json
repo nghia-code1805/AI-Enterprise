@@ -6610,6 +6610,64 @@
         ],
         "type" : "object"
       },
+      "ExpiringLot" : {
+        "properties" : {
+          "daysLeft" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "expiryDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "itemCode" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "lotId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lotNo" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "warehouseCode" : {
+            "type" : "string"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "daysLeft",
+          "expiryDate",
+          "itemCode",
+          "itemId",
+          "itemName",
+          "lotId",
+          "lotNo",
+          "quantity",
+          "uomId",
+          "warehouseCode",
+          "warehouseId"
+        ],
+        "type" : "object"
+      },
       "FailedEvent" : {
         "properties" : {
           "attempts" : {
@@ -8768,6 +8826,66 @@
         ],
         "type" : "object"
       },
+      "ItemBarcodeCreateRequest" : {
+        "properties" : {
+          "code" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^(?![ILV]\\|)[!-~](?:[ -~]*[!-~])?$",
+            "type" : "string"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "uomId"
+        ],
+        "type" : "object"
+      },
+      "ItemBarcodeUpdateRequest" : {
+        "properties" : {
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          }
+        },
+        "required" : [
+          "status"
+        ],
+        "type" : "object"
+      },
+      "ItemBarcodeView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/MasterStatus"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "id",
+          "itemId",
+          "status",
+          "uomId"
+        ],
+        "type" : "object"
+      },
       "ItemCreateRequest" : {
         "properties" : {
           "accountingGroup" : {
@@ -9746,6 +9864,13 @@
           "OVERTIME_YEAR",
           "PUNCH_MISMATCH",
           "OVERTIME_NOT_PUNCHED"
+        ],
+        "type" : "string"
+      },
+      "LabelSize" : {
+        "enum" : [
+          "ROLL_50X30",
+          "A4_24"
         ],
         "type" : "string"
       },
@@ -10876,6 +11001,70 @@
           "kind",
           "lotNo",
           "manufacturedOn"
+        ],
+        "type" : "object"
+      },
+      "LowStockItem" : {
+        "properties" : {
+          "available" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "expiredQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "itemCode" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "minQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "onHand" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "reserved" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "shortage" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "warehouseCode" : {
+            "type" : "string"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "available",
+          "expiredQuantity",
+          "itemCode",
+          "itemId",
+          "itemName",
+          "minQuantity",
+          "onHand",
+          "reserved",
+          "shortage",
+          "uomId",
+          "warehouseCode",
+          "warehouseId"
         ],
         "type" : "object"
       },
@@ -15204,6 +15393,40 @@
         ],
         "type" : "object"
       },
+      "PageResultExpiringLot" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExpiringLot"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultFixedAssetView" : {
         "properties" : {
           "items" : {
@@ -15481,6 +15704,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/IntegrationJobView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultItemBarcodeView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ItemBarcodeView"
             },
             "type" : "array"
           },
@@ -15821,6 +16078,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/LotView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultLowStockItem" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LowStockItem"
             },
             "type" : "array"
           },
@@ -19638,6 +19929,191 @@
           "demands",
           "lines",
           "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "PickingLine" : {
+        "properties" : {
+          "expiryDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemCode" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "locationCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "locationId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lotId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lotNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "parts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PickingPart"
+            },
+            "type" : "array"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "uomName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "expiryDate",
+          "itemCode",
+          "itemId",
+          "itemName",
+          "locationCode",
+          "locationId",
+          "lotId",
+          "lotNo",
+          "parts",
+          "quantity",
+          "uomId",
+          "uomName"
+        ],
+        "type" : "object"
+      },
+      "PickingList" : {
+        "properties" : {
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PickingLine"
+            },
+            "type" : "array"
+          },
+          "moves" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PickingMove"
+            },
+            "type" : "array"
+          },
+          "warehouseCode" : {
+            "type" : "string"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "lines",
+          "moves",
+          "warehouseCode",
+          "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "PickingListFormat" : {
+        "enum" : [
+          "PDF",
+          "XLSX"
+        ],
+        "type" : "string"
+      },
+      "PickingMove" : {
+        "properties" : {
+          "direction" : {
+            "$ref" : "#/components/schemas/MoveDirection"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "note" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sequence" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "stockMoveId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "toWarehouseCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "direction",
+          "docDate",
+          "note",
+          "partnerName",
+          "sequence",
+          "stockMoveId",
+          "toWarehouseCode"
+        ],
+        "type" : "object"
+      },
+      "PickingPart" : {
+        "properties" : {
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "sequence" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "stockMoveId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "quantity",
+          "sequence",
+          "stockMoveId"
         ],
         "type" : "object"
       },
@@ -25956,6 +26432,119 @@
         ],
         "type" : "object"
       },
+      "ScanMatch" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "expiryDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/ScannedKind"
+          },
+          "locationCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "locationId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lotId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lotNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "uomName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "warehouseCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "active",
+          "expiryDate",
+          "itemCode",
+          "itemId",
+          "itemName",
+          "kind",
+          "locationCode",
+          "locationId",
+          "lotId",
+          "lotNo",
+          "uomId",
+          "uomName",
+          "warehouseCode",
+          "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "ScannedKind" : {
+        "enum" : [
+          "ITEM",
+          "LOT",
+          "LOCATION"
+        ],
+        "type" : "string"
+      },
       "ScrapAmounts" : {
         "properties" : {
           "goodQuantity" : {
@@ -31202,7 +31791,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_74",
+        "operationId" : "list_75",
         "parameters" : [
           {
             "in" : "query",
@@ -31248,7 +31837,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_72",
+        "operationId" : "create_73",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -31369,7 +31958,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_88",
+        "operationId" : "get_90",
         "parameters" : [
           {
             "in" : "path",
@@ -31410,7 +31999,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_73",
+        "operationId" : "list_74",
         "parameters" : [
           {
             "in" : "query",
@@ -31460,7 +32049,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_71",
+        "operationId" : "create_72",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -31500,7 +32089,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_68",
+        "operationId" : "get_69",
         "parameters" : [
           {
             "in" : "path",
@@ -31539,7 +32128,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_70",
+        "operationId" : "update_71",
         "parameters" : [
           {
             "in" : "path",
@@ -31601,7 +32190,7 @@
     },
     "/api/allocation-runs" : {
       "get" : {
-        "operationId" : "list_72",
+        "operationId" : "list_73",
         "parameters" : [
           {
             "in" : "query",
@@ -31665,7 +32254,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_70",
+        "operationId" : "create_71",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -31748,7 +32337,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_87",
+        "operationId" : "get_89",
         "parameters" : [
           {
             "in" : "path",
@@ -32156,7 +32745,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_69",
+        "operationId" : "create_70",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -32235,7 +32824,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_69",
+        "operationId" : "update_70",
         "parameters" : [
           {
             "in" : "path",
@@ -32297,7 +32886,7 @@
     },
     "/api/asset-acquisitions" : {
       "get" : {
-        "operationId" : "list_71",
+        "operationId" : "list_72",
         "parameters" : [
           {
             "in" : "query",
@@ -32361,7 +32950,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_68",
+        "operationId" : "create_69",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -32444,7 +33033,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_67",
+        "operationId" : "get_68",
         "parameters" : [
           {
             "in" : "path",
@@ -32483,7 +33072,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_68",
+        "operationId" : "update_69",
         "parameters" : [
           {
             "in" : "path",
@@ -32761,7 +33350,7 @@
     },
     "/api/bank-statement-requests" : {
       "get" : {
-        "operationId" : "list_70",
+        "operationId" : "list_71",
         "parameters" : [
           {
             "in" : "query",
@@ -32851,7 +33440,7 @@
     },
     "/api/bank-statement-requests/{id}" : {
       "get" : {
-        "operationId" : "get_86",
+        "operationId" : "get_88",
         "parameters" : [
           {
             "in" : "path",
@@ -32892,7 +33481,7 @@
     },
     "/api/bank-statements" : {
       "get" : {
-        "operationId" : "list_69",
+        "operationId" : "list_70",
         "parameters" : [
           {
             "in" : "query",
@@ -33160,7 +33749,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_85",
+        "operationId" : "get_87",
         "parameters" : [
           {
             "in" : "path",
@@ -33605,7 +34194,7 @@
     },
     "/api/bin-transfers" : {
       "get" : {
-        "operationId" : "list_68",
+        "operationId" : "list_69",
         "parameters" : [
           {
             "in" : "query",
@@ -33679,7 +34268,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_67",
+        "operationId" : "create_68",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -33722,7 +34311,7 @@
     },
     "/api/boms" : {
       "get" : {
-        "operationId" : "list_67",
+        "operationId" : "list_68",
         "parameters" : [
           {
             "in" : "query",
@@ -33780,7 +34369,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_66",
+        "operationId" : "create_67",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -33913,7 +34502,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_66",
+        "operationId" : "get_67",
         "parameters" : [
           {
             "in" : "path",
@@ -33952,7 +34541,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_67",
+        "operationId" : "update_68",
         "parameters" : [
           {
             "in" : "path",
@@ -34169,7 +34758,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_66",
+        "operationId" : "list_67",
         "parameters" : [
           {
             "in" : "query",
@@ -34215,7 +34804,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_65",
+        "operationId" : "create_66",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -34255,7 +34844,7 @@
     },
     "/api/cash-accounts/{cashAccountId}/statement-layout" : {
       "get" : {
-        "operationId" : "get_65",
+        "operationId" : "get_66",
         "parameters" : [
           {
             "in" : "path",
@@ -34294,7 +34883,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_66",
+        "operationId" : "update_67",
         "parameters" : [
           {
             "in" : "path",
@@ -34356,7 +34945,7 @@
     },
     "/api/cash-accounts/{cashAccountId}/transfer-layout" : {
       "get" : {
-        "operationId" : "get_64",
+        "operationId" : "get_65",
         "parameters" : [
           {
             "in" : "path",
@@ -34395,7 +34984,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_65",
+        "operationId" : "update_66",
         "parameters" : [
           {
             "in" : "path",
@@ -34457,7 +35046,7 @@
     },
     "/api/cash-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_63",
+        "operationId" : "get_64",
         "parameters" : [
           {
             "in" : "path",
@@ -34496,7 +35085,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_64",
+        "operationId" : "update_65",
         "parameters" : [
           {
             "in" : "path",
@@ -34558,7 +35147,7 @@
     },
     "/api/closing-runs" : {
       "get" : {
-        "operationId" : "list_65",
+        "operationId" : "list_66",
         "parameters" : [
           {
             "in" : "query",
@@ -34622,7 +35211,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_64",
+        "operationId" : "create_65",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -34705,7 +35294,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_84",
+        "operationId" : "get_86",
         "parameters" : [
           {
             "in" : "path",
@@ -35064,7 +35653,7 @@
     },
     "/api/contracts" : {
       "get" : {
-        "operationId" : "list_64",
+        "operationId" : "list_65",
         "parameters" : [
           {
             "in" : "query",
@@ -35134,7 +35723,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_63",
+        "operationId" : "create_64",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -35353,7 +35942,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_62",
+        "operationId" : "get_63",
         "parameters" : [
           {
             "in" : "path",
@@ -35392,7 +35981,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_63",
+        "operationId" : "update_64",
         "parameters" : [
           {
             "in" : "path",
@@ -35714,7 +36303,7 @@
     },
     "/api/cost-allocation-bases" : {
       "get" : {
-        "operationId" : "list_63",
+        "operationId" : "list_64",
         "responses" : {
           "200" : {
             "content" : {
@@ -35745,7 +36334,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_62",
+        "operationId" : "create_63",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -35828,7 +36417,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_62",
+        "operationId" : "update_63",
         "parameters" : [
           {
             "in" : "path",
@@ -35971,7 +36560,7 @@
     },
     "/api/costing-runs" : {
       "get" : {
-        "operationId" : "list_62",
+        "operationId" : "list_63",
         "parameters" : [
           {
             "in" : "query",
@@ -36035,7 +36624,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_61",
+        "operationId" : "create_62",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -36118,7 +36707,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_61",
+        "operationId" : "get_62",
         "parameters" : [
           {
             "in" : "path",
@@ -36157,7 +36746,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_61",
+        "operationId" : "update_62",
         "parameters" : [
           {
             "in" : "path",
@@ -36625,7 +37214,7 @@
     },
     "/api/currencies" : {
       "get" : {
-        "operationId" : "list_61",
+        "operationId" : "list_62",
         "parameters" : [
           {
             "in" : "query",
@@ -36663,7 +37252,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_60",
+        "operationId" : "create_61",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -36703,7 +37292,7 @@
     },
     "/api/currencies/{id}" : {
       "get" : {
-        "operationId" : "get_60",
+        "operationId" : "get_61",
         "parameters" : [
           {
             "in" : "path",
@@ -36742,7 +37331,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_60",
+        "operationId" : "update_61",
         "parameters" : [
           {
             "in" : "path",
@@ -37427,7 +38016,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_59",
+        "operationId" : "list_60",
         "parameters" : [
           {
             "in" : "query",
@@ -37473,7 +38062,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_58",
+        "operationId" : "create_59",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -37513,7 +38102,7 @@
     },
     "/api/customers/{customerId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_60",
+        "operationId" : "list_61",
         "parameters" : [
           {
             "in" : "path",
@@ -37560,7 +38149,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_59",
+        "operationId" : "create_60",
         "parameters" : [
           {
             "in" : "path",
@@ -37611,7 +38200,7 @@
     },
     "/api/customers/{customerId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_59",
+        "operationId" : "get_60",
         "parameters" : [
           {
             "in" : "path",
@@ -37659,7 +38248,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_59",
+        "operationId" : "update_60",
         "parameters" : [
           {
             "in" : "path",
@@ -37730,7 +38319,7 @@
     },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_58",
+        "operationId" : "get_59",
         "parameters" : [
           {
             "in" : "path",
@@ -37769,7 +38358,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_58",
+        "operationId" : "update_59",
         "parameters" : [
           {
             "in" : "path",
@@ -38101,7 +38690,7 @@
     },
     "/api/deferred-expense-recognitions" : {
       "get" : {
-        "operationId" : "list_58",
+        "operationId" : "list_59",
         "parameters" : [
           {
             "in" : "query",
@@ -38165,7 +38754,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_57",
+        "operationId" : "create_58",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -38248,7 +38837,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_57",
+        "operationId" : "get_58",
         "parameters" : [
           {
             "in" : "path",
@@ -38287,7 +38876,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_57",
+        "operationId" : "update_58",
         "parameters" : [
           {
             "in" : "path",
@@ -38565,7 +39154,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_88",
+        "operationId" : "list_89",
         "parameters" : [
           {
             "in" : "query",
@@ -38617,7 +39206,7 @@
     },
     "/api/deferred-expenses/{id}" : {
       "get" : {
-        "operationId" : "get_56",
+        "operationId" : "get_57",
         "parameters" : [
           {
             "in" : "path",
@@ -38656,7 +39245,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_56",
+        "operationId" : "update_57",
         "parameters" : [
           {
             "in" : "path",
@@ -38718,7 +39307,7 @@
     },
     "/api/delivery-lines" : {
       "get" : {
-        "operationId" : "list_87",
+        "operationId" : "list_88",
         "parameters" : [
           {
             "in" : "query",
@@ -38767,7 +39356,7 @@
     },
     "/api/demand-forecasts" : {
       "get" : {
-        "operationId" : "list_57",
+        "operationId" : "list_58",
         "parameters" : [
           {
             "in" : "query",
@@ -38823,7 +39412,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_56",
+        "operationId" : "create_57",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -38906,7 +39495,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_55",
+        "operationId" : "get_56",
         "parameters" : [
           {
             "in" : "path",
@@ -38945,7 +39534,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_55",
+        "operationId" : "update_56",
         "parameters" : [
           {
             "in" : "path",
@@ -39007,7 +39596,7 @@
     },
     "/api/depreciation-runs" : {
       "get" : {
-        "operationId" : "list_56",
+        "operationId" : "list_57",
         "parameters" : [
           {
             "in" : "query",
@@ -39071,7 +39660,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_55",
+        "operationId" : "create_56",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -39154,7 +39743,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_83",
+        "operationId" : "get_85",
         "parameters" : [
           {
             "in" : "path",
@@ -39564,7 +40153,7 @@
     },
     "/api/downtimes" : {
       "get" : {
-        "operationId" : "list_55",
+        "operationId" : "list_56",
         "parameters" : [
           {
             "in" : "query",
@@ -39655,7 +40244,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_54",
+        "operationId" : "create_55",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -39695,7 +40284,7 @@
     },
     "/api/downtimes/{id}" : {
       "get" : {
-        "operationId" : "get_54",
+        "operationId" : "get_55",
         "parameters" : [
           {
             "in" : "path",
@@ -39734,7 +40323,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_54",
+        "operationId" : "update_55",
         "parameters" : [
           {
             "in" : "path",
@@ -39858,7 +40447,7 @@
     },
     "/api/employees" : {
       "get" : {
-        "operationId" : "list_52",
+        "operationId" : "list_53",
         "parameters" : [
           {
             "in" : "query",
@@ -39916,7 +40505,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_51",
+        "operationId" : "create_52",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -39956,7 +40545,7 @@
     },
     "/api/employees/{employeeId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_54",
+        "operationId" : "list_55",
         "parameters" : [
           {
             "in" : "path",
@@ -39998,7 +40587,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_53",
+        "operationId" : "create_54",
         "parameters" : [
           {
             "in" : "path",
@@ -40049,7 +40638,7 @@
     },
     "/api/employees/{employeeId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_53",
+        "operationId" : "get_54",
         "parameters" : [
           {
             "in" : "path",
@@ -40097,7 +40686,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_53",
+        "operationId" : "update_54",
         "parameters" : [
           {
             "in" : "path",
@@ -40168,7 +40757,7 @@
     },
     "/api/employees/{employeeId}/dependents" : {
       "get" : {
-        "operationId" : "list_53",
+        "operationId" : "list_54",
         "parameters" : [
           {
             "in" : "path",
@@ -40210,7 +40799,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_52",
+        "operationId" : "create_53",
         "parameters" : [
           {
             "in" : "path",
@@ -40313,7 +40902,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_52",
+        "operationId" : "get_53",
         "parameters" : [
           {
             "in" : "path",
@@ -40361,7 +40950,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_52",
+        "operationId" : "update_53",
         "parameters" : [
           {
             "in" : "path",
@@ -40432,7 +41021,7 @@
     },
     "/api/employees/{employeeId}/private" : {
       "get" : {
-        "operationId" : "get_51",
+        "operationId" : "get_52",
         "parameters" : [
           {
             "in" : "path",
@@ -40520,7 +41109,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_51",
+        "operationId" : "update_52",
         "parameters" : [
           {
             "in" : "path",
@@ -40582,7 +41171,7 @@
     },
     "/api/employees/{id}" : {
       "get" : {
-        "operationId" : "get_50",
+        "operationId" : "get_51",
         "parameters" : [
           {
             "in" : "path",
@@ -40621,7 +41210,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_50",
+        "operationId" : "update_51",
         "parameters" : [
           {
             "in" : "path",
@@ -40683,7 +41272,7 @@
     },
     "/api/equipment" : {
       "get" : {
-        "operationId" : "list_51",
+        "operationId" : "list_52",
         "parameters" : [
           {
             "in" : "query",
@@ -40753,7 +41342,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_50",
+        "operationId" : "create_51",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -40793,7 +41382,7 @@
     },
     "/api/equipment/{id}" : {
       "get" : {
-        "operationId" : "get_49",
+        "operationId" : "get_50",
         "parameters" : [
           {
             "in" : "path",
@@ -40832,7 +41421,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_49",
+        "operationId" : "update_50",
         "parameters" : [
           {
             "in" : "path",
@@ -41052,7 +41641,7 @@
     },
     "/api/exchange-rates" : {
       "get" : {
-        "operationId" : "list_50",
+        "operationId" : "list_51",
         "parameters" : [
           {
             "in" : "query",
@@ -41102,7 +41691,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_49",
+        "operationId" : "create_50",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -41191,7 +41780,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_82",
+        "operationId" : "get_84",
         "parameters" : [
           {
             "in" : "path",
@@ -41230,9 +41819,61 @@
         ]
       }
     },
+    "/api/expiring-lots" : {
+      "get" : {
+        "operationId" : "expiringLots",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "warehouseId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultExpiringLot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "stock-alert-controller"
+        ]
+      }
+    },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_81",
+        "operationId" : "get_83",
         "parameters" : [
           {
             "in" : "path",
@@ -41290,7 +41931,7 @@
     },
     "/api/financial-statements/{form}/export" : {
       "get" : {
-        "operationId" : "export_5",
+        "operationId" : "export_6",
         "parameters" : [
           {
             "in" : "path",
@@ -41357,7 +41998,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_86",
+        "operationId" : "list_87",
         "parameters" : [
           {
             "in" : "query",
@@ -41401,7 +42042,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_80",
+        "operationId" : "get_82",
         "parameters" : [
           {
             "in" : "path",
@@ -41599,7 +42240,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_85",
+        "operationId" : "list_86",
         "parameters" : [
           {
             "in" : "query",
@@ -41651,7 +42292,7 @@
     },
     "/api/fixed-assets/{id}" : {
       "get" : {
-        "operationId" : "get_48",
+        "operationId" : "get_49",
         "parameters" : [
           {
             "in" : "path",
@@ -41690,7 +42331,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_48",
+        "operationId" : "update_49",
         "parameters" : [
           {
             "in" : "path",
@@ -41752,7 +42393,7 @@
     },
     "/api/fx-revaluation-runs" : {
       "get" : {
-        "operationId" : "list_49",
+        "operationId" : "list_50",
         "parameters" : [
           {
             "in" : "query",
@@ -41816,7 +42457,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_48",
+        "operationId" : "create_49",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -41899,7 +42540,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_79",
+        "operationId" : "get_81",
         "parameters" : [
           {
             "in" : "path",
@@ -42387,7 +43028,7 @@
     },
     "/api/import-batches" : {
       "get" : {
-        "operationId" : "list_48",
+        "operationId" : "list_49",
         "parameters" : [
           {
             "in" : "query",
@@ -42476,7 +43117,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_78",
+        "operationId" : "get_80",
         "parameters" : [
           {
             "in" : "path",
@@ -42746,7 +43387,7 @@
     },
     "/api/income-tax-summaries" : {
       "get" : {
-        "operationId" : "list_84",
+        "operationId" : "list_85",
         "parameters" : [
           {
             "in" : "query",
@@ -42795,7 +43436,7 @@
     },
     "/api/income-tax-summaries/export" : {
       "get" : {
-        "operationId" : "export_4",
+        "operationId" : "export_5",
         "parameters" : [
           {
             "in" : "query",
@@ -42837,7 +43478,7 @@
     },
     "/api/inspection-plans" : {
       "get" : {
-        "operationId" : "list_47",
+        "operationId" : "list_48",
         "parameters" : [
           {
             "in" : "query",
@@ -42903,7 +43544,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_47",
+        "operationId" : "create_48",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -42986,7 +43627,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_47",
+        "operationId" : "get_48",
         "parameters" : [
           {
             "in" : "path",
@@ -43025,7 +43666,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_47",
+        "operationId" : "update_48",
         "parameters" : [
           {
             "in" : "path",
@@ -43191,7 +43832,7 @@
     },
     "/api/inspections" : {
       "get" : {
-        "operationId" : "list_83",
+        "operationId" : "list_84",
         "parameters" : [
           {
             "in" : "query",
@@ -43394,7 +44035,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_46",
+        "operationId" : "get_47",
         "parameters" : [
           {
             "in" : "path",
@@ -43433,7 +44074,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_46",
+        "operationId" : "update_47",
         "parameters" : [
           {
             "in" : "path",
@@ -43547,7 +44188,7 @@
     },
     "/api/integration-jobs" : {
       "get" : {
-        "operationId" : "list_82",
+        "operationId" : "list_83",
         "parameters" : [
           {
             "in" : "query",
@@ -43679,7 +44320,7 @@
     },
     "/api/inventory-reconciliation" : {
       "get" : {
-        "operationId" : "get_77",
+        "operationId" : "get_79",
         "parameters" : [
           {
             "in" : "query",
@@ -43720,7 +44361,7 @@
     },
     "/api/item-plannings" : {
       "get" : {
-        "operationId" : "list_46",
+        "operationId" : "list_47",
         "parameters" : [
           {
             "in" : "query",
@@ -43770,7 +44411,7 @@
         ]
       },
       "post" : {
-        "operationId" : "create_46",
+        "operationId" : "create_47",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -43810,7 +44451,7 @@
     },
     "/api/item-plannings/{id}" : {
       "get" : {
-        "operationId" : "get_45",
+        "operationId" : "get_46",
         "parameters" : [
           {
             "in" : "path",
@@ -43849,7 +44490,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_45",
+        "operationId" : "update_46",
         "parameters" : [
           {
             "in" : "path",
@@ -43911,7 +44552,7 @@
     },
     "/api/item-warehouse-settings" : {
       "get" : {
-        "operationId" : "list_81",
+        "operationId" : "list_82",
         "parameters" : [
           {
             "in" : "query",
@@ -43975,7 +44616,7 @@
     },
     "/api/item-warehouse-settings/{warehouseId}/{itemId}" : {
       "get" : {
-        "operationId" : "get_44",
+        "operationId" : "get_45",
         "parameters" : [
           {
             "in" : "path",
@@ -44023,7 +44664,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_44",
+        "operationId" : "update_45",
         "parameters" : [
           {
             "in" : "path",
@@ -44180,7 +44821,7 @@
     },
     "/api/items/{id}" : {
       "get" : {
-        "operationId" : "get_43",
+        "operationId" : "get_44",
         "parameters" : [
           {
             "in" : "path",
@@ -44219,7 +44860,7 @@
         ]
       },
       "put" : {
-        "operationId" : "update_43",
+        "operationId" : "update_44",
         "parameters" : [
           {
             "in" : "path",
@@ -44276,6 +44917,223 @@
         },
         "tags" : [
           "item-controller"
+        ]
+      }
+    },
+    "/api/items/{itemId}/barcodes" : {
+      "get" : {
+        "operationId" : "list_46",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultItemBarcodeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-barcode-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_46",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemBarcodeCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemBarcodeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-barcode-controller"
+        ]
+      }
+    },
+    "/api/items/{itemId}/barcodes/{id}" : {
+      "get" : {
+        "operationId" : "get_43",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemBarcodeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-barcode-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_43",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "itemId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemBarcodeUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemBarcodeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-barcode-controller"
         ]
       }
     },
@@ -44498,7 +45356,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_80",
+        "operationId" : "list_81",
         "parameters" : [
           {
             "in" : "query",
@@ -44564,7 +45422,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_76",
+        "operationId" : "get_78",
         "parameters" : [
           {
             "in" : "path",
@@ -45807,7 +46665,7 @@
     },
     "/api/ledger-books/{form}" : {
       "get" : {
-        "operationId" : "get_75",
+        "operationId" : "get_77",
         "parameters" : [
           {
             "in" : "path",
@@ -45896,7 +46754,7 @@
     },
     "/api/ledger-books/{form}/export" : {
       "get" : {
-        "operationId" : "export_3",
+        "operationId" : "export_4",
         "parameters" : [
           {
             "in" : "path",
@@ -46278,7 +47136,7 @@
     },
     "/api/lot-deviations" : {
       "get" : {
-        "operationId" : "list_79",
+        "operationId" : "list_80",
         "parameters" : [
           {
             "in" : "query",
@@ -46392,6 +47250,58 @@
         },
         "tags" : [
           "stock-controller"
+        ]
+      }
+    },
+    "/api/low-stock-items" : {
+      "get" : {
+        "operationId" : "lowStock",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "warehouseId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultLowStockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "stock-alert-controller"
         ]
       }
     },
@@ -47473,7 +48383,7 @@
     },
     "/api/mrp-runs/{id}" : {
       "get" : {
-        "operationId" : "get_74",
+        "operationId" : "get_76",
         "parameters" : [
           {
             "in" : "path",
@@ -47514,7 +48424,7 @@
     },
     "/api/mrp-suggestions" : {
       "get" : {
-        "operationId" : "list_78",
+        "operationId" : "list_79",
         "parameters" : [
           {
             "in" : "query",
@@ -49027,7 +49937,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_73",
+        "operationId" : "get_75",
         "parameters" : [
           {
             "in" : "path",
@@ -50043,7 +50953,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_77",
+        "operationId" : "list_78",
         "parameters" : [
           {
             "in" : "query",
@@ -51878,7 +52788,7 @@
     },
     "/api/payroll-reconciliation" : {
       "get" : {
-        "operationId" : "get_72",
+        "operationId" : "get_74",
         "parameters" : [
           {
             "in" : "query",
@@ -52373,7 +53283,7 @@
     },
     "/api/payrolls/{id}/exports/{kind}" : {
       "get" : {
-        "operationId" : "export_2",
+        "operationId" : "export_3",
         "parameters" : [
           {
             "in" : "path",
@@ -53121,6 +54031,103 @@
         },
         "tags" : [
           "placement-controller"
+        ]
+      }
+    },
+    "/api/picking-list" : {
+      "get" : {
+        "operationId" : "get_73",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "moveIds",
+            "required" : true,
+            "schema" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "type" : "array"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PickingList"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "picking-list-controller"
+        ]
+      }
+    },
+    "/api/picking-list/export" : {
+      "get" : {
+        "operationId" : "export_2",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "moveIds",
+            "required" : true,
+            "schema" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "type" : "array"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "format",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PickingListFormat"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "picking-list-controller"
         ]
       }
     },
@@ -56305,7 +57312,7 @@
     },
     "/api/receipt-lines" : {
       "get" : {
-        "operationId" : "list_76",
+        "operationId" : "list_77",
         "parameters" : [
           {
             "in" : "query",
@@ -60304,7 +61311,7 @@
     },
     "/api/salary-payouts/{id}" : {
       "get" : {
-        "operationId" : "get_71",
+        "operationId" : "get_72",
         "parameters" : [
           {
             "in" : "path",
@@ -62335,6 +63342,51 @@
         ]
       }
     },
+    "/api/scan" : {
+      "get" : {
+        "operationId" : "scan",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "code",
+            "required" : true,
+            "schema" : {
+              "maxLength" : 300,
+              "minLength" : 0,
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ScanMatch"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "label-controller"
+        ]
+      }
+    },
     "/api/separation-exceptions" : {
       "get" : {
         "operationId" : "exceptions",
@@ -63426,6 +64478,146 @@
         },
         "tags" : [
           "stock-count-controller"
+        ]
+      }
+    },
+    "/api/stock-labels" : {
+      "get" : {
+        "operationId" : "labels",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "itemIds",
+            "required" : false,
+            "schema" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "maxItems" : 200,
+              "minItems" : 0,
+              "type" : [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "lotIds",
+            "required" : false,
+            "schema" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "maxItems" : 200,
+              "minItems" : 0,
+              "type" : [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "stockMoveId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "locationIds",
+            "required" : false,
+            "schema" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "maxItems" : 200,
+              "minItems" : 0,
+              "type" : [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "warehouseId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "underLocationId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/LabelSize"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "copies",
+            "required" : false,
+            "schema" : {
+              "default" : 1,
+              "format" : "int32",
+              "maximum" : 100,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "label-controller"
         ]
       }
     },
@@ -65210,7 +66402,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_75",
+        "operationId" : "list_76",
         "parameters" : [
           {
             "in" : "query",
@@ -66902,7 +68094,7 @@
     },
     "/api/transfer-orders/{id}" : {
       "get" : {
-        "operationId" : "get_70",
+        "operationId" : "get_71",
         "parameters" : [
           {
             "in" : "path",
@@ -67855,7 +69047,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_69",
+        "operationId" : "get_70",
         "parameters" : [
           {
             "in" : "path",

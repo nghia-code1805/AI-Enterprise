@@ -164,6 +164,7 @@ Do `vn.mep.masterdata.internal.MasterDataErrorCode` khai ([ADR 0028](../adr/0028
 | `MEP-MD-EXCHANGE-RATE-INVALID` | 422 | Tỷ giá không hợp lệ | Tỷ giá không dương, quá bốn chữ số lẻ hoặc giá bán nhỏ hơn giá mua (ADR 0041); `errors[]` nêu trường sai. |
 | `MEP-MD-CREDIT-LIMIT-CHANGE-PENDING` | 409 | Đã có đề nghị tăng hạn mức đang chờ duyệt | Đặt hạn mức cao hơn hiện tại cho khách hàng đã có đề nghị tăng chờ duyệt (ADR 0050). | Mở đề nghị đang chờ để duyệt, từ chối hoặc hủy trước. |
 | `MEP-MD-CREDIT-LIMIT-CHANGE-STALE` | 409 | Hạn mức đã đổi kể từ lúc đề nghị | Duyệt đề nghị tăng hạn mức khi hạn mức của khách hàng đã khác số lúc đề nghị, ví dụ đã bị giảm (ADR 0050); đề nghị vẫn chờ. | Báo hạn mức hiện tại; từ chối hoặc hủy đề nghị cũ rồi lập đề nghị mới. |
+| `MEP-MD-BARCODE-TAKEN` | 409 | Mã vạch đã được dùng | Thêm hoặc dùng lại một mã vạch đang gắn với một mặt hàng (GĐ 5 lát 5b); `detail` nêu mặt hàng đó. | Hiển thị `detail` ở ô mã vạch; muốn chuyển mã thì ngừng dùng ở mặt hàng cũ trước. |
 
 ## Mã lỗi của hệ thống tài khoản kế toán (nhóm `ACC`)
 

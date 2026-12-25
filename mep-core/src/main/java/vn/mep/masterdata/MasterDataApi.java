@@ -155,6 +155,15 @@ public interface MasterDataApi {
      */
     Optional<ItemInfo> item(UUID itemId);
 
+    /**
+     * Các mặt hàng có trong tenant hiện tại, ở mọi trạng thái, không khóa dòng: để hiện mã và tên trên danh sách, tem, cảnh báo. Ghi chứng từ
+     * thì dùng {@link #item}.
+     */
+    Map<UUID, ItemInfo> items(Collection<UUID> itemIds);
+
+    /** Mặt hàng mà mã vạch đang dùng {@code code} đại diện, so đúng từng ký tự; không khóa dòng (GĐ 5 lát 5b). */
+    Optional<BarcodeInfo> barcode(String code);
+
     /** Kho của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
     Optional<WarehouseInfo> warehouse(UUID warehouseId);
 

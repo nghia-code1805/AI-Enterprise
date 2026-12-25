@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.AccountingGroup;
+import vn.mep.masterdata.BarcodeInfo;
 import vn.mep.masterdata.CurrencyInfo;
 import vn.mep.masterdata.CustomerBillingInfo;
 import vn.mep.masterdata.ExchangeRateInfo;
@@ -284,6 +285,16 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public Optional<LocationInfo> location(UUID locationId) {
         return stock.location(locationId);
+    }
+
+    @Override
+    public Map<UUID, ItemInfo> items(Collection<UUID> itemIds) {
+        return stock.items(itemIds);
+    }
+
+    @Override
+    public Optional<BarcodeInfo> barcode(String code) {
+        return stock.barcode(code);
     }
 
     @Override
