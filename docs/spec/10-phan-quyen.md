@@ -37,6 +37,7 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 - Tính lương và duyệt chi lương.
 - Giữ quỹ tiền mặt và lập đề nghị chi.
 - Sửa tài khoản nhận lương của nhân viên và duyệt chi.
+- Quản lý máy chấm công và lập hoặc duyệt bảng công.
 
 Khi giao vai trò tạo ra một cặp xung đột, hệ thống cảnh báo và yêu cầu Giám đốc xác nhận; doanh nghiệp nhỏ ít người có thể chấp nhận ngoại lệ nhưng ngoại lệ được ghi lại để kiểm toán.
 

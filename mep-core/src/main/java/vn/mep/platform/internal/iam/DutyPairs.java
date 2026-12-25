@@ -66,9 +66,22 @@ public final class DutyPairs {
             List.of("finance.receipt:create"),
             List.of("finance.payment:create"));
 
+    /** Cấp khóa cho máy chấm công và làm bảng công: ai cấp được khóa thì gửi được lượt quẹt mang tên máy (ADR 0062). */
+    public static final DutyPair TIME_CLOCK = new DutyPair(
+            "SOD-TIME-CLOCK",
+            "Quản lý máy chấm công và lập hoặc duyệt bảng công",
+            List.of("hr.time-clock:update"),
+            List.of("hr.timesheet:create", "hr.timesheet:approve"));
+
     /** Mọi cặp kiểm lúc giao vai trò. */
     public static final List<DutyPair> ALL = List.of(
-            SUPPLIER_BANK_PAYMENT, PURCHASE_RECEIPT, STOCK_LEDGER, PAYROLL, EMPLOYEE_BANK_PAYMENT, CASH_REQUEST);
+            SUPPLIER_BANK_PAYMENT,
+            PURCHASE_RECEIPT,
+            STOCK_LEDGER,
+            PAYROLL,
+            EMPLOYEE_BANK_PAYMENT,
+            CASH_REQUEST,
+            TIME_CLOCK);
 
     /** Các cặp mà tập quyền {@code codes} làm xung đột, theo thứ tự của {@link #ALL}. */
     public static List<DutyPair> conflictsOf(Set<String> codes) {

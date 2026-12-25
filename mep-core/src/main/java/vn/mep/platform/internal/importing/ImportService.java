@@ -175,7 +175,8 @@ public class ImportService {
                             "Tệp này đã được nạp ở lô " + existing.requireId() + " (" + existing.getStatus()
                                     + "). Hủy lô đó nếu muốn nạp lại.");
                 });
-        List<ImportRecord> records = TabularFile.read(body, format, target.columns(), maxRows);
+        List<ImportRecord> records = TabularFile.read(
+                body, format, target.columns(), target.maxRows().orElse(maxRows));
         List<ImportIssue> issues = target.validate(records);
         ImportBatch batch = batches.saveAndFlush(
                 new ImportBatch(kind, fileName, format, hash, records.size(), distinctRows(issues)));

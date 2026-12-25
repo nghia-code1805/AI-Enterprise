@@ -58,6 +58,11 @@ public class WorkCalendars {
         return shifts.all().stream().map(WorkCalendars::hours).collect(Collectors.toMap(ShiftHours::id, s -> s));
     }
 
+    /** Khung giờ của mọi ca, kể cả ca đã ngừng dùng: phân ca cũ vẫn trỏ tới nó. */
+    public Map<UUID, ShiftTimes> shiftTimes() {
+        return shifts.all().stream().map(WorkCalendars::times).collect(Collectors.toMap(ShiftTimes::id, s -> s));
+    }
+
     public Optional<ShiftHours> defaultShift() {
         return shifts.findDefault().map(WorkCalendars::hours);
     }
@@ -84,6 +89,19 @@ public class WorkCalendars {
                 .filter(region -> region.getOrgUnitId().equals(nearest))
                 .max(Comparator.comparing(WageRegion::getEffectiveFrom))
                 .map(WageRegion::getRegion);
+    }
+
+    private static ShiftTimes times(Shift shift) {
+        Shift.Content content = shift.content();
+        return new ShiftTimes(
+                shift.requireId(),
+                shift.getCode(),
+                content.startTime(),
+                NightHours.lengthMinutes(content.startTime(), content.endTime()),
+                content.breakMinutes(),
+                content.breakStart(),
+                content.standardHours(),
+                content.nightHours());
     }
 
     private static ShiftHours hours(Shift shift) {

@@ -41,6 +41,7 @@ public class ShiftService {
             LocalTime startTime,
             LocalTime endTime,
             int breakMinutes,
+            @Nullable LocalTime breakStart,
             BigDecimal standardHours,
             @Nullable BigDecimal nightHours,
             boolean defaultShift,
@@ -90,6 +91,11 @@ public class ShiftService {
         BigDecimal hoursPerDay = calendars.setting().hoursPerDay();
         if (input.breakMinutes() >= length) {
             violations.add(new FieldViolation("breakMinutes", "Nghỉ giữa ca phải ngắn hơn ca."));
+        } else if (input.breakStart() != null
+                && (input.breakMinutes() == 0
+                        || ShiftTimes.offset(input.startTime(), input.breakStart()) + input.breakMinutes() > length)) {
+            violations.add(new FieldViolation(
+                    "breakStart", "Chỉ khai khi ca có nghỉ giữa ca, và cả quãng nghỉ phải nằm trong ca."));
         }
         if (!CalendarService.positiveUpTo(input.standardHours(), hoursPerDay)) {
             violations.add(new FieldViolation(
@@ -121,6 +127,7 @@ public class ShiftService {
                 input.startTime(),
                 input.endTime(),
                 input.breakMinutes(),
+                input.breakStart(),
                 input.standardHours(),
                 given == null ? most : given,
                 input.defaultShift(),

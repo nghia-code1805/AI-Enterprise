@@ -68,6 +68,7 @@ public class ShiftController {
                 request.startTime(),
                 request.endTime(),
                 request.breakMinutes(),
+                request.breakStart(),
                 request.standardHours(),
                 request.nightHours(),
                 request.defaultShift(),
@@ -87,6 +88,7 @@ public class ShiftController {
                 content.startTime(),
                 content.endTime(),
                 content.breakMinutes(),
+                content.breakStart(),
                 content.standardHours(),
                 content.nightHours(),
                 content.defaultShift(),
@@ -102,12 +104,16 @@ public class ShiftController {
             @NotNull @Valid ShiftContentRequest content,
             @NotNull ShiftStatus status) {}
 
-    /** {@code endTime} không sau {@code startTime} là ca qua nửa đêm; {@code nightHours} trống thì hệ thống tính. */
+    /**
+     * {@code endTime} không sau {@code startTime} là ca qua nửa đêm; {@code nightHours} trống thì hệ thống tính. Ca có nghỉ
+     * mà không khai {@code breakStart} thì không suy ra công từ lượt quẹt thẻ được.
+     */
     public record ShiftContentRequest(
             @NotBlank @Size(max = 200) String name,
             @NotNull LocalTime startTime,
             @NotNull LocalTime endTime,
             @Min(0) int breakMinutes,
+            @Nullable LocalTime breakStart,
             @NotNull BigDecimal standardHours,
             @Nullable BigDecimal nightHours,
             boolean defaultShift) {}
@@ -119,6 +125,7 @@ public class ShiftController {
             LocalTime startTime,
             LocalTime endTime,
             int breakMinutes,
+            @Nullable LocalTime breakStart,
             BigDecimal standardHours,
             BigDecimal nightHours,
             boolean defaultShift,

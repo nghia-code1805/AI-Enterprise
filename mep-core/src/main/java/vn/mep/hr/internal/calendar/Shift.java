@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalTime;
+import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
@@ -20,6 +21,7 @@ public class Shift extends TenantEntity {
     /**
      * Nội dung ca.
      *
+     * @param breakStart    giờ bắt đầu nghỉ giữa ca; cần để suy ra công từ lượt quẹt thẻ (ADR 0062)
      * @param endTime       không sau {@code startTime} là ca qua nửa đêm
      * @param standardHours giờ chuẩn được tính công của ca
      * @param nightHours    phần giờ chuẩn làm ban đêm
@@ -30,6 +32,7 @@ public class Shift extends TenantEntity {
             LocalTime startTime,
             LocalTime endTime,
             int breakMinutes,
+            @Nullable LocalTime breakStart,
             BigDecimal standardHours,
             BigDecimal nightHours,
             boolean defaultShift,
@@ -49,6 +52,9 @@ public class Shift extends TenantEntity {
 
     @Column(name = "break_minutes", nullable = false)
     private int breakMinutes;
+
+    @Column(name = "break_start")
+    private @Nullable LocalTime breakStart;
 
     @Column(name = "standard_hours", nullable = false, precision = 19, scale = 4)
     private BigDecimal standardHours = BigDecimal.ZERO;
@@ -78,6 +84,7 @@ public class Shift extends TenantEntity {
         this.startTime = content.startTime();
         this.endTime = content.endTime();
         this.breakMinutes = content.breakMinutes();
+        this.breakStart = content.breakStart();
         this.standardHours = Amounts.quantity(content.standardHours());
         this.nightHours = Amounts.quantity(content.nightHours());
         this.defaultShift = content.defaultShift();
@@ -89,6 +96,7 @@ public class Shift extends TenantEntity {
     }
 
     public Content content() {
-        return new Content(name, startTime, endTime, breakMinutes, standardHours, nightHours, defaultShift, status);
+        return new Content(
+                name, startTime, endTime, breakMinutes, breakStart, standardHours, nightHours, defaultShift, status);
     }
 }

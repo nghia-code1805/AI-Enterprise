@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.importing;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -7,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -20,7 +22,7 @@ import vn.mep.platform.kernel.ImportRecord;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
- * Vùng tạm {@code plt.import_row} (ADR 0030). Ghi bằng {@code JdbcClient} chứ không qua JPA: mỗi dòng là một bản ghi {@code jsonb},
+ * Vùng tạm {@code plt.import_row} (ADR 0030). Ghi bằng JDBC chứ không qua JPA: mỗi dòng là một bản ghi {@code jsonb},
  * không có hành vi nào để thực thể mang, và một lô vài nghìn dòng không cần nạp thành đối tượng. Mọi hàm đòi transaction đang mở
  * ({@code MANDATORY}) để biến phiên {@code app.tenant_id} đã đặt và RLS hoạt động.
  */
@@ -33,12 +35,17 @@ class ImportRowStore {
     /** Một dòng đã lưu: bản ghi và các lỗi của nó (rỗng khi hợp lệ). */
     record StoredRow(ImportRecord record, List<ImportIssue> issues) {}
 
+    /** Số dòng mỗi lần gửi database: tệp lượt quẹt thẻ có tới 20.000 dòng. */
+    private static final int INSERT_BATCH = 500;
+
     private final JdbcClient jdbc;
+    private final JdbcTemplate template;
     private final JsonMapper json;
     private final Clock clock;
 
-    ImportRowStore(JdbcClient jdbc, JsonMapper json, Clock clock) {
+    ImportRowStore(JdbcClient jdbc, JdbcTemplate template, JsonMapper json, Clock clock) {
         this.jdbc = jdbc;
+        this.template = template;
         this.json = json;
         this.clock = clock;
     }
@@ -54,22 +61,26 @@ class ImportRowStore {
         UUID tenant = TenantContext.requireTenantId();
         UUID user = CurrentUser.require().userId();
         Instant now = clock.instant();
-        for (ImportRecord record : records) {
-            List<Map<String, String>> errors = errorsByRow.get(record.rowNo());
-            jdbc.sql("insert into plt.import_row (id, tenant_id, import_batch_id, row_no, cells, errors, version,"
-                            + " created_at, created_by, updated_at, updated_by)"
-                            + " values (:id, :tenant, :batch, :rowNo, cast(:cells as jsonb), cast(:errors as jsonb), 0,"
-                            + " :now, :user, :now, :user)")
-                    .param("id", Ids.newId())
-                    .param("tenant", tenant)
-                    .param("batch", batchId)
-                    .param("rowNo", record.rowNo())
-                    .param("cells", json.writeValueAsString(record.cells()))
-                    .param("errors", errors == null ? null : json.writeValueAsString(errors))
-                    .param("now", java.sql.Timestamp.from(now))
-                    .param("user", user)
-                    .update();
-        }
+        Timestamp at = Timestamp.from(now);
+        template.batchUpdate(
+                "insert into plt.import_row (id, tenant_id, import_batch_id, row_no, cells, errors, version,"
+                        + " created_at, created_by, updated_at, updated_by)"
+                        + " values (?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb), 0, ?, ?, ?, ?)",
+                records,
+                INSERT_BATCH,
+                (statement, record) -> {
+                    List<Map<String, String>> errors = errorsByRow.get(record.rowNo());
+                    statement.setObject(1, Ids.newId());
+                    statement.setObject(2, tenant);
+                    statement.setObject(3, batchId);
+                    statement.setInt(4, record.rowNo());
+                    statement.setString(5, json.writeValueAsString(record.cells()));
+                    statement.setString(6, errors == null ? null : json.writeValueAsString(errors));
+                    statement.setTimestamp(7, at);
+                    statement.setObject(8, user);
+                    statement.setTimestamp(9, at);
+                    statement.setObject(10, user);
+                });
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

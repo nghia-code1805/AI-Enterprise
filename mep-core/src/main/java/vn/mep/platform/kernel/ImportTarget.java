@@ -1,6 +1,7 @@
 package vn.mep.platform.kernel;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 /**
  * Một loại danh mục nhập hàng loạt (ADR 0030, mục 11 đặc tả): {@code platform} giữ lô, vùng tạm và API; module làm chủ dữ liệu
@@ -22,6 +23,11 @@ public interface ImportTarget {
 
     /** Các cột của mẫu, theo thứ tự. Tên cột chữ thường, số, gạch dưới; tên cột là tiêu đề của tệp. */
     List<ImportColumn> columns();
+
+    /** Số dòng tối đa của một tệp khi loại này cần khác mức chung {@code mep.imports.max-rows}; trống là theo mức chung. */
+    default OptionalInt maxRows() {
+        return OptionalInt.empty();
+    }
 
     /**
      * Cổng kiểm quyền tạo của loại danh mục, gọi **trước khi đọc thân tệp** (tải tệp lên tốn bộ nhớ nên người không có quyền không được

@@ -46,6 +46,15 @@ public enum HrErrorCode implements ErrorCode {
     /** Bảng công không đảo được: chưa ghi sổ, là phiếu đảo hoặc đã có phiếu đảo. */
     TIMESHEET_NOT_REVERSIBLE("MEP-HR-TIMESHEET-NOT-REVERSIBLE", 409, "Bảng công không đảo được"),
 
+    /** Máy chấm công, thẻ, phân ca hoặc lượt quẹt sai. */
+    TIME_CLOCK_INVALID("MEP-HR-TIME-CLOCK-INVALID", 422, "Dữ liệu chấm công không hợp lệ"),
+
+    /** Mã máy chấm công đã có (không phân biệt hoa thường). */
+    TIME_CLOCK_CODE_TAKEN("MEP-HR-TIME-CLOCK-CODE-TAKEN", 409, "Mã máy chấm công đã có"),
+
+    /** Ngày công của lượt quẹt đã nằm trên bảng công đã duyệt. */
+    TIME_PUNCH_CLOSED("MEP-HR-TIME-PUNCH-CLOSED", 409, "Ngày công đã duyệt"),
+
     /** Khoản lương sai mã, công thức hỏng, gọi vòng, thiếu cách tính thuế hoặc tài khoản. */
     PAY_COMPONENT_INVALID("MEP-HR-PAY-COMPONENT-INVALID", 422, "Khoản lương không hợp lệ"),
 
