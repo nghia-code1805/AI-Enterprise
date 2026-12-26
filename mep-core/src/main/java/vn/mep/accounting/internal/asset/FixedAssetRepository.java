@@ -22,8 +22,19 @@ interface FixedAssetRepository extends JpaRepository<FixedAsset, UUID> {
     @Query("select a from FixedAsset a where a.id in :ids order by a.id")
     List<FixedAsset> findAllForUpdate(@Param("ids") Collection<UUID> ids);
 
-    @Query("select a from FixedAsset a order by a.code")
-    List<FixedAsset> findAllOrderByCode();
+    /** Thẻ đang dùng, theo mã. */
+    @Query(
+            "select a from FixedAsset a where a.status = vn.mep.accounting.internal.asset.FixedAssetStatus.ACTIVE order by a.code")
+    List<FixedAsset> findActiveOrderByCode();
+
+    /** Thẻ do chứng từ của module khác sinh ra (hóa đơn mua tài sản). */
+    @Query("select a from FixedAsset a where a.sourceDocType = :type and a.sourceDocId = :id order by a.code")
+    List<FixedAsset> findBySource(@Param("type") String type, @Param("id") UUID id);
+
+    /** Như {@link #findBySource} và khóa dòng, theo id. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from FixedAsset a where a.sourceDocType = :type and a.sourceDocId = :id order by a.id")
+    List<FixedAsset> findBySourceForUpdate(@Param("type") String type, @Param("id") UUID id);
 
     @Query("select a from FixedAsset a where a.orgUnitId = :orgUnitId")
     Page<FixedAsset> findByOrgUnit(@Param("orgUnitId") UUID orgUnitId, Pageable pageable);

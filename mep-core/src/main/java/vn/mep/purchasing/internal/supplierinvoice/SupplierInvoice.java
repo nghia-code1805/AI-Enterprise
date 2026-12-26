@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -85,6 +86,10 @@ public class SupplierInvoice extends DocumentEntity {
 
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SupplierInvoiceAssetLine> assetLines = new ArrayList<>();
+
+    /** Phiếu đảo của hóa đơn này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID reversedById;
 
     /** Các dòng đã kiểm của hóa đơn; chỉ danh sách của đúng loại hóa đơn có phần tử. */
     record Details(
@@ -168,6 +173,33 @@ public class SupplierInvoice extends DocumentEntity {
         replaceDetails(details);
     }
 
+    /** Phiếu đảo nháp của {@code original}: chép nguyên nội dung, cả số hóa đơn và giá tạm (ADR 0068). */
+    static SupplierInvoice reversalOf(SupplierInvoice original, LocalDate docDate, String description) {
+        SupplierInvoice reversal = new SupplierInvoice(
+                original.kind,
+                new Header(
+                        original.getOrgUnitId(),
+                        docDate,
+                        original.supplierId,
+                        original.invoiceSeries,
+                        original.invoiceNo,
+                        original.invoiceDate,
+                        original.dueDate,
+                        description),
+                new Details(
+                        original.sortedLines().stream()
+                                .map(SupplierInvoiceLine::content)
+                                .toList(),
+                        original.sortedServiceLines().stream()
+                                .map(SupplierInvoiceServiceLine::content)
+                                .toList(),
+                        original.sortedAssetLines().stream()
+                                .map(SupplierInvoiceAssetLine::content)
+                                .toList()));
+        reversal.reverseOf(original.requireId());
+        return reversal;
+    }
+
     @Override
     public String documentType() {
         return SupplierInvoiceRecorded.DOCUMENT_TYPE;
@@ -224,6 +256,9 @@ public class SupplierInvoice extends DocumentEntity {
                             .map(SupplierInvoiceAssetLine::contentForHash)
                             .toList());
         }
+        if (getReversalOfId() != null) {
+            content.put("reversalOfId", getReversalOfId());
+        }
         return content;
     }
 
@@ -273,6 +308,14 @@ public class SupplierInvoice extends DocumentEntity {
 
     public BigDecimal getTotalAmount() {
         return totalAmount;
+    }
+
+    public @Nullable UUID getReversedById() {
+        return reversedById;
+    }
+
+    void showReversedBy(@Nullable UUID reversalId) {
+        this.reversedById = reversalId;
     }
 
     public List<SupplierInvoiceLine> sortedLines() {

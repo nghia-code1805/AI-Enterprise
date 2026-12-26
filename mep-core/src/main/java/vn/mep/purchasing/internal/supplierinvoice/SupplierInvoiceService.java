@@ -2,6 +2,7 @@ package vn.mep.purchasing.internal.supplierinvoice;
 
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,8 +20,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.mep.inventory.InventoryApi;
-import vn.mep.inventory.events.GroupAmounts;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.VatCategory;
 import vn.mep.platform.DocumentHistoryEntry;
@@ -34,11 +33,19 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.ReversalRequest;
+import vn.mep.platform.kernel.StepUp;
+import vn.mep.purchasing.SupplierInvoiceReversalCheck;
 import vn.mep.purchasing.events.FixedAssetPurchased;
+import vn.mep.purchasing.events.PurchaseRevalued;
 import vn.mep.purchasing.events.ServiceInvoiceRecorded;
 import vn.mep.purchasing.events.SupplierInvoiceRecorded;
+import vn.mep.purchasing.events.SupplierInvoiceReversed;
 import vn.mep.purchasing.internal.ItemLines;
+import vn.mep.purchasing.internal.PurchaseReversals;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
+import vn.mep.purchasing.internal.PurchasingLocks;
+import vn.mep.purchasing.internal.ValueChange;
 import vn.mep.purchasing.internal.order.PurchaseOrder;
 import vn.mep.purchasing.internal.order.PurchaseOrderLine;
 import vn.mep.purchasing.internal.order.PurchaseOrderRepository;
@@ -59,7 +66,9 @@ import vn.mep.purchasing.internal.setting.PurchasingSettingService;
  *   <li>Mỗi lần duyệt: khóa đơn mua rồi dòng nhận hàng ({@code FOR UPDATE}, theo id), kiểm lại số còn lại
  *       ({@code INVOICE_QUANTITY_EXCEEDED}) và giá tạm ({@code INVOICE_STALE}). Duyệt đủ cấp: ghi phần đã lập hóa đơn vào dòng
  *       nhận hàng, gọi {@code InventoryApi.adjustCost} cho dòng có chênh lệch, ghi phần chia vào dòng và phát PUR-INV cùng
- *       transaction. Bút toán và {@code POSTED} do bộ hạch toán. Chưa có phiếu đảo: sai thì phiếu kế toán điều chỉnh.</li>
+ *       transaction. Bút toán và {@code POSTED} do bộ hạch toán.</li>
+ *   <li>Sai thì lập phiếu đảo ({@link #reverse}, ADR 0068): bút toán đảo là ảnh của bút toán gốc, chênh lệch giá chia lại theo số còn tồn
+ *       lúc đảo; đảo xong nhập lại được đúng số hóa đơn đó.</li>
  * </ul>
  * Hóa đơn dịch vụ ({@code SERVICE}) và tài sản cố định ({@code ASSET}) đi cùng vòng đời nhưng không đụng kho: dòng kiểm ở
  * {@link DirectInvoiceLines}, mỗi lần duyệt kiểm lại tham chiếu và thuế suất, duyệt đủ cấp phát PUR-SVC hoặc FA-ACQ.
@@ -75,7 +84,11 @@ public class SupplierInvoiceService {
     private final PurchasingSettingService settings;
     private final DocumentLifecycle lifecycle;
     private final MasterDataApi masterData;
-    private final InventoryApi inventory;
+    private final InvoiceCosts costs;
+    private final List<SupplierInvoiceReversalCheck> reversalChecks;
+    private final PurchasingLocks locks;
+    private final StepUp stepUp;
+    private final Clock clock;
     private final DirectInvoiceLines directLines;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
@@ -89,7 +102,11 @@ public class SupplierInvoiceService {
             PurchasingSettingService settings,
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
-            InventoryApi inventory,
+            InvoiceCosts costs,
+            List<SupplierInvoiceReversalCheck> reversalChecks,
+            PurchasingLocks locks,
+            StepUp stepUp,
+            Clock clock,
             DirectInvoiceLines directLines,
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
@@ -101,7 +118,11 @@ public class SupplierInvoiceService {
         this.settings = settings;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
-        this.inventory = inventory;
+        this.costs = costs;
+        this.reversalChecks = List.copyOf(reversalChecks);
+        this.locks = locks;
+        this.stepUp = stepUp;
+        this.clock = clock;
         this.directLines = directLines;
         this.orgUnits = orgUnits;
         this.platform = platform;
@@ -222,9 +243,15 @@ public class SupplierInvoiceService {
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
+        Page<SupplierInvoice> page = status == null
                 ? invoices.findByDocDateBetween(from, to, pageable)
                 : invoices.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Map<UUID, UUID> reversed = new HashMap<>();
+        invoices.findByReversalOfIdIn(page.map(SupplierInvoice::requireId).getContent())
+                .forEach(reversal ->
+                        reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
+        page.forEach(invoice -> invoice.showReversedBy(reversed.get(invoice.requireId())));
+        return page;
     }
 
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:read')")
@@ -258,6 +285,11 @@ public class SupplierInvoiceService {
         SupplierInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(invoice, expectedVersion + 1);
         requireDraft(invoice);
+        if (invoice.getReversalOfId() != null) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE,
+                    "Phiếu đảo không sửa được; xóa phiếu đảo còn nháp rồi lập lại.");
+        }
         if (content.kind() != invoice.getKind()) {
             throw new BusinessException(
                     PurchasingErrorCode.INVOICE_INVALID,
@@ -295,11 +327,16 @@ public class SupplierInvoiceService {
         SupplierInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
         loaded(invoice);
         requireDraft(invoice);
-        InvoiceContent content = contentOf(invoice);
-        header(content, id);
-        SupplierInvoice.Details details = details(content, Map.of());
-        invoice.replaceDetails(details);
-        invoice.decidePriceVariance(hasPriceVariance(details.goods(), settings.priceTolerancePercent()));
+        UUID original = invoice.getReversalOfId();
+        if (original != null) {
+            requireReversible(find(original));
+        } else {
+            InvoiceContent content = contentOf(invoice);
+            header(content, id);
+            SupplierInvoice.Details details = details(content, Map.of());
+            invoice.replaceDetails(details);
+            invoice.decidePriceVariance(hasPriceVariance(details.goods(), settings.priceTolerancePercent()));
+        }
         lifecycle.submit(invoice, comment);
         SupplierInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
@@ -320,6 +357,10 @@ public class SupplierInvoiceService {
         SupplierInvoice invoice = find(id);
         ETags.requireVersion(invoice, expectedVersion);
         loaded(invoice);
+        UUID original = invoice.getReversalOfId();
+        if (original != null) {
+            return approveReversal(invoice, original, comment, exceptionReason);
+        }
         Map<UUID, GoodsReceiptLine> locked = lockReceipts(invoice);
         SupplierInvoice.Details details = details(contentOf(invoice), locked);
         List<SupplierInvoiceLine.Content> recomputed = details.goods();
@@ -358,6 +399,86 @@ public class SupplierInvoiceService {
         return loaded(saved);
     }
 
+    /**
+     * Lập phiếu đảo nháp của hóa đơn đã ghi sổ (ADR 0068): cùng nội dung, ngày {@code docDate} (trống là hôm nay).
+     *
+     * @throws BusinessException {@code NOT_FOUND}, {@code VALIDATION}, {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}
+     */
+    @PreAuthorize("hasAuthority('purchasing.supplier-invoice:create')")
+    @Transactional
+    public SupplierInvoice reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
+        SupplierInvoice original = invoices.findForUpdate(id).orElseThrow(() -> notFound(id));
+        ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
+        requireReversible(original);
+        invoices.findByReversalOfId(id).ifPresent(existing -> {
+            throw PurchaseReversals.alreadyReversed(original, existing.requireId());
+        });
+        SupplierInvoice saved = invoices.saveAndFlush(SupplierInvoice.reversalOf(
+                original, request.docDate(), "Đảo hóa đơn mua " + original.getDocNo() + ": " + request.reason()));
+        platform.notifyChange(TOPIC, id);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /**
+     * Duyệt một cấp của phiếu đảo, đòi đăng nhập hai lớp ở mọi cấp. Hóa đơn gốc bị khóa trước khi hỏi lại điều kiện, nên việc gắn dịch vụ vào
+     * phiếu bảo trì không chen vào giữa được.
+     */
+    private SupplierInvoice approveReversal(
+            SupplierInvoice reversal, UUID originalId, @Nullable String comment, @Nullable String exceptionReason) {
+        stepUp.require();
+        SupplierInvoice original = loaded(invoices.findForUpdate(originalId).orElseThrow(() -> notFound(originalId)));
+        requireReversible(original);
+        Map<UUID, GoodsReceiptLine> locked = lockReceipts(reversal);
+        DocumentStatus status = lifecycle.approve(reversal, comment, exceptionReason);
+        SupplierInvoice saved = invoices.saveAndFlush(reversal);
+        UUID id = saved.requireId();
+        if (status == DocumentStatus.APPROVED) {
+            SupplierInvoiceReversed event = new SupplierInvoiceReversed(
+                    SupplierInvoiceRecorded.DOCUMENT_TYPE,
+                    id,
+                    saved.getDocNo(),
+                    saved.getDocDate(),
+                    saved.getOrgUnitId(),
+                    originalId);
+            platform.publish(reversalEventType(saved.getKind()), TOPIC, id, event);
+            for (SupplierInvoiceLine line : saved.sortedLines()) {
+                Objects.requireNonNull(locked.get(line.getReceiptLineId()), "receipt")
+                        .uninvoice(line.getQuantity(), line.getProvisionalAmount());
+            }
+            receiptLines.flush();
+            ValueChange redistributed = costs.recorded(original).plus(costs.adjust(saved));
+            entityManager.refresh(saved);
+            if (!redistributed.isZero()) {
+                platform.publish(PurchaseRevalued.EVENT_TYPE, TOPIC, id, redistributed.revaluationOf(event));
+            }
+            platform.notifyChange(TOPIC, originalId);
+        }
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    private static String reversalEventType(SupplierInvoiceKind kind) {
+        return switch (kind) {
+            case GOODS -> SupplierInvoiceReversed.EVENT_TYPE_GOODS;
+            case SERVICE -> SupplierInvoiceReversed.EVENT_TYPE_SERVICE;
+            case ASSET -> SupplierInvoiceReversed.EVENT_TYPE_ASSET;
+        };
+    }
+
+    /** Hỏi mọi module giữ dữ liệu sinh ra từ hóa đơn; nêu mọi lý do một lần. */
+    private void requireReversible(SupplierInvoice original) {
+        List<String> problems = PurchaseReversals.problemsOf(original);
+        if (problems.isEmpty()) {
+            SupplierInvoiceReversalCheck.Invoice invoice = new SupplierInvoiceReversalCheck.Invoice(
+                    original.requireId(), Objects.requireNonNull(original.getDocNo(), "docNo"));
+            for (SupplierInvoiceReversalCheck check : reversalChecks) {
+                problems.addAll(check.problemsOf(invoice));
+            }
+        }
+        PurchaseReversals.requireNone(problems);
+    }
+
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:approve')")
     @Transactional
     public SupplierInvoice returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
@@ -380,51 +501,12 @@ public class SupplierInvoiceService {
      * và dòng nhận hàng.
      */
     private SupplierInvoiceRecorded record(SupplierInvoice invoice, Map<UUID, GoodsReceiptLine> locked) {
-        List<InventoryApi.CostAdjustment> adjustments = new ArrayList<>();
         for (SupplierInvoiceLine line : invoice.sortedLines()) {
             GoodsReceiptLine receipt = Objects.requireNonNull(locked.get(line.getReceiptLineId()), "receipt");
             receipt.invoice(line.getQuantity(), line.getProvisionalAmount());
-            BigDecimal delta = line.getAmount().subtract(line.getProvisionalAmount());
-            if (delta.signum() != 0) {
-                adjustments.add(new InventoryApi.CostAdjustment(line.requireId(), line.getStockMoveLineId(), delta));
-            }
         }
         receiptLines.flush();
-        Map<UUID, InventoryApi.CostAdjusted> adjusted = new HashMap<>();
-        if (!adjustments.isEmpty()) {
-            for (InventoryApi.CostAdjusted result : inventory.adjustCost(
-                    SupplierInvoiceRecorded.DOCUMENT_TYPE, invoice.requireId(), invoice.getDocDate(), adjustments)) {
-                adjusted.put(result.sourceLineId(), result);
-            }
-        }
-        Map<String, BigDecimal> stockByGroup = new HashMap<>();
-        BigDecimal issued = BigDecimal.ZERO;
-        for (SupplierInvoiceLine line : invoice.sortedLines()) {
-            InventoryApi.CostAdjusted result = adjusted.get(line.requireId());
-            BigDecimal stockPart = result == null ? BigDecimal.ZERO : result.stockAmount();
-            BigDecimal issuedPart = result == null ? BigDecimal.ZERO : result.issuedAmount();
-            if (result != null) {
-                stockByGroup.merge(result.accountingGroup().name(), stockPart, BigDecimal::add);
-                issued = issued.add(issuedPart);
-            }
-            jdbc.sql("""
-                            update pur.supplier_invoice_line set stock_adjustment = :stock, issued_adjustment = :issued
-                            where id = :id
-                            """)
-                    .param("stock", stockPart)
-                    .param("issued", issuedPart)
-                    .param("id", line.requireId())
-                    .update();
-        }
-        Map<String, BigDecimal> increase = new HashMap<>();
-        Map<String, BigDecimal> decrease = new HashMap<>();
-        for (Map.Entry<String, BigDecimal> entry : stockByGroup.entrySet()) {
-            if (entry.getValue().signum() > 0) {
-                increase.put(entry.getKey(), entry.getValue());
-            } else if (entry.getValue().signum() < 0) {
-                decrease.put(entry.getKey(), entry.getValue().negate());
-            }
-        }
+        ValueChange change = costs.adjust(invoice);
         return new SupplierInvoiceRecorded(
                 SupplierInvoiceRecorded.DOCUMENT_TYPE,
                 invoice.requireId(),
@@ -439,10 +521,10 @@ public class SupplierInvoiceService {
                 invoice.getProvisionalAmount(),
                 invoice.getVatAmount(),
                 invoice.getTotalAmount(),
-                GroupAmounts.of(increase),
-                GroupAmounts.of(decrease),
-                issued.signum() > 0 ? issued : BigDecimal.ZERO,
-                issued.signum() < 0 ? issued.negate() : BigDecimal.ZERO);
+                change.stockIncrease(),
+                change.stockDecrease(),
+                change.cogsIncrease(),
+                change.cogsDecrease());
     }
 
     private static ServiceInvoiceRecorded serviceEvent(SupplierInvoice invoice) {
@@ -651,14 +733,20 @@ public class SupplierInvoiceService {
         }
         String series = ItemLines.blankToNull(content.invoiceSeries());
         String number = content.invoiceNo().strip();
+        // Không có chỉ mục duy nhất: số của hóa đơn đã bị đảo phải dùng lại được (ADR 0068, TK-134).
+        locks.lock(TOPIC + ":" + content.supplierId());
         if (number.isEmpty()) {
             violations.add(new FieldViolation("invoiceNo", "Nhập số hóa đơn của nhà cung cấp."));
         } else if (Boolean.TRUE.equals(jdbc.sql("""
-                        select exists (select 1 from pur.supplier_invoice
-                                       where supplier_id = :supplier
-                                         and lower(coalesce(invoice_series, '')) = lower(:series)
-                                         and lower(invoice_no) = lower(:number)
-                                         and (cast(:self as uuid) is null or id <> cast(:self as uuid)))
+                        select exists (select 1 from pur.supplier_invoice i
+                                       where i.supplier_id = :supplier
+                                         and lower(coalesce(i.invoice_series, '')) = lower(:series)
+                                         and lower(i.invoice_no) = lower(:number)
+                                         and i.reversal_of_id is null
+                                         and not exists (select 1 from pur.supplier_invoice r
+                                                         where r.reversal_of_id = i.id
+                                                           and r.status in ('APPROVED', 'POSTED'))
+                                         and (cast(:self as uuid) is null or i.id <> cast(:self as uuid)))
                         """)
                 .param("supplier", content.supplierId())
                 .param("series", series == null ? "" : series)
@@ -753,7 +841,10 @@ public class SupplierInvoiceService {
         return invoices.findById(id).orElseThrow(() -> notFound(id));
     }
 
-    private static SupplierInvoice loaded(SupplierInvoice invoice) {
+    private SupplierInvoice loaded(SupplierInvoice invoice) {
+        invoice.showReversedBy(invoices.findByReversalOfId(invoice.requireId())
+                .map(SupplierInvoice::requireId)
+                .orElse(null));
         invoice.sortedLines();
         invoice.sortedServiceLines();
         invoice.sortedAssetLines();

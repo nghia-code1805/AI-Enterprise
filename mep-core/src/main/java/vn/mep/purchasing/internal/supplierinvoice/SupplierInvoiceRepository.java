@@ -2,6 +2,8 @@ package vn.mep.purchasing.internal.supplierinvoice;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -22,6 +24,10 @@ public interface SupplierInvoiceRepository extends JpaRepository<SupplierInvoice
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from SupplierInvoice i where i.id = :id")
     Optional<SupplierInvoice> findForUpdate(@Param("id") UUID id);
+
+    Optional<SupplierInvoice> findByReversalOfId(UUID reversalOfId);
+
+    List<SupplierInvoice> findByReversalOfIdIn(Collection<UUID> originals);
 
     Page<SupplierInvoice> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
 

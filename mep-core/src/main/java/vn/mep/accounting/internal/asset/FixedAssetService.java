@@ -65,6 +65,9 @@ public class FixedAssetService {
                         new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy thẻ tài sản cố định " + id));
         ETags.requireVersion(asset, expectedVersion);
         List<FieldViolation> violations = new ArrayList<>();
+        if (asset.getStatus() == FixedAssetStatus.CANCELLED) {
+            violations.add(new FieldViolation("status", "Thẻ đã hủy vì hóa đơn mua bị đảo, không sửa được."));
+        }
         if (!(expenseAccount.startsWith("627")
                 || expenseAccount.startsWith("641")
                 || expenseAccount.startsWith("642"))) {

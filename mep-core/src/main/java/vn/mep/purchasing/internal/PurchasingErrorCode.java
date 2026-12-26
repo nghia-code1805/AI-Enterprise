@@ -40,6 +40,12 @@ public enum PurchasingErrorCode implements ErrorCode {
     /** Giá tạm của dòng hóa đơn đã khác lúc trình (hóa đơn khác của cùng dòng nhận hàng vừa ghi): trả về nháp rồi trình lại. */
     INVOICE_STALE("MEP-PUR-INVOICE-STALE", 409, "Hóa đơn mua cần tính lại"),
 
+    /** Chứng từ chưa đảo được: chưa ghi sổ, là phiếu đảo, đã trả tiền, đã khấu hao, đang gắn phiếu bảo trì… (ADR 0068). */
+    NOT_REVERSIBLE("MEP-PUR-NOT-REVERSIBLE", 409, "Chứng từ chưa đảo được"),
+
+    /** Chứng từ đã có phiếu đảo, kể cả còn nháp. */
+    ALREADY_REVERSED("MEP-PUR-ALREADY-REVERSED", 409, "Chứng từ đã có phiếu đảo"),
+
     /** Yêu cầu báo giá sai dạng hoặc tham chiếu (dòng hỏi giá, nhà cung cấp, đơn giá), hoặc nhà cung cấp được chọn chưa báo giá đủ. */
     RFQ_INVALID("MEP-PUR-RFQ-INVALID", 422, "Yêu cầu báo giá không hợp lệ"),
 

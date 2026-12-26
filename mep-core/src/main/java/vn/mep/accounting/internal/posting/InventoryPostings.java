@@ -32,6 +32,9 @@ public class InventoryPostings {
             AccountingGroup.MERCHANDISE, "merchandise",
             AccountingGroup.TOOLS, "tools");
 
+    /** Bút toán lấy từ bút toán gốc nên không có quy tắc mặc định để suy ra tài khoản (ADR 0067). */
+    private static final String GOODS_INVOICE_REVERSAL = "PUR-INV-REV";
+
     private final PostingEventRepository events;
     private final ObjectProvider<PostingEventHandler> handlers;
     private final PlatformApi platform;
@@ -76,7 +79,9 @@ public class InventoryPostings {
     /** Sự kiện kho chưa vào sổ cái tính tới {@code asOf}; gọi trong transaction của người gọi. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Unposted unposted(LocalDate asOf) {
-        return unposted(asOf, DefaultPostingRules.codesTouching(accounts()));
+        Set<String> codes = new TreeSet<>(DefaultPostingRules.codesTouching(accounts()));
+        codes.add(GOODS_INVOICE_REVERSAL);
+        return unposted(asOf, codes);
     }
 
     /**
@@ -88,7 +93,16 @@ public class InventoryPostings {
         Set<String> accounts = accounts();
         accounts.addAll(List.of("621", "622", "627"));
         Set<String> codes = new TreeSet<>(DefaultPostingRules.codesTouching(accounts));
-        codes.addAll(List.of("PUR-SVC", "INV-OH", "INV-OH-REV", "HR-PAY", "HR-PAY-REV", "HR-INS", "HR-INS-REV"));
+        codes.addAll(List.of(
+                GOODS_INVOICE_REVERSAL,
+                "PUR-SVC",
+                "PUR-SVC-REV",
+                "INV-OH",
+                "INV-OH-REV",
+                "HR-PAY",
+                "HR-PAY-REV",
+                "HR-INS",
+                "HR-INS-REV"));
         return unposted(asOf, codes);
     }
 

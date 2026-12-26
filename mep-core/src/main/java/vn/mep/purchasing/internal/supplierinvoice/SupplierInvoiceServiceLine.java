@@ -107,6 +107,10 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
         return invoice.requireId();
     }
 
+    Content content() {
+        return new Content(description, expenseAccount, expenseOrgUnitId, amount, vatCategory, vatRate, vatAmount);
+    }
+
     void change(Content content) {
         this.description = content.description();
         this.expenseAccount = content.expenseAccount();

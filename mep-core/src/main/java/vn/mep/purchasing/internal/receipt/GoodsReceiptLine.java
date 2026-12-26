@@ -148,6 +148,15 @@ public class GoodsReceiptLine extends TenantEntity {
         this.invoicedAmount = Amounts.vnd(invoicedAmount.add(provisional));
     }
 
+    /** Trả lại phần của một hóa đơn bị đảo. Người gọi đã khóa đơn mua và dòng này. */
+    public void uninvoice(BigDecimal quantity, BigDecimal provisional) {
+        if (quantity.compareTo(invoicedQuantity) > 0 || provisional.compareTo(invoicedAmount) > 0) {
+            throw new IllegalStateException("Dòng nhận hàng " + getId() + " có ít hơn phần hóa đơn bị đảo.");
+        }
+        this.invoicedQuantity = Amounts.quantity(invoicedQuantity.subtract(quantity));
+        this.invoicedAmount = Amounts.vnd(invoicedAmount.subtract(provisional));
+    }
+
     /** Phiếu nhập bị đảo. Người gọi đã kiểm dòng chưa có trên hóa đơn. */
     public void markReversed() {
         if (invoicedQuantity.signum() != 0) {

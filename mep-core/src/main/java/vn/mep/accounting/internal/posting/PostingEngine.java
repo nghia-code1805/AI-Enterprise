@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -106,7 +107,7 @@ public class PostingEngine {
         row.describe(envelope);
         UUID reversed = envelope.reversedDocumentId();
         if (reversed != null) {
-            reverse(row, envelope, reversed);
+            reverse(row, envelope, payload, reversed);
             return;
         }
         List<PostingRule> applicable =
@@ -134,12 +135,8 @@ public class PostingEngine {
             return;
         }
         PostingFollowUp followUp = followUps.get(row.getEventCode());
-        if (followUp != null) {
-            Optional<BusinessException> blocked = followUp.problemsOf(envelope, payload);
-            if (blocked.isPresent()) {
-                row.failed(blocked.get().errorCode().code(), describe(blocked.get()), ruleId);
-                return;
-            }
+        if (blocked(row, followUp, envelope, payload, ruleId)) {
+            return;
         }
         UUID entryId = ledger.post(new LedgerPosting(
                 envelope.orgUnitId(),
@@ -164,7 +161,7 @@ public class PostingEngine {
      * Chứng từ đảo (ADR 0067): bút toán là ảnh đổi bên của bút toán chứng từ gốc, không tra quy tắc. Công nợ mà chứng từ gốc đã đóng mở
      * lại trong {@link OpenItemBook#posted}.
      */
-    private void reverse(PostingEvent row, PostingEnvelope envelope, UUID reversedDocumentId) {
+    private void reverse(PostingEvent row, PostingEnvelope envelope, JsonNode payload, UUID reversedDocumentId) {
         Optional<UUID> original = ledger.entryOf(LedgerSource.EVENT, envelope.documentType(), reversedDocumentId);
         if (original.isEmpty()) {
             row.failed(
@@ -189,6 +186,10 @@ public class PostingEngine {
                     null);
             return;
         }
+        PostingFollowUp followUp = followUps.get(row.getEventCode());
+        if (blocked(row, followUp, envelope, payload, null)) {
+            return;
+        }
         UUID entryId = ledger.post(new LedgerPosting(
                 envelope.orgUnitId(),
                 envelope.docDate(),
@@ -200,8 +201,24 @@ public class PostingEngine {
                 original.get(),
                 description(row, envelope),
                 lines));
+        if (followUp != null) {
+            followUp.apply(envelope, payload, entryId);
+        }
         targets.markPosted(envelope.documentType(), envelope.documentId());
         row.posted(entryId, null);
+    }
+
+    /** Việc làm thêm của loại sự kiện chưa làm được thì dòng thành {@code ERROR}. */
+    private static boolean blocked(
+            PostingEvent row,
+            @Nullable PostingFollowUp followUp,
+            PostingEnvelope envelope,
+            JsonNode payload,
+            @Nullable UUID ruleId) {
+        Optional<BusinessException> problem =
+                followUp == null ? Optional.empty() : followUp.problemsOf(envelope, payload);
+        problem.ifPresent(error -> row.failed(error.errorCode().code(), describe(error), ruleId));
+        return problem.isPresent();
     }
 
     private static String ids(List<UUID> clearings) {

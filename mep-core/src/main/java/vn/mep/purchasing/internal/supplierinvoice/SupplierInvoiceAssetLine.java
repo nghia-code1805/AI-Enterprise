@@ -130,6 +130,21 @@ public class SupplierInvoiceAssetLine extends TenantEntity implements DocumentLi
         return invoice.requireId();
     }
 
+    Content content() {
+        return new Content(
+                assetName,
+                assetOrgUnitId,
+                assetAccount,
+                accumulatedAccount,
+                expenseAccount,
+                usefulLifeMonths,
+                inServiceDate,
+                amount,
+                vatCategory,
+                vatRate,
+                vatAmount);
+    }
+
     void change(Content content) {
         this.assetName = content.assetName();
         this.assetOrgUnitId = content.assetOrgUnitId();

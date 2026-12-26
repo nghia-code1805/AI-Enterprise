@@ -87,6 +87,9 @@ public class FixedAssetController {
                 asset.getAcquisitionId(),
                 asset.getSourceDocType(),
                 asset.getSourceDocId(),
+                asset.getStatus(),
+                asset.getCancelledOn(),
+                asset.getCancelDocId(),
                 Objects.requireNonNull(asset.getVersion(), "version"));
     }
 
@@ -114,5 +117,8 @@ public class FixedAssetController {
             @Nullable UUID acquisitionId,
             @Nullable String sourceDocType,
             @Nullable UUID sourceDocId,
+            FixedAssetStatus status,
+            @Nullable LocalDate cancelledOn,
+            @Nullable UUID cancelDocId,
             long version) {}
 }

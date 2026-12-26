@@ -128,8 +128,19 @@ public class EquipmentService {
             violations.add(new FieldViolation("orgUnitId", "Đơn vị không có hoặc đã ngừng dùng."));
         }
         UUID asset = content.fixedAssetId();
-        if (asset != null && accounting.fixedAsset(asset).isEmpty()) {
-            violations.add(new FieldViolation("fixedAssetId", "Không có thẻ tài sản cố định này."));
+        // Thẻ bị hủy sau khi đã gắn thì giữ nguyên (ADR 0068, TK-135); chỉ chặn gắn mới.
+        if (asset != null && (current == null || !asset.equals(current.getFixedAssetId()))) {
+            accounting
+                    .fixedAsset(asset)
+                    .ifPresentOrElse(
+                            card -> {
+                                if (card.cancelled()) {
+                                    violations.add(new FieldViolation(
+                                            "fixedAssetId", "Thẻ tài sản cố định " + card.code() + " đã hủy."));
+                                }
+                            },
+                            () -> violations.add(
+                                    new FieldViolation("fixedAssetId", "Không có thẻ tài sản cố định này.")));
         }
         UUID center = content.workCenterId();
         if (center != null) {

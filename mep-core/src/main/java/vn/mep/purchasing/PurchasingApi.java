@@ -30,7 +30,8 @@ public interface PurchasingApi {
 
     /**
      * Dòng dịch vụ thứ {@code lineNo} của hóa đơn mua có số chứng từ {@code docNo}; trống khi không có hoặc hóa đơn không phải hóa đơn dịch
-     * vụ. {@code maintenance} gắn nó vào phiếu bảo trì (ADR 0063). Không kiểm quyền: người gọi tự ẩn số tiền.
+     * vụ. {@code maintenance} gắn nó vào phiếu bảo trì (ADR 0063). Không kiểm quyền: người gọi tự ẩn số tiền. Giữ khóa chia sẻ trên hóa đơn
+     * tới hết transaction để việc đảo hóa đơn không chen vào giữa; gọi trong transaction không chỉ đọc.
      */
     Optional<ServiceInvoiceLine> serviceInvoiceLine(String docNo, int lineNo);
 
@@ -40,6 +41,7 @@ public interface PurchasingApi {
      * @param docDate ngày chứng từ của hóa đơn
      * @param amount  số tiền trước thuế (VND)
      * @param posted  hóa đơn đã ghi sổ; chưa ghi sổ thì còn đổi được
+     * @param reversed hóa đơn đã bị đảo (phiếu đảo đã duyệt đủ cấp)
      */
     record ServiceInvoiceLine(
             UUID lineId,
@@ -48,7 +50,8 @@ public interface PurchasingApi {
             LocalDate docDate,
             String description,
             BigDecimal amount,
-            boolean posted) {}
+            boolean posted,
+            boolean reversed) {}
 
     /**
      * Hàng đang về của một mặt hàng.

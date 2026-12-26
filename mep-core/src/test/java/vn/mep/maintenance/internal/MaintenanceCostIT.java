@@ -407,6 +407,108 @@ class MaintenanceCostIT {
     }
 
     @Test
+    void anInvoiceAttachedToAnOrderIsNotReversedAndAReversedOneIsNotAttached() {
+        Company c = company();
+        String order = repair(c);
+        String path = invoiceDraft(c, "10000000");
+        String docNo = approveInvoice(c, path);
+        processor.processBatch();
+        Reply attached = attach(c, order, docNo, 1);
+        assertThat(attached.status()).as(attached.body().toString()).isEqualTo(201);
+
+        Reply refused = reverseInvoice(c, path);
+        assertThat(refused.text("code")).isEqualTo("MEP-PUR-NOT-REVERSIBLE");
+        assertThat(refused.text("detail")).contains("Dòng 1", order(c, order).text("code"), "gỡ khỏi phiếu bảo trì");
+        technician(
+                c,
+                postJson(
+                        "/api/maintenance-orders/" + order + "/services/" + attached.text("id") + "/remove",
+                        "{\"reason\":\"Hóa đơn sắp bị đảo\"}"));
+
+        // Người duyệt phiếu đảo và người gắn dịch vụ cùng bấm: chỉ một bên xong.
+        Reply reversal = reverseInvoice(c, path);
+        assertThat(reversal.status()).as(reversal.body().toString()).isEqualTo(201);
+        String reversalPath = "/api/supplier-invoices/" + reversal.text("id");
+        assertThat(call(c, keeper, postJson(reversalPath + "/submit", "{}"), ACCOUNTANT)
+                        .status())
+                .isEqualTo(200);
+        String etag = Objects.requireNonNull(
+                call(c, chiefKeeper, get(reversalPath), CHIEF_ACCOUNTANT).etag());
+        AtomicInteger turn = new AtomicInteger();
+        List<String> outcomes = Concurrency.runTogether(2, Duration.ofSeconds(60), () -> {
+                    boolean approves = turn.getAndIncrement() == 0;
+                    Reply reply = approves
+                            ? call(
+                                    c,
+                                    chiefKeeper,
+                                    postJson(reversalPath + "/approve", "{}").header("If-Match", etag),
+                                    CHIEF_ACCOUNTANT)
+                            : attach(c, order, docNo, 1);
+                    return reply.status() < 300 ? approves ? "Đảo" : "Gắn" : reply.text("code");
+                })
+                .stream()
+                .map(outcome -> Objects.requireNonNull(outcome.value()))
+                .sorted()
+                .toList();
+        assertThat(outcomes).isIn(List.of("MEP-MNT-SERVICE-INVALID", "Đảo"), List.of("Gắn", "MEP-PUR-NOT-REVERSIBLE"));
+        if (outcomes.contains("Đảo")) {
+            assertThat(attach(c, order, docNo, 1).error()).contains("đã bị đảo");
+            processor.processBatch();
+            assertThat(expenses(c).get("6277")).isEqualByComparingTo("0");
+        }
+    }
+
+    @Test
+    void aMachineKeepsTheCardOfAReversedInvoiceButANewOneCannotTakeIt() {
+        Company c = company();
+        LocalDate day = LocalDate.now(clock);
+        Reply draft = call(
+                c,
+                keeper,
+                postJson(
+                        "/api/supplier-invoices",
+                        "{\"kind\":\"ASSET\",\"orgUnitId\":\"" + c.factory() + "\",\"docDate\":\"" + day
+                                + "\",\"supplierId\":\"" + c.supplier() + "\",\"invoiceNo\":\"TS-1\",\"invoiceDate\":\""
+                                + day + "\",\"description\":\"Mua máy\",\"assetLines\":[{\"assetName\":\"Máy phay\","
+                                + "\"assetOrgUnitId\":\"" + c.workshop() + "\",\"assetAccount\":\"211\","
+                                + "\"accumulatedAccount\":\"2141\",\"expenseAccount\":\"6274\",\"usefulLifeMonths\":60,"
+                                + "\"inServiceDate\":\"" + day
+                                + "\",\"amount\":\"120000000\",\"vatCategory\":\"STANDARD\"}]}"),
+                ACCOUNTANT);
+        String invoice = "/api/supplier-invoices/" + draft.text("id");
+        approveInvoice(c, invoice);
+        processor.processBatch();
+        UUID card = Objects.requireNonNull(AsTenantUser.call(
+                c.tenant(),
+                () -> tx.execute(s -> jdbc.sql("select id from acc.fixed_asset")
+                        .query(UUID.class)
+                        .single())));
+        String content =
+                "{\"name\":\"Máy phay\",\"orgUnitId\":\"" + c.workshop() + "\",\"fixedAssetId\":\"" + card + "\"}";
+        Reply machine = technician(c, postJson("/api/equipment", "{\"code\":\"M2\",\"content\":" + content + "}"));
+        assertThat(machine.status()).as(machine.body().toString()).isEqualTo(201);
+
+        approveInvoice(c, "/api/supplier-invoices/" + reverseInvoice(c, invoice).text("id"));
+        processor.processBatch();
+        assertThat(technician(c, postJson("/api/equipment", "{\"code\":\"M3\",\"content\":" + content + "}"))
+                        .error())
+                .contains("fixedAssetId", "đã hủy");
+        String uri = "/api/equipment/" + machine.text("id");
+        Reply kept = technician(
+                c,
+                ifMatch(
+                        put(uri),
+                        technician(c, get(uri)),
+                        "{\"content\":" + content.replace("Máy phay", "Máy phay cũ") + ",\"status\":\"ACTIVE\"}"));
+        assertThat(kept.status()).as(kept.body().toString()).isEqualTo(200);
+        assertThat(kept.text("fixedAssetId")).isEqualTo(card.toString());
+    }
+
+    private Reply reverseInvoice(Company c, String path) {
+        return call(c, keeper, postJson(path + "/reverse", "{\"reason\":\"Nhập nhầm hóa đơn\"}"), ACCOUNTANT);
+    }
+
+    @Test
     void partsKeepTheirItemAndWarehouseInUseAndTheCapitalDocumentIsOnlyANote() {
         Company c = company();
         String order = repair(c);

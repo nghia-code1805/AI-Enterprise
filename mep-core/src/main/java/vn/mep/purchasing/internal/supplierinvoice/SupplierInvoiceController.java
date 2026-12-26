@@ -121,6 +121,16 @@ public class SupplierInvoiceController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Lập phiếu đảo nháp của hóa đơn đã ghi sổ (ADR 0068): 201 kèm {@code Location} và {@code ETag} của phiếu đảo. */
+    @PostMapping("/{id}/reverse")
+    public ResponseEntity<SupplierInvoiceView> reverse(
+            @PathVariable UUID id, @Valid @RequestBody SupplierInvoiceReverseRequest request) {
+        SupplierInvoice reversal = service.reverse(id, request.docDate(), request.reason());
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + reversal.requireId()))
+                .eTag(ETags.of(reversal))
+                .body(view(reversal, PriceVisibility.visible()));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -191,6 +201,8 @@ public class SupplierInvoiceController {
                 invoice.getDueDate(),
                 shown(invoice.getTotalAmount(), price),
                 invoice.isPriceVariance(),
+                invoice.getReversalOfId(),
+                invoice.getReversedById(),
                 Objects.requireNonNull(invoice.getVersion(), "version"));
     }
 
@@ -260,6 +272,8 @@ public class SupplierInvoiceController {
                                 line.getVatRate(),
                                 shown(line.getVatAmount(), price)))
                         .toList(),
+                invoice.getReversalOfId(),
+                invoice.getReversedById(),
                 Objects.requireNonNull(invoice.getVersion(), "version"));
     }
 
@@ -306,6 +320,11 @@ public class SupplierInvoiceController {
     public record SupplierInvoiceCommentRequest(
             @Nullable @Size(max = 500) String comment) {}
 
+    /** Ngày trống là hôm nay; lý do dài 10–500 ký tự, vào diễn giải của phiếu đảo. */
+    public record SupplierInvoiceReverseRequest(
+            @Nullable LocalDate docDate,
+            @NotBlank @Size(max = 500) String reason) {}
+
     public record SupplierInvoiceApproveRequest(
             @Nullable String comment, @Nullable String exceptionReason) {}
 
@@ -323,6 +342,8 @@ public class SupplierInvoiceController {
             LocalDate dueDate,
             @Nullable BigDecimal totalAmount,
             boolean priceVariance,
+            @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 
     public record SupplierInvoiceLineView(
@@ -390,5 +411,7 @@ public class SupplierInvoiceController {
             List<SupplierInvoiceLineView> lines,
             List<SupplierInvoiceServiceLineView> serviceLines,
             List<SupplierInvoiceAssetLineView> assetLines,
+            @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 }

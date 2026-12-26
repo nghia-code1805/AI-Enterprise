@@ -2,6 +2,8 @@ package vn.mep.accounting.internal.asset;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -105,6 +107,17 @@ public class FixedAsset extends TenantEntity {
     @Column(name = "source_doc_id", updatable = false)
     private @Nullable UUID sourceDocId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private FixedAssetStatus status = FixedAssetStatus.ACTIVE;
+
+    @Column(name = "cancelled_on")
+    private @Nullable LocalDate cancelledOn;
+
+    /** Hóa đơn đảo đã hủy thẻ. */
+    @Column(name = "cancel_doc_id")
+    private @Nullable UUID cancelDocId;
+
     /** Dành cho JPA. */
     protected FixedAsset() {
         this.code = "";
@@ -175,6 +188,21 @@ public class FixedAsset extends TenantEntity {
         this.accumulatedDepreciation = updated;
     }
 
+    /** Có khấu hao đã ghi sổ mà chưa đảo. */
+    boolean isDepreciated() {
+        return accumulatedDepreciation.compareTo(openingAccumulated) > 0;
+    }
+
+    /** Hủy thẻ vì hóa đơn mua sinh ra nó bị đảo; người gọi đã kiểm thẻ chưa khấu hao. */
+    void cancel(LocalDate on, UUID docId) {
+        if (status == FixedAssetStatus.CANCELLED || isDepreciated()) {
+            throw new IllegalStateException("Thẻ " + code + " đã hủy hoặc đã khấu hao, không hủy được.");
+        }
+        this.status = FixedAssetStatus.CANCELLED;
+        this.cancelledOn = on;
+        this.cancelDocId = docId;
+    }
+
     /** Khấu hao của tháng {@code period} theo lịch, trừ phần đã ghi sổ. */
     BigDecimal depreciationFor(YearMonth period) {
         return DepreciationSchedule.amountFor(
@@ -183,6 +211,18 @@ public class FixedAsset extends TenantEntity {
                 usefulLifeMonths,
                 depreciationStart,
                 period);
+    }
+
+    public FixedAssetStatus getStatus() {
+        return status;
+    }
+
+    public @Nullable LocalDate getCancelledOn() {
+        return cancelledOn;
+    }
+
+    public @Nullable UUID getCancelDocId() {
+        return cancelDocId;
     }
 
     public String getCode() {

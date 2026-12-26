@@ -21,7 +21,8 @@
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales} (chỉ để cài cổng
  * {@code ReceivableExposure}, ADR 0047), {@code inventory} (chỉ để đọc: giá trị tồn cho đối chiếu tồn – sổ cái, thiết kế GĐ 2 D-18,
  * và dòng chảy hàng cho giá thành), {@code manufacturing} (chỉ để đọc: lệnh sản xuất trên dòng bút toán, hoạt động của lệnh cho giá thành,
- * thiết kế GĐ 3 mục 1), {@code hr} (chỉ để đọc: bảng lương chưa duyệt chặn giá thành và khóa kỳ, thiết kế GĐ 4 mục 7.4), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
+ * thiết kế GĐ 3 mục 1), {@code hr} (chỉ để đọc: bảng lương chưa duyệt chặn giá thành và khóa kỳ, thiết kế GĐ 4 mục 7.4), {@code purchasing} (chỉ để cài cổng
+ * {@code SupplierInvoiceReversalCheck}, ADR 0068), {@code sales :: events}, {@code purchasing :: events}, {@code inventory :: events}, {@code manufacturing :: events}, {@code hr :: events}, {@code finance :: events}.
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */
@@ -33,6 +34,7 @@
             "masterdata",
             "sales",
             "sales :: events",
+            "purchasing",
             "purchasing :: events",
             "inventory",
             "inventory :: events",

@@ -17,6 +17,8 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | PUR-INV | Hóa đơn mua vào | 3388, 1331; chênh lệch tăng: 152–156, 632 | 331; chênh lệch giảm: 152–156, 632 | 3388 theo giá tạm của dòng nhận hàng; chênh lệch so với giá tạm chia theo số còn tồn: phần còn tồn vào tài khoản của nhóm hàng, phần đã xuất vào 632; một dòng công nợ mở 331 mỗi hóa đơn, mang hạn thanh toán |
 | PUR-SVC | Hóa đơn dịch vụ mua ngoài (điện, vận chuyển, sửa chữa) | 627, 641, 642, 133 | 331 | Theo bộ phận sử dụng dịch vụ; không qua kho |
 | FA-ACQ | Mua tài sản cố định | 211, 213, 133 | 331 | Đồng thời tạo thẻ TSCĐ (mỗi tài sản một thẻ) để ACC-DEP tính khấu hao |
+| PUR-INV-REV, PUR-SVC-REV, FA-ACQ-REV | Đảo hóa đơn mua hàng hóa, dịch vụ, tài sản | 331 | Tài khoản bên Nợ của bút toán gốc | Ảnh đổi bên của bút toán gốc, không theo quy tắc; đảo tài sản thì hủy thẻ TSCĐ |
+| PUR-REVAL | Chia lại chênh lệch giá lúc đảo hóa đơn mua hàng hóa | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng); 632 | 632; 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Chỉ có khi số còn tồn đã khác lúc ghi hóa đơn |
 | FIN-PAY | Trả tiền nhà cung cấp | 331 | 111, 112 | |
 | FIN-PAY-REV | Đảo phiếu chi | 111, 112 | 331 | Như FIN-RCV-REV |
 | ACC-NET | Bù trừ công nợ giữa khách hàng và nhà cung cấp đã liên kết | 331 | 131 | Số tiền = số nhỏ hơn giữa phải thu và phải trả; đóng dòng công nợ mở ở cả hai bên |

@@ -218,6 +218,20 @@ class DefaultPostingRules implements TenantInitializer {
                                             PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
                             groupLines(PostingSide.CREDIT, "priceDecreaseByGroup", null))));
 
+    /** PUR-REVAL: chia lại chênh lệch giá giữa hàng tồn và 632 lúc đảo chứng từ mua. */
+    static final DefaultRule PUR_REVAL = new DefaultRule(
+            "PUR-REVAL",
+            "Chia lại chênh lệch giá lúc đảo chứng từ mua: giữa tài khoản của nhóm hàng còn tồn và 632 của hàng đã xuất (ADR 0068)",
+            concat(
+                    concat(
+                            List.of(new PostingRuleLineSpec(
+                                    PostingSide.DEBIT, "632", null, "cogsIncrease", null, null, null, null)),
+                            groupLines(PostingSide.DEBIT, "priceIncreaseByGroup", null)),
+                    concat(
+                            List.of(new PostingRuleLineSpec(
+                                    PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
+                            groupLines(PostingSide.CREDIT, "priceDecreaseByGroup", null))));
+
     /** PUR-SVC: Nợ tài khoản chi phí của từng dòng ở đơn vị chịu chi phí, Nợ 1331 / Có 331 (không qua 3388, ADR 0048). */
     static final DefaultRule PUR_SVC = new DefaultRule(
             "PUR-SVC",
@@ -561,6 +575,7 @@ class DefaultPostingRules implements TenantInitializer {
             PUR_GR,
             PUR_GR_REV,
             PUR_INV,
+            PUR_REVAL,
             PUR_SVC,
             FA_ACQ,
             SAL_DLV,

@@ -112,6 +112,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cài đặt mua hàng (dung sai giá của hóa đơn mua) | `PurchasingSetting` | `pur.purchasing_setting` | purchasing |
 | Hóa đơn mua vào (số `HDMV-…`; loại `GOODS`, `SERVICE`, `ASSET`; hóa đơn hàng hóa lệch giá quá dung sai thì thêm một cấp duyệt) | `SupplierInvoice`, `SupplierInvoiceLine`, `SupplierInvoiceKind` | `pur.supplier_invoice`, `pur.supplier_invoice_line` | purchasing |
 | Dòng dịch vụ và dòng tài sản cố định của hóa đơn mua (không qua kho; mỗi dòng tài sản một thẻ) | `SupplierInvoiceServiceLine`, `SupplierInvoiceAssetLine` | `pur.supplier_invoice_service_line`, `pur.supplier_invoice_asset_line` | purchasing |
+| Hỏi hóa đơn mua đã đảo được chưa (ADR 0068) | `SupplierInvoiceReversalCheck` | — | purchasing (khai), accounting, maintenance (cài) |
 | Giá tạm: giá trị nhập kho theo đơn giá đơn mua, ghi Có 3388 lúc nhận hàng, xóa khi có hóa đơn (ADR 0048) | `provisionalAmount` | `pur.receipt_line.amount`, `pur.supplier_invoice_line.provisional_amount` | purchasing |
 | Điều chỉnh giá trị tồn theo hóa đơn mua: chênh lệch chia phần còn tồn và phần đã xuất (632) | `InventoryApi.adjustCost`, `CostAdjustment`, `CostAdjusted` | `inv.cost_adjustment` | inventory |
 | Phiếu kho (nhập, xuất, chuyển, kiểm kê; thủ kho lập, ADR 0046) | `StockMove`, `StockMoveLine` | `inv.stock_move`, `inv.stock_move_line` | inventory |
@@ -218,7 +219,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Sổ cái (cửa ghi sổ duy nhất: kiểm cân, tài khoản, kỳ rồi ghi bút toán; ADR 0032) | `GeneralLedger` | `acc.journal_entry`, `acc.journal_line` | accounting |
 | Loại đối tượng công nợ trên dòng bút toán (`CUSTOMER`, `SUPPLIER`) | `PartnerType` | cột `partner_type` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
 | Chiều ngoại tệ của dòng bút toán (số ngoại tệ gốc và tỷ giá; Nợ/Có vẫn là VND; ADR 0041) | `ForeignAmount` | cột `currency`, `fx_amount`, `fx_rate` của `acc.journal_line`, `acc.journal_voucher_line` | accounting |
-| Thẻ tài sản cố định (sinh khi duyệt chứng từ ghi tăng, hao mòn lũy kế đổi khi chứng từ khấu hao ghi sổ; không phải chứng từ; ADR 0038) | `FixedAsset` | `acc.fixed_asset` | accounting |
+| Thẻ tài sản cố định (sinh khi duyệt chứng từ ghi tăng, hao mòn lũy kế đổi khi chứng từ khấu hao ghi sổ; hủy khi hóa đơn mua bị đảo; không phải chứng từ; ADR 0038, 0068) | `FixedAsset`, `FixedAssetStatus` | `acc.fixed_asset` | accounting |
 | Chứng từ ghi tăng tài sản cố định (FA-ACQ của chính accounting, `ASSET_ACQUISITION`, số `TSCD-…`; duyệt đủ cấp thì tạo thẻ và ghi sổ; ADR 0038) | `AssetAcquisition` | `acc.asset_acquisition` | accounting |
 | Chứng từ chạy khấu hao tháng (ACC-DEP, `DEPRECIATION_RUN`, số `KH-…`; hệ thống tính dòng, duyệt đủ cấp thì cộng hao mòn và ghi sổ, có phiếu đảo; ADR 0038) | `DepreciationRun`, `DepreciationRunLine` | `acc.depreciation_run`, `acc.depreciation_run_line` | accounting |
 | Thẻ chi phí chờ phân bổ (TK 242; sinh khi duyệt chứng từ ghi nhận, số đã phân bổ đổi khi chứng từ phân bổ ghi sổ; không phải chứng từ; ADR 0039) | `DeferredExpense` | `acc.deferred_expense` | accounting |
@@ -307,6 +308,8 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | PUR-INV | Hóa đơn mua vào: Nợ 3388 (giá tạm), 1331, chênh lệch vào nhóm hàng và 632 / Có 331 | purchasing | `SupplierInvoiceRecorded` |
 | PUR-SVC | Hóa đơn dịch vụ mua ngoài: Nợ tài khoản chi phí theo dòng, Nợ 1331 / Có 331 | purchasing | `ServiceInvoiceRecorded` |
 | FA-ACQ | Mua tài sản cố định (sự kiện của purchasing, GĐ 2; ghi tăng ở GĐ 1 là chứng từ `AssetAcquisition` của chính accounting, ADR 0038) | purchasing | `FixedAssetPurchased` |
+| PUR-INV-REV, PUR-SVC-REV, FA-ACQ-REV | Đảo hóa đơn mua: ảnh đổi bên của bút toán gốc (ADR 0068) | purchasing | `SupplierInvoiceReversed` |
+| PUR-REVAL | Chia lại chênh lệch giá giữa hàng tồn và 632 lúc đảo chứng từ mua (ADR 0068) | purchasing | `PurchaseRevalued` |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |
 | INV-OH-REV | Đảo phiếu xuất dùng chung | inventory | `OverheadMaterialIssued` (`inv.OverheadMaterialIssueReversed`) |
 | INV-ADJ | Kiểm kê thừa/thiếu | inventory | `StockCountAdjusted` |

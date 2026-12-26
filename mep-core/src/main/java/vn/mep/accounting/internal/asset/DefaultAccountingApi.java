@@ -21,17 +21,20 @@ class DefaultAccountingApi implements AccountingApi {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<FixedAssetInfo> fixedAsset(UUID fixedAssetId) {
-        return jdbc.sql("select id, code, name from acc.fixed_asset where id = :id")
+        return jdbc.sql("select id, code, name, status = 'CANCELLED' as cancelled from acc.fixed_asset where id = :id")
                 .param("id", fixedAssetId)
-                .query((rs, row) ->
-                        new FixedAssetInfo(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name")))
+                .query((rs, row) -> new FixedAssetInfo(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("code"),
+                        rs.getString("name"),
+                        rs.getBoolean("cancelled")))
                 .optional();
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<UUID> fixedAssetIdByCode(String code) {
-        return jdbc.sql("select id from acc.fixed_asset where lower(code) = lower(:code)")
+        return jdbc.sql("select id from acc.fixed_asset where lower(code) = lower(:code) and status = 'ACTIVE'")
                 .param("code", code)
                 .query(UUID.class)
                 .optional();

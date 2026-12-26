@@ -7001,6 +7001,13 @@
         ],
         "type" : "object"
       },
+      "FixedAssetStatus" : {
+        "enum" : [
+          "ACTIVE",
+          "CANCELLED"
+        ],
+        "type" : "string"
+      },
       "FixedAssetUpdateRequest" : {
         "properties" : {
           "expenseAccount" : {
@@ -7043,6 +7050,20 @@
           },
           "assetAccount" : {
             "type" : "string"
+          },
+          "cancelDocId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "code" : {
             "type" : "string"
@@ -7094,6 +7115,9 @@
               "null"
             ]
           },
+          "status" : {
+            "$ref" : "#/components/schemas/FixedAssetStatus"
+          },
           "usefulLifeMonths" : {
             "format" : "int32",
             "type" : "integer"
@@ -7108,6 +7132,8 @@
           "accumulatedDepreciation",
           "acquisitionId",
           "assetAccount",
+          "cancelDocId",
+          "cancelledOn",
           "code",
           "depreciationStart",
           "expenseAccount",
@@ -7120,6 +7146,7 @@
           "originalCost",
           "sourceDocId",
           "sourceDocType",
+          "status",
           "usefulLifeMonths",
           "version"
         ],
@@ -30838,6 +30865,27 @@
         ],
         "type" : "object"
       },
+      "SupplierInvoiceReverseRequest" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "docDate",
+          "reason"
+        ],
+        "type" : "object"
+      },
       "SupplierInvoiceServiceLineRequest" : {
         "properties" : {
           "amount" : {
@@ -30969,6 +31017,20 @@
           "priceVariance" : {
             "type" : "boolean"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -30999,6 +31061,8 @@
           "kind",
           "orgUnitId",
           "priceVariance",
+          "reversalOfId",
+          "reversedById",
           "status",
           "supplierId",
           "totalAmount",
@@ -31082,6 +31146,20 @@
               "null"
             ]
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "serviceLines" : {
             "items" : {
               "$ref" : "#/components/schemas/SupplierInvoiceServiceLineView"
@@ -31131,6 +31209,8 @@
           "orgUnitId",
           "priceVariance",
           "provisionalAmount",
+          "reversalOfId",
+          "reversedById",
           "serviceLines",
           "status",
           "supplierId",
@@ -34682,7 +34762,7 @@
     },
     "/api/allocation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_13",
+        "operationId" : "reverse_14",
         "parameters" : [
           {
             "in" : "path",
@@ -37639,7 +37719,7 @@
     },
     "/api/closing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_12",
+        "operationId" : "reverse_13",
         "parameters" : [
           {
             "in" : "path",
@@ -39156,7 +39236,7 @@
     },
     "/api/costing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_11",
+        "operationId" : "reverse_12",
         "parameters" : [
           {
             "in" : "path",
@@ -42088,7 +42168,7 @@
     },
     "/api/depreciation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_10",
+        "operationId" : "reverse_11",
         "parameters" : [
           {
             "in" : "path",
@@ -45017,7 +45097,7 @@
     },
     "/api/fx-revaluation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_9",
+        "operationId" : "reverse_10",
         "parameters" : [
           {
             "in" : "path",
@@ -48095,7 +48175,7 @@
     },
     "/api/journal-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_8",
+        "operationId" : "reverse_9",
         "parameters" : [
           {
             "in" : "path",
@@ -51629,7 +51709,7 @@
     },
     "/api/netting-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_7",
+        "operationId" : "reverse_8",
         "parameters" : [
           {
             "in" : "path",
@@ -53124,7 +53204,7 @@
     },
     "/api/operation-reports/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_6",
+        "operationId" : "reverse_7",
         "parameters" : [
           {
             "in" : "path",
@@ -55050,7 +55130,7 @@
     },
     "/api/payments/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_5",
+        "operationId" : "reverse_6",
         "parameters" : [
           {
             "in" : "path",
@@ -56158,7 +56238,7 @@
     },
     "/api/payrolls/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_4",
+        "operationId" : "reverse_5",
         "parameters" : [
           {
             "in" : "path",
@@ -60171,7 +60251,7 @@
     },
     "/api/receipts/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_3",
+        "operationId" : "reverse_4",
         "parameters" : [
           {
             "in" : "path",
@@ -69318,7 +69398,7 @@
     },
     "/api/stock-moves/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_2",
+        "operationId" : "reverse_3",
         "parameters" : [
           {
             "in" : "path",
@@ -69802,6 +69882,57 @@
               }
             }
           }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierInvoiceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "supplier-invoice-controller"
+        ]
+      }
+    },
+    "/api/supplier-invoices/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_2",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplierInvoiceReverseRequest"
+              }
+            }
+          },
+          "required" : true
         },
         "responses" : {
           "200" : {

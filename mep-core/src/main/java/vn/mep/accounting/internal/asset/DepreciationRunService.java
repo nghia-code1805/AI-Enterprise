@@ -293,7 +293,7 @@ public class DepreciationRunService {
     /** Khấu hao của mọi thẻ đến hạn trong tháng, theo mã thẻ; rỗng thì báo lỗi. */
     private List<DepreciationRunLine.Content> compute(YearMonth period) {
         List<DepreciationRunLine.Content> lines = new ArrayList<>();
-        for (FixedAsset asset : assets.findAllOrderByCode()) {
+        for (FixedAsset asset : assets.findActiveOrderByCode()) {
             BigDecimal amount = asset.depreciationFor(period);
             if (amount.signum() > 0) {
                 lines.add(new DepreciationRunLine.Content(
@@ -343,6 +343,10 @@ public class DepreciationRunService {
             if (asset == null) {
                 violations.add(
                         new FieldViolation("lines[" + (line.getLineNo() - 1) + "]", "Không còn thẻ tài sản cố định."));
+            } else if (asset.getStatus() == FixedAssetStatus.CANCELLED) {
+                violations.add(new FieldViolation(
+                        "lines[" + (line.getLineNo() - 1) + "]",
+                        "Thẻ " + asset.getCode() + " đã hủy vì hóa đơn mua bị đảo."));
             } else if (asset.getAccumulatedDepreciation().compareTo(line.getAccumulatedBefore()) != 0) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]",
@@ -354,7 +358,7 @@ public class DepreciationRunService {
         if (!violations.isEmpty()) {
             throw new BusinessException(
                     AccountingErrorCode.DEPRECIATION_STALE,
-                    "Hao mòn lũy kế của thẻ đã đổi so với lúc tính chứng từ khấu hao; tính lại rồi trình duyệt lại.",
+                    "Thẻ tài sản đã đổi so với lúc tính chứng từ khấu hao; tính lại rồi trình duyệt lại.",
                     violations);
         }
     }

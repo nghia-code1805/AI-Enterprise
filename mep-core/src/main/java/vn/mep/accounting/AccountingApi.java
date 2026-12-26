@@ -17,9 +17,9 @@ public interface AccountingApi {
     /** Thẻ tài sản cố định của tenant hiện tại; trống khi không có. */
     Optional<FixedAssetInfo> fixedAsset(UUID fixedAssetId);
 
-    /** Id thẻ tài sản cố định theo mã, không phân biệt hoa thường; cho mẫu nhập. */
+    /** Id thẻ tài sản cố định đang dùng theo mã, không phân biệt hoa thường; cho mẫu nhập. */
     Optional<UUID> fixedAssetIdByCode(String code);
 
-    /** Thẻ tài sản cố định. */
-    record FixedAssetInfo(UUID id, String code, String name) {}
+    /** Thẻ tài sản cố định; {@code cancelled} khi hóa đơn mua sinh ra thẻ đã bị đảo (ADR 0068). */
+    record FixedAssetInfo(UUID id, String code, String name, boolean cancelled) {}
 }

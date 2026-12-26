@@ -195,6 +195,8 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-PUR-INVOICE-INVALID': 'show-detail',
   'MEP-PUR-INVOICE-QUANTITY-EXCEEDED': 'show-detail',
   'MEP-PUR-INVOICE-STALE': 'show-detail',
+  'MEP-PUR-NOT-REVERSIBLE': 'show-detail',
+  'MEP-PUR-ALREADY-REVERSED': 'show-detail',
   'MEP-PUR-RFQ-INVALID': 'show-detail',
   'MEP-PUR-RFQ-CODE-TAKEN': 'show-detail',
   'MEP-PUR-RFQ-NOT-OPEN': 'show-detail',

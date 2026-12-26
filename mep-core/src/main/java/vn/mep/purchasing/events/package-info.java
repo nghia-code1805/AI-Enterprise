@@ -3,7 +3,9 @@
  * <p>
  * Sự kiện hạch toán: PUR-GR và PUR-GR-REV ({@link vn.mep.purchasing.events.GoodsReceived}), PUR-INV
  * ({@link vn.mep.purchasing.events.SupplierInvoiceRecorded}), GĐ 2 lát 2; PUR-SVC ({@code ServiceInvoiceRecorded}), FA-ACQ
- * ({@code FixedAssetPurchased}) làm ở lát 5. Bảng mã sự kiện ở docs/thuat-ngu.md.
+ * ({@code FixedAssetPurchased}) làm ở lát 5. Đảo hóa đơn mua (ADR 0068): PUR-INV-REV, PUR-SVC-REV,
+ * FA-ACQ-REV ({@link vn.mep.purchasing.events.SupplierInvoiceReversed}) và phần chia lại giá trị tồn PUR-REVAL
+ * ({@link vn.mep.purchasing.events.PurchaseRevalued}). Bảng mã sự kiện ở docs/thuat-ngu.md.
  */
 @NamedInterface("events")
 @NullMarked

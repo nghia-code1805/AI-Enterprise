@@ -74,10 +74,17 @@ class DefaultPurchasingApi implements PurchasingApi {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<ServiceInvoiceLine> serviceInvoiceLine(String docNo, int lineNo) {
+        // Khóa bằng câu lệnh riêng: câu đọc sau đó mới thấy phiếu đảo vừa được duyệt trong lúc chờ khóa.
+        jdbc.sql("select 1 from pur.supplier_invoice where doc_no = :docNo for share")
+                .param("docNo", docNo)
+                .query(Integer.class)
+                .optional();
         return jdbc.sql("""
-                        select l.id, i.doc_no, l.line_no, i.doc_date, l.description, l.amount, i.status = 'POSTED' as posted
+                        select l.id, i.doc_no, l.line_no, i.doc_date, l.description, l.amount, i.status = 'POSTED' as posted,
+                            exists (select 1 from pur.supplier_invoice r where r.reversal_of_id = i.id
+                                and r.status in ('APPROVED', 'POSTED')) as reversed
                         from pur.supplier_invoice i join pur.supplier_invoice_service_line l on l.supplier_invoice_id = i.id
-                        where i.doc_no = :docNo and l.line_no = :lineNo
+                        where i.doc_no = :docNo and l.line_no = :lineNo and i.reversal_of_id is null
                         """)
                 .param("docNo", docNo)
                 .param("lineNo", lineNo)
@@ -88,7 +95,8 @@ class DefaultPurchasingApi implements PurchasingApi {
                         rs.getObject("doc_date", LocalDate.class),
                         rs.getString("description"),
                         rs.getBigDecimal("amount"),
-                        rs.getBoolean("posted")))
+                        rs.getBoolean("posted"),
+                        rs.getBoolean("reversed")))
                 .optional();
     }
 

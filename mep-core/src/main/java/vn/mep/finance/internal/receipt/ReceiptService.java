@@ -38,6 +38,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.ReversalRequest;
 import vn.mep.platform.kernel.StepUp;
 
 /**
@@ -323,7 +324,7 @@ public class ReceiptService {
     @Transactional
     public Receipt reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         Receipt original = receipts.findForUpdate(id).orElseThrow(() -> notFound(id));
-        Reversals.Request request = reversals.checked(original, docDate, reason);
+        ReversalRequest request = reversals.checked(original, docDate, reason);
         reversals.requireReversible(original);
         receipts.findByReversalOfId(id).ifPresent(existing -> {
             throw Reversals.alreadyReversed(original, existing.requireId());
