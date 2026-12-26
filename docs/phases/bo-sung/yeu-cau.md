@@ -22,14 +22,16 @@ Khi tra cứu cho tài liệu này (2026-12-26), tôi thấy quy định về h�
 - **Nghị định 254/2026/NĐ-CP** thay NĐ 123/2020 và NĐ 70/2025 từ 01/07/2026 ([THƯ VIỆN PHÁP LUẬT](https://thuvienphapluat.vn/phap-luat-doanh-nghiep/bai-viet/chinh-thuc-da-co-nghi-dinh-thay-the-nghi-dinh-123-va-nghi-dinh-70-ve-hoa-don-dien-tu-nghi-dinh-254-2026-nd-cp-22136.html), [MISA](https://amis.misa.vn/279369/nghi-dinh-254-2026/)).
 - **Thông tư 91/2026/TT-BTC** hướng dẫn xử lý hóa đơn sai và trả lại hàng, chủ yếu ở Điều 10 ([LuatVietnam](https://luatvietnam.vn/thue-phi-le-phi/huong-dan-xu-ly-hoa-don-dien-tu-trong-truong-hop-tra-lai-hang-hoa-dich-vu-theo-thong-tu-91-2026-tt-btc-565-110601-article.html), [meInvoice](https://www.meinvoice.vn/tin-tuc/13508/xu-ly-hoa-don-dien-tu-co-sai-sot/)).
 
+Cập nhật cùng ngày: đã đọc [Thông tư 91/2026 trên Công báo](https://congbao.chinhphu.vn/van-ban/thong-tu-so-91-2026-tt-btc-470171/67424.htm). Bốn dòng đầu của bảng dưới theo bản đó.
+
 Đặc tả mục 14, ADR 0049, thiết kế và bản yêu cầu GĐ 2 còn dẫn hai nghị định cũ (Q-3).
 
 | Quy định | Nội dung dùng ở đây | Mức chắc chắn |
 |---|---|---|
-| Trả lại hàng | Người bán lập hóa đơn điều chỉnh. Hai bên có thỏa thuận thì người mua lập hóa đơn trả lại | Bài phân tích, chưa đọc văn bản gốc |
-| Hóa đơn sai mã số thuế, số tiền, thuế suất, hàng hóa | Người bán chọn điều chỉnh hoặc thay thế; đã chọn cách nào thì các lần sau theo cách đó | Như trên |
-| Hóa đơn chỉ sai tên, địa chỉ người mua | Thông báo cho người mua và cơ quan thuế, không lập lại hóa đơn | Các nguồn nói chưa giống nhau về mẫu thông báo |
-| Văn bản thỏa thuận khi sửa hóa đơn | Có nguồn nói cần, có nguồn không nhắc | **Chưa rõ** |
+| Trả lại hàng | Người bán lập hóa đơn điều chỉnh. Hai bên có thỏa thuận thì người mua lập hóa đơn trả lại | Đã đọc Thông tư 91, Điều 10 khoản 5c |
+| Hóa đơn sai mã số thuế, số tiền, thuế suất, hàng hóa | Người bán chọn điều chỉnh hoặc thay thế; đã chọn cách nào thì các lần sau theo cách đó | Đã đọc, khoản 1b và 6a |
+| Hóa đơn chỉ sai tên, địa chỉ người mua | Thông báo cho người mua và cơ quan thuế (mẫu 04/SS-HĐĐT), không lập lại hóa đơn | Đã đọc, khoản 1a |
+| Văn bản thỏa thuận khi sửa hóa đơn | **Bắt buộc** khi người mua là tổ chức, hộ hoặc cá nhân kinh doanh; cá nhân thì chỉ thông báo | Đã đọc, khoản 1b |
 | Thuế suất thu nhập doanh nghiệp | 15% khi doanh thu năm trước tới 3 tỷ, 17% khi trên 3 tới 50 tỷ, còn lại 20% ([LuatVietnam](https://luatvietnam.vn/thue-phi-le-phi/thue-suat-thue-tndn-moi-nhat-theo-luat-so-67-2025-qh15-565-104201-article.html), trích Điều 10 Luật 67/2025/QH15) | Khá chắc |
 | Chuyển lỗ | Tối đa 5 năm liên tục, tính từ năm sau năm lỗ ([MISA](https://sme.misa.vn/350011/nghi-dinh-320-ve-thue-tndn/), NĐ 320/2025) | Bài phân tích |
 | Tạm nộp theo quý | Hạn ngày 30 của tháng đầu quý sau; bốn quý phải đạt ít nhất 80% số quyết toán năm ([THƯ VIỆN PHÁP LUẬT](https://thuvienphapluat.vn/phap-luat-doanh-nghiep/bai-viet/quy-dinh-ve-tam-nop-thue-tndn-2026-han-nop-cach-tinh-huong-dan-nop-20725.html)) | Bài phân tích; luật quản lý thuế mới có hiệu lực từ 01/07/2026 nên phải đối chiếu lại |

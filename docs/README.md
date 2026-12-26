@@ -95,6 +95,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0066](adr/0066-nhan-dien-cong-nhan-o-tram.md) | Nhận diện công nhân ở trạm (GĐ 5): trạm một tài khoản, công nhân dùng thẻ và PIN do `hr` giữ; trạm chỉ sinh phiếu báo công đoạn nháp |
 | [0067](adr/0067-dao-chung-tu-hach-toan-theo-su-kien.md) | Đảo chứng từ hạch toán theo sự kiện (bổ sung lát 1): bút toán đảo lấy từ bút toán gốc, gỡ khớp công nợ đích danh, phiếu đảo cần đăng nhập hai lớp |
 | [0068](adr/0068-hang-tra-nha-cung-cap-va-chi-phi-mua-hang.md) | Hàng trả nhà cung cấp, đảo hóa đơn mua, chi phí mua hàng (bổ sung lát 2): hai chứng từ gặp nhau ở 3388 theo giá tạm, đảo bằng ảnh bút toán gốc cộng bút toán chia lại giá trị tồn |
+| [0069](adr/0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md) | Hủy, thay thế hóa đơn bán và trả tiền cho khách (bổ sung lát 3): hủy chỉ khi bị từ chối dứt khoát; hóa đơn thay thế đảo bút toán cũ, tiền đã thu đi theo hóa đơn mới; trả khách theo từng khoản đang nợ |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
