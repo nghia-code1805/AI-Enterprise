@@ -72,6 +72,40 @@ class CenterCalendarTest {
                 .isZero();
     }
 
+    /** docs/phases/gd5/data/README.md mục 13.4. */
+    @Test
+    void workBelongsToTheShiftThatStartedLastOrStartsWithinTheHour() {
+        CenterCalendar calendar = new CenterCalendar(List.of(DAY, NIGHT), Map.of(), Set.of(SUNDAY));
+
+        assertThat(worked(calendar, "2027-01-12T07:10")).isEqualTo("2027-01-12 HC");
+        assertThat(worked(calendar, "2027-01-12T17:30")).isEqualTo("2027-01-12 HC");
+        assertThat(worked(calendar, "2027-01-12T21:45")).isEqualTo("2027-01-12 DEM");
+        assertThat(worked(calendar, "2027-01-13T01:00")).isEqualTo("2027-01-12 DEM");
+        assertThat(worked(calendar, "2027-01-13T06:30")).isEqualTo("2027-01-12 DEM");
+        assertThat(worked(calendar, "2027-01-13T07:00")).as("đúng 60 phút").isEqualTo("2027-01-13 HC");
+        assertThat(worked(calendar, "2027-01-17T08:00")).as("Chủ nhật").isEqualTo("2027-01-17 HC");
+    }
+
+    @Test
+    void anOwnDayGivesItsShiftsToTheStationToo() {
+        CenterCalendar calendar =
+                new CenterCalendar(List.of(DAY), Map.of(SATURDAY, List.of(NIGHT), SUNDAY, List.of()), Set.of(SUNDAY));
+
+        assertThat(worked(calendar, "2027-01-16T10:00")).as("ca đêm chưa tới").isEqualTo("2027-01-15 HC");
+        assertThat(worked(calendar, "2027-01-16T21:30")).isEqualTo("2027-01-16 DEM");
+        assertThat(worked(calendar, "2027-01-17T09:00"))
+                .as("khai nghỉ mà vẫn làm")
+                .isEqualTo("2027-01-17 HC");
+        assertThat(new CenterCalendar(List.of(), Map.of(), Set.of()).shiftAt(SATURDAY.atTime(8, 0)))
+                .isEmpty();
+    }
+
+    private static String worked(CenterCalendar calendar, String at) {
+        return calendar.shiftAt(LocalDateTime.parse(at))
+                .map(worked -> worked.date() + " " + worked.shift().code())
+                .orElse("");
+    }
+
     @Test
     void overlapsAreSeenAcrossMidnight() {
         WorkShift dawn = shift("SOM", 5 * 60, 13 * 60, null, 0);

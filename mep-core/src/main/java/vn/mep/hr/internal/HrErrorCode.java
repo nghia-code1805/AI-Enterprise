@@ -55,6 +55,9 @@ public enum HrErrorCode implements ErrorCode {
     /** Máy gửi lượt quẹt bằng khóa sai, khóa đã thay, hoặc máy đã ngừng dùng. Gateway đổi thành 401 cho máy. */
     TIME_CLOCK_KEY_INVALID("MEP-HR-TIME-CLOCK-KEY-INVALID", 422, "Khóa máy chấm công không đúng"),
 
+    /** PIN ở trạm dễ đoán, trùng PIN đang dùng, đã thu hồi, hoặc cấp cho người đã nghỉ (ADR 0066). */
+    PIN_INVALID("MEP-HR-PIN-INVALID", 422, "PIN không hợp lệ"),
+
     /** Ngày công của lượt quẹt đã nằm trên bảng công đã duyệt. */
     TIME_PUNCH_CLOSED("MEP-HR-TIME-PUNCH-CLOSED", 409, "Ngày công đã duyệt"),
 

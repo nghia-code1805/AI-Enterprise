@@ -117,4 +117,10 @@ public interface PlatformApi {
      */
     @Nullable
     String tenantName();
+
+    /**
+     * Tài khoản có hồ sơ đang hoạt động trong tenant hiện tại: module khác gắn tài khoản vào dữ liệu của mình (trạm xưởng, ADR 0066). Không
+     * kiểm quyền.
+     */
+    boolean userActive(UUID userId);
 }

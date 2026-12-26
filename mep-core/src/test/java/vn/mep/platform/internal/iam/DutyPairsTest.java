@@ -29,7 +29,7 @@ class DutyPairsTest {
             assertThat(pair.right())
                     .allMatch(code -> PERMISSION_CODE.matcher(code).matches());
         }
-        assertThat(DutyPairs.ALL).hasSize(7);
+        assertThat(DutyPairs.ALL).hasSize(9);
     }
 
     @Test
@@ -51,6 +51,13 @@ class DutyPairsTest {
         assertThat(DutyPairs.conflictsOf(Set.of("hr.time-clock:update", "hr.timesheet:approve")))
                 .extracting(DutyPair::code)
                 .containsExactly("SOD-TIME-CLOCK");
+        assertThat(DutyPairs.conflictsOf(
+                        Set.of("manufacturing.station-work:create", "manufacturing.operation-report:create")))
+                .extracting(DutyPair::code)
+                .containsExactly("SOD-STATION");
+        assertThat(DutyPairs.conflictsOf(Set.of("hr.employee-pin:update", "manufacturing.operation-report:approve")))
+                .extracting(DutyPair::code)
+                .containsExactly("SOD-STATION-PIN");
         assertThat(payroll.conflictsWith(Set.of("hr.salary:read", "sales.order:approve")))
                 .isFalse();
     }

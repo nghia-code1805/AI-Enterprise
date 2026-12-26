@@ -8,11 +8,11 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import vn.mep.platform.internal.iam.DefaultRoleTemplates.Template;
 
-/** Mười bốn vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
+/** Mười lăm vai trò mẫu của mục 10.2 và cột "không được làm" của chúng. */
 class DefaultRoleTemplatesTest {
 
     @Test
-    void hasTheFourteenRolesOfSpecSectionTenTwoWithUniqueNames() {
+    void hasTheFifteenRolesOfSpecSectionTenTwoWithUniqueNames() {
         List<String> names =
                 DefaultRoleTemplates.ALL.stream().map(Template::name).toList();
 
@@ -26,6 +26,7 @@ class DefaultRoleTemplatesTest {
                         "Quản đốc, kế hoạch",
                         "Nhân viên chất lượng",
                         "Nhân viên bảo trì",
+                        "Trạm máy",
                         "Nhân sự",
                         "Trưởng phòng nhân sự",
                         "Kế toán viên",
@@ -81,6 +82,8 @@ class DefaultRoleTemplatesTest {
                 .noneMatch(code -> code.endsWith(":approve"));
         assertThat(head.permissions())
                 .contains("hr.contract:approve", "hr.salary:read")
+                // Cấp PIN ở trạm không phải chứng từ mà vai trò này duyệt (ADR 0066).
+                .filteredOn(code -> !code.equals("hr.employee-pin:update"))
                 .noneMatch(code -> code.endsWith(":create") || code.endsWith(":update"));
     }
 

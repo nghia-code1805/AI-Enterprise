@@ -97,6 +97,33 @@ public enum ManufacturingErrorCode implements ErrorCode {
     /** Doanh nghiệp đang có một lần xếp lịch chưa xong. */
     SCHEDULE_RUNNING("MEP-MFG-SCHEDULE-RUNNING", 409, "Đang xếp lịch"),
 
+    /** Mã trạm đã có (không phân biệt hoa thường). */
+    STATION_CODE_TAKEN("MEP-MFG-STATION-CODE-TAKEN", 409, "Mã trạm đã có"),
+
+    /** Trạm chọn trung tâm chưa khai năng lực, tài khoản không dùng được hoặc đã gắn với trạm khác (ADR 0066). */
+    STATION_INVALID("MEP-MFG-STATION-INVALID", 422, "Trạm xưởng không hợp lệ"),
+
+    /** Tài khoản đang đăng nhập không gắn với trạm nào đang dùng. */
+    STATION_NOT_ASSIGNED("MEP-MFG-STATION-NOT-ASSIGNED", 403, "Tài khoản không phải của trạm"),
+
+    /** Sai thẻ, sai PIN, chưa có PIN hoặc đang bị khóa: một câu cho mọi trường hợp. */
+    STATION_SIGN_IN_FAILED("MEP-MFG-STATION-SIGN-IN-FAILED", 422, "Không nhận diện được"),
+
+    /** Phiên của công nhân ở trạm đã đóng, hết giờ hoặc không có. */
+    STATION_SESSION_ENDED("MEP-MFG-STATION-SESSION-ENDED", 409, "Phiên ở trạm đã hết"),
+
+    /** Công nhân còn dùng PIN được cấp nên chưa ghi việc được. */
+    STATION_PIN_CHANGE_REQUIRED("MEP-MFG-STATION-PIN-CHANGE-REQUIRED", 409, "Cần đổi PIN trước"),
+
+    /** Công đoạn không thuộc trung tâm của trạm, thiếu máy, sai máy hoặc không xác định được ca. */
+    STATION_ENTRY_INVALID("MEP-MFG-STATION-ENTRY-INVALID", 422, "Việc ở trạm không hợp lệ"),
+
+    /** Công nhân còn một việc chưa kết thúc. */
+    STATION_WORK_OPEN("MEP-MFG-STATION-WORK-OPEN", 409, "Còn việc chưa kết thúc"),
+
+    /** Kết thúc việc đã kết thúc, hoặc sửa số của việc chưa kết thúc. */
+    STATION_ENTRY_STATE("MEP-MFG-STATION-ENTRY-STATE", 409, "Việc ở trạm không ở trạng thái phù hợp"),
+
     /** Đề xuất đã chuyển đổi, hoặc đã bị lần chạy MRP sau thay. */
     SUGGESTION_NOT_OPEN("MEP-MFG-SUGGESTION-NOT-OPEN", 409, "Đề xuất không còn mở");
 

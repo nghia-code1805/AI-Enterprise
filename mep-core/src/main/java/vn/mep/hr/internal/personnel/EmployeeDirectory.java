@@ -4,10 +4,12 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -20,6 +22,7 @@ import vn.mep.hr.PayrollBalances;
 import vn.mep.hr.SalaryPayable;
 import vn.mep.hr.SalaryPayee;
 import vn.mep.hr.WorkShift;
+import vn.mep.hr.WorkerIdentity;
 import vn.mep.hr.internal.PayrollMonths;
 import vn.mep.hr.internal.calendar.DayType;
 import vn.mep.hr.internal.calendar.WorkCalendar;
@@ -27,10 +30,20 @@ import vn.mep.hr.internal.calendar.WorkCalendars;
 import vn.mep.hr.internal.payout.Contributions;
 import vn.mep.hr.internal.payout.PayeeLists;
 import vn.mep.hr.internal.payout.SalaryPayables;
+import vn.mep.hr.internal.pin.WorkerPins;
 
 /** Cài {@link HrApi} dưới RLS của tenant hiện tại: đọc nhân viên ở đây, phần bảng lương và chi lương ủy quyền cho {@link PayrollMonths}, {@link SalaryPayables}, {@link Contributions}. */
 @Component
 class EmployeeDirectory implements HrApi {
+
+    private static final String SELECT = "select id, code, full_name, org_unit_id, status from hr.employee ";
+
+    private static final RowMapper<EmployeeInfo> ROW = (rs, n) -> new EmployeeInfo(
+            rs.getObject("id", UUID.class),
+            rs.getString("code"),
+            rs.getString("full_name"),
+            rs.getObject("org_unit_id", UUID.class),
+            EmployeeStatus.ACTIVE.name().equals(rs.getString("status")));
 
     private final JdbcClient jdbc;
     private final PayrollMonths months;
@@ -38,6 +51,7 @@ class EmployeeDirectory implements HrApi {
     private final Contributions contributions;
     private final PayeeLists payees;
     private final WorkCalendars calendars;
+    private final WorkerPins pins;
 
     EmployeeDirectory(
             JdbcClient jdbc,
@@ -45,27 +59,49 @@ class EmployeeDirectory implements HrApi {
             SalaryPayables payables,
             Contributions contributions,
             PayeeLists payees,
-            WorkCalendars calendars) {
+            WorkCalendars calendars,
+            WorkerPins pins) {
         this.jdbc = jdbc;
         this.months = months;
         this.payables = payables;
         this.contributions = contributions;
         this.payees = payees;
         this.calendars = calendars;
+        this.pins = pins;
     }
 
     @Transactional
     @Override
     public Optional<EmployeeInfo> employee(UUID employeeId) {
-        return jdbc.sql("select id, code, full_name, org_unit_id, status from hr.employee where id = :id for share")
+        return jdbc.sql(SELECT + "where id = :id for share")
                 .param("id", employeeId)
-                .query((rs, n) -> new EmployeeInfo(
-                        rs.getObject("id", UUID.class),
-                        rs.getString("code"),
-                        rs.getString("full_name"),
-                        rs.getObject("org_unit_id", UUID.class),
-                        EmployeeStatus.ACTIVE.name().equals(rs.getString("status"))))
+                .query(ROW)
                 .optional();
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Map<UUID, EmployeeInfo> employees(Collection<UUID> employeeIds) {
+        if (employeeIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql(SELECT + "where id in (:ids)").param("ids", Set.copyOf(employeeIds)).query(ROW).list().stream()
+                .collect(Collectors.toMap(EmployeeInfo::id, employee -> employee));
+    }
+
+    @Override
+    public Optional<WorkerIdentity> identifyWorker(String cardNo, String pin) {
+        return pins.identify(cardNo, pin);
+    }
+
+    @Override
+    public boolean verifyWorkerPin(UUID employeeId, String pin) {
+        return pins.verify(employeeId, pin);
+    }
+
+    @Override
+    public void changeWorkerPin(UUID employeeId, String newPin) {
+        pins.change(employeeId, newPin);
     }
 
     @Transactional

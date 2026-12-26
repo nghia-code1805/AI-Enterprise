@@ -137,6 +137,11 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Chỗ làm (một máy, chạy một việc mỗi lúc) | `Lane`, trường `laneNo` | `mfg.schedule_operation.lane_no` | manufacturing |
 | Giờ gốc / giờ chờ / điểm nghẽn của lịch xưởng | `baseAt` / `waitMinutes` / `bottleneck` | cột của `mfg.schedule_run`, `mfg.schedule_order` | manufacturing |
 | Cổng hỏi máy dùng được khi xếp lịch | `MachineAvailability` | – | manufacturing (maintenance cài) |
+| Trạm xưởng (`ACTIVE`, `INACTIVE`) | `Station`, `StationStatus` | `mfg.station` | manufacturing |
+| Phiên của công nhân ở trạm | `StationSession` | `mfg.station_session` | manufacturing |
+| Dòng việc ở trạm; việc đang chờ của trạm | `StationEntry`; `StationQueue` | `mfg.station_entry`; – | manufacturing |
+| PIN của công nhân ở trạm; nhận diện công nhân | `EmployeePin`; `WorkerPins`, `WorkerIdentity` | `hr.employee_pin` | hr |
+| Số còn phải làm ở công đoạn | `RemainingWork` | – | manufacturing |
 | Phiên bản BOM, quy trình (nháp, đang dùng, đã ngừng) | `DefinitionVersion`, `VersionStatus` (`DRAFT`, `ACTIVE`, `INACTIVE`) | cột `version_no`, `effective_from`, `status` | manufacturing |
 | Loại dòng BOM: vật tư, phế liệu thu hồi | `BomLineKind` (`MATERIAL`, `SCRAP`) | `mfg.bom_line.kind` | manufacturing |
 | Thông số hoạch định của mặt hàng (tự làm hoặc mua, thời gian chờ, tồn an toàn, bội số lô) | `ItemPlanning`, `ProcurementType` (`MAKE`, `BUY`) | `mfg.item_planning` | manufacturing |

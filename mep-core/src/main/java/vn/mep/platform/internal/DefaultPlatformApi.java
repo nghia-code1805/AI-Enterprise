@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import vn.mep.platform.LegalParamValue;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.internal.changefeed.ChangeFeedStore;
+import vn.mep.platform.internal.iam.AppUserRepository;
+import vn.mep.platform.internal.iam.AppUserStatus;
 import vn.mep.platform.internal.legalparam.LegalParamService;
 import vn.mep.platform.internal.outbox.OutboxStore;
 import vn.mep.platform.internal.tenant.TenantInfo;
@@ -24,16 +26,19 @@ class DefaultPlatformApi implements PlatformApi {
     private final ChangeFeedStore changeFeedStore;
     private final LegalParamService legalParams;
     private final TenantInfo tenantInfo;
+    private final AppUserRepository users;
 
     DefaultPlatformApi(
             OutboxStore outboxStore,
             ChangeFeedStore changeFeedStore,
             LegalParamService legalParams,
-            TenantInfo tenantInfo) {
+            TenantInfo tenantInfo,
+            AppUserRepository users) {
         this.outboxStore = outboxStore;
         this.changeFeedStore = changeFeedStore;
         this.legalParams = legalParams;
         this.tenantInfo = tenantInfo;
+        this.users = users;
     }
 
     @Override
@@ -59,5 +64,10 @@ class DefaultPlatformApi implements PlatformApi {
     @Override
     public @Nullable String tenantName() {
         return tenantInfo.currentName();
+    }
+
+    @Override
+    public boolean userActive(UUID userId) {
+        return users.existsByIdAndStatus(userId, AppUserStatus.ACTIVE);
     }
 }

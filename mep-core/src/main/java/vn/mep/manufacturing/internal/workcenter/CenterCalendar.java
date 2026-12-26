@@ -7,7 +7,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import vn.mep.hr.WorkShift;
 
 /**
@@ -20,6 +22,7 @@ import vn.mep.hr.WorkShift;
 public record CenterCalendar(List<WorkShift> shifts, Map<LocalDate, List<WorkShift>> ownDays, Set<LocalDate> daysOff) {
 
     private static final int DAY = 24 * 60;
+    private static final int EARLY_MINUTES = 60;
 
     /** Một khoảng mở cửa liền mạch, {@code end} không thuộc khoảng. */
     public record OpenTime(LocalDateTime start, LocalDateTime end) {}
@@ -70,6 +73,31 @@ public record CenterCalendar(List<WorkShift> shifts, Map<LocalDate, List<WorkShi
             }
         }
         return minutes;
+    }
+
+    /** Ca mà một việc bấm ở trạm thuộc về; {@code date} là ngày bắt đầu ca. */
+    public record WorkedShift(LocalDate date, WorkShift shift) {}
+
+    /**
+     * Ca có giờ bắt đầu gần nhất, không muộn hơn {@code at} cộng 60 phút (ADR 0066): đến sớm tối đa một giờ thì vào ca sắp tới, làm thêm sau ca
+     * thì thuộc ca vừa xong. Ngày nghỉ vẫn dùng các ca thường ngày. Lịch phải phủ ngày trước và ngày sau của {@code at}.
+     */
+    public Optional<WorkedShift> shiftAt(LocalDateTime at) {
+        LocalDateTime latest = at.plusMinutes(EARLY_MINUTES);
+        return Stream.of(-1, 0, 1)
+                .map(at.toLocalDate()::plusDays)
+                .flatMap(date -> workedShifts(date).stream().map(shift -> new WorkedShift(date, shift)))
+                .filter(worked -> !startOf(worked).isAfter(latest))
+                .max(Comparator.comparing(CenterCalendar::startOf));
+    }
+
+    private List<WorkShift> workedShifts(LocalDate date) {
+        List<WorkShift> own = ownDays.getOrDefault(date, List.of());
+        return own.isEmpty() ? shifts : own;
+    }
+
+    private static LocalDateTime startOf(WorkedShift worked) {
+        return worked.date().atStartOfDay().plusMinutes(worked.shift().startMinute());
     }
 
     /** Ca của hai ngày liền nhau có chồng giờ không, kể cả ca đêm lấn sang hôm sau. */

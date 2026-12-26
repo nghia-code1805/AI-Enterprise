@@ -3,7 +3,7 @@ package vn.mep.platform.internal.iam;
 import java.util.List;
 
 /**
- * Mười bốn vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
+ * Mười lăm vai trò mẫu của mục 10.2, dùng làm dữ liệu khởi tạo cho tenant mới ({@link DefaultRoleProvisioner}); doanh nghiệp
  * tự sửa sau đó. {@code permissions} là các quyền mà vai trò <b>được làm</b>; quyền thuộc chức năng chưa làm (kho, mua hàng,
  * sản xuất, lương, quỹ…) chưa có trong danh mục nên chưa liệt kê: module cài đặt chức năng thêm quyền vào danh mục cùng
  * migration và vào bảng này. Vai trò chưa có quyền nào vẫn được tạo để doanh nghiệp thấy đủ bộ vai trò của mục 10.2.
@@ -36,7 +36,7 @@ public final class DefaultRoleTemplates {
     /** Vai trò duyệt cấp một của bảng lương. */
     public static final String HR_MANAGER = "Trưởng phòng nhân sự";
 
-    /** Mười bốn vai trò mẫu theo thứ tự của mục 10.2. */
+    /** Mười lăm vai trò mẫu theo thứ tự của mục 10.2. */
     public static final List<Template> ALL = List.of(
             new Template(
                     ENTERPRISE_ADMIN,
@@ -45,6 +45,10 @@ public final class DefaultRoleTemplates {
                             "hr.time-clock:read",
                             "hr.time-clock:create",
                             "hr.time-clock:update",
+                            "manufacturing.station:read",
+                            "manufacturing.station:create",
+                            "manufacturing.station:update",
+                            "manufacturing.work-center:read",
                             "platform.user:read",
                             "platform.user:create",
                             "platform.user:update",
@@ -294,6 +298,10 @@ public final class DefaultRoleTemplates {
                             "masterdata.uom:read",
                             "masterdata.warehouse:read")),
             new Template(
+                    "Trạm máy",
+                    "Tài khoản dùng chung ở trạm xưởng; công nhân nhận diện bằng thẻ và PIN, không lập hay duyệt phiếu",
+                    List.of("manufacturing.station-work:read", "manufacturing.station-work:create")),
+            new Template(
                     "Nhân sự",
                     "Hồ sơ, chấm công, tính lương; không duyệt chi lương",
                     List.of(
@@ -341,6 +349,7 @@ public final class DefaultRoleTemplates {
                     HR_MANAGER,
                     "Duyệt hợp đồng, bảng công, bảng lương; không tự lập",
                     List.of(
+                            "hr.employee-pin:update",
                             "hr.time-clock:read",
                             "hr.time-card:read",
                             "hr.shift-assignment:read",

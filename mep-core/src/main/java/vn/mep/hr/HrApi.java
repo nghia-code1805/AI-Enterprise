@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -24,6 +25,28 @@ public interface HrApi {
 
     /** Id của nhân viên có mã {@code code} (không phân biệt hoa thường) ở mọi trạng thái, không khóa dòng: cho tệp nhập. */
     Optional<UUID> employeeIdByCode(String code);
+
+    /** Các nhân viên có trong tenant, ở mọi trạng thái, không khóa dòng: để hiện mã và tên. Id không có thì không có khóa. */
+    Map<UUID, EmployeeInfo> employees(Collection<UUID> employeeIds);
+
+    /**
+     * Nhận diện công nhân ở trạm xưởng bằng mã thẻ và PIN (ADR 0066); rỗng khi sai thẻ, sai PIN, chưa có PIN, đã nghỉ việc hoặc đang bị khóa,
+     * không nói rõ vì sao. Sai năm lần liên tiếp thì khóa 15 phút. Đếm trong transaction riêng: gọi khi không giữ transaction nào.
+     */
+    Optional<WorkerIdentity> identifyWorker(String cardNo, String pin);
+
+    /**
+     * PIN {@code pin} có phải của nhân viên này không, để hỏi lại PIN giữa một phiên đang mở. Sai thì đếm và khóa như {@link #identifyWorker},
+     * cũng gọi khi không giữ transaction nào.
+     */
+    boolean verifyWorkerPin(UUID employeeId, String pin);
+
+    /**
+     * Công nhân tự đổi PIN; người gọi vừa kiểm PIN đang dùng của họ.
+     *
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-HR-PIN-INVALID} khi PIN dễ đoán hoặc trùng PIN đang dùng
+     */
+    void changeWorkerPin(UUID employeeId, String newPin);
 
     /** Khung giờ của các ca, kể cả ca đã ngừng dùng; id không có thì bỏ qua. Không khóa. */
     List<WorkShift> workShifts(Set<UUID> shiftIds);

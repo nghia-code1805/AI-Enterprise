@@ -22,6 +22,7 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 | Quản đốc, kế hoạch | Lệnh sản xuất, báo công đoạn, yêu cầu cấp NVL | Xuất kho trực tiếp |
 | Nhân viên chất lượng | Tiêu chuẩn kiểm tra, phiếu kiểm tra, lập phiếu xử lý lỗi (NCR) | Xác nhận nhập kho; duyệt cách xử lý hàng lỗi |
 | Nhân viên bảo trì | Thiết bị, chỉ số giờ máy, kế hoạch và phiếu bảo trì | Xuất kho phụ tùng |
+| Trạm máy | Nhận diện công nhân bằng thẻ và PIN, ghi việc ở trạm xưởng | Lập hoặc duyệt phiếu báo công đoạn |
 | Nhân sự | Hồ sơ, chấm công, tính lương | Duyệt chi lương |
 | Trưởng phòng nhân sự | Duyệt hợp đồng, bảng công, nghỉ phép, tạm ứng, bảng lương (cấp một) | Lập bảng lương; duyệt chi lương |
 | Kế toán viên | Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi | Khóa hoặc mở kỳ |
@@ -39,6 +40,8 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 - Giữ quỹ tiền mặt và lập đề nghị chi.
 - Sửa tài khoản nhận lương của nhân viên và duyệt chi.
 - Quản lý máy chấm công và lập hoặc duyệt bảng công.
+- Dùng tài khoản trạm xưởng và lập hoặc duyệt phiếu báo công đoạn.
+- Cấp PIN của công nhân và lập hoặc duyệt phiếu báo công đoạn.
 
 Khi giao vai trò tạo ra một cặp xung đột, hệ thống cảnh báo và yêu cầu Giám đốc xác nhận; doanh nghiệp nhỏ ít người có thể chấp nhận ngoại lệ nhưng ngoại lệ được ghi lại để kiểm toán.
 

@@ -73,6 +73,20 @@ public final class DutyPairs {
             List.of("hr.time-clock:update"),
             List.of("hr.timesheet:create", "hr.timesheet:approve"));
 
+    /** Tài khoản trạm nhiều người cùng dùng nên không lập hay duyệt phiếu báo công đoạn (ADR 0066). */
+    public static final DutyPair STATION = new DutyPair(
+            "SOD-STATION",
+            "Tài khoản trạm xưởng và lập hoặc duyệt phiếu báo công đoạn",
+            List.of("manufacturing.station-work:create"),
+            List.of("manufacturing.operation-report:create", "manufacturing.operation-report:approve"));
+
+    /** Người cấp PIN ghi được sản lượng mang tên người khác nên không lập hay duyệt phiếu báo công đoạn (ADR 0066). */
+    public static final DutyPair STATION_PIN = new DutyPair(
+            "SOD-STATION-PIN",
+            "Cấp PIN của công nhân và lập hoặc duyệt phiếu báo công đoạn",
+            List.of("hr.employee-pin:update"),
+            List.of("manufacturing.operation-report:create", "manufacturing.operation-report:approve"));
+
     /** Mọi cặp kiểm lúc giao vai trò. */
     public static final List<DutyPair> ALL = List.of(
             SUPPLIER_BANK_PAYMENT,
@@ -81,7 +95,9 @@ public final class DutyPairs {
             PAYROLL,
             EMPLOYEE_BANK_PAYMENT,
             CASH_REQUEST,
-            TIME_CLOCK);
+            TIME_CLOCK,
+            STATION,
+            STATION_PIN);
 
     /** Các cặp mà tập quyền {@code codes} làm xung đột, theo thứ tự của {@link #ALL}. */
     public static List<DutyPair> conflictsOf(Set<String> codes) {

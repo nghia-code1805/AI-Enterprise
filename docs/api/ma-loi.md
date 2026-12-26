@@ -335,6 +335,15 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-MFG-MRP-RUNNING` | 409 | MRP đang chạy | Yêu cầu chạy MRP khi lần chạy trước của doanh nghiệp chưa xong (mỗi doanh nghiệp một lần, ADR 0053). | Chờ lần chạy đó xong; quá 15 phút không xong thì yêu cầu lại được. |
 | `MEP-MFG-SCHEDULE-INVALID` | 422 | Lịch xưởng không hợp lệ | Yêu cầu xếp lịch tới một ngày đã qua hoặc xa hơn 180 ngày; ghim công đoạn vào giờ đã qua hoặc xa hơn 180 ngày (ADR 0065). | Sửa trường được nêu. |
 | `MEP-MFG-SCHEDULE-RUNNING` | 409 | Đang xếp lịch | Yêu cầu xếp lịch khi lần trước của doanh nghiệp chưa xong (mỗi doanh nghiệp một lần, ADR 0065). | Chờ lần đó xong; quá 15 phút không xong thì yêu cầu lại sẽ thay nó. |
+| `MEP-MFG-STATION-CODE-TAKEN` | 409 | Mã trạm đã có | Mã trùng một trạm khác của doanh nghiệp (không phân biệt hoa thường). | Chọn mã khác. |
+| `MEP-MFG-STATION-INVALID` | 422 | Trạm xưởng không hợp lệ | Trung tâm công việc ngừng dùng hoặc chưa khai năng lực; tài khoản không có hồ sơ, đã khóa hoặc đang gắn với trạm khác (ADR 0066). | Sửa trường được nêu. |
+| `MEP-MFG-STATION-NOT-ASSIGNED` | 403 | Tài khoản không phải của trạm | Gọi `/api/station/…` bằng tài khoản không gắn với trạm nào đang dùng. | Đăng nhập bằng tài khoản của trạm, hoặc nhờ quản trị gắn tài khoản vào trạm. |
+| `MEP-MFG-STATION-SIGN-IN-FAILED` | 422 | Không nhận diện được | Sai thẻ, sai PIN (kể cả PIN đang dùng khi đổi PIN), chưa có PIN, thẻ hết hạn, đã nghỉ việc, hoặc đang bị khóa 15 phút sau năm lần sai liên tiếp. Một câu cho mọi trường hợp. | Quẹt lại; vẫn không được thì chờ 15 phút hoặc hỏi nhân sự cấp PIN mới. |
+| `MEP-MFG-STATION-SESSION-ENDED` | 409 | Phiên ở trạm đã hết | Quá ba phút không bấm, người khác vừa nhận diện ở trạm, đã thoát, hoặc gửi lại mã phiên đã dùng. | Quẹt thẻ và nhập PIN lại với mã phiên mới. |
+| `MEP-MFG-STATION-PIN-CHANGE-REQUIRED` | 409 | Cần đổi PIN trước | Ghi việc khi còn dùng PIN được cấp. | Đổi PIN ở `PUT /api/station/sessions/{id}/pin`. |
+| `MEP-MFG-STATION-ENTRY-INVALID` | 422 | Việc ở trạm không hợp lệ | Công đoạn không làm ở trung tâm của trạm; chưa chọn máy hoặc máy không thuộc trung tâm; không xác định được ca. | Sửa trường được nêu. |
+| `MEP-MFG-STATION-WORK-OPEN` | 409 | Còn việc chưa kết thúc | Bắt đầu việc mới khi còn một việc đang mở, ở trạm này hoặc trạm khác. | Kết thúc việc cũ trước. |
+| `MEP-MFG-STATION-ENTRY-STATE` | 409 | Việc ở trạm không ở trạng thái phù hợp | Kết thúc việc đã kết thúc, hoặc sửa số của việc chưa kết thúc. | Tải lại danh sách việc. |
 | `MEP-MFG-SUGGESTION-NOT-OPEN` | 409 | Đề xuất không còn mở | Chuyển đổi đề xuất đã chuyển đổi, hoặc đã bị lần chạy MRP sau thay. | Tải lại danh sách đề xuất rồi chọn lại. |
 
 ## Mã lỗi của nhân sự (nhóm `HR`)
@@ -356,6 +365,7 @@ Số hiệu không nối tiếp số hiệu tài khoản cấp 1 là `400 MEP-AP
 | `MEP-HR-TIMESHEET-NOT-REVERSIBLE` | 409 | Bảng công không đảo được | Bảng công chưa ghi sổ, là phiếu đảo, hoặc đã có phiếu đảo. | Tải lại bảng công. |
 | `MEP-HR-TIME-CLOCK-INVALID` | 422 | Dữ liệu chấm công không hợp lệ | Thẻ đã gán cho người khác hoặc phân ca trùng trong khoảng ngày đó; ngày cuối trước ngày đầu; bổ sung lượt quẹt cho người chưa có thẻ, giờ ở tương lai hoặc cũ hơn 366 ngày. | Xem `errors[]`, sửa rồi gửi lại. |
 | `MEP-HR-TIME-CLOCK-CODE-TAKEN` | 409 | Mã máy chấm công đã có | Mã trùng một máy khác của doanh nghiệp (không phân biệt hoa thường). | Chọn mã khác. |
+| `MEP-HR-PIN-INVALID` | 422 | PIN không hợp lệ | PIN mới dễ đoán (một số lặp lại, dãy liền nhau) hoặc trùng PIN đang dùng; PIN đã bị thu hồi; cấp PIN cho người đã nghỉ việc (ADR 0066). | Chọn PIN khác. |
 | `MEP-HR-TIME-CLOCK-KEY-INVALID` | 422 | Khóa máy chấm công không đúng | Gateway chuyển lượt quẹt của một khóa sai, đã thay, hoặc của máy đã ngừng dùng; máy nhận 401. | Cấp khóa mới ở `PUT /api/time-clocks/{id}/key` rồi cài vào máy. |
 | `MEP-HR-TIME-PUNCH-CLOSED` | 409 | Ngày công đã duyệt | Bổ sung hoặc loại lượt quẹt của một ngày đã nằm trên bảng công đã duyệt. | Đảo bảng công đó trước. |
 | `MEP-HR-PAY-COMPONENT-INVALID` | 422 | Khoản lương không hợp lệ | Mã trùng tên hệ thống, công thức sai cú pháp, gọi khoản chưa hiệu lực hoặc gọi vòng, thiếu cách tính thuế, mức miễn thuế hoặc tài khoản, hoặc ngừng dùng khoản đang cần. | Xem `errors[]`, sửa rồi gửi lại. |

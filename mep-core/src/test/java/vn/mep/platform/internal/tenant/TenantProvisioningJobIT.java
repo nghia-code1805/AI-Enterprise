@@ -47,13 +47,15 @@ class TenantProvisioningJobIT {
     TransactionTemplate tx;
 
     @Test
-    void newTenantGetsThirteenRolesAndItsFirstAdministratorIsGrantedTheAdminPermissions() {
+    void newTenantGetsEveryTemplateRoleAndItsFirstAdministratorIsGrantedTheAdminPermissions() {
         UUID admin = UUID.randomUUID();
         UUID tenant = register(admin, "Chị Hoa");
 
         job.run();
 
-        assertThat(roleNames(tenant)).hasSize(14).contains(DefaultRoleTemplates.ENTERPRISE_ADMIN, "Giám đốc");
+        assertThat(roleNames(tenant))
+                .hasSize(DefaultRoleTemplates.ALL.size())
+                .contains(DefaultRoleTemplates.ENTERPRISE_ADMIN, "Giám đốc");
         assertThat(provisioned(tenant)).isTrue();
         Long finRcvRules = asTenant(
                 tenant,
@@ -107,7 +109,7 @@ class TenantProvisioningJobIT {
         job.run();
         job.run();
 
-        assertThat(roleNames(tenant)).hasSize(14);
+        assertThat(roleNames(tenant)).hasSize(DefaultRoleTemplates.ALL.size());
         Long users = asTenant(
                 tenant,
                 () -> tx.execute(s -> jdbc.sql("select count(*) from plt.app_user")

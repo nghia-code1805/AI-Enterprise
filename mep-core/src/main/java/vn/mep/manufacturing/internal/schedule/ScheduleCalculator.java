@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.manufacturing.internal.order.RemainingWork;
 
 /**
  * Phép xếp lịch xưởng (ADR 0065, thiết kế GĐ 5 lát 6 mục 4); thuần Java, tới phút. Ghim trước, rồi việc đang làm dở, rồi từng lệnh theo độ
@@ -142,23 +143,23 @@ final class ScheduleCalculator {
     private static final class Plan {
 
         private final Job job;
-        private final List<BigDecimal> remaining = new ArrayList<>();
+        private final List<BigDecimal> remaining;
         private final List<Integer> minutes = new ArrayList<>();
         private final List<@Nullable Slot> slots = new ArrayList<>();
         private final BigDecimal shortage;
 
         Plan(Job job, Map<UUID, Center> centers) {
             this.job = job;
+            this.remaining = RemainingWork.of(
+                    job.quantity(),
+                    job.operations().stream()
+                            .map(operation -> new RemainingWork.Done(operation.good(), operation.rejected()))
+                            .toList());
             BigDecimal incoming = job.quantity();
             for (int i = 0; i < job.operations().size(); i++) {
                 Operation operation = job.operations().get(i);
-                BigDecimal left = job.quantity().subtract(operation.good());
-                if (i > 0) {
-                    left = left.min(incoming.subtract(operation.good()).subtract(operation.rejected()));
-                }
-                left = left.max(BigDecimal.ZERO);
+                BigDecimal left = remaining.get(i);
                 incoming = operation.good().add(left);
-                remaining.add(left);
                 minutes.add(minutes(operation, left, centers.get(operation.workCenterId())));
                 slots.add(null);
             }
