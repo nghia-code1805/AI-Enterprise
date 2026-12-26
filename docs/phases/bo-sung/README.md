@@ -1,7 +1,7 @@
 # Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
 
-- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1 xong, kế tiếp lát 2.
-- **Tài liệu:** [bản yêu cầu](yeu-cau.md) · [thiết kế lát 1](thiet-ke-lat-1.md) · [số liệu tính tay](data/README.md)
+- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1 xong; lát 2 đang làm.
+- **Tài liệu:** [bản yêu cầu](yeu-cau.md) · thiết kế [lát 1](thiet-ke-lat-1.md), [lát 2](thiet-ke-lat-2.md) · [số liệu tính tay](data/README.md)
 
 ## Việc chính
 
@@ -22,3 +22,4 @@
 | 2026-12-26 | Người dùng chốt 26 điểm của bản yêu cầu. Viết ADR 0067, thiết kế và số tính tay lát 1 |
 | 2026-12-26 | Lát 1, phần 1a: đảo phiếu thu và phiếu chi nhà cung cấp (cơ chế đảo ở bộ hạch toán và công nợ, sao kê, lệnh chuyển tiền); đặc tả mục 6 và 14 (md, docx) và ADR 0049 dẫn NĐ 254/2026, TT 91/2026. Tình huống 1–3 khớp số tính tay (`FinanceReversalIT`). Kiểm: 1.283 test đơn vị, 1.338 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 7b qua. Còn 1b: đảo phiếu chi lương, tạm ứng, bảo hiểm, thuế; phiếu thu hoàn lương; hủy tạm ứng |
 | 2026-12-26 | Lát 1, phần 1b, xong lát 1: đảo phiếu chi lương, tạm ứng, bảo hiểm, thuế; phiếu thu hoàn lương (FIN-SAL-RET); hủy tạm ứng đã duyệt. Tình huống 4–7 khớp số tính tay (`SalaryReversalIT`, `PayrollIT`). Kiểm: 1.283 test đơn vị, 1.348 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 1a qua. HawkScan không chạy được (tài khoản trả lỗi 402) |
+| 2026-12-26 | Viết ADR 0068, thiết kế và số tính tay lát 2 (tình huống 8–14); người dùng duyệt 19 quyết định TK-129…TK-147 |

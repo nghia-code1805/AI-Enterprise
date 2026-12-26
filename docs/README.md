@@ -94,6 +94,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0065](adr/0065-xep-lich-xuong.md) | Xếp lịch xưởng (GĐ 5): xếp theo quy tắc lệnh gấp trước, chính xác tới phút, chạy ở worker; lịch không đổi lệnh; giờ bảo trì qua cổng do `maintenance` cài; giờ kế hoạch chốt mỗi đêm |
 | [0066](adr/0066-nhan-dien-cong-nhan-o-tram.md) | Nhận diện công nhân ở trạm (GĐ 5): trạm một tài khoản, công nhân dùng thẻ và PIN do `hr` giữ; trạm chỉ sinh phiếu báo công đoạn nháp |
 | [0067](adr/0067-dao-chung-tu-hach-toan-theo-su-kien.md) | Đảo chứng từ hạch toán theo sự kiện (bổ sung lát 1): bút toán đảo lấy từ bút toán gốc, gỡ khớp công nợ đích danh, phiếu đảo cần đăng nhập hai lớp |
+| [0068](adr/0068-hang-tra-nha-cung-cap-va-chi-phi-mua-hang.md) | Hàng trả nhà cung cấp, đảo hóa đơn mua, chi phí mua hàng (bổ sung lát 2): hai chứng từ gặp nhau ở 3388 theo giá tạm, đảo bằng ảnh bút toán gốc cộng bút toán chia lại giá trị tồn |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
