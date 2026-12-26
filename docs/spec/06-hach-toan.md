@@ -7,6 +7,7 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | SAL-DLV | Xuất kho giao hàng | 632 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng); 157 khi xuất từ kho gửi bán | Giá xuất kho, theo đơn bán; hàng gửi đại lý đã vào 157 bằng INV-CSG-OUT, giao cho khách thì Có 157 |
 | SAL-DLV-REV | Đảo phiếu xuất bán chưa có hóa đơn | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng); 157 | 632 | Đúng số của phiếu gốc; phiếu đã có hóa đơn bán thì không đảo được |
 | SAL-INV | Hóa đơn bán hàng | 131 | 511, 33311 | Ghi khi hóa đơn điện tử đã phát hành, theo ngày hóa đơn; sinh một dòng công nợ mở (`open_item`) cho hóa đơn |
+| SAL-INV-REV | Đảo hóa đơn bán bị thay thế | 511, 33311 | 131 | Ảnh đổi bên của bút toán hóa đơn cũ, ghi ở ngày hóa đơn thay thế; tiền đã thu chuyển sang hóa đơn thay thế |
 | SAL-RET | Hàng bán bị trả lại, giảm giá | 521, 33311 | 131 | Khi hóa đơn điều chỉnh đã phát hành; đóng công nợ của hóa đơn gốc |
 | SAL-RET-GR | Nhập kho hàng bán bị trả lại | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | 632 | Theo giá vốn của lần giao gốc |
 | SAL-RET-REV | Đảo phiếu nhập kho hàng bán bị trả lại | 632 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Đúng số của phiếu gốc |

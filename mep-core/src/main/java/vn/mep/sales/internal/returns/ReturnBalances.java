@@ -87,6 +87,7 @@ class ReturnBalances {
                                    sum(rl.vat_amount) as vat_amount
                             from sal.sales_return_line rl join sal.sales_return h on h.id = rl.sales_return_id
                             where h.invoice_id = :invoice and h.status in ('APPROVED', 'POSTED')
+                              and h.cancelled_at is null
                               and (cast(:self as uuid) is null or h.id <> cast(:self as uuid))
                             group by rl.invoice_line_id) r on r.invoice_line_id = l.id
                         where l.invoice_id = :invoice order by l.line_no
@@ -103,6 +104,15 @@ class ReturnBalances {
                         rs.getBigDecimal("amount"),
                         rs.getBigDecimal("vat_amount")))
                 .list();
+    }
+
+    /** Còn hàng của chứng từ này đã về kho mà phiếu nhập chưa đảo. */
+    boolean hasReceipts(UUID salesReturnId) {
+        return jdbc.sql(
+                        "select exists (select 1 from sal.return_receipt_line where sales_return_id = :id and not reversed)")
+                .param("id", salesReturnId)
+                .query(Boolean.class)
+                .single();
     }
 
     List<ReceivableLine> receivableLines(UUID salesReturnId) {

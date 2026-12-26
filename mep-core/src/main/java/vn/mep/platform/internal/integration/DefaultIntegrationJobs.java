@@ -45,4 +45,12 @@ class DefaultIntegrationJobs implements IntegrationJobs {
         store.requeue(jobId);
         return jobId;
     }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockRejected(UUID jobId) {
+        IntegrationJobStore.JobRef job =
+                store.lock(jobId).orElseThrow(() -> new IllegalStateException("Không có việc tích hợp " + jobId));
+        return job.status() == IntegrationJobStatus.FAILED && store.hasAppliedRejection(jobId);
+    }
 }

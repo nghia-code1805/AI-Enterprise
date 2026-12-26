@@ -1,6 +1,6 @@
 # Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
 
-- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2 xong; lát 3 làm theo ba phần: 3a xong, còn 3b và 3c.
+- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2 xong; lát 3 làm theo ba phần: 3a, 3b xong, còn 3c.
 - **Tài liệu:** [bản yêu cầu](yeu-cau.md) · thiết kế [lát 1](thiet-ke-lat-1.md), [lát 2](thiet-ke-lat-2.md), [lát 3](thiet-ke-lat-3.md) · [số liệu tính tay](data/README.md)
 
 ## Việc chính
@@ -28,3 +28,4 @@
 | 2026-12-26 | Lát 2, phần 2c, xong lát 2: chi phí mua hàng trên hóa đơn dịch vụ, chia cho các lần nhận theo giá trị, số lượng hoặc nhập tay (`pur.landed_cost_allocation`, thêm dòng vào quy tắc PUR-SVC). Tình huống 13 khớp số tính tay, cả bình quân và FIFO (`LandedCostIT`). Kiểm: 1.283 test đơn vị, 1.375 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 2b qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước) |
 | 2026-12-26 | Đọc Điều 10 Thông tư 91/2026 (bản Công báo) và Điều 7, 9 Nghị định 254/2026. Viết ADR 0069, thiết kế và số tính tay lát 3 (tình huống 15–22). Người dùng duyệt TK-148…TK-167 |
 | 2026-12-26 | Lát 3, phần 3a: phiếu chi trả tiền khách hàng theo từng khoản đang nợ khách (`CUSTOMER_REFUND`, FIN-CUS-REF, cổng `CustomerCredits`), đề nghị sửa tên, mã số thuế đối tác đã duyệt (`md.partner_identity_change`), cặp tách nhiệm `SOD-CUSTOMER-BANK-PAYMENT`. Tình huống 15 và phần mã số thuế của 22 khớp (`CustomerRefundIT`, `PartnerIdentityChangeApiIT`). Kiểm: 1.283 test đơn vị, 1.386 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 2c qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Còn 3b: hủy, thay thế hóa đơn; 3c: hóa đơn thu nhập khác |
+| 2026-12-26 | Lát 3, phần 3b: hủy hóa đơn bán, chứng từ trả lại bị từ chối phát hành dứt khoát; hóa đơn thay thế (việc `EINVOICE_REPLACE`, SAL-INV-REV, tiền đã thu theo sang hóa đơn mới qua `acc.replaced_document`); bản chụp người mua trên hóa đơn; báo cáo doanh thu và phần chưa lên hóa đơn tính cả hóa đơn thay thế. Tình huống 16, 17, 19, 20 và phần hóa đơn của 22 khớp số tính tay; tình huống 18 kiểm với cỡ hóa đơn khác và thuế ưu đãi 5% của dữ liệu test (`InvoiceCancellationIT`, `InvoiceReplacementIT`). Kiểm: 1.283 test đơn vị, 1.399 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 3a qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Còn 3c: hóa đơn thu nhập khác |

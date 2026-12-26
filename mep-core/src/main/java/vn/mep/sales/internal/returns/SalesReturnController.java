@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
@@ -33,6 +34,8 @@ import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
+import vn.mep.sales.internal.invoice.EInvoiceBuyerView;
+import vn.mep.sales.internal.invoice.EInvoiceCancellationView;
 import vn.mep.sales.internal.invoice.EInvoiceStatus;
 
 /** Hàng bán bị trả lại và giảm giá ({@code /api/sales-returns}); quyền kiểm ở {@link SalesReturnService}. */
@@ -141,6 +144,15 @@ public class SalesReturnController {
         return withETag(service.reissue(id, ETags.parseIfMatch(ifMatch)));
     }
 
+    /** Hủy chứng từ đã bị từ chối phát hành hóa đơn điều chỉnh dứt khoát; lý do 10–500 ký tự. */
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<SalesReturnView> cancel(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody SalesReturnCancelRequest request) {
+        return withETag(service.cancel(id, ETags.parseIfMatch(ifMatch), request.reason()));
+    }
+
     /** Tệp XML của hóa đơn điều chỉnh đã phát hành. */
     @GetMapping(value = "/{id}/einvoice-xml", produces = MediaType.APPLICATION_XML_VALUE)
     public ResponseEntity<byte[]> einvoiceXml(@PathVariable UUID id) {
@@ -194,6 +206,7 @@ public class SalesReturnController {
                 salesReturn.getEinvoiceSeries(),
                 salesReturn.getEinvoiceNo(),
                 salesReturn.getEinvoiceDate(),
+                salesReturn.getCancelledAt(),
                 Objects.requireNonNull(salesReturn.getVersion(), "version"));
     }
 
@@ -218,6 +231,10 @@ public class SalesReturnController {
                 salesReturn.getEinvoiceDate(),
                 salesReturn.getEinvoiceLookupCode(),
                 salesReturn.getEinvoiceError(),
+                EInvoiceBuyerView.of(
+                        salesReturn.getBuyerName(), salesReturn.getBuyerTaxCode(), salesReturn.getBuyerAddress()),
+                EInvoiceCancellationView.of(
+                        salesReturn.getCancelledAt(), salesReturn.getCancelledBy(), salesReturn.getCancelReason()),
                 salesReturn.sortedLines().stream()
                         .map(line -> new SalesReturnLineView(
                                 line.requireId(),
@@ -259,6 +276,9 @@ public class SalesReturnController {
     public record SalesReturnApproveRequest(
             @Nullable String comment, @Nullable String exceptionReason) {}
 
+    /** Lý do hủy, 10–500 ký tự. */
+    public record SalesReturnCancelRequest(@Nullable String reason) {}
+
     public record SalesReturnSummaryView(
             UUID id,
             @Nullable String docNo,
@@ -273,6 +293,7 @@ public class SalesReturnController {
             @Nullable String einvoiceSeries,
             @Nullable String einvoiceNo,
             @Nullable LocalDate einvoiceDate,
+            @Nullable Instant cancelledAt,
             long version) {}
 
     public record SalesReturnLineView(
@@ -305,6 +326,8 @@ public class SalesReturnController {
             @Nullable LocalDate einvoiceDate,
             @Nullable String einvoiceLookupCode,
             @Nullable String einvoiceError,
+            @Nullable EInvoiceBuyerView buyer,
+            @Nullable EInvoiceCancellationView cancellation,
             List<SalesReturnLineView> lines,
             long version) {}
 }

@@ -159,7 +159,8 @@ public class PostingEngine {
 
     /**
      * Chứng từ đảo (ADR 0067): bút toán là ảnh đổi bên của bút toán chứng từ gốc, không tra quy tắc. Công nợ mà chứng từ gốc đã đóng mở
-     * lại trong {@link OpenItemBook#posted}.
+     * lại trong {@link OpenItemBook#posted}. Chứng từ thay thế (ADR 0069) đi cùng đường, trừ hai điểm: ghi nhớ nó thay chứng từ gốc trước khi
+     * ghi sổ, và không đặt nó sang {@code POSTED} vì đó là việc của bút toán của chính nó.
      */
     private void reverse(PostingEvent row, PostingEnvelope envelope, JsonNode payload, UUID reversedDocumentId) {
         Optional<UUID> original = ledger.entryOf(LedgerSource.EVENT, envelope.documentType(), reversedDocumentId);
@@ -190,6 +191,9 @@ public class PostingEngine {
         if (blocked(row, followUp, envelope, payload, null)) {
             return;
         }
+        if (envelope.replacesOriginal()) {
+            openItems.recordReplacement(envelope.documentType(), reversedDocumentId, envelope.documentId());
+        }
         UUID entryId = ledger.post(new LedgerPosting(
                 envelope.orgUnitId(),
                 envelope.docDate(),
@@ -204,7 +208,9 @@ public class PostingEngine {
         if (followUp != null) {
             followUp.apply(envelope, payload, entryId);
         }
-        targets.markPosted(envelope.documentType(), envelope.documentId());
+        if (!envelope.replacesOriginal()) {
+            targets.markPosted(envelope.documentType(), envelope.documentId());
+        }
         row.posted(entryId, null);
     }
 

@@ -1,5 +1,6 @@
 package vn.mep.sales.internal.invoice;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,14 @@ public class IssuedInvoices {
     /** Hóa đơn đã phát hành; rỗng khi không có hoặc chưa phát hành. */
     public Optional<SalesInvoice> find(UUID id) {
         return invoices.findById(id).filter(invoice -> invoice.getEinvoiceStatus() == EInvoiceStatus.ISSUED);
+    }
+
+    /**
+     * Số hóa đơn thay thế chưa hủy của {@code id} (chuỗi rỗng khi nó chưa có số); có thì trả lại hàng phải lập trên hóa đơn đó (ADR 0069).
+     * Gọi sau {@link #lock} để không lọt giữa lúc hóa đơn thay thế đang được lập.
+     */
+    public Optional<String> replacementOf(UUID id) {
+        return invoices.findReplacementOf(id).map(invoice -> Objects.requireNonNullElse(invoice.getDocNo(), ""));
     }
 
     /** Khóa hóa đơn {@code FOR UPDATE}: hai chứng từ trả lại của cùng hóa đơn xếp hàng ở đây khi duyệt. */

@@ -13,6 +13,12 @@ public final class IntegrationJobTypes {
     public static final String EINVOICE_ADJUST = "EINVOICE_ADJUST";
 
     /**
+     * Phát hành một hóa đơn thay thế cho hóa đơn đã phát hành có sai sót; nội dung là {@link EInvoiceReplaceRequest}, kết quả là
+     * {@link EInvoiceIssued} của hóa đơn mới.
+     */
+    public static final String EINVOICE_REPLACE = "EINVOICE_REPLACE";
+
+    /**
      * Lấy sao kê của một tài khoản ngân hàng; nội dung là {@link BankStatementFetchRequest}, kết quả là {@link BankStatementFetched}. Việc
      * chỉ đọc nên hỏi lại bao nhiêu lần cũng không gây hại.
      */

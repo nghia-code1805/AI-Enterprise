@@ -29,4 +29,10 @@ public interface IntegrationJobs {
      * @throws BusinessException {@code CONFLICT} khi việc không còn ở {@code FAILED} hoặc kết quả của nó vừa về mà chưa áp
      */
     UUID resend(UUID jobId, Object payload);
+
+    /**
+     * Khóa việc tới hết transaction và trả lời: hệ thống ngoài đã <b>từ chối dứt khoát</b> nó và kết quả đó đã áp. Căn cứ để hủy chứng từ
+     * (ADR 0069): {@code false} gồm cả "chưa gửi tới nơi", khi đó hệ thống ngoài có thể đã làm xong mà lõi chưa biết.
+     */
+    boolean lockRejected(UUID jobId);
 }

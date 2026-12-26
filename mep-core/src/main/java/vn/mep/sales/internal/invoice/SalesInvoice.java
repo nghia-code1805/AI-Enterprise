@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,7 +18,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.Formula;
 import org.jspecify.annotations.Nullable;
+import vn.mep.contracts.integration.EInvoiceIssued;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
@@ -79,6 +82,43 @@ public class SalesInvoice extends DocumentEntity {
     @Column(name = "due_date", insertable = false, updatable = false)
     private @Nullable LocalDate dueDate;
 
+    @Column(name = "replaces_id", updatable = false)
+    private @Nullable UUID replacesId;
+
+    @Column(name = "replacement_reason", length = 500)
+    private @Nullable String replacementReason;
+
+    @Column(name = "agreement_no", length = 50)
+    private @Nullable String agreementNo;
+
+    @Column(name = "agreement_date")
+    private @Nullable LocalDate agreementDate;
+
+    @Column(name = "tax_date", updatable = false)
+    private @Nullable LocalDate taxDate;
+
+    @Column(name = "buyer_name", insertable = false, updatable = false, length = 200)
+    private @Nullable String buyerName;
+
+    @Column(name = "buyer_tax_code", insertable = false, updatable = false, length = 20)
+    private @Nullable String buyerTaxCode;
+
+    @Column(name = "buyer_address", insertable = false, updatable = false, length = 500)
+    private @Nullable String buyerAddress;
+
+    @Column(name = "cancelled_at", insertable = false, updatable = false)
+    private @Nullable Instant cancelledAt;
+
+    @Column(name = "cancelled_by", insertable = false, updatable = false)
+    private @Nullable UUID cancelledBy;
+
+    @Column(name = "cancel_reason", insertable = false, updatable = false, length = 500)
+    private @Nullable String cancelReason;
+
+    /** Hóa đơn thay thế chưa hủy của hóa đơn này, kể cả bản nháp: hóa đơn đã ghi sổ không ghi thêm được cột nào (ADR 0069). */
+    @Formula("(select r.id from sal.invoice r where r.replaces_id = id and r.cancelled_at is null)")
+    private @Nullable UUID replacementId;
+
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SalesInvoiceLine> lines = new ArrayList<>();
 
@@ -92,6 +132,14 @@ public class SalesInvoice extends DocumentEntity {
             Objects.requireNonNull(description, "description");
         }
     }
+
+    /** Phần riêng của hóa đơn thay thế mà người lập nhập. */
+    record ReplacementHeader(
+            LocalDate docDate,
+            String description,
+            String reason,
+            @Nullable String agreementNo,
+            @Nullable LocalDate agreementDate) {}
 
     protected SalesInvoice() {
         this.customerId = new UUID(0, 0);
@@ -110,6 +158,32 @@ public class SalesInvoice extends DocumentEntity {
         this.vatAmount = BigDecimal.ZERO;
         this.totalAmount = BigDecimal.ZERO;
         replaceLines(lines);
+    }
+
+    /** Hóa đơn nháp thay thế {@code old}: cùng đơn vị, khách hàng và số ngày được nợ (ADR 0069). */
+    static SalesInvoice replacementOf(
+            SalesInvoice old, LocalDate taxDate, ReplacementHeader header, List<SalesInvoiceLine.Content> lines) {
+        SalesInvoice invoice = new SalesInvoice(
+                new Header(
+                        old.getOrgUnitId(),
+                        header.docDate(),
+                        old.customerId,
+                        old.paymentTermDays,
+                        header.description()),
+                lines);
+        invoice.replacesId = old.requireId();
+        invoice.taxDate = taxDate;
+        invoice.changeReplacement(header);
+        return invoice;
+    }
+
+    void changeReplacement(ReplacementHeader header) {
+        requireDraft();
+        changeDocDate(header.docDate());
+        this.description = header.description();
+        this.replacementReason = header.reason();
+        this.agreementNo = header.agreementNo();
+        this.agreementDate = header.agreementDate();
     }
 
     @Override
@@ -147,6 +221,19 @@ public class SalesInvoice extends DocumentEntity {
         content.put(
                 "lines",
                 sortedLines().stream().map(SalesInvoiceLine::contentForHash).toList());
+        // Chỉ thêm khóa khi có giá trị: mã băm của hóa đơn ghi sổ trước ADR 0069 giữ nguyên.
+        if (buyerName != null) {
+            content.put("buyerName", buyerName);
+            content.put("buyerTaxCode", buyerTaxCode);
+            content.put("buyerAddress", buyerAddress);
+        }
+        if (replacesId != null) {
+            content.put("replacesId", replacesId);
+            content.put("replacementReason", replacementReason);
+            content.put("agreementNo", agreementNo);
+            content.put("agreementDate", agreementDate);
+            content.put("taxDate", taxDate);
+        }
         return content;
     }
 
@@ -204,6 +291,66 @@ public class SalesInvoice extends DocumentEntity {
 
     public @Nullable LocalDate getDueDate() {
         return dueDate;
+    }
+
+    /** Hóa đơn điện tử đã phát hành của chứng từ này, để hóa đơn điều chỉnh, thay thế trỏ về. */
+    public EInvoiceIssued issuedEInvoice() {
+        return new EInvoiceIssued(
+                Objects.requireNonNull(einvoiceSeries, "einvoiceSeries"),
+                Objects.requireNonNull(einvoiceNo, "einvoiceNo"),
+                Objects.requireNonNull(einvoiceDate, "einvoiceDate"),
+                einvoiceLookupCode);
+    }
+
+    /** Hóa đơn cũ mà hóa đơn này thay thế; trống là hóa đơn thường. */
+    public @Nullable UUID getReplacesId() {
+        return replacesId;
+    }
+
+    public @Nullable String getReplacementReason() {
+        return replacementReason;
+    }
+
+    public @Nullable String getAgreementNo() {
+        return agreementNo;
+    }
+
+    public @Nullable LocalDate getAgreementDate() {
+        return agreementDate;
+    }
+
+    /** Ngày tra thuế suất của hóa đơn thay thế: ngày của hóa đơn đầu tiên trong chuỗi. */
+    public @Nullable LocalDate getTaxDate() {
+        return taxDate;
+    }
+
+    /** Hóa đơn thay thế đang có của hóa đơn này, kể cả bản nháp. */
+    public @Nullable UUID getReplacementId() {
+        return replacementId;
+    }
+
+    public @Nullable String getBuyerName() {
+        return buyerName;
+    }
+
+    public @Nullable String getBuyerTaxCode() {
+        return buyerTaxCode;
+    }
+
+    public @Nullable String getBuyerAddress() {
+        return buyerAddress;
+    }
+
+    public @Nullable Instant getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public @Nullable UUID getCancelledBy() {
+        return cancelledBy;
+    }
+
+    public @Nullable String getCancelReason() {
+        return cancelReason;
     }
 
     public List<SalesInvoiceLine> sortedLines() {

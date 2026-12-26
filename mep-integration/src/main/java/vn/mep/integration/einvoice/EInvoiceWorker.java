@@ -13,6 +13,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
+import vn.mep.contracts.integration.EInvoiceReplaceRequest;
 import vn.mep.contracts.integration.IntegrationJobTypes;
 import vn.mep.contracts.integration.IntegrationOutcome;
 import vn.mep.contracts.integration.IntegrationResultRequest;
@@ -69,11 +70,7 @@ public class EInvoiceWorker {
     private void issue(ToIssue job) {
         EInvoiceProvider.Outcome outcome;
         try {
-            outcome = IntegrationJobTypes.EINVOICE_ADJUST.equals(job.jobType())
-                    ? provider.adjust(
-                            job.id(), job.tenantId(), json.readValue(job.payload(), EInvoiceAdjustRequest.class))
-                    : provider.issue(
-                            job.id(), job.tenantId(), json.readValue(job.payload(), EInvoiceIssueRequest.class));
+            outcome = call(job);
         } catch (EInvoiceUnavailableException e) {
             log.warn(
                     "Nhà cung cấp hóa đơn chưa phát hành được việc {} (lần {}): {}",
@@ -96,6 +93,17 @@ public class EInvoiceWorker {
             case EInvoiceProvider.Outcome.Issued issued -> store.issued(job.id(), issued.invoice(), issued.document());
             case EInvoiceProvider.Outcome.Rejected rejected -> store.rejected(job.id(), rejected.reason());
         }
+    }
+
+    private EInvoiceProvider.Outcome call(ToIssue job) {
+        return switch (job.jobType()) {
+            case IntegrationJobTypes.EINVOICE_ADJUST ->
+                provider.adjust(job.id(), job.tenantId(), json.readValue(job.payload(), EInvoiceAdjustRequest.class));
+            case IntegrationJobTypes.EINVOICE_REPLACE ->
+                provider.replace(job.id(), job.tenantId(), json.readValue(job.payload(), EInvoiceReplaceRequest.class));
+            default ->
+                provider.issue(job.id(), job.tenantId(), json.readValue(job.payload(), EInvoiceIssueRequest.class));
+        };
     }
 
     private void reportDue() {

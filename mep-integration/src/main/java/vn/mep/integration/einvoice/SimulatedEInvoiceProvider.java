@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
 import vn.mep.contracts.integration.EInvoiceIssued;
+import vn.mep.contracts.integration.EInvoiceReplaceRequest;
 
 /**
  * Nhà cung cấp hóa đơn điện tử giả lập cho dev và test (ADR 0049): cấp số tăng dần theo (doanh nghiệp, ký hiệu), ngày hóa đơn là hôm
@@ -42,7 +43,7 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
     @Override
     @Transactional
     public Outcome issue(UUID requestId, UUID tenantId, EInvoiceIssueRequest request) {
-        return allocate(requestId, tenantId, invoice -> xml(invoice, request));
+        return allocate(requestId, tenantId, invoice -> xml(invoice, request, null));
     }
 
     /** Hóa đơn điều chỉnh dùng chung dãy số với hóa đơn thường của doanh nghiệp. */
@@ -50,6 +51,26 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
     @Transactional
     public Outcome adjust(UUID requestId, UUID tenantId, EInvoiceAdjustRequest request) {
         return allocate(requestId, tenantId, invoice -> xml(invoice, request));
+    }
+
+    /** Hóa đơn thay thế cũng lấy số kế tiếp của dãy đó. */
+    @Override
+    @Transactional
+    public Outcome replace(UUID requestId, UUID tenantId, EInvoiceReplaceRequest request) {
+        return allocate(
+                requestId,
+                tenantId,
+                invoice -> xml(
+                        invoice, request.invoice(), new Related("1", request.original(), replacementNote(request))));
+    }
+
+    private static String replacementNote(EInvoiceReplaceRequest request) {
+        EInvoiceIssued original = request.original();
+        String note = "Thay thế cho hóa đơn ký hiệu " + original.series() + " số " + original.number() + " ngày "
+                + original.issuedOn() + ". Lý do: " + request.reason();
+        return request.agreementNo() == null
+                ? note
+                : note + ". Văn bản thỏa thuận số " + request.agreementNo() + " ngày " + request.agreementDate();
     }
 
     private Outcome allocate(UUID requestId, UUID tenantId, Function<EInvoiceIssued, byte[]> render) {
@@ -119,8 +140,8 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
                 requestId.toString().replace("-", "").substring(20).toUpperCase(Locale.ROOT));
     }
 
-    private static byte[] xml(EInvoiceIssued invoice, EInvoiceIssueRequest request) {
-        return document(invoice, null, xml -> {
+    private static byte[] xml(EInvoiceIssued invoice, EInvoiceIssueRequest request, @Nullable Related related) {
+        return document(invoice, related, xml -> {
             party(xml, "NBan", request.seller());
             party(xml, "NMua", request.buyer());
             xml.writeStartElement("DSHHDVu");
@@ -143,7 +164,7 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
 
     /** Hóa đơn điều chỉnh giảm: số tiền và số lượng ghi âm, kèm hóa đơn bị điều chỉnh. */
     private static byte[] xml(EInvoiceIssued invoice, EInvoiceAdjustRequest request) {
-        return document(invoice, request, xml -> {
+        return document(invoice, new Related("2", request.original(), request.reason()), xml -> {
             party(xml, "NBan", request.seller());
             party(xml, "NMua", request.buyer());
             xml.writeStartElement("DSHHDVu");
@@ -170,13 +191,16 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
         });
     }
 
+    /** Hóa đơn liên quan; {@code nature} là 1 thay thế, 2 điều chỉnh. */
+    private record Related(String nature, EInvoiceIssued original, String note) {}
+
     /** Phần thân của hóa đơn. */
     @FunctionalInterface
     private interface Body {
         void write(XMLStreamWriter xml) throws XMLStreamException;
     }
 
-    private static byte[] document(EInvoiceIssued invoice, @Nullable EInvoiceAdjustRequest adjustment, Body body) {
+    private static byte[] document(EInvoiceIssued invoice, @Nullable Related related, Body body) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
             XMLStreamWriter xml =
@@ -192,15 +216,15 @@ class SimulatedEInvoiceProvider implements EInvoiceProvider {
             element(xml, "SHDon", invoice.number());
             element(xml, "NLap", invoice.issuedOn().toString());
             element(xml, "DVTTe", "VND");
-            if (adjustment != null) {
-                EInvoiceIssued original = adjustment.original();
+            if (related != null) {
+                EInvoiceIssued original = related.original();
                 xml.writeStartElement("TTHDLQuan");
-                element(xml, "TCHDon", "2"); // 2: hóa đơn điều chỉnh
+                element(xml, "TCHDon", related.nature());
                 element(xml, "KHMSHDCLQuan", original.series().substring(0, 1));
                 element(xml, "KHHDCLQuan", original.series().substring(1));
                 element(xml, "SHDCLQuan", original.number());
                 element(xml, "NLHDCLQuan", original.issuedOn().toString());
-                element(xml, "GChu", adjustment.reason());
+                element(xml, "GChu", related.note());
                 xml.writeEndElement();
             }
             xml.writeEndElement();

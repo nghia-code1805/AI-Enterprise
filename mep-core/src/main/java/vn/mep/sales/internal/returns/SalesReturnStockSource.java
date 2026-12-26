@@ -203,11 +203,12 @@ class SalesReturnStockSource implements StockMoveSource {
 
     private static SalesReturn open(SalesReturn salesReturn) {
         if (salesReturn.getKind() != SalesReturnKind.RETURN
+                || salesReturn.getCancelledAt() != null
                 || (salesReturn.getStatus() != DocumentStatus.APPROVED
                         && salesReturn.getStatus() != DocumentStatus.POSTED)) {
             throw new BusinessException(
                     SalesErrorCode.RETURN_NOT_OPEN,
-                    "Chỉ nhập kho được từ chứng từ trả lại hàng đã duyệt (giảm giá không có hàng về).");
+                    "Chỉ nhập kho được từ chứng từ trả lại hàng đã duyệt, chưa hủy (giảm giá không có hàng về).");
         }
         return salesReturn;
     }

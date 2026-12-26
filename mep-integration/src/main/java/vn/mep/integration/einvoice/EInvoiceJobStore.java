@@ -41,7 +41,10 @@ class EInvoiceJobStore implements JobReceiver {
 
     @Override
     public Set<String> jobTypes() {
-        return Set.of(IntegrationJobTypes.EINVOICE_ISSUE, IntegrationJobTypes.EINVOICE_ADJUST);
+        return Set.of(
+                IntegrationJobTypes.EINVOICE_ISSUE,
+                IntegrationJobTypes.EINVOICE_ADJUST,
+                IntegrationJobTypes.EINVOICE_REPLACE);
     }
 
     /** Việc cần gọi nhà cung cấp. */

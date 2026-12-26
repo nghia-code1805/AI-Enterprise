@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -81,6 +82,24 @@ public class SalesReturn extends DocumentEntity {
     @Column(name = "einvoice_error", insertable = false, updatable = false, length = 500)
     private @Nullable String einvoiceError;
 
+    @Column(name = "buyer_name", insertable = false, updatable = false, length = 200)
+    private @Nullable String buyerName;
+
+    @Column(name = "buyer_tax_code", insertable = false, updatable = false, length = 20)
+    private @Nullable String buyerTaxCode;
+
+    @Column(name = "buyer_address", insertable = false, updatable = false, length = 500)
+    private @Nullable String buyerAddress;
+
+    @Column(name = "cancelled_at", insertable = false, updatable = false)
+    private @Nullable Instant cancelledAt;
+
+    @Column(name = "cancelled_by", insertable = false, updatable = false)
+    private @Nullable UUID cancelledBy;
+
+    @Column(name = "cancel_reason", insertable = false, updatable = false, length = 500)
+    private @Nullable String cancelReason;
+
     @OneToMany(mappedBy = "salesReturn", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SalesReturnLine> lines = new ArrayList<>();
 
@@ -151,6 +170,12 @@ public class SalesReturn extends DocumentEntity {
         content.put(
                 "lines",
                 sortedLines().stream().map(SalesReturnLine::contentForHash).toList());
+        // Chỉ thêm khóa khi có giá trị: mã băm của chứng từ ghi sổ trước ADR 0069 giữ nguyên.
+        if (buyerName != null) {
+            content.put("buyerName", buyerName);
+            content.put("buyerTaxCode", buyerTaxCode);
+            content.put("buyerAddress", buyerAddress);
+        }
         return content;
     }
 
@@ -212,6 +237,30 @@ public class SalesReturn extends DocumentEntity {
 
     public @Nullable String getEinvoiceError() {
         return einvoiceError;
+    }
+
+    public @Nullable String getBuyerName() {
+        return buyerName;
+    }
+
+    public @Nullable String getBuyerTaxCode() {
+        return buyerTaxCode;
+    }
+
+    public @Nullable String getBuyerAddress() {
+        return buyerAddress;
+    }
+
+    public @Nullable Instant getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public @Nullable UUID getCancelledBy() {
+        return cancelledBy;
+    }
+
+    public @Nullable String getCancelReason() {
+        return cancelReason;
     }
 
     public List<SalesReturnLine> sortedLines() {

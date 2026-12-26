@@ -1280,6 +1280,18 @@ export type DowntimeView = {
     workCenterId: string | null;
 };
 
+export type EInvoiceBuyerView = {
+    address: string | null;
+    name: string;
+    taxCode: string | null;
+};
+
+export type EInvoiceCancellationView = {
+    cancelledAt: string;
+    cancelledBy: string;
+    reason: string;
+};
+
 export type EInvoiceIssued = {
     issuedOn: string;
     lookupCode: string | null;
@@ -5726,6 +5738,10 @@ export type SalesInvoiceApproveRequest = {
     exceptionReason: string | null;
 };
 
+export type SalesInvoiceCancelRequest = {
+    reason: string | null;
+};
+
 export type SalesInvoiceCommentRequest = {
     comment: string | null;
 };
@@ -5749,7 +5765,31 @@ export type SalesInvoiceLineView = {
     vatRate: string;
 };
 
+export type SalesInvoiceReplacementLineRequest = {
+    deliveryLineId: string;
+    unitPrice: string;
+    vatCategory: VatCategory;
+};
+
+export type SalesInvoiceReplacementRequest = {
+    agreementDate: string | null;
+    agreementNo: string | null;
+    description: string | null;
+    docDate: string | null;
+    lines: Array<SalesInvoiceReplacementLineRequest> | null;
+    reason: string;
+};
+
+export type SalesInvoiceReplacementView = {
+    agreementDate: string | null;
+    agreementNo: string | null;
+    reason: string;
+    replacesId: string;
+    taxDate: string;
+};
+
 export type SalesInvoiceSummaryView = {
+    cancelledAt: string | null;
     customerId: string;
     docDate: string;
     docNo: string | null;
@@ -5760,6 +5800,8 @@ export type SalesInvoiceSummaryView = {
     einvoiceStatus: EInvoiceStatus | null;
     id: string;
     orgUnitId: string;
+    replacementId: string | null;
+    replacesId: string | null;
     status: DocumentStatus;
     totalAmount: string;
     version: number;
@@ -5767,6 +5809,8 @@ export type SalesInvoiceSummaryView = {
 
 export type SalesInvoiceView = {
     amount: string;
+    buyer: EInvoiceBuyerView | null;
+    cancellation: EInvoiceCancellationView | null;
     customerId: string;
     description: string;
     docDate: string;
@@ -5782,6 +5826,8 @@ export type SalesInvoiceView = {
     lines: Array<SalesInvoiceLineView>;
     orgUnitId: string;
     paymentTermDays: number;
+    replacement: SalesInvoiceReplacementView | null;
+    replacementId: string | null;
     status: DocumentStatus;
     totalAmount: string;
     vatAmount: string;
@@ -5954,6 +6000,10 @@ export type SalesReturnApproveRequest = {
     exceptionReason: string | null;
 };
 
+export type SalesReturnCancelRequest = {
+    reason: string | null;
+};
+
 export type SalesReturnCommentRequest = {
     comment: string | null;
 };
@@ -5987,6 +6037,7 @@ export type SalesReturnLineView = {
 };
 
 export type SalesReturnSummaryView = {
+    cancelledAt: string | null;
     customerId: string;
     docDate: string;
     docNo: string | null;
@@ -6012,6 +6063,8 @@ export type SalesReturnUpdateRequest = {
 
 export type SalesReturnView = {
     amount: string;
+    buyer: EInvoiceBuyerView | null;
+    cancellation: EInvoiceCancellationView | null;
     customerId: string;
     docDate: string;
     docNo: string | null;
@@ -11347,7 +11400,7 @@ export type Approve27Responses = {
 
 export type Approve27Response = Approve27Responses[keyof Approve27Responses];
 
-export type Cancel9Data = {
+export type Cancel11Data = {
     body?: never;
     headers?: {
         'If-Match'?: string | null;
@@ -11359,23 +11412,23 @@ export type Cancel9Data = {
     url: '/api/customers/{id}/cancel';
 };
 
-export type Cancel9Errors = {
+export type Cancel11Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel9Error = Cancel9Errors[keyof Cancel9Errors];
+export type Cancel11Error = Cancel11Errors[keyof Cancel11Errors];
 
-export type Cancel9Responses = {
+export type Cancel11Responses = {
     /**
      * OK
      */
     200: CustomerView;
 };
 
-export type Cancel9Response = Cancel9Responses[keyof Cancel9Responses];
+export type Cancel11Response = Cancel11Responses[keyof Cancel11Responses];
 
 export type SetCreditLimitData = {
     body: CustomerCreditLimitRequest;
@@ -12452,7 +12505,7 @@ export type Update58Responses = {
 
 export type Update58Response = Update58Responses[keyof Update58Responses];
 
-export type Cancel8Data = {
+export type Cancel10Data = {
     body: DowntimeCancelRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -12464,23 +12517,23 @@ export type Cancel8Data = {
     url: '/api/downtimes/{id}/cancel';
 };
 
-export type Cancel8Errors = {
+export type Cancel10Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel8Error = Cancel8Errors[keyof Cancel8Errors];
+export type Cancel10Error = Cancel10Errors[keyof Cancel10Errors];
 
-export type Cancel8Responses = {
+export type Cancel10Responses = {
     /**
      * OK
      */
     200: DowntimeView;
 };
 
-export type Cancel8Response = Cancel8Responses[keyof Cancel8Responses];
+export type Cancel10Response = Cancel10Responses[keyof Cancel10Responses];
 
 export type List57Data = {
     body?: never;
@@ -14046,7 +14099,7 @@ export type Get85Responses = {
 
 export type Get85Response = Get85Responses[keyof Get85Responses];
 
-export type Cancel7Data = {
+export type Cancel9Data = {
     body?: never;
     headers?: {
         'If-Match'?: string | null;
@@ -14058,23 +14111,23 @@ export type Cancel7Data = {
     url: '/api/import-batches/{id}/cancel';
 };
 
-export type Cancel7Errors = {
+export type Cancel9Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel7Error = Cancel7Errors[keyof Cancel7Errors];
+export type Cancel9Error = Cancel9Errors[keyof Cancel9Errors];
 
-export type Cancel7Responses = {
+export type Cancel9Responses = {
     /**
      * OK
      */
     200: ImportBatchView;
 };
 
-export type Cancel7Response = Cancel7Responses[keyof Cancel7Responses];
+export type Cancel9Response = Cancel9Responses[keyof Cancel9Responses];
 
 export type CommitData = {
     body?: never;
@@ -15874,7 +15927,7 @@ export type Approve22Responses = {
 
 export type Approve22Response = Approve22Responses[keyof Approve22Responses];
 
-export type Cancel6Data = {
+export type Cancel8Data = {
     body: LeaveCancelRequest;
     path: {
         id: string;
@@ -15883,23 +15936,23 @@ export type Cancel6Data = {
     url: '/api/leave-requests/{id}/cancel';
 };
 
-export type Cancel6Errors = {
+export type Cancel8Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel6Error = Cancel6Errors[keyof Cancel6Errors];
+export type Cancel8Error = Cancel8Errors[keyof Cancel8Errors];
 
-export type Cancel6Responses = {
+export type Cancel8Responses = {
     /**
      * OK
      */
     200: LeaveRequestView;
 };
 
-export type Cancel6Response = Cancel6Responses[keyof Cancel6Responses];
+export type Cancel8Response = Cancel8Responses[keyof Cancel8Responses];
 
 export type History21Data = {
     body?: never;
@@ -16416,7 +16469,7 @@ export type Update41Responses = {
 
 export type Update41Response = Update41Responses[keyof Update41Responses];
 
-export type Cancel5Data = {
+export type Cancel7Data = {
     body: MaintenanceOrderCancelRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -16428,23 +16481,23 @@ export type Cancel5Data = {
     url: '/api/maintenance-orders/{id}/cancel';
 };
 
-export type Cancel5Errors = {
+export type Cancel7Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel5Error = Cancel5Errors[keyof Cancel5Errors];
+export type Cancel7Error = Cancel7Errors[keyof Cancel7Errors];
 
-export type Cancel5Responses = {
+export type Cancel7Responses = {
     /**
      * OK
      */
     200: MaintenanceOrderView;
 };
 
-export type Cancel5Response = Cancel5Responses[keyof Cancel5Responses];
+export type Cancel7Response = Cancel7Responses[keyof Cancel7Responses];
 
 export type CapitalDocumentData = {
     body: MaintenanceOrderCapitalDocumentRequest;
@@ -23431,7 +23484,7 @@ export type Update23Responses = {
 
 export type Update23Response = Update23Responses[keyof Update23Responses];
 
-export type Cancel4Data = {
+export type Cancel6Data = {
     body: RfqCancelRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -23443,23 +23496,23 @@ export type Cancel4Data = {
     url: '/api/rfqs/{id}/cancel';
 };
 
-export type Cancel4Errors = {
+export type Cancel6Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel4Error = Cancel4Errors[keyof Cancel4Errors];
+export type Cancel6Error = Cancel6Errors[keyof Cancel6Errors];
 
-export type Cancel4Responses = {
+export type Cancel6Responses = {
     /**
      * OK
      */
     200: RfqView;
 };
 
-export type Cancel4Response = Cancel4Responses[keyof Cancel4Responses];
+export type Cancel6Response = Cancel6Responses[keyof Cancel6Responses];
 
 export type Close1Data = {
     body: RfqCloseRequest;
@@ -24084,7 +24137,7 @@ export type Approve10Responses = {
 
 export type Approve10Response = Approve10Responses[keyof Approve10Responses];
 
-export type Cancel3Data = {
+export type Cancel5Data = {
     body: SalaryAdvanceCancelRequest;
     headers?: {
         'If-Match'?: string | null;
@@ -24096,23 +24149,23 @@ export type Cancel3Data = {
     url: '/api/salary-advances/{id}/cancel';
 };
 
-export type Cancel3Errors = {
+export type Cancel5Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel3Error = Cancel3Errors[keyof Cancel3Errors];
+export type Cancel5Error = Cancel5Errors[keyof Cancel5Errors];
 
-export type Cancel3Responses = {
+export type Cancel5Responses = {
     /**
      * OK
      */
     200: SalaryAdvanceView;
 };
 
-export type Cancel3Response = Cancel3Responses[keyof Cancel3Responses];
+export type Cancel5Response = Cancel5Responses[keyof Cancel5Responses];
 
 export type History9Data = {
     body?: never;
@@ -24307,7 +24360,7 @@ export type Get77Responses = {
 
 export type Get77Response = Get77Responses[keyof Get77Responses];
 
-export type Cancel2Data = {
+export type Cancel4Data = {
     body?: never;
     headers?: {
         'If-Match'?: string | null;
@@ -24319,23 +24372,23 @@ export type Cancel2Data = {
     url: '/api/salary-payouts/{id}/cancel';
 };
 
-export type Cancel2Errors = {
+export type Cancel4Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Cancel2Error = Cancel2Errors[keyof Cancel2Errors];
+export type Cancel4Error = Cancel4Errors[keyof Cancel4Errors];
 
-export type Cancel2Responses = {
+export type Cancel4Responses = {
     /**
      * OK
      */
     200: SalaryPayoutView;
 };
 
-export type Cancel2Response = Cancel2Responses[keyof Cancel2Responses];
+export type Cancel4Response = Cancel4Responses[keyof Cancel4Responses];
 
 export type MarkReturnedData = {
     body: SalaryPayoutReturnRequest;
@@ -24566,6 +24619,36 @@ export type Approve9Responses = {
 
 export type Approve9Response = Approve9Responses[keyof Approve9Responses];
 
+export type Cancel3Data = {
+    body: SalesInvoiceCancelRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/sales-invoices/{id}/cancel';
+};
+
+export type Cancel3Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Cancel3Error = Cancel3Errors[keyof Cancel3Errors];
+
+export type Cancel3Responses = {
+    /**
+     * OK
+     */
+    200: SalesInvoiceView;
+};
+
+export type Cancel3Response = Cancel3Responses[keyof Cancel3Responses];
+
 export type EinvoiceXml1Data = {
     body?: never;
     path: {
@@ -24649,6 +24732,63 @@ export type Reissue1Responses = {
 };
 
 export type Reissue1Response = Reissue1Responses[keyof Reissue1Responses];
+
+export type Replace1Data = {
+    body: SalesInvoiceReplacementRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/sales-invoices/{id}/replace';
+};
+
+export type Replace1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Replace1Error = Replace1Errors[keyof Replace1Errors];
+
+export type Replace1Responses = {
+    /**
+     * OK
+     */
+    200: SalesInvoiceView;
+};
+
+export type Replace1Response = Replace1Responses[keyof Replace1Responses];
+
+export type UpdateReplacementData = {
+    body: SalesInvoiceReplacementRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/sales-invoices/{id}/replacement';
+};
+
+export type UpdateReplacementErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type UpdateReplacementError = UpdateReplacementErrors[keyof UpdateReplacementErrors];
+
+export type UpdateReplacementResponses = {
+    /**
+     * OK
+     */
+    200: SalesInvoiceView;
+};
+
+export type UpdateReplacementResponse = UpdateReplacementResponses[keyof UpdateReplacementResponses];
 
 export type ReturnToDraft8Data = {
     body?: SalesInvoiceCommentRequest;
@@ -25213,6 +25353,36 @@ export type Approve7Responses = {
 };
 
 export type Approve7Response = Approve7Responses[keyof Approve7Responses];
+
+export type Cancel2Data = {
+    body: SalesReturnCancelRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/sales-returns/{id}/cancel';
+};
+
+export type Cancel2Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Cancel2Error = Cancel2Errors[keyof Cancel2Errors];
+
+export type Cancel2Responses = {
+    /**
+     * OK
+     */
+    200: SalesReturnView;
+};
+
+export type Cancel2Response = Cancel2Responses[keyof Cancel2Responses];
 
 export type EinvoiceXmlData = {
     body?: never;

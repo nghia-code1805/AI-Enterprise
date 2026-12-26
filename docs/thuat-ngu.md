@@ -86,6 +86,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Bên nhận một loại việc ở gateway | `JobReceiver` | — | integration-gateway |
 | Việc lấy sao kê ở database của gateway (không lưu giao dịch) | `BankStatementJobStore`, `BankStatementWorker` | `gw.bank_statement_job` | integration-gateway |
 | Trạng thái hóa đơn điện tử: chờ phát hành, đã phát hành, lỗi (ADR 0049) | `EInvoiceStatus` (`PENDING_ISSUE`, `ISSUED`, `FAILED`) | `sal.invoice.einvoice_status` | sales |
+| Hóa đơn thay thế cho hóa đơn đã phát hành có sai sót; hóa đơn bị từ chối thì hủy (ADR 0069) | `InvoiceReplacements`, `SalesInvoice.replacesId`, `cancelledAt` | `sal.invoice.replaces_id`, `cancelled_at` | sales |
+| Hỏi hóa đơn đã thay thế được chưa (ADR 0069) | `SalesInvoiceReplacementCheck` | — | sales (khai), accounting (cài) |
+| Chứng từ nào thay cho chứng từ nào, để tiền nêu hóa đơn cũ tìm tới hóa đơn mới (ADR 0069) | (`OpenItemBook`) | `acc.replaced_document` | accounting |
 | Tệp XML hóa đơn điện tử đã phát hành (chỉ thêm) | — | `sal.einvoice_document` | sales |
 | Hàng bán bị trả lại, giảm giá sau bán (`SALES_RETURN`, số `TL`; GĐ 2 lát 5) | `SalesReturn`, `SalesReturnLine` | `sal.sales_return`, `sal.sales_return_line` | sales |
 | Hàng trả lại đã về kho | — | `sal.return_receipt_line` | sales |
@@ -307,6 +310,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | SAL-DLV | Xuất kho giao hàng: Nợ 632 / Có tài khoản của nhóm hàng (kho thường) hoặc 157 (kho gửi bán) | sales | `GoodsDelivered` (loại `sal.GoodsDelivered`) |
 | SAL-DLV-REV | Đảo phiếu xuất bán chưa có hóa đơn: Nợ tài khoản của nhóm hàng hoặc 157 / Có 632 | sales | `GoodsDelivered` (`reversal = true`, loại `sal.GoodsDeliveryReversed`) |
 | SAL-INV | Hóa đơn bán hàng | sales | `SalesInvoiceIssued` |
+| SAL-INV-REV | Đảo hóa đơn bán bị thay thế: ảnh đổi bên của bút toán gốc (ADR 0069) | sales | `SalesInvoiceReplaced` |
 | SAL-RET | Hàng bán bị trả lại, giảm giá (hóa đơn điều chỉnh đã phát hành) | sales | `SalesReturned` |
 | SAL-RET-GR | Nhập kho hàng bán bị trả lại | sales | `SalesReturnReceived` |
 | SAL-RET-REV | Đảo phiếu nhập kho hàng bán bị trả lại | sales | `SalesReturnReceived` (`sal.SalesReturnReceiptReversed`) |

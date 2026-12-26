@@ -171,6 +171,14 @@ class IntegrationJobStore {
                 .single();
     }
 
+    /** Kết quả của việc là "từ chối" và đã áp vào chứng từ nguồn. */
+    boolean hasAppliedRejection(UUID jobId) {
+        return jdbc.sql("""
+                        select exists (select 1 from plt.integration_result
+                                        where job_id = :id and outcome <> 'SUCCEEDED' and applied_at is not null)
+                        """).param("id", jobId).query(Boolean.class).single();
+    }
+
     boolean hasUnappliedResult(UUID jobId) {
         return jdbc.sql("""
                         select exists (select 1 from plt.integration_result where job_id = :id and applied_at is null)

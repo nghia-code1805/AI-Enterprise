@@ -61,6 +61,12 @@ public interface MasterDataApi {
      */
     Optional<CustomerBillingInfo> customerBilling(UUID customerId);
 
+    /**
+     * Như {@link #customerBilling} nhưng tên và mã số thuế là của đầu ngày {@code date}: đề nghị sửa thông tin được duyệt từ ngày đó trở đi
+     * bị bỏ qua (ADR 0069). Địa chỉ và số ngày được nợ vẫn là hiện tại. Dùng cho hóa đơn phát hành trước khi hóa đơn giữ bản chụp người mua.
+     */
+    Optional<CustomerBillingInfo> customerBillingAt(UUID customerId, LocalDate date);
+
     /** Mã và tên khách hàng, ở mọi trạng thái, không khóa dòng: đầu sổ chi tiết công nợ. Không có khách hàng thì rỗng. */
     Optional<PartnerInfo> customer(UUID customerId);
 

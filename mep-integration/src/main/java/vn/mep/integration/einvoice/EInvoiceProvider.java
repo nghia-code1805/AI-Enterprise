@@ -4,6 +4,7 @@ import java.util.UUID;
 import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
 import vn.mep.contracts.integration.EInvoiceIssued;
+import vn.mep.contracts.integration.EInvoiceReplaceRequest;
 
 /**
  * Nhà cung cấp dịch vụ hóa đơn điện tử (ADR 0049, mục 3). Đúng một bean trong một bản gateway. Tài khoản dịch vụ và chứng thư số của từng
@@ -26,6 +27,12 @@ public interface EInvoiceProvider {
      * chống trùng theo {@code requestId}, chỉ từ chối khi chắc chắn chưa phát hành gì.
      */
     Outcome adjust(UUID requestId, UUID tenantId, EInvoiceAdjustRequest request);
+
+    /**
+     * Phát hành hóa đơn thay thế cho một hóa đơn đã phát hành có sai sót (Thông tư 91/2026 Điều 10): nội dung đầy đủ của hóa đơn mới, kèm
+     * dòng "Thay thế cho hóa đơn…". Cùng quy tắc với {@link #issue}.
+     */
+    Outcome replace(UUID requestId, UUID tenantId, EInvoiceReplaceRequest request);
 
     /** Kết quả cuối của một lần phát hành. */
     sealed interface Outcome {

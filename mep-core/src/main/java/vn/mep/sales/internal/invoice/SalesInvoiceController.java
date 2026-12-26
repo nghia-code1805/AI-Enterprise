@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
@@ -129,6 +130,34 @@ public class SalesInvoiceController {
         return withETag(service.reissue(id, ETags.parseIfMatch(ifMatch)));
     }
 
+    /** Hủy hóa đơn đã bị từ chối phát hành dứt khoát; lý do 10–500 ký tự. */
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<SalesInvoiceView> cancel(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody SalesInvoiceCancelRequest request) {
+        return withETag(service.cancel(id, ETags.parseIfMatch(ifMatch), request.reason()));
+    }
+
+    /** Lập hóa đơn nháp thay thế hóa đơn {@code id} đã phát hành có sai sót (Thông tư 91/2026 Điều 10). */
+    @PostMapping("/{id}/replace")
+    public ResponseEntity<SalesInvoiceView> replace(
+            @PathVariable UUID id, @Valid @RequestBody SalesInvoiceReplacementRequest request) {
+        SalesInvoice invoice = service.replace(id, replacement(request));
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + invoice.requireId()))
+                .eTag(ETags.of(invoice))
+                .body(view(invoice));
+    }
+
+    /** Sửa bản nháp của hóa đơn thay thế {@code id}. */
+    @PutMapping("/{id}/replacement")
+    public ResponseEntity<SalesInvoiceView> updateReplacement(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody SalesInvoiceReplacementRequest request) {
+        return withETag(service.updateReplacement(id, ETags.parseIfMatch(ifMatch), replacement(request)));
+    }
+
     /** Tệp XML của hóa đơn điện tử đã phát hành. */
     @GetMapping(value = "/{id}/einvoice-xml", produces = MediaType.APPLICATION_XML_VALUE)
     public ResponseEntity<byte[]> einvoiceXml(@PathVariable UUID id) {
@@ -162,6 +191,40 @@ public class SalesInvoiceController {
                         .toList());
     }
 
+    private static SalesInvoiceService.ReplacementInput replacement(SalesInvoiceReplacementRequest request) {
+        List<SalesInvoiceReplacementLineRequest> lines = request.lines();
+        return new SalesInvoiceService.ReplacementInput(
+                request.docDate(),
+                stripped(request.description()),
+                request.reason(),
+                stripped(request.agreementNo()),
+                request.agreementDate(),
+                lines == null
+                        ? List.of()
+                        : lines.stream()
+                                .map(line -> new InvoiceReplacements.LineChange(
+                                        Objects.requireNonNull(line.deliveryLineId(), "deliveryLineId"),
+                                        Objects.requireNonNull(line.unitPrice(), "unitPrice"),
+                                        Objects.requireNonNull(line.vatCategory(), "vatCategory")))
+                                .toList());
+    }
+
+    private static @Nullable String stripped(@Nullable String text) {
+        return text == null || text.isBlank() ? null : text.strip();
+    }
+
+    private static @Nullable SalesInvoiceReplacementView replacementView(SalesInvoice invoice) {
+        UUID replacesId = invoice.getReplacesId();
+        return replacesId == null
+                ? null
+                : new SalesInvoiceReplacementView(
+                        replacesId,
+                        Objects.requireNonNull(invoice.getReplacementReason(), "replacementReason"),
+                        invoice.getAgreementNo(),
+                        invoice.getAgreementDate(),
+                        Objects.requireNonNull(invoice.getTaxDate(), "taxDate"));
+    }
+
     private static ResponseEntity<SalesInvoiceView> withETag(SalesInvoice invoice) {
         return ResponseEntity.ok().eTag(ETags.of(invoice)).body(view(invoice));
     }
@@ -180,6 +243,9 @@ public class SalesInvoiceController {
                 invoice.getEinvoiceNo(),
                 invoice.getEinvoiceDate(),
                 invoice.getDueDate(),
+                invoice.getReplacesId(),
+                invoice.getReplacementId(),
+                invoice.getCancelledAt(),
                 Objects.requireNonNull(invoice.getVersion(), "version"));
     }
 
@@ -203,6 +269,11 @@ public class SalesInvoiceController {
                 invoice.getEinvoiceLookupCode(),
                 invoice.getEinvoiceError(),
                 invoice.getDueDate(),
+                EInvoiceBuyerView.of(invoice.getBuyerName(), invoice.getBuyerTaxCode(), invoice.getBuyerAddress()),
+                replacementView(invoice),
+                invoice.getReplacementId(),
+                EInvoiceCancellationView.of(
+                        invoice.getCancelledAt(), invoice.getCancelledBy(), invoice.getCancelReason()),
                 invoice.sortedLines().stream()
                         .map(line -> new SalesInvoiceLineView(
                                 line.requireId(),
@@ -237,6 +308,36 @@ public class SalesInvoiceController {
     public record SalesInvoiceApproveRequest(
             @Nullable String comment, @Nullable String exceptionReason) {}
 
+    /** Lý do hủy, 10–500 ký tự. */
+    public record SalesInvoiceCancelRequest(@Nullable String reason) {}
+
+    /**
+     * Hóa đơn thay thế: {@code docDate} trống là hôm nay, {@code description} trống thì giữ như hóa đơn cũ. {@code agreementNo} và
+     * {@code agreementDate} bắt buộc lúc trình khi người mua có mã số thuế. Dòng không nêu ở {@code lines} giữ như hóa đơn cũ.
+     */
+    public record SalesInvoiceReplacementRequest(
+            @Nullable LocalDate docDate,
+            @Nullable @Size(max = 1000) String description,
+            @NotNull String reason,
+            @Nullable @Size(max = 50) String agreementNo,
+            @Nullable LocalDate agreementDate,
+            @Nullable @Size(max = 200) List<@NotNull @Valid SalesInvoiceReplacementLineRequest> lines) {}
+
+    /** Đơn giá trước thuế theo đơn vị cơ sở và loại thuế đúng của một dòng; số lượng và lần giao không đổi. */
+    public record SalesInvoiceReplacementLineRequest(
+            @NotNull UUID deliveryLineId,
+            @NotNull BigDecimal unitPrice,
+            @NotNull VatCategory vatCategory) {}
+
+    /** Phần riêng của hóa đơn thay thế; {@code taxDate} là ngày tra thuế suất, tức ngày của hóa đơn đầu tiên. */
+    public record SalesInvoiceReplacementView(
+            UUID replacesId,
+            String reason,
+            @Nullable String agreementNo,
+            @Nullable LocalDate agreementDate,
+            LocalDate taxDate) {}
+
+    /** {@code replacementId}: hóa đơn thay thế đang có, kể cả bản nháp. */
     public record SalesInvoiceSummaryView(
             UUID id,
             @Nullable String docNo,
@@ -250,6 +351,9 @@ public class SalesInvoiceController {
             @Nullable String einvoiceNo,
             @Nullable LocalDate einvoiceDate,
             @Nullable LocalDate dueDate,
+            @Nullable UUID replacesId,
+            @Nullable UUID replacementId,
+            @Nullable Instant cancelledAt,
             long version) {}
 
     public record SalesInvoiceLineView(
@@ -284,6 +388,10 @@ public class SalesInvoiceController {
             @Nullable String einvoiceLookupCode,
             @Nullable String einvoiceError,
             @Nullable LocalDate dueDate,
+            @Nullable EInvoiceBuyerView buyer,
+            @Nullable SalesInvoiceReplacementView replacement,
+            @Nullable UUID replacementId,
+            @Nullable EInvoiceCancellationView cancellation,
             List<SalesInvoiceLineView> lines,
             long version) {}
 }

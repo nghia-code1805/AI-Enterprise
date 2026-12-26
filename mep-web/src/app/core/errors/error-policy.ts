@@ -221,6 +221,8 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-SAL-INVOICE-INVALID': 'show-detail',
   'MEP-SAL-INVOICE-QUANTITY-EXCEEDED': 'show-detail',
   'MEP-SAL-EINVOICE-INVALID-STATE': 'show-detail',
+  'MEP-SAL-NOT-CANCELLABLE': 'show-detail',
+  'MEP-SAL-NOT-REPLACEABLE': 'show-detail',
   'MEP-SAL-RETURN-INVALID': 'show-detail',
   'MEP-SAL-RETURN-EXCEEDS-INVOICE': 'show-detail',
   'MEP-SAL-RETURN-STALE': 'show-detail',

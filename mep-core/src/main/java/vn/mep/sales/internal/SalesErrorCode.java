@@ -46,6 +46,12 @@ public enum SalesErrorCode implements ErrorCode {
     /** Gửi lại hóa đơn điện tử, hoặc áp kết quả phát hành, khi hóa đơn không ở trạng thái cho phép. */
     EINVOICE_INVALID_STATE("MEP-SAL-EINVOICE-INVALID-STATE", 409, "Trạng thái hóa đơn điện tử không cho phép"),
 
+    /** Hủy chứng từ chưa bị từ chối phát hành dứt khoát, hoặc hàng trả lại đã về kho (ADR 0069). */
+    NOT_CANCELLABLE("MEP-SAL-NOT-CANCELLABLE", 409, "Chưa hủy được chứng từ"),
+
+    /** Hóa đơn cũ chưa ghi sổ, đã bị thay thế, đã có hàng trả lại hoặc công nợ đang khớp tay (ADR 0069). */
+    NOT_REPLACEABLE("MEP-SAL-NOT-REPLACEABLE", 409, "Chưa thay thế được hóa đơn"),
+
     /** Chứng từ trả lại sai dạng (hóa đơn gốc chưa phát hành, dòng, số lượng, số tiền, kho). */
     RETURN_INVALID("MEP-SAL-RETURN-INVALID", 422, "Chứng từ trả lại không hợp lệ"),
 

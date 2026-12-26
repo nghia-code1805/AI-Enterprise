@@ -12,7 +12,7 @@ import vn.mep.sales.ReceivableExposure;
 /**
  * Mức dùng hạn mức công nợ của khách hàng khi kiểm một đơn bán (ADR 0047, thiết kế GĐ 2 mục 6.3):
  *
- * <pre>dư nợ phải thu (khoản mở 131) + hóa đơn bán đã duyệt chưa hạch toán
+ * <pre>dư nợ phải thu (khoản mở 131) + hóa đơn bán đã duyệt chưa hạch toán, chưa hủy
  * + phần chưa lập hóa đơn của các đơn bán khác đã duyệt + tổng sau thuế của chính đơn</pre>
  *
  * Phần chưa lập hóa đơn của một dòng = (thành tiền + thuế) × (số cam kết − số đã lập hóa đơn) / số lượng cơ sở, số cam kết là số
@@ -83,9 +83,11 @@ class CreditCheck {
         // chưa thành khoản mở 131. Đọc theo đúng chiều nợ di chuyển (đơn → hóa đơn → 131), nên khoản đang chuyển giữa
         // hai câu
         // truy vấn có thể bị tính hai lần chứ không bao giờ bị sót.
+        // Hóa đơn thay thế chỉ thêm phần lớn hơn hóa đơn cũ, vì hóa đơn cũ còn nguyên ở 131 cho tới lúc đó (ADR 0069).
         BigDecimal unposted = jdbc.sql("""
-                        select coalesce(sum(total_amount), 0) from sal.invoice
-                        where customer_id = :customer and status = 'APPROVED'
+                        select coalesce(sum(greatest(i.total_amount - coalesce(o.total_amount, 0), 0)), 0)
+                        from sal.invoice i left join sal.invoice o on o.id = i.replaces_id
+                        where i.customer_id = :customer and i.status = 'APPROVED' and i.cancelled_at is null
                         """)
                 .param("customer", customerId)
                 .query(BigDecimal.class)

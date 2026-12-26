@@ -18,6 +18,7 @@ import vn.mep.accounting.internal.AccountingErrorCode;
  * @param description  diễn giải của sự kiện, nếu có
  * @param dueDate      hạn thanh toán của khoản công nợ mở mà bút toán sinh ra, nếu có (ADR 0034)
  * @param reversedDocumentId chứng từ gốc khi sự kiện là của chứng từ đảo ({@link vn.mep.platform.kernel.ReversalEvent})
+ * @param replacesOriginal {@code true} khi chứng từ nguồn thay thế chứng từ gốc chứ không phải phiếu đảo của nó (ADR 0069)
  */
 public record PostingEnvelope(
         String documentType,
@@ -27,7 +28,8 @@ public record PostingEnvelope(
         UUID orgUnitId,
         @Nullable String description,
         @Nullable LocalDate dueDate,
-        @Nullable UUID reversedDocumentId) {
+        @Nullable UUID reversedDocumentId,
+        boolean replacesOriginal) {
 
     /**
      * Đọc các trường chung.
@@ -45,7 +47,17 @@ public record PostingEnvelope(
         LocalDate dueDate = due == null ? null : date("dueDate", due);
         UUID reversed =
                 optionalText(payload, "reversedDocumentId", 36) == null ? null : uuid(payload, "reversedDocumentId");
-        return new PostingEnvelope(documentType, documentId, docNo, docDate, orgUnitId, description, dueDate, reversed);
+        JsonNode replaces = payload.get("replacesOriginal");
+        return new PostingEnvelope(
+                documentType,
+                documentId,
+                docNo,
+                docDate,
+                orgUnitId,
+                description,
+                dueDate,
+                reversed,
+                replaces != null && replaces.isBoolean() && replaces.booleanValue());
     }
 
     private static LocalDate date(String field, String text) {

@@ -13,11 +13,12 @@ import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.IntegrationResultHandler;
 import vn.mep.sales.events.SalesInvoiceIssued;
+import vn.mep.sales.events.SalesInvoiceReplaced;
 import vn.mep.sales.internal.SalesErrorCode;
 
 /**
  * Áp kết quả phát hành hóa đơn điện tử vào hóa đơn bán (ADR 0049, mục 5): thành công thì ghi số, ngày, hạn thu, tệp XML và phát SAL-INV
- * cùng transaction; bị từ chối hoặc không gửi được thì {@code FAILED} kèm lỗi để người dùng gửi lại. Chỉ nhận kết quả của đúng việc
+ * cùng transaction, hóa đơn thay thế thì phát thêm SAL-INV-REV của hóa đơn cũ (ADR 0069); bị từ chối hoặc không gửi được thì {@code FAILED} kèm lỗi để người dùng gửi lại. Chỉ nhận kết quả của đúng việc
  * hóa đơn đang chờ. Kết quả thành công về sau khi hóa đơn đã {@code FAILED} vì không gửi được vẫn được nhận: gateway thật ra đã phát
  * hành.
  */
@@ -58,6 +59,7 @@ public class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIs
                 invoices.findForUpdate(id).orElseThrow(() -> new IllegalStateException("Không có hóa đơn bán " + id));
         if (invoice.getStatus() != DocumentStatus.APPROVED
                 || invoice.getEinvoiceStatus() == EInvoiceStatus.ISSUED
+                || invoice.getCancelledAt() != null
                 || !result.jobId().equals(invoice.getEinvoiceJobId())) {
             throw new BusinessException(
                     SalesErrorCode.EINVOICE_INVALID_STATE, "Hóa đơn không còn chờ kết quả phát hành của việc này.");
@@ -79,6 +81,7 @@ public class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIs
         EInvoiceIssued issued = Objects.requireNonNull(result.data(), "data");
         state.issued(EInvoiceState.Owner.INVOICE, id, issued, result.document(), result.documentSha256());
         entityManager.refresh(invoice);
+        String docNo = issued.series() + "-" + issued.number();
         platform.publish(
                 SalesInvoiceIssued.EVENT_TYPE,
                 SalesInvoiceService.TOPIC,
@@ -86,7 +89,7 @@ public class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIs
                 new SalesInvoiceIssued(
                         SalesInvoiceIssued.DOCUMENT_TYPE,
                         id,
-                        issued.series() + "-" + issued.number(),
+                        docNo,
                         issued.issuedOn(),
                         invoice.getOrgUnitId(),
                         invoice.getCustomerId(),
@@ -95,5 +98,22 @@ public class EInvoiceIssueHandler implements IntegrationResultHandler<EInvoiceIs
                         invoice.getTotalAmount(),
                         invoice.getAmount(),
                         invoice.getVatAmount()));
+        UUID replaced = invoice.getReplacesId();
+        if (replaced != null) {
+            // Phát sau SAL-INV: đảo hóa đơn cũ mà hóa đơn mới chưa vào sổ thì mức dùng hạn mức bị hụt trong lúc chờ.
+            platform.publish(
+                    SalesInvoiceReplaced.EVENT_TYPE,
+                    SalesInvoiceService.TOPIC,
+                    id,
+                    new SalesInvoiceReplaced(
+                            SalesInvoiceIssued.DOCUMENT_TYPE,
+                            id,
+                            docNo,
+                            issued.issuedOn(),
+                            invoice.getOrgUnitId(),
+                            replaced,
+                            true));
+            platform.notifyChange(SalesInvoiceService.TOPIC, replaced);
+        }
     }
 }

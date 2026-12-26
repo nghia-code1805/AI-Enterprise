@@ -376,13 +376,15 @@ public class GeneralLedger {
 
     /**
      * Bút toán đã ghi cho chứng từ nguồn {@code (docType, docId)} của nguồn {@code source} ({@link LedgerSource#MANUAL} hoặc
-     * {@link LedgerSource#CLOSING}; mỗi chứng từ một bút toán, chỉ mục duy nhất theo nguồn), nếu có.
+     * {@link LedgerSource#CLOSING}; mỗi chứng từ một bút toán, chỉ mục duy nhất theo nguồn), nếu có. Bỏ qua bút toán đảo: hóa đơn thay
+     * thế là nguồn của cả bút toán của nó lẫn ảnh đổi bên của hóa đơn cũ (ADR 0069), còn phiếu đảo thì không ai đảo tiếp.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<UUID> entryOf(LedgerSource source, String docType, UUID docId) {
         return jdbc.sql("""
                         select id from acc.journal_entry
                         where source_type = :source and source_doc_type = :docType and source_doc_id = :docId
+                          and reversal_of_id is null
                         """)
                 .param("source", source.name())
                 .param("docType", docType)

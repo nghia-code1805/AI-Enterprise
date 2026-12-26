@@ -3,6 +3,7 @@ package vn.mep.sales.internal.invoice;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,9 +13,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.contracts.integration.EInvoiceIssueRequest;
 import vn.mep.contracts.integration.EInvoiceIssued;
+import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.Ids;
 import vn.mep.platform.kernel.TenantContext;
+import vn.mep.sales.internal.SalesErrorCode;
 
 /**
  * Ghi trạng thái hóa đơn điện tử của chứng từ đã duyệt (hóa đơn bán, hàng trả lại) và tệp XML bằng JDBC (xem {@link SalesInvoice}). Mỗi lần ghi tăng
@@ -38,6 +42,11 @@ public class EInvoiceState {
         }
     }
 
+    /** Hóa đơn thay thế giữ hạn thu của hóa đơn cũ: sửa hóa đơn không cho khách thêm ngày nợ (TK-163). */
+    private static final String DUE_DATE =
+            ", due_date = coalesce((select o.due_date from sal.invoice o where o.id = invoice.replaces_id),"
+                    + " cast(:issuedOn as date) + payment_term_days)";
+
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -46,13 +55,65 @@ public class EInvoiceState {
         this.clock = clock;
     }
 
-    /** Vừa gửi (hoặc gửi lại) việc {@code jobId}. */
-    public void pending(Owner owner, UUID id, UUID jobId) {
+    /**
+     * Vừa gửi (hoặc gửi lại) việc {@code jobId}.
+     *
+     * @param buyer người mua trong nội dung vừa gửi, giữ lại làm bản chụp; {@code null} khi gửi lại đúng việc cũ, tức nội dung cũ
+     */
+    public void pending(Owner owner, UUID id, UUID jobId, EInvoiceIssueRequest.@Nullable Party buyer) {
         update(
                 owner,
-                "einvoice_status = 'PENDING_ISSUE', einvoice_job_id = :job, einvoice_error = null",
+                "einvoice_status = 'PENDING_ISSUE', einvoice_job_id = :job, einvoice_error = null"
+                        + (buyer == null
+                                ? ""
+                                : ", buyer_name = :buyerName, buyer_tax_code = cast(:buyerTaxCode as text),"
+                                        + " buyer_address = cast(:buyerAddress as text)"),
                 id,
-                spec -> spec.param("job", jobId));
+                spec -> buyer == null
+                        ? spec.param("job", jobId)
+                        : spec.param("job", jobId)
+                                .param("buyerName", buyer.name())
+                                .param("buyerTaxCode", buyer.taxCode())
+                                .param("buyerAddress", buyer.address()));
+    }
+
+    /**
+     * Chứng từ đang ở trạng thái có thể xét hủy: phát hành lỗi và chưa hủy.
+     *
+     * @throws BusinessException {@code NOT_CANCELLABLE}
+     */
+    public static void requireCancellable(@Nullable EInvoiceStatus status, @Nullable Instant cancelledAt) {
+        if (cancelledAt != null) {
+            throw notCancellable("Chứng từ đã hủy.");
+        }
+        if (status != EInvoiceStatus.FAILED) {
+            throw notCancellable(
+                    status == EInvoiceStatus.ISSUED
+                            ? "Hóa đơn điện tử đã phát hành, không hủy được. Dùng hóa đơn thay thế, trả lại hoặc giảm giá."
+                            : "Chỉ hủy được chứng từ đã duyệt mà bị từ chối phát hành.");
+        }
+    }
+
+    /** @throws BusinessException {@code NOT_CANCELLABLE} khi chưa chắc hệ thống ngoài không phát hành ({@code IntegrationJobs}) */
+    public static void requireRejected(boolean rejected) {
+        if (!rejected) {
+            throw notCancellable(
+                    "Chưa có kết quả từ chối: hóa đơn chưa gửi tới nơi, có thể đã phát hành mà hệ thống chưa biết. Bấm"
+                            + " gửi lại thay vì hủy.");
+        }
+    }
+
+    private static BusinessException notCancellable(String detail) {
+        return new BusinessException(SalesErrorCode.NOT_CANCELLABLE, detail);
+    }
+
+    /** Hủy chứng từ đã bị từ chối phát hành dứt khoát (ADR 0069); chứng từ ở lại {@code APPROVED}, giữ số, không có bút toán. */
+    public void cancelled(Owner owner, UUID id, String reason) {
+        update(
+                owner,
+                "cancelled_at = :now, cancelled_by = :user, cancel_reason = :reason",
+                id,
+                spec -> spec.param("reason", reason));
     }
 
     public void failed(Owner owner, UUID id, String error) {
@@ -70,7 +131,7 @@ public class EInvoiceState {
                 owner,
                 "einvoice_status = 'ISSUED', einvoice_error = null, einvoice_series = :series, einvoice_no = :number,"
                         + " einvoice_date = :issuedOn, einvoice_lookup_code = cast(:lookup as text)"
-                        + (owner == Owner.INVOICE ? ", due_date = cast(:issuedOn as date) + payment_term_days" : ""),
+                        + (owner == Owner.INVOICE ? DUE_DATE : ""),
                 id,
                 spec -> spec.param("series", issued.series())
                         .param("number", issued.number())

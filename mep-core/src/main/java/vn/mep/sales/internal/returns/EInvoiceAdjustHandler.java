@@ -56,6 +56,7 @@ class EInvoiceAdjustHandler implements IntegrationResultHandler<EInvoiceIssued> 
                 .orElseThrow(() -> new IllegalStateException("Không có chứng từ trả lại " + id));
         if (salesReturn.getStatus() != DocumentStatus.APPROVED
                 || salesReturn.getEinvoiceStatus() == EInvoiceStatus.ISSUED
+                || salesReturn.getCancelledAt() != null
                 || !result.jobId().equals(salesReturn.getEinvoiceJobId())) {
             throw new BusinessException(
                     SalesErrorCode.EINVOICE_INVALID_STATE, "Chứng từ không còn chờ kết quả phát hành của việc này.");

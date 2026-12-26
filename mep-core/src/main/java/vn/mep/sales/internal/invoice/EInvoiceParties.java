@@ -1,5 +1,6 @@
 package vn.mep.sales.internal.invoice;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -44,6 +45,25 @@ public class EInvoiceParties {
                                     + " chưa có mã số thuế; khai mã số thuế ở cây tổ chức trước.")));
         }
         return new EInvoiceIssueRequest.Party(seller.name(), seller.taxCode(), null);
+    }
+
+    /**
+     * Người mua trên một hóa đơn đã phát hành: bản chụp lúc gửi, hoặc với hóa đơn phát hành trước khi có bản chụp thì thông tin khách hàng ở
+     * ngày hóa đơn (ADR 0069).
+     */
+    public EInvoiceIssueRequest.Party buyerOf(SalesInvoice invoice) {
+        String name = invoice.getBuyerName();
+        if (name != null) {
+            return new EInvoiceIssueRequest.Party(name, invoice.getBuyerTaxCode(), invoice.getBuyerAddress());
+        }
+        LocalDate issued = invoice.getEinvoiceDate();
+        if (issued == null) {
+            return buyer(invoice.getCustomerId());
+        }
+        CustomerBillingInfo then = masterData
+                .customerBillingAt(invoice.getCustomerId(), issued)
+                .orElseThrow(() -> new IllegalStateException("Không có khách hàng " + invoice.getCustomerId()));
+        return new EInvoiceIssueRequest.Party(then.name(), then.taxCode(), then.address());
     }
 
     public EInvoiceIssueRequest.Party buyer(UUID customerId) {

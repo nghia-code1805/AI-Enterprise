@@ -18,7 +18,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.contracts.integration.EInvoiceAdjustRequest;
-import vn.mep.contracts.integration.EInvoiceIssued;
 import vn.mep.contracts.integration.IntegrationJobTypes;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.WarehouseType;
@@ -35,6 +34,7 @@ import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.IntegrationJobs;
 import vn.mep.sales.events.SalesReturned;
 import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.SalesReasons;
 import vn.mep.sales.internal.invoice.EInvoiceParties;
 import vn.mep.sales.internal.invoice.EInvoiceState;
 import vn.mep.sales.internal.invoice.EInvoiceStatus;
@@ -151,6 +151,7 @@ public class SalesReturnService {
     @Transactional(readOnly = true)
     public List<ReturnableLine> returnableLines(UUID invoiceId) {
         invoice(invoiceId);
+        requireNotReplaced(invoiceId);
         return balances.invoiceLines(invoiceId, null).stream()
                 .map(line -> new ReturnableLine(
                         line.id(),
@@ -178,6 +179,8 @@ public class SalesReturnService {
     @Transactional
     public SalesReturn create(SalesReturnKind kind, UUID invoiceId, ReturnContent content) {
         SalesInvoice invoice = invoice(invoiceId);
+        invoices.lock(invoiceId);
+        requireNotReplaced(invoiceId);
         List<SalesReturnLine.Content> lines = lines(kind, invoiceId, null, content);
         SalesReturn saved = returns.saveAndFlush(new SalesReturn(
                 new SalesReturn.Origin(kind, invoiceId, invoice.getOrgUnitId(), invoice.getCustomerId()),
@@ -249,9 +252,9 @@ public class SalesReturnService {
         DocumentStatus status = lifecycle.approve(salesReturn, comment, exceptionReason);
         SalesReturn saved = returns.saveAndFlush(salesReturn);
         if (status == DocumentStatus.APPROVED) {
-            UUID job =
-                    jobs.create(IntegrationJobTypes.EINVOICE_ADJUST, SalesReturned.DOCUMENT_TYPE, id, payload(saved));
-            einvoices.pending(EInvoiceState.Owner.SALES_RETURN, id, job);
+            EInvoiceAdjustRequest request = payload(saved);
+            UUID job = jobs.create(IntegrationJobTypes.EINVOICE_ADJUST, SalesReturned.DOCUMENT_TYPE, id, request);
+            einvoices.pending(EInvoiceState.Owner.SALES_RETURN, id, job, request.buyer());
             entityManager.refresh(saved);
         }
         platform.notifyChange(TOPIC, id);
@@ -280,13 +283,42 @@ public class SalesReturnService {
         SalesReturn salesReturn = find(id);
         ETags.requireVersion(salesReturn, expectedVersion);
         requireFailed(salesReturn);
-        UUID job = jobs.resend(
-                Objects.requireNonNull(salesReturn.getEinvoiceJobId(), "einvoiceJobId"), payload(salesReturn));
+        EInvoiceAdjustRequest request = payload(salesReturn);
+        UUID previous = Objects.requireNonNull(salesReturn.getEinvoiceJobId(), "einvoiceJobId");
+        UUID job = jobs.resend(previous, request);
         entityManager.detach(salesReturn);
         SalesReturn locked = returns.findForUpdate(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(locked, expectedVersion);
         requireFailed(locked);
-        einvoices.pending(EInvoiceState.Owner.SALES_RETURN, id, job);
+        einvoices.pending(EInvoiceState.Owner.SALES_RETURN, id, job, job.equals(previous) ? null : request.buyer());
+        entityManager.refresh(locked);
+        platform.notifyChange(TOPIC, id);
+        return loaded(locked);
+    }
+
+    /**
+     * Hủy chứng từ đã bị từ chối phát hành hóa đơn điều chỉnh dứt khoát (ADR 0069); hàng đã về kho thì đảo phiếu nhập trước. Cùng thứ tự
+     * khóa với {@link #reissue}.
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code NOT_CANCELLABLE}, {@code VALIDATION}
+     */
+    @PreAuthorize("hasAuthority('sales.return:approve')")
+    @Transactional
+    public SalesReturn cancel(UUID id, long expectedVersion, @Nullable String reason) {
+        String text = SalesReasons.require(reason);
+        SalesReturn salesReturn = find(id);
+        ETags.requireVersion(salesReturn, expectedVersion);
+        EInvoiceState.requireCancellable(salesReturn.getEinvoiceStatus(), salesReturn.getCancelledAt());
+        EInvoiceState.requireRejected(
+                jobs.lockRejected(Objects.requireNonNull(salesReturn.getEinvoiceJobId(), "einvoiceJobId")));
+        entityManager.detach(salesReturn);
+        SalesReturn locked = returns.findForUpdate(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(locked, expectedVersion);
+        if (balances.hasReceipts(id)) {
+            throw new BusinessException(
+                    SalesErrorCode.NOT_CANCELLABLE, "Hàng trả lại đã về kho; đảo phiếu nhập kho trước khi hủy.");
+        }
+        einvoices.cancelled(EInvoiceState.Owner.SALES_RETURN, id, text);
         entityManager.refresh(locked);
         platform.notifyChange(TOPIC, id);
         return loaded(locked);
@@ -452,13 +484,9 @@ public class SalesReturnService {
                 Objects.requireNonNull(salesReturn.getDocNo(), "docNo"),
                 salesReturn.getDocDate(),
                 salesReturn.getReason(),
-                new EInvoiceIssued(
-                        Objects.requireNonNull(invoice.getEinvoiceSeries(), "einvoiceSeries"),
-                        Objects.requireNonNull(invoice.getEinvoiceNo(), "einvoiceNo"),
-                        Objects.requireNonNull(invoice.getEinvoiceDate(), "einvoiceDate"),
-                        invoice.getEinvoiceLookupCode()),
+                invoice.issuedEInvoice(),
                 parties.seller(salesReturn.getOrgUnitId()),
-                parties.buyer(salesReturn.getCustomerId()),
+                parties.buyerOf(invoice),
                 lines,
                 salesReturn.getAmount(),
                 salesReturn.getVatAmount(),
@@ -472,6 +500,19 @@ public class SalesReturnService {
                         "Chứng từ trả lại không hợp lệ.",
                         List.of(new FieldViolation(
                                 "invoiceId", "Không có hóa đơn này, hoặc hóa đơn chưa phát hành."))));
+    }
+
+    /** Hóa đơn đang được thay thế, kể cả bản nháp, thì không trả lại hàng trên nó (TK-164). */
+    private void requireNotReplaced(UUID invoiceId) {
+        invoices.replacementOf(invoiceId).ifPresent(docNo -> {
+            throw new BusinessException(
+                    SalesErrorCode.RETURN_INVALID,
+                    "Chứng từ trả lại không hợp lệ.",
+                    List.of(new FieldViolation(
+                            "invoiceId",
+                            "Hóa đơn đã có hóa đơn thay thế " + (docNo.isEmpty() ? "còn nháp" : docNo)
+                                    + ". Lập trên hóa đơn đó sau khi nó phát hành, hoặc bỏ hóa đơn thay thế trước.")));
+        });
     }
 
     private static ReturnContent contentOf(SalesReturn salesReturn) {
@@ -494,9 +535,10 @@ public class SalesReturnService {
     }
 
     private static void requireFailed(SalesReturn salesReturn) {
-        if (salesReturn.getEinvoiceStatus() != EInvoiceStatus.FAILED) {
+        if (salesReturn.getEinvoiceStatus() != EInvoiceStatus.FAILED || salesReturn.getCancelledAt() != null) {
             throw new BusinessException(
-                    SalesErrorCode.EINVOICE_INVALID_STATE, "Chỉ gửi lại được hóa đơn điều chỉnh phát hành lỗi.");
+                    SalesErrorCode.EINVOICE_INVALID_STATE,
+                    "Chỉ gửi lại được hóa đơn điều chỉnh phát hành lỗi, chưa hủy.");
         }
     }
 

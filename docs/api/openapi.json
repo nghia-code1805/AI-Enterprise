@@ -5809,6 +5809,52 @@
         ],
         "type" : "object"
       },
+      "EInvoiceBuyerView" : {
+        "properties" : {
+          "address" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "taxCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "address",
+          "name",
+          "taxCode"
+        ],
+        "type" : "object"
+      },
+      "EInvoiceCancellationView" : {
+        "properties" : {
+          "cancelledAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "cancelledBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cancelledAt",
+          "cancelledBy",
+          "reason"
+        ],
+        "type" : "object"
+      },
       "EInvoiceIssued" : {
         "properties" : {
           "issuedOn" : {
@@ -25989,6 +26035,20 @@
         ],
         "type" : "object"
       },
+      "SalesInvoiceCancelRequest" : {
+        "properties" : {
+          "reason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
       "SalesInvoiceCommentRequest" : {
         "properties" : {
           "comment" : {
@@ -26083,8 +26143,129 @@
         ],
         "type" : "object"
       },
+      "SalesInvoiceReplacementLineRequest" : {
+        "properties" : {
+          "deliveryLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "vatCategory" : {
+            "$ref" : "#/components/schemas/VatCategory"
+          }
+        },
+        "required" : [
+          "deliveryLineId",
+          "unitPrice",
+          "vatCategory"
+        ],
+        "type" : "object"
+      },
+      "SalesInvoiceReplacementRequest" : {
+        "properties" : {
+          "agreementDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "agreementNo" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SalesInvoiceReplacementLineRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : [
+              "array",
+              "null"
+            ]
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "agreementDate",
+          "agreementNo",
+          "description",
+          "docDate",
+          "lines",
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "SalesInvoiceReplacementView" : {
+        "properties" : {
+          "agreementDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "agreementNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "replacesId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "taxDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "agreementDate",
+          "agreementNo",
+          "reason",
+          "replacesId",
+          "taxDate"
+        ],
+        "type" : "object"
+      },
       "SalesInvoiceSummaryView" : {
         "properties" : {
+          "cancelledAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "customerId" : {
             "format" : "uuid",
             "type" : "string"
@@ -26143,6 +26324,20 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "replacementId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "replacesId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -26156,6 +26351,7 @@
           }
         },
         "required" : [
+          "cancelledAt",
           "customerId",
           "docDate",
           "docNo",
@@ -26166,6 +26362,8 @@
           "einvoiceStatus",
           "id",
           "orgUnitId",
+          "replacementId",
+          "replacesId",
           "status",
           "totalAmount",
           "version"
@@ -26177,6 +26375,26 @@
           "amount" : {
             "format" : "decimal",
             "type" : "string"
+          },
+          "buyer" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceBuyerView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "cancellation" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceCancellationView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           },
           "customerId" : {
             "format" : "uuid",
@@ -26261,6 +26479,23 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "replacement" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/SalesInvoiceReplacementView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "replacementId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -26279,6 +26514,8 @@
         },
         "required" : [
           "amount",
+          "buyer",
+          "cancellation",
           "customerId",
           "description",
           "docDate",
@@ -26294,6 +26531,8 @@
           "lines",
           "orgUnitId",
           "paymentTermDays",
+          "replacement",
+          "replacementId",
           "status",
           "totalAmount",
           "vatAmount",
@@ -27083,6 +27322,20 @@
         ],
         "type" : "object"
       },
+      "SalesReturnCancelRequest" : {
+        "properties" : {
+          "reason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
       "SalesReturnCommentRequest" : {
         "properties" : {
           "comment" : {
@@ -27230,6 +27483,13 @@
       },
       "SalesReturnSummaryView" : {
         "properties" : {
+          "cancelledAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "customerId" : {
             "format" : "uuid",
             "type" : "string"
@@ -27301,6 +27561,7 @@
           }
         },
         "required" : [
+          "cancelledAt",
           "customerId",
           "docDate",
           "docNo",
@@ -27358,6 +27619,26 @@
           "amount" : {
             "format" : "decimal",
             "type" : "string"
+          },
+          "buyer" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceBuyerView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "cancellation" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceCancellationView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           },
           "customerId" : {
             "format" : "uuid",
@@ -27463,6 +27744,8 @@
         },
         "required" : [
           "amount",
+          "buyer",
+          "cancellation",
           "customerId",
           "docDate",
           "docNo",
@@ -41635,7 +41918,7 @@
     },
     "/api/customers/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_9",
+        "operationId" : "cancel_11",
         "parameters" : [
           {
             "in" : "path",
@@ -43658,7 +43941,7 @@
     },
     "/api/downtimes/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_8",
+        "operationId" : "cancel_10",
         "parameters" : [
           {
             "in" : "path",
@@ -46504,7 +46787,7 @@
     },
     "/api/import-batches/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_7",
+        "operationId" : "cancel_9",
         "parameters" : [
           {
             "in" : "path",
@@ -49805,7 +50088,7 @@
     },
     "/api/leave-requests/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_6",
+        "operationId" : "cancel_8",
         "parameters" : [
           {
             "in" : "path",
@@ -50881,7 +51164,7 @@
     },
     "/api/maintenance-orders/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_5",
+        "operationId" : "cancel_7",
         "parameters" : [
           {
             "in" : "path",
@@ -63737,7 +64020,7 @@
     },
     "/api/rfqs/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_4",
+        "operationId" : "cancel_6",
         "parameters" : [
           {
             "in" : "path",
@@ -64922,7 +65205,7 @@
     },
     "/api/salary-advances/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_3",
+        "operationId" : "cancel_5",
         "parameters" : [
           {
             "in" : "path",
@@ -65332,7 +65615,7 @@
     },
     "/api/salary-payouts/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_2",
+        "operationId" : "cancel_4",
         "parameters" : [
           {
             "in" : "path",
@@ -65812,6 +66095,68 @@
         ]
       }
     },
+    "/api/sales-invoices/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SalesInvoiceCancelRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalesInvoiceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "sales-invoice-controller"
+        ]
+      }
+    },
     "/api/sales-invoices/{id}/einvoice-xml" : {
       "get" : {
         "operationId" : "einvoiceXml_1",
@@ -65923,6 +66268,119 @@
             }
           }
         ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalesInvoiceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "sales-invoice-controller"
+        ]
+      }
+    },
+    "/api/sales-invoices/{id}/replace" : {
+      "post" : {
+        "operationId" : "replace_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SalesInvoiceReplacementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalesInvoiceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "sales-invoice-controller"
+        ]
+      }
+    },
+    "/api/sales-invoices/{id}/replacement" : {
+      "put" : {
+        "operationId" : "updateReplacement",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SalesInvoiceReplacementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -66964,6 +67422,68 @@
               }
             }
           }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalesReturnView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "sales-return-controller"
+        ]
+      }
+    },
+    "/api/sales-returns/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel_2",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SalesReturnCancelRequest"
+              }
+            }
+          },
+          "required" : true
         },
         "responses" : {
           "200" : {

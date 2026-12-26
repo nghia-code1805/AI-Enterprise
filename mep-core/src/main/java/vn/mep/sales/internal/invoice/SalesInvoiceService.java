@@ -2,6 +2,7 @@ package vn.mep.sales.internal.invoice;
 
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
+import vn.mep.contracts.integration.EInvoiceReplaceRequest;
 import vn.mep.contracts.integration.IntegrationJobTypes;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.DocumentHistoryEntry;
@@ -32,8 +34,10 @@ import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.IntegrationJobs;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.StepUp;
 import vn.mep.sales.events.SalesInvoiceIssued;
 import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.SalesReasons;
 import vn.mep.sales.internal.delivery.DeliveryLine;
 import vn.mep.sales.internal.delivery.DeliveryLineRepository;
 import vn.mep.sales.internal.order.InvoiceableOrders;
@@ -48,7 +52,10 @@ import vn.mep.sales.internal.order.InvoiceableOrders;
  *       đơn ở ngày hóa đơn (như hóa đơn mua).</li>
  *   <li>Duyệt đủ cấp: ghi số đã lập hóa đơn vào dòng giao hàng và dòng đơn, tạo việc phát hành hóa đơn điện tử cùng transaction. Chưa
  *       có bút toán: SAL-INV phát ở {@link EInvoiceIssueHandler} khi hóa đơn đã phát hành.</li>
- *   <li>Hóa đơn đã phát hành không sửa, không đảo: sai thì dùng hàng trả lại hoặc giảm giá (lát 5).</li>
+ *   <li>Hóa đơn đã phát hành không sửa, không đảo: sai thì dùng hàng trả lại, giảm giá, hoặc hóa đơn thay thế ({@link #replace}, luật ở
+ *       {@link InvoiceReplacements}). Hóa đơn thay thế đi cùng đường trình, duyệt, phát hành nhưng không ghi số đã lập hóa đơn, vì hóa
+ *       đơn cũ đã ghi phần đó.</li>
+ *   <li>Bị từ chối phát hành dứt khoát thì hủy được ({@link #cancel}).</li>
  * </ul>
  */
 @Service
@@ -67,6 +74,9 @@ public class SalesInvoiceService {
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
     private final EntityManager entityManager;
+    private final InvoiceReplacements replacements;
+    private final StepUp stepUp;
+    private final Clock clock;
 
     SalesInvoiceService(
             SalesInvoiceRepository invoices,
@@ -79,7 +89,10 @@ public class SalesInvoiceService {
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            InvoiceReplacements replacements,
+            StepUp stepUp,
+            Clock clock) {
         this.invoices = invoices;
         this.deliveryLines = deliveryLines;
         this.orders = orders;
@@ -91,6 +104,9 @@ public class SalesInvoiceService {
         this.orgUnits = orgUnits;
         this.platform = platform;
         this.entityManager = entityManager;
+        this.replacements = replacements;
+        this.stepUp = stepUp;
+        this.clock = clock;
     }
 
     /** Một dòng hóa đơn: dòng giao hàng và số lượng theo đơn vị cơ sở. */
@@ -173,6 +189,7 @@ public class SalesInvoiceService {
         SalesInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(invoice, expectedVersion + 1);
         requireDraft(invoice);
+        requireKind(invoice, false);
         invoice.changeHeader(header(content));
         invoice.replaceLines(lines(content, Map.of()));
         SalesInvoice saved = invoices.saveAndFlush(invoice);
@@ -194,7 +211,8 @@ public class SalesInvoiceService {
     /**
      * Trình: kiểm lại và tính lại các dòng, và kiểm người bán đã có mã số thuế.
      *
-     * @throws BusinessException {@code INVOICE_INVALID}, {@code INVOICE_QUANTITY_EXCEEDED}, {@code DOCUMENT_INVALID_STATE}
+     * @throws BusinessException {@code INVOICE_INVALID}, {@code INVOICE_QUANTITY_EXCEEDED}, {@code NOT_REPLACEABLE},
+     *     {@code DOCUMENT_INVALID_STATE}
      */
     @PreAuthorize("hasAuthority('sales.invoice:create')")
     @Transactional
@@ -202,9 +220,17 @@ public class SalesInvoiceService {
         SalesInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
         loaded(invoice);
         requireDraft(invoice);
-        InvoiceContent content = contentOf(invoice);
-        invoice.changeHeader(header(content));
-        invoice.replaceLines(lines(content, Map.of()));
+        UUID replaced = invoice.getReplacesId();
+        if (replaced == null) {
+            InvoiceContent content = contentOf(invoice);
+            invoice.changeHeader(header(content));
+            invoice.replaceLines(lines(content, Map.of()));
+        } else {
+            SalesInvoice old = loaded(find(replaced));
+            replacements.requireReplaceable(old, id);
+            invoice.replaceLines(replacements.lines(old, replacementContentOf(invoice)));
+            replacements.requireComplete(invoice, old);
+        }
         parties.seller(invoice.getOrgUnitId());
         lifecycle.submit(invoice, comment);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
@@ -225,6 +251,10 @@ public class SalesInvoiceService {
         SalesInvoice invoice = find(id);
         ETags.requireVersion(invoice, expectedVersion);
         loaded(invoice);
+        UUID replaced = invoice.getReplacesId();
+        if (replaced != null) {
+            return approveReplacement(invoice, loaded(find(replaced)), comment, exceptionReason);
+        }
         Map<UUID, DeliveryLine> locked = lockDeliveries(invoice);
         lines(contentOf(invoice), locked);
         DocumentStatus status = lifecycle.approve(invoice, comment, exceptionReason);
@@ -236,13 +266,114 @@ public class SalesInvoiceService {
                 orders.addInvoiced(line.getSalesOrderLineId(), line.getQuantity());
             }
             deliveryLines.flush();
-            UUID job = jobs.create(
-                    IntegrationJobTypes.EINVOICE_ISSUE, SalesInvoiceIssued.DOCUMENT_TYPE, id, payload(saved));
-            einvoices.pending(EInvoiceState.Owner.INVOICE, id, job);
-            entityManager.refresh(saved);
+            sendToIssue(saved);
         }
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
+    }
+
+    /** Duyệt một cấp của hóa đơn thay thế: đảo một chứng từ đã ghi sổ nên đòi đăng nhập hai lớp ở mọi cấp (TK-161). */
+    private SalesInvoice approveReplacement(
+            SalesInvoice invoice, SalesInvoice old, @Nullable String comment, @Nullable String exceptionReason) {
+        stepUp.require();
+        UUID id = invoice.requireId();
+        replacements.requireReplaceable(old, id);
+        replacements.requireComplete(invoice, old);
+        DocumentStatus status = lifecycle.approve(invoice, comment, exceptionReason);
+        SalesInvoice saved = invoices.saveAndFlush(invoice);
+        if (status == DocumentStatus.APPROVED) {
+            sendToIssue(saved);
+        }
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /** Tạo việc phát hành trong transaction duyệt cấp cuối và giữ bản chụp người mua. */
+    private void sendToIssue(SalesInvoice invoice) {
+        UUID id = invoice.requireId();
+        EInvoiceIssueRequest content = issueRequest(invoice);
+        String jobType = invoice.getReplacesId() == null
+                ? IntegrationJobTypes.EINVOICE_ISSUE
+                : IntegrationJobTypes.EINVOICE_REPLACE;
+        UUID job = jobs.create(jobType, SalesInvoiceIssued.DOCUMENT_TYPE, id, payload(invoice, content));
+        einvoices.pending(EInvoiceState.Owner.INVOICE, id, job, content.buyer());
+        entityManager.refresh(invoice);
+    }
+
+    /**
+     * Lập hóa đơn nháp thay thế hóa đơn đã phát hành có sai sót (ADR 0069): chép mọi dòng, sửa đơn giá và loại thuế theo {@code content}.
+     * Khóa hóa đơn cũ, nên hóa đơn thay thế và chứng từ trả lại của cùng hóa đơn không lập được cùng lúc.
+     *
+     * @throws BusinessException {@code NOT_FOUND}, {@code NOT_REPLACEABLE}, {@code INVOICE_INVALID}, {@code VALIDATION}
+     */
+    @PreAuthorize("hasAuthority('sales.invoice:create')")
+    @Transactional
+    public SalesInvoice replace(UUID id, ReplacementInput input) {
+        SalesInvoice old = loaded(invoices.findForUpdate(id).orElseThrow(() -> notFound(id)));
+        replacements.requireReplaceable(old, null);
+        InvoiceReplacements.Content content = content(input);
+        SalesInvoice saved = invoices.saveAndFlush(SalesInvoice.replacementOf(
+                old,
+                InvoiceReplacements.taxDateOf(old),
+                replacementHeader(content, old),
+                replacements.lines(old, content)));
+        platform.notifyChange(TOPIC, id);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    /** Sửa bản nháp của hóa đơn thay thế; dòng không nêu trở về như hóa đơn cũ. */
+    @PreAuthorize("hasAuthority('sales.invoice:create')")
+    @Transactional
+    public SalesInvoice updateReplacement(UUID id, long expectedVersion, ReplacementInput input) {
+        SalesInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        ETags.requireVersion(invoice, expectedVersion + 1);
+        requireDraft(invoice);
+        requireKind(invoice, true);
+        SalesInvoice old = loaded(find(Objects.requireNonNull(invoice.getReplacesId(), "replacesId")));
+        InvoiceReplacements.Content content = content(input);
+        List<SalesInvoiceLine.Content> lines = replacements.lines(old, content);
+        invoice.changeReplacement(replacementHeader(content, old));
+        invoice.replaceLines(lines);
+        SalesInvoice saved = invoices.saveAndFlush(invoice);
+        platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Hủy hóa đơn đã bị từ chối phát hành <b>dứt khoát</b> (ADR 0069): trả số đã lập hóa đơn về dòng giao hàng và dòng đơn bán, hóa đơn ở
+     * lại {@code APPROVED} kèm dấu hủy. Khóa việc tích hợp trước, cùng thứ tự với {@link #reissue}: hai thao tác đồng thời thì một bên qua.
+     *
+     * @throws BusinessException {@code CONFLICT}, {@code NOT_CANCELLABLE}, {@code VALIDATION}
+     */
+    @PreAuthorize("hasAuthority('sales.invoice:approve')")
+    @Transactional
+    public SalesInvoice cancel(UUID id, long expectedVersion, @Nullable String reason) {
+        String text = SalesReasons.require(reason);
+        SalesInvoice invoice = loaded(find(id));
+        ETags.requireVersion(invoice, expectedVersion);
+        EInvoiceState.requireCancellable(invoice.getEinvoiceStatus(), invoice.getCancelledAt());
+        EInvoiceState.requireRejected(
+                jobs.lockRejected(Objects.requireNonNull(invoice.getEinvoiceJobId(), "einvoiceJobId")));
+        // Hóa đơn thay thế không ghi số đã lập hóa đơn nên không có gì để trả.
+        boolean counted = invoice.getReplacesId() == null;
+        Map<UUID, DeliveryLine> locked = counted ? lockDeliveries(invoice) : Map.of();
+        entityManager.detach(invoice);
+        invoice = loaded(invoices.findForUpdate(id).orElseThrow(() -> notFound(id)));
+        ETags.requireVersion(invoice, expectedVersion);
+        if (counted) {
+            for (SalesInvoiceLine line : invoice.sortedLines()) {
+                Objects.requireNonNull(locked.get(line.getDeliveryLineId()), "delivery")
+                        .uninvoice(line.getQuantity());
+                orders.addInvoiced(
+                        line.getSalesOrderLineId(), line.getQuantity().negate());
+            }
+            deliveryLines.flush();
+        }
+        einvoices.cancelled(EInvoiceState.Owner.INVOICE, id, text);
+        entityManager.refresh(invoice);
+        platform.notifyChange(TOPIC, id);
+        return loaded(invoice);
     }
 
     @PreAuthorize("hasAuthority('sales.invoice:approve')")
@@ -268,13 +399,23 @@ public class SalesInvoiceService {
         SalesInvoice invoice = find(id);
         ETags.requireVersion(invoice, expectedVersion);
         requireFailed(invoice);
-        UUID job = jobs.resend(Objects.requireNonNull(invoice.getEinvoiceJobId(), "einvoiceJobId"), payload(invoice));
+        EInvoiceIssueRequest content = issueRequest(invoice);
+        UUID previous = Objects.requireNonNull(invoice.getEinvoiceJobId(), "einvoiceJobId");
+        UUID job = jobs.resend(previous, payload(invoice, content));
+        UUID replaced = invoice.getReplacesId();
+        if (replaced != null && !job.equals(previous)) {
+            // Việc mới mang thông tin người mua hiện tại, nên kiểm lại như lúc duyệt.
+            SalesInvoice old = loaded(find(replaced));
+            replacements.requireReplaceable(old, id);
+            replacements.requireComplete(loaded(invoice), old);
+        }
         // Nạp lại dưới khóa bằng truy vấn mới (Hibernate không refresh kèm khóa được khi các dòng đã nạp).
         entityManager.detach(invoice);
         invoice = invoices.findForUpdate(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(invoice, expectedVersion);
         requireFailed(invoice);
-        einvoices.pending(EInvoiceState.Owner.INVOICE, id, job);
+        // Gửi lại đúng việc cũ là gửi nội dung cũ, nên bản chụp người mua giữ nguyên.
+        einvoices.pending(EInvoiceState.Owner.INVOICE, id, job, job.equals(previous) ? null : content.buyer());
         entityManager.refresh(invoice);
         platform.notifyChange(TOPIC, id);
         return loaded(invoice);
@@ -418,8 +559,23 @@ public class SalesInvoiceService {
                 content.orgUnitId(), content.docDate(), content.customerId(), termDays, content.description());
     }
 
-    /** Nội dung gửi phát hành: tự đủ, gateway không đọc ngược dữ liệu của lõi. */
-    private EInvoiceIssueRequest payload(SalesInvoice invoice) {
+    /** Nội dung của việc: hóa đơn thường là chính nội dung hóa đơn, hóa đơn thay thế kèm hóa đơn cũ và văn bản thỏa thuận. */
+    private Object payload(SalesInvoice invoice, EInvoiceIssueRequest content) {
+        UUID replaced = invoice.getReplacesId();
+        if (replaced == null) {
+            return content;
+        }
+        SalesInvoice old = find(replaced);
+        return new EInvoiceReplaceRequest(
+                content,
+                old.issuedEInvoice(),
+                Objects.requireNonNull(invoice.getReplacementReason(), "replacementReason"),
+                invoice.getAgreementNo(),
+                invoice.getAgreementDate());
+    }
+
+    /** Nội dung hóa đơn gửi phát hành: tự đủ, gateway không đọc ngược dữ liệu của lõi. */
+    private EInvoiceIssueRequest issueRequest(SalesInvoice invoice) {
         List<EInvoiceIssueRequest.Line> lines = new ArrayList<>();
         for (SalesInvoiceLine line : invoice.sortedLines()) {
             EInvoiceParties.Item item = parties.item(line.getItemId());
@@ -458,6 +614,70 @@ public class SalesInvoiceService {
                         .toList());
     }
 
+    /** Nội dung người lập nhập cho hóa đơn thay thế; ngày trống là hôm nay. */
+    public record ReplacementInput(
+            @Nullable LocalDate docDate,
+            @Nullable String description,
+            @Nullable String reason,
+            @Nullable String agreementNo,
+            @Nullable LocalDate agreementDate,
+            List<InvoiceReplacements.LineChange> lines) {
+
+        public ReplacementInput {
+            lines = List.copyOf(lines);
+        }
+    }
+
+    private InvoiceReplacements.Content content(ReplacementInput input) {
+        LocalDate docDate = input.docDate();
+        String agreementNo = input.agreementNo();
+        if ((agreementNo == null) != (input.agreementDate() == null)) {
+            throw invalid(List.of(new FieldViolation(
+                    "agreementDate", "Nhập cả số và ngày văn bản thỏa thuận, hoặc để trống cả hai.")));
+        }
+        return new InvoiceReplacements.Content(
+                docDate == null ? LocalDate.now(clock) : docDate,
+                input.description(),
+                SalesReasons.require(input.reason()),
+                agreementNo,
+                input.agreementDate(),
+                input.lines());
+    }
+
+    private static SalesInvoice.ReplacementHeader replacementHeader(
+            InvoiceReplacements.Content content, SalesInvoice old) {
+        return new SalesInvoice.ReplacementHeader(
+                content.docDate(),
+                Objects.requireNonNullElse(content.description(), old.getDescription()),
+                content.reason(),
+                content.agreementNo(),
+                content.agreementDate());
+    }
+
+    private static InvoiceReplacements.Content replacementContentOf(SalesInvoice invoice) {
+        return new InvoiceReplacements.Content(
+                invoice.getDocDate(),
+                invoice.getDescription(),
+                Objects.requireNonNull(invoice.getReplacementReason(), "replacementReason"),
+                invoice.getAgreementNo(),
+                invoice.getAgreementDate(),
+                invoice.sortedLines().stream()
+                        .map(line -> new InvoiceReplacements.LineChange(
+                                line.getDeliveryLineId(), line.getUnitPrice(), line.getVatCategory()))
+                        .toList());
+    }
+
+    /** Hóa đơn thường và hóa đơn thay thế sửa bằng hai đường khác nhau vì nội dung sửa được khác nhau. */
+    private static void requireKind(SalesInvoice invoice, boolean replacement) {
+        if ((invoice.getReplacesId() != null) != replacement) {
+            throw invalid(List.of(new FieldViolation(
+                    "lines",
+                    replacement
+                            ? "Đây là hóa đơn thường, không phải hóa đơn thay thế."
+                            : "Hóa đơn thay thế chỉ sửa được đơn giá và loại thuế, qua đường sửa hóa đơn thay thế.")));
+        }
+    }
+
     private static void requireDraft(SalesInvoice invoice) {
         if (invoice.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(
@@ -466,9 +686,9 @@ public class SalesInvoiceService {
     }
 
     private static void requireFailed(SalesInvoice invoice) {
-        if (invoice.getEinvoiceStatus() != EInvoiceStatus.FAILED) {
+        if (invoice.getEinvoiceStatus() != EInvoiceStatus.FAILED || invoice.getCancelledAt() != null) {
             throw new BusinessException(
-                    SalesErrorCode.EINVOICE_INVALID_STATE, "Chỉ gửi lại được hóa đơn điện tử phát hành lỗi.");
+                    SalesErrorCode.EINVOICE_INVALID_STATE, "Chỉ gửi lại được hóa đơn điện tử phát hành lỗi, chưa hủy.");
         }
     }
 

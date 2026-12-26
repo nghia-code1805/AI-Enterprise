@@ -1,6 +1,8 @@
 package vn.mep.masterdata.internal.partner;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -48,9 +50,16 @@ class PartnerDirectory implements MasterDataApi {
     private final VatRates vatRates;
     private final StockReferences stock;
     private final OrgScope scope;
+    private final Clock clock;
 
     PartnerDirectory(
-            JdbcClient jdbc, CurrencyReader currencies, VatRates vatRates, StockReferences stock, OrgScope scope) {
+            JdbcClient jdbc,
+            CurrencyReader currencies,
+            VatRates vatRates,
+            StockReferences stock,
+            OrgScope scope,
+            Clock clock) {
+        this.clock = clock;
         this.vatRates = vatRates;
         this.stock = stock;
         this.scope = scope;
@@ -148,6 +157,29 @@ class PartnerDirectory implements MasterDataApi {
                         rs.getString("address"),
                         rs.getInt("payment_term_days")))
                 .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<CustomerBillingInfo> customerBillingAt(UUID customerId, LocalDate date) {
+        return customerBilling(customerId)
+                .map(current -> jdbc.sql("""
+                                select previous_name, previous_tax_code from md.partner_identity_change
+                                where customer_id = :id and status = 'APPROVED' and decided_at >= :from
+                                order by decided_at, id limit 1
+                                """)
+                        .param("id", customerId)
+                        .param(
+                                "from",
+                                Timestamp.from(
+                                        date.atStartOfDay(clock.getZone()).toInstant()))
+                        .query((rs, row) -> new CustomerBillingInfo(
+                                rs.getString("previous_name"),
+                                rs.getString("previous_tax_code"),
+                                current.address(),
+                                current.paymentTermDays()))
+                        .optional()
+                        .orElse(current));
     }
 
     @Transactional

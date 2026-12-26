@@ -25,6 +25,10 @@ interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, UUID> {
     @Query("select i from SalesInvoice i where i.id = :id")
     Optional<SalesInvoice> findForUpdate(@Param("id") UUID id);
 
+    /** Hóa đơn thay thế chưa hủy của {@code id}, kể cả bản nháp; database bảo đảm tối đa một. */
+    @Query("select i from SalesInvoice i where i.replacesId = :id and i.cancelledAt is null")
+    Optional<SalesInvoice> findReplacementOf(@Param("id") UUID id);
+
     @Query("select i from SalesInvoice i where i.docDate between :from and :to"
             + " and (:status is null or i.status = :status)"
             + " and (:einvoiceStatus is null or i.einvoiceStatus = :einvoiceStatus)")

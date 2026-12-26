@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 import vn.mep.contracts.integration.EInvoiceAdjustRequest;
 import vn.mep.contracts.integration.EInvoiceIssueRequest;
+import vn.mep.contracts.integration.EInvoiceReplaceRequest;
 import vn.mep.integration.job.GatewayJobTestSupport;
 
 /**
@@ -64,6 +65,11 @@ class EInvoiceGatewayIT extends GatewayJobTestSupport {
                 @Override
                 public Outcome adjust(UUID requestId, UUID tenantId, EInvoiceAdjustRequest request) {
                     return tx.execute(status -> current().adjust(requestId, tenantId, request));
+                }
+
+                @Override
+                public Outcome replace(UUID requestId, UUID tenantId, EInvoiceReplaceRequest request) {
+                    return tx.execute(status -> current().replace(requestId, tenantId, request));
                 }
             };
         }
@@ -191,6 +197,35 @@ class EInvoiceGatewayIT extends GatewayJobTestSupport {
         assertThat(xml)
                 .contains("<SHDCLQuan>00000009</SHDCLQuan>", "<GChu>Hàng lỗi</GChu>")
                 .contains("<SLuong>-2</SLuong>", "<TgTTTBSo>-220000</TgTTTBSo>");
+    }
+
+    /** Hóa đơn thay thế: nội dung đầy đủ của hóa đơn mới, trỏ về hóa đơn cũ kèm lý do và văn bản thỏa thuận. */
+    @Test
+    void aReplacementIsIssuedAsAFullInvoiceReferringToTheOldOne() throws Exception {
+        UUID job = UUID.randomUUID();
+        String body = "{\"jobId\":\"" + job + "\",\"jobType\":\"EINVOICE_REPLACE\",\"tenantId\":\"" + UUID.randomUUID()
+                + "\",\"payload\":{\"invoice\":" + payload()
+                + ",\"original\":{\"series\":\"1C26TAA\",\"number\":\"00000009\",\"issuedOn\":\"2026-06-10\","
+                + "\"lookupCode\":null},\"reason\":\"Sai đơn giá\",\"agreementNo\":\"TT-01\","
+                + "\"agreementDate\":\"2026-06-14\"}}";
+        mvc.perform(post("/api/integration/jobs")
+                        .with(worker())
+                        .header("Idempotency-Key", job.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isAccepted());
+        worker.run();
+        assertThat(CORE_CALLS).hasSize(1);
+        String xml = new String(
+                Base64.getDecoder()
+                        .decode(json.readTree(CORE_CALLS.getFirst())
+                                .path("documentBase64")
+                                .asString()),
+                StandardCharsets.UTF_8);
+        assertThat(xml)
+                .contains("<TCHDon>1</TCHDon>", "<SHDCLQuan>00000009</SHDCLQuan>")
+                .contains("Lý do: Sai đơn giá. Văn bản thỏa thuận số TT-01 ngày 2026-06-14")
+                .contains("<SLuong>4</SLuong>", "<TgTTTBSo>440000</TgTTTBSo>");
     }
 
     /** Gateway chết sau khi nhà cung cấp đã phát hành mà chưa kịp ghi: gọi lại cùng khóa trả đúng hóa đơn cũ. */

@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +41,8 @@ import vn.mep.platform.kernel.TenantContext;
  *   <li>{@link #posted}: mỗi dòng sổ cái 131/331 có đối tượng đúng loại thành một khoản mở, rồi khớp tự động: bút toán đảo với
  *       bút toán gốc ({@code REVERSAL}); dòng chỉ đích danh chứng từ X với khoản mở của X, và ngược lại khoản của chứng từ vừa
  *       ghi với các khoản đang chỉ đích danh nó ({@code REFERENCE}). Phần thừa nằm lại làm khoản mở.</li>
+ *   <li>Chứng từ X đã được Y thay thế ({@code acc.replaced_document}, ADR 0069): mọi khoản chỉ đích danh X được khớp với chứng từ mới
+ *       nhất trong chuỗi. Bút toán đảo X gỡ các khoản đang đóng X rồi khớp chúng với chứng từ mới nhất đó.</li>
  *   <li>{@link #clearManually}, {@link #cancel}: khớp tay và hủy lần khớp.</li>
  *   <li>{@link #nettingProblems}, {@link #applyNetting}: kiểm và khớp {@code NETTING} của chứng từ bù trừ; đảo bút toán bù trừ
  *       thì {@link #posted} hủy các lần khớp {@code NETTING} của bút toán gốc trước khi khớp đảo, nên hóa đơn mở lại như trước
@@ -131,9 +134,14 @@ public class OpenItemBook implements PostedEntryListener {
             items.add(insertItem(entry.entryId(), posting, line, origins.get(items.size())));
         }
         UUID reversalOf = posting.reversalOfEntryId();
+        boolean replacement = false;
         if (reversalOf != null) {
             releaseNetting(reversalOf, posting);
             releaseSettlements(reversalOf, entry.entryId(), posting);
+            replacement = replaces(posting, reversalOf);
+            if (replacement) {
+                releaseReceivedPayments(reversalOf, posting);
+            }
         }
         for (int i = 0; i < items.size(); i++) {
             Row item = items.get(i);
@@ -156,7 +164,7 @@ public class OpenItemBook implements PostedEntryListener {
                         ClearingKind.REFERENCE,
                         entry.entryId(),
                         "source_doc_type = :refType and source_doc_id = :refId",
-                        Map.of("refType", settles.docType(), "refId", settles.docId()),
+                        Map.of("refType", settles.docType(), "refId", latestOf(settles.docType(), settles.docId())),
                         "due_date nulls last, doc_date, id");
             }
             if (remaining.signum() > 0) {
@@ -165,11 +173,38 @@ public class OpenItemBook implements PostedEntryListener {
                         remaining,
                         ClearingKind.REFERENCE,
                         entry.entryId(),
-                        "settles_doc_type = :refType and settles_doc_id = :refId",
-                        Map.of("refType", posting.sourceDocType(), "refId", posting.sourceDocId()),
+                        "settles_doc_type = :refType and settles_doc_id in (:refIds)",
+                        Map.of(
+                                "refType",
+                                posting.sourceDocType(),
+                                "refIds",
+                                replacedChainOf(posting.sourceDocType(), posting.sourceDocId())),
                         "doc_date, id");
             }
         }
+        if (replacement) {
+            settleLatest(posting, entry.entryId());
+        }
+    }
+
+    /**
+     * Ghi nhớ chứng từ {@code replacedId} đã được {@code replacedById} thay thế, ngay trước khi ghi bút toán đảo chứng từ cũ trong cùng
+     * transaction. Người gọi đã khóa đối tượng của chứng từ cũ ({@link #lockAndFindManualClearings}).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordReplacement(String docType, UUID replacedId, UUID replacedById) {
+        jdbc.sql("""
+                        insert into acc.replaced_document (id, tenant_id, doc_type, doc_id, replaced_by_id, created_at, created_by)
+                        values (:id, :tenant, :type, :old, :new, :now, :actor)
+                        """)
+                .param("id", Ids.newId())
+                .param("tenant", TenantContext.requireTenantId())
+                .param("type", docType)
+                .param("old", replacedId)
+                .param("new", replacedById)
+                .param("now", Timestamp.from(clock.instant()))
+                .param("actor", actor())
+                .update();
     }
 
     /**
@@ -535,9 +570,98 @@ public class OpenItemBook implements PostedEntryListener {
                     ClearingKind.REFERENCE,
                     reversalEntry,
                     "source_doc_type = :refType and source_doc_id = :refId",
-                    Map.of("refType", other.settlesType(), "refId", other.settlesId()),
+                    Map.of("refType", other.settlesType(), "refId", latestOf(other.settlesType(), other.settlesId())),
                     "due_date nulls last, doc_date, id");
         }
+    }
+
+    /** Bút toán đảo {@code originalEntry} là do chứng từ nguồn của {@code posting} thay thế chứng từ của bút toán đó. */
+    private boolean replaces(LedgerPosting posting, UUID originalEntry) {
+        return jdbc.sql("""
+                        select exists (select 1 from acc.replaced_document r
+                            join acc.journal_entry e on e.source_doc_type = r.doc_type and e.source_doc_id = r.doc_id
+                            where e.id = :entry and r.doc_type = :type and r.replaced_by_id = :by)
+                        """)
+                .param("entry", originalEntry)
+                .param("type", posting.sourceDocType())
+                .param("by", posting.sourceDocId())
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Gỡ mọi lần khớp đích danh đang đóng khoản mở của chứng từ bị thay thế, để bút toán đảo đóng nó trọn vẹn. */
+    private void releaseReceivedPayments(UUID originalEntry, LedgerPosting posting) {
+        List<UUID> settlements =
+                jdbc.sql("""
+                        select c.id from acc.clearing c
+                        where c.kind = 'REFERENCE' and c.status = 'ACTIVE' and exists (
+                            select 1 from acc.clearing_line l join acc.open_item i on i.id = l.open_item_id
+                            where l.clearing_id = c.id and i.journal_entry_id = :entry and i.settles_doc_id is null)
+                        order by c.id
+                        for update of c
+                        """).param("entry", originalEntry).query(UUID.class).list();
+        for (UUID clearing : settlements) {
+            release(clearing, "Chứng từ được thay thế bằng " + sourceOf(posting));
+        }
+    }
+
+    /** Khớp mọi khoản còn mở đang chỉ đích danh một chứng từ của chuỗi thay thế với chứng từ mới nhất; chưa vào sổ thì chờ nó. */
+    private void settleLatest(LedgerPosting posting, UUID entryId) {
+        String docType = posting.sourceDocType();
+        UUID latest = latestOf(docType, posting.sourceDocId());
+        List<Row> payments = jdbc.sql("select " + ROW_COLUMNS + """
+                         from acc.open_item
+                        where settles_doc_type = :type and settles_doc_id in (:ids) and open_amount > 0
+                        order by doc_date, id
+                        """)
+                .param("type", docType)
+                .param("ids", replacedChainOf(docType, latest))
+                .query(OpenItemBook::row)
+                .list();
+        for (Row payment : payments) {
+            match(
+                    payment,
+                    payment.openAmount(),
+                    ClearingKind.REFERENCE,
+                    entryId,
+                    "source_doc_type = :refType and source_doc_id = :refId",
+                    Map.of("refType", docType, "refId", latest),
+                    "due_date nulls last, doc_date, id");
+        }
+    }
+
+    /** Chứng từ mới nhất trong chuỗi thay thế của {@code docId}; chưa bị thay thì là chính nó. */
+    private UUID latestOf(String docType, UUID docId) {
+        UUID current = docId;
+        for (Optional<UUID> next = replacedBy(docType, current);
+                next.isPresent();
+                next = replacedBy(docType, current)) {
+            current = next.get();
+        }
+        return current;
+    }
+
+    private Optional<UUID> replacedBy(String docType, UUID docId) {
+        return jdbc.sql("select replaced_by_id from acc.replaced_document where doc_type = :type and doc_id = :id")
+                .param("type", docType)
+                .param("id", docId)
+                .query(UUID.class)
+                .optional();
+    }
+
+    /** {@code docId} và mọi chứng từ cũ mà nó thay thế, qua nhiều lần. */
+    private List<UUID> replacedChainOf(String docType, UUID docId) {
+        List<UUID> chain = new ArrayList<>();
+        Optional<UUID> next = Optional.of(docId);
+        while (next.isPresent()) {
+            chain.add(next.get());
+            next = jdbc.sql("select doc_id from acc.replaced_document where doc_type = :type and replaced_by_id = :id")
+                    .param("type", docType)
+                    .param("id", next.get())
+                    .query(UUID.class)
+                    .optional();
+        }
+        return chain;
     }
 
     /**

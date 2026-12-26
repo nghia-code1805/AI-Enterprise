@@ -136,6 +136,14 @@ public class DeliveryLine extends TenantEntity {
         this.invoicedQuantity = Amounts.quantity(invoicedQuantity.add(quantity));
     }
 
+    /** Hủy hóa đơn bán bị từ chối phát hành: trả lại phần của nó (ADR 0069). Người gọi giữ khóa của dòng. */
+    public void uninvoice(BigDecimal quantity) {
+        if (quantity.signum() <= 0 || quantity.compareTo(invoicedQuantity) > 0) {
+            throw new IllegalStateException("Dòng giao hàng " + getId() + " không có " + quantity + " trên hóa đơn");
+        }
+        this.invoicedQuantity = Amounts.quantity(invoicedQuantity.subtract(quantity));
+    }
+
     public UUID getSalesOrderId() {
         return salesOrderId;
     }
