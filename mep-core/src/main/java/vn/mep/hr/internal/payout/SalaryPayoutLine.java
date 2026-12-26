@@ -83,6 +83,12 @@ public class SalaryPayoutLine extends TenantEntity {
     @Column(name = "return_reason", length = 500)
     private @Nullable String returnReason;
 
+    @Column(name = "awaits_receipt", nullable = false)
+    private boolean awaitsReceipt;
+
+    @Column(name = "return_doc_id", insertable = false, updatable = false)
+    private @Nullable UUID returnDocId;
+
     /** Dành cho JPA. */
     protected SalaryPayoutLine() {
         this.payrollId = new UUID(0L, 0L);
@@ -113,6 +119,7 @@ public class SalaryPayoutLine extends TenantEntity {
         this.status = PayoutLineStatus.RETURNED;
         this.returnedOn = on;
         this.returnReason = reason;
+        this.awaitsReceipt = true;
     }
 
     public int getLineNo() {
@@ -149,5 +156,15 @@ public class SalaryPayoutLine extends TenantEntity {
 
     public @Nullable String getReturnReason() {
         return returnReason;
+    }
+
+    /** Tiền trả lại được ghi nhận bằng phiếu thu hoàn lương (ADR 0067); sai khi cả phiếu chi bị đảo, và ở dòng có từ trước. */
+    public boolean isAwaitsReceipt() {
+        return awaitsReceipt;
+    }
+
+    /** Phiếu thu hoàn lương đang giữ dòng này, hoặc phiếu chi đảo. */
+    public @Nullable UUID getReturnDocId() {
+        return returnDocId;
     }
 }

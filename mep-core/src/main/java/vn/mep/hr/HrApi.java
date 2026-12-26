@@ -107,6 +107,34 @@ public interface HrApi {
     void settleContributions(
             UUID legalEntityId, YearMonth month, ContributionAmounts amounts, UUID paymentId, LocalDate paidOn);
 
+    /**
+     * Vì sao chưa đảo được phiếu chi lương, tạm ứng, bảo hiểm, thuế {@code paymentId} (ADR 0067); rỗng là đảo được. Giữ khóa tới hết
+     * transaction.
+     */
+    Optional<String> paymentReversalProblem(UUID paymentId);
+
+    /**
+     * Phiếu chi {@code paymentId} bị phiếu {@code reversalId} đảo ở ngày {@code on}: đợt chi thành bị trả lại, tạm ứng thành đã hoàn, số còn
+     * phải nộp tăng lại. Gọi khi duyệt đủ cấp, sau {@link #paymentReversalProblem}.
+     */
+    void reversePayment(UUID paymentId, UUID reversalId, LocalDate on, String reason);
+
+    /** Tiền lương ngân hàng đã trả lại mà chưa phiếu thu nào giữ. */
+    List<SalaryReturn> openSalaryReturns();
+
+    /** Các khoản trả lại có id này, kể cả đang được phiếu thu giữ; không khóa. */
+    List<SalaryReturn> salaryReturns(Collection<UUID> payoutLineIds);
+
+    /**
+     * Giữ các khoản trả lại cho phiếu thu {@code receiptId}; gọi lại cho cùng phiếu chỉ kiểm lại.
+     *
+     * @throws vn.mep.platform.kernel.BusinessException {@code MEP-HR-PAYABLE-NOT-OPEN} khi phiếu thu khác đang giữ
+     */
+    List<SalaryReturn> claimSalaryReturns(Collection<UUID> payoutLineIds, UUID receiptId);
+
+    /** Phiếu thu về nháp hoặc bị đảo: các khoản nó giữ chờ phiếu thu khác. */
+    void releaseSalaryReturns(UUID receiptId);
+
     /** Số còn phải trả của mọi pháp nhân ở cuối ngày {@code date}: bảng lương đã duyệt trừ các khoản đã chi. */
     PayrollBalances payrollBalances(LocalDate date);
 }

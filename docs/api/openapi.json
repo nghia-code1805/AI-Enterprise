@@ -23249,6 +23249,13 @@
         ],
         "type" : "object"
       },
+      "ReceiptKind" : {
+        "enum" : [
+          "CUSTOMER",
+          "SALARY_RETURN"
+        ],
+        "type" : "string"
+      },
       "ReceiptLineView" : {
         "properties" : {
           "amount" : {
@@ -23296,6 +23303,39 @@
         ],
         "type" : "object"
       },
+      "ReceiptSalaryLineView" : {
+        "properties" : {
+          "accountSuffix" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "payoutLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "payrollNo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountSuffix",
+          "amount",
+          "lineNo",
+          "payoutLineId",
+          "payrollNo"
+        ],
+        "type" : "object"
+      },
       "ReceiptSummaryView" : {
         "properties" : {
           "amount" : {
@@ -23308,7 +23348,10 @@
           },
           "customerId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "description" : {
             "type" : "string"
@@ -23326,6 +23369,9 @@
           "id" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/ReceiptKind"
           },
           "orgUnitId" : {
             "format" : "uuid",
@@ -23364,6 +23410,7 @@
           "docDate",
           "docNo",
           "id",
+          "kind",
           "orgUnitId",
           "payerName",
           "reversalOfId",
@@ -23391,7 +23438,10 @@
           },
           "customerId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "description" : {
             "type" : "string"
@@ -23409,6 +23459,9 @@
           "id" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/ReceiptKind"
           },
           "lines" : {
             "items" : {
@@ -23437,6 +23490,12 @@
               "null"
             ]
           },
+          "salaryLines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReceiptSalaryLineView"
+            },
+            "type" : "array"
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -23458,11 +23517,13 @@
           "docDate",
           "docNo",
           "id",
+          "kind",
           "lines",
           "orgUnitId",
           "payerName",
           "reversalOfId",
           "reversedById",
+          "salaryLines",
           "status",
           "unallocatedAmount",
           "version"
@@ -23489,7 +23550,10 @@
           },
           "customerId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "description" : {
             "maxLength" : 1000,
@@ -23499,6 +23563,16 @@
           "docDate" : {
             "format" : "date",
             "type" : "string"
+          },
+          "kind" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/ReceiptKind"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           },
           "lines" : {
             "items" : {
@@ -23516,6 +23590,18 @@
             "maxLength" : 200,
             "minLength" : 0,
             "type" : "string"
+          },
+          "salaryReturnIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 5000,
+            "minItems" : 0,
+            "type" : [
+              "array",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -23525,9 +23611,11 @@
           "customerId",
           "description",
           "docDate",
+          "kind",
           "lines",
           "orgUnitId",
-          "payerName"
+          "payerName",
+          "salaryReturnIds"
         ],
         "type" : "object"
       },
@@ -24780,6 +24868,19 @@
         ],
         "type" : "object"
       },
+      "SalaryAdvanceCancelRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
       "SalaryAdvanceCommentRequest" : {
         "properties" : {
           "comment" : {
@@ -24859,6 +24960,26 @@
       },
       "SalaryAdvanceView" : {
         "properties" : {
+          "cancelReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "docDate" : {
             "format" : "date",
             "type" : "string"
@@ -24910,6 +25031,13 @@
               "null"
             ]
           },
+          "returnedOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -24923,6 +25051,9 @@
           }
         },
         "required" : [
+          "cancelReason",
+          "cancelledBy",
+          "cancelledOn",
           "docDate",
           "docNo",
           "headcount",
@@ -24933,6 +25064,7 @@
           "orgUnitId",
           "paidOn",
           "paymentId",
+          "returnedOn",
           "status",
           "total",
           "version"
@@ -25102,6 +25234,9 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "awaitsReceipt" : {
+            "type" : "boolean"
+          },
           "bankName" : {
             "type" : [
               "string",
@@ -25119,6 +25254,13 @@
           "lineNo" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "returnDocId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "returnReason" : {
             "type" : [
@@ -25141,10 +25283,12 @@
           "accountHolder",
           "accountNoMasked",
           "amount",
+          "awaitsReceipt",
           "bankName",
           "employeeId",
           "id",
           "lineNo",
+          "returnDocId",
           "returnReason",
           "returnedOn",
           "status"
@@ -25252,6 +25396,52 @@
         "required" : [
           "lines",
           "payout"
+        ],
+        "type" : "object"
+      },
+      "SalaryReturn" : {
+        "properties" : {
+          "accountSuffix" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "payoutLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "payrollNo" : {
+            "type" : "string"
+          },
+          "receiptId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "returnedOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountSuffix",
+          "amount",
+          "orgUnitId",
+          "payoutLineId",
+          "payrollNo",
+          "receiptId",
+          "returnedOn"
         ],
         "type" : "object"
       },
@@ -40368,7 +40558,7 @@
     },
     "/api/customers/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_8",
+        "operationId" : "cancel_9",
         "parameters" : [
           {
             "in" : "path",
@@ -42340,7 +42530,7 @@
     },
     "/api/downtimes/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_7",
+        "operationId" : "cancel_8",
         "parameters" : [
           {
             "in" : "path",
@@ -45186,7 +45376,7 @@
     },
     "/api/import-batches/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_6",
+        "operationId" : "cancel_7",
         "parameters" : [
           {
             "in" : "path",
@@ -48487,7 +48677,7 @@
     },
     "/api/leave-requests/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_5",
+        "operationId" : "cancel_6",
         "parameters" : [
           {
             "in" : "path",
@@ -49563,7 +49753,7 @@
     },
     "/api/maintenance-orders/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_4",
+        "operationId" : "cancel_5",
         "parameters" : [
           {
             "in" : "path",
@@ -59636,6 +59826,39 @@
         ]
       }
     },
+    "/api/receipts/salary-returns" : {
+      "get" : {
+        "operationId" : "salaryReturns",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SalaryReturn"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "receipt-controller"
+        ]
+      }
+    },
     "/api/receipts/{id}" : {
       "delete" : {
         "operationId" : "delete_12",
@@ -62043,7 +62266,7 @@
     },
     "/api/rfqs/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_3",
+        "operationId" : "cancel_4",
         "parameters" : [
           {
             "in" : "path",
@@ -63198,6 +63421,68 @@
               }
             }
           }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SalaryAdvanceView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "salary-advance-controller"
+        ]
+      }
+    },
+    "/api/salary-advances/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SalaryAdvanceCancelRequest"
+              }
+            }
+          },
+          "required" : true
         },
         "responses" : {
           "200" : {

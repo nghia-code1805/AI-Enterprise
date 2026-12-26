@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.finance.events.SalaryPaid;
 import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.finance.internal.FinanceErrorCode;
+import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashAccountStatus;
@@ -122,6 +123,22 @@ class PayrollPaymentRules {
         if (payableKind != null) {
             hr.releasePayable(payableKind, payableId(payment.payroll()), payment.requireId());
         }
+    }
+
+    /** @throws BusinessException {@code NOT_REVERSIBLE} khi {@code hr} đã dùng tới lần chi này */
+    void requireReversible(Payment original) {
+        hr.paymentReversalProblem(original.requireId()).ifPresent(problem -> {
+            throw Reversals.notReversible(problem);
+        });
+    }
+
+    /** Phiếu đảo {@code reversal} duyệt đủ cấp: {@code hr} ghi việc hoàn lại ở ngày của nó. */
+    void reverse(Payment reversal, UUID originalId) {
+        hr.reversePayment(
+                originalId,
+                reversal.requireId(),
+                reversal.getDocDate(),
+                "Phiếu chi bị đảo bằng phiếu " + reversal.getDocNo());
     }
 
     SalaryPaid event(Payment payment, CashAccount cashAccount) {

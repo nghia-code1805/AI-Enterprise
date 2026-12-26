@@ -200,6 +200,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Tạm ứng lương (chứng từ `SALARY_ADVANCE`, số `TUL-…`; ADR 0059) | `SalaryAdvance` | `hr.salary_advance`, `hr.salary_advance_line` | hr |
 | Đợt chi lương của một bảng lương (không phải chứng từ; ADR 0059) | `SalaryPayout` | `hr.salary_payout`, `hr.salary_payout_line` | hr |
 | Khoản phải trả người lao động mà phiếu chi giữ và trả | `SalaryPayable`, `PayableKind` | (đợt chi, tạm ứng) | hr |
+| Khoản lương ngân hàng trả lại, chờ phiếu thu (không có tên người; ADR 0067) | `SalaryReturn`, `SalaryReturns` | `hr.salary_payout_line` (`awaits_receipt`, `return_doc_id`) | hr |
+| Hoàn lại phần nhân sự khi phiếu chi bị đảo (ADR 0067) | `PaymentReversals` | — | hr |
 | Số bảo hiểm, KPCĐ, thuế TNCN đã nộp của một tháng lương | `ContributionAmounts` | `hr.contribution_payment` | hr |
 | Yêu cầu tính bảng lương (sự kiện outbox) | `PayrollCalculationRequested` | — | hr |
 | Tạm ứng lương / đợt chi lương (ADR 0059) | `SalaryAdvance` / `SalaryPayout` | `hr.salary_advance`, `hr.salary_payout` | hr |
@@ -267,6 +269,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |
 | Quỹ tiền mặt hoặc tài khoản ngân hàng của doanh nghiệp (mã, loại `CASH`/`BANK`, số hiệu tài khoản sổ cái 111/112; ADR 0035) | `CashAccount` | `fin.cash_account` | finance |
 | Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |
+| Phiếu thu hoàn lương (cùng chứng từ, loại `SALARY_RETURN`; ADR 0067) | `ReceiptKind`, `ReceiptSalaryLine` | `fin.receipt_salary_line` | finance |
 | Phiếu chi trả tiền nhà cung cấp, đề nghị chi là phiếu còn nháp (chứng từ `PAYMENT`, số `PC-…`; ADR 0036) | `Payment` | `fin.payment`, `fin.payment_line` | finance |
 | Loại phiếu chi: nhà cung cấp, lương, tạm ứng, bảo hiểm, thuế (ADR 0059) | `PaymentKind` | cột `kind` của `fin.payment` | finance |
 | Đối chiếu số phải trả lương, bảo hiểm, thuế với sổ cái | `PayrollReconciliation` | (tính lúc xem) | accounting |
@@ -323,6 +326,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FIN-PAY | Trả tiền nhà cung cấp (ADR 0036) | finance | `SupplierPaymentMade` |
 | FIN-PAY-REV | Đảo phiếu chi, như trên | finance | `PaymentReversed` |
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
+| FIN-SAL-RET | Thu lại lương ngân hàng trả lại (ADR 0067) | finance | `SalaryReturned` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành (bút toán nguồn `COSTING` ngày cuối tháng, `COSTING_LATE` ngày duyệt) | accounting (chứng từ `COSTING_RUN`) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
 | ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038; ACC-ALLOC đã làm: `AllocationRun`, ADR 0039; ACC-VAT đã làm: `VatDeductionRun`, ADR 0040; ACC-FX đã làm: `FxRevaluationRun`, ADR 0041; ACC-CLOSE đã làm: `ClosingRun`, ADR 0042) | accounting | — (nội bộ) |

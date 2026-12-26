@@ -61,7 +61,7 @@ public class SalaryPayables {
                 p.payment_id, p.paid_on is not null as paid, false as partly_paid,
             """ + RECENTLY_CHANGED.formatted("salary_advance_line", "salary_advance_id") + """
             from hr.salary_advance p
-            where p.status = 'APPROVED'
+            where p.status = 'APPROVED' and p.cancelled_on is null
             """;
 
     private final JdbcClient jdbc;

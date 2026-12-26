@@ -284,9 +284,9 @@ Bảng tổng hợp năm gộp theo **năm của ngày trả**, cộng số lũy
 - Đợt chi còn `OPEN` cũng chặn đảo bảng lương, không chỉ đợt đã trả: hủy đợt trước.
 - Tài khoản nhận của đợt chi chụp lúc lập đợt; của tạm ứng chụp lúc trình phiếu chi, trả về nháp thì bỏ bản chụp.
 - Tài khoản đổi trong bảy ngày không thêm cấp duyệt như phiếu chi nhà cung cấp; người duyệt thấy số người ở `GET /api/payments/{id}/payable`.
-- Tiền ngân hàng trả lại: nhân sự ghi `RETURNED`, kế toán lập phiếu kế toán Nợ 112 / Có 334. Chưa lập phiếu này thì đối chiếu lệch đúng số đó.
+- Tiền ngân hàng trả lại: nhân sự ghi `RETURNED`, kế toán lập phiếu thu hoàn lương (đợt bổ sung, ADR 0067; trước đó là phiếu kế toán Nợ 112 / Có 334). Chưa lập phiếu này thì đối chiếu lệch đúng số đó.
 - Đối chiếu tính ở sổ cái theo tài khoản của danh mục, bỏ phần bút toán `OPENING`. Phiếu kế toán ghi tay vào 334, 3335, 338x hiện ở cột chênh lệch.
-- Chưa có đường hủy tạm ứng đã duyệt mà không chi, và chưa đảo được phiếu chi lương.
+- Hủy tạm ứng, đảo phiếu chi lương và phiếu thu hoàn lương làm ở [đợt bổ sung](../bo-sung/thiet-ke-lat-1.md) (ADR 0067).
 
 ## 9. Quyền, vai trò, tham số
 

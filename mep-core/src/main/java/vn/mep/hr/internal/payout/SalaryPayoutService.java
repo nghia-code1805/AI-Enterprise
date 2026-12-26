@@ -144,7 +144,8 @@ public class SalaryPayoutService {
     }
 
     /**
-     * Ngân hàng trả lại tiền của một người: dòng thành {@code RETURNED} để lập đợt chi khác. Bút toán Nợ 112 / Có 334 kế toán lập bằng phiếu kế toán.
+     * Ngân hàng trả lại tiền của một người: dòng thành {@code RETURNED} để lập đợt chi khác. Kế toán ghi nhận tiền bằng phiếu thu hoàn lương
+     * (ADR 0067), nếu không số còn phải trả lệch với sổ cái.
      *
      * @throws BusinessException {@code PAYOUT_INVALID}, {@code PAYABLE_NOT_OPEN}, {@code CONFLICT}
      */

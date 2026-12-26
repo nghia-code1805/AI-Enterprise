@@ -412,6 +412,113 @@ class PayrollIT {
                 .isEqualTo("-2000000");
     }
 
+    /** Tình huống 6 của {@code docs/phases/bo-sung/data/README.md}: đỏ thì xem lại phép tính của chương trình, không sửa số. */
+    @Test
+    void reversingAnAdvancePaymentTakesItOffThePayroll() {
+        company();
+        books();
+        UUID nv01 = employee("NV01", 20_000_000, "ADMIN");
+        UUID nv02 = employee("NV02", 30_000_000, "SALES");
+        timesheet(List.of(nv01, nv02), 31);
+        UUID bank = cashAccount("BANK", "112");
+        bankAccount(nv01);
+        tx(() -> PayrollFixtures.bankAccount(jdbc, tenant, nv02, "0011000002"));
+        String first = paidAdvance(bank, nv01, nv02);
+        assertThat(ledger334("2027-01-15")).isEqualTo("-8000000");
+        Reply stale = calculated(create());
+        String net1 = net(stale, nv01);
+        String net2 = net(stale, nv02);
+
+        Reply reversal = reversal(first, "2027-01-16");
+        Reply waiting = submitPayment(reversal);
+        assertThat(approvePayment(waiting).status()).isEqualTo(200);
+        drain();
+        assertThat(ledger334("2027-01-16")).isEqualTo("0");
+        assertThat(ledger334("2027-01-15")).isEqualTo("-8000000");
+        assertThat(act(staff, stale, "submit", STAFF).text("code"))
+                .as("bảng lương tính trước ngày đảo")
+                .isEqualTo("MEP-HR-PAYROLL-STALE");
+        Reply fresh = calculated(reload(stale));
+        assertThat(List.of(
+                        new BigDecimal(net(fresh, nv01)).subtract(new BigDecimal(net1)),
+                        new BigDecimal(net(fresh, nv02)).subtract(new BigDecimal(net2))))
+                .as("không còn trừ tạm ứng")
+                .containsExactly(new BigDecimal("5000000"), new BigDecimal("3000000"));
+
+        String second = paidAdvance(bank, nv01, nv02);
+        Reply lateReversal = submitPayment(reversal(second, "2027-01-16"));
+        approved(calculated(reload(stale)));
+        drain();
+        assertThat(List.of(net(stale, nv01), net(stale, nv02))).containsExactly(net1, net2);
+        Reply refused = approvePayment(lateReversal);
+        assertThat(refused.text("code")).as(refused.body().toString()).isEqualTo("MEP-FIN-NOT-REVERSIBLE");
+        assertThat(refused.text("detail")).contains("đã trừ vào bảng lương");
+        assertThat(reconciliation("2027-01-31").text("matched")).isEqualTo("true");
+    }
+
+    /** Tạm ứng 5.000.000 và 3.000.000 đã duyệt và đã chi ngày 15/01; trả id phiếu chi. */
+    private String paidAdvance(UUID bank, UUID first, UUID second) {
+        String advance = ok(postJson(
+                        "/api/salary-advances",
+                        "{\"orgUnitId\":\"" + entity + "\",\"docDate\":\"2027-01-10\",\"method\":\"BANK\",\"lines\":"
+                                + "[{\"employeeId\":\"" + first + "\",\"amount\":\"5000000\"},{\"employeeId\":\""
+                                + second
+                                + "\",\"amount\":\"3000000\"}]}"))
+                .text("id");
+        Reply waiting = call(staff, postJson("/api/salary-advances/" + advance + "/submit", "{}"), STAFF);
+        assertThat(call(
+                                head,
+                                withMatch(postJson("/api/salary-advances/" + advance + "/approve", "{}"), waiting),
+                                APPROVER)
+                        .status())
+                .isEqualTo(200);
+        pay("SALARY_ADVANCE", bank, "2027-01-15", "8000000", "\"payableId\":\"" + advance + "\"");
+        return tx(() -> jdbc.sql("select cast(payment_id as text) from hr.salary_advance where id = :id")
+                .param("id", UUID.fromString(advance))
+                .query(String.class)
+                .single());
+    }
+
+    private Reply reversal(String payment, String date) {
+        Reply draft = call(
+                staff,
+                postJson(
+                        "/api/payments/" + payment + "/reverse",
+                        "{\"docDate\":\"" + date + "\",\"reason\":\"Ngân hàng trả lại toàn bộ\"}"),
+                "finance.payment:read",
+                "finance.payment:create");
+        assertThat(draft.status()).as(draft.body().toString()).isEqualTo(201);
+        return draft;
+    }
+
+    private Reply submitPayment(Reply draft) {
+        Reply waiting = call(
+                staff,
+                postJson("/api/payments/" + draft.text("id") + "/submit", "{}"),
+                "finance.payment:read",
+                "finance.payment:create");
+        assertThat(waiting.text("status")).as(waiting.body().toString()).isEqualTo("PENDING_APPROVAL");
+        return waiting;
+    }
+
+    private Reply approvePayment(Reply waiting) {
+        return call(
+                head,
+                withMatch(postJson("/api/payments/" + waiting.text("id") + "/approve", "{}"), waiting),
+                "finance.payment:read",
+                "finance.payment:approve");
+    }
+
+    /** Số dư Có 334 cuối ngày trên sổ cái. */
+    private String ledger334(String date) {
+        return reconciliation(date)
+                .body()
+                .path("accounts")
+                .path(0)
+                .path("ledgerBalance")
+                .asString("");
+    }
+
     private Reply onlyPayroll() {
         String id = tx(() -> jdbc.sql("select cast(id as text) from hr.payroll")
                 .query(String.class)

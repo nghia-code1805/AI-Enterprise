@@ -3,6 +3,8 @@ package vn.mep.finance.internal.receipt;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
@@ -24,7 +26,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
- * Phiếu thu tiền khách hàng, ánh xạ {@code fin.receipt} (ADR 0035): chứng từ loại {@value CustomerPaymentReceived#DOCUMENT_TYPE},
+ * Phiếu thu tiền khách hàng hoặc lương ngân hàng trả lại ({@link ReceiptKind}), ánh xạ {@code fin.receipt} (ADR 0035): chứng từ loại {@value CustomerPaymentReceived#DOCUMENT_TYPE},
  * số {@code PT-<năm>-<6 chữ số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL}, chọn luồng duyệt theo số tiền thu. Số
  * tiền là số thực nhận; các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng, phần còn lại là tiền ứng trước. Dòng chỉ đổi qua
  * {@link #replaceLines} khi còn nháp.
@@ -37,8 +39,13 @@ public class Receipt extends DocumentEntity {
     @Column(name = "cash_account_id", nullable = false)
     private UUID cashAccountId;
 
-    @Column(name = "customer_id", nullable = false)
-    private UUID customerId;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false, updatable = false)
+    private ReceiptKind kind = ReceiptKind.CUSTOMER;
+
+    /** Trống khi là phiếu hoàn lương. */
+    @Column(name = "customer_id")
+    private @Nullable UUID customerId;
 
     @Column(name = "payer_name", nullable = false, length = 200)
     private String payerName;
@@ -57,6 +64,10 @@ public class Receipt extends DocumentEntity {
     @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReceiptLine> lines = new ArrayList<>();
 
+    /** Khoản lương bị trả lại; chỉ có ở phiếu hoàn lương. */
+    @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ReceiptSalaryLine> salaryLines = new ArrayList<>();
+
     /** Phiếu đảo của phiếu này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
     @Transient
     private @Nullable UUID reversedById;
@@ -66,7 +77,8 @@ public class Receipt extends DocumentEntity {
             UUID orgUnitId,
             LocalDate docDate,
             UUID cashAccountId,
-            UUID customerId,
+            ReceiptKind kind,
+            @Nullable UUID customerId,
             String payerName,
             BigDecimal amount,
             String description,
@@ -76,7 +88,7 @@ public class Receipt extends DocumentEntity {
             Objects.requireNonNull(orgUnitId, "orgUnitId");
             Objects.requireNonNull(docDate, "docDate");
             Objects.requireNonNull(cashAccountId, "cashAccountId");
-            Objects.requireNonNull(customerId, "customerId");
+            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(payerName, "payerName");
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(description, "description");
@@ -86,22 +98,23 @@ public class Receipt extends DocumentEntity {
     /** Dành cho JPA. */
     protected Receipt() {
         this.cashAccountId = new UUID(0, 0);
-        this.customerId = new UUID(0, 0);
         this.payerName = "";
         this.amount = BigDecimal.ZERO;
         this.description = "";
     }
 
-    /** Phiếu thu nháp mới với các dòng {@code lines} (đánh số từ 1). */
-    Receipt(Header header, List<ReceiptLine.Content> lines) {
+    /** Phiếu thu nháp mới với các dòng {@code lines} hoặc các khoản {@code salaryLines} tùy loại (đánh số từ 1). */
+    Receipt(Header header, List<ReceiptLine.Content> lines, List<ReceiptSalaryLine.Content> salaryLines) {
         super(header.orgUnitId(), header.docDate(), RetentionClass.R10);
         this.cashAccountId = header.cashAccountId();
+        this.kind = header.kind();
         this.customerId = header.customerId();
         this.payerName = header.payerName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
         this.bankRef = header.bankRef();
         replaceLines(lines);
+        replaceSalaryLines(salaryLines);
     }
 
     /** Phiếu đảo nháp của {@code original}: chép nguyên nội dung, trừ số tham chiếu ngân hàng (ADR 0067). */
@@ -111,6 +124,7 @@ public class Receipt extends DocumentEntity {
                         original.getOrgUnitId(),
                         docDate,
                         original.cashAccountId,
+                        original.kind,
                         original.customerId,
                         original.payerName,
                         original.amount,
@@ -119,6 +133,9 @@ public class Receipt extends DocumentEntity {
                 original.sortedLines().stream()
                         .map(line -> new ReceiptLine.Content(
                                 line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
+                        .toList(),
+                original.sortedSalaryLines().stream()
+                        .map(ReceiptSalaryLine::content)
                         .toList());
         reversal.reverseOf(original.requireId());
         return reversal;
@@ -156,6 +173,14 @@ public class Receipt extends DocumentEntity {
         if (bankRef != null) {
             content.put("bankRef", bankRef);
         }
+        if (kind != ReceiptKind.CUSTOMER) {
+            content.put("kind", kind.name());
+            content.put(
+                    "salaryLines",
+                    sortedSalaryLines().stream()
+                            .map(ReceiptSalaryLine::contentForHash)
+                            .toList());
+        }
         if (getReversalOfId() != null) {
             content.put("reversalOfId", getReversalOfId());
         }
@@ -168,7 +193,11 @@ public class Receipt extends DocumentEntity {
         return cashAccountId;
     }
 
-    public UUID getCustomerId() {
+    public ReceiptKind getKind() {
+        return kind;
+    }
+
+    public @Nullable UUID getCustomerId() {
         return customerId;
     }
 
@@ -203,14 +232,21 @@ public class Receipt extends DocumentEntity {
         return Collections.unmodifiableList(sorted);
     }
 
+    /** Khoản lương bị trả lại theo số dòng (chỉ đọc). */
+    public List<ReceiptSalaryLine> sortedSalaryLines() {
+        return salaryLines.stream()
+                .sorted(Comparator.comparingInt(ReceiptSalaryLine::getLineNo))
+                .toList();
+    }
+
     /** Tổng đã phân bổ vào chứng từ công nợ. */
     public BigDecimal allocatedAmount() {
         return lines.stream().map(ReceiptLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** Phần chưa phân bổ: tiền ứng trước của khách hàng. */
+    /** Phần chưa phân bổ: tiền ứng trước của khách hàng; phiếu hoàn lương không có. */
     public BigDecimal unallocatedAmount() {
-        return amount.subtract(allocatedAmount());
+        return kind != ReceiptKind.CUSTOMER ? BigDecimal.ZERO : amount.subtract(allocatedAmount());
     }
 
     /** Sửa phần đầu của phiếu nháp. */
@@ -242,6 +278,22 @@ public class Receipt extends DocumentEntity {
         }
         for (int i = newLines.size(); i < current.size(); i++) {
             lines.remove(current.get(i));
+        }
+    }
+
+    /** Thay cả bộ khoản lương của phiếu nháp, cùng cách với {@link #replaceLines}. */
+    void replaceSalaryLines(List<ReceiptSalaryLine.Content> newLines) {
+        requireDraft();
+        List<ReceiptSalaryLine> current = sortedSalaryLines();
+        for (int i = 0; i < newLines.size(); i++) {
+            if (i < current.size()) {
+                current.get(i).change(newLines.get(i));
+            } else {
+                salaryLines.add(new ReceiptSalaryLine(this, i + 1, newLines.get(i)));
+            }
+        }
+        for (int i = newLines.size(); i < current.size(); i++) {
+            salaryLines.remove(current.get(i));
         }
     }
 }

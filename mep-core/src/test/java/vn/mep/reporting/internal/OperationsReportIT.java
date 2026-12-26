@@ -334,7 +334,17 @@ class OperationsReportIT {
             cashAccount(rows, bank2, "B2", "BANK", "1121");
             entry(rows, "OPENING", "OPENING_BALANCE", Ids.newId(), "2027-01-01", "1111 100", "1121 1000", "4111 -1100");
             UUID receipt = rows.insert(
-                    "fin.receipt", "cash_account_id", bank1, "amount", 300, "status", "POSTED", "org_unit_id", company);
+                    "fin.receipt",
+                    "customer_id",
+                    Ids.newId(),
+                    "cash_account_id",
+                    bank1,
+                    "amount",
+                    300,
+                    "status",
+                    "POSTED",
+                    "org_unit_id",
+                    company);
             entry(rows, "EVENT", "RECEIPT", receipt, "2027-01-10", "1121 300", "131 -300");
             UUID payment = rows.insert(
                     "fin.payment",

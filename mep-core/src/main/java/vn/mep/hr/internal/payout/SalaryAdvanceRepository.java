@@ -21,6 +21,10 @@ interface SalaryAdvanceRepository extends JpaRepository<SalaryAdvance, UUID> {
     @Query("select a from SalaryAdvance a where a.id = :id")
     Optional<SalaryAdvance> findForLineEdit(@Param("id") UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from SalaryAdvance a where a.id = :id")
+    Optional<SalaryAdvance> findForUpdate(@Param("id") UUID id);
+
     @Query("""
             select a from SalaryAdvance a
             where a.docDate between :from and :to and (:orgUnitId is null or a.orgUnitId = :orgUnitId)

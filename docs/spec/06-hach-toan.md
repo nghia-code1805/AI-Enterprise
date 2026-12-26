@@ -38,6 +38,7 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | HR-INS | Khấu trừ lương nhân viên | 334 | 338, 3335 | 10,5% bảo hiểm; thuế TNCN vào 3335; khấu trừ khác theo tài khoản của khoản lương |
 | HR-PAY-REV, HR-INS-REV | Đảo bảng lương | (đảo bên của bút toán gốc) | (đảo bên của bút toán gốc) | Chỉ khi chưa chi lương và chưa chốt giá thành tháng đó |
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, nộp thuế TNCN | 334, 338, 3335 | 111, 112 | |
+| FIN-SAL-RET | Ngân hàng trả lại lương | 112 | 334 | Phiếu thu hoàn lương |
 | ACC-DEP | Khấu hao TSCĐ | 627, 641, 642 | 214 | Theo bộ phận sử dụng tài sản |
 | ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
 | ACC-VAT | Khấu trừ thuế GTGT cuối tháng | 3331 | 133 | |

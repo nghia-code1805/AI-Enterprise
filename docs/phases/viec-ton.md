@@ -35,7 +35,8 @@ Các chỗ đánh dấu **[CM]** trong tài liệu (khoảng 150 chỗ, nhiều 
 
 Bản yêu cầu và các điểm cần chốt: [bo-sung/yeu-cau.md](bo-sung/yeu-cau.md).
 
-- [ ] Đảo phiếu thu, phiếu chi, phiếu chi lương và hóa đơn mua. Hiện thu chi sai phải lập phiếu kế toán điều chỉnh
+- [x] Đảo phiếu thu, phiếu chi, phiếu chi lương (bổ sung lát 1)
+- [ ] Đảo hóa đơn mua
 - [ ] Hàng trả lại nhà cung cấp
 - [ ] Trả lại tiền cho khách bằng phiếu chi
 - [ ] Hủy hóa đơn bán bị từ chối phát hành; hóa đơn thay thế (NĐ 254/2026, TT 91/2026)
@@ -43,7 +44,7 @@ Bản yêu cầu và các điểm cần chốt: [bo-sung/yeu-cau.md](bo-sung/yeu
 - [ ] Nộp thuế GTGT bằng phiếu chi; tính thuế TNDN
 - [ ] Chuyển 4212 sang 4211 đầu năm
 - [ ] Chi phí mua hàng (vận chuyển, bốc dỡ) cộng vào giá trị tồn
-- [ ] Hủy tạm ứng lương đã duyệt
+- [x] Hủy tạm ứng lương đã duyệt
 
 ### B2. Làm khi khách cần
 

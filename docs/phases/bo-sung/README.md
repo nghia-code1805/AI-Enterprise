@@ -1,11 +1,11 @@
 # Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
 
-- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; đang code lát 1.
+- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1 xong, kế tiếp lát 2.
 - **Tài liệu:** [bản yêu cầu](yeu-cau.md) · [thiết kế lát 1](thiet-ke-lat-1.md) · [số liệu tính tay](data/README.md)
 
 ## Việc chính
 
-- [ ] **Lát 1:** đảo phiếu thu, phiếu chi; phiếu thu hoàn lương; hủy tạm ứng
+- [x] **Lát 1:** đảo phiếu thu, phiếu chi; phiếu thu hoàn lương; hủy tạm ứng
 - [ ] **Lát 2:** đảo hóa đơn mua; hàng trả nhà cung cấp; chi phí mua hàng
 - [ ] **Lát 3:** trả tiền khách; sửa thông tin đối tác; hủy, thay thế hóa đơn; hóa đơn thu nhập khác
 - [ ] **Lát 4:** thanh lý, ghi giảm; đảo ghi tăng tài sản và chi phí 242
@@ -21,3 +21,4 @@
 |---|---|
 | 2026-12-26 | Người dùng chốt 26 điểm của bản yêu cầu. Viết ADR 0067, thiết kế và số tính tay lát 1 |
 | 2026-12-26 | Lát 1, phần 1a: đảo phiếu thu và phiếu chi nhà cung cấp (cơ chế đảo ở bộ hạch toán và công nợ, sao kê, lệnh chuyển tiền); đặc tả mục 6 và 14 (md, docx) và ADR 0049 dẫn NĐ 254/2026, TT 91/2026. Tình huống 1–3 khớp số tính tay (`FinanceReversalIT`). Kiểm: 1.283 test đơn vị, 1.338 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 7b qua. Còn 1b: đảo phiếu chi lương, tạm ứng, bảo hiểm, thuế; phiếu thu hoàn lương; hủy tạm ứng |
+| 2026-12-26 | Lát 1, phần 1b, xong lát 1: đảo phiếu chi lương, tạm ứng, bảo hiểm, thuế; phiếu thu hoàn lương (FIN-SAL-RET); hủy tạm ứng đã duyệt. Tình huống 4–7 khớp số tính tay (`SalaryReversalIT`, `PayrollIT`). Kiểm: 1.283 test đơn vị, 1.348 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 1a qua. HawkScan không chạy được (tài khoản trả lỗi 402) |

@@ -66,7 +66,7 @@ Phiếu gốc giữ trạng thái "đã ghi sổ".
 
 ## 5. Phiếu chi lương, tạm ứng, bảo hiểm, thuế (DC-4)
 
-`finance` gọi hai hàm mới của `HrApi`: `requirePaymentReversible(paymentId)` lúc lập, lúc trình; `reversePayment(paymentId, reversalId, ngày, lý do)` lúc duyệt đủ cấp.
+`finance` gọi hai hàm mới của `HrApi`: `paymentReversalProblem(paymentId)` lúc lập, trình và mỗi lần duyệt, trả lý do chưa đảo được để phiếu báo bằng `MEP-FIN-NOT-REVERSIBLE`; `reversePayment(paymentId, reversalId, ngày, lý do)` lúc duyệt đủ cấp.
 
 | Loại phiếu | Sau khi đảo |
 |---|---|
@@ -75,6 +75,8 @@ Phiếu gốc giữ trạng thái "đã ghi sổ".
 | Bảo hiểm, thuế TNCN | Số còn phải nộp của tháng tăng lại đúng số đó, lập phiếu nộp khác được ngay |
 
 **Khác chữ của DC-4:** yêu cầu viết "đợt chi trở lại chưa chi". Nếu xóa dấu đã chi thì đối chiếu lương ở một ngày nằm giữa lần chi và lần đảo sẽ sai. Vì vậy đợt cũ giữ lại làm lịch sử, tiền trả lại thành đợt mới. Người nhận tiền và bảng lương không thấy khác gì.
+
+Đợt chi bị đảo vẫn tính là "đã trả một phần": chi lại sang tháng khác tháng trả dự kiến thì ghi lý do chi muộn, như khi ngân hàng trả lại một người.
 
 Đảo xong hết các đợt chi và khoản nộp của tháng thì đảo được cả bảng lương.
 

@@ -21,6 +21,7 @@ import vn.mep.hr.PayableKind;
 import vn.mep.hr.PayrollBalances;
 import vn.mep.hr.SalaryPayable;
 import vn.mep.hr.SalaryPayee;
+import vn.mep.hr.SalaryReturn;
 import vn.mep.hr.WorkShift;
 import vn.mep.hr.WorkerIdentity;
 import vn.mep.hr.internal.PayrollMonths;
@@ -29,7 +30,9 @@ import vn.mep.hr.internal.calendar.WorkCalendar;
 import vn.mep.hr.internal.calendar.WorkCalendars;
 import vn.mep.hr.internal.payout.Contributions;
 import vn.mep.hr.internal.payout.PayeeLists;
+import vn.mep.hr.internal.payout.PaymentReversals;
 import vn.mep.hr.internal.payout.SalaryPayables;
+import vn.mep.hr.internal.payout.SalaryReturns;
 import vn.mep.hr.internal.pin.WorkerPins;
 
 /** Cài {@link HrApi} dưới RLS của tenant hiện tại: đọc nhân viên ở đây, phần bảng lương và chi lương ủy quyền cho {@link PayrollMonths}, {@link SalaryPayables}, {@link Contributions}. */
@@ -50,6 +53,8 @@ class EmployeeDirectory implements HrApi {
     private final SalaryPayables payables;
     private final Contributions contributions;
     private final PayeeLists payees;
+    private final PaymentReversals reversals;
+    private final SalaryReturns returns;
     private final WorkCalendars calendars;
     private final WorkerPins pins;
 
@@ -59,6 +64,8 @@ class EmployeeDirectory implements HrApi {
             SalaryPayables payables,
             Contributions contributions,
             PayeeLists payees,
+            PaymentReversals reversals,
+            SalaryReturns returns,
             WorkCalendars calendars,
             WorkerPins pins) {
         this.jdbc = jdbc;
@@ -66,6 +73,8 @@ class EmployeeDirectory implements HrApi {
         this.payables = payables;
         this.contributions = contributions;
         this.payees = payees;
+        this.reversals = reversals;
+        this.returns = returns;
         this.calendars = calendars;
         this.pins = pins;
     }
@@ -193,6 +202,42 @@ class EmployeeDirectory implements HrApi {
     public void settleContributions(
             UUID legalEntityId, YearMonth month, ContributionAmounts amounts, UUID paymentId, LocalDate paidOn) {
         contributions.settle(legalEntityId, month, amounts, paymentId, paidOn);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public Optional<String> paymentReversalProblem(UUID paymentId) {
+        return reversals.problem(paymentId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void reversePayment(UUID paymentId, UUID reversalId, LocalDate on, String reason) {
+        reversals.reverse(paymentId, reversalId, on, reason);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public List<SalaryReturn> openSalaryReturns() {
+        return returns.open();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public List<SalaryReturn> salaryReturns(Collection<UUID> payoutLineIds) {
+        return returns.find(payoutLineIds);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public List<SalaryReturn> claimSalaryReturns(Collection<UUID> payoutLineIds, UUID receiptId) {
+        return returns.claim(payoutLineIds, receiptId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void releaseSalaryReturns(UUID receiptId) {
+        returns.release(receiptId);
     }
 
     @Transactional(readOnly = true)

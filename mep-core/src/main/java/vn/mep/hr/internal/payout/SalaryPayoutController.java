@@ -133,7 +133,9 @@ public class SalaryPayoutController {
                                 masked(line.getAccountNo()),
                                 line.getAccountHolder(),
                                 line.getReturnedOn(),
-                                line.getReturnReason()))
+                                line.getReturnReason(),
+                                line.isAwaitsReceipt(),
+                                line.getReturnDocId()))
                         .toList());
     }
 
@@ -169,6 +171,7 @@ public class SalaryPayoutController {
 
     public record SalaryPayoutView(SalaryPayoutSummaryView payout, List<SalaryPayoutLineView> lines) {}
 
+    /** {@code returnDocId} là phiếu thu hoàn lương hoặc phiếu chi đảo; {@code awaitsReceipt} mà trống id là còn chờ phiếu thu. */
     public record SalaryPayoutLineView(
             UUID id,
             int lineNo,
@@ -179,5 +182,7 @@ public class SalaryPayoutController {
             @Nullable String accountNoMasked,
             @Nullable String accountHolder,
             @Nullable LocalDate returnedOn,
-            @Nullable String returnReason) {}
+            @Nullable String returnReason,
+            boolean awaitsReceipt,
+            @Nullable UUID returnDocId) {}
 }

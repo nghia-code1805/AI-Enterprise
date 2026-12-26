@@ -1,6 +1,7 @@
 package vn.mep.hr.internal.payout;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -121,6 +122,15 @@ public class SalaryAdvanceController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Hủy tạm ứng đã duyệt mà chưa chi. */
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<SalaryAdvanceView> cancel(
+            @PathVariable UUID id,
+            @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody SalaryAdvanceCancelRequest request) {
+        return withETag(service.cancel(id, ETags.parseIfMatch(ifMatch), request.reason()));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -174,6 +184,10 @@ public class SalaryAdvanceController {
                 advance.total(),
                 advance.getPaymentId(),
                 advance.getPaidOn(),
+                advance.getReturnedOn(),
+                advance.getCancelledOn(),
+                advance.getCancelledBy(),
+                advance.getCancelReason(),
                 lines,
                 Objects.requireNonNull(advance.getVersion(), "version"));
     }
@@ -194,11 +208,15 @@ public class SalaryAdvanceController {
     public record SalaryAdvanceCommentRequest(
             @Nullable @Size(max = 500) String comment) {}
 
+    /** Lý do dài 10–500 ký tự. */
+    public record SalaryAdvanceCancelRequest(
+            @NotBlank @Size(max = 500) String reason) {}
+
     public record SalaryAdvanceApproveRequest(
             @Nullable @Size(max = 500) String comment,
             @Nullable @Size(max = 500) String exceptionReason) {}
 
-    /** {@code paymentId} là phiếu chi đang giữ, {@code paidOn} có khi đã chi. */
+    /** {@code paymentId} là phiếu chi đang giữ, {@code paidOn} có khi đã chi, {@code returnedOn} khi phiếu chi bị đảo. */
     public record SalaryAdvanceView(
             UUID id,
             @Nullable String docNo,
@@ -211,6 +229,10 @@ public class SalaryAdvanceController {
             BigDecimal total,
             @Nullable UUID paymentId,
             @Nullable LocalDate paidOn,
+            @Nullable LocalDate returnedOn,
+            @Nullable LocalDate cancelledOn,
+            @Nullable UUID cancelledBy,
+            @Nullable String cancelReason,
             List<SalaryAdvanceLineView> lines,
             long version) {}
 

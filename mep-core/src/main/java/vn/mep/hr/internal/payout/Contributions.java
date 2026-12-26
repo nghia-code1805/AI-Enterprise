@@ -31,10 +31,13 @@ import vn.mep.platform.kernel.TenantContext;
 @Transactional(propagation = Propagation.MANDATORY)
 public class Contributions {
 
+    /** Số đã nộp, trừ các lần nộp đã đảo: dòng đảo mang số dương và trỏ về lần nộp gốc. */
     private static final String PAID = """
-            select coalesce(sum(social_insurance), 0) as si, coalesce(sum(health_insurance), 0) as hi,
-                coalesce(sum(unemployment_insurance), 0) as ui, coalesce(sum(union_fee), 0) as union_fee,
-                coalesce(sum(income_tax), 0) as tax
+            select coalesce(sum(case when reverses_payment_id is null then social_insurance else -social_insurance end), 0) as si,
+                coalesce(sum(case when reverses_payment_id is null then health_insurance else -health_insurance end), 0) as hi,
+                coalesce(sum(case when reverses_payment_id is null then unemployment_insurance else -unemployment_insurance end), 0) as ui,
+                coalesce(sum(case when reverses_payment_id is null then union_fee else -union_fee end), 0) as union_fee,
+                coalesce(sum(case when reverses_payment_id is null then income_tax else -income_tax end), 0) as tax
             from hr.contribution_payment
             """;
 
@@ -74,15 +77,7 @@ public class Contributions {
     /** @throws BusinessException {@code CONTRIBUTION_EXCEEDS} */
     public void settle(
             UUID legalEntityId, YearMonth month, ContributionAmounts amounts, UUID paymentId, LocalDate paidOn) {
-        // Khóa các bảng lương của tháng: hai phiếu nộp và việc đảo bảng lương xếp hàng ở đây.
-        jdbc.sql("""
-                        select id from hr.payroll where org_unit_id = :unit and pay_month = :month
-                        order by id for update
-                        """)
-                .param("unit", legalEntityId)
-                .param("month", month.atDay(1))
-                .query(UUID.class)
-                .list();
+        lockMonth(legalEntityId, month.atDay(1));
         requireWithin(due(legalEntityId, month), amounts);
         jdbc.sql("""
                         insert into hr.contribution_payment (id, tenant_id, org_unit_id, pay_month, social_insurance,
@@ -106,6 +101,55 @@ public class Contributions {
                 .param("actor", CurrentUser.require().userId())
                 .update();
         platform.notifyChange("hr.contribution_payment", paymentId);
+    }
+
+    /** Khóa các bảng lương của tháng: hai phiếu nộp, việc đảo phiếu nộp và việc đảo bảng lương xếp hàng ở đây. */
+    private void lockMonth(UUID legalEntityId, LocalDate month) {
+        jdbc.sql("""
+                        select id from hr.payroll where org_unit_id = :unit and pay_month = :month
+                        order by id for update
+                        """)
+                .param("unit", legalEntityId)
+                .param("month", month)
+                .query(UUID.class)
+                .list();
+    }
+
+    private record PaidMonth(UUID legalEntityId, LocalDate month) {}
+
+    /** Khóa tháng lương mà phiếu chi {@code paymentId} đã nộp bảo hiểm hoặc thuế. */
+    void lockMonthOf(UUID paymentId) {
+        PaidMonth paid = jdbc.sql("""
+                        select org_unit_id, pay_month from hr.contribution_payment
+                        where payment_id = :payment and reverses_payment_id is null
+                        """)
+                .param("payment", paymentId)
+                .query((rs, n) -> new PaidMonth(
+                        rs.getObject("org_unit_id", UUID.class), rs.getObject("pay_month", LocalDate.class)))
+                .optional()
+                .orElseThrow(() -> new IllegalStateException("Phiếu chi " + paymentId + " chưa trả khoản nào của hr."));
+        lockMonth(paid.legalEntityId(), paid.month());
+    }
+
+    /** Lần nộp bằng {@code paymentId} bị đảo ở ngày {@code on}: số còn phải nộp tăng lại đúng bằng số đã nộp. */
+    void reverse(UUID paymentId, UUID reversalId, LocalDate on) {
+        jdbc.sql("""
+                        insert into hr.contribution_payment (id, tenant_id, org_unit_id, pay_month, social_insurance,
+                            health_insurance, unemployment_insurance, union_fee, income_tax, payment_id,
+                            reverses_payment_id, paid_on, version, created_at, created_by, updated_at, updated_by)
+                        select :id, tenant_id, org_unit_id, pay_month, social_insurance, health_insurance,
+                            unemployment_insurance, union_fee, income_tax, :reversal, payment_id, :on, 0, :now, :actor,
+                            :now, :actor
+                        from hr.contribution_payment where payment_id = :payment and reverses_payment_id is null
+                        """)
+                .param("id", Ids.newId())
+                .param("reversal", reversalId)
+                .param("on", on)
+                .param("now", Timestamp.from(clock.instant()))
+                .param("actor", CurrentUser.require().userId())
+                .param("payment", paymentId)
+                .update();
+        platform.notifyChange("hr.contribution_payment", reversalId);
     }
 
     private static void requireWithin(ContributionAmounts due, ContributionAmounts amounts) {
@@ -143,7 +187,8 @@ public class Contributions {
                                            and (l.returned_on is null or l.returned_on > :date)), 0)
                              + coalesce((select sum(l.amount) from hr.salary_advance_line l
                                          join hr.salary_advance a on a.id = l.salary_advance_id
-                                         where a.paid_on <= :date), 0)
+                                         where a.paid_on <= :date
+                                           and (a.returned_on is null or a.returned_on > :date)), 0)
                         """).param("date", date).query(BigDecimal.class).single();
         ContributionAmounts contributed = jdbc.sql(PAID + "where paid_on <= :date")
                 .param("date", date)

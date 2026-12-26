@@ -24,7 +24,8 @@ import vn.mep.platform.kernel.RetentionClass;
 
 /**
  * Tạm ứng lương, ánh xạ {@code hr.salary_advance} (ADR 0059): chứng từ dừng ở "Đã duyệt". Tiền ra bằng phiếu chi loại {@code SALARY_ADVANCE};
- * bảng lương tự trừ khoản đã chi. {@code paymentId}, {@code paidOn} chỉ {@link SalaryPayables} ghi.
+ * bảng lương tự trừ khoản đã chi. {@code paymentId}, {@code paidOn} chỉ {@link SalaryPayables} ghi, {@code returnedOn} chỉ
+ * {@link PaymentReversals} ghi.
  */
 @Entity
 @Table(schema = "hr", name = "salary_advance")
@@ -52,6 +53,18 @@ public class SalaryAdvance extends DocumentEntity {
 
     @Column(name = "paid_on", insertable = false, updatable = false)
     private @Nullable LocalDate paidOn;
+
+    @Column(name = "returned_on", insertable = false, updatable = false)
+    private @Nullable LocalDate returnedOn;
+
+    @Column(name = "cancelled_on")
+    private @Nullable LocalDate cancelledOn;
+
+    @Column(name = "cancelled_by")
+    private @Nullable UUID cancelledBy;
+
+    @Column(name = "cancel_reason", length = 500)
+    private @Nullable String cancelReason;
 
     @OneToMany(mappedBy = "advance", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SalaryAdvanceLine> lines = new ArrayList<>();
@@ -132,6 +145,30 @@ public class SalaryAdvance extends DocumentEntity {
 
     public @Nullable LocalDate getPaidOn() {
         return paidOn;
+    }
+
+    /** Ngày phiếu chi bị đảo: tiền đã quay lại, bảng lương không trừ khoản này. */
+    public @Nullable LocalDate getReturnedOn() {
+        return returnedOn;
+    }
+
+    /** Ngày hủy tạm ứng đã duyệt mà chưa chi; số chứng từ giữ lại. */
+    public @Nullable LocalDate getCancelledOn() {
+        return cancelledOn;
+    }
+
+    public @Nullable UUID getCancelledBy() {
+        return cancelledBy;
+    }
+
+    public @Nullable String getCancelReason() {
+        return cancelReason;
+    }
+
+    void cancel(LocalDate on, UUID by, String reason) {
+        this.cancelledOn = on;
+        this.cancelledBy = by;
+        this.cancelReason = reason;
     }
 
     public BigDecimal total() {

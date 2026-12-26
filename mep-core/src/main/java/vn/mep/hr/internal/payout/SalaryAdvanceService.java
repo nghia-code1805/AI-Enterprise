@@ -1,6 +1,7 @@
 package vn.mep.hr.internal.payout;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -46,6 +48,8 @@ public class SalaryAdvanceService {
     private static final String CREATE = "hr.salary-advance:create";
     private static final String APPROVE = "hr.salary-advance:approve";
     private static final int MAX_VIOLATIONS = 200;
+    private static final int MIN_REASON = 10;
+    private static final int MAX_REASON = 500;
     private static final BigDecimal MAX_AMOUNT = BigDecimal.TEN.pow(15);
 
     private final SalaryAdvanceRepository advances;
@@ -56,6 +60,7 @@ public class SalaryAdvanceService {
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
+    private final Clock clock;
 
     SalaryAdvanceService(
             SalaryAdvanceRepository advances,
@@ -65,7 +70,8 @@ public class SalaryAdvanceService {
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
-            PlatformApi platform) {
+            PlatformApi platform,
+            Clock clock) {
         this.advances = advances;
         this.staff = staff;
         this.contracts = contracts;
@@ -74,6 +80,7 @@ public class SalaryAdvanceService {
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.platform = platform;
+        this.clock = clock;
     }
 
     @PreAuthorize("hasAuthority('hr.salary-advance:read')")
@@ -181,6 +188,37 @@ public class SalaryAdvanceService {
         requireScope(APPROVE, advance.getOrgUnitId());
         ETags.requireVersion(advance, expectedVersion);
         lifecycle.returnToDraft(advance, comment);
+        return saved(advance);
+    }
+
+    /**
+     * Hủy tạm ứng đã duyệt mà chưa chi (ADR 0067): chưa có tiền ra nên không cần duyệt lại. Chứng từ và số của nó giữ nguyên.
+     *
+     * @throws BusinessException {@code VALIDATION}, {@code CONFLICT}, {@code PAYABLE_NOT_OPEN} khi chưa duyệt, đã hủy, đã chi hoặc phiếu
+     *     chi đang giữ
+     */
+    @PreAuthorize("hasAuthority('hr.salary-advance:approve')")
+    @Transactional
+    public SalaryAdvance cancel(UUID id, long expectedVersion, @Nullable String reason) {
+        String text = reason == null ? "" : reason.strip();
+        if (text.length() < MIN_REASON || text.length() > MAX_REASON) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION,
+                    "Yêu cầu hủy tạm ứng không hợp lệ.",
+                    List.of(new FieldViolation(
+                            "reason", "Lý do hủy dài từ " + MIN_REASON + " đến " + MAX_REASON + " ký tự.")));
+        }
+        SalaryAdvance advance = advances.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(APPROVE, advance.getOrgUnitId());
+        ETags.requireVersion(advance, expectedVersion);
+        if (advance.getStatus() != DocumentStatus.APPROVED
+                || advance.getCancelledOn() != null
+                || advance.getPaymentId() != null) {
+            throw new BusinessException(
+                    HrErrorCode.PAYABLE_NOT_OPEN,
+                    "Chỉ hủy được tạm ứng đã duyệt, chưa chi và không phiếu chi nào đang giữ. Đã chi thì đảo phiếu chi.");
+        }
+        advance.cancel(LocalDate.now(clock), CurrentUser.require().userId(), text);
         return saved(advance);
     }
 

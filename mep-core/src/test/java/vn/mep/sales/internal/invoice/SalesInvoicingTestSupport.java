@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.accounting.internal.gl.FiscalPeriodService;
 import vn.mep.finance.internal.cash.CashAccountService;
 import vn.mep.finance.internal.cash.CashKind;
+import vn.mep.finance.internal.receipt.ReceiptKind;
 import vn.mep.finance.internal.receipt.ReceiptService;
 import vn.mep.inventory.MoveType;
 import vn.mep.inventory.internal.movement.StockMove;
@@ -314,13 +315,15 @@ public abstract class SalesInvoicingTestSupport {
                                 c.org(),
                                 DAY,
                                 cash,
+                                ReceiptKind.CUSTOMER,
                                 c.customer(),
                                 "Người nộp",
                                 new BigDecimal(amount),
                                 "Thu tiền hóa đơn",
                                 null,
                                 List.of(new ReceiptService.Allocation(
-                                        "SALES_INVOICE", invoice, new BigDecimal(amount))))),
+                                        "SALES_INVOICE", invoice, new BigDecimal(amount))),
+                                List.of())),
                         TREASURER)
                 .requireId();
         as(c, c.maker(), () -> receipts.submit(receipt, null), TREASURER);

@@ -65,7 +65,7 @@ import vn.mep.platform.kernel.StepUp;
  *   <li>Duyệt đủ cấp thì phiếu {@code APPROVED}, được cấp số và cùng transaction phát sự kiện {@link SupplierPaymentMade}. Bút
  *       toán do bộ hạch toán của {@code accounting} ghi sau đó (outbox); phiếu sang {@code POSTED} qua
  *       {@link PaymentPostingTarget}. Module này không ghi sổ cái. Chi sai thì lập phiếu đảo
- *       ({@link #reverse}, ADR 0067), hiện mới cho phiếu trả nhà cung cấp.</li>
+ *       ({@link #reverse}, ADR 0067).</li>
  *   <li>Bốn loại trả lương, tạm ứng, bảo hiểm, thuế ({@link PaymentKind}, ADR 0059) theo {@link PayrollPaymentRules} thay cho luật nhà cung cấp ở
  *       trên, và phát {@link SalaryPaid} (FIN-SAL).</li>
  * </ul>
@@ -322,6 +322,9 @@ public class PaymentService {
         Payment saved = payments.saveAndFlush(payment);
         if (status == DocumentStatus.APPROVED) {
             if (original != null) {
+                if (!toSupplier) {
+                    payrollRules.reverse(saved, original);
+                }
                 platform.publish(PaymentReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, original));
             } else if (toSupplier) {
                 platform.publish(SupplierPaymentMade.EVENT_TYPE, TOPIC, id, event(saved));
@@ -354,7 +357,7 @@ public class PaymentService {
     }
 
     /**
-     * Lập phiếu đảo nháp của phiếu chi nhà cung cấp đã ghi sổ (ADR 0067): chép nguyên nội dung, chỉ khác ngày và diễn giải. Xếp hàng
+     * Lập phiếu đảo nháp của phiếu chi đã ghi sổ (ADR 0067): chép nguyên nội dung, chỉ khác ngày và diễn giải. Xếp hàng
      * cùng khóa với việc lập lệnh chuyển tiền, nên một phiếu không vừa bị đảo vừa được gửi đi.
      *
      * @throws BusinessException {@code NOT_FOUND}, {@code VALIDATION}, {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}
@@ -383,10 +386,6 @@ public class PaymentService {
 
     /** Gọi dưới khóa {@code BANK_SETTLEMENT}: lệnh chuyển tiền và sao kê không đổi giữa lúc kiểm và lúc ghi. */
     private void requireReversible(Payment original) {
-        if (original.getKind() != PaymentKind.SUPPLIER) {
-            throw Reversals.notReversible("Phiếu " + original.getDocNo()
-                    + " trả lương, bảo hiểm hoặc thuế; hiện mới đảo được phiếu trả nhà cung cấp.");
-        }
         reversals.requireReversible(original);
         transfers.of(original.requireId()).ifPresent(transfer -> {
             throw Reversals.notReversible("Phiếu " + original.getDocNo() + " nằm trong lệnh chuyển tiền "
@@ -396,6 +395,9 @@ public class PaymentService {
                                     + " chưa trả phiếu này."
                             : " chưa xuất tệp. Hủy lệnh đó trước."));
         });
+        if (original.getKind() != PaymentKind.SUPPLIER) {
+            payrollRules.requireReversible(original);
+        }
     }
 
     private static PaymentReversed reversalEvent(Payment payment, UUID original) {

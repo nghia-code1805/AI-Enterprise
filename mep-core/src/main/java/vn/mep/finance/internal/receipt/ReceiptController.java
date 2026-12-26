@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.hr.SalaryReturn;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -132,6 +133,12 @@ public class ReceiptController {
                 .body(view(reversal));
     }
 
+    /** Lương ngân hàng đã trả lại mà chưa có phiếu thu; không có tên người. */
+    @GetMapping("/salary-returns")
+    public List<SalaryReturn> salaryReturns() {
+        return service.openSalaryReturns();
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -142,7 +149,8 @@ public class ReceiptController {
                 Objects.requireNonNull(request.orgUnitId(), "orgUnitId"),
                 Objects.requireNonNull(request.docDate(), "docDate"),
                 Objects.requireNonNull(request.cashAccountId(), "cashAccountId"),
-                Objects.requireNonNull(request.customerId(), "customerId"),
+                request.kind() == null ? ReceiptKind.CUSTOMER : request.kind(),
+                request.customerId(),
                 request.payerName().strip(),
                 Objects.requireNonNull(request.amount(), "amount"),
                 request.description().strip(),
@@ -154,7 +162,8 @@ public class ReceiptController {
                                 line.settleDocType().strip(),
                                 Objects.requireNonNull(line.settleDocId(), "settleDocId"),
                                 Objects.requireNonNull(line.amount(), "amount")))
-                        .toList());
+                        .toList(),
+                request.salaryReturnIds() == null ? List.of() : request.salaryReturnIds());
     }
 
     private static ResponseEntity<ReceiptView> withETag(Receipt receipt) {
@@ -169,6 +178,7 @@ public class ReceiptController {
                 receipt.getOrgUnitId(),
                 receipt.getStatus(),
                 receipt.getCashAccountId(),
+                receipt.getKind(),
                 receipt.getCustomerId(),
                 receipt.getPayerName(),
                 receipt.getAmount(),
@@ -186,6 +196,7 @@ public class ReceiptController {
                 receipt.getOrgUnitId(),
                 receipt.getStatus(),
                 receipt.getCashAccountId(),
+                receipt.getKind(),
                 receipt.getCustomerId(),
                 receipt.getPayerName(),
                 receipt.getAmount(),
@@ -196,22 +207,35 @@ public class ReceiptController {
                         .map(line -> new ReceiptLineView(
                                 line.getLineNo(), line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
                         .toList(),
+                receipt.sortedSalaryLines().stream()
+                        .map(line -> new ReceiptSalaryLineView(
+                                line.getLineNo(),
+                                line.getPayoutLineId(),
+                                line.getPayrollNo(),
+                                line.getAccountSuffix(),
+                                line.getAmount()))
+                        .toList(),
                 receipt.getReversalOfId(),
                 receipt.getReversedById(),
                 Objects.requireNonNull(receipt.getVersion(), "version"));
     }
 
-    /** Thân của lập và sửa phiếu nháp. */
+    /**
+     * Thân của lập và sửa phiếu nháp. {@code kind} trống là thu tiền khách hàng, khi đó {@code customerId} bắt buộc. Phiếu hoàn lương nêu các
+     * khoản ở {@code salaryReturnIds} và để {@code lines} rỗng.
+     */
     public record ReceiptWriteRequest(
             @NotNull UUID orgUnitId,
             @NotNull LocalDate docDate,
             @NotNull UUID cashAccountId,
-            @NotNull UUID customerId,
+            @Nullable ReceiptKind kind,
+            @Nullable UUID customerId,
             @NotBlank @Size(max = 200) String payerName,
             @NotNull BigDecimal amount,
             @NotBlank @Size(max = 1000) String description,
             @Nullable @Size(max = 100) String bankRef,
-            @NotNull @Size(max = 200) List<@NotNull @Valid ReceiptAllocationRequest> lines) {}
+            @NotNull @Size(max = 200) List<@NotNull @Valid ReceiptAllocationRequest> lines,
+            @Nullable @Size(max = 5000) List<@NotNull UUID> salaryReturnIds) {}
 
     /** Một dòng phân bổ: chứng từ công nợ được đóng và số tiền đóng. */
     public record ReceiptAllocationRequest(
@@ -238,7 +262,8 @@ public class ReceiptController {
             UUID orgUnitId,
             DocumentStatus status,
             UUID cashAccountId,
-            UUID customerId,
+            ReceiptKind kind,
+            @Nullable UUID customerId,
             String payerName,
             BigDecimal amount,
             String description,
@@ -248,6 +273,14 @@ public class ReceiptController {
 
     public record ReceiptLineView(int lineNo, String settleDocType, UUID settleDocId, BigDecimal amount) {}
 
+    /** Một khoản lương bị trả lại; {@code accountSuffix} là bốn số cuối tài khoản nhận. */
+    public record ReceiptSalaryLineView(
+            int lineNo,
+            UUID payoutLineId,
+            String payrollNo,
+            @Nullable String accountSuffix,
+            BigDecimal amount) {}
+
     public record ReceiptView(
             UUID id,
             @Nullable String docNo,
@@ -255,13 +288,15 @@ public class ReceiptController {
             UUID orgUnitId,
             DocumentStatus status,
             UUID cashAccountId,
-            UUID customerId,
+            ReceiptKind kind,
+            @Nullable UUID customerId,
             String payerName,
             BigDecimal amount,
             BigDecimal unallocatedAmount,
             String description,
             @Nullable String bankRef,
             List<ReceiptLineView> lines,
+            List<ReceiptSalaryLineView> salaryLines,
             @Nullable UUID reversalOfId,
             @Nullable UUID reversedById,
             long version) {}

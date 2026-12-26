@@ -35,3 +35,7 @@ Phương án đã loại:
 - Lương, bảo hiểm, thuế còn nợ từ trước ngày chuyển đổi trả bằng phiếu kế toán, vì không có bảng lương nào ở MEP để đối chiếu.
 - FIN-SAL là loại sự kiện mới nên bản phát hành dừng core-worker cũ trước.
 - Xem lại khi: kết nối ngân hàng ở GĐ 5.
+
+## Cập nhật 2026-12-26
+
+[ADR 0067](0067-dao-chung-tu-hach-toan-theo-su-kien.md) thay cách làm ở mục "Hệ quả": tiền ngân hàng trả lại nay có phiếu thu hoàn lương (FIN-SAL-RET), không cần phiếu kế toán ghi tay. Phiếu chi lương, tạm ứng, bảo hiểm, thuế đảo được; tạm ứng đã duyệt mà chưa chi thì hủy được.

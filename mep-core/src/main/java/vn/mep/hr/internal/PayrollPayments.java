@@ -37,7 +37,7 @@ public class PayrollPayments {
             jdbc.sql("""
                             select l.id, l.employee_id, l.amount
                             from hr.salary_advance_line l join hr.salary_advance a on a.id = l.salary_advance_id
-                            where a.org_unit_id = :unit and a.paid_on <= :to and l.deducted_payroll_id is null
+                            where a.org_unit_id = :unit and a.paid_on <= :to and a.returned_on is null and l.deducted_payroll_id is null
                               and l.employee_id in (:employees)
                             order by l.id
                             """)
@@ -64,16 +64,27 @@ public class PayrollPayments {
         if (advanceLineIds.isEmpty()) {
             return;
         }
+        // Xếp hàng với việc đảo phiếu chi tạm ứng: đảo xong trước thì dòng không còn để trừ.
+        jdbc.sql("""
+                        select a.id from hr.salary_advance a
+                        where a.id in (select salary_advance_id from hr.salary_advance_line where id in (:lines))
+                        order by a.id for share
+                        """)
+                .param("lines", Set.copyOf(advanceLineIds))
+                .query(UUID.class)
+                .list();
         int changed = jdbc.sql("""
                         update hr.salary_advance_line set deducted_payroll_id = :payroll
                         where id in (:lines) and deducted_payroll_id is null
+                          and salary_advance_id in (select id from hr.salary_advance where returned_on is null)
                         """)
                 .param("payroll", payrollId)
                 .param("lines", Set.copyOf(advanceLineIds))
                 .update();
         if (changed != advanceLineIds.size()) {
             throw new BusinessException(
-                    HrErrorCode.PAYROLL_STALE, "Bảng lương khác vừa trừ tạm ứng của người ở đây: tính lại rồi trình.");
+                    HrErrorCode.PAYROLL_STALE,
+                    "Bảng lương khác vừa trừ tạm ứng của người ở đây, hoặc phiếu chi tạm ứng vừa bị đảo: tính lại rồi trình.");
         }
     }
 
@@ -101,12 +112,14 @@ public class PayrollPayments {
         if (inPayout) {
             throw new BusinessException(
                     HrErrorCode.PAYROLL_PAID,
-                    "Bảng lương đã có đợt chi: hủy đợt chi chưa trả; đã trả thì điều chỉnh ở khoản truy lĩnh, truy thu của"
-                            + " tháng sau.");
+                    "Bảng lương đã có đợt chi: hủy đợt chi chưa trả; đã trả thì đảo phiếu chi, hoặc điều chỉnh ở khoản truy"
+                            + " lĩnh, truy thu của tháng sau.");
         }
         boolean contributed = jdbc.sql("""
-                        select exists (select 1 from hr.contribution_payment
-                                       where org_unit_id = :unit and pay_month = :month)
+                        select exists (select 1 from hr.contribution_payment c
+                                       where c.org_unit_id = :unit and c.pay_month = :month and c.reverses_payment_id is null
+                                         and not exists (select 1 from hr.contribution_payment r
+                                                         where r.reverses_payment_id = c.payment_id))
                         """)
                 .param("unit", legalEntityId)
                 .param("month", month.atDay(1))
@@ -115,7 +128,8 @@ public class PayrollPayments {
         if (contributed) {
             throw new BusinessException(
                     HrErrorCode.PAYROLL_PAID,
-                    "Bảo hiểm hoặc thuế của tháng đã nộp: điều chỉnh ở khoản truy lĩnh, truy thu của tháng sau.");
+                    "Bảo hiểm hoặc thuế của tháng đã nộp: đảo phiếu nộp, hoặc điều chỉnh ở khoản truy lĩnh, truy thu của tháng"
+                            + " sau.");
         }
     }
 }

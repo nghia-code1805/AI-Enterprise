@@ -19,11 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.finance.events.CustomerPaymentReceived;
 import vn.mep.finance.events.CustomerPaymentReceived.SettledLine;
 import vn.mep.finance.events.ReceiptReversed;
+import vn.mep.finance.events.SalaryReturned;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashAccountStatus;
+import vn.mep.hr.HrApi;
+import vn.mep.hr.SalaryReturn;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
@@ -73,6 +76,8 @@ public class ReceiptService {
     private final PlatformApi platform;
     private final Reversals reversals;
     private final StepUp stepUp;
+    private final SalaryReturnRules salaryRules;
+    private final HrApi hr;
 
     ReceiptService(
             ReceiptRepository receipts,
@@ -82,7 +87,9 @@ public class ReceiptService {
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
             Reversals reversals,
-            StepUp stepUp) {
+            StepUp stepUp,
+            SalaryReturnRules salaryRules,
+            HrApi hr) {
         this.receipts = receipts;
         this.cashAccounts = cashAccounts;
         this.lifecycle = lifecycle;
@@ -91,6 +98,8 @@ public class ReceiptService {
         this.platform = platform;
         this.reversals = reversals;
         this.stepUp = stepUp;
+        this.salaryRules = salaryRules;
+        this.hr = hr;
     }
 
     /** Chứng từ công nợ được đóng bởi một dòng của phiếu. */
@@ -103,27 +112,35 @@ public class ReceiptService {
         }
     }
 
-    /** Nội dung của phiếu nháp khi lập hoặc sửa. */
+    /**
+     * Nội dung của phiếu nháp khi lập hoặc sửa.
+     *
+     * @param customerId      bắt buộc với phiếu thu tiền khách hàng, trống với phiếu hoàn lương
+     * @param salaryReturnIds các khoản lương bị trả lại; chỉ có ở phiếu hoàn lương
+     */
     public record ReceiptContent(
             UUID orgUnitId,
             LocalDate docDate,
             UUID cashAccountId,
-            UUID customerId,
+            ReceiptKind kind,
+            @Nullable UUID customerId,
             String payerName,
             BigDecimal amount,
             String description,
             @Nullable String bankRef,
-            List<Allocation> lines) {
+            List<Allocation> lines,
+            List<UUID> salaryReturnIds) {
 
         public ReceiptContent {
             Objects.requireNonNull(orgUnitId, "orgUnitId");
             Objects.requireNonNull(docDate, "docDate");
             Objects.requireNonNull(cashAccountId, "cashAccountId");
-            Objects.requireNonNull(customerId, "customerId");
+            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(payerName, "payerName");
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(description, "description");
             lines = List.copyOf(lines);
+            salaryReturnIds = List.copyOf(salaryReturnIds);
         }
     }
 
@@ -166,8 +183,8 @@ public class ReceiptService {
     @PreAuthorize("hasAuthority('finance.receipt:create')")
     @Transactional
     public Receipt create(ReceiptContent content) {
-        List<ReceiptLine.Content> lines = checked(content);
-        Receipt saved = receipts.saveAndFlush(new Receipt(header(content), lines));
+        Lines lines = checked(content);
+        Receipt saved = receipts.saveAndFlush(new Receipt(header(content), lines.allocations(), lines.salary()));
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
     }
@@ -192,9 +209,17 @@ public class ReceiptService {
                     DocumentErrorCode.DOCUMENT_INVALID_STATE,
                     "Phiếu đảo không sửa được; xóa phiếu đảo còn nháp rồi lập lại.");
         }
-        List<ReceiptLine.Content> lines = checked(content);
+        if (receipt.getKind() != content.kind()) {
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION,
+                    "Phiếu thu không hợp lệ.",
+                    List.of(new FieldViolation(
+                            "kind", "Loại phiếu thu không đổi sau khi lập; xóa phiếu nháp rồi lập lại.")));
+        }
+        Lines lines = checked(content);
         receipt.changeHeader(header(content));
-        receipt.replaceLines(lines);
+        receipt.replaceLines(lines.allocations());
+        receipt.replaceSalaryLines(lines.salary());
         Receipt saved = receipts.saveAndFlush(receipt);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -253,10 +278,16 @@ public class ReceiptService {
         DocumentStatus status = lifecycle.approve(receipt, comment, exceptionReason);
         Receipt saved = receipts.saveAndFlush(receipt);
         if (status == DocumentStatus.APPROVED) {
-            if (saved.getReversalOfId() == null) {
-                platform.publish(CustomerPaymentReceived.EVENT_TYPE, TOPIC, id, event(saved));
+            UUID original = saved.getReversalOfId();
+            if (original != null) {
+                if (saved.getKind() == ReceiptKind.SALARY_RETURN) {
+                    salaryRules.release(original);
+                }
+                platform.publish(ReceiptReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, original));
+            } else if (saved.getKind() == ReceiptKind.SALARY_RETURN) {
+                platform.publish(SalaryReturned.EVENT_TYPE, TOPIC, id, salaryEvent(saved));
             } else {
-                platform.publish(ReceiptReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, saved.getReversalOfId()));
+                platform.publish(CustomerPaymentReceived.EVENT_TYPE, TOPIC, id, event(saved));
             }
         }
         platform.notifyChange(TOPIC, id);
@@ -274,6 +305,9 @@ public class ReceiptService {
         Receipt receipt = find(id);
         ETags.requireVersion(receipt, expectedVersion);
         lifecycle.returnToDraft(receipt, comment);
+        if (receipt.getKind() == ReceiptKind.SALARY_RETURN && receipt.getReversalOfId() == null) {
+            salaryRules.release(id);
+        }
         Receipt saved = receipts.saveAndFlush(receipt);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -301,15 +335,41 @@ public class ReceiptService {
         return loaded(saved);
     }
 
+    /** Lương ngân hàng đã trả lại mà chưa có phiếu thu, để chọn khi lập phiếu; không có tên người (ADR 0067). */
+    @PreAuthorize("hasAuthority('finance.receipt:create')")
+    @Transactional(readOnly = true)
+    public List<SalaryReturn> openSalaryReturns() {
+        return hr.openSalaryReturns();
+    }
+
     @PreAuthorize("hasAuthority('finance.receipt:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
         return lifecycle.history(find(id));
     }
 
+    /** Dòng của phiếu đã chuẩn hóa: mỗi loại phiếu dùng một danh sách. */
+    private record Lines(List<ReceiptLine.Content> allocations, List<ReceiptSalaryLine.Content> salary) {}
+
     /** Kiểm dạng và tham chiếu của nội dung; trả các dòng đã chuẩn hóa. */
-    private List<ReceiptLine.Content> checked(ReceiptContent content) {
+    private Lines checked(ReceiptContent content) {
+        if (content.kind() == ReceiptKind.SALARY_RETURN) {
+            if (!isPositiveVnd(content.amount())) {
+                throw new BusinessException(
+                        CommonErrorCode.VALIDATION,
+                        "Phiếu thu không hợp lệ.",
+                        List.of(new FieldViolation("amount", "Số tiền thu là số VND nguyên dương.")));
+            }
+            return new Lines(List.of(), salaryRules.checked(content));
+        }
         List<FieldViolation> violations = new ArrayList<>();
+        UUID customerId = content.customerId();
+        if (customerId == null) {
+            violations.add(new FieldViolation("customerId", "Chọn khách hàng."));
+        }
+        if (!content.salaryReturnIds().isEmpty()) {
+            violations.add(new FieldViolation("salaryReturnIds", "Chỉ phiếu thu hoàn lương mới có khoản lương."));
+        }
         if (!isPositiveVnd(content.amount())) {
             violations.add(new FieldViolation("amount", "Số tiền thu là số VND nguyên dương."));
         }
@@ -332,7 +392,7 @@ public class ReceiptService {
                 violations.add(new FieldViolation(field + ".amount", "Số tiền đóng là số VND nguyên dương."));
             }
         }
-        if (!violations.isEmpty()) {
+        if (customerId == null || !violations.isEmpty()) {
             throw new BusinessException(CommonErrorCode.VALIDATION, "Phiếu thu không hợp lệ.", violations);
         }
         if (allocated.compareTo(content.amount()) > 0) {
@@ -341,16 +401,20 @@ public class ReceiptService {
                     "Tổng số tiền đóng vào chứng từ công nợ vượt số tiền thu.",
                     List.of(new FieldViolation("lines", "Tổng phân bổ không được vượt số tiền thu.")));
         }
-        requireUsable(content.orgUnitId(), content.cashAccountId(), content.customerId());
-        return content.lines().stream()
-                .map(line -> new ReceiptLine.Content(line.settleDocType(), line.settleDocId(), line.amount()))
-                .toList();
+        requireUsable(content.orgUnitId(), content.cashAccountId(), customerId);
+        return new Lines(
+                content.lines().stream()
+                        .map(line -> new ReceiptLine.Content(line.settleDocType(), line.settleDocId(), line.amount()))
+                        .toList(),
+                List.of());
     }
 
     /** Phiếu thường: tham chiếu còn dùng được. Phiếu đảo: phiếu gốc còn đảo được, không xét quỹ và khách hàng (TK-117). */
     private void requireProceedable(Receipt receipt) {
         UUID original = receipt.getReversalOfId();
-        if (original == null) {
+        if (original == null && receipt.getKind() == ReceiptKind.SALARY_RETURN) {
+            salaryRules.claim(receipt);
+        } else if (original == null) {
             requireUsable(receipt);
         } else {
             reversals.requireReversible(find(original));
@@ -368,7 +432,7 @@ public class ReceiptService {
     }
 
     private void requireUsable(Receipt receipt) {
-        requireUsable(receipt.getOrgUnitId(), receipt.getCashAccountId(), receipt.getCustomerId());
+        requireUsable(receipt.getOrgUnitId(), receipt.getCashAccountId(), customerOf(receipt));
     }
 
     /** Quỹ đang dùng (giữ khóa chia sẻ tới hết transaction) và cùng đơn vị với phiếu; khách hàng và đơn vị đang dùng. */
@@ -393,20 +457,39 @@ public class ReceiptService {
         }
     }
 
-    private CustomerPaymentReceived event(Receipt receipt) {
-        CashAccount cashAccount = cashAccounts
+    private static UUID customerOf(Receipt receipt) {
+        return Objects.requireNonNull(receipt.getCustomerId(), "customerId");
+    }
+
+    private CashAccount cashAccountOf(Receipt receipt) {
+        return cashAccounts
                 .findById(receipt.getCashAccountId())
                 .orElseThrow(
                         () -> new IllegalStateException("Phiếu thu " + receipt.requireId() + " trỏ tới quỹ không có."));
+    }
+
+    private SalaryReturned salaryEvent(Receipt receipt) {
+        return new SalaryReturned(
+                CustomerPaymentReceived.DOCUMENT_TYPE,
+                receipt.requireId(),
+                receipt.getDocNo(),
+                receipt.getDocDate(),
+                receipt.getOrgUnitId(),
+                receipt.getCashAccountId(),
+                cashAccountOf(receipt).getLedgerAccountCode(),
+                receipt.getAmount());
+    }
+
+    private CustomerPaymentReceived event(Receipt receipt) {
         return new CustomerPaymentReceived(
                 CustomerPaymentReceived.DOCUMENT_TYPE,
                 receipt.requireId(),
                 receipt.getDocNo(),
                 receipt.getDocDate(),
                 receipt.getOrgUnitId(),
-                receipt.getCustomerId(),
+                customerOf(receipt),
                 receipt.getCashAccountId(),
-                cashAccount.getLedgerAccountCode(),
+                cashAccountOf(receipt).getLedgerAccountCode(),
                 receipt.getAmount(),
                 receipt.unallocatedAmount(),
                 settled(receipt, JOURNAL_VOUCHER),
@@ -430,6 +513,7 @@ public class ReceiptService {
                 content.orgUnitId(),
                 content.docDate(),
                 content.cashAccountId(),
+                content.kind(),
                 content.customerId(),
                 content.payerName(),
                 content.amount(),
@@ -443,6 +527,7 @@ public class ReceiptService {
 
     private Receipt loaded(Receipt receipt) {
         receipt.sortedLines();
+        receipt.sortedSalaryLines();
         receipt.showReversedBy(receipts.findByReversalOfId(receipt.requireId())
                 .map(Receipt::requireId)
                 .orElse(null));
