@@ -102,6 +102,7 @@ Từ lúc nhân sự ghi trả lại tới lúc phiếu thu vào sổ, đối ch
 - Phiếu đang có phiếu đảo, kể cả nháp, và bản thân phiếu đảo không vào được lệnh chuyển tiền.
 - Lập phiếu đảo và lập lệnh chuyển tiền xếp hàng ở cùng một khóa, nên không có chuyện vừa đảo vừa gửi đi.
 - Phiếu gốc và phiếu đảo do gõ nhầm, tiền không hề chạy: cả hai không khớp sao kê. Danh sách gợi ý có dấu "đã đảo".
+- Mỗi loại phiếu một quyền xem: người chỉ xem được phiếu chi thì ở dòng tiền vào chỉ thấy phiếu chi đảo, không thấy phiếu thu. Không xem được loại nào thì `403`.
 
 ## 9. Quyết định đã duyệt
 

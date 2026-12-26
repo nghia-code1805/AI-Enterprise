@@ -3,8 +3,10 @@ package vn.mep.finance.internal.receipt;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -16,7 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.finance.events.CustomerPaymentReceived;
 import vn.mep.finance.events.CustomerPaymentReceived.SettledLine;
+import vn.mep.finance.events.ReceiptReversed;
 import vn.mep.finance.internal.FinanceErrorCode;
+import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashAccountStatus;
@@ -31,6 +35,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.StepUp;
 
 /**
  * Phiếu thu tiền khách hàng FIN-RCV (ADR 0035, mục 4.1 và 6 của đặc tả): lập, sửa, xóa nháp, trình
@@ -41,7 +46,7 @@ import vn.mep.platform.kernel.OrgUnitDirectory;
  *   <li>Duyệt đủ cấp thì phiếu {@code APPROVED}, được cấp số và cùng transaction phát sự kiện
  *       {@link CustomerPaymentReceived}. Bút toán do bộ hạch toán của {@code accounting} ghi sau đó (outbox); phiếu sang
  *       {@code POSTED} khi bút toán ghi xong ({@link ReceiptPostingTarget}). Module này không ghi sổ cái.</li>
- *   <li>Phiếu đã ghi sổ không sửa, không xóa. Phiếu đảo chưa có (ADR 0035): thu sai thì kế toán lập phiếu kế toán điều chỉnh.</li>
+ *   <li>Phiếu đã ghi sổ không sửa, không xóa. Sai thì lập phiếu đảo ({@link #reverse}, ADR 0067).</li>
  * </ul>
  */
 @Service
@@ -66,6 +71,8 @@ public class ReceiptService {
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
+    private final Reversals reversals;
+    private final StepUp stepUp;
 
     ReceiptService(
             ReceiptRepository receipts,
@@ -73,13 +80,17 @@ public class ReceiptService {
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
-            PlatformApi platform) {
+            PlatformApi platform,
+            Reversals reversals,
+            StepUp stepUp) {
         this.receipts = receipts;
         this.cashAccounts = cashAccounts;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.platform = platform;
+        this.reversals = reversals;
+        this.stepUp = stepUp;
     }
 
     /** Chứng từ công nợ được đóng bởi một dòng của phiếu. */
@@ -130,9 +141,15 @@ public class ReceiptService {
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
+        Page<Receipt> page = status == null
                 ? receipts.findByDocDateBetween(from, to, pageable)
                 : receipts.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Map<UUID, UUID> reversed = new HashMap<>();
+        receipts.findByReversalOfIdIn(page.map(Receipt::requireId).getContent())
+                .forEach(reversal ->
+                        reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
+        page.forEach(receipt -> receipt.showReversedBy(reversed.get(receipt.requireId())));
+        return page;
     }
 
     @PreAuthorize("hasAuthority('finance.receipt:read')")
@@ -170,6 +187,11 @@ public class ReceiptService {
         if (receipt.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa được phiếu thu còn nháp.");
         }
+        if (receipt.getReversalOfId() != null) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE,
+                    "Phiếu đảo không sửa được; xóa phiếu đảo còn nháp rồi lập lại.");
+        }
         List<ReceiptLine.Content> lines = checked(content);
         receipt.changeHeader(header(content));
         receipt.replaceLines(lines);
@@ -205,7 +227,7 @@ public class ReceiptService {
     @Transactional
     public Receipt submit(UUID id, @Nullable String comment) {
         Receipt receipt = loaded(find(id));
-        requireUsable(receipt);
+        requireProceedable(receipt);
         lifecycle.submit(receipt, comment);
         Receipt saved = receipts.saveAndFlush(receipt);
         platform.notifyChange(TOPIC, id);
@@ -224,11 +246,18 @@ public class ReceiptService {
         Receipt receipt = find(id);
         ETags.requireVersion(receipt, expectedVersion);
         loaded(receipt);
-        requireUsable(receipt);
+        if (receipt.getReversalOfId() != null) {
+            stepUp.require();
+        }
+        requireProceedable(receipt);
         DocumentStatus status = lifecycle.approve(receipt, comment, exceptionReason);
         Receipt saved = receipts.saveAndFlush(receipt);
         if (status == DocumentStatus.APPROVED) {
-            platform.publish(CustomerPaymentReceived.EVENT_TYPE, TOPIC, id, event(saved));
+            if (saved.getReversalOfId() == null) {
+                platform.publish(CustomerPaymentReceived.EVENT_TYPE, TOPIC, id, event(saved));
+            } else {
+                platform.publish(ReceiptReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, saved.getReversalOfId()));
+            }
         }
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -247,6 +276,28 @@ public class ReceiptService {
         lifecycle.returnToDraft(receipt, comment);
         Receipt saved = receipts.saveAndFlush(receipt);
         platform.notifyChange(TOPIC, id);
+        return loaded(saved);
+    }
+
+    /**
+     * Lập phiếu đảo nháp của phiếu đã ghi sổ (ADR 0067): chép nguyên nội dung, chỉ khác ngày và diễn giải. Phiếu đảo đi hết đường trình,
+     * duyệt như phiếu thường, duyệt thì cần đăng nhập hai lớp.
+     *
+     * @throws BusinessException {@code NOT_FOUND}, {@code VALIDATION}, {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}
+     */
+    @PreAuthorize("hasAuthority('finance.receipt:create')")
+    @Transactional
+    public Receipt reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
+        Receipt original = receipts.findForUpdate(id).orElseThrow(() -> notFound(id));
+        Reversals.Request request = reversals.checked(original, docDate, reason);
+        reversals.requireReversible(original);
+        receipts.findByReversalOfId(id).ifPresent(existing -> {
+            throw Reversals.alreadyReversed(original, existing.requireId());
+        });
+        Receipt saved = receipts.saveAndFlush(Receipt.reversalOf(
+                original, request.docDate(), "Đảo phiếu thu " + original.getDocNo() + ": " + request.reason()));
+        platform.notifyChange(TOPIC, id);
+        platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
     }
 
@@ -294,6 +345,26 @@ public class ReceiptService {
         return content.lines().stream()
                 .map(line -> new ReceiptLine.Content(line.settleDocType(), line.settleDocId(), line.amount()))
                 .toList();
+    }
+
+    /** Phiếu thường: tham chiếu còn dùng được. Phiếu đảo: phiếu gốc còn đảo được, không xét quỹ và khách hàng (TK-117). */
+    private void requireProceedable(Receipt receipt) {
+        UUID original = receipt.getReversalOfId();
+        if (original == null) {
+            requireUsable(receipt);
+        } else {
+            reversals.requireReversible(find(original));
+        }
+    }
+
+    private static ReceiptReversed reversalEvent(Receipt receipt, UUID original) {
+        return new ReceiptReversed(
+                CustomerPaymentReceived.DOCUMENT_TYPE,
+                receipt.requireId(),
+                receipt.getDocNo(),
+                receipt.getDocDate(),
+                receipt.getOrgUnitId(),
+                original);
     }
 
     private void requireUsable(Receipt receipt) {
@@ -370,8 +441,11 @@ public class ReceiptService {
         return receipts.findById(id).orElseThrow(() -> notFound(id));
     }
 
-    private static Receipt loaded(Receipt receipt) {
+    private Receipt loaded(Receipt receipt) {
         receipt.sortedLines();
+        receipt.showReversedBy(receipts.findByReversalOfId(receipt.requireId())
+                .map(Receipt::requireId)
+                .orElse(null));
         return receipt;
     }
 

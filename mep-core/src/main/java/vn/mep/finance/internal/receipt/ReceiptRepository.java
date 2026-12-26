@@ -2,6 +2,8 @@ package vn.mep.finance.internal.receipt;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,10 @@ public interface ReceiptRepository extends JpaRepository<Receipt, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Receipt r where r.id = :id")
     Optional<Receipt> findForUpdate(@Param("id") UUID id);
+
+    Optional<Receipt> findByReversalOfId(UUID reversalOfId);
+
+    List<Receipt> findByReversalOfIdIn(Collection<UUID> originals);
 
     Page<Receipt> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
 

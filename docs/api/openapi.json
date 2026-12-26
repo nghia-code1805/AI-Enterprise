@@ -1048,7 +1048,9 @@
         "enum" : [
           "RECEIPT",
           "PAYMENT",
-          "TRANSFER_ORDER"
+          "TRANSFER_ORDER",
+          "RECEIPT_REVERSAL",
+          "PAYMENT_REVERSAL"
         ],
         "type" : "string"
       },
@@ -1104,6 +1106,9 @@
           },
           "docType" : {
             "$ref" : "#/components/schemas/BankMatchDocType"
+          },
+          "reversed" : {
+            "type" : "boolean"
           }
         },
         "required" : [
@@ -1112,7 +1117,8 @@
           "docDate",
           "docId",
           "docNo",
-          "docType"
+          "docType",
+          "reversed"
         ],
         "type" : "object"
       },
@@ -19025,6 +19031,27 @@
         ],
         "type" : "object"
       },
+      "PaymentReverseRequest" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "docDate",
+          "reason"
+        ],
+        "type" : "object"
+      },
       "PaymentSummaryView" : {
         "properties" : {
           "amount" : {
@@ -19062,6 +19089,20 @@
           "payeeName" : {
             "type" : "string"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -19087,6 +19128,8 @@
           "kind",
           "orgUnitId",
           "payeeName",
+          "reversalOfId",
+          "reversedById",
           "status",
           "supplierId",
           "version"
@@ -19188,6 +19231,20 @@
           "payeeName" : {
             "type" : "string"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -19233,6 +19290,8 @@
           "payeeBankName",
           "payeeChangedAt",
           "payeeName",
+          "reversalOfId",
+          "reversedById",
           "status",
           "supplierBankAccountId",
           "supplierId",
@@ -23216,6 +23275,27 @@
         ],
         "type" : "object"
       },
+      "ReceiptReverseRequest" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "docDate",
+          "reason"
+        ],
+        "type" : "object"
+      },
       "ReceiptSummaryView" : {
         "properties" : {
           "amount" : {
@@ -23254,6 +23334,20 @@
           "payerName" : {
             "type" : "string"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -23272,6 +23366,8 @@
           "id",
           "orgUnitId",
           "payerName",
+          "reversalOfId",
+          "reversedById",
           "status",
           "version"
         ],
@@ -23327,6 +23423,20 @@
           "payerName" : {
             "type" : "string"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -23351,6 +23461,8 @@
           "lines",
           "orgUnitId",
           "payerName",
+          "reversalOfId",
+          "reversedById",
           "status",
           "unallocatedAmount",
           "version"
@@ -34380,7 +34492,7 @@
     },
     "/api/allocation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_11",
+        "operationId" : "reverse_13",
         "parameters" : [
           {
             "in" : "path",
@@ -37337,7 +37449,7 @@
     },
     "/api/closing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_10",
+        "operationId" : "reverse_12",
         "parameters" : [
           {
             "in" : "path",
@@ -38854,7 +38966,7 @@
     },
     "/api/costing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_9",
+        "operationId" : "reverse_11",
         "parameters" : [
           {
             "in" : "path",
@@ -41786,7 +41898,7 @@
     },
     "/api/depreciation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_8",
+        "operationId" : "reverse_10",
         "parameters" : [
           {
             "in" : "path",
@@ -44715,7 +44827,7 @@
     },
     "/api/fx-revaluation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_7",
+        "operationId" : "reverse_9",
         "parameters" : [
           {
             "in" : "path",
@@ -47793,7 +47905,7 @@
     },
     "/api/journal-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_6",
+        "operationId" : "reverse_8",
         "parameters" : [
           {
             "in" : "path",
@@ -51327,7 +51439,7 @@
     },
     "/api/netting-vouchers/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_5",
+        "operationId" : "reverse_7",
         "parameters" : [
           {
             "in" : "path",
@@ -52822,7 +52934,7 @@
     },
     "/api/operation-reports/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_4",
+        "operationId" : "reverse_6",
         "parameters" : [
           {
             "in" : "path",
@@ -54746,6 +54858,57 @@
         ]
       }
     },
+    "/api/payments/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_5",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentReverseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
     "/api/payments/{id}/submit" : {
       "post" : {
         "operationId" : "submit_15",
@@ -55805,7 +55968,7 @@
     },
     "/api/payrolls/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_3",
+        "operationId" : "reverse_4",
         "parameters" : [
           {
             "in" : "path",
@@ -59755,6 +59918,57 @@
               }
             }
           }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReceiptView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "receipt-controller"
+        ]
+      }
+    },
+    "/api/receipts/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_3",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReceiptReverseRequest"
+              }
+            }
+          },
+          "required" : true
         },
         "responses" : {
           "200" : {

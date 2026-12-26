@@ -11,12 +11,14 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | SAL-RET-GR | Nhập kho hàng bán bị trả lại | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | 632 | Theo giá vốn của lần giao gốc |
 | SAL-RET-REV | Đảo phiếu nhập kho hàng bán bị trả lại | 632 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Đúng số của phiếu gốc |
 | FIN-RCV | Thu tiền khách hàng | 111, 112 | 131 | Đóng dòng công nợ mở của hóa đơn |
+| FIN-RCV-REV | Đảo phiếu thu | 131 | 111, 112 | Ảnh đổi bên của bút toán gốc, không theo quy tắc; hóa đơn đã đóng mở lại |
 | PUR-GR | Nhập kho hàng mua | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | 3388 | Theo giá đơn mua (giá tạm), theo nhà cung cấp; hàng không đạt kiểm tra đầu vào không vào kho, không vào sổ (ADR 0048) |
 | PUR-GR-REV | Đảo phiếu nhập mua chưa có hóa đơn | 3388 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Đúng số của phiếu gốc; phiếu đã có hóa đơn mua thì không đảo được |
 | PUR-INV | Hóa đơn mua vào | 3388, 1331; chênh lệch tăng: 152–156, 632 | 331; chênh lệch giảm: 152–156, 632 | 3388 theo giá tạm của dòng nhận hàng; chênh lệch so với giá tạm chia theo số còn tồn: phần còn tồn vào tài khoản của nhóm hàng, phần đã xuất vào 632; một dòng công nợ mở 331 mỗi hóa đơn, mang hạn thanh toán |
 | PUR-SVC | Hóa đơn dịch vụ mua ngoài (điện, vận chuyển, sửa chữa) | 627, 641, 642, 133 | 331 | Theo bộ phận sử dụng dịch vụ; không qua kho |
 | FA-ACQ | Mua tài sản cố định | 211, 213, 133 | 331 | Đồng thời tạo thẻ TSCĐ (mỗi tài sản một thẻ) để ACC-DEP tính khấu hao |
 | FIN-PAY | Trả tiền nhà cung cấp | 331 | 111, 112 | |
+| FIN-PAY-REV | Đảo phiếu chi | 111, 112 | 331 | Như FIN-RCV-REV |
 | ACC-NET | Bù trừ công nợ giữa khách hàng và nhà cung cấp đã liên kết | 331 | 131 | Số tiền = số nhỏ hơn giữa phải thu và phải trả; đóng dòng công nợ mở ở cả hai bên |
 | MFG-ISS | Xuất NVL cho lệnh sản xuất | 621 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Chi tiết theo mã lệnh; đảo phiếu trả NVL cũng ghi theo sự kiện này |
 | MFG-RET | Trả NVL thừa của lệnh về kho | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | 621 | Theo giá xuất bình quân của chính lệnh; đảo phiếu xuất NVL cũng ghi theo sự kiện này |

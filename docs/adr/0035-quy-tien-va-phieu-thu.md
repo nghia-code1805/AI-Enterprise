@@ -39,3 +39,7 @@ Người dùng chọn các khuyến nghị (2026-12-15): bốn lát; quỹ lưu 
 - **Phạm vi đơn vị của người giữ quyền chưa kiểm** khi lập và duyệt phiếu (như phiếu kế toán): `OrgScope` còn ở `masterdata.internal`; làm khi có cổng phạm vi ở `platform`.
 - **Cặp tách nhiệm `SOD-CASH-REQUEST`** của `DutyPairs` còn khai `finance.cash-voucher:*`, mã không có trong danh mục; lát 2 đổi sang `finance.receipt:create` và `finance.payment:create` cùng migration thêm quyền phiếu chi (đã làm, [ADR 0036](0036-phieu-chi-va-tai-khoan-ngan-hang-doi-tac.md); không có hành động `post`).
 - Đồng thời `notifyChange` cho dữ liệu chủ lát 1 (đơn vị tổ chức `md.org_unit`, đơn vị tính `md.uom`, kho `md.warehouse`, vị trí `md.location`), việc chuyển từ GĐ 0.
+
+## Cập nhật 2026-12-26: đã có phiếu đảo
+
+Phiếu thu đã ghi sổ đảo được bằng `POST /api/receipts/{id}/reverse` ([ADR 0067](0067-dao-chung-tu-hach-toan-theo-su-kien.md)). Phiếu bị kế toán bỏ qua ở hàng đợi vẫn ở `APPROVED` nên vẫn chưa đảo được: hạch toán lại trước.

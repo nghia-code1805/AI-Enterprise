@@ -418,8 +418,14 @@ class FinanceBankStatementIT extends BankStatementTestSupport {
                 company.as("finance.bank-statement:read", "finance.bank-statement:update", "finance.payment:read");
 
         mvc.perform(get(STATEMENTS + "/" + id + "/lines/" + lineId + "/suggestions")
-                        .with(statementOnly))
+                        .with(company.as("finance.bank-statement:read")))
                 .andExpect(status().isForbidden());
+        // Dòng tiền vào còn khớp được phiếu chi đảo, nên người xem được phiếu chi vẫn hỏi được, nhưng không thấy phiếu
+        // thu.
+        mvc.perform(get(STATEMENTS + "/" + id + "/lines/" + lineId + "/suggestions")
+                        .with(statementOnly))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(postJson(STATEMENTS + "/" + id + "/lines/" + lineId + "/match", "{\"docId\":\"" + receipt + "\"}")
                         .header("If-Match", etag)
                         .with(statementOnly))

@@ -7,8 +7,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -19,10 +21,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.finance.events.PaymentReversed;
 import vn.mep.finance.events.SalaryPaid;
 import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.finance.events.SupplierPaymentMade.SettledLine;
 import vn.mep.finance.internal.FinanceErrorCode;
+import vn.mep.finance.internal.FinanceLocks;
+import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashAccountStatus;
@@ -43,6 +48,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.StepUp;
 
 /**
  * Phiếu chi trả tiền nhà cung cấp FIN-PAY (ADR 0036, mục 4.2 và 6 của đặc tả): lập (đề nghị chi), sửa, xóa nháp, trình
@@ -58,7 +64,8 @@ import vn.mep.platform.kernel.OrgUnitDirectory;
  *       tiền ứng trước cho nhà cung cấp.</li>
  *   <li>Duyệt đủ cấp thì phiếu {@code APPROVED}, được cấp số và cùng transaction phát sự kiện {@link SupplierPaymentMade}. Bút
  *       toán do bộ hạch toán của {@code accounting} ghi sau đó (outbox); phiếu sang {@code POSTED} qua
- *       {@link PaymentPostingTarget}. Module này không ghi sổ cái. Phiếu đảo chưa có: chi sai thì lập phiếu kế toán điều chỉnh.</li>
+ *       {@link PaymentPostingTarget}. Module này không ghi sổ cái. Chi sai thì lập phiếu đảo
+ *       ({@link #reverse}, ADR 0067), hiện mới cho phiếu trả nhà cung cấp.</li>
  *   <li>Bốn loại trả lương, tạm ứng, bảo hiểm, thuế ({@link PaymentKind}, ADR 0059) theo {@link PayrollPaymentRules} thay cho luật nhà cung cấp ở
  *       trên, và phát {@link SalaryPaid} (FIN-SAL).</li>
  * </ul>
@@ -88,6 +95,10 @@ public class PaymentService {
     private final HrApi hr;
     private final PlatformApi platform;
     private final Clock clock;
+    private final Reversals reversals;
+    private final PendingTransfers transfers;
+    private final FinanceLocks locks;
+    private final StepUp stepUp;
 
     PaymentService(
             PaymentRepository payments,
@@ -98,7 +109,11 @@ public class PaymentService {
             PayrollPaymentRules payrollRules,
             HrApi hr,
             PlatformApi platform,
-            Clock clock) {
+            Clock clock,
+            Reversals reversals,
+            PendingTransfers transfers,
+            FinanceLocks locks,
+            StepUp stepUp) {
         this.payments = payments;
         this.cashAccounts = cashAccounts;
         this.lifecycle = lifecycle;
@@ -108,6 +123,10 @@ public class PaymentService {
         this.hr = hr;
         this.platform = platform;
         this.clock = clock;
+        this.reversals = reversals;
+        this.transfers = transfers;
+        this.locks = locks;
+        this.stepUp = stepUp;
     }
 
     /** Chứng từ công nợ được đóng bởi một dòng của phiếu. */
@@ -168,9 +187,15 @@ public class PaymentService {
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
+        Page<Payment> page = status == null
                 ? payments.findByDocDateBetween(from, to, pageable)
                 : payments.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Map<UUID, UUID> reversed = new HashMap<>();
+        payments.findByReversalOfIdIn(page.map(Payment::requireId).getContent())
+                .forEach(reversal ->
+                        reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
+        page.forEach(payment -> payment.showReversedBy(reversed.get(payment.requireId())));
+        return page;
     }
 
     @PreAuthorize("hasAuthority('finance.payment:read')")
@@ -207,6 +232,11 @@ public class PaymentService {
         ETags.requireVersion(payment, expectedVersion + 1);
         if (payment.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa được phiếu chi còn nháp.");
+        }
+        if (payment.getReversalOfId() != null) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE,
+                    "Phiếu đảo không sửa được; xóa phiếu đảo còn nháp rồi lập lại.");
         }
         if (payment.getKind() != content.kind()) {
             throw new BusinessException(
@@ -251,7 +281,10 @@ public class PaymentService {
     @Transactional
     public Payment submit(UUID id, @Nullable String comment) {
         Payment payment = loaded(find(id));
-        if (payment.getKind() == PaymentKind.SUPPLIER) {
+        UUID original = payment.getReversalOfId();
+        if (original != null) {
+            requireReversible(original);
+        } else if (payment.getKind() == PaymentKind.SUPPLIER) {
             SupplierBankAccountInfo payee = requireUsable(payment);
             payment.decideExtraApprovalLevels(isRecentlyChanged(payee) ? 1 : 0);
         } else {
@@ -275,8 +308,12 @@ public class PaymentService {
         Payment payment = find(id);
         ETags.requireVersion(payment, expectedVersion);
         loaded(payment);
+        UUID original = payment.getReversalOfId();
         boolean toSupplier = payment.getKind() == PaymentKind.SUPPLIER;
-        if (toSupplier) {
+        if (original != null) {
+            stepUp.require();
+            requireReversible(original);
+        } else if (toSupplier) {
             requireUsable(payment);
         } else {
             payrollRules.claim(payment);
@@ -284,7 +321,9 @@ public class PaymentService {
         DocumentStatus status = lifecycle.approve(payment, comment, exceptionReason);
         Payment saved = payments.saveAndFlush(payment);
         if (status == DocumentStatus.APPROVED) {
-            if (toSupplier) {
+            if (original != null) {
+                platform.publish(PaymentReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, original));
+            } else if (toSupplier) {
                 platform.publish(SupplierPaymentMade.EVENT_TYPE, TOPIC, id, event(saved));
             } else {
                 payrollRules.settle(saved);
@@ -306,10 +345,67 @@ public class PaymentService {
         Payment payment = find(id);
         ETags.requireVersion(payment, expectedVersion);
         lifecycle.returnToDraft(payment, comment);
-        payrollRules.release(payment);
+        if (payment.getReversalOfId() == null) {
+            payrollRules.release(payment);
+        }
         Payment saved = payments.saveAndFlush(payment);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
+    }
+
+    /**
+     * Lập phiếu đảo nháp của phiếu chi nhà cung cấp đã ghi sổ (ADR 0067): chép nguyên nội dung, chỉ khác ngày và diễn giải. Xếp hàng
+     * cùng khóa với việc lập lệnh chuyển tiền, nên một phiếu không vừa bị đảo vừa được gửi đi.
+     *
+     * @throws BusinessException {@code NOT_FOUND}, {@code VALIDATION}, {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}
+     */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional
+    public Payment reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
+        locks.lock(FinanceLocks.BANK_SETTLEMENT);
+        Payment original = payments.findForUpdate(id).orElseThrow(() -> notFound(id));
+        Reversals.Request request = reversals.checked(original, docDate, reason);
+        requireReversible(original);
+        payments.findByReversalOfId(id).ifPresent(existing -> {
+            throw Reversals.alreadyReversed(original, existing.requireId());
+        });
+        Payment saved = payments.saveAndFlush(Payment.reversalOf(
+                original, request.docDate(), "Đảo phiếu chi " + original.getDocNo() + ": " + request.reason()));
+        platform.notifyChange(TOPIC, id);
+        platform.notifyChange(TOPIC, saved.requireId());
+        return loaded(saved);
+    }
+
+    private void requireReversible(UUID originalId) {
+        locks.lock(FinanceLocks.BANK_SETTLEMENT);
+        requireReversible(find(originalId));
+    }
+
+    /** Gọi dưới khóa {@code BANK_SETTLEMENT}: lệnh chuyển tiền và sao kê không đổi giữa lúc kiểm và lúc ghi. */
+    private void requireReversible(Payment original) {
+        if (original.getKind() != PaymentKind.SUPPLIER) {
+            throw Reversals.notReversible("Phiếu " + original.getDocNo()
+                    + " trả lương, bảo hiểm hoặc thuế; hiện mới đảo được phiếu trả nhà cung cấp.");
+        }
+        reversals.requireReversible(original);
+        transfers.of(original.requireId()).ifPresent(transfer -> {
+            throw Reversals.notReversible("Phiếu " + original.getDocNo() + " nằm trong lệnh chuyển tiền "
+                    + transfer.orderCode()
+                    + (transfer.exported()
+                            ? " đã xuất tệp mà sao kê chưa khớp. Nạp sao kê để biết tiền đã đi hay chưa, hoặc ghi ngân hàng"
+                                    + " chưa trả phiếu này."
+                            : " chưa xuất tệp. Hủy lệnh đó trước."));
+        });
+    }
+
+    private static PaymentReversed reversalEvent(Payment payment, UUID original) {
+        return new PaymentReversed(
+                SupplierPaymentMade.DOCUMENT_TYPE,
+                payment.requireId(),
+                payment.getDocNo(),
+                payment.getDocDate(),
+                payment.getOrgUnitId(),
+                original);
     }
 
     @PreAuthorize("hasAuthority('finance.payment:read')")
@@ -560,8 +656,11 @@ public class PaymentService {
         return payments.findById(id).orElseThrow(() -> notFound(id));
     }
 
-    private static Payment loaded(Payment payment) {
+    private Payment loaded(Payment payment) {
         payment.sortedLines();
+        payment.showReversedBy(payments.findByReversalOfId(payment.requireId())
+                .map(Payment::requireId)
+                .orElse(null));
         return payment;
     }
 

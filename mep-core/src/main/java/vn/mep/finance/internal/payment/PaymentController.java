@@ -126,6 +126,16 @@ public class PaymentController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Lập phiếu đảo nháp của phiếu đã ghi sổ (ADR 0067): 201 kèm {@code Location} và {@code ETag} của phiếu đảo. */
+    @PostMapping("/{id}/reverse")
+    public ResponseEntity<PaymentView> reverse(
+            @PathVariable UUID id, @Valid @RequestBody PaymentReverseRequest request) {
+        Payment reversal = service.reverse(id, request.docDate(), request.reason());
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + reversal.requireId()))
+                .eTag(ETags.of(reversal))
+                .body(view(reversal));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -214,6 +224,8 @@ public class PaymentController {
                 payment.getPayeeName(),
                 payment.getAmount(),
                 payment.getDescription(),
+                payment.getReversalOfId(),
+                payment.getReversedById(),
                 Objects.requireNonNull(payment.getVersion(), "version"));
     }
 
@@ -248,6 +260,8 @@ public class PaymentController {
                 contribution == null
                         ? null
                         : new PaymentContributionView(contribution.month().atDay(1), contribution.amounts()),
+                payment.getReversalOfId(),
+                payment.getReversedById(),
                 Objects.requireNonNull(payment.getVersion(), "version"));
     }
 
@@ -287,6 +301,11 @@ public class PaymentController {
             @NotNull UUID settleDocId,
             @NotNull BigDecimal amount) {}
 
+    /** Ngày trống là hôm nay; lý do dài 10–500 ký tự, vào diễn giải của phiếu đảo. */
+    public record PaymentReverseRequest(
+            @Nullable LocalDate docDate,
+            @NotBlank @Size(max = 500) String reason) {}
+
     public record PaymentCommentRequest(
             @Nullable @Size(max = 500) String comment) {}
 
@@ -306,6 +325,8 @@ public class PaymentController {
             String payeeName,
             BigDecimal amount,
             String description,
+            @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 
     public record PaymentLineView(int lineNo, String settleDocType, UUID settleDocId, BigDecimal amount) {}
@@ -333,5 +354,7 @@ public class PaymentController {
             @Nullable UUID payableId,
             @Nullable String lateReason,
             @Nullable PaymentContributionView contribution,
+            @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 }

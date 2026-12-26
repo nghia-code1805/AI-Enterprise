@@ -235,6 +235,55 @@ class OpenItemIT {
         assertBalancesMatchLedger(company, supplier);
     }
 
+    /** ADR 0067: chỉ gỡ lần khớp của bên đi đóng; đảo hóa đơn đã thu tiền thì phiếu thu vẫn đóng hóa đơn đó như ADR 0034. */
+    @Test
+    void reversingAPaidInvoiceKeepsTheReceiptClearingAndLeavesTheReversalOpen() throws Exception {
+        Company company = company();
+        UUID customer = customer(company, "KH01");
+        UUID invoice = UUID.randomUUID();
+        UUID receipt = UUID.randomUUID();
+        UUID reversal = UUID.randomUUID();
+        UUID entry = post(
+                company,
+                INVOICE,
+                invoice,
+                "2026-05-05",
+                null,
+                null,
+                customerLine("131", "1000000", "0", customer, null),
+                line("511", "0", "1000000"));
+        post(
+                company,
+                RECEIPT,
+                receipt,
+                "2026-05-10",
+                null,
+                null,
+                line("112", "1000000", "0"),
+                customerLine("131", "0", "1000000", customer, invoice));
+
+        post(
+                company,
+                INVOICE + "_REVERSAL",
+                reversal,
+                "2026-05-12",
+                null,
+                entry,
+                customerLine("131", "0", "1000000", customer, null),
+                line("511", "1000000", "0"));
+
+        assertThat(inTenant(
+                        company,
+                        () -> jdbc.sql("select kind || ' ' || status from acc.clearing")
+                                .query(String.class)
+                                .list()))
+                .containsExactly("REFERENCE ACTIVE");
+        assertThat(openAmount(company, INVOICE, invoice)).isZero();
+        assertThat(openAmount(company, RECEIPT, receipt)).isZero();
+        assertThat(openAmount(company, INVOICE + "_REVERSAL", reversal)).isEqualByComparingTo("1000000");
+        assertBalancesMatchLedger(company, customer);
+    }
+
     @Test
     void receivableAndPayableLinesNeedAPartnerOfTheRightType() throws Exception {
         Company company = company();

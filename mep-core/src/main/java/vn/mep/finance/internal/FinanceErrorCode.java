@@ -29,6 +29,12 @@ public enum FinanceErrorCode implements ErrorCode {
     /** Phiếu chi lương có ngày ngoài tháng trả dự kiến của bảng lương. */
     PAYROLL_DATE("MEP-FIN-PAYROLL-DATE", 422, "Ngày chi lương ngoài tháng trả dự kiến"),
 
+    /** Phiếu chưa đảo được: chưa ghi sổ, là phiếu đảo, công nợ đang khớp tay, hoặc còn nằm trong lệnh chuyển tiền chưa rõ kết quả. */
+    NOT_REVERSIBLE("MEP-FIN-NOT-REVERSIBLE", 409, "Phiếu chưa đảo được"),
+
+    /** Phiếu đã có phiếu đảo, kể cả phiếu đảo còn nháp. */
+    ALREADY_REVERSED("MEP-FIN-ALREADY-REVERSED", 409, "Phiếu đã có phiếu đảo"),
+
     /** Sao kê không hợp lệ: số dư cuối không khớp tiền vào, tiền ra, số tham chiếu trùng trong cùng sao kê. */
     STATEMENT_INVALID("MEP-FIN-STATEMENT-INVALID", 422, "Sao kê không hợp lệ"),
     /** Sao kê (số hiệu) hoặc giao dịch (số tham chiếu ngân hàng) đã được nhập cho tài khoản này. */

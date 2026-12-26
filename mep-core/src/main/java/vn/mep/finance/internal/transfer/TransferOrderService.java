@@ -334,13 +334,14 @@ public class TransferOrderService {
         }
         Set<UUID> inOrder = transferable.inOrder(paymentIds);
         Set<UUID> settled = transferable.settled(paymentIds);
+        Set<UUID> reversed = transferable.reversed(paymentIds);
         List<FieldViolation> violations = new ArrayList<>();
         List<Payment> chosen = new ArrayList<>();
         for (int i = 0; i < paymentIds.size(); i++) {
             Payment payment = found.get(paymentIds.get(i));
             String problem = payment == null
                     ? "Phiếu chi không có trong doanh nghiệp."
-                    : problemOf(payment, cashAccountId, inOrder, settled);
+                    : problemOf(payment, cashAccountId, inOrder, settled, reversed);
             if (payment == null || problem != null) {
                 violations.add(new FieldViolation("paymentIds[" + i + "]", Objects.requireNonNull(problem)));
             } else {
@@ -354,7 +355,7 @@ public class TransferOrderService {
     }
 
     private static @Nullable String problemOf(
-            Payment payment, UUID cashAccountId, Set<UUID> inOrder, Set<UUID> settled) {
+            Payment payment, UUID cashAccountId, Set<UUID> inOrder, Set<UUID> settled, Set<UUID> reversed) {
         UUID id = payment.requireId();
         if (payment.getStatus() != DocumentStatus.APPROVED && payment.getStatus() != DocumentStatus.POSTED) {
             return "Phiếu chi chưa duyệt.";
@@ -364,6 +365,9 @@ public class TransferOrderService {
         }
         if (payment.getKind() != PaymentKind.SUPPLIER && payment.getKind().payable() == null) {
             return "Phiếu " + payment.getDocNo() + " nộp bảo hiểm hoặc thuế nên không đi bằng lệnh chuyển tiền.";
+        }
+        if (reversed.contains(id)) {
+            return "Phiếu " + payment.getDocNo() + " là phiếu đảo hoặc đã có phiếu đảo.";
         }
         if (inOrder.contains(id)) {
             return "Phiếu " + payment.getDocNo() + " đã nằm trong một lệnh chuyển tiền khác.";

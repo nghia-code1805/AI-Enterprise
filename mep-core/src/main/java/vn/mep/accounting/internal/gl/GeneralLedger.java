@@ -179,8 +179,19 @@ public class GeneralLedger {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<BusinessException> problemsOf(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines) {
+        return problemsOf(orgUnitId, entryDate, lines, false);
+    }
+
+    /** Như {@link #problemsOf} cho bút toán đảo: đối tượng đã ngừng dùng vẫn đảo được. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<BusinessException> problemsOfReversal(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines) {
+        return problemsOf(orgUnitId, entryDate, lines, true);
+    }
+
+    private Optional<BusinessException> problemsOf(
+            UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal) {
         try {
-            check(orgUnitId, entryDate, lines, false);
+            check(orgUnitId, entryDate, lines, reversal);
             return Optional.empty();
         } catch (BusinessException problem) {
             return Optional.of(problem);
@@ -358,6 +369,40 @@ public class GeneralLedger {
                 .param("docId", docId)
                 .query(UUID.class)
                 .optional();
+    }
+
+    /** Các dòng của bút toán đã đổi bên, theo số dòng: nội dung của bút toán đảo nó. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<LedgerLine> mirrorOf(UUID entryId) {
+        return jdbc
+                .sql("""
+                        select account_code, debit, credit, description, partner_type, partner_id, org_unit_id, currency, fx_amount,
+                            fx_rate, production_order_id
+                        from acc.journal_line where journal_entry_id = :id order by line_no
+                        """)
+                .param("id", entryId)
+                .query((row, n) -> {
+                    String partnerType = row.getString("partner_type");
+                    String currency = row.getString("currency");
+                    return new LedgerLine(
+                            row.getString("account_code"),
+                            row.getBigDecimal("debit"),
+                            row.getBigDecimal("credit"),
+                            row.getString("description"),
+                            partnerType == null ? null : PartnerType.valueOf(partnerType),
+                            row.getObject("partner_id", UUID.class),
+                            row.getObject("org_unit_id", UUID.class),
+                            null,
+                            currency == null
+                                    ? null
+                                    : new ForeignAmount(
+                                            currency, row.getBigDecimal("fx_amount"), row.getBigDecimal("fx_rate")),
+                            row.getObject("production_order_id", UUID.class));
+                })
+                .list()
+                .stream()
+                .map(LedgerLine::reversed)
+                .toList();
     }
 
     /** Số chữ số lẻ tối đa của số ngoại tệ (khớp {@code numeric(19,3)}). */

@@ -36,3 +36,7 @@ Người dùng chọn các khuyến nghị (2026-12-15).
 ## Cập nhật 2026-12-17: tài khoản ngân hàng khách hàng cần MFA
 
 `masterdata.customer-bank-account:update` đặt `requires_mfa = true` ([ADR 0023](0023-bat-buoc-mfa-theo-quyen.md), mục "Cập nhật 2026-12-17"): tài khoản này là nơi hoàn tiền cho khách, cùng nhóm với tài khoản nhà cung cấp. `:read` vẫn không nhạy cảm và không cần MFA.
+
+## Cập nhật 2026-12-26: đã có phiếu đảo
+
+Phiếu chi nhà cung cấp đã ghi sổ đảo được bằng `POST /api/payments/{id}/reverse` ([ADR 0067](0067-dao-chung-tu-hach-toan-theo-su-kien.md)). Phiếu đảo chép bản chụp tài khoản nhận và không cần cấp duyệt thêm vì tiền không đi ra.

@@ -141,12 +141,12 @@ public class BankStatementService {
     public List<MatchSuggestion> suggestions(UUID statementId, UUID lineId) {
         BankStatement statement = get(statementId);
         BankStatementLine line = line(statementId, lineId);
-        requireDocumentRead(line.getDirection());
+        List<BankMatchDocType> readable = readableTypes(line.getDirection());
         if (line.getMatchStatus() != BankMatchStatus.UNMATCHED) {
             return List.of();
         }
         Set<String> numbers = DocumentNumbers.in(line.getDescription());
-        return line.getDirection().docTypes().stream()
+        return readable.stream()
                 .flatMap(type ->
                         documents
                                 .candidates(type, statement.getCashAccountId(), line.getAmount(), line.getTxDate())
@@ -161,7 +161,8 @@ public class BankStatementService {
                         document.docNo(),
                         document.docDate(),
                         document.amount(),
-                        document.description()))
+                        document.description(),
+                        document.reversed()))
                 .toList();
     }
 
@@ -174,11 +175,11 @@ public class BankStatementService {
         return !document.shared()
                 || document.remaining().compareTo(line.getAmount()) == 0
                 || document.matched().signum() > 0
-                || numbers.contains(document.docNo());
+                || document.isNamedIn(numbers);
     }
 
     /**
-     * Khớp một dòng chưa xử lý với phiếu thu (dòng tiền vào), phiếu chi hoặc lệnh chuyển tiền (tiền ra): cùng quỹ, cùng số tiền, phiếu đã duyệt và
+     * Khớp một dòng chưa xử lý với phiếu thu hoặc phiếu chi đảo (dòng tiền vào), phiếu chi, lệnh chuyển tiền hoặc phiếu thu đảo (tiền ra): cùng quỹ, cùng số tiền, phiếu đã duyệt và
      * chưa khớp dòng nào khác. Phiếu chi lương, tạm ứng nhận nhiều dòng miễn tổng không vượt số tiền phiếu.
      *
      * @throws BusinessException {@code NOT_FOUND}, {@code CONFLICT}, {@code MATCH_INVALID}
@@ -188,18 +189,15 @@ public class BankStatementService {
     public BankStatementLine match(UUID statementId, UUID lineId, long expectedVersion, UUID docId) {
         locks.lock(FinanceLocks.BANK_SETTLEMENT);
         BankStatement statement = get(statementId);
-        requireDocumentRead(lines.findByIdAndStatementId(lineId, statementId)
+        List<BankMatchDocType> readable = readableTypes(lines.findByIdAndStatementId(lineId, statementId)
                 .orElseThrow(() -> notFound("dòng sao kê", lineId))
                 .getDirection());
         BankStatementLine line = lockedLine(statementId, lineId, expectedVersion);
         requireUnmatched(line, "khớp");
-        MatchableDocuments.Document document = line.getDirection().docTypes().stream()
+        MatchableDocuments.Document document = readable.stream()
                 .flatMap(type -> documents.find(type, docId).stream())
                 .findFirst()
-                .orElseThrow(() -> new BusinessException(
-                        FinanceErrorCode.MATCH_INVALID,
-                        "Không có " + line.getDirection().docTypes().get(0).label() + " " + docId
-                                + " trong doanh nghiệp"));
+                .orElseThrow(() -> missing(line.getDirection(), readable, docId));
         AutoMatchReason problem = document.problem(statement.getCashAccountId(), line.getAmount());
         if (problem != null) {
             throw new BusinessException(FinanceErrorCode.MATCH_INVALID, explain(problem, document, line));
@@ -283,20 +281,29 @@ public class BankStatementService {
         };
     }
 
-    /** Quyền xem loại phiếu ứng với chiều của dòng. */
-    static String readPermission(BankDirection direction) {
-        return direction == BankDirection.IN ? "finance.receipt:read" : "finance.payment:read";
+    /**
+     * Loại chứng từ khớp được với chiều này mà người gọi được xem: gợi ý và khớp cho thấy số chứng từ, ngày, số tiền và diễn giải của phiếu
+     * ({@code finance.receipt:read}, {@code finance.payment:read}; hai quyền này không cần MFA).
+     *
+     * @throws AccessDeniedException khi không xem được loại nào
+     */
+    private static List<BankMatchDocType> readableTypes(BankDirection direction) {
+        List<BankMatchDocType> readable = direction.docTypes().stream()
+                .filter(type -> CurrentUser.require().hasPermission(type.readPermission()))
+                .toList();
+        if (readable.isEmpty()) {
+            throw new AccessDeniedException("Thiếu quyền xem phiếu ứng với dòng sao kê");
+        }
+        return readable;
     }
 
-    /**
-     * Gợi ý và khớp cho thấy số chứng từ, ngày, số tiền và diễn giải của phiếu, nên người gọi phải được xem loại phiếu đó
-     * ({@code finance.receipt:read} cho dòng tiền vào, {@code finance.payment:read} cho dòng tiền ra); hai quyền này không cần MFA.
-     */
-    private static void requireDocumentRead(BankDirection direction) {
-        String permission = readPermission(direction);
-        if (!CurrentUser.require().hasPermission(permission)) {
-            throw new AccessDeniedException("Thiếu quyền " + permission);
-        }
+    /** Phiếu không có trong các loại người gọi được xem; còn loại chưa xem được thì là thiếu quyền chứ không phải không có phiếu. */
+    private static RuntimeException missing(BankDirection direction, List<BankMatchDocType> readable, UUID docId) {
+        return readable.size() < direction.docTypes().size()
+                ? new AccessDeniedException("Thiếu quyền xem phiếu " + docId)
+                : new BusinessException(
+                        FinanceErrorCode.MATCH_INVALID,
+                        "Không có " + direction.docTypes().get(0).label() + " " + docId + " trong doanh nghiệp");
     }
 
     private BankStatementLine lockedLine(UUID statementId, UUID lineId, long expectedVersion) {

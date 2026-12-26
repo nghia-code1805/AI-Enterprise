@@ -386,7 +386,7 @@ Tenant đã có thêm tay (nhắc ở ghi chú phát hành).
   - phát `SalesInvoiceIssued` (SAL-INV) với `docDate` = ngày hóa đơn điện tử (D-12), `receivable` (Nợ 131 theo khách hàng, `dueDate`), `revenue` (Có 511), `vatAmount` (Có 33311);
   - `SalesInvoicePostingTarget` đặt `POSTED`.
 - **Thất bại:** `einvoice_status = FAILED` kèm lỗi; `POST …/{id}/reissue` tạo việc mới. Hóa đơn chưa phát hành không có bút toán, nên không có gì để đảo.
-- Hóa đơn đã phát hành không sửa, không đảo. Sai thì dùng hàng trả lại hoặc giảm giá (mục 6.6). Hóa đơn thay thế để sau ([CM], NĐ 123/2020 điều 19).
+- Hóa đơn đã phát hành không sửa, không đảo. Sai thì dùng hàng trả lại hoặc giảm giá (mục 6.6). Hóa đơn thay thế để sau ([CM], NĐ 254/2026 và TT 91/2026, thay NĐ 123/2020).
 
 ### 6.6 Hàng bán bị trả lại và giảm giá (SAL-RET, SAL-RET-GR)
 
@@ -434,7 +434,7 @@ Job ở `platform` dùng `JobRunner` và `WorkerScope` như các job sẵn có. 
 - Worker nội bộ của gateway gọi `EInvoiceProvider.issue|adjust`, rồi gọi đường kết quả của lõi bằng token `mep-integration` (đã có, `CoreApiClient`). Gọi kết quả thất bại thì thử lại theo lịch.
 - `SimulatedEInvoiceProvider` (bật bằng `mep.einvoice.provider=simulated`, mặc định ở `dev` và test):
   - cấp số tăng dần theo (tenant, ký hiệu), ngày phát hành = ngày nhận;
-  - XML mẫu có trường chính của NĐ 123/2020 (không có chữ ký thật);
+  - XML mẫu có trường chính của NĐ 123/2020, nay là NĐ 254/2026 (không có chữ ký thật);
   - cấu hình được để trả lỗi (thử luồng "chờ phát hành").
 - Production không có nhà cung cấp thật thì gateway từ chối khởi động (giống `GatewayStartupGuard`).
 

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -83,11 +85,7 @@ public class BankAutoMatchService {
             List<BankStatementLine> side = open.stream()
                     .filter(line -> line.getDirection() == direction)
                     .toList();
-            if (CurrentUser.require().hasPermission(BankStatementService.readPermission(direction))) {
-                pick(statement.getCashAccountId(), direction, side, picks, remaining);
-            } else {
-                side.forEach(line -> remaining.put(line, AutoMatchReason.NO_PERMISSION));
-            }
+            pick(statement.getCashAccountId(), direction, side, picks, remaining);
         }
         int matched = apply(picks, remaining);
         if (matched > 0) {
@@ -107,22 +105,32 @@ public class BankAutoMatchService {
             List<BankStatementLine> side,
             List<Pick> picks,
             Map<BankStatementLine, AutoMatchReason> remaining) {
+        Set<BankMatchDocType> hidden = direction.docTypes().stream()
+                .filter(type -> !CurrentUser.require().hasPermission(type.readPermission()))
+                .collect(Collectors.toSet());
         Map<UUID, Set<String>> numbers = new HashMap<>();
         Set<String> allRefs = new TreeSet<>();
         for (BankStatementLine line : side) {
             numbers.put(line.requireId(), DocumentNumbers.in(line.getDescription()));
-            if (direction == BankDirection.IN && line.getBankRef() != null) {
+            if (direction == BankDirection.IN
+                    && !hidden.contains(BankMatchDocType.RECEIPT)
+                    && line.getBankRef() != null) {
                 allRefs.add(lower(line.getBankRef()));
             }
         }
         Map<String, Document> byNumber = new HashMap<>();
         for (BankMatchDocType type : direction.docTypes()) {
+            if (hidden.contains(type)) {
+                continue;
+            }
             Set<String> ofType = numbers.values().stream()
                     .flatMap(found -> of(type, found).stream())
                     .collect(Collectors.toCollection(TreeSet::new));
             documents
                     .byNumbers(type, ofType)
-                    .forEach(document -> byNumber.put(Objects.requireNonNull(document.docNo()), document));
+                    .forEach(document -> Stream.of(document.docNo(), document.originalNo())
+                            .filter(Objects::nonNull)
+                            .forEach(number -> byNumber.put(number, document)));
         }
         Map<String, List<Document>> byRef = documents.byBankRefs(cash, allRefs).stream()
                 .collect(Collectors.groupingBy(document -> lower(Objects.requireNonNull(document.bankRef()))));
@@ -132,9 +140,20 @@ public class BankAutoMatchService {
                     line.getBankRef() == null ? List.of() : byRef.getOrDefault(lower(line.getBankRef()), List.of());
             AutoMatchReason reason = pickOne(cash, direction, line, found, byNumber, sameRef, picks);
             if (reason != null) {
-                remaining.put(line, reason);
+                remaining.put(
+                        line, isHidden(hidden, direction, found, reason) ? AutoMatchReason.NO_PERMISSION : reason);
             }
         }
+    }
+
+    /** Không tìm thấy phiếu vì người bấm không được xem loại phiếu mà dòng nêu, hoặc loại phiếu thường gặp của chiều này. */
+    private static boolean isHidden(
+            Set<BankMatchDocType> hidden, BankDirection direction, Set<String> found, AutoMatchReason reason) {
+        if (reason != AutoMatchReason.DOCUMENT_NOT_FOUND && reason != AutoMatchReason.NO_REFERENCE) {
+            return false;
+        }
+        return hidden.contains(direction.docTypes().get(0))
+                || hidden.stream().anyMatch(type -> !of(type, found).isEmpty());
     }
 
     /** Thêm vào {@code picks} khi chỉ có đúng một phiếu; không thì trả lý do. */
@@ -150,11 +169,14 @@ public class BankAutoMatchService {
         boolean mentioned = false;
         for (BankMatchDocType type : direction.docTypes()) {
             Set<String> ofType = of(type, found);
-            if (ofType.size() > 1) {
+            // Phiếu đảo được nêu bằng cả số của nó lẫn số phiếu gốc thì vẫn là một phiếu.
+            Set<@Nullable Document> named = new HashSet<>();
+            ofType.forEach(number -> named.add(byNumber.get(number)));
+            if (named.size() > 1) {
                 return AutoMatchReason.AMBIGUOUS;
             }
             mentioned |= !ofType.isEmpty();
-            ofType.stream().map(byNumber::get).filter(Objects::nonNull).forEach(numbered::add);
+            named.stream().filter(Objects::nonNull).forEach(numbered::add);
         }
         if (numbered.isEmpty() && sameRef.isEmpty()) {
             return mentioned ? AutoMatchReason.DOCUMENT_NOT_FOUND : AutoMatchReason.NO_REFERENCE;

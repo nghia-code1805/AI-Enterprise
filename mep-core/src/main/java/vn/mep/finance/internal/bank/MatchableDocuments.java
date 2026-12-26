@@ -36,6 +36,8 @@ class MatchableDocuments {
      * @param matched tổng số tiền các dòng đã khớp với phiếu
      * @param settledElsewhere phiếu chi nằm trong lệnh đã khớp, hoặc lệnh có phiếu đã khớp riêng
      * @param orderId  lệnh chuyển tiền còn hiệu lực chứa phiếu chi này
+     * @param originalNo số phiếu gốc khi đây là phiếu đảo; ngân hàng trả tiền hay chép lại nội dung cũ
+     * @param reversed phiếu đã có phiếu đảo
      */
     record Document(
             BankMatchDocType type,
@@ -51,7 +53,14 @@ class MatchableDocuments {
             BigDecimal matched,
             boolean settledElsewhere,
             @Nullable UUID orderId,
-            @Nullable String orderCode) {
+            @Nullable String orderCode,
+            @Nullable String originalNo,
+            boolean reversed) {
+
+        /** Một trong các số chứng từ {@code numbers} là của phiếu này, hoặc của phiếu gốc mà nó đảo. */
+        boolean isNamedIn(Collection<String> numbers) {
+            return (docNo != null && numbers.contains(docNo)) || (originalNo != null && numbers.contains(originalNo));
+        }
 
         BigDecimal remaining() {
             return amount.subtract(matched);
@@ -83,12 +92,12 @@ class MatchableDocuments {
                 .optional();
     }
 
-    /** Phiếu có số trong {@code docNos}, ở mọi quỹ và trạng thái. */
+    /** Phiếu có số trong {@code docNos}, hoặc đảo phiếu có số trong đó, ở mọi quỹ và trạng thái. */
     List<Document> byNumbers(BankMatchDocType type, Collection<String> docNos) {
         if (docNos.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql(select(type) + " where d.doc_no in (:numbers)")
+        return jdbc.sql(select(type) + " where d.doc_no in (:numbers) or d.original_no in (:numbers)")
                 .param("type", type.name())
                 .param("numbers", docNos)
                 .query((rs, row) -> document(type, rs))
@@ -149,6 +158,8 @@ class MatchableDocuments {
                 rs.getBigDecimal("matched"),
                 rs.getBoolean("settled_elsewhere"),
                 rs.getObject("order_id", UUID.class),
-                rs.getString("order_code"));
+                rs.getString("order_code"),
+                rs.getString("original_no"),
+                rs.getBoolean("reversed"));
     }
 }

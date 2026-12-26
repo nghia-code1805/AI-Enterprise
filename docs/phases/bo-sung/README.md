@@ -20,3 +20,4 @@
 | Ngày | Việc |
 |---|---|
 | 2026-12-26 | Người dùng chốt 26 điểm của bản yêu cầu. Viết ADR 0067, thiết kế và số tính tay lát 1 |
+| 2026-12-26 | Lát 1, phần 1a: đảo phiếu thu và phiếu chi nhà cung cấp (cơ chế đảo ở bộ hạch toán và công nợ, sao kê, lệnh chuyển tiền); đặc tả mục 6 và 14 (md, docx) và ADR 0049 dẫn NĐ 254/2026, TT 91/2026. Tình huống 1–3 khớp số tính tay (`FinanceReversalIT`). Kiểm: 1.283 test đơn vị, 1.338 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 7b qua. Còn 1b: đảo phiếu chi lương, tạm ứng, bảo hiểm, thuế; phiếu thu hoàn lương; hủy tạm ứng |

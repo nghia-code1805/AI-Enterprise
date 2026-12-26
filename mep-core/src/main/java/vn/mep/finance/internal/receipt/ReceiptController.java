@@ -122,6 +122,16 @@ public class ReceiptController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Lập phiếu đảo nháp của phiếu đã ghi sổ (ADR 0067): 201 kèm {@code Location} và {@code ETag} của phiếu đảo. */
+    @PostMapping("/{id}/reverse")
+    public ResponseEntity<ReceiptView> reverse(
+            @PathVariable UUID id, @Valid @RequestBody ReceiptReverseRequest request) {
+        Receipt reversal = service.reverse(id, request.docDate(), request.reason());
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + reversal.requireId()))
+                .eTag(ETags.of(reversal))
+                .body(view(reversal));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -163,6 +173,8 @@ public class ReceiptController {
                 receipt.getPayerName(),
                 receipt.getAmount(),
                 receipt.getDescription(),
+                receipt.getReversalOfId(),
+                receipt.getReversedById(),
                 Objects.requireNonNull(receipt.getVersion(), "version"));
     }
 
@@ -184,6 +196,8 @@ public class ReceiptController {
                         .map(line -> new ReceiptLineView(
                                 line.getLineNo(), line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
                         .toList(),
+                receipt.getReversalOfId(),
+                receipt.getReversedById(),
                 Objects.requireNonNull(receipt.getVersion(), "version"));
     }
 
@@ -205,6 +219,11 @@ public class ReceiptController {
             @NotNull UUID settleDocId,
             @NotNull BigDecimal amount) {}
 
+    /** Ngày trống là hôm nay; lý do dài 10–500 ký tự, vào diễn giải của phiếu đảo. */
+    public record ReceiptReverseRequest(
+            @Nullable LocalDate docDate,
+            @NotBlank @Size(max = 500) String reason) {}
+
     public record ReceiptCommentRequest(
             @Nullable @Size(max = 500) String comment) {}
 
@@ -223,6 +242,8 @@ public class ReceiptController {
             String payerName,
             BigDecimal amount,
             String description,
+            @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 
     public record ReceiptLineView(int lineNo, String settleDocType, UUID settleDocId, BigDecimal amount) {}
@@ -241,5 +262,7 @@ public class ReceiptController {
             String description,
             @Nullable String bankRef,
             List<ReceiptLineView> lines,
+            @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 }

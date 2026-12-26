@@ -18,6 +18,7 @@ import vn.mep.accounting.internal.gl.GeneralLedger;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
 import vn.mep.accounting.internal.gl.LedgerSource;
+import vn.mep.accounting.internal.openitem.OpenItemBook;
 import vn.mep.platform.OutboxMessage;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
@@ -44,6 +45,7 @@ public class PostingEngine {
     private final PostingEventRepository events;
     private final PostingRuleRepository rules;
     private final GeneralLedger ledger;
+    private final OpenItemBook openItems;
     private final PostingTargets targets;
     private final PlatformApi platform;
     private final Map<String, PostingFollowUp> followUps = new HashMap<>();
@@ -52,12 +54,14 @@ public class PostingEngine {
             PostingEventRepository events,
             PostingRuleRepository rules,
             GeneralLedger ledger,
+            OpenItemBook openItems,
             PostingTargets targets,
             PlatformApi platform,
             ObjectProvider<PostingFollowUp> followUps) {
         this.events = events;
         this.rules = rules;
         this.ledger = ledger;
+        this.openItems = openItems;
         this.targets = targets;
         this.platform = platform;
         followUps.stream().forEach(followUp -> {
@@ -100,6 +104,11 @@ public class PostingEngine {
             return;
         }
         row.describe(envelope);
+        UUID reversed = envelope.reversedDocumentId();
+        if (reversed != null) {
+            reverse(row, envelope, reversed);
+            return;
+        }
         List<PostingRule> applicable =
                 rules.findApplicable(row.getEventCode(), envelope.docDate(), PageRequest.of(0, 1));
         if (applicable.isEmpty()) {
@@ -149,6 +158,54 @@ public class PostingEngine {
         }
         targets.markPosted(envelope.documentType(), envelope.documentId());
         row.posted(entryId, ruleId);
+    }
+
+    /**
+     * Chứng từ đảo (ADR 0067): bút toán là ảnh đổi bên của bút toán chứng từ gốc, không tra quy tắc. Công nợ mà chứng từ gốc đã đóng mở
+     * lại trong {@link OpenItemBook#posted}.
+     */
+    private void reverse(PostingEvent row, PostingEnvelope envelope, UUID reversedDocumentId) {
+        Optional<UUID> original = ledger.entryOf(LedgerSource.EVENT, envelope.documentType(), reversedDocumentId);
+        if (original.isEmpty()) {
+            row.failed(
+                    AccountingErrorCode.REVERSAL_BLOCKED.code(),
+                    "Chứng từ gốc " + reversedDocumentId + " chưa có bút toán trong sổ cái.",
+                    null);
+            return;
+        }
+        List<LedgerLine> lines = ledger.mirrorOf(original.get());
+        Optional<BusinessException> problem =
+                ledger.problemsOfReversal(envelope.orgUnitId(), envelope.docDate(), lines);
+        if (problem.isPresent()) {
+            row.failed(problem.get().errorCode().code(), describe(problem.get()), null);
+            return;
+        }
+        List<UUID> manual = openItems.lockAndFindManualClearings(original.get());
+        if (!manual.isEmpty()) {
+            row.failed(
+                    AccountingErrorCode.REVERSAL_BLOCKED.code(),
+                    "Công nợ của chứng từ gốc đang được khớp tay hoặc bù trừ (" + ids(manual)
+                            + "). Hủy lần khớp đó rồi hạch toán lại.",
+                    null);
+            return;
+        }
+        UUID entryId = ledger.post(new LedgerPosting(
+                envelope.orgUnitId(),
+                envelope.docDate(),
+                LedgerSource.EVENT,
+                envelope.documentType(),
+                envelope.documentId(),
+                envelope.docNo(),
+                row.getEventId(),
+                original.get(),
+                description(row, envelope),
+                lines));
+        targets.markPosted(envelope.documentType(), envelope.documentId());
+        row.posted(entryId, null);
+    }
+
+    private static String ids(List<UUID> clearings) {
+        return clearings.stream().map(UUID::toString).collect(Collectors.joining(", "));
     }
 
     private static String description(PostingEvent row, PostingEnvelope envelope) {

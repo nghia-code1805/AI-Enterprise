@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -56,6 +57,10 @@ public class Receipt extends DocumentEntity {
     @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReceiptLine> lines = new ArrayList<>();
 
+    /** Phiếu đảo của phiếu này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID reversedById;
+
     /** Phần đầu của phiếu khi lập hoặc sửa. */
     record Header(
             UUID orgUnitId,
@@ -99,6 +104,26 @@ public class Receipt extends DocumentEntity {
         replaceLines(lines);
     }
 
+    /** Phiếu đảo nháp của {@code original}: chép nguyên nội dung, trừ số tham chiếu ngân hàng (ADR 0067). */
+    static Receipt reversalOf(Receipt original, LocalDate docDate, String description) {
+        Receipt reversal = new Receipt(
+                new Header(
+                        original.getOrgUnitId(),
+                        docDate,
+                        original.cashAccountId,
+                        original.customerId,
+                        original.payerName,
+                        original.amount,
+                        description,
+                        null),
+                original.sortedLines().stream()
+                        .map(line -> new ReceiptLine.Content(
+                                line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
+                        .toList());
+        reversal.reverseOf(original.requireId());
+        return reversal;
+    }
+
     @Override
     public String documentType() {
         return CustomerPaymentReceived.DOCUMENT_TYPE;
@@ -131,6 +156,9 @@ public class Receipt extends DocumentEntity {
         if (bankRef != null) {
             content.put("bankRef", bankRef);
         }
+        if (getReversalOfId() != null) {
+            content.put("reversalOfId", getReversalOfId());
+        }
         content.put(
                 "lines", sortedLines().stream().map(ReceiptLine::contentForHash).toList());
         return content;
@@ -158,6 +186,14 @@ public class Receipt extends DocumentEntity {
 
     public @Nullable String getBankRef() {
         return bankRef;
+    }
+
+    public @Nullable UUID getReversedById() {
+        return reversedById;
+    }
+
+    void showReversedBy(@Nullable UUID reversalId) {
+        this.reversedById = reversalId;
     }
 
     /** Dòng theo số dòng (chỉ đọc). */

@@ -68,3 +68,7 @@ GĐ 5 lát 2c thêm việc `BANK_STATEMENT_FETCH` (lấy sao kê ngân hàng). C
 - **Không có ngân hàng thì gateway vẫn khởi động**, vì doanh nghiệp còn đường nạp sao kê từ tệp.
 
 Trường mới của kết quả trống thì gateway không gửi đi, để lõi bản cũ (từ chối trường lạ) vẫn nhận được.
+
+## Cập nhật 2026-12-26: văn bản về hóa đơn đã đổi
+
+Từ 01/07/2026, NĐ 254/2026/NĐ-CP thay NĐ 123/2020 và NĐ 70/2025; TT 91/2026/TT-BTC (Điều 10) hướng dẫn xử lý hóa đơn sai và trả lại hàng. Các điểm **[CM]** ở mục Hệ quả đối chiếu theo hai văn bản mới này. Phải đọc văn bản gốc trước khi làm hủy và thay thế hóa đơn (đợt bổ sung, lát 3) và trước khi nối nhà cung cấp thật.

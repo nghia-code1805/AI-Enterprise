@@ -2,6 +2,8 @@ package vn.mep.finance.internal.payment;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,10 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Payment r where r.id = :id")
     Optional<Payment> findForUpdate(@Param("id") UUID id);
+
+    Optional<Payment> findByReversalOfId(UUID reversalOfId);
+
+    List<Payment> findByReversalOfIdIn(Collection<UUID> originals);
 
     Page<Payment> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
 

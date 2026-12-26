@@ -71,6 +71,9 @@ public enum AccountingErrorCode implements ErrorCode {
     /** Hạch toán lại hoặc bỏ qua một sự kiện không ở trạng thái lỗi; ADR 0033. */
     POSTING_EVENT_INVALID_STATE("MEP-ACC-POSTING-EVENT-INVALID-STATE", 409, "Sự kiện hạch toán không ở trạng thái lỗi"),
 
+    /** Chưa ghi được bút toán đảo: không có bút toán gốc, hoặc công nợ của nó đang được khớp tay. Chỉ có ở hàng đợi hạch toán. */
+    REVERSAL_BLOCKED("MEP-ACC-REVERSAL-BLOCKED", 422, "Chưa ghi được bút toán đảo"),
+
     /** Dòng 131 không có khách hàng, dòng 331 không có nhà cung cấp; ADR 0034. */
     PARTNER_REQUIRED("MEP-ACC-PARTNER-REQUIRED", 422, "Dòng công nợ thiếu đối tượng"),
 

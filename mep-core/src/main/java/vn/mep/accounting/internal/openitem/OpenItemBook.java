@@ -85,6 +85,13 @@ public class OpenItemBook implements PostedEntryListener {
 
     private static final String ROW_COLUMNS = "id, account_code, partner_type, partner_id, side, open_amount";
 
+    /** Lần khớp do người lập, thêm điều kiện trên khoản mở {@code i} vào sau. */
+    static final String MANUAL_CLEARINGS = """
+            select distinct c.id from acc.clearing c
+            join acc.clearing_line l on l.clearing_id = c.id
+            join acc.open_item i on i.id = l.open_item_id
+            where c.status = 'ACTIVE' and c.kind in ('MANUAL', 'NETTING')""";
+
     private final JdbcClient jdbc;
     private final AccountingLocks locks;
     private final PlatformApi platform;
@@ -126,6 +133,7 @@ public class OpenItemBook implements PostedEntryListener {
         UUID reversalOf = posting.reversalOfEntryId();
         if (reversalOf != null) {
             releaseNetting(reversalOf, posting);
+            releaseSettlements(reversalOf, entry.entryId(), posting);
         }
         for (int i = 0; i < items.size(); i++) {
             Row item = items.get(i);
@@ -481,10 +489,76 @@ public class OpenItemBook implements PostedEntryListener {
                         order by id
                         for update
                         """).param("entry", originalEntry).query(UUID.class).list();
-        String source = reversal.sourceDocNo() != null ? reversal.sourceDocNo() : reversal.sourceDocType();
         for (UUID clearing : nettings) {
-            release(clearing, "Đảo chứng từ bù trừ: " + source);
+            release(clearing, "Đảo chứng từ bù trừ: " + sourceOf(reversal));
         }
+    }
+
+    /**
+     * Mở lại công nợ mà bút toán gốc đã đi đóng (ADR 0067): hủy các lần khớp đích danh có dòng của nó nêu chứng từ được đóng, rồi khớp lại
+     * phần của phiếu khác nằm chung lần khớp. Dòng gốc là bên <b>được</b> đóng (hóa đơn, công nợ nhập tay) thì lần khớp giữ nguyên.
+     */
+    private void releaseSettlements(UUID originalEntry, UUID reversalEntry, LedgerPosting reversal) {
+        List<UUID> settlements =
+                jdbc.sql("""
+                        select c.id from acc.clearing c
+                        where c.kind = 'REFERENCE' and c.status = 'ACTIVE' and exists (
+                            select 1 from acc.clearing_line l join acc.open_item i on i.id = l.open_item_id
+                            where l.clearing_id = c.id and i.journal_entry_id = :entry and i.settles_doc_id is not null)
+                        order by c.id
+                        for update of c
+                        """).param("entry", originalEntry).query(UUID.class).list();
+        if (settlements.isEmpty()) {
+            return;
+        }
+        record Other(Row item, String settlesType, UUID settlesId) {}
+        for (UUID clearing : settlements) {
+            release(clearing, "Đảo chứng từ: " + sourceOf(reversal));
+        }
+        List<Other> others = jdbc.sql("select " + ROW_COLUMNS + """
+                        , settles_doc_type, settles_doc_id from acc.open_item
+                        where settles_doc_id is not null and journal_entry_id <> :entry and open_amount > 0
+                          and id in (select open_item_id from acc.clearing_line where clearing_id in (:clearings))
+                        order by doc_date, id
+                        """)
+                .param("entry", originalEntry)
+                .param("clearings", settlements)
+                .query((row, n) -> new Other(
+                        row(row, n),
+                        Objects.requireNonNull(row.getString("settles_doc_type")),
+                        row.getObject("settles_doc_id", UUID.class)))
+                .list();
+        for (Other other : others) {
+            match(
+                    other.item(),
+                    other.item().openAmount(),
+                    ClearingKind.REFERENCE,
+                    reversalEntry,
+                    "source_doc_type = :refType and source_doc_id = :refId",
+                    Map.of("refType", other.settlesType(), "refId", other.settlesId()),
+                    "due_date nulls last, doc_date, id");
+        }
+    }
+
+    /**
+     * Các lần khớp do người lập (khớp tay, bù trừ) còn hiệu lực trên khoản mở của bút toán {@code entryId}. Khóa đối tượng trước khi
+     * đọc nên không ai khớp thêm được cho tới hết transaction.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<UUID> lockAndFindManualClearings(UUID entryId) {
+        lockPartners(jdbc.sql("select distinct partner_id from acc.open_item where journal_entry_id = :entry")
+                .param("entry", entryId)
+                .query(UUID.class)
+                .list());
+        return jdbc.sql(MANUAL_CLEARINGS + " and i.journal_entry_id = :entry order by c.id")
+                .param("entry", entryId)
+                .query(UUID.class)
+                .list();
+    }
+
+    private static String sourceOf(LedgerPosting posting) {
+        String docNo = posting.sourceDocNo();
+        return docNo != null ? docNo : posting.sourceDocType();
     }
 
     /** Trả số của lần khớp về các khoản mở và chuyển nó sang {@code CANCELLED}. Người gọi đã khóa đối tượng và lần khớp. */

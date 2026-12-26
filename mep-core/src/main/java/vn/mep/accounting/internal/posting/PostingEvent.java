@@ -98,10 +98,11 @@ public class PostingEvent extends TenantEntity {
         this.docDate = envelope.docDate();
     }
 
-    void posted(UUID entryId, UUID ruleId) {
+    /** @param ruleId quy tắc đã dùng; trống với sự kiện đảo (ADR 0067) */
+    void posted(UUID entryId, @Nullable UUID ruleId) {
         this.status = PostingEventStatus.POSTED;
         this.journalEntryId = Objects.requireNonNull(entryId, "entryId");
-        this.postingRuleId = Objects.requireNonNull(ruleId, "ruleId");
+        this.postingRuleId = ruleId;
         this.errorCode = null;
         this.errorDetail = null;
     }

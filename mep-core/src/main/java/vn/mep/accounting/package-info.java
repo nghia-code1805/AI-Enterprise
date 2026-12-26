@@ -40,6 +40,7 @@
             "manufacturing :: events",
             "hr",
             "hr :: events",
+            "finance",
             "finance :: events"
         })
 @NullMarked

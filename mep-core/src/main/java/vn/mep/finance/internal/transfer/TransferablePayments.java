@@ -27,6 +27,10 @@ class TransferablePayments {
     private static final String IN_ORDER =
             "exists (select 1 from fin.transfer_order_line t where t.payment_id = p.id and t.status = 'ACTIVE')";
 
+    /** Phiếu đảo, và phiếu đã có phiếu đảo kể cả còn nháp (ADR 0067). */
+    private static final String REVERSAL =
+            "(p.reversal_of_id is not null" + " or exists (select 1 from fin.payment x where x.reversal_of_id = p.id))";
+
     private final JdbcClient jdbc;
 
     TransferablePayments(JdbcClient jdbc) {
@@ -48,7 +52,7 @@ class TransferablePayments {
                         + " from fin.payment p join fin.cash_account c on c.id = p.cash_account_id and c.kind = 'BANK'"
                         + " where p.cash_account_id = :cash and p.status in ('APPROVED', 'POSTED')"
                         + " and p.kind in ('SUPPLIER', 'SALARY', 'SALARY_ADVANCE') and not " + SETTLED + " and not "
-                        + IN_ORDER + " order by p.doc_date, p.doc_no limit " + LIMIT)
+                        + IN_ORDER + " and not " + REVERSAL + " order by p.doc_date, p.doc_no limit " + LIMIT)
                 .param("cash", cashAccountId)
                 .query((rs, n) -> new Candidate(
                         rs.getObject("id", UUID.class),
@@ -64,6 +68,11 @@ class TransferablePayments {
     /** Các phiếu đang nằm trong một lệnh còn hiệu lực. */
     Set<UUID> inOrder(Collection<UUID> paymentIds) {
         return matching(IN_ORDER, paymentIds);
+    }
+
+    /** Các phiếu đảo hoặc đã có phiếu đảo. */
+    Set<UUID> reversed(Collection<UUID> paymentIds) {
+        return matching(REVERSAL, paymentIds);
     }
 
     /** Các phiếu đã khớp riêng với sao kê. */

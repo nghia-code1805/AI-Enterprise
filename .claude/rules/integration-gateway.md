@@ -25,7 +25,7 @@ Nguồn: mục 9.2, 9.4, 9.5; ADR 0001, ADR 0002.
 - `EInvoiceProviderGuard` từ chối khởi động khi không có đúng một nhà cung cấp, hoặc bản giả lập mà thiếu profile `dev`.
 - Test: `*IT` (failsafe) dùng PostgreSQL Testcontainers (nền `GatewayJobTestSupport`); test không Docker chạy với Flyway tắt và `mep.einvoice.provider=stub` (`src/test/resources/application.properties`).
 - Vận hành (M6, [ADR 0019](../../docs/adr/0019-van-hanh-quan-sat-va-cong-quan-ly.md)): health, probe và `/actuator/prometheus` chỉ ở cổng quản lý `MEP_GATEWAY_MANAGEMENT_PORT` (8191, không token, không route ra ngoài); cổng ứng dụng 8190 không có actuator (403). `ManagementPortRules` của gateway là bản riêng (không phụ thuộc lõi) và phải giữ cùng hành vi với bản ở lõi: khớp theo cổng cục bộ, thất bại theo hướng đóng. Readiness chỉ là trạng thái tiến trình (database hỏng thì core-worker nhận 5xx và gửi lại sau). `GatewayStartupGuard` từ chối khởi động khi `MEP_GATEWAY_CLIENT_SECRET` rỗng hoặc là secret dev mà không có profile `dev`. Số liệu mang nhãn `application=mep-integration`, `role=gateway`. Gateway chưa có `TraceIdFilter` và chưa có valve `X-Forwarded-*`.
-- Gói theo hệ thống ngoài: `einvoice` (NĐ 123/2020, sửa đổi bởi NĐ 70/2025), `bank`, `insurance`, `timeclock`.
+- Gói theo hệ thống ngoài: `einvoice` (NĐ 254/2026 và TT 91/2026, thay NĐ 123/2020), `bank`, `insurance`, `timeclock`.
 
 ## mep-contracts
 

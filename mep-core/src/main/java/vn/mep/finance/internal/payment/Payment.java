@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -86,6 +87,10 @@ public class Payment extends DocumentEntity {
     @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PaymentLine> lines = new ArrayList<>();
 
+    /** Phiếu đảo của phiếu này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID reversedById;
+
     /** Bản chụp tài khoản ngân hàng nhận tiền của nhà cung cấp lúc lập phiếu. */
     record PayeeAccount(UUID accountId, String bankName, String accountNo, String accountHolder, Instant changedAt) {
 
@@ -144,6 +149,28 @@ public class Payment extends DocumentEntity {
         replaceLines(lines);
     }
 
+    /** Phiếu đảo nháp của {@code original}: chép nguyên nội dung, cả bản chụp tài khoản nhận (ADR 0067). */
+    static Payment reversalOf(Payment original, LocalDate docDate, String description) {
+        Payment reversal = new Payment(
+                new Header(
+                        original.getOrgUnitId(),
+                        docDate,
+                        original.cashAccountId,
+                        original.kind,
+                        original.supplierId,
+                        original.payeeName,
+                        original.payeeAccount(),
+                        original.amount,
+                        description,
+                        original.payroll),
+                original.sortedLines().stream()
+                        .map(line -> new PaymentLine.Content(
+                                line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
+                        .toList());
+        reversal.reverseOf(original.requireId());
+        return reversal;
+    }
+
     @Override
     public String documentType() {
         return SupplierPaymentMade.DOCUMENT_TYPE;
@@ -188,6 +215,9 @@ public class Payment extends DocumentEntity {
         if (kind != PaymentKind.SUPPLIER) {
             content.put("kind", kind);
             content.put("payroll", payroll().contentForHash());
+        }
+        if (getReversalOfId() != null) {
+            content.put("reversalOfId", getReversalOfId());
         }
         return content;
     }
@@ -244,6 +274,14 @@ public class Payment extends DocumentEntity {
 
     public String getDescription() {
         return description;
+    }
+
+    public @Nullable UUID getReversedById() {
+        return reversedById;
+    }
+
+    void showReversedBy(@Nullable UUID reversalId) {
+        this.reversedById = reversalId;
     }
 
     /** Dòng theo số dòng (chỉ đọc). */

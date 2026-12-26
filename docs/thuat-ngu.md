@@ -319,7 +319,9 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | HR-PAY, HR-INS | Lương phải trả; trích và khấu trừ bảo hiểm, KPCĐ, thuế TNCN | hr | `PayrollApproved`, `PayrollContributionsAccrued` |
 | HR-PAY-REV, HR-INS-REV | Đảo bảng lương (ADR 0058) | hr | `PayrollApproved` (loại `hr.PayrollReversed`), `PayrollContributionsAccrued` (loại `hr.PayrollContributionsReversed`) |
 | FIN-RCV | Thu tiền khách hàng | finance | `CustomerPaymentReceived` |
+| FIN-RCV-REV | Đảo phiếu thu: ảnh đổi bên của bút toán gốc (ADR 0067) | finance | `ReceiptReversed` |
 | FIN-PAY | Trả tiền nhà cung cấp (ADR 0036) | finance | `SupplierPaymentMade` |
+| FIN-PAY-REV | Đảo phiếu chi, như trên | finance | `PaymentReversed` |
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành (bút toán nguồn `COSTING` ngày cuối tháng, `COSTING_LATE` ngày duyệt) | accounting (chứng từ `COSTING_RUN`) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |

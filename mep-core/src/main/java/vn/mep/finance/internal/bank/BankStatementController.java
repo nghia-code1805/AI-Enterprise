@@ -197,7 +197,8 @@ public class BankStatementController {
                         suggestion.docNo(),
                         suggestion.docDate(),
                         suggestion.amount(),
-                        suggestion.description()))
+                        suggestion.description(),
+                        suggestion.reversed()))
                 .toList();
     }
 
@@ -361,5 +362,6 @@ public class BankStatementController {
             @Nullable String docNo,
             LocalDate docDate,
             BigDecimal amount,
-            String description) {}
+            String description,
+            boolean reversed) {}
 }

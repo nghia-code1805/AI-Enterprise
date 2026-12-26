@@ -17,6 +17,7 @@ import vn.mep.accounting.internal.AccountingErrorCode;
  * @param orgUnitId    đơn vị của bút toán
  * @param description  diễn giải của sự kiện, nếu có
  * @param dueDate      hạn thanh toán của khoản công nợ mở mà bút toán sinh ra, nếu có (ADR 0034)
+ * @param reversedDocumentId chứng từ gốc khi sự kiện là của chứng từ đảo ({@link vn.mep.platform.kernel.ReversalEvent})
  */
 public record PostingEnvelope(
         String documentType,
@@ -25,7 +26,8 @@ public record PostingEnvelope(
         LocalDate docDate,
         UUID orgUnitId,
         @Nullable String description,
-        @Nullable LocalDate dueDate) {
+        @Nullable LocalDate dueDate,
+        @Nullable UUID reversedDocumentId) {
 
     /**
      * Đọc các trường chung.
@@ -41,7 +43,9 @@ public record PostingEnvelope(
         String description = optionalText(payload, "description", 500);
         String due = optionalText(payload, "dueDate", 10);
         LocalDate dueDate = due == null ? null : date("dueDate", due);
-        return new PostingEnvelope(documentType, documentId, docNo, docDate, orgUnitId, description, dueDate);
+        UUID reversed =
+                optionalText(payload, "reversedDocumentId", 36) == null ? null : uuid(payload, "reversedDocumentId");
+        return new PostingEnvelope(documentType, documentId, docNo, docDate, orgUnitId, description, dueDate, reversed);
     }
 
     private static LocalDate date(String field, String text) {
