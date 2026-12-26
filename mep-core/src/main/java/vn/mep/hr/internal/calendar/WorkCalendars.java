@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.hr.WorkShift;
 import vn.mep.masterdata.MasterDataApi;
 
 /** Lịch, ca và vùng lương cho phần còn lại của {@code hr}. Không kiểm quyền: người gọi đã kiểm quyền của mình. */
@@ -61,6 +62,23 @@ public class WorkCalendars {
     /** Khung giờ của mọi ca, kể cả ca đã ngừng dùng: phân ca cũ vẫn trỏ tới nó. */
     public Map<UUID, ShiftTimes> shiftTimes() {
         return shifts.all().stream().map(WorkCalendars::times).collect(Collectors.toMap(ShiftTimes::id, s -> s));
+    }
+
+    /** Khung giờ cho module khác: giờ mở cửa của trung tâm công việc. */
+    public List<WorkShift> workShifts(Set<UUID> ids) {
+        return shifts.findAllById(ids).stream()
+                .map(shift -> {
+                    ShiftTimes times = times(shift);
+                    return new WorkShift(
+                            times.id(),
+                            times.code(),
+                            times.startMinute(),
+                            times.endMinute(),
+                            times.breakStart() == null ? null : times.breakStartMinute(),
+                            times.breakMinutes(),
+                            shift.content().status() == ShiftStatus.ACTIVE);
+                })
+                .toList();
     }
 
     public Optional<ShiftHours> defaultShift() {

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.manufacturing.ManufacturingApi;
 import vn.mep.manufacturing.ProductionActivity;
 import vn.mep.manufacturing.ProductionOrderInfo;
+import vn.mep.manufacturing.internal.workcenter.CenterCalendars;
+import vn.mep.platform.kernel.Amounts;
 
 /** Cài đặt {@link ManufacturingApi}; không kiểm quyền, người gọi đã kiểm quyền của mình. */
 @Service
@@ -34,10 +37,23 @@ class DefaultManufacturingApi implements ManufacturingApi {
                     select 1 from mfg.order_stock_line s where s.production_order_id = o.id and s.moved_on <= :to))
             """;
 
-    private final JdbcClient jdbc;
+    private static final BigDecimal MINUTES_PER_HOUR = BigDecimal.valueOf(60);
 
-    DefaultManufacturingApi(JdbcClient jdbc) {
+    private final JdbcClient jdbc;
+    private final CenterCalendars calendars;
+
+    DefaultManufacturingApi(JdbcClient jdbc, CenterCalendars calendars) {
         this.jdbc = jdbc;
+        this.calendars = calendars;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<BigDecimal> workingHours(UUID workCenterId, LocalDateTime from, LocalDateTime to) {
+        return calendars
+                .of(workCenterId, from.toLocalDate().minusDays(1), to.toLocalDate())
+                .map(calendar -> Amounts.divide(
+                        BigDecimal.valueOf(calendar.openMinutes(from, to)), MINUTES_PER_HOUR, Amounts.QUANTITY_SCALE));
     }
 
     /** Giờ và tiền khoán trong tháng. */

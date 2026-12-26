@@ -2,6 +2,7 @@ package vn.mep.manufacturing;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
@@ -47,4 +48,10 @@ public interface ManufacturingApi {
 
     /** Giờ máy của trung tâm trên các phiếu báo công đoạn đã ghi sổ có ngày sau {@code after}; phiếu đảo trừ lại. */
     BigDecimal machineHours(UUID workCenterId, LocalDate after);
+
+    /**
+     * Giờ mở cửa của trung tâm nằm trong khoảng {@code [from, to)}, cho một máy, theo lịch đang khai; trống khi trung tâm chưa khai năng
+     * lực (GĐ 5 lát 6a).
+     */
+    Optional<BigDecimal> workingHours(UUID workCenterId, LocalDateTime from, LocalDateTime to);
 }

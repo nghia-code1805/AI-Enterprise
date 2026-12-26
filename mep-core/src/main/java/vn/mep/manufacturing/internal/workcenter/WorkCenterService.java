@@ -27,16 +27,22 @@ public class WorkCenterService {
     static final String TOPIC = "mfg.work_center";
 
     private final WorkCenterRepository workCenters;
+    private final WorkCenterCapacityRepository capacities;
+    private final CapacityDays capacityDays;
     private final MasterDataApi masterData;
     private final ManufacturingLocks locks;
     private final PlatformApi platform;
 
     WorkCenterService(
             WorkCenterRepository workCenters,
+            WorkCenterCapacityRepository capacities,
+            CapacityDays capacityDays,
             MasterDataApi masterData,
             ManufacturingLocks locks,
             PlatformApi platform) {
         this.workCenters = workCenters;
+        this.capacities = capacities;
+        this.capacityDays = capacityDays;
         this.masterData = masterData;
         this.locks = locks;
         this.platform = platform;
@@ -74,6 +80,8 @@ public class WorkCenterService {
     @PreAuthorize("hasAuthority('manufacturing.work-center:update')")
     @Transactional
     public WorkCenter update(UUID id, long expectedVersion, String name, WorkCenterStatus status) {
+        // Khóa năng lực trước khóa dòng, cùng thứ tự với CapacityService.
+        locks.lock(CapacityService.LOCK);
         WorkCenter workCenter = workCenters.findForUpdate(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(workCenter, expectedVersion);
         if (status == WorkCenterStatus.INACTIVE
@@ -85,6 +93,9 @@ public class WorkCenterService {
         }
         if (status == WorkCenterStatus.ACTIVE && workCenter.getStatus() == WorkCenterStatus.INACTIVE) {
             requireWorkshop(workCenter.getOrgUnitId());
+        }
+        if (status != workCenter.getStatus()) {
+            capacities.findByWorkCenterId(id).ifPresent(capacityDays::closePast);
         }
         workCenter.update(name, status);
         WorkCenter saved = workCenters.saveAndFlush(workCenter);

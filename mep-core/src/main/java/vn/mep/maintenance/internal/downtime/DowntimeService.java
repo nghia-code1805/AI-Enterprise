@@ -5,9 +5,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
@@ -21,6 +23,7 @@ import vn.mep.maintenance.internal.MaintenanceLock;
 import vn.mep.maintenance.internal.UsageStatus;
 import vn.mep.maintenance.internal.equipment.Equipment;
 import vn.mep.maintenance.internal.equipment.EquipmentRepository;
+import vn.mep.manufacturing.ManufacturingApi;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
@@ -30,14 +33,15 @@ import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 
 /**
- * Giờ dừng máy (thiết kế GĐ 5 lát 4 mục 7; quyền {@code maintenance.downtime:read|create|update}). Giờ mất sản xuất do người ghi nhập vì
- * chưa có lịch của trung tâm công việc để tự trừ giờ nghỉ (TK-59).
+ * Giờ dừng máy (thiết kế GĐ 5 lát 4 mục 7; quyền {@code maintenance.downtime:read|create|update}). Giờ mất sản xuất do người ghi nhập
+ * (TK-59); hệ thống chỉ gợi ý theo lịch của trung tâm công việc.
  */
 @Service
 public class DowntimeService {
 
     static final String TOPIC = "mnt.downtime";
 
+    private static final int MAX_SUGGESTION_DAYS = 366;
     private static final UUID NONE = new UUID(0, 0);
     private static final BigDecimal SECONDS_PER_HOUR = BigDecimal.valueOf(3600);
 
@@ -50,6 +54,7 @@ public class DowntimeService {
     private final EquipmentRepository equipment;
     private final MaintenanceLock lock;
     private final MasterDataApi masterData;
+    private final ManufacturingApi manufacturing;
     private final PlatformApi platform;
     private final Clock clock;
 
@@ -58,12 +63,14 @@ public class DowntimeService {
             EquipmentRepository equipment,
             MaintenanceLock lock,
             MasterDataApi masterData,
+            ManufacturingApi manufacturing,
             PlatformApi platform,
             Clock clock) {
         this.downtimes = downtimes;
         this.equipment = equipment;
         this.lock = lock;
         this.masterData = masterData;
+        this.manufacturing = manufacturing;
         this.platform = platform;
         this.clock = clock;
     }
@@ -97,6 +104,30 @@ public class DowntimeService {
     @Transactional(readOnly = true)
     public Downtime get(UUID id) {
         return find(id);
+    }
+
+    /**
+     * Gợi ý giờ mất: giờ mở cửa của trung tâm công việc trong khoảng dừng; trống khi thiết bị không thuộc trung tâm nào hoặc trung tâm
+     * chưa khai năng lực.
+     *
+     * @throws BusinessException {@code DOWNTIME_INVALID} khi khoảng giờ ngược hoặc dài quá 366 ngày
+     */
+    @PreAuthorize("hasAuthority('maintenance.downtime:read')")
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> suggestLostHours(UUID equipmentId, Instant from, Instant to) {
+        if (!to.isAfter(from) || Duration.between(from, to).toDays() > MAX_SUGGESTION_DAYS) {
+            throw invalid(List.of(new FieldViolation("to", "Phải sau giờ bắt đầu và cách tối đa 366 ngày.")));
+        }
+        UUID center = equipment
+                .findById(equipmentId)
+                .orElseThrow(() ->
+                        new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy thiết bị " + equipmentId))
+                .getWorkCenterId();
+        return center == null ? Optional.empty() : manufacturing.workingHours(center, local(from), local(to));
+    }
+
+    private LocalDateTime local(Instant at) {
+        return LocalDateTime.ofInstant(at, clock.getZone());
     }
 
     /** @throws BusinessException {@code DOWNTIME_INVALID}, {@code DOWNTIME_OVERLAP}, {@code FORBIDDEN} */

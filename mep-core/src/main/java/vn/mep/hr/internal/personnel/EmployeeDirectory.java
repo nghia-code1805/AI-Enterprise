@@ -5,7 +5,9 @@ import java.time.YearMonth;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,7 +19,11 @@ import vn.mep.hr.PayableKind;
 import vn.mep.hr.PayrollBalances;
 import vn.mep.hr.SalaryPayable;
 import vn.mep.hr.SalaryPayee;
+import vn.mep.hr.WorkShift;
 import vn.mep.hr.internal.PayrollMonths;
+import vn.mep.hr.internal.calendar.DayType;
+import vn.mep.hr.internal.calendar.WorkCalendar;
+import vn.mep.hr.internal.calendar.WorkCalendars;
 import vn.mep.hr.internal.payout.Contributions;
 import vn.mep.hr.internal.payout.PayeeLists;
 import vn.mep.hr.internal.payout.SalaryPayables;
@@ -31,18 +37,21 @@ class EmployeeDirectory implements HrApi {
     private final SalaryPayables payables;
     private final Contributions contributions;
     private final PayeeLists payees;
+    private final WorkCalendars calendars;
 
     EmployeeDirectory(
             JdbcClient jdbc,
             PayrollMonths months,
             SalaryPayables payables,
             Contributions contributions,
-            PayeeLists payees) {
+            PayeeLists payees,
+            WorkCalendars calendars) {
         this.jdbc = jdbc;
         this.months = months;
         this.payables = payables;
         this.contributions = contributions;
         this.payees = payees;
+        this.calendars = calendars;
     }
 
     @Transactional
@@ -66,6 +75,21 @@ class EmployeeDirectory implements HrApi {
                 .param("code", code)
                 .query(UUID.class)
                 .optional();
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<WorkShift> workShifts(Set<UUID> shiftIds) {
+        return calendars.workShifts(shiftIds);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Set<LocalDate> daysOff(LocalDate from, LocalDate to) {
+        WorkCalendar calendar = calendars.between(from, to);
+        return from.datesUntil(to.plusDays(1))
+                .filter(date -> calendar.typeOf(date) != DayType.NORMAL)
+                .collect(Collectors.toSet());
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

@@ -268,7 +268,7 @@ class DowntimeIT {
                     row,
                     "reportedMachineHours",
                     "lostHours",
-                    "maintenanceHours",
+                    "plannedStopHours",
                     "availabilityPercent"));
         }
         return rows;

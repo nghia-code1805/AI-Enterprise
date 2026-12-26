@@ -62,6 +62,16 @@ public class DowntimeController {
                 .map(DowntimeController::view);
     }
 
+    /** Gợi ý giờ mất theo lịch của trung tâm công việc; người ghi vẫn quyết số cuối cùng. */
+    @GetMapping("/suggested-lost-hours")
+    public LostHoursSuggestion suggestedLostHours(
+            @RequestParam UUID equipmentId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return new LostHoursSuggestion(
+                service.suggestLostHours(equipmentId, from, to).orElse(null));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<DowntimeView> get(@PathVariable UUID id) {
         return withETag(service.get(id));
@@ -156,4 +166,7 @@ public class DowntimeController {
             @Nullable Instant cancelledAt,
             @Nullable String cancelReason,
             long version) {}
+
+    /** {@code hours} trống khi thiết bị không thuộc trung tâm công việc nào hoặc trung tâm chưa khai năng lực. */
+    public record LostHoursSuggestion(@Nullable BigDecimal hours) {}
 }

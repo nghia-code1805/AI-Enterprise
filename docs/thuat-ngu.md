@@ -128,6 +128,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Định mức (BOM) | `Bom`, `BomLine` | `mfg.bom`, `mfg.bom_line` | manufacturing |
 | Quy trình công nghệ, công đoạn | `Routing`, `RoutingOp` | `mfg.routing`, `mfg.routing_op` | manufacturing |
 | Trung tâm công việc / máy | `WorkCenter` | `mfg.work_center` | manufacturing |
+| Năng lực của trung tâm công việc (số chỗ làm, hiệu suất, ca) | `WorkCenterCapacity` | `mfg.work_center_capacity` | manufacturing |
+| Ngày riêng của trung tâm công việc | `WorkCenterDay` | `mfg.work_center_day` | manufacturing |
+| Giờ kế hoạch đã chốt theo ngày | `CapacityDay` | `mfg.capacity_day` | manufacturing |
 | Phiên bản BOM, quy trình (nháp, đang dùng, đã ngừng) | `DefinitionVersion`, `VersionStatus` (`DRAFT`, `ACTIVE`, `INACTIVE`) | cột `version_no`, `effective_from`, `status` | manufacturing |
 | Loại dòng BOM: vật tư, phế liệu thu hồi | `BomLineKind` (`MATERIAL`, `SCRAP`) | `mfg.bom_line.kind` | manufacturing |
 | Thông số hoạch định của mặt hàng (tự làm hoặc mua, thời gian chờ, tồn an toàn, bội số lô) | `ItemPlanning`, `ProcurementType` (`MAKE`, `BUY`) | `mfg.item_planning` | manufacturing |
@@ -221,7 +224,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Báo cáo hàng chậm luân chuyển | `SlowMovingStock` | `bi.stock_flow`, `bi.stock_on_hand` | reporting |
 | Báo cáo tỷ lệ phế phẩm | `ScrapReport`, `ScrapGrouping` | `bi.operation_output` | reporting |
 | Báo cáo chi phí nhân công trên một sản phẩm | `LaborCostReport` | `bi.labor_cost` | reporting |
-| Báo cáo hiệu suất thiết bị theo trung tâm công việc (chưa phải OEE đầy đủ) | `EquipmentEfficiency` | `bi.operation_output`, `bi.equipment_downtime` | reporting |
+| Báo cáo hiệu suất thiết bị và OEE theo trung tâm công việc | `EquipmentEfficiency` | `bi.operation_output`, `bi.equipment_downtime`, `bi.capacity_day` | reporting |
 | Báo cáo dòng tiền theo sổ cái; chuyển nội bộ là phần chuyển giữa hai tài khoản tiền trong một bút toán | `CashFlowReport`, `CashFlowGrouping` | `bi.cash_line`, `bi.cash_account` | reporting |
 | Dự kiến thu, chi từ công nợ đang mở | `CashForecast` | `bi.open_item` | reporting |
 | Trang tổng quan | `ReportOverview` | nhiều view | reporting |

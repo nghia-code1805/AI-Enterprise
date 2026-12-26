@@ -5,6 +5,7 @@ import java.time.YearMonth;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -23,6 +24,12 @@ public interface HrApi {
 
     /** Id của nhân viên có mã {@code code} (không phân biệt hoa thường) ở mọi trạng thái, không khóa dòng: cho tệp nhập. */
     Optional<UUID> employeeIdByCode(String code);
+
+    /** Khung giờ của các ca, kể cả ca đã ngừng dùng; id không có thì bỏ qua. Không khóa. */
+    List<WorkShift> workShifts(Set<UUID> shiftIds);
+
+    /** Ngày nghỉ hằng tuần và ngày lễ trong {@code [from, to]}. */
+    Set<LocalDate> daysOff(LocalDate from, LocalDate to);
 
     /**
      * Gọi trong transaction ghi sổ hoặc đảo phiếu báo công đoạn, sau {@code StockDateGuard.requireOpen}: giữ khóa chia sẻ tháng của {@code date}

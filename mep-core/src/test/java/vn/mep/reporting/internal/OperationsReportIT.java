@@ -264,7 +264,8 @@ class OperationsReportIT {
                         "rejectedQuantity",
                         "qualityPercent"))
                 .containsExactly("M1 10 12.5 80 90 10 90");
-        assertThat(report.get("notes").get(0).asString()).contains("chưa tính OEE tổng");
+        assertThat(report.get("notes").toString())
+                .contains("Có 1 trung tâm chưa chốt đủ giờ kế hoạch của kỳ nên chưa có OEE");
 
         JsonNode scrap = report("scrap?groupBy=OPERATION&" + QUARTER, grants(PRODUCTION));
         assertThat(rows(scrap, "goodQuantity", "rejectedQuantity", "scrapPercent"))

@@ -82,6 +82,9 @@ public enum ManufacturingErrorCode implements ErrorCode {
     /** Phiếu báo chưa ghi sổ, là phiếu đảo, đã bị đảo, hoặc sản lượng của nó đã được dùng tiếp. */
     REPORT_NOT_REVERSIBLE("MEP-MFG-REPORT-NOT-REVERSIBLE", 409, "Không đảo được phiếu báo công đoạn"),
 
+    /** Năng lực hoặc ngày riêng của trung tâm công việc không hợp lệ (ADR 0065). */
+    CAPACITY_INVALID("MEP-MFG-CAPACITY-INVALID", 422, "Năng lực không hợp lệ"),
+
     /** Dự báo, dòng kế hoạch, khoảng ngày chạy MRP hoặc thông tin chuyển đổi đề xuất không hợp lệ (ADR 0053). */
     PLAN_INVALID("MEP-MFG-PLAN-INVALID", 422, "Kế hoạch không hợp lệ"),
 

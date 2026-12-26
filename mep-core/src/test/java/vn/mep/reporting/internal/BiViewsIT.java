@@ -233,6 +233,7 @@ class BiViewsIT {
                 "amount",
                 1);
         UUID center = rows.insert("mfg.work_center", "org_unit_id", unit, "status", "ACTIVE");
+        rows.insert("mfg.capacity_day", "work_center_id", center, "work_date", "2027-01-05");
         UUID machine = rows.insert("mnt.equipment", "org_unit_id", unit, "work_center_id", center, "status", "ACTIVE");
         rows.insert(
                 "mnt.downtime",

@@ -132,7 +132,7 @@ public class ProductionReportService {
                 criteria.period().from(),
                 criteria.period().to(),
                 snapshot.value().ongoing(),
-                EquipmentEfficiency.notes(snapshot.value().ongoing()),
+                EquipmentEfficiency.notes(snapshot.value()),
                 ReportRows.page(
                         snapshot.value().rows().stream().map(EquipmentRow::of).toList(), page));
     }
@@ -146,36 +146,40 @@ public class ProductionReportService {
             rows.add(Arrays.asList(
                     row.code(),
                     row.name(),
+                    row.plannedHours(),
                     row.standardMachineHours(),
                     row.reportedMachineHours(),
                     row.lostHours(),
-                    row.maintenanceHours(),
+                    row.plannedStopHours(),
+                    row.unexplainedHours(),
                     row.availabilityPercent(),
                     row.performancePercent(),
                     row.goodQuantity(),
                     row.rejectedQuantity(),
-                    row.qualityPercent()));
+                    row.qualityPercent(),
+                    row.oeePercent()));
         }
         return workbook(
                 "hieu-suat-thiet-bi",
                 "Hiệu suất thiết bị",
                 criteria.period(),
                 snapshot,
-                withNotes(
-                        snapshot.value().conditions(),
-                        EquipmentEfficiency.notes(snapshot.value().ongoing())),
+                withNotes(snapshot.value().conditions(), EquipmentEfficiency.notes(snapshot.value())),
                 List.of(
                         Column.text("Mã", 40),
                         Column.text("Trung tâm công việc", 40),
+                        Column.quantity("Giờ kế hoạch"),
                         Column.quantity("Giờ máy chuẩn"),
                         Column.quantity("Giờ máy đã báo"),
                         Column.quantity("Giờ mất"),
-                        Column.quantity("Giờ bảo trì có kế hoạch"),
+                        Column.quantity("Giờ dừng có kế hoạch"),
+                        Column.quantity("Giờ chưa rõ lý do"),
                         Column.percent("Khả dụng (%)"),
                         Column.percent("Hiệu suất (%)"),
                         Column.quantity("Số đạt"),
                         Column.quantity("Số hỏng"),
-                        Column.percent("Chất lượng (%)")),
+                        Column.percent("Chất lượng (%)"),
+                        Column.percent("OEE (%)")),
                 rows,
                 null);
     }

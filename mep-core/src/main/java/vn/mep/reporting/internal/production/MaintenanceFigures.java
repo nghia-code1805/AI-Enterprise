@@ -80,7 +80,7 @@ record MaintenanceFigures(List<Machine> rows, Numbers total, List<String> condit
                                 case when reason = 'BREAKDOWN' and started_at >= :periodStart then 1 else 0 end as breakdowns,
                                 case when reason = 'BREAKDOWN' and started_at >= :periodStart then lost_hours else 0 end as breakdown_hours,
                                 case when planned then 0 else lost_in_period end as lost,
-                                case when planned then lost_in_period else 0 end as maintenance,
+                                case when reason = 'MAINTENANCE' then lost_in_period else 0 end as maintenance,
                                 0 as ongoing, 0 as on_time, 0 as late, 0 as parts, 0 as services
                             from (%1$s) d
                             union all
