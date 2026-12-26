@@ -91,6 +91,12 @@ public enum ManufacturingErrorCode implements ErrorCode {
     /** Doanh nghiệp đang có một lần chạy MRP chưa xong. */
     MRP_RUNNING("MEP-MFG-MRP-RUNNING", 409, "MRP đang chạy"),
 
+    /** Khoảng ngày xếp lịch hoặc giờ ghim không hợp lệ (ADR 0065). */
+    SCHEDULE_INVALID("MEP-MFG-SCHEDULE-INVALID", 422, "Lịch xưởng không hợp lệ"),
+
+    /** Doanh nghiệp đang có một lần xếp lịch chưa xong. */
+    SCHEDULE_RUNNING("MEP-MFG-SCHEDULE-RUNNING", 409, "Đang xếp lịch"),
+
     /** Đề xuất đã chuyển đổi, hoặc đã bị lần chạy MRP sau thay. */
     SUGGESTION_NOT_OPEN("MEP-MFG-SUGGESTION-NOT-OPEN", 409, "Đề xuất không còn mở");
 

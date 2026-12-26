@@ -179,6 +179,9 @@ class DowntimeIT {
         assertInvalid(m1, content("2027-01-05T08:00:00+07:00", null, null, "OTHER", " "), "note");
         assertInvalid(
                 UUID.randomUUID(), content("2027-01-05T08:00:00+07:00", null, null, "SETUP", null), "equipmentId");
+        assertInvalid(m1, expecting("2027-01-05T08:00:00+07:00"), "expectedEndAt");
+        assertThat(created(m2, expecting("2027-01-05T10:00:30.9+07:00")).text("expectedEndAt"))
+                .isEqualTo("2027-01-05T03:00:30Z");
         created(m1, content("2027-01-05T08:00:00+07:00", "2027-01-05T09:30:00+07:00", "1.5", "OTHER", "Mất điện"));
         created(truck, content("2027-01-05T08:00:00+07:00", "2027-01-05T10:00:00+07:00", "0", "BREAKDOWN", null));
         assertThat(maintenance(JANUARY)).contains("XE 1 0 0 0");
@@ -396,6 +399,12 @@ class DowntimeIT {
             String from, @Nullable String to, @Nullable String lost, String reason, @Nullable String note) {
         return "{\"startedAt\":\"" + from + "\",\"endedAt\":" + quoted(to) + ",\"lostHours\":" + quoted(lost)
                 + ",\"reason\":\"" + reason + "\",\"note\":" + quoted(note) + "}";
+    }
+
+    /** Còn đang dừng từ 08:00 05/01, có giờ dự kiến chạy lại. */
+    private static String expecting(String expectedEnd) {
+        return "{\"startedAt\":\"2027-01-05T08:00:00+07:00\",\"expectedEndAt\":\"" + expectedEnd
+                + "\",\"reason\":\"BREAKDOWN\"}";
     }
 
     private static String quoted(@Nullable String value) {

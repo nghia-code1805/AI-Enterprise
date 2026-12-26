@@ -78,6 +78,9 @@ Công đoạn không có giờ máy thì dùng giờ công chuẩn. Không có c
 - Chỗ trống giữa hai việc đã xếp dùng được nếu đủ chứa trọn công đoạn.
 - Công đoạn sau chờ công đoạn trước xong hết số, không gối đầu. **[CM]**
 - Không xong trước ngày cuối thì công đoạn đó và các công đoạn sau của lệnh không có giờ; lệnh nằm ở mục vấn đề.
+- Giờ gốc là lúc yêu cầu, làm tròn lên phút, và được lưu trên lần chạy. Worker chạy lại sự kiện thì ra đúng lịch cũ.
+- Ca bắt đầu trong ngày cuối tính trọn, kể cả ca đêm. Xong đúng 24:00 là xong trong ngày đó.
+- Nhân sự sửa ca sau khi xưởng đã khai năng lực (ca ngừng dùng, thiếu giờ bắt đầu nghỉ, hai ca chồng giờ): vẫn xếp theo ca đó và báo vấn đề; phần giờ chồng chỉ tính một lần.
 
 ### 4.4 Máy và giờ bảo trì
 
@@ -99,7 +102,8 @@ Cổng `MachineAvailability` do `maintenance` cài, trả các thiết bị đan
 | `GET /api/schedule/orders?late=` | Mỗi lệnh: giờ xong, hạn, số ngày trễ, giờ chờ, nơi chờ lâu nhất, số thiếu |
 | `GET /api/schedule/load?from=&to=` | Mỗi trung tâm mỗi ngày: giờ có, giờ đã xếp, phần trăm |
 
-- **Trễ** khi ngày xong sau hạn của lệnh.
+- **Trễ** khi ngày xong sau hạn của lệnh. Lệnh không xong trước ngày cuối mà hạn cũng không sau ngày cuối thì chắc chắn trễ; số ngày trễ để trống.
+- **Giờ có** của ngày đầu chỉ là phần còn lại từ giờ gốc.
 - **Giờ chờ** của một công đoạn là số giờ trung tâm mở cửa kể từ lúc công đoạn làm được tới lúc nó bắt đầu.
 - **Nơi chờ lâu nhất** của lệnh trễ là trung tâm có giờ chờ lớn nhất. Lệnh trễ mà không chờ ở đâu thì ghi "không phải do thiếu máy": bắt đầu muộn hoặc việc quá dài.
 - **Điểm nghẽn** của xưởng là trung tâm có tổng giờ chờ của các lệnh trễ lớn nhất.
@@ -114,6 +118,9 @@ Mỗi lần chạy xong thay kết quả cũ. Các lần chạy cũ chỉ giữ 
 - Ghim không phải mệnh lệnh tuyệt đối: máy bận hoặc ngoài giờ làm thì dời tới lúc sớm nhất sau đó và báo vấn đề. Công đoạn trước xong sau giờ ghim cũng báo, và giữ nguyên giờ ghim để người lập thấy chỗ mâu thuẫn.
 - Giờ ghim đã qua mà việc chưa xong thì xếp từ giờ gốc.
 - Ghim của công đoạn đã xong hoặc lệnh đã đóng bị bỏ qua, không phải dọn.
+- Ghim trước ngày bắt đầu của lệnh thì vẫn theo ghim, và báo.
+- Giờ chờ của việc ghim tính từ giờ ghim: ghim muộn là ý của người lập lịch, không phải chờ máy.
+- Công đoạn trước không xếp được thì công đoạn ghim phía sau vẫn giữ giờ, và báo.
 
 ## 7. OEE và giờ mất (Q-7) **[CM]**
 
@@ -132,7 +139,7 @@ Báo cáo hiệu suất thiết bị có thêm giờ kế hoạch và OEE cho tr
 
 ## 8. Quyền, chia lát, test, triển khai
 
-**Quyền:** không thêm mã mới. Năng lực dùng `manufacturing.work-center:read|update`. Lịch dùng `manufacturing.plan:read|create|update`: xem, chạy, ưu tiên và ghim. Vai trò mẫu quản đốc nhận thêm `manufacturing.plan:read` để xem lịch; doanh nghiệp đã có giao tay.
+**Quyền:** không thêm mã mới. Năng lực dùng `manufacturing.work-center:read|update`. Lịch dùng `manufacturing.plan:read|create|update`: xem, chạy, ưu tiên và ghim. Vai trò mẫu "Quản đốc, kế hoạch" đã có đủ ba quyền này từ GĐ 3 nên không phải đổi gì.
 
 | Lát | Nội dung | Xong khi |
 |---|---|---|

@@ -37,6 +37,16 @@ public class CenterCalendars {
         return capacities.findByWorkCenterId(workCenterId).map(capacity -> of(capacity, from, to));
     }
 
+    /** Năng lực và lịch của mọi trung tâm đang dùng đã khai năng lực, xếp theo mã; để xếp lịch xưởng. */
+    public List<Declared> active(LocalDate from, LocalDate to) {
+        return capacities.ofActiveCenters().stream()
+                .map(row -> new Declared(row.code(), row.capacity(), of(row.capacity(), from, to)))
+                .toList();
+    }
+
+    /** Một trung tâm đã khai năng lực. */
+    public record Declared(String code, WorkCenterCapacity capacity, CenterCalendar calendar) {}
+
     CenterCalendar of(WorkCenterCapacity capacity, LocalDate from, LocalDate to) {
         List<WorkCenterDay> own = days.between(capacity.getWorkCenterId(), from, to);
         Set<UUID> ids = new HashSet<>(capacity.values().shiftIds());

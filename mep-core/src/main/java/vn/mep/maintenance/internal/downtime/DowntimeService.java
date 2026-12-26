@@ -234,6 +234,10 @@ public class DowntimeService {
                 violations.add(new FieldViolation("lostHours", "Giờ mất không được quá số giờ đồng hồ của lần dừng."));
             }
         }
+        Instant expected = content.expectedEndAt();
+        if (expected != null && !expected.isAfter(start)) {
+            violations.add(new FieldViolation("expectedEndAt", "Giờ dự kiến chạy lại phải sau giờ bắt đầu dừng."));
+        }
         if (content.reason() == DowntimeReason.OTHER && content.note() == null) {
             violations.add(new FieldViolation("note", "Lý do khác thì phải ghi chú."));
         }

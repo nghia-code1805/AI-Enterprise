@@ -241,6 +241,8 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-MFG-CAPACITY-INVALID': 'show-detail',
   'MEP-MFG-PLAN-INVALID': 'show-detail',
   'MEP-MFG-MRP-RUNNING': 'show-detail',
+  'MEP-MFG-SCHEDULE-INVALID': 'show-detail',
+  'MEP-MFG-SCHEDULE-RUNNING': 'show-detail',
   'MEP-MFG-SUGGESTION-NOT-OPEN': 'show-detail',
   'MEP-HR-EMPLOYEE-INVALID': 'show-detail',
   'MEP-HR-EMPLOYEE-CODE-TAKEN': 'show-detail',

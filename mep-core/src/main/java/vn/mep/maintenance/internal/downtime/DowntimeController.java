@@ -115,6 +115,7 @@ public class DowntimeController {
                 downtime.getWorkCenterId(),
                 downtime.getStartedAt(),
                 downtime.getEndedAt(),
+                downtime.getExpectedEndAt(),
                 downtime.getLostHours(),
                 downtime.getReason(),
                 downtime.getNote(),
@@ -123,10 +124,14 @@ public class DowntimeController {
                 Objects.requireNonNull(downtime.getVersion(), "version"));
     }
 
-    /** Giờ có múi giờ, làm tròn xuống giây. Còn đang dừng thì bỏ trống {@code endedAt} và {@code lostHours}. */
+    /**
+     * Giờ có múi giờ, làm tròn xuống giây. Còn đang dừng thì bỏ trống {@code endedAt} và {@code lostHours}; {@code expectedEndAt} là dự kiến
+     * chạy lại, để lịch xưởng tránh máy này.
+     */
     public record DowntimeContentRequest(
             @NotNull Instant startedAt,
             @Nullable Instant endedAt,
+            @Nullable Instant expectedEndAt,
 
             @Nullable @DecimalMin("0") @Digits(integer = 15, fraction = 4)
             BigDecimal lostHours,
@@ -136,10 +141,12 @@ public class DowntimeController {
 
         Downtime.Content toContent() {
             Instant end = endedAt;
+            Instant expected = expectedEndAt;
             String text = note;
             return new Downtime.Content(
                     startedAt.truncatedTo(ChronoUnit.SECONDS),
                     end == null ? null : end.truncatedTo(ChronoUnit.SECONDS),
+                    expected == null ? null : expected.truncatedTo(ChronoUnit.SECONDS),
                     lostHours,
                     reason,
                     text == null || text.isBlank() ? null : text.strip());
@@ -160,6 +167,7 @@ public class DowntimeController {
             @Nullable UUID workCenterId,
             Instant startedAt,
             @Nullable Instant endedAt,
+            @Nullable Instant expectedEndAt,
             @Nullable BigDecimal lostHours,
             DowntimeReason reason,
             @Nullable String note,

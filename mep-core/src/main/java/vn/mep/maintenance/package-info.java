@@ -7,7 +7,8 @@
  * order_part_issue, order_service}.<br>
  * Gói con (trong {@code internal}): equipment, plan, part, order.
  * <p>
- * Không module nào khai module này: ai cần dữ liệu bảo trì thì khai cổng để module này cài.
+ * Không module nào khai module này: ai cần dữ liệu bảo trì thì khai cổng để module này cài, như {@code MachineAvailability} của
+ * {@code manufacturing} (ADR 0065).
  * <p>
  * Đặc tả: docs/spec/05-phan-he.md và docs/spec/09-kien-truc.md.
  */

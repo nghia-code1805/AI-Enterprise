@@ -14,6 +14,15 @@ interface WorkCenterCapacityRepository extends JpaRepository<WorkCenterCapacity,
 
     Optional<WorkCenterCapacity> findByWorkCenterId(UUID workCenterId);
 
+    record Row(String code, WorkCenterCapacity capacity) {}
+
+    @Query("""
+            select new vn.mep.manufacturing.internal.workcenter.WorkCenterCapacityRepository$Row(w.code, c)
+            from WorkCenterCapacity c join WorkCenter w on w.id = c.workCenterId
+            where w.status = vn.mep.manufacturing.internal.workcenter.WorkCenterStatus.ACTIVE order by w.code
+            """)
+    List<Row> ofActiveCenters();
+
     /** Trung tâm chưa chốt giờ kế hoạch của {@code day}. */
     @Query("""
             select c from WorkCenterCapacity c where c.since <= :day and not exists (

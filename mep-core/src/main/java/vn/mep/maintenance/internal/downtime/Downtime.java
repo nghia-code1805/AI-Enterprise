@@ -22,12 +22,14 @@ public class Downtime extends TenantEntity {
     /**
      * Phần sửa được.
      *
-     * @param endedAt   trống là còn đang dừng, khi đó {@code lostHours} cũng trống
-     * @param lostHours giờ mất sản xuất, không quá số giờ đồng hồ của lần dừng
+     * @param endedAt       trống là còn đang dừng, khi đó {@code lostHours} cũng trống
+     * @param expectedEndAt dự kiến chạy lại, không bắt buộc; lịch xưởng không xếp việc vào máy trước giờ này
+     * @param lostHours     giờ mất sản xuất, không quá số giờ đồng hồ của lần dừng
      */
     public record Content(
             Instant startedAt,
             @Nullable Instant endedAt,
+            @Nullable Instant expectedEndAt,
             @Nullable BigDecimal lostHours,
             DowntimeReason reason,
             @Nullable String note) {}
@@ -46,6 +48,9 @@ public class Downtime extends TenantEntity {
 
     @Column(name = "ended_at")
     private @Nullable Instant endedAt;
+
+    @Column(name = "expected_end_at")
+    private @Nullable Instant expectedEndAt;
 
     @Column(name = "lost_hours", precision = 19, scale = 4)
     private @Nullable BigDecimal lostHours;
@@ -86,6 +91,7 @@ public class Downtime extends TenantEntity {
     final void change(Content content) {
         this.startedAt = content.startedAt();
         this.endedAt = content.endedAt();
+        this.expectedEndAt = content.expectedEndAt();
         this.lostHours = content.lostHours();
         this.reason = content.reason();
         this.note = content.note();
@@ -115,6 +121,10 @@ public class Downtime extends TenantEntity {
 
     public @Nullable Instant getEndedAt() {
         return endedAt;
+    }
+
+    public @Nullable Instant getExpectedEndAt() {
+        return expectedEndAt;
     }
 
     public @Nullable BigDecimal getLostHours() {

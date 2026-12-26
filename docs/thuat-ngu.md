@@ -131,6 +131,12 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Năng lực của trung tâm công việc (số chỗ làm, hiệu suất, ca) | `WorkCenterCapacity` | `mfg.work_center_capacity` | manufacturing |
 | Ngày riêng của trung tâm công việc | `WorkCenterDay` | `mfg.work_center_day` | manufacturing |
 | Giờ kế hoạch đã chốt theo ngày | `CapacityDay` | `mfg.capacity_day` | manufacturing |
+| Lần xếp lịch xưởng (`REQUESTED`, `DONE`, `FAILED`; sự kiện `mfg.ScheduleRequested`, không hạch toán) | `ScheduleRun`, `ScheduleRunStatus` | `mfg.schedule_run` | manufacturing |
+| Lịch xưởng: công đoạn, lệnh, tải, vấn đề | `ScheduleQueries`, `ScheduleIssueKind` | `mfg.schedule_operation`, `schedule_order`, `schedule_load`, `schedule_issue` | manufacturing |
+| Ưu tiên lệnh / ghim giờ công đoạn khi xếp lịch | `SchedulePriority` / `SchedulePin` | `mfg.schedule_priority` / `mfg.schedule_pin` | manufacturing |
+| Chỗ làm (một máy, chạy một việc mỗi lúc) | `Lane`, trường `laneNo` | `mfg.schedule_operation.lane_no` | manufacturing |
+| Giờ gốc / giờ chờ / điểm nghẽn của lịch xưởng | `baseAt` / `waitMinutes` / `bottleneck` | cột của `mfg.schedule_run`, `mfg.schedule_order` | manufacturing |
+| Cổng hỏi máy dùng được khi xếp lịch | `MachineAvailability` | – | manufacturing (maintenance cài) |
 | Phiên bản BOM, quy trình (nháp, đang dùng, đã ngừng) | `DefinitionVersion`, `VersionStatus` (`DRAFT`, `ACTIVE`, `INACTIVE`) | cột `version_no`, `effective_from`, `status` | manufacturing |
 | Loại dòng BOM: vật tư, phế liệu thu hồi | `BomLineKind` (`MATERIAL`, `SCRAP`) | `mfg.bom_line.kind` | manufacturing |
 | Thông số hoạch định của mặt hàng (tự làm hoặc mua, thời gian chờ, tồn an toàn, bội số lô) | `ItemPlanning`, `ProcurementType` (`MAKE`, `BUY`) | `mfg.item_planning` | manufacturing |
