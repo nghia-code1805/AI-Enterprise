@@ -286,3 +286,111 @@ Khách K mã số thuế `0101234567`, đã có H1 phát hành, đang liên kế
 | `0109876543`, sau khi ngừng liên kết | Duyệt được bởi người khác người đề nghị |
 
 Sau khi đổi sang `0109876543`: giảm giá trên H1 phát hành với mã cũ `0101234567`; hóa đơn mới dùng `0109876543`; hóa đơn thay thế H1 dùng `0109876543` và bắt nhập văn bản thỏa thuận.
+
+## Lát 4 – Ghi giảm tài sản và chi phí 242
+
+Dùng chung: máy M1 nguyên giá 120.000.000, 60 tháng, đưa vào dùng 15/01/2026. Khấu hao từ tháng 2, mỗi tháng 2.000.000 vào 627 của xưởng. Tới hết tháng 5 đã khấu hao 8.000.000.
+
+### 23. Bán máy đang khấu hao dở
+
+Ghi giảm ngày 10/06/2026, chưa chạy khấu hao tháng 6. Khấu hao còn thiếu: tháng 6, 2.000.000. Hao mòn 10.000.000, giá trị còn lại 110.000.000.
+
+| Dòng | Nợ | Có |
+|---|---|---|
+| 627 | 2.000.000 | |
+| 214 | | 2.000.000 |
+| 214 | 10.000.000 | |
+| 811 | 110.000.000 | |
+| 211 | | 120.000.000 |
+| Cộng | 122.000.000 | 122.000.000 |
+
+Số dư 211 và 214 của M1 về 0. Bảng khấu hao tháng 6 chạy sau đó không có M1.
+
+### 24. Chạy khấu hao tháng 6 trước
+
+Bảng tháng 6 đã ghi 2.000.000 cho M1, rồi mới ghi giảm ngày 10/06. Khấu hao còn thiếu 0. Bút toán: Nợ 214 10.000.000, Nợ 811 110.000.000 / Có 211 120.000.000. Chi phí 627 tháng 6 vẫn là 2.000.000, 811 vẫn là 110.000.000.
+
+Nếu bảng tháng 7 cũng đã ghi sổ: ghi giảm ngày 10/06 bị từ chối. Ghi giảm ngày 10/07 thì qua: hao mòn 12.000.000, giá trị còn lại 108.000.000.
+
+### 25. Đưa vào dùng và bán trong cùng tháng
+
+Máy M3 90.000.000, đưa vào dùng 05/06, ghi giảm 20/06. Khấu hao 0. Nợ 811 90.000.000 / Có 211 90.000.000, không có dòng 214.
+
+### 26. Tháng khấu hao cuối cùng
+
+Máy M4 100.000.000, 36 tháng, khấu hao từ 01/2024. Mỗi tháng 2.777.778; 35 tháng là 97.222.230. Ghi giảm trong tháng 12/2026, là tháng thứ 36.
+
+Khấu hao còn thiếu 2.777.770. Hao mòn 100.000.000, giá trị còn lại 0. Nợ 627 2.777.770 / Có 214 2.777.770; Nợ 214 100.000.000 / Có 211 100.000.000. Không có dòng 811.
+
+### 27. Công cụ hỏng, và một chứng từ nhiều thẻ
+
+Thẻ 242 C1 24.000.000, 12 tháng từ 03/2026, mỗi tháng 2.000.000 vào 627. Hết tháng 5 đã phân bổ 6.000.000. Máy M5 60.000.000, hao mòn tới hết tháng 6 là 45.000.000 và tháng 6 đã chạy.
+
+Chứng từ `LOSS` ngày 15/06 gồm C1 và M5, giá trị còn lại của M5 vào 1381:
+
+| Dòng | Nợ | Có |
+|---|---|---|
+| 627 (C1, cả phần tháng 6) | 18.000.000 | |
+| 242 | | 18.000.000 |
+| 214 | 45.000.000 | |
+| 1381 | 15.000.000 | |
+| 211 | | 60.000.000 |
+| Cộng | 78.000.000 | 78.000.000 |
+
+Bảng phân bổ tháng 6 chạy sau đó không có C1.
+
+### 28. Đảo chứng từ ghi giảm
+
+Tiếp tình huống 23, đảo ngày 25/06.
+
+| Sau khi | 211 | 214 (Có) | 627 tháng 6 | 811 |
+|---|---|---|---|---|
+| Ghi giảm | 0 | 0 | 2.000.000 | 110.000.000 |
+| Đảo | 120.000.000 | 8.000.000 | 0 | 0 |
+| Chạy khấu hao tháng 6 | 120.000.000 | 10.000.000 | 2.000.000 | 0 |
+
+Nếu bảng tháng 6 đã ghi sổ sau chứng từ ghi giảm (có máy khác) thì chưa đảo được; đảo bảng tháng 6 trước.
+
+### 29. Lãi, lỗ và báo cáo
+
+Tiếp tình huống 23. Chi phí tháo dỡ ngày 12/06: 3.000.000 + thuế 300.000 (Nợ 811, 1331 / Có 331). Hóa đơn bán ngày 15/06: 100.000.000 + thuế 10.000.000. Cả hai đã gắn, đã thu đủ 110.000.000 và trả đủ 3.300.000 trong tháng 6.
+
+Lỗ: 100.000.000 − 110.000.000 − 3.000.000 = −13.000.000.
+
+| Báo cáo tháng 6 | Chưa gắn hóa đơn | Đã gắn |
+|---|---|---|
+| B02 chỉ tiêu 31 | 100.000.000 | 0 |
+| B02 chỉ tiêu 32 | 113.000.000 | 13.000.000 |
+| Lợi nhuận khác | −13.000.000 | −13.000.000 |
+| B03 chỉ tiêu 01 | 110.000.000 | 0 |
+| B03 chỉ tiêu 02 | −3.300.000 | 0 |
+| B03 chỉ tiêu 22 | 0 | 106.700.000 |
+
+Bán 150.000.000 thay cho 100.000.000: chỉ tiêu 31 là 37.000.000, chỉ tiêu 32 là 0.
+
+### 30. Hóa đơn bán ở tháng sau
+
+Như tình huống 29 nhưng hóa đơn bán ngày 05/07.
+
+| Khoảng xem | Chỉ tiêu 31 | Chỉ tiêu 32 |
+|---|---|---|
+| Tháng 6 | 0 | 113.000.000 |
+| Tháng 7 | 100.000.000 | 0 |
+| Tháng 6–7 | 0 | 13.000.000 |
+
+Tháng 6 đã khóa vẫn gắn được hóa đơn tháng 7, và báo cáo tháng 6 không đổi.
+
+### 31. Đảo chứng từ ghi tăng
+
+Máy M6 50.000.000 + thuế 5.000.000, mã `MAY-06`, ghi tăng 10/06: Nợ 211 50.000.000, Nợ 1332 5.000.000 / Có 331 55.000.000.
+
+| Tình huống | Kết quả |
+|---|---|
+| Chưa khấu hao, công nợ còn 55.000.000 | Đảo được: 211, 1332, 331 về 0, khoản mở 331 đóng, thẻ "đã hủy", lập lại được mã `MAY-06` |
+| Đã khớp tay 20.000.000 | Từ chối. Hủy lần khớp thì đảo được |
+| Đã khấu hao tháng 7 | Từ chối. Đảo bảng tháng 7 thì đảo được |
+| Đã khớp tay và đã khấu hao | Từ chối, nêu cả hai lý do |
+
+### 32. Đảo chứng từ ghi nhận chi phí 242
+
+Bảo hiểm 12.000.000 + thuế 1.200.000, 12 tháng từ tháng 6. Đảo trước khi phân bổ: 242, 1331, 331 về 0, bảng phân bổ tháng 6 không có thẻ này. Đã phân bổ 1.000.000 thì từ chối.

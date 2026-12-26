@@ -96,6 +96,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0067](adr/0067-dao-chung-tu-hach-toan-theo-su-kien.md) | Đảo chứng từ hạch toán theo sự kiện (bổ sung lát 1): bút toán đảo lấy từ bút toán gốc, gỡ khớp công nợ đích danh, phiếu đảo cần đăng nhập hai lớp |
 | [0068](adr/0068-hang-tra-nha-cung-cap-va-chi-phi-mua-hang.md) | Hàng trả nhà cung cấp, đảo hóa đơn mua, chi phí mua hàng (bổ sung lát 2): hai chứng từ gặp nhau ở 3388 theo giá tạm, đảo bằng ảnh bút toán gốc cộng bút toán chia lại giá trị tồn |
 | [0069](adr/0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md) | Hủy, thay thế hóa đơn bán và trả tiền cho khách (bổ sung lát 3): hủy chỉ khi bị từ chối dứt khoát; hóa đơn thay thế đảo bút toán cũ, tiền đã thu đi theo hóa đơn mới; trả khách theo từng khoản đang nợ |
+| [0070](adr/0070-ghi-giam-tai-san-co-dinh-va-chi-phi-cho-phan-bo.md) | Ghi giảm tài sản cố định và chi phí chờ phân bổ (bổ sung lát 4): một chứng từ cho hai loại thẻ, tự ghi nốt khấu hao tháng ghi giảm, hóa đơn gắn sau, báo cáo bù trừ 711 với 811 |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
