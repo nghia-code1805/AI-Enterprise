@@ -117,7 +117,7 @@ Mỗi giai đoạn một thư mục: phạm vi, việc chính, cổng kiểm tra
 
 [Base](phases/base/README.md) (nền tảng kỹ thuật BE + FE, làm trước GĐ 0) · [GĐ 0](phases/gd0/README.md) · [GĐ 1](phases/gd1/README.md) · [GĐ 2](phases/gd2/README.md) · [GĐ 3](phases/gd3/README.md) · [GĐ 4](phases/gd4/README.md) · [GĐ 5](phases/gd5/README.md)
 
-Việc còn lại của mọi giai đoạn và thứ tự làm: [viec-ton.md](phases/viec-ton.md).
+Việc còn lại của mọi giai đoạn và thứ tự làm: [viec-ton.md](phases/viec-ton.md). Đợt bổ sung sau GĐ 5: [bản yêu cầu](phases/bo-sung/yeu-cau.md).
 
 ## Khác
 
