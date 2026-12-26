@@ -52,6 +52,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Đơn vị tổ chức (pháp nhân, chi nhánh, nhà máy, phân xưởng, phòng ban, trung tâm chi phí) | `OrgUnit` | `md.org_unit` | masterdata |
 | Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
 | Đề nghị tăng hạn mức công nợ chờ duyệt (ADR 0050) | `CustomerCreditLimitChange` | `md.customer_credit_limit_change` | masterdata |
+| Đề nghị sửa tên, mã số thuế của đối tác đã duyệt (ADR 0069) | `PartnerIdentityChange`, `PartnerKind` | `md.partner_identity_change` | masterdata |
 | Trạng thái đề nghị tăng hạn mức (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`; ba trạng thái sau là cuối) | `CreditLimitChangeStatus` | cột `md.customer_credit_limit_change.status` | masterdata |
 | Phần chung của khách hàng và nhà cung cấp (lớp nền `@MappedSuperclass`, **không phải bảng**: hai bảng vẫn riêng, ADR 0008) | `Partner` | — | masterdata |
 | Trạng thái của khách hàng, nhà cung cấp (`DRAFT` chờ duyệt, `ACTIVE`, `INACTIVE` = ngừng dùng, `CANCELLED` = bản nháp đã hủy; khác `MasterStatus` vì có bước duyệt) | `PartnerStatus` | cột `status` của `md.customer`, `md.supplier` | masterdata |
@@ -277,10 +278,11 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |
 | Phiếu thu hoàn lương (cùng chứng từ, loại `SALARY_RETURN`; ADR 0067) | `ReceiptKind`, `ReceiptSalaryLine` | `fin.receipt_salary_line` | finance |
 | Phiếu chi trả tiền nhà cung cấp, đề nghị chi là phiếu còn nháp (chứng từ `PAYMENT`, số `PC-…`; ADR 0036) | `Payment` | `fin.payment`, `fin.payment_line` | finance |
-| Loại phiếu chi: nhà cung cấp, lương, tạm ứng, bảo hiểm, thuế (ADR 0059) | `PaymentKind` | cột `kind` của `fin.payment` | finance |
+| Loại phiếu chi: nhà cung cấp, khách hàng, lương, tạm ứng, bảo hiểm, thuế (ADR 0059, 0069) | `PaymentKind` | cột `kind` của `fin.payment` | finance |
 | Đối chiếu số phải trả lương, bảo hiểm, thuế với sổ cái | `PayrollReconciliation` | (tính lúc xem) | accounting |
 | Tài khoản ngân hàng của nhà cung cấp (nhạy cảm; mốc `details_changed_at`) hoặc khách hàng (ADR 0036) | `SupplierBankAccount`, `CustomerBankAccount` | `md.supplier_bank_account`, `md.customer_bank_account` | masterdata |
 | Bản chụp tài khoản nhận tiền chép vào phiếu chi và kiểm lại lúc trình, duyệt (ADR 0036) | `PayeeAccount` | cột `payee_*` của `fin.payment` | finance |
+| Số doanh nghiệp đang nợ khách hàng theo từng chứng từ, và số còn trả lại được (ADR 0069) | `CustomerCredits`, `CustomerRefunds` | (`acc.open_item`) | finance (khai), accounting (cài) |
 | Số cấp duyệt thêm của một chứng từ ngoài luồng duyệt (phiếu chi tới tài khoản đổi trong 7 ngày; ADR 0036) | `extraApprovalLevels` | `fin.payment.extra_approval_levels` | platform (`kernel`), finance |
 | Bước nạp dữ liệu mặc định của một module khi khởi tạo tenant (quy tắc hạch toán mặc định của accounting; ADR 0035) | `TenantInitializer` | — | platform (`kernel`) |
 | Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |
@@ -338,6 +340,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | FIN-SAL-RET | Thu lại lương ngân hàng trả lại (ADR 0067) | finance | `SalaryReturned` |
 | FIN-SUP-REF | Nhà cung cấp hoàn tiền: phiếu thu loại `SUPPLIER_REFUND` (ADR 0068) | finance | `SupplierRefunded` |
+| FIN-CUS-REF | Trả tiền cho khách hàng: phiếu chi loại `CUSTOMER_REFUND` (ADR 0069) | finance | `CustomerRefunded` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành (bút toán nguồn `COSTING` ngày cuối tháng, `COSTING_LATE` ngày duyệt) | accounting (chứng từ `COSTING_RUN`) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
 | ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038; ACC-ALLOC đã làm: `AllocationRun`, ADR 0039; ACC-VAT đã làm: `VatDeductionRun`, ADR 0040; ACC-FX đã làm: `FxRevaluationRun`, ADR 0041; ACC-CLOSE đã làm: `ClosingRun`, ADR 0042) | accounting | — (nội bộ) |

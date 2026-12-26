@@ -28,7 +28,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
- * Phiếu chi trả tiền nhà cung cấp, và trả lương, bảo hiểm, thuế theo {@link PaymentKind} (ADR 0059); ánh xạ {@code fin.payment} (ADR 0036): chứng từ loại {@value SupplierPaymentMade#DOCUMENT_TYPE},
+ * Phiếu chi trả tiền nhà cung cấp, trả lại tiền khách hàng (ADR 0069), và trả lương, bảo hiểm, thuế theo {@link PaymentKind} (ADR 0059); ánh xạ {@code fin.payment} (ADR 0036): chứng từ loại {@value SupplierPaymentMade#DOCUMENT_TYPE},
  * số {@code PC-<năm>-<6 chữ số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL}, chọn luồng duyệt theo số tiền chi. Phiếu
  * còn nháp chính là đề nghị chi. Số tiền là số thực chi; các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng, phần còn lại là
  * tiền ứng trước cho nhà cung cấp.
@@ -53,6 +53,10 @@ public class Payment extends DocumentEntity {
     @Column(name = "supplier_id")
     private @Nullable UUID supplierId;
 
+    /** Bắt buộc với phiếu trả tiền khách hàng, trống với các loại khác. */
+    @Column(name = "customer_id")
+    private @Nullable UUID customerId;
+
     @Embedded
     private @Nullable PaymentPayroll payroll;
 
@@ -61,6 +65,9 @@ public class Payment extends DocumentEntity {
 
     @Column(name = "supplier_bank_account_id")
     private @Nullable UUID supplierBankAccountId;
+
+    @Column(name = "customer_bank_account_id")
+    private @Nullable UUID customerBankAccountId;
 
     @Column(name = "payee_bank_name", length = 200)
     private @Nullable String payeeBankName;
@@ -91,7 +98,11 @@ public class Payment extends DocumentEntity {
     @Transient
     private @Nullable UUID reversedById;
 
-    /** Bản chụp tài khoản ngân hàng nhận tiền của nhà cung cấp lúc lập phiếu. */
+    /** Service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private List<String> warnings = List.of();
+
+    /** Bản chụp tài khoản ngân hàng nhận tiền của nhà cung cấp hoặc khách hàng lúc lập phiếu. */
     record PayeeAccount(UUID accountId, String bankName, String accountNo, String accountHolder, Instant changedAt) {
 
         PayeeAccount {
@@ -110,6 +121,7 @@ public class Payment extends DocumentEntity {
             UUID cashAccountId,
             PaymentKind kind,
             @Nullable UUID supplierId,
+            @Nullable UUID customerId,
             String payeeName,
             @Nullable PayeeAccount payeeAccount,
             BigDecimal amount,
@@ -141,6 +153,7 @@ public class Payment extends DocumentEntity {
         this.kind = header.kind();
         this.cashAccountId = header.cashAccountId();
         this.supplierId = header.supplierId();
+        this.customerId = header.customerId();
         this.payeeName = header.payeeName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
@@ -158,6 +171,7 @@ public class Payment extends DocumentEntity {
                         original.cashAccountId,
                         original.kind,
                         original.supplierId,
+                        original.customerId,
                         original.payeeName,
                         original.payeeAccount(),
                         original.amount,
@@ -216,6 +230,10 @@ public class Payment extends DocumentEntity {
             content.put("kind", kind);
             content.put("payroll", payroll().contentForHash());
         }
+        if (kind == PaymentKind.CUSTOMER_REFUND) {
+            content.put("customerId", customerId);
+            content.put("customerBankAccountId", customerBankAccountId);
+        }
         if (getReversalOfId() != null) {
             content.put("reversalOfId", getReversalOfId());
         }
@@ -234,6 +252,10 @@ public class Payment extends DocumentEntity {
         return supplierId;
     }
 
+    public @Nullable UUID getCustomerId() {
+        return customerId;
+    }
+
     /** Đợt chi lương hoặc tạm ứng ở {@code hr} mà phiếu này trả; trống với loại khác. */
     public @Nullable UUID getPayableId() {
         return payroll().payableId();
@@ -250,6 +272,15 @@ public class Payment extends DocumentEntity {
 
     public @Nullable UUID getSupplierBankAccountId() {
         return supplierBankAccountId;
+    }
+
+    public @Nullable UUID getCustomerBankAccountId() {
+        return customerBankAccountId;
+    }
+
+    /** Tài khoản nhận tiền trong dữ liệu chủ, của nhà cung cấp hoặc khách hàng theo loại phiếu; trống khi chi tiền mặt. */
+    public @Nullable UUID getPayeeAccountId() {
+        return kind == PaymentKind.CUSTOMER_REFUND ? customerBankAccountId : supplierBankAccountId;
     }
 
     public @Nullable String getPayeeBankName() {
@@ -284,6 +315,15 @@ public class Payment extends DocumentEntity {
         this.reversedById = reversalId;
     }
 
+    /** Điều người lập và người duyệt nên biết nhưng không chặn. */
+    public List<String> getWarnings() {
+        return warnings;
+    }
+
+    void showWarnings(List<String> found) {
+        this.warnings = List.copyOf(found);
+    }
+
     /** Dòng theo số dòng (chỉ đọc). */
     public List<PaymentLine> sortedLines() {
         List<PaymentLine> sorted = new ArrayList<>(lines);
@@ -304,7 +344,7 @@ public class Payment extends DocumentEntity {
     /** Bản chụp tài khoản nhận tiền; {@code null} khi chi tiền mặt. */
     @Nullable
     PayeeAccount payeeAccount() {
-        UUID accountId = supplierBankAccountId;
+        UUID accountId = getPayeeAccountId();
         if (accountId == null
                 || payeeBankName == null
                 || payeeAccountNo == null
@@ -322,6 +362,7 @@ public class Payment extends DocumentEntity {
         changeDocDate(header.docDate());
         this.cashAccountId = header.cashAccountId();
         this.supplierId = header.supplierId();
+        this.customerId = header.customerId();
         this.payeeName = header.payeeName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
@@ -340,7 +381,9 @@ public class Payment extends DocumentEntity {
     }
 
     private void applyPayee(@Nullable PayeeAccount payee) {
-        this.supplierBankAccountId = payee == null ? null : payee.accountId();
+        UUID accountId = payee == null ? null : payee.accountId();
+        this.supplierBankAccountId = kind == PaymentKind.CUSTOMER_REFUND ? null : accountId;
+        this.customerBankAccountId = kind == PaymentKind.CUSTOMER_REFUND ? accountId : null;
         this.payeeBankName = payee == null ? null : payee.bankName();
         this.payeeAccountNo = payee == null ? null : payee.accountNo();
         this.payeeAccountHolder = payee == null ? null : payee.accountHolder();

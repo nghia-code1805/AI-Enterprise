@@ -120,7 +120,7 @@ public class CustomerCreditLimitChangeService {
         return stripped;
     }
 
-    private static @Nullable String optionalNote(@Nullable String text) {
+    static @Nullable String optionalNote(@Nullable String text) {
         if (text == null || text.isBlank()) {
             return null;
         }

@@ -319,6 +319,58 @@ class DefaultPostingRules implements TenantInitializer {
                             "supplierId",
                             null)));
 
+    /** FIN-CUS-REF: Nợ 131 đóng từng khoản đang nợ khách / Có quỹ (ADR 0069). */
+    static final DefaultRule FIN_CUS_REF = new DefaultRule(
+            "FIN-CUS-REF",
+            "Trả tiền cho khách hàng: Nợ 131 theo khách hàng, đóng từng khoản được chỉ đích danh / Có tài khoản quỹ (ADR 0069)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "131",
+                            null,
+                            "line.amount",
+                            "receiptLines",
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null,
+                            "RECEIPT",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "131",
+                            null,
+                            "line.amount",
+                            "salesReturnLines",
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null,
+                            "SALES_RETURN",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "131",
+                            null,
+                            "line.amount",
+                            "journalVoucherLines",
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null,
+                            "JOURNAL_VOUCHER",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "131",
+                            null,
+                            "line.amount",
+                            "openingLines",
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null,
+                            "OPENING_BALANCE",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT, null, "cashAccountCode", "amount", null, null, null, null)));
+
     /**
      * PUR-SVC: Nợ tài khoản chi phí của từng dòng ở đơn vị chịu chi phí, Nợ 1331 / Có 331 (không qua 3388, ADR 0048). Chi phí mua hàng: Nợ tài
      * khoản của nhóm hàng còn tồn, Nợ 632 phần đã xuất (ADR 0068).
@@ -696,7 +748,8 @@ class DefaultPostingRules implements TenantInitializer {
             HR_INS_REV,
             FIN_SAL,
             FIN_SAL_RET,
-            FIN_SUP_REF);
+            FIN_SUP_REF,
+            FIN_CUS_REF);
 
     /** Mã sự kiện của các quy tắc mặc định có dòng ở một trong các tài khoản đã cho. */
     static List<String> codesTouching(Collection<String> accounts) {

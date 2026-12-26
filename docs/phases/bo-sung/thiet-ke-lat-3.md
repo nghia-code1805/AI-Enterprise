@@ -54,6 +54,8 @@ Phiếu chi `/api/payments` với `kind: CUSTOMER_REFUND`: khách hàng, quỹ, 
 - Quỹ ngân hàng: bắt buộc chọn tài khoản của chính khách đó. Bản chụp, kiểm lại mỗi lần duyệt, thêm một cấp khi tài khoản đổi trong 7 ngày: như trả nhà cung cấp.
 - Vào được lệnh chuyển tiền cùng các phiếu trả nhà cung cấp; khớp được sao kê; đảo được theo ADR 0067.
 - Khách đã ngừng giao dịch vẫn trả được.
+- Tiền chỉ đi ra một lần: phiếu thu đang có phiếu đảo (kể cả nháp) thì không trả từ nó được; phiếu thu đã trả lại khách thì phải đảo phiếu chi đó trước khi đảo phiếu thu.
+- Tài khoản khách có từ trước khi theo dõi lúc đổi thì lấy lần sửa gần nhất.
 
 Đặt cọc bán hàng: tiền cọc nằm ở phần dư của phiếu thu, không phải lập hóa đơn khi thu (Điều 9 khoản 1), nên trả lại cũng chỉ cần phiếu chi.
 

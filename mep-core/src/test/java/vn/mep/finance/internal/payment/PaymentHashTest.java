@@ -18,7 +18,11 @@ class PaymentHashTest {
         assertThat(hashed(payment(PaymentKind.SUPPLIER, null)))
                 .extracting(Map::keySet)
                 .asString()
-                .doesNotContain("kind", "payroll");
+                .doesNotContain("kind", "payroll", "customer");
+        assertThat(hashed(payment(PaymentKind.CUSTOMER_REFUND, null)))
+                .extracting(Map::keySet)
+                .asString()
+                .contains("kind", "customerId", "customerBankAccountId");
         assertThat(hashed(payment(PaymentKind.SALARY, new PaymentPayroll(UUID.randomUUID(), null, null))))
                 .extracting(Map::keySet)
                 .asString()
@@ -37,6 +41,7 @@ class PaymentHashTest {
                         UUID.randomUUID(),
                         kind,
                         null,
+                        kind == PaymentKind.CUSTOMER_REFUND ? UUID.randomUUID() : null,
                         "Người nhận",
                         null,
                         BigDecimal.TEN,

@@ -21,6 +21,7 @@ import vn.mep.finance.events.CustomerPaymentReceived.SettledLine;
 import vn.mep.finance.events.ReceiptReversed;
 import vn.mep.finance.events.SalaryReturned;
 import vn.mep.finance.events.SupplierRefunded;
+import vn.mep.finance.internal.CustomerRefunds;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
@@ -85,6 +86,7 @@ public class ReceiptService {
     private final StepUp stepUp;
     private final SalaryReturnRules salaryRules;
     private final HrApi hr;
+    private final CustomerRefunds refunds;
 
     ReceiptService(
             ReceiptRepository receipts,
@@ -96,7 +98,8 @@ public class ReceiptService {
             Reversals reversals,
             StepUp stepUp,
             SalaryReturnRules salaryRules,
-            HrApi hr) {
+            HrApi hr,
+            CustomerRefunds refunds) {
         this.receipts = receipts;
         this.cashAccounts = cashAccounts;
         this.lifecycle = lifecycle;
@@ -107,6 +110,7 @@ public class ReceiptService {
         this.stepUp = stepUp;
         this.salaryRules = salaryRules;
         this.hr = hr;
+        this.refunds = refunds;
     }
 
     /** Chứng từ công nợ được đóng bởi một dòng của phiếu. */
@@ -335,7 +339,7 @@ public class ReceiptService {
     public Receipt reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         Receipt original = receipts.findForUpdate(id).orElseThrow(() -> notFound(id));
         ReversalRequest request = reversals.checked(original, docDate, reason);
-        reversals.requireReversible(original);
+        requireReversible(original);
         receipts.findByReversalOfId(id).ifPresent(existing -> {
             throw Reversals.alreadyReversed(original, existing.requireId());
         });
@@ -436,8 +440,22 @@ public class ReceiptService {
         } else if (original == null) {
             requireUsable(receipt);
         } else {
-            reversals.requireReversible(find(original));
+            requireReversible(find(original));
         }
+    }
+
+    /** Thêm vào luật chung: phần dư của phiếu đã trả lại khách thì đảo phiếu chi đó trước, nếu không tiền đi ra hai lần (ADR 0069). */
+    private void requireReversible(Receipt original) {
+        reversals.requireReversible(original);
+        UUID customerId = original.getCustomerId();
+        if (customerId == null) {
+            return;
+        }
+        refunds.lock(customerId);
+        refunds.refundOf(original.requireId()).ifPresent(refund -> {
+            throw Reversals.notReversible("Phần dư của phiếu " + original.getDocNo()
+                    + " đã trả lại khách hàng bằng phiếu chi " + refund + ". Đảo phiếu chi đó trước.");
+        });
     }
 
     private static ReceiptReversed reversalEvent(Receipt receipt, UUID original) {

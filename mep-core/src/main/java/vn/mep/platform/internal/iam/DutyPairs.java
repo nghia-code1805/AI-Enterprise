@@ -23,6 +23,13 @@ public final class DutyPairs {
             List.of("masterdata.supplier-bank-account:update"),
             List.of("finance.payment:approve"));
 
+    /** Sửa tài khoản ngân hàng khách hàng và duyệt thanh toán: từ ADR 0069 tiền cũng đi tới tài khoản đó. */
+    public static final DutyPair CUSTOMER_BANK_PAYMENT = new DutyPair(
+            "SOD-CUSTOMER-BANK-PAYMENT",
+            "Sửa tài khoản ngân hàng khách hàng và duyệt thanh toán",
+            List.of("masterdata.customer-bank-account:update"),
+            List.of("finance.payment:approve"));
+
     /** Lập đơn mua và xác nhận nhập kho. */
     public static final DutyPair PURCHASE_RECEIPT = new DutyPair(
             "SOD-PURCHASE-RECEIPT",
@@ -97,6 +104,7 @@ public final class DutyPairs {
     /** Mọi cặp kiểm lúc giao vai trò. */
     public static final List<DutyPair> ALL = List.of(
             SUPPLIER_BANK_PAYMENT,
+            CUSTOMER_BANK_PAYMENT,
             PURCHASE_RECEIPT,
             PURCHASE_RETURN,
             STOCK_LEDGER,

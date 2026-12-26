@@ -1,5 +1,6 @@
 package vn.mep.masterdata.internal.bank;
 
+import java.time.Clock;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,7 +20,8 @@ import vn.mep.platform.kernel.ETags;
 
 /**
  * Tài khoản ngân hàng của khách hàng (ADR 0036): xem ({@code masterdata.customer-bank-account:read}), thêm, sửa, ngừng dùng và
- * dùng lại ({@code :update}). Không nhạy cảm như tài khoản nhà cung cấp: tiền đi vào, không đi ra.
+ * dùng lại ({@code :update}, bắt buộc đăng nhập hai lớp). Từ ADR 0069 đây cũng là nơi nhận tiền trả lại khách, nên giữ lúc đổi để áp quy tắc 7
+ * ngày (mục 10.3) như tài khoản nhà cung cấp.
  */
 @Service
 public class CustomerBankAccountService {
@@ -31,16 +33,19 @@ public class CustomerBankAccountService {
     private final CustomerRepository customers;
     private final MasterDataLocks locks;
     private final PlatformApi platform;
+    private final Clock clock;
 
     CustomerBankAccountService(
             CustomerBankAccountRepository accounts,
             CustomerRepository customers,
             MasterDataLocks locks,
-            PlatformApi platform) {
+            PlatformApi platform,
+            Clock clock) {
         this.accounts = accounts;
         this.customers = customers;
         this.locks = locks;
         this.platform = platform;
+        this.clock = clock;
     }
 
     @PreAuthorize("hasAuthority('masterdata.customer-bank-account:read')")
@@ -68,7 +73,7 @@ public class CustomerBankAccountService {
             throw taken();
         }
         CustomerBankAccount saved = accounts.saveAndFlush(
-                new CustomerBankAccount(customerId, bankName.strip(), number, accountHolder.strip()));
+                new CustomerBankAccount(customerId, bankName.strip(), number, accountHolder.strip(), clock.instant()));
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
     }
@@ -94,7 +99,7 @@ public class CustomerBankAccountService {
                 throw taken();
             }
         }
-        account.changeDetails(bankName.strip(), number, accountHolder.strip());
+        account.changeDetails(bankName.strip(), number, accountHolder.strip(), clock.instant());
         account.changeStatus(status);
         CustomerBankAccount saved = accounts.saveAndFlush(account);
         platform.notifyChange(TOPIC, id);

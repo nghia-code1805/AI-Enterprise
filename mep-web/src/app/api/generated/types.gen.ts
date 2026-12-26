@@ -920,6 +920,7 @@ export type CustomerBankAccountView = {
     accountNo: string;
     bankName: string;
     customerId: string;
+    detailsChangedAt: string | null;
     id: string;
     status: MasterStatus;
 };
@@ -953,6 +954,16 @@ export type CustomerCreditLimitChangeView = {
 export type CustomerCreditLimitRequest = {
     creditLimit: string;
     reason: string | null;
+};
+
+export type CustomerCreditView = {
+    availableAmount: string;
+    docDate: string;
+    docId: string;
+    docNo: string | null;
+    docType: string;
+    heldAmount: string;
+    openAmount: string;
 };
 
 export type CustomerSupplierLinkCreateRequest = {
@@ -1718,6 +1729,8 @@ export type HolidayView = {
 };
 
 export type HourSource = 'METER' | 'WORK_CENTER';
+
+export type IdentityChangeStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export type ImportBatchStatus = 'STAGED' | 'COMMITTED' | 'CANCELLED';
 
@@ -3730,6 +3743,14 @@ export type PageResultOrgUnitView = {
     totalPages: number;
 };
 
+export type PageResultPartnerIdentityChangeView = {
+    items: Array<PartnerIdentityChangeView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultPayComponentView = {
     items: Array<PayComponentView>;
     page: number;
@@ -4138,6 +4159,35 @@ export type PageResultWorkCenterView = {
     totalPages: number;
 };
 
+export type PartnerIdentityChangeDecisionRequest = {
+    note: string | null;
+};
+
+export type PartnerIdentityChangeRequest = {
+    name: string;
+    reason: string;
+    taxCode: string | null;
+};
+
+export type PartnerIdentityChangeView = {
+    decidedAt: string | null;
+    decidedBy: string | null;
+    decisionNote: string | null;
+    id: string;
+    partnerId: string;
+    partnerKind: PartnerKind;
+    previousName: string;
+    previousTaxCode: string | null;
+    reason: string;
+    requestedAt: string | null;
+    requestedBy: string | null;
+    requestedName: string;
+    requestedTaxCode: string | null;
+    status: IdentityChangeStatus;
+};
+
+export type PartnerKind = 'CUSTOMER' | 'SUPPLIER';
+
 export type PartnerStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'CANCELLED';
 
 export type PartnerType = 'CUSTOMER' | 'SUPPLIER';
@@ -4251,7 +4301,7 @@ export type PaymentContributionView = {
     month: string;
 };
 
-export type PaymentKind = 'SUPPLIER' | 'SALARY' | 'SALARY_ADVANCE' | 'INSURANCE' | 'INCOME_TAX';
+export type PaymentKind = 'SUPPLIER' | 'SALARY' | 'SALARY_ADVANCE' | 'INSURANCE' | 'INCOME_TAX' | 'CUSTOMER_REFUND';
 
 export type PaymentLineView = {
     amount: string;
@@ -4268,6 +4318,7 @@ export type PaymentReverseRequest = {
 export type PaymentSummaryView = {
     amount: string;
     cashAccountId: string;
+    customerId: string | null;
     description: string;
     docDate: string;
     docNo: string | null;
@@ -4286,6 +4337,8 @@ export type PaymentView = {
     amount: string;
     cashAccountId: string;
     contribution: PaymentContributionView | null;
+    customerBankAccountId: string | null;
+    customerId: string | null;
     description: string;
     docDate: string;
     docNo: string | null;
@@ -4308,12 +4361,15 @@ export type PaymentView = {
     supplierId: string | null;
     unallocatedAmount: string;
     version: number;
+    warnings: Array<string>;
 };
 
 export type PaymentWriteRequest = {
     amount: string;
     cashAccountId: string;
     contribution: PaymentContributionRequest | null;
+    customerBankAccountId: string | null;
+    customerId: string | null;
     description: string;
     docDate: string;
     kind: PaymentKind | null;
@@ -11380,6 +11436,33 @@ export type Deactivate5Responses = {
 };
 
 export type Deactivate5Response = Deactivate5Responses[keyof Deactivate5Responses];
+
+export type RequestCustomerIdentityChangeData = {
+    body: PartnerIdentityChangeRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/customers/{id}/identity-changes';
+};
+
+export type RequestCustomerIdentityChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RequestCustomerIdentityChangeError = RequestCustomerIdentityChangeErrors[keyof RequestCustomerIdentityChangeErrors];
+
+export type RequestCustomerIdentityChangeResponses = {
+    /**
+     * OK
+     */
+    200: PartnerIdentityChangeView;
+};
+
+export type RequestCustomerIdentityChangeResponse = RequestCustomerIdentityChangeResponses[keyof RequestCustomerIdentityChangeResponses];
 
 export type Reactivate3Data = {
     body?: never;
@@ -18656,6 +18739,152 @@ export type Update36Responses = {
 
 export type Update36Response = Update36Responses[keyof Update36Responses];
 
+export type ListPartnerIdentityChangesData = {
+    body?: never;
+    path?: never;
+    query: {
+        pageQuery: PageQuery;
+        status?: IdentityChangeStatus;
+        partnerId?: string | null;
+    };
+    url: '/api/partner-identity-changes';
+};
+
+export type ListPartnerIdentityChangesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ListPartnerIdentityChangesError = ListPartnerIdentityChangesErrors[keyof ListPartnerIdentityChangesErrors];
+
+export type ListPartnerIdentityChangesResponses = {
+    /**
+     * OK
+     */
+    200: PageResultPartnerIdentityChangeView;
+};
+
+export type ListPartnerIdentityChangesResponse = ListPartnerIdentityChangesResponses[keyof ListPartnerIdentityChangesResponses];
+
+export type GetPartnerIdentityChangeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/partner-identity-changes/{id}';
+};
+
+export type GetPartnerIdentityChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type GetPartnerIdentityChangeError = GetPartnerIdentityChangeErrors[keyof GetPartnerIdentityChangeErrors];
+
+export type GetPartnerIdentityChangeResponses = {
+    /**
+     * OK
+     */
+    200: PartnerIdentityChangeView;
+};
+
+export type GetPartnerIdentityChangeResponse = GetPartnerIdentityChangeResponses[keyof GetPartnerIdentityChangeResponses];
+
+export type ApprovePartnerIdentityChangeData = {
+    body?: PartnerIdentityChangeDecisionRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/partner-identity-changes/{id}/approve';
+};
+
+export type ApprovePartnerIdentityChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ApprovePartnerIdentityChangeError = ApprovePartnerIdentityChangeErrors[keyof ApprovePartnerIdentityChangeErrors];
+
+export type ApprovePartnerIdentityChangeResponses = {
+    /**
+     * OK
+     */
+    200: PartnerIdentityChangeView;
+};
+
+export type ApprovePartnerIdentityChangeResponse = ApprovePartnerIdentityChangeResponses[keyof ApprovePartnerIdentityChangeResponses];
+
+export type CancelPartnerIdentityChangeData = {
+    body?: never;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/partner-identity-changes/{id}/cancel';
+};
+
+export type CancelPartnerIdentityChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CancelPartnerIdentityChangeError = CancelPartnerIdentityChangeErrors[keyof CancelPartnerIdentityChangeErrors];
+
+export type CancelPartnerIdentityChangeResponses = {
+    /**
+     * OK
+     */
+    200: PartnerIdentityChangeView;
+};
+
+export type CancelPartnerIdentityChangeResponse = CancelPartnerIdentityChangeResponses[keyof CancelPartnerIdentityChangeResponses];
+
+export type RejectPartnerIdentityChangeData = {
+    body: PartnerIdentityChangeDecisionRequest;
+    headers?: {
+        'If-Match'?: string | null;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/partner-identity-changes/{id}/reject';
+};
+
+export type RejectPartnerIdentityChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RejectPartnerIdentityChangeError = RejectPartnerIdentityChangeErrors[keyof RejectPartnerIdentityChangeErrors];
+
+export type RejectPartnerIdentityChangeResponses = {
+    /**
+     * OK
+     */
+    200: PartnerIdentityChangeView;
+};
+
+export type RejectPartnerIdentityChangeResponse = RejectPartnerIdentityChangeResponses[keyof RejectPartnerIdentityChangeResponses];
+
 export type List37Data = {
     body?: never;
     path?: never;
@@ -19103,6 +19332,33 @@ export type ContributionsDueResponses = {
 };
 
 export type ContributionsDueResponse = ContributionsDueResponses[keyof ContributionsDueResponses];
+
+export type CustomerCreditsData = {
+    body?: never;
+    path?: never;
+    query: {
+        customerId: string;
+    };
+    url: '/api/payments/customer-credits';
+};
+
+export type CustomerCreditsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CustomerCreditsError = CustomerCreditsErrors[keyof CustomerCreditsErrors];
+
+export type CustomerCreditsResponses = {
+    /**
+     * OK
+     */
+    200: Array<CustomerCreditView>;
+};
+
+export type CustomerCreditsResponse = CustomerCreditsResponses[keyof CustomerCreditsResponses];
 
 export type PayablesData = {
     body?: never;
@@ -27820,6 +28076,33 @@ export type DeactivateResponses = {
 };
 
 export type DeactivateResponse = DeactivateResponses[keyof DeactivateResponses];
+
+export type RequestSupplierIdentityChangeData = {
+    body: PartnerIdentityChangeRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/suppliers/{id}/identity-changes';
+};
+
+export type RequestSupplierIdentityChangeErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type RequestSupplierIdentityChangeError = RequestSupplierIdentityChangeErrors[keyof RequestSupplierIdentityChangeErrors];
+
+export type RequestSupplierIdentityChangeResponses = {
+    /**
+     * OK
+     */
+    200: PartnerIdentityChangeView;
+};
+
+export type RequestSupplierIdentityChangeResponse = RequestSupplierIdentityChangeResponses[keyof RequestSupplierIdentityChangeResponses];
 
 export type ReactivateData = {
     body?: never;

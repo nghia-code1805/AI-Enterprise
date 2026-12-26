@@ -126,7 +126,7 @@ public abstract class Partner extends TenantEntity {
 
     /**
      * Kiểm tên và mã số thuế mới có được phép không: chỉ bản nháp đổi được; từ lúc duyệt, đổi tên hay mã số thuế là thành một
-     * công ty khác nên không sửa được và cũng không cần duyệt lại (ADR 0028). Bản đã hủy không sửa gì. Service gọi hàm này
+     * công ty khác nên phải đi qua đề nghị có người khác duyệt (ADR 0069). Bản đã hủy không sửa gì. Service gọi hàm này
      * trước khi kiểm trùng mã số thuế, để lỗi đúng nguyên nhân.
      */
     public void assertEditable(String newName, @Nullable String newTaxCode) {
@@ -137,8 +137,20 @@ public abstract class Partner extends TenantEntity {
         if (status != PartnerStatus.DRAFT && (!name.equals(newName) || !Objects.equals(taxCode, newTaxCode))) {
             throw new BusinessException(
                     MasterDataErrorCode.FIELD_LOCKED,
-                    "Tên và mã số thuế của \"" + code + "\" không sửa được sau khi đã duyệt");
+                    "Tên và mã số thuế của \"" + code
+                            + "\" không sửa thẳng được sau khi đã duyệt; hãy lập đề nghị sửa thông tin");
         }
+    }
+
+    /** Đổi tên, mã số thuế theo đề nghị đã duyệt (ADR 0069); chỉ {@link PartnerIdentityChangeService} gọi, sau khi đã kiểm. */
+    void changeIdentity(String newName, @Nullable String newTaxCode) {
+        if (status == PartnerStatus.DRAFT || status == PartnerStatus.CANCELLED) {
+            throw new BusinessException(
+                    MasterDataErrorCode.INVALID_STATE,
+                    "Đề nghị sửa thông tin chỉ dành cho bản ghi đã duyệt (" + code + ")");
+        }
+        this.name = Objects.requireNonNull(newName, "newName");
+        this.taxCode = newTaxCode;
     }
 
     /** Ghi nhận người tạo hoặc sửa bản ghi nháp; lớp con gọi từ hàm dựng với người tạo. */

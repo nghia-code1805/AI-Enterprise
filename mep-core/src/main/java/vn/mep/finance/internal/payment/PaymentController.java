@@ -36,7 +36,7 @@ import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
 
 /**
- * Phiếu chi ({@code /api/payments}): trả nhà cung cấp FIN-PAY (ADR 0036), trả lương, bảo hiểm, thuế FIN-SAL (ADR 0059). Quyền kiểm ở {@link PaymentService}; sửa, xóa, duyệt và
+ * Phiếu chi ({@code /api/payments}): trả nhà cung cấp FIN-PAY (ADR 0036), trả khách hàng FIN-CUS-REF (ADR 0069), trả lương, bảo hiểm, thuế FIN-SAL (ADR 0059). Quyền kiểm ở {@link PaymentService}; sửa, xóa, duyệt và
  * trả về cần {@code If-Match}.
  */
 @RestController
@@ -147,6 +147,21 @@ public class PaymentController {
         return service.openPayables();
     }
 
+    /** Từng khoản doanh nghiệp đang nợ khách hàng và số còn trả lại được. */
+    @GetMapping("/customer-credits")
+    public List<CustomerCreditView> customerCredits(@RequestParam UUID customerId) {
+        return service.customerCredits(customerId).stream()
+                .map(credit -> new CustomerCreditView(
+                        credit.docType(),
+                        credit.docId(),
+                        credit.docNo(),
+                        credit.docDate(),
+                        credit.openAmount(),
+                        credit.heldAmount(),
+                        credit.availableAmount()))
+                .toList();
+    }
+
     /** Khoản phải trả của một phiếu chi lương hoặc tạm ứng. */
     @GetMapping("/{id}/payable")
     public SalaryPayable payable(@PathVariable UUID id) {
@@ -171,8 +186,10 @@ public class PaymentController {
                 Objects.requireNonNull(request.cashAccountId(), "cashAccountId"),
                 kind == null ? PaymentKind.SUPPLIER : kind,
                 request.supplierId(),
+                request.customerId(),
                 request.payeeName().strip(),
                 request.supplierBankAccountId(),
+                request.customerBankAccountId(),
                 Objects.requireNonNull(request.amount(), "amount"),
                 request.description().strip(),
                 request.lines().stream()
@@ -221,6 +238,7 @@ public class PaymentController {
                 payment.getCashAccountId(),
                 payment.getKind(),
                 payment.getSupplierId(),
+                payment.getCustomerId(),
                 payment.getPayeeName(),
                 payment.getAmount(),
                 payment.getDescription(),
@@ -241,8 +259,10 @@ public class PaymentController {
                 payment.getCashAccountId(),
                 payment.getKind(),
                 payment.getSupplierId(),
+                payment.getCustomerId(),
                 payment.getPayeeName(),
                 payment.getSupplierBankAccountId(),
+                payment.getCustomerBankAccountId(),
                 payment.getPayeeBankName(),
                 maskedAccountNo(payment.getPayeeAccountNo()),
                 payment.getPayeeAccountHolder(),
@@ -262,11 +282,13 @@ public class PaymentController {
                         : new PaymentContributionView(contribution.month().atDay(1), contribution.amounts()),
                 payment.getReversalOfId(),
                 payment.getReversedById(),
+                payment.getWarnings(),
                 Objects.requireNonNull(payment.getVersion(), "version"));
     }
 
     /**
-     * Thân của lập và sửa phiếu nháp. {@code kind} trống là chi nhà cung cấp, loại này bắt buộc {@code supplierId}. Trả lương và tạm ứng nêu
+     * Thân của lập và sửa phiếu nháp. {@code kind} trống là chi nhà cung cấp, loại này bắt buộc {@code supplierId}. Trả tiền khách hàng nêu
+     * {@code customerId}, và từng dòng trỏ một khoản ở {@code /customer-credits}. Trả lương và tạm ứng nêu
      * {@code payableId}; nộp bảo hiểm và thuế nêu {@code contribution}. {@code lateReason} cho phần lương chi sau tháng trả dự kiến.
      */
     public record PaymentWriteRequest(
@@ -275,8 +297,10 @@ public class PaymentController {
             @NotNull UUID cashAccountId,
             @Nullable PaymentKind kind,
             @Nullable UUID supplierId,
+            @Nullable UUID customerId,
             @NotBlank @Size(max = 200) String payeeName,
             @Nullable UUID supplierBankAccountId,
+            @Nullable UUID customerBankAccountId,
             @NotNull BigDecimal amount,
             @NotBlank @Size(max = 1000) String description,
             @NotNull @Size(max = 200) List<@NotNull @Valid PaymentAllocationRequest> lines,
@@ -292,6 +316,16 @@ public class PaymentController {
             @NotNull BigDecimal unemploymentInsurance,
             @NotNull BigDecimal unionFee,
             @NotNull BigDecimal incomeTax) {}
+
+    /** {@code heldAmount} là phần phiếu chi khác đang giữ; {@code availableAmount} là số còn chi được. */
+    public record CustomerCreditView(
+            String docType,
+            UUID docId,
+            @Nullable String docNo,
+            LocalDate docDate,
+            BigDecimal openAmount,
+            BigDecimal heldAmount,
+            BigDecimal availableAmount) {}
 
     public record PaymentContributionView(LocalDate month, ContributionAmounts amounts) {}
 
@@ -322,6 +356,7 @@ public class PaymentController {
             UUID cashAccountId,
             PaymentKind kind,
             @Nullable UUID supplierId,
+            @Nullable UUID customerId,
             String payeeName,
             BigDecimal amount,
             String description,
@@ -340,8 +375,10 @@ public class PaymentController {
             UUID cashAccountId,
             PaymentKind kind,
             @Nullable UUID supplierId,
+            @Nullable UUID customerId,
             String payeeName,
             @Nullable UUID supplierBankAccountId,
+            @Nullable UUID customerBankAccountId,
             @Nullable String payeeBankName,
             @Nullable String payeeAccountNoMasked,
             @Nullable String payeeAccountHolder,
@@ -356,5 +393,6 @@ public class PaymentController {
             @Nullable PaymentContributionView contribution,
             @Nullable UUID reversalOfId,
             @Nullable UUID reversedById,
+            List<String> warnings,
             long version) {}
 }

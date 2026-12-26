@@ -29,7 +29,7 @@ class DutyPairsTest {
             assertThat(pair.right())
                     .allMatch(code -> PERMISSION_CODE.matcher(code).matches());
         }
-        assertThat(DutyPairs.ALL).hasSize(10);
+        assertThat(DutyPairs.ALL).hasSize(11);
     }
 
     @Test
@@ -74,6 +74,9 @@ class DutyPairsTest {
         assertThat(DutyPairs.conflictsOf(codes))
                 .extracting(DutyPair::code)
                 .containsExactly("SOD-SUPPLIER-BANK-PAYMENT", "SOD-PAYROLL");
+        assertThat(DutyPairs.conflictsOf(Set.of("masterdata.customer-bank-account:update", "finance.payment:approve")))
+                .extracting(DutyPair::code)
+                .containsExactly("SOD-CUSTOMER-BANK-PAYMENT");
         assertThat(DutyPairs.conflictsOf(Set.of())).isEmpty();
     }
 

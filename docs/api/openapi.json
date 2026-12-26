@@ -4137,6 +4137,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "detailsChangedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -4150,6 +4157,7 @@
           "accountNo",
           "bankName",
           "customerId",
+          "detailsChangedAt",
           "id",
           "status"
         ],
@@ -4307,6 +4315,49 @@
         "required" : [
           "creditLimit",
           "reason"
+        ],
+        "type" : "object"
+      },
+      "CustomerCreditView" : {
+        "properties" : {
+          "availableAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docType" : {
+            "type" : "string"
+          },
+          "heldAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "openAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "availableAmount",
+          "docDate",
+          "docId",
+          "docNo",
+          "docType",
+          "heldAmount",
+          "openAmount"
         ],
         "type" : "object"
       },
@@ -7789,6 +7840,15 @@
         "enum" : [
           "METER",
           "WORK_CENTER"
+        ],
+        "type" : "string"
+      },
+      "IdentityChangeStatus" : {
+        "enum" : [
+          "PENDING",
+          "APPROVED",
+          "REJECTED",
+          "CANCELLED"
         ],
         "type" : "string"
       },
@@ -16933,6 +16993,40 @@
         ],
         "type" : "object"
       },
+      "PageResultPartnerIdentityChangeView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PartnerIdentityChangeView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultPayComponentView" : {
         "properties" : {
           "items" : {
@@ -18667,6 +18761,146 @@
         ],
         "type" : "object"
       },
+      "PartnerIdentityChangeDecisionRequest" : {
+        "properties" : {
+          "note" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "note"
+        ],
+        "type" : "object"
+      },
+      "PartnerIdentityChangeRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "taxCode" : {
+            "pattern" : "^\\s*(\\d{10}(-\\d{3})?)?\\s*$",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "name",
+          "reason",
+          "taxCode"
+        ],
+        "type" : "object"
+      },
+      "PartnerIdentityChangeView" : {
+        "properties" : {
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "decisionNote" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "partnerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "partnerKind" : {
+            "$ref" : "#/components/schemas/PartnerKind"
+          },
+          "previousName" : {
+            "type" : "string"
+          },
+          "previousTaxCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "requestedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "requestedName" : {
+            "type" : "string"
+          },
+          "requestedTaxCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/IdentityChangeStatus"
+          }
+        },
+        "required" : [
+          "decidedAt",
+          "decidedBy",
+          "decisionNote",
+          "id",
+          "partnerId",
+          "partnerKind",
+          "previousName",
+          "previousTaxCode",
+          "reason",
+          "requestedAt",
+          "requestedBy",
+          "requestedName",
+          "requestedTaxCode",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "PartnerKind" : {
+        "enum" : [
+          "CUSTOMER",
+          "SUPPLIER"
+        ],
+        "type" : "string"
+      },
       "PartnerStatus" : {
         "enum" : [
           "DRAFT",
@@ -19165,7 +19399,8 @@
           "SALARY",
           "SALARY_ADVANCE",
           "INSURANCE",
-          "INCOME_TAX"
+          "INCOME_TAX",
+          "CUSTOMER_REFUND"
         ],
         "type" : "string"
       },
@@ -19226,6 +19461,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "customerId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "description" : {
             "type" : "string"
           },
@@ -19285,6 +19527,7 @@
         "required" : [
           "amount",
           "cashAccountId",
+          "customerId",
           "description",
           "docDate",
           "docNo",
@@ -19318,6 +19561,20 @@
               {
                 "type" : "null"
               }
+            ]
+          },
+          "customerBankAccountId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "customerId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
             ]
           },
           "description" : {
@@ -19433,12 +19690,20 @@
           "version" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
         "required" : [
           "amount",
           "cashAccountId",
           "contribution",
+          "customerBankAccountId",
+          "customerId",
           "description",
           "docDate",
           "docNo",
@@ -19460,7 +19725,8 @@
           "supplierBankAccountId",
           "supplierId",
           "unallocatedAmount",
-          "version"
+          "version",
+          "warnings"
         ],
         "type" : "object"
       },
@@ -19482,6 +19748,20 @@
               {
                 "type" : "null"
               }
+            ]
+          },
+          "customerBankAccountId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "customerId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
             ]
           },
           "description" : {
@@ -19554,6 +19834,8 @@
           "amount",
           "cashAccountId",
           "contribution",
+          "customerBankAccountId",
+          "customerId",
           "description",
           "docDate",
           "kind",
@@ -41517,6 +41799,57 @@
         ]
       }
     },
+    "/api/customers/{id}/identity-changes" : {
+      "post" : {
+        "operationId" : "requestCustomerIdentityChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PartnerIdentityChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerIdentityChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "partner-identity-change-controller"
+        ]
+      }
+    },
     "/api/customers/{id}/reactivate" : {
       "post" : {
         "operationId" : "reactivate_3",
@@ -54651,6 +54984,282 @@
         ]
       }
     },
+    "/api/partner-identity-changes" : {
+      "get" : {
+        "operationId" : "listPartnerIdentityChanges",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/IdentityChangeStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultPartnerIdentityChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "partner-identity-change-controller"
+        ]
+      }
+    },
+    "/api/partner-identity-changes/{id}" : {
+      "get" : {
+        "operationId" : "getPartnerIdentityChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerIdentityChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "partner-identity-change-controller"
+        ]
+      }
+    },
+    "/api/partner-identity-changes/{id}/approve" : {
+      "post" : {
+        "operationId" : "approvePartnerIdentityChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PartnerIdentityChangeDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerIdentityChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "partner-identity-change-controller"
+        ]
+      }
+    },
+    "/api/partner-identity-changes/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancelPartnerIdentityChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerIdentityChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "partner-identity-change-controller"
+        ]
+      }
+    },
+    "/api/partner-identity-changes/{id}/reject" : {
+      "post" : {
+        "operationId" : "rejectPartnerIdentityChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PartnerIdentityChangeDecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerIdentityChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "partner-identity-change-controller"
+        ]
+      }
+    },
     "/api/pay-components" : {
       "get" : {
         "operationId" : "list_37",
@@ -55438,6 +56047,50 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ContributionAmounts"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/customer-credits" : {
+      "get" : {
+        "operationId" : "customerCredits",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CustomerCreditView"
+                  },
+                  "type" : "array"
                 }
               }
             },
@@ -71616,6 +72269,57 @@
         },
         "tags" : [
           "supplier-controller"
+        ]
+      }
+    },
+    "/api/suppliers/{id}/identity-changes" : {
+      "post" : {
+        "operationId" : "requestSupplierIdentityChange",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PartnerIdentityChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerIdentityChangeView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "partner-identity-change-controller"
         ]
       }
     },

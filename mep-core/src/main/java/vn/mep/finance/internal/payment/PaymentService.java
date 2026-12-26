@@ -21,10 +21,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.finance.events.CustomerRefunded;
 import vn.mep.finance.events.PaymentReversed;
 import vn.mep.finance.events.SalaryPaid;
 import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.finance.events.SupplierPaymentMade.SettledLine;
+import vn.mep.finance.internal.CustomerRefunds.Refundable;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.FinanceLocks;
 import vn.mep.finance.internal.Reversals;
@@ -36,6 +38,7 @@ import vn.mep.hr.ContributionAmounts;
 import vn.mep.hr.HrApi;
 import vn.mep.hr.PayableKind;
 import vn.mep.hr.SalaryPayable;
+import vn.mep.masterdata.CustomerBankAccountInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.SupplierBankAccountInfo;
 import vn.mep.platform.DocumentHistoryEntry;
@@ -67,6 +70,8 @@ import vn.mep.platform.kernel.StepUp;
  *       toán do bộ hạch toán của {@code accounting} ghi sau đó (outbox); phiếu sang {@code POSTED} qua
  *       {@link PaymentPostingTarget}. Module này không ghi sổ cái. Chi sai thì lập phiếu đảo
  *       ({@link #reverse}, ADR 0067).</li>
+ *   <li>Trả tiền khách hàng ({@code CUSTOMER_REFUND}, ADR 0069) cùng luật về quỹ và tài khoản nhận, nhưng mỗi dòng trỏ một khoản doanh nghiệp đang nợ
+ *       khách và tổng phải bằng số chi ({@link CustomerRefundRules}); phát {@link CustomerRefunded}.</li>
  *   <li>Bốn loại trả lương, tạm ứng, bảo hiểm, thuế ({@link PaymentKind}, ADR 0059) theo {@link PayrollPaymentRules} thay cho luật nhà cung cấp ở
  *       trên, và phát {@link SalaryPaid} (FIN-SAL).</li>
  * </ul>
@@ -93,6 +98,7 @@ public class PaymentService {
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PayrollPaymentRules payrollRules;
+    private final CustomerRefundRules refundRules;
     private final HrApi hr;
     private final PlatformApi platform;
     private final Clock clock;
@@ -108,6 +114,7 @@ public class PaymentService {
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
             PayrollPaymentRules payrollRules,
+            CustomerRefundRules refundRules,
             HrApi hr,
             PlatformApi platform,
             Clock clock,
@@ -121,6 +128,7 @@ public class PaymentService {
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.payrollRules = payrollRules;
+        this.refundRules = refundRules;
         this.hr = hr;
         this.platform = platform;
         this.clock = clock;
@@ -143,6 +151,8 @@ public class PaymentService {
     /**
      * Nội dung của phiếu nháp khi lập hoặc sửa.
      *
+     * @param supplierId   nhà cung cấp, chỉ với phiếu trả nhà cung cấp
+     * @param customerId   khách hàng, chỉ với phiếu trả tiền khách hàng
      * @param payableId    đợt chi lương hoặc tạm ứng, với loại trả người lao động
      * @param lateReason   lý do chi lương sau tháng trả dự kiến
      * @param contribution tháng và số nộp, với loại nộp bảo hiểm, thuế
@@ -153,8 +163,10 @@ public class PaymentService {
             UUID cashAccountId,
             PaymentKind kind,
             @Nullable UUID supplierId,
+            @Nullable UUID customerId,
             String payeeName,
             @Nullable UUID supplierBankAccountId,
+            @Nullable UUID customerBankAccountId,
             BigDecimal amount,
             String description,
             List<Allocation> lines,
@@ -171,6 +183,17 @@ public class PaymentService {
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(description, "description");
             lines = List.copyOf(lines);
+        }
+
+        /** Nhà cung cấp hoặc khách hàng nhận tiền, theo loại phiếu. */
+        @Nullable
+        UUID partnerId() {
+            return kind == PaymentKind.CUSTOMER_REFUND ? customerId : supplierId;
+        }
+
+        @Nullable
+        UUID payeeAccountId() {
+            return kind == PaymentKind.CUSTOMER_REFUND ? customerBankAccountId : supplierBankAccountId;
         }
     }
 
@@ -285,8 +308,8 @@ public class PaymentService {
         UUID original = payment.getReversalOfId();
         if (original != null) {
             requireReversible(original);
-        } else if (payment.getKind() == PaymentKind.SUPPLIER) {
-            SupplierBankAccountInfo payee = requireUsable(payment);
+        } else if (payment.getKind().toPartner()) {
+            Payment.PayeeAccount payee = requirePayable(payment);
             payment.decideExtraApprovalLevels(isRecentlyChanged(payee) ? 1 : 0);
         } else {
             payrollRules.claim(payment);
@@ -310,12 +333,12 @@ public class PaymentService {
         ETags.requireVersion(payment, expectedVersion);
         loaded(payment);
         UUID original = payment.getReversalOfId();
-        boolean toSupplier = payment.getKind() == PaymentKind.SUPPLIER;
+        boolean toPartner = payment.getKind().toPartner();
         if (original != null) {
             stepUp.require();
             requireReversible(original);
-        } else if (toSupplier) {
-            requireUsable(payment);
+        } else if (toPartner) {
+            requirePayable(payment);
         } else {
             payrollRules.claim(payment);
         }
@@ -323,11 +346,14 @@ public class PaymentService {
         Payment saved = payments.saveAndFlush(payment);
         if (status == DocumentStatus.APPROVED) {
             if (original != null) {
-                if (!toSupplier) {
+                if (!toPartner) {
                     payrollRules.reverse(saved, original);
                 }
                 platform.publish(PaymentReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, original));
-            } else if (toSupplier) {
+            } else if (payment.getKind() == PaymentKind.CUSTOMER_REFUND) {
+                platform.publish(
+                        CustomerRefunded.EVENT_TYPE, TOPIC, id, refundRules.event(saved, cashAccountOf(saved)));
+            } else if (toPartner) {
                 platform.publish(SupplierPaymentMade.EVENT_TYPE, TOPIC, id, event(saved));
             } else {
                 payrollRules.settle(saved);
@@ -396,7 +422,7 @@ public class PaymentService {
                                     + " chưa trả phiếu này."
                             : " chưa xuất tệp. Hủy lệnh đó trước."));
         });
-        if (original.getKind() != PaymentKind.SUPPLIER) {
+        if (!original.getKind().toPartner()) {
             payrollRules.requireReversible(original);
         }
     }
@@ -424,6 +450,13 @@ public class PaymentService {
         return hr.openPayables();
     }
 
+    /** Từng khoản doanh nghiệp đang nợ khách hàng và số còn trả lại được, để chọn khi lập phiếu (ADR 0069). */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional(readOnly = true)
+    public List<Refundable> customerCredits(UUID customerId) {
+        return refundRules.refundable(customerId);
+    }
+
     /** Khoản phải trả của phiếu chi lương hoặc tạm ứng, đọc lại từ {@code hr}: cho người duyệt thấy số tài khoản nhận mới đổi. */
     @PreAuthorize("hasAuthority('finance.payment:read')")
     @Transactional(readOnly = true)
@@ -449,21 +482,29 @@ public class PaymentService {
         if (!isPositiveVnd(content.amount())) {
             violations.add(new FieldViolation("amount", "Số tiền chi là số VND nguyên dương."));
         }
-        if (content.kind() == PaymentKind.SUPPLIER) {
-            if (content.supplierId() == null) {
-                violations.add(new FieldViolation("supplierId", "Phiếu chi nhà cung cấp phải chọn nhà cung cấp."));
-            }
-            if (content.payableId() != null || content.lateReason() != null || content.contribution() != null) {
-                violations.add(
-                        new FieldViolation("kind", "Phiếu chi nhà cung cấp không mang khoản lương hay khoản nộp."));
-            }
+        boolean refund = content.kind() == PaymentKind.CUSTOMER_REFUND;
+        if (content.kind() == PaymentKind.SUPPLIER && content.supplierId() == null) {
+            violations.add(new FieldViolation("supplierId", "Phiếu chi nhà cung cấp phải chọn nhà cung cấp."));
+        }
+        if (refund && content.customerId() == null) {
+            violations.add(new FieldViolation("customerId", "Phiếu trả tiền khách hàng phải chọn khách hàng."));
+        }
+        if (refund && (content.supplierId() != null || content.supplierBankAccountId() != null)) {
+            violations.add(new FieldViolation("supplierId", "Phiếu trả tiền khách hàng không có nhà cung cấp."));
+        }
+        if (!refund && (content.customerId() != null || content.customerBankAccountId() != null)) {
+            violations.add(new FieldViolation("customerId", "Chỉ phiếu trả tiền khách hàng mới có khách hàng."));
+        }
+        if (content.kind().toPartner()
+                && (content.payableId() != null || content.lateReason() != null || content.contribution() != null)) {
+            violations.add(new FieldViolation("kind", "Phiếu chi cho đối tác không mang khoản lương hay khoản nộp."));
         }
         Set<String> seen = new HashSet<>();
         BigDecimal allocated = BigDecimal.ZERO;
         for (int i = 0; i < content.lines().size(); i++) {
             Allocation line = content.lines().get(i);
             String field = "lines[" + i + "]";
-            if (!SETTLEABLE_TYPES.contains(line.settleDocType())) {
+            if (!(refund ? CustomerRefundRules.SETTLEABLE : SETTLEABLE_TYPES).contains(line.settleDocType())) {
                 violations.add(new FieldViolation(
                         field + ".settleDocType",
                         "Loại chứng từ được đóng chưa hỗ trợ: " + line.settleDocType() + "."));
@@ -480,8 +521,14 @@ public class PaymentService {
         if (!violations.isEmpty()) {
             throw new BusinessException(CommonErrorCode.VALIDATION, "Phiếu chi không hợp lệ.", violations);
         }
-        if (content.kind() != PaymentKind.SUPPLIER) {
+        if (!content.kind().toPartner()) {
             return List.of();
+        }
+        if (refund && allocated.compareTo(content.amount()) != 0) {
+            throw new BusinessException(
+                    FinanceErrorCode.PAYMENT_INVALID,
+                    "Phiếu trả tiền khách hàng phải chỉ rõ từng khoản được trả.",
+                    List.of(new FieldViolation("lines", "Tổng các dòng phải bằng đúng số tiền chi.")));
         }
         if (allocated.compareTo(content.amount()) > 0) {
             throw new BusinessException(
@@ -492,8 +539,9 @@ public class PaymentService {
         requireUsable(
                 content.orgUnitId(),
                 content.cashAccountId(),
-                Objects.requireNonNull(content.supplierId(), "supplierId"),
-                content.supplierBankAccountId(),
+                content.kind(),
+                Objects.requireNonNull(content.partnerId(), "partnerId"),
+                content.payeeAccountId(),
                 null);
         return content.lines().stream()
                 .map(line -> new PaymentLine.Content(line.settleDocType(), line.settleDocId(), line.amount()))
@@ -502,23 +550,21 @@ public class PaymentService {
 
     /** Phần đầu của phiếu kèm bản chụp tài khoản nhận lấy lại từ dữ liệu chủ (đã kiểm ở {@link #checked}). */
     private Payment.Header header(PaymentContent content) {
-        PaymentPayroll payroll = content.kind() == PaymentKind.SUPPLIER ? null : payrollRules.checked(content);
+        PaymentPayroll payroll = content.kind().toPartner() ? null : payrollRules.checked(content);
         Payment.PayeeAccount payee = null;
-        UUID accountId = content.supplierBankAccountId();
-        UUID supplierId = content.supplierId();
-        if (accountId != null && supplierId != null) {
-            SupplierBankAccountInfo info = masterData
-                    .supplierBankAccount(supplierId, accountId)
+        UUID accountId = content.payeeAccountId();
+        UUID partnerId = content.partnerId();
+        if (accountId != null && partnerId != null) {
+            payee = activeAccount(content.kind(), partnerId, accountId)
                     .orElseThrow(() -> new IllegalStateException("Tài khoản nhận " + accountId + " vừa kiểm đã mất."));
-            payee = new Payment.PayeeAccount(
-                    info.id(), info.bankName(), info.accountNo(), info.accountHolder(), info.detailsChangedAt());
         }
         return new Payment.Header(
                 content.orgUnitId(),
                 content.docDate(),
                 content.cashAccountId(),
                 content.kind(),
-                supplierId,
+                content.supplierId(),
+                content.customerId(),
                 content.payeeName(),
                 payee,
                 content.amount(),
@@ -527,92 +573,117 @@ public class PaymentService {
     }
 
     /**
-     * Kiểm lại phiếu đã lập: tham chiếu còn dùng được và tài khoản nhận chưa đổi so với bản chụp.
+     * Kiểm lại phiếu đã lập: tham chiếu còn dùng được, tài khoản nhận chưa đổi so với bản chụp, và phiếu trả khách không vượt số đang nợ
+     * khách.
      *
      * @return tài khoản nhận hiện tại, hoặc {@code null} khi chi tiền mặt
      */
-    private @Nullable SupplierBankAccountInfo requireUsable(Payment payment) {
-        Payment.PayeeAccount snapshot = payment.payeeAccount();
-        return requireUsable(
+    private Payment.@Nullable PayeeAccount requirePayable(Payment payment) {
+        PaymentKind kind = payment.getKind();
+        UUID partnerId = Objects.requireNonNull(
+                kind == PaymentKind.CUSTOMER_REFUND ? payment.getCustomerId() : payment.getSupplierId(), "partnerId");
+        Payment.PayeeAccount payee = requireUsable(
                 payment.getOrgUnitId(),
                 payment.getCashAccountId(),
-                supplierOf(payment),
-                payment.getSupplierBankAccountId(),
-                snapshot);
+                kind,
+                partnerId,
+                payment.getPayeeAccountId(),
+                payment.payeeAccount());
+        if (kind == PaymentKind.CUSTOMER_REFUND) {
+            refundRules.requireCovered(payment);
+        }
+        return payee;
     }
 
     /**
-     * Quỹ đang dùng (giữ khóa chia sẻ tới hết transaction) và cùng đơn vị với phiếu; nhà cung cấp và đơn vị đang dùng; tài khoản
-     * nhận đúng như loại quỹ (ngân hàng thì phải có tài khoản đang dùng của nhà cung cấp này, tiền mặt thì không có). Có
-     * {@code snapshot} thì tài khoản còn phải y nguyên bản chụp.
+     * Quỹ đang dùng (giữ khóa chia sẻ tới hết transaction) và cùng đơn vị với phiếu; đơn vị và nhà cung cấp đang dùng (khách hàng đã ngừng giao
+     * dịch vẫn được trả lại tiền); tài khoản nhận đúng như loại quỹ (ngân hàng thì phải có tài khoản đang dùng của chính đối tác này, tiền mặt
+     * thì không có). Có {@code snapshot} thì tài khoản còn phải y nguyên bản chụp.
      */
-    private @Nullable SupplierBankAccountInfo requireUsable(
+    private Payment.@Nullable PayeeAccount requireUsable(
             UUID orgUnitId,
             UUID cashAccountId,
-            UUID supplierId,
-            @Nullable UUID supplierBankAccountId,
+            PaymentKind kind,
+            UUID partnerId,
+            @Nullable UUID payeeAccountId,
             Payment.@Nullable PayeeAccount snapshot) {
+        boolean refund = kind == PaymentKind.CUSTOMER_REFUND;
+        String accountField = refund ? "customerBankAccountId" : "supplierBankAccountId";
         List<FieldViolation> violations = new ArrayList<>();
         if (!orgUnits.existsActive(orgUnitId)) {
             violations.add(new FieldViolation("orgUnitId", "Đơn vị đã ngừng dùng hoặc không có trong doanh nghiệp."));
         }
-        if (!masterData.supplierUsable(supplierId)) {
+        if (refund && !masterData.customerExists(partnerId)) {
+            violations.add(new FieldViolation("customerId", "Khách hàng không có trong doanh nghiệp."));
+        }
+        if (!refund && !masterData.supplierUsable(partnerId)) {
             violations.add(
                     new FieldViolation("supplierId", "Nhà cung cấp chưa được duyệt, đã ngừng dùng hoặc không có."));
         }
         CashAccount cashAccount = cashAccounts.findForShare(cashAccountId).orElse(null);
-        SupplierBankAccountInfo payee = null;
+        Payment.PayeeAccount payee = null;
         if (cashAccount == null || cashAccount.getStatus() != CashAccountStatus.ACTIVE) {
             violations.add(new FieldViolation("cashAccountId", "Quỹ đã ngừng dùng hoặc không có trong doanh nghiệp."));
         } else if (!cashAccount.getOrgUnitId().equals(orgUnitId)) {
             violations.add(new FieldViolation("cashAccountId", "Quỹ thuộc đơn vị khác với đơn vị lập phiếu."));
         } else if (cashAccount.getKind() == CashKind.BANK) {
-            if (supplierBankAccountId == null) {
+            if (payeeAccountId == null) {
                 violations.add(new FieldViolation(
-                        "supplierBankAccountId", "Chi qua tài khoản ngân hàng thì phải chọn tài khoản nhận tiền."));
+                        accountField, "Chi qua tài khoản ngân hàng thì phải chọn tài khoản nhận tiền."));
             } else {
-                payee = masterData
-                        .supplierBankAccount(supplierId, supplierBankAccountId)
-                        .orElse(null);
-                if (payee == null || !payee.active()) {
+                payee = activeAccount(kind, partnerId, payeeAccountId).orElse(null);
+                if (payee == null) {
                     violations.add(new FieldViolation(
-                            "supplierBankAccountId",
-                            "Tài khoản nhận tiền đã ngừng dùng hoặc không phải của nhà cung cấp này."));
-                    payee = null;
+                            accountField,
+                            "Tài khoản nhận tiền đã ngừng dùng hoặc không phải của "
+                                    + (refund ? "khách hàng" : "nhà cung cấp") + " này."));
                 }
             }
-        } else if (supplierBankAccountId != null) {
-            violations.add(new FieldViolation(
-                    "supplierBankAccountId", "Chi tiền mặt thì không chọn tài khoản ngân hàng nhận tiền."));
+        } else if (payeeAccountId != null) {
+            violations.add(
+                    new FieldViolation(accountField, "Chi tiền mặt thì không chọn tài khoản ngân hàng nhận tiền."));
         }
         if (!violations.isEmpty()) {
             throw new BusinessException(
                     FinanceErrorCode.REFERENCE_INVALID, "Phiếu chi có tham chiếu không dùng được.", violations);
         }
-        if (payee != null && snapshot != null && !matches(snapshot, payee)) {
+        if (payee != null && snapshot != null && !snapshot.equals(payee)) {
             throw new BusinessException(
                     FinanceErrorCode.PAYEE_CHANGED,
-                    "Tài khoản nhận tiền của nhà cung cấp đã đổi từ lúc lập phiếu chi. Hãy trả phiếu về nháp, chọn lại tài khoản"
-                            + " để lấy thông tin mới rồi trình lại.");
+                    "Tài khoản nhận tiền của " + (refund ? "khách hàng" : "nhà cung cấp")
+                            + " đã đổi từ lúc lập phiếu chi. Hãy trả phiếu về nháp, chọn lại tài khoản để lấy thông tin mới rồi"
+                            + " trình lại.");
         }
         return payee;
     }
 
-    private static boolean matches(Payment.PayeeAccount snapshot, SupplierBankAccountInfo current) {
-        return snapshot.accountId().equals(current.id())
-                && snapshot.changedAt().equals(current.detailsChangedAt())
-                && snapshot.bankName().equals(current.bankName())
-                && snapshot.accountNo().equals(current.accountNo())
-                && snapshot.accountHolder().equals(current.accountHolder());
+    /** Tài khoản đang dùng của đối tác nhận tiền, đọc từ dữ liệu chủ kèm khóa chia sẻ. */
+    private Optional<Payment.PayeeAccount> activeAccount(PaymentKind kind, UUID partnerId, UUID accountId) {
+        if (kind == PaymentKind.CUSTOMER_REFUND) {
+            return masterData
+                    .customerBankAccount(partnerId, accountId)
+                    .filter(CustomerBankAccountInfo::active)
+                    .map(info -> new Payment.PayeeAccount(
+                            info.id(),
+                            info.bankName(),
+                            info.accountNo(),
+                            info.accountHolder(),
+                            info.detailsChangedAt()));
+        }
+        return masterData
+                .supplierBankAccount(partnerId, accountId)
+                .filter(SupplierBankAccountInfo::active)
+                .map(info -> new Payment.PayeeAccount(
+                        info.id(), info.bankName(), info.accountNo(), info.accountHolder(), info.detailsChangedAt()));
     }
 
     /** Tài khoản nhận mới thêm hoặc mới đổi trong {@value #RECENT_CHANGE_DAYS} ngày trước lúc này. */
-    private boolean isRecentlyChanged(@Nullable SupplierBankAccountInfo payee) {
+    private boolean isRecentlyChanged(Payment.@Nullable PayeeAccount payee) {
         if (payee == null) {
             return false;
         }
         Instant threshold = clock.instant().minus(Duration.ofDays(RECENT_CHANGE_DAYS));
-        return payee.detailsChangedAt().isAfter(threshold);
+        return payee.changedAt().isAfter(threshold);
     }
 
     private static UUID supplierOf(Payment payment) {
@@ -644,7 +715,7 @@ public class PaymentService {
     }
 
     /** Dòng đóng chứng từ của một loại: dòng quy tắc chỉ định loại cố định nên mỗi loại một danh sách trong sự kiện. */
-    private static List<SettledLine> settled(Payment payment, String settleDocType) {
+    static List<SettledLine> settled(Payment payment, String settleDocType) {
         return payment.sortedLines().stream()
                 .filter(line -> line.getSettleDocType().equals(settleDocType))
                 .map(line -> new SettledLine(line.getSettleDocId(), line.getAmount()))
@@ -664,6 +735,11 @@ public class PaymentService {
         payment.showReversedBy(payments.findByReversalOfId(payment.requireId())
                 .map(Payment::requireId)
                 .orElse(null));
+        if (payment.getKind() == PaymentKind.CUSTOMER_REFUND
+                && payment.getReversalOfId() == null
+                && payment.getStatus() != DocumentStatus.POSTED) {
+            payment.showWarnings(refundRules.warningsOf(payment));
+        }
         return payment;
     }
 

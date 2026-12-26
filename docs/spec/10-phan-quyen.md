@@ -34,6 +34,7 @@ Quyền được cấp theo vai trò cộng phạm vi dữ liệu; mọi chứng
 
 - Lập chứng từ và duyệt chính chứng từ đó (hệ thống chặn cứng).
 - Sửa tài khoản ngân hàng của nhà cung cấp và duyệt thanh toán cho nhà cung cấp đó; thanh toán trong 7 ngày sau khi đổi tài khoản phải duyệt thêm một cấp.
+- Sửa tài khoản ngân hàng của khách hàng và duyệt chi; trả lại tiền trong 7 ngày sau khi đổi tài khoản phải duyệt thêm một cấp.
 - Lập đơn mua và xác nhận nhập kho của chính đơn đó.
 - Duyệt phiếu kho và lập chứng từ giảm công nợ nhà cung cấp.
 - Giữ kho (số lượng) và ghi sổ kế toán (giá trị).

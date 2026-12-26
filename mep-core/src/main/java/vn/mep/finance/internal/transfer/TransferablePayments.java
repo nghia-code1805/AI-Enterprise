@@ -51,7 +51,8 @@ class TransferablePayments {
         return jdbc.sql("select p.id, p.doc_no, p.doc_date, p.kind, p.payee_name, p.amount, p.description"
                         + " from fin.payment p join fin.cash_account c on c.id = p.cash_account_id and c.kind = 'BANK'"
                         + " where p.cash_account_id = :cash and p.status in ('APPROVED', 'POSTED')"
-                        + " and p.kind in ('SUPPLIER', 'SALARY', 'SALARY_ADVANCE') and not " + SETTLED + " and not "
+                        + " and p.kind in ('SUPPLIER', 'CUSTOMER_REFUND', 'SALARY', 'SALARY_ADVANCE') and not "
+                        + SETTLED + " and not "
                         + IN_ORDER + " and not " + REVERSAL + " order by p.doc_date, p.doc_no limit " + LIMIT)
                 .param("cash", cashAccountId)
                 .query((rs, n) -> new Candidate(

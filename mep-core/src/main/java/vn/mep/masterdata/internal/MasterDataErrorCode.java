@@ -62,6 +62,12 @@ public enum MasterDataErrorCode implements ErrorCode {
     /** Hạn mức của khách hàng đã đổi kể từ lúc đề nghị tăng (ADR 0050): đề nghị không còn hợp lệ, lập đề nghị mới. */
     CREDIT_LIMIT_CHANGE_STALE("MEP-MD-CREDIT-LIMIT-CHANGE-STALE", 409, "Hạn mức đã đổi kể từ lúc đề nghị"),
 
+    /** Khách hàng hoặc nhà cung cấp đã có một đề nghị sửa tên, mã số thuế đang chờ duyệt (ADR 0069). */
+    IDENTITY_CHANGE_PENDING("MEP-MD-IDENTITY-CHANGE-PENDING", 409, "Đã có đề nghị sửa thông tin đang chờ duyệt"),
+
+    /** Tên hoặc mã số thuế đã đổi kể từ lúc đề nghị (ADR 0069): lập đề nghị mới. */
+    IDENTITY_CHANGE_STALE("MEP-MD-IDENTITY-CHANGE-STALE", 409, "Thông tin đã đổi kể từ lúc đề nghị"),
+
     /** Mã vạch đang dùng cho một mặt hàng khác, hoặc đã gắn cho chính mặt hàng này (GĐ 5 lát 5b). */
     BARCODE_TAKEN("MEP-MD-BARCODE-TAKEN", 409, "Mã vạch đã được dùng");
 

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
@@ -86,7 +87,8 @@ public class CustomerBankAccountController {
                 account.getBankName(),
                 account.getAccountNo(),
                 account.getAccountHolder(),
-                account.getStatus());
+                account.getStatus(),
+                account.getDetailsChangedAt());
     }
 
     public record CustomerBankAccountCreateRequest(
@@ -101,5 +103,11 @@ public class CustomerBankAccountController {
             @NotNull MasterStatus status) {}
 
     public record CustomerBankAccountView(
-            UUID id, UUID customerId, String bankName, String accountNo, String accountHolder, MasterStatus status) {}
+            UUID id,
+            UUID customerId,
+            String bankName,
+            String accountNo,
+            String accountHolder,
+            MasterStatus status,
+            @Nullable Instant detailsChangedAt) {}
 }

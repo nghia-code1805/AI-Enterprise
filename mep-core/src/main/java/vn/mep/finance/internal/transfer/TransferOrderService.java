@@ -160,7 +160,7 @@ public class TransferOrderService {
     }
 
     /**
-     * Lập lệnh từ các phiếu chi đã duyệt của một quỹ ngân hàng: nhiều phiếu nhà cung cấp, hoặc đúng một phiếu lương hay tạm ứng.
+     * Lập lệnh từ các phiếu chi đã duyệt của một quỹ ngân hàng: nhiều phiếu trả nhà cung cấp, khách hàng, hoặc đúng một phiếu lương hay tạm ứng.
      *
      * @throws BusinessException {@code REFERENCE_INVALID}, {@code TRANSFER_ORDER_INVALID}
      */
@@ -363,7 +363,7 @@ public class TransferOrderService {
         if (!payment.getCashAccountId().equals(cashAccountId)) {
             return "Phiếu " + payment.getDocNo() + " chi từ quỹ khác.";
         }
-        if (payment.getKind() != PaymentKind.SUPPLIER && payment.getKind().payable() == null) {
+        if (!payment.getKind().toPartner() && payment.getKind().payable() == null) {
             return "Phiếu " + payment.getDocNo() + " nộp bảo hiểm hoặc thuế nên không đi bằng lệnh chuyển tiền.";
         }
         if (reversed.contains(id)) {
@@ -376,7 +376,7 @@ public class TransferOrderService {
     }
 
     private static TransferKind kindOf(List<Payment> chosen) {
-        if (chosen.stream().allMatch(payment -> payment.getKind() == PaymentKind.SUPPLIER)) {
+        if (chosen.stream().allMatch(payment -> payment.getKind().toPartner())) {
             return TransferKind.SUPPLIER;
         }
         if (chosen.size() > 1) {
@@ -412,7 +412,16 @@ public class TransferOrderService {
         TransferFormat format = layouts.formatOf(order.getCashAccountId());
         List<TransferFile.Row> rows = new ArrayList<>();
         if (order.getKind() == TransferKind.SUPPLIER) {
-            requirePermission("masterdata.supplier-bank-account:read");
+            Set<PaymentKind> kinds = active.stream()
+                    .map(line -> Objects.requireNonNull(paid.get(line.getPaymentId()), "payment")
+                            .getKind())
+                    .collect(Collectors.toSet());
+            if (kinds.contains(PaymentKind.SUPPLIER)) {
+                requirePermission("masterdata.supplier-bank-account:read");
+            }
+            if (kinds.contains(PaymentKind.CUSTOMER_REFUND)) {
+                requirePermission("masterdata.customer-bank-account:read");
+            }
         }
         for (TransferOrderLine line : active) {
             Payment payment = Objects.requireNonNull(paid.get(line.getPaymentId()), "payment");
@@ -484,21 +493,30 @@ public class TransferOrderService {
         List<String> changed = new ArrayList<>();
         for (TransferOrderLine line : active) {
             Payment payment = Objects.requireNonNull(paid.get(line.getPaymentId()), "payment");
-            UUID supplierId = payment.getSupplierId();
-            UUID accountId = payment.getSupplierBankAccountId();
-            if (supplierId == null || accountId == null) {
-                continue;
-            }
-            boolean unchanged = masterData
-                    .supplierBankAccount(supplierId, accountId)
-                    .filter(account ->
-                            account.active() && account.detailsChangedAt().equals(payment.getPayeeChangedAt()))
-                    .isPresent();
-            if (!unchanged) {
+            UUID accountId = payment.getPayeeAccountId();
+            if (accountId != null && !isUnchanged(payment, accountId)) {
                 changed.add(Objects.requireNonNull(payment.getDocNo(), "docNo"));
             }
         }
         return changed;
+    }
+
+    private boolean isUnchanged(Payment payment, UUID accountId) {
+        UUID supplierId = payment.getSupplierId();
+        UUID customerId = payment.getCustomerId();
+        if (supplierId != null) {
+            return masterData
+                    .supplierBankAccount(supplierId, accountId)
+                    .filter(account ->
+                            account.active() && account.detailsChangedAt().equals(payment.getPayeeChangedAt()))
+                    .isPresent();
+        }
+        return customerId != null
+                && masterData
+                        .customerBankAccount(customerId, accountId)
+                        .filter(account ->
+                                account.active() && account.detailsChangedAt().equals(payment.getPayeeChangedAt()))
+                        .isPresent();
     }
 
     // ---- Điều kiện chung

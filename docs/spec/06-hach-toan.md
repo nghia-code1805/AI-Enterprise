@@ -45,6 +45,7 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, nộp thuế TNCN | 334, 338, 3335 | 111, 112 | |
 | FIN-SAL-RET | Ngân hàng trả lại lương | 112 | 334 | Phiếu thu hoàn lương |
 | FIN-SUP-REF | Nhà cung cấp hoàn tiền | 111, 112 | 331 | Đóng khoản nhà cung cấp còn nợ của chứng từ giảm công nợ |
+| FIN-CUS-REF | Trả tiền cho khách hàng | 131 | 111, 112 | Đóng từng khoản doanh nghiệp đang nợ khách: phần dư của phiếu thu, hàng trả lại, giảm giá |
 | ACC-DEP | Khấu hao TSCĐ | 627, 641, 642 | 214 | Theo bộ phận sử dụng tài sản |
 | ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
 | ACC-VAT | Khấu trừ thuế GTGT cuối tháng | 3331 | 133 | |

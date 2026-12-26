@@ -117,6 +117,9 @@ public interface MasterDataApi {
      */
     Optional<SupplierBankAccountInfo> supplierBankAccount(UUID supplierId, UUID accountId);
 
+    /** Như {@link #supplierBankAccount} cho tài khoản nhận tiền trả lại của khách hàng (ADR 0069). */
+    Optional<CustomerBankAccountInfo> customerBankAccount(UUID customerId, UUID accountId);
+
     /**
      * Ngoại tệ có trong tenant hiện tại và đang {@code ACTIVE} (ADR 0041), kèm số chữ số lẻ của loại tiền; đọc kèm khóa chia
      * sẻ. Mã không có trong danh mục (kể cả VND, đồng tiền ghi sổ) thì rỗng.

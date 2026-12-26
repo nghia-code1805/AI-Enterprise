@@ -5,13 +5,18 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
 
-/** Tài khoản ngân hàng của khách hàng, ánh xạ {@code md.customer_bank_account} (ADR 0036). Không xóa, ngừng dùng bằng {@code status}. */
+/**
+ * Tài khoản ngân hàng của khách hàng, ánh xạ {@code md.customer_bank_account} (ADR 0036). Không xóa, ngừng dùng bằng {@code status}.
+ * {@link #getDetailsChangedAt()} chỉ đổi khi ngân hàng, số tài khoản hoặc chủ tài khoản đổi (ADR 0069).
+ */
 @Entity
 @Table(schema = "md", name = "customer_bank_account")
 @AuditTrail
@@ -33,6 +38,10 @@ public class CustomerBankAccount extends TenantEntity {
     @Column(name = "status", nullable = false)
     private MasterStatus status;
 
+    /** Trống với tài khoản có từ trước khi có cột này. */
+    @Column(name = "details_changed_at")
+    private @Nullable Instant detailsChangedAt;
+
     /** Dành cho JPA. */
     protected CustomerBankAccount() {
         this.customerId = new UUID(0L, 0L);
@@ -42,12 +51,13 @@ public class CustomerBankAccount extends TenantEntity {
         this.status = MasterStatus.ACTIVE;
     }
 
-    public CustomerBankAccount(UUID customerId, String bankName, String accountNo, String accountHolder) {
+    public CustomerBankAccount(UUID customerId, String bankName, String accountNo, String accountHolder, Instant now) {
         this.customerId = Objects.requireNonNull(customerId, "customerId");
         this.bankName = Objects.requireNonNull(bankName, "bankName");
         this.accountNo = Objects.requireNonNull(accountNo, "accountNo");
         this.accountHolder = Objects.requireNonNull(accountHolder, "accountHolder");
         this.status = MasterStatus.ACTIVE;
+        this.detailsChangedAt = Objects.requireNonNull(now, "now");
     }
 
     public UUID getCustomerId() {
@@ -70,10 +80,23 @@ public class CustomerBankAccount extends TenantEntity {
         return status;
     }
 
-    void changeDetails(String newBankName, String newAccountNo, String newAccountHolder) {
-        this.bankName = newBankName;
-        this.accountNo = newAccountNo;
-        this.accountHolder = newAccountHolder;
+    /** Tài khoản có từ trước khi theo dõi lúc đổi thì lấy lần sửa gần nhất. */
+    public @Nullable Instant getDetailsChangedAt() {
+        return detailsChangedAt != null ? detailsChangedAt : getUpdatedAt();
+    }
+
+    /** Đổi thông tin; chỉ khi có trường thật sự khác mới đặt lại lúc đổi. */
+    void changeDetails(String newBankName, String newAccountNo, String newAccountHolder, Instant now) {
+        // Ghi lại mốc cũ trước: lần ghi này sẽ đổi updated_at, kể cả khi chỉ ngừng dùng.
+        this.detailsChangedAt = getDetailsChangedAt();
+        if (!bankName.equals(newBankName)
+                || !accountNo.equals(newAccountNo)
+                || !accountHolder.equals(newAccountHolder)) {
+            this.bankName = newBankName;
+            this.accountNo = newAccountNo;
+            this.accountHolder = newAccountHolder;
+            this.detailsChangedAt = now;
+        }
     }
 
     void changeStatus(MasterStatus newStatus) {

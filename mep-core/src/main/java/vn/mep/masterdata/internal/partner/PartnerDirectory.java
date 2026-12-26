@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.AccountingGroup;
 import vn.mep.masterdata.BarcodeInfo;
 import vn.mep.masterdata.CurrencyInfo;
+import vn.mep.masterdata.CustomerBankAccountInfo;
 import vn.mep.masterdata.CustomerBillingInfo;
 import vn.mep.masterdata.ExchangeRateInfo;
 import vn.mep.masterdata.ItemInfo;
@@ -208,6 +209,29 @@ class PartnerDirectory implements MasterDataApi {
                 .query((rs, rowNum) -> new SupplierBankAccountInfo(
                         rs.getObject("id", UUID.class),
                         rs.getObject("supplier_id", UUID.class),
+                        rs.getString("bank_name"),
+                        rs.getString("account_no"),
+                        rs.getString("account_holder"),
+                        MasterStatus.ACTIVE.name().equals(rs.getString("status")),
+                        rs.getTimestamp("details_changed_at").toInstant()))
+                .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<CustomerBankAccountInfo> customerBankAccount(UUID customerId, UUID accountId) {
+        return jdbc.sql("""
+                        select id, customer_id, bank_name, account_no, account_holder, status,
+                            coalesce(details_changed_at, updated_at) as details_changed_at
+                        from md.customer_bank_account
+                        where id = :id and customer_id = :customer
+                        for share
+                        """)
+                .param("id", accountId)
+                .param("customer", customerId)
+                .query((rs, rowNum) -> new CustomerBankAccountInfo(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("customer_id", UUID.class),
                         rs.getString("bank_name"),
                         rs.getString("account_no"),
                         rs.getString("account_holder"),

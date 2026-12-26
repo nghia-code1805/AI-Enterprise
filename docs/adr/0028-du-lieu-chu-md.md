@@ -106,3 +106,7 @@ Việc chuyển từ GĐ 0 sang việc 3 của GĐ 1 (công nợ mở và bù tr
 - **`effective_from`**: chứng từ bù trừ (ACC-NET, việc 3 lát 3) chỉ lập được cho ngày từ đây trở đi.
 - **Quyền:** `masterdata.customer-supplier-link:read|create|approve|update|cancel` (không nhạy cảm). Vai trò mẫu: Kế toán viên `read`, `create`, `cancel`; Kế toán trưởng `read`, `approve`, `update` (ngừng), `cancel`. Tenant đã có phải giao tay (`DefaultRoleProvisioner` không cập nhật vai trò đã tạo).
 - **Ngừng dùng khách hàng hay nhà cung cấp** không tự ngừng liên kết; chứng từ bù trừ kiểm lại cả liên kết lẫn hai bên.
+
+## Cập nhật 2026-12-26 (sửa thông tin đối tác đã duyệt)
+
+Tên và mã số thuế của khách hàng, nhà cung cấp đã duyệt đổi được bằng đề nghị có người khác duyệt và đăng nhập hai lớp ([ADR 0069](0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md)). Sửa thẳng vẫn bị chặn. Còn liên kết bù trừ mở thì không đổi được 10 số đầu của mã số thuế.

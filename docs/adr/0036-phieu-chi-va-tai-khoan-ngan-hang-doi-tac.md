@@ -40,3 +40,7 @@ Người dùng chọn các khuyến nghị (2026-12-15).
 ## Cập nhật 2026-12-26: đã có phiếu đảo
 
 Phiếu chi nhà cung cấp đã ghi sổ đảo được bằng `POST /api/payments/{id}/reverse` ([ADR 0067](0067-dao-chung-tu-hach-toan-theo-su-kien.md)). Phiếu đảo chép bản chụp tài khoản nhận và không cần cấp duyệt thêm vì tiền không đi ra.
+
+## Cập nhật 2026-12-26 (trả tiền khách hàng)
+
+Phiếu chi có thêm loại trả tiền khách hàng `CUSTOMER_REFUND` ([ADR 0069](0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md)). Tài khoản của khách hàng vì vậy cũng là nơi tiền đi ra: có mốc `details_changed_at`, bản chụp và quy tắc 7 ngày như tài khoản nhà cung cấp, và cặp tách nhiệm `SOD-CUSTOMER-BANK-PAYMENT`.
