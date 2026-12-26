@@ -30,6 +30,13 @@ public final class DutyPairs {
             List.of("purchasing.order:create"),
             List.of("inventory.stock-move:approve"));
 
+    /** Xuất trả hàng và giảm công nợ là hai bước đối chiếu lẫn nhau, một người làm cả hai thì hàng mất mà sổ vẫn khớp (ADR 0068). */
+    public static final DutyPair PURCHASE_RETURN = new DutyPair(
+            "SOD-PURCHASE-RETURN",
+            "Duyệt phiếu kho và lập chứng từ giảm công nợ nhà cung cấp",
+            List.of("inventory.stock-move:approve"),
+            List.of("purchasing.supplier-credit-note:create"));
+
     /** Giữ kho (số lượng) và ghi sổ kế toán (giá trị). */
     public static final DutyPair STOCK_LEDGER = new DutyPair(
             "SOD-STOCK-LEDGER",
@@ -91,6 +98,7 @@ public final class DutyPairs {
     public static final List<DutyPair> ALL = List.of(
             SUPPLIER_BANK_PAYMENT,
             PURCHASE_RECEIPT,
+            PURCHASE_RETURN,
             STOCK_LEDGER,
             PAYROLL,
             EMPLOYEE_BANK_PAYMENT,

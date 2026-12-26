@@ -60,7 +60,7 @@ class DefaultInventoryApi implements InventoryApi {
         return jdbc.sql("""
                         select l.id, l.stock_move_id, m.direction, m.move_type, m.status, m.reversal_of_id is not null as reversal, l.item_id, l.uom_id,
                             l.quantity, coalesce(l.rejected_quantity, 0) as rejected,
-                            l.base_quantity + coalesce(l.rejected_base_quantity, 0) as total_base
+                            l.base_quantity + coalesce(l.rejected_base_quantity, 0) as total_base, l.lot_id
                         from inv.stock_move_line l join inv.stock_move m on m.id = l.stock_move_id
                         where l.id = :id
                         """)
@@ -75,7 +75,8 @@ class DefaultInventoryApi implements InventoryApi {
                         rs.getObject("uom_id", UUID.class),
                         rs.getBigDecimal("quantity"),
                         rs.getBigDecimal("rejected"),
-                        rs.getBigDecimal("total_base")))
+                        rs.getBigDecimal("total_base"),
+                        rs.getObject("lot_id", UUID.class)))
                 .optional();
     }
 
@@ -261,7 +262,14 @@ class DefaultInventoryApi implements InventoryApi {
             CostAdjustment line = lines.get(i);
             StockLedger.ReceiptLine receipt = receipts.get(i);
             StockLedger.Split split = ledger.adjustValue(
-                    receipt, Amounts.vnd(line.delta()), method, sourceDocType, sourceDocId, line.sourceLineId(), date);
+                    receipt,
+                    Amounts.vnd(line.delta()),
+                    line.quantity(),
+                    method,
+                    sourceDocType,
+                    sourceDocId,
+                    line.sourceLineId(),
+                    date);
             AccountingGroup group = masterData
                     .item(receipt.key().itemId())
                     .map(ItemInfo::accountingGroup)

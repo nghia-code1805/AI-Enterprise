@@ -40,4 +40,27 @@ public interface GoodsReceiptLineRepository extends JpaRepository<GoodsReceiptLi
               and r.purchaseOrderId in (select o.id from PurchaseOrder o where o.supplierId = :supplierId)
             """)
     Page<GoodsReceiptLine> findOpenBySupplier(@Param("supplierId") UUID supplierId, Pageable pageable);
+
+    /** Lần nhận chưa đảo của một đơn mua, cũ trước; để lập phiếu xuất trả. */
+    @Query("select r from GoodsReceiptLine r where r.purchaseOrderId = :orderId and r.reversed = false"
+            + " order by r.receivedOn, r.id")
+    List<GoodsReceiptLine> findActiveByOrder(@Param("orderId") UUID orderId);
+
+    /** Dòng nhận hàng của nhà cung cấp đang ở bước {@code state}, cùng luật với {@link GoodsReceiptLine#state()}. */
+    @Query("""
+            select r from GoodsReceiptLine r
+            where r.reversed = false
+              and r.purchaseOrderId in (select o.id from PurchaseOrder o where o.supplierId = :supplierId)
+              and :state = case
+                when r.creditedQuantity > r.returnedQuantity then 'AWAITING_RETURN'
+                when r.baseQuantity - r.returnedQuantity > r.invoicedQuantity - r.creditedQuantity then 'AWAITING_INVOICE'
+                when r.baseQuantity - r.returnedQuantity < r.invoicedQuantity - r.creditedQuantity then 'AWAITING_CREDIT_NOTE'
+                else 'CLOSED' end
+            """)
+    Page<GoodsReceiptLine> findBySupplierInState(
+            @Param("supplierId") UUID supplierId, @Param("state") String state, Pageable pageable);
+
+    /** Đơn mua của các dòng nhận hàng, không nạp thực thể. */
+    @Query("select distinct r.purchaseOrderId from GoodsReceiptLine r where r.id in :ids")
+    List<UUID> findOrderIds(@Param("ids") Collection<UUID> ids);
 }

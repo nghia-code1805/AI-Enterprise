@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.inventory.MoveDirection;
+import vn.mep.inventory.MoveType;
 import vn.mep.inventory.internal.stock.LotAge;
 import vn.mep.inventory.internal.stock.LotIssue;
 import vn.mep.inventory.internal.stock.StockPlaces;
@@ -44,7 +45,10 @@ class LotChecks {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     List<Finding> of(StockMove move, boolean posted) {
-        if (move.direction() != MoveDirection.ISSUE || move.isReversal()) {
+        // Trả nhà cung cấp phải đúng lô đã nhận nên không xét lô nào phải lấy trước.
+        if (move.direction() != MoveDirection.ISSUE
+                || move.isReversal()
+                || move.getMoveType() == MoveType.PURCHASE_RETURN) {
             return List.of();
         }
         Set<UUID> items = new HashSet<>();

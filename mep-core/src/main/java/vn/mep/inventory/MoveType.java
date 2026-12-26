@@ -20,6 +20,8 @@ public enum MoveType {
     OVERHEAD(MoveDirection.ISSUE),
     /** Xuất nguyên vật liệu cho lệnh sản xuất (MFG-ISS). */
     PRODUCTION_ISSUE(MoveDirection.ISSUE, "PRODUCTION"),
+    /** Xuất trả hàng cho nhà cung cấp theo lần nhận (PUR-RET, ADR 0068). */
+    PURCHASE_RETURN(MoveDirection.ISSUE),
     /** Chuyển kho (INV-TRF, INV-CSG-OUT, INV-CSG-IN hoặc không có bút toán). */
     TRANSFER(MoveDirection.TRANSFER);
 

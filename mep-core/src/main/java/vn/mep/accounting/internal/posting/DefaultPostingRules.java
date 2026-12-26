@@ -232,6 +232,93 @@ class DefaultPostingRules implements TenantInitializer {
                                     PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
                             groupLines(PostingSide.CREDIT, "priceDecreaseByGroup", null))));
 
+    /** PUR-RET: Nợ 3388 theo giá tạm / Có tài khoản của nhóm hàng theo giá xuất, chênh vào 632. */
+    static final DefaultRule PUR_RET = new DefaultRule(
+            "PUR-RET",
+            "Xuất trả hàng nhà cung cấp: Nợ 3388 theo giá tạm / Có tài khoản của nhóm hàng theo giá xuất kho, phần chênh vào 632 (ADR 0068)",
+            concat(
+                    List.of(
+                            new PostingRuleLineSpec(
+                                    PostingSide.DEBIT,
+                                    "3388",
+                                    null,
+                                    "provisional",
+                                    null,
+                                    PartnerType.SUPPLIER,
+                                    "supplierId",
+                                    null),
+                            new PostingRuleLineSpec(
+                                    PostingSide.DEBIT, "632", null, "cogsIncrease", null, null, null, null),
+                            new PostingRuleLineSpec(
+                                    PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
+                    groupLines(PostingSide.CREDIT, "byGroup", null)));
+
+    /**
+     * PUR-CN: Nợ 331 đóng hóa đơn gốc / Có 1331, Có 3388 theo giá tạm của hàng trả (chênh vào 632), hoặc Có tài khoản của nhóm và 632 khi
+     * giảm giá.
+     */
+    static final DefaultRule PUR_CN = new DefaultRule(
+            "PUR-CN",
+            "Giảm công nợ nhà cung cấp: Nợ 331 đóng hóa đơn gốc / Có 1331, Có 3388 theo giá tạm của hàng trả, phần chênh hoặc giảm giá vào "
+                    + "632 và tài khoản của nhóm hàng còn tồn (ADR 0068)",
+            concat(
+                    List.of(
+                            new PostingRuleLineSpec(
+                                    PostingSide.DEBIT,
+                                    "331",
+                                    null,
+                                    "payable",
+                                    null,
+                                    PartnerType.SUPPLIER,
+                                    "supplierId",
+                                    null,
+                                    "SUPPLIER_INVOICE",
+                                    "invoiceId"),
+                            new PostingRuleLineSpec(
+                                    PostingSide.DEBIT, "632", null, "cogsIncrease", null, null, null, null),
+                            new PostingRuleLineSpec(
+                                    PostingSide.CREDIT, "1331", null, "vatAmount", null, null, null, null),
+                            new PostingRuleLineSpec(
+                                    PostingSide.CREDIT,
+                                    "3388",
+                                    null,
+                                    "grClearing",
+                                    null,
+                                    PartnerType.SUPPLIER,
+                                    "supplierId",
+                                    null),
+                            new PostingRuleLineSpec(
+                                    PostingSide.CREDIT, "632", null, "cogsDecrease", null, null, null, null)),
+                    groupLines(PostingSide.CREDIT, "priceDecreaseByGroup", null)));
+
+    /** FIN-SUP-REF: Nợ quỹ / Có 331, đóng khoản nợ âm của chứng từ giảm công nợ được chỉ đích danh. */
+    static final DefaultRule FIN_SUP_REF = new DefaultRule(
+            "FIN-SUP-REF",
+            "Nhà cung cấp hoàn tiền: Nợ tài khoản quỹ / Có 331 theo nhà cung cấp, đóng chứng từ giảm công nợ được chỉ đích danh (ADR 0068)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT, null, "cashAccountCode", "amount", null, null, null, null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "331",
+                            null,
+                            "line.amount",
+                            "creditNoteLines",
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null,
+                            "SUPPLIER_CREDIT_NOTE",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "331",
+                            null,
+                            "unallocatedAmount",
+                            null,
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null)));
+
     /** PUR-SVC: Nợ tài khoản chi phí của từng dòng ở đơn vị chịu chi phí, Nợ 1331 / Có 331 (không qua 3388, ADR 0048). */
     static final DefaultRule PUR_SVC = new DefaultRule(
             "PUR-SVC",
@@ -576,6 +663,8 @@ class DefaultPostingRules implements TenantInitializer {
             PUR_GR_REV,
             PUR_INV,
             PUR_REVAL,
+            PUR_RET,
+            PUR_CN,
             PUR_SVC,
             FA_ACQ,
             SAL_DLV,
@@ -598,7 +687,8 @@ class DefaultPostingRules implements TenantInitializer {
             HR_INS,
             HR_INS_REV,
             FIN_SAL,
-            FIN_SAL_RET);
+            FIN_SAL_RET,
+            FIN_SUP_REF);
 
     /** Mã sự kiện của các quy tắc mặc định có dòng ở một trong các tài khoản đã cho. */
     static List<String> codesTouching(Collection<String> accounts) {

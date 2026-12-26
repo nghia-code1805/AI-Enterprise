@@ -42,7 +42,7 @@ import vn.mep.purchasing.internal.receipt.GoodsReceiptLineRepository;
  *       JDBC rồi kiểm đơn đã duyệt và chưa đóng, dòng phiếu trỏ dòng đơn cùng mặt hàng, số đạt cộng số không đạt không vượt
  *       phần còn lại ({@code RECEIPT_EXCEEDS_ORDER}); lúc duyệt, người duyệt không phải người lập đơn ({@code SELF_RECEIPT},
  *       M-5). Hai phiếu duyệt đồng thời cùng một dòng xếp hàng ở khóa đơn, người sau thấy số đã cộng của người trước. Phiếu đảo
- *       chỉ kiểm dòng nhập chưa có trên hóa đơn mua ({@code RECEIPT_INVOICED}).</li>
+ *       chỉ kiểm dòng nhập chưa có trên hóa đơn mua ({@code RECEIPT_INVOICED}) và chưa có hàng trả ({@code RECEIPT_IN_USE}).</li>
  *   <li>{@link #posted}: ghi {@code pur.receipt_line}, cộng số đã nhận và số không đạt vào dòng đơn (JDBC, không qua thực thể để
  *       không thành "sửa" đơn đã duyệt), phát PUR-GR.</li>
  *   <li>{@link #reversed}: đánh dấu dòng nhận hàng đã đảo, trừ lại hai số đó, phát PUR-GR-REV.</li>
@@ -75,6 +75,11 @@ class PurchaseOrderStockSource implements StockMoveSource {
     }
 
     @Override
+    public boolean isDefault() {
+        return true;
+    }
+
+    @Override
     public SourceDraft draft(UUID sourceDocId) {
         OrderRow order = order(sourceDocId, false);
         requireOpen(order);
@@ -100,13 +105,7 @@ class PurchaseOrderStockSource implements StockMoveSource {
         if (move.reversalOfId() != null) {
             order(move.sourceDocId(), true);
             UUID originalId = Objects.requireNonNull(move.reversalOfId(), "reversalOfId");
-            for (GoodsReceiptLine line : receiptLines.findByStockMoveId(originalId)) {
-                if (line.getInvoicedQuantity().signum() != 0) {
-                    throw new BusinessException(
-                            PurchasingErrorCode.RECEIPT_INVOICED,
-                            "Phiếu nhập đã có dòng trên hóa đơn mua; không đảo được. Điều chỉnh bằng chứng từ khác.");
-                }
-            }
+            receiptLines.findByStockMoveId(originalId).forEach(PurchaseOrderStockSource::requireUnused);
             return;
         }
         OrderRow order = order(move.sourceDocId(), true);
@@ -207,11 +206,7 @@ class PurchaseOrderStockSource implements StockMoveSource {
         WarehouseInfo warehouse = warehouse(reversal.warehouseId());
         UUID originalId = Objects.requireNonNull(reversal.reversalOfId(), "reversalOfId");
         for (GoodsReceiptLine line : receiptLines.lockByStockMove(originalId)) {
-            if (line.getInvoicedQuantity().signum() != 0) {
-                throw new BusinessException(
-                        PurchasingErrorCode.RECEIPT_INVOICED,
-                        "Phiếu nhập đã có dòng trên hóa đơn mua; không đảo được.");
-            }
+            requireUnused(line);
             line.markReversed();
             addCounters(
                     line.getPurchaseOrderLineId(),
@@ -278,6 +273,19 @@ class PurchaseOrderStockSource implements StockMoveSource {
                 .update();
         if (updated != 1) {
             throw new IllegalStateException("Không có dòng đơn mua " + orderLineId + " để cộng số đã nhận.");
+        }
+    }
+
+    private static void requireUnused(GoodsReceiptLine line) {
+        if (line.getInvoicedQuantity().signum() != 0) {
+            throw new BusinessException(
+                    PurchasingErrorCode.RECEIPT_INVOICED,
+                    "Phiếu nhập đã có dòng trên hóa đơn mua; đảo hóa đơn trước, hoặc trả hàng cho nhà cung cấp.");
+        }
+        if (line.getReturnedQuantity().signum() != 0) {
+            throw new BusinessException(
+                    PurchasingErrorCode.RECEIPT_IN_USE,
+                    "Phiếu nhập đã có hàng trả nhà cung cấp; đảo phiếu xuất trả trước.");
         }
     }
 

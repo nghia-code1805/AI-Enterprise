@@ -26,7 +26,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
- * Phiếu thu tiền khách hàng hoặc lương ngân hàng trả lại ({@link ReceiptKind}), ánh xạ {@code fin.receipt} (ADR 0035): chứng từ loại {@value CustomerPaymentReceived#DOCUMENT_TYPE},
+ * Phiếu thu tiền khách hàng, lương ngân hàng trả lại hoặc tiền nhà cung cấp hoàn ({@link ReceiptKind}), ánh xạ {@code fin.receipt} (ADR 0035): chứng từ loại {@value CustomerPaymentReceived#DOCUMENT_TYPE},
  * số {@code PT-<năm>-<6 chữ số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL}, chọn luồng duyệt theo số tiền thu. Số
  * tiền là số thực nhận; các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng, phần còn lại là tiền ứng trước. Dòng chỉ đổi qua
  * {@link #replaceLines} khi còn nháp.
@@ -43,9 +43,13 @@ public class Receipt extends DocumentEntity {
     @Column(name = "kind", nullable = false, updatable = false)
     private ReceiptKind kind = ReceiptKind.CUSTOMER;
 
-    /** Trống khi là phiếu hoàn lương. */
+    /** Chỉ có ở phiếu thu tiền khách hàng. */
     @Column(name = "customer_id")
     private @Nullable UUID customerId;
+
+    /** Chỉ có ở phiếu nhà cung cấp hoàn tiền. */
+    @Column(name = "supplier_id")
+    private @Nullable UUID supplierId;
 
     @Column(name = "payer_name", nullable = false, length = 200)
     private String payerName;
@@ -79,6 +83,7 @@ public class Receipt extends DocumentEntity {
             UUID cashAccountId,
             ReceiptKind kind,
             @Nullable UUID customerId,
+            @Nullable UUID supplierId,
             String payerName,
             BigDecimal amount,
             String description,
@@ -109,6 +114,7 @@ public class Receipt extends DocumentEntity {
         this.cashAccountId = header.cashAccountId();
         this.kind = header.kind();
         this.customerId = header.customerId();
+        this.supplierId = header.supplierId();
         this.payerName = header.payerName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();
@@ -126,6 +132,7 @@ public class Receipt extends DocumentEntity {
                         original.cashAccountId,
                         original.kind,
                         original.customerId,
+                        original.supplierId,
                         original.payerName,
                         original.amount,
                         description,
@@ -181,6 +188,9 @@ public class Receipt extends DocumentEntity {
                             .map(ReceiptSalaryLine::contentForHash)
                             .toList());
         }
+        if (supplierId != null) {
+            content.put("supplierId", supplierId);
+        }
         if (getReversalOfId() != null) {
             content.put("reversalOfId", getReversalOfId());
         }
@@ -199,6 +209,10 @@ public class Receipt extends DocumentEntity {
 
     public @Nullable UUID getCustomerId() {
         return customerId;
+    }
+
+    public @Nullable UUID getSupplierId() {
+        return supplierId;
     }
 
     public String getPayerName() {
@@ -244,9 +258,9 @@ public class Receipt extends DocumentEntity {
         return lines.stream().map(ReceiptLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** Phần chưa phân bổ: tiền ứng trước của khách hàng; phiếu hoàn lương không có. */
+    /** Phần chưa phân bổ: tiền ứng trước của khách hàng, hoặc tiền nhà cung cấp hoàn chưa chỉ đích danh; phiếu hoàn lương không có. */
     public BigDecimal unallocatedAmount() {
-        return kind != ReceiptKind.CUSTOMER ? BigDecimal.ZERO : amount.subtract(allocatedAmount());
+        return kind == ReceiptKind.SALARY_RETURN ? BigDecimal.ZERO : amount.subtract(allocatedAmount());
     }
 
     /** Sửa phần đầu của phiếu nháp. */
@@ -256,6 +270,7 @@ public class Receipt extends DocumentEntity {
         changeDocDate(header.docDate());
         this.cashAccountId = header.cashAccountId();
         this.customerId = header.customerId();
+        this.supplierId = header.supplierId();
         this.payerName = header.payerName();
         this.amount = Amounts.vnd(header.amount());
         this.description = header.description();

@@ -7,14 +7,18 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.TenantEntity;
 
 /**
  * Một dòng phiếu nhập kho theo đơn mua đã ghi sổ, ánh xạ {@code pur.receipt_line} (thiết kế GĐ 2 mục 5.3, tên trong thiết kế là
  * {@code invoiced_receipt_line}). Không phải chứng từ và không phải dòng chứng từ: chỉ sinh ra khi phiếu nhập ghi sổ, đổi khi hóa
- * đơn mua duyệt đủ cấp ({@link #invoice}) hoặc phiếu nhập bị đảo ({@link #markReversed}), luôn dưới khóa {@code FOR UPDATE} của
- * đơn mua. Không xóa.
+ * đơn mua duyệt đủ cấp ({@link #invoice}), hàng được trả ({@link #giveBack}), công nợ được giảm ({@link #credit}) hoặc phiếu nhập
+ * bị đảo ({@link #markReversed}), luôn dưới khóa {@code FOR UPDATE} của đơn mua. Không xóa.
+ * <p>
+ * Mỗi bước đóng một phần giá tạm ở 3388 (ADR 0068): lên hóa đơn và trả hàng đóng, giảm công nợ mở lại. Bước làm số lượng khép lại nhận
+ * phần tiền còn sót nên 3388 của dòng về đúng 0.
  */
 @Entity
 @Table(schema = "pur", name = "receipt_line")
@@ -58,6 +62,18 @@ public class GoodsReceiptLine extends TenantEntity {
 
     @Column(name = "invoiced_amount", nullable = false, precision = 19, scale = 0)
     private BigDecimal invoicedAmount;
+
+    @Column(name = "returned_quantity", nullable = false, precision = 19, scale = 4)
+    private BigDecimal returnedQuantity = Amounts.quantity(BigDecimal.ZERO);
+
+    @Column(name = "returned_amount", nullable = false, precision = 19, scale = 0)
+    private BigDecimal returnedAmount = Amounts.vnd(BigDecimal.ZERO);
+
+    @Column(name = "credited_quantity", nullable = false, precision = 19, scale = 4)
+    private BigDecimal creditedQuantity = Amounts.quantity(BigDecimal.ZERO);
+
+    @Column(name = "credited_amount", nullable = false, precision = 19, scale = 0)
+    private BigDecimal creditedAmount = Amounts.vnd(BigDecimal.ZERO);
 
     @Column(name = "reversed", nullable = false)
     private boolean reversed;
@@ -128,14 +144,70 @@ public class GoodsReceiptLine extends TenantEntity {
         return baseQuantity.subtract(invoicedQuantity);
     }
 
+    /** Phần còn trả lại nhà cung cấp được (đơn vị cơ sở). */
+    public BigDecimal returnableQuantity() {
+        return baseQuantity.subtract(returnedQuantity);
+    }
+
     /**
-     * Giá tạm của {@code quantity} đơn vị: phần cuối cùng của dòng nhận phần giá tạm còn lại (để tổng giá tạm đóng đúng bằng
-     * giá trị nhập và 3388 về 0), phần giữa chừng chia theo tỷ lệ số lượng, làm tròn VND.
+     * Giá tạm của {@code quantity} đơn vị lên hóa đơn hoặc trả lại. Bước khép dòng nhận hàng (giữ lại đúng bằng số phải trả tiền) nhận phần
+     * giá tạm còn lại, bước khác chia theo tỷ lệ số lượng, làm tròn VND.
      */
     public BigDecimal provisionalFor(BigDecimal quantity) {
-        if (quantity.compareTo(remainingQuantity()) >= 0) {
-            return amount.subtract(invoicedAmount);
+        BigDecimal left = amount.subtract(settledAmount()).max(BigDecimal.ZERO);
+        int closing = settledQuantity().add(quantity).compareTo(baseQuantity);
+        if (closing == 0) {
+            return left;
         }
+        BigDecimal share = shareOf(quantity);
+        return closing < 0 ? share.min(left) : share;
+    }
+
+    /** Giá tạm của {@code quantity} đơn vị được giảm công nợ: chiều ngược của {@link #provisionalFor}. */
+    public BigDecimal provisionalOfCredit(BigDecimal quantity) {
+        if (settledQuantity().subtract(quantity).compareTo(baseQuantity) == 0) {
+            return settledAmount().subtract(amount).max(BigDecimal.ZERO);
+        }
+        return shareOf(quantity);
+    }
+
+    /**
+     * Số lượng mà chênh lệch giá trải đều lên: số lớn hơn giữa phần giữ lại và phần phải trả tiền. Hàng đã trả không còn gánh chênh lệch,
+     * trừ khi hóa đơn vẫn tính cả nó.
+     */
+    public BigDecimal adjustmentBase() {
+        return returnableQuantity().max(payableQuantity());
+    }
+
+    /** Bước còn thiếu của lần nhận; trống khi số giữ lại đúng bằng số phải trả tiền. */
+    public @Nullable ReceiptLineState state() {
+        if (reversed) {
+            return null;
+        }
+        if (creditedQuantity.compareTo(returnedQuantity) > 0) {
+            return ReceiptLineState.AWAITING_RETURN;
+        }
+        int kept = returnableQuantity().compareTo(payableQuantity());
+        if (kept == 0) {
+            return null;
+        }
+        return kept > 0 ? ReceiptLineState.AWAITING_INVOICE : ReceiptLineState.AWAITING_CREDIT_NOTE;
+    }
+
+    /** Số phải trả tiền: đã lên hóa đơn trừ đã giảm. */
+    private BigDecimal payableQuantity() {
+        return invoicedQuantity.subtract(creditedQuantity);
+    }
+
+    private BigDecimal settledQuantity() {
+        return payableQuantity().add(returnedQuantity);
+    }
+
+    private BigDecimal settledAmount() {
+        return invoicedAmount.subtract(creditedAmount).add(returnedAmount);
+    }
+
+    private BigDecimal shareOf(BigDecimal quantity) {
         return Amounts.divide(amount.multiply(quantity), baseQuantity, Amounts.VND_SCALE);
     }
 
@@ -157,10 +229,47 @@ public class GoodsReceiptLine extends TenantEntity {
         this.invoicedAmount = Amounts.vnd(invoicedAmount.subtract(provisional));
     }
 
-    /** Phiếu nhập bị đảo. Người gọi đã kiểm dòng chưa có trên hóa đơn. */
+    /** Xuất trả nhà cung cấp. Người gọi đã khóa đơn mua và dòng này. */
+    public void giveBack(BigDecimal quantity, BigDecimal provisional) {
+        if (reversed || quantity.compareTo(returnableQuantity()) > 0) {
+            throw new IllegalStateException("Dòng nhận hàng " + getId() + " không trả thêm được.");
+        }
+        this.returnedQuantity = Amounts.quantity(returnedQuantity.add(quantity));
+        this.returnedAmount = Amounts.vnd(returnedAmount.add(provisional));
+    }
+
+    /** Phiếu xuất trả bị đảo: hàng về lại kho. */
+    public void takeBack(BigDecimal quantity, BigDecimal provisional) {
+        if (quantity.compareTo(returnedQuantity) > 0) {
+            throw new IllegalStateException("Dòng nhận hàng " + getId() + " có ít hơn phần trả bị đảo.");
+        }
+        this.returnedQuantity = Amounts.quantity(returnedQuantity.subtract(quantity));
+        this.returnedAmount = Amounts.vnd(returnedAmount.subtract(provisional));
+    }
+
+    /** Giảm công nợ do trả hàng. Người gọi đã khóa hóa đơn, đơn mua và dòng này. */
+    public void credit(BigDecimal quantity, BigDecimal provisional) {
+        if (reversed || quantity.compareTo(payableQuantity()) > 0) {
+            throw new IllegalStateException("Dòng nhận hàng " + getId() + " không giảm công nợ thêm được.");
+        }
+        this.creditedQuantity = Amounts.quantity(creditedQuantity.add(quantity));
+        this.creditedAmount = Amounts.vnd(creditedAmount.add(provisional));
+    }
+
+    /** Chứng từ giảm công nợ bị đảo. */
+    public void uncredit(BigDecimal quantity, BigDecimal provisional) {
+        if (quantity.compareTo(creditedQuantity) > 0) {
+            throw new IllegalStateException("Dòng nhận hàng " + getId() + " có ít hơn phần giảm bị đảo.");
+        }
+        this.creditedQuantity = Amounts.quantity(creditedQuantity.subtract(quantity));
+        this.creditedAmount = Amounts.vnd(creditedAmount.subtract(provisional));
+    }
+
+    /** Phiếu nhập bị đảo. Người gọi đã kiểm dòng chưa có trên hóa đơn và chưa có hàng trả. */
     public void markReversed() {
-        if (invoicedQuantity.signum() != 0) {
-            throw new IllegalStateException("Dòng nhận hàng " + getId() + " đã có hóa đơn, không đảo được.");
+        if (invoicedQuantity.signum() != 0 || returnedQuantity.signum() != 0) {
+            throw new IllegalStateException(
+                    "Dòng nhận hàng " + getId() + " đã có hóa đơn hoặc hàng trả, không đảo được.");
         }
         this.reversed = true;
     }
@@ -215,6 +324,22 @@ public class GoodsReceiptLine extends TenantEntity {
 
     public BigDecimal getInvoicedAmount() {
         return invoicedAmount;
+    }
+
+    public BigDecimal getReturnedQuantity() {
+        return returnedQuantity;
+    }
+
+    public BigDecimal getReturnedAmount() {
+        return returnedAmount;
+    }
+
+    public BigDecimal getCreditedQuantity() {
+        return creditedQuantity;
+    }
+
+    public BigDecimal getCreditedAmount() {
+        return creditedAmount;
     }
 
     public boolean isReversed() {

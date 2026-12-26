@@ -34,12 +34,19 @@ public class StockMoveSources {
 
     /**
      * Nguồn của loại chứng từ {@code sourceDocType} cho loại phiếu {@code moveType}; {@code moveType} trống được khi nguồn chỉ có một
-     * loại phiếu.
+     * loại phiếu hoặc có loại mặc định ({@link StockMoveSource#isDefault}).
      *
      * @throws BusinessException {@code SOURCE_UNAVAILABLE} khi chưa có nguồn, {@code STOCK_MOVE_INVALID} khi phải nêu loại phiếu
      */
     public StockMoveSource require(String sourceDocType, @Nullable MoveType moveType) {
         Map<MoveType, StockMoveSource> candidates = byType.getOrDefault(sourceDocType, Map.of());
+        StockMoveSource preferred = candidates.values().stream()
+                .filter(StockMoveSource::isDefault)
+                .findFirst()
+                .orElse(null);
+        if (moveType == null && preferred != null) {
+            return preferred;
+        }
         if (moveType == null && candidates.size() > 1) {
             throw new BusinessException(
                     InventoryErrorCode.STOCK_MOVE_INVALID,

@@ -151,8 +151,10 @@ public interface InventoryApi {
      * @param sourceLineId    dòng của chứng từ nguồn (dòng hóa đơn)
      * @param stockMoveLineId dòng phiếu nhập đã ghi sổ được điều chỉnh
      * @param delta           chênh lệch VND (âm hoặc dương)
+     * @param quantity        số lượng (đơn vị cơ sở) mà chênh lệch trải đều lên: phần còn tồn chia cho số này thì vào giá trị tồn. Bên gọi
+     *     bỏ ra phần của dòng nhập đã trả lại nơi bán (ADR 0068); 0 là không còn gì trong kho
      */
-    record CostAdjustment(UUID sourceLineId, UUID stockMoveLineId, BigDecimal delta) {
+    record CostAdjustment(UUID sourceLineId, UUID stockMoveLineId, BigDecimal delta, BigDecimal quantity) {
 
         public CostAdjustment {
             Objects.requireNonNull(sourceLineId, "sourceLineId");
@@ -212,6 +214,7 @@ public interface InventoryApi {
      * @param quantity          số lượng theo đơn vị của dòng (dòng nhập: số đạt)
      * @param rejectedQuantity  số không đạt theo đơn vị của dòng; 0 khi không có
      * @param totalBaseQuantity số đạt cộng số không đạt theo đơn vị cơ sở
+     * @param lotId             lô hoặc serial; trống khi mặt hàng không theo dõi lô
      */
     record MoveLine(
             UUID id,
@@ -223,7 +226,8 @@ public interface InventoryApi {
             UUID uomId,
             BigDecimal quantity,
             BigDecimal rejectedQuantity,
-            BigDecimal totalBaseQuantity) {}
+            BigDecimal totalBaseQuantity,
+            @Nullable UUID lotId) {}
 
     /** Số đang giữ của một dòng nguồn. */
     record Reserved(UUID sourceLineId, BigDecimal quantity) {}

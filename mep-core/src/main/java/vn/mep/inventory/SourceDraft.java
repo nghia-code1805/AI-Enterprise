@@ -36,6 +36,7 @@ public record SourceDraft(
      * @param expenseAccount   tài khoản chi phí gợi ý, chỉ với phiếu xuất dùng chung; người lập phiếu đổi được
      * @param expenseOrgUnitId đơn vị chịu chi phí gợi ý, chỉ dùng khi có tài khoản
      * @param baseQuantity     phần còn lại theo đơn vị cơ sở, không mất phần lẻ khi quy đổi; trống thì quy đổi từ {@code quantity}
+     * @param lotId            lô hoặc serial bắt buộc của dòng xuất (trả hàng phải đúng lô đã nhận); trống thì người lập phiếu chọn
      */
     public record Line(
             UUID sourceLineId,
@@ -45,7 +46,8 @@ public record SourceDraft(
             @Nullable BigDecimal unitCost,
             @Nullable String expenseAccount,
             @Nullable UUID expenseOrgUnitId,
-            @Nullable BigDecimal baseQuantity) {
+            @Nullable BigDecimal baseQuantity,
+            @Nullable UUID lotId) {
 
         /** Dòng gợi ý nơi chịu chi phí. */
         public Line(
@@ -56,18 +58,18 @@ public record SourceDraft(
                 @Nullable BigDecimal unitCost,
                 @Nullable String expenseAccount,
                 @Nullable UUID expenseOrgUnitId) {
-            this(sourceLineId, itemId, uomId, quantity, unitCost, expenseAccount, expenseOrgUnitId, null);
+            this(sourceLineId, itemId, uomId, quantity, unitCost, expenseAccount, expenseOrgUnitId, null, null);
         }
 
         /** Dòng xuất kèm phần còn lại theo đơn vị cơ sở. */
         public static Line ofIssue(
                 UUID sourceLineId, UUID itemId, UUID uomId, BigDecimal quantity, BigDecimal baseQuantity) {
-            return new Line(sourceLineId, itemId, uomId, quantity, null, null, null, baseQuantity);
+            return new Line(sourceLineId, itemId, uomId, quantity, null, null, null, baseQuantity, null);
         }
 
         /** Dòng không gợi ý nơi chịu chi phí. */
         public Line(UUID sourceLineId, UUID itemId, UUID uomId, BigDecimal quantity, @Nullable BigDecimal unitCost) {
-            this(sourceLineId, itemId, uomId, quantity, unitCost, null, null, null);
+            this(sourceLineId, itemId, uomId, quantity, unitCost, null, null, null, null);
         }
     }
 }

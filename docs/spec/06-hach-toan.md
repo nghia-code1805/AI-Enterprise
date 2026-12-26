@@ -19,6 +19,9 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | FA-ACQ | Mua tài sản cố định | 211, 213, 133 | 331 | Đồng thời tạo thẻ TSCĐ (mỗi tài sản một thẻ) để ACC-DEP tính khấu hao |
 | PUR-INV-REV, PUR-SVC-REV, FA-ACQ-REV | Đảo hóa đơn mua hàng hóa, dịch vụ, tài sản | 331 | Tài khoản bên Nợ của bút toán gốc | Ảnh đổi bên của bút toán gốc, không theo quy tắc; đảo tài sản thì hủy thẻ TSCĐ |
 | PUR-REVAL | Chia lại chênh lệch giá lúc đảo hóa đơn mua hàng hóa | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng); 632 | 632; 152, 153, 154, 155, 156 (theo nhóm của mặt hàng) | Chỉ có khi số còn tồn đã khác lúc ghi hóa đơn |
+| PUR-RET | Xuất trả hàng nhà cung cấp | 3388; giá xuất cao hơn giá tạm: 632 | 152, 153, 154, 155, 156 (theo nhóm của mặt hàng); giá xuất thấp hơn giá tạm: 632 | 3388 theo giá tạm của lần nhận; công nợ chưa đổi tới khi có hóa đơn điều chỉnh |
+| PUR-CN | Giảm công nợ nhà cung cấp (trả hàng, giảm giá) | 331; giá tạm cao hơn giá hóa đơn: 632 | 1331; trả hàng: 3388, 632; giảm giá: 152–156, 632 | Theo hóa đơn điều chỉnh; đóng công nợ của hóa đơn gốc; giảm giá chia theo số còn tồn |
+| PUR-RET-REV, PUR-CN-REV | Đảo phiếu xuất trả hàng, chứng từ giảm công nợ | (đảo bên của bút toán gốc) | (đảo bên của bút toán gốc) | Không theo quy tắc; giảm giá thì chia lại bằng PUR-REVAL |
 | FIN-PAY | Trả tiền nhà cung cấp | 331 | 111, 112 | |
 | FIN-PAY-REV | Đảo phiếu chi | 111, 112 | 331 | Như FIN-RCV-REV |
 | ACC-NET | Bù trừ công nợ giữa khách hàng và nhà cung cấp đã liên kết | 331 | 131 | Số tiền = số nhỏ hơn giữa phải thu và phải trả; đóng dòng công nợ mở ở cả hai bên |
@@ -41,6 +44,7 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | HR-PAY-REV, HR-INS-REV | Đảo bảng lương | (đảo bên của bút toán gốc) | (đảo bên của bút toán gốc) | Chỉ khi chưa chi lương và chưa chốt giá thành tháng đó |
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, nộp thuế TNCN | 334, 338, 3335 | 111, 112 | |
 | FIN-SAL-RET | Ngân hàng trả lại lương | 112 | 334 | Phiếu thu hoàn lương |
+| FIN-SUP-REF | Nhà cung cấp hoàn tiền | 111, 112 | 331 | Đóng khoản nhà cung cấp còn nợ của chứng từ giảm công nợ |
 | ACC-DEP | Khấu hao TSCĐ | 627, 641, 642 | 214 | Theo bộ phận sử dụng tài sản |
 | ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
 | ACC-VAT | Khấu trừ thuế GTGT cuối tháng | 3331 | 133 | |

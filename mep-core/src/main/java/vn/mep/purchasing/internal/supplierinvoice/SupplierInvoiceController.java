@@ -272,6 +272,7 @@ public class SupplierInvoiceController {
                                 line.getVatRate(),
                                 shown(line.getVatAmount(), price)))
                         .toList(),
+                invoice.getWarnings(),
                 invoice.getReversalOfId(),
                 invoice.getReversedById(),
                 Objects.requireNonNull(invoice.getVersion(), "version"));
@@ -389,6 +390,7 @@ public class SupplierInvoiceController {
             BigDecimal vatRate,
             @Nullable BigDecimal vatAmount) {}
 
+    /** {@code warnings}: cảnh báo không chặn của bản chưa duyệt. */
     public record SupplierInvoiceView(
             UUID id,
             @Nullable String docNo,
@@ -411,6 +413,7 @@ public class SupplierInvoiceController {
             List<SupplierInvoiceLineView> lines,
             List<SupplierInvoiceServiceLineView> serviceLines,
             List<SupplierInvoiceAssetLineView> assetLines,
+            List<String> warnings,
             @Nullable UUID reversalOfId,
             @Nullable UUID reversedById,
             long version) {}

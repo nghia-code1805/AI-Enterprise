@@ -29,7 +29,7 @@ class DutyPairsTest {
             assertThat(pair.right())
                     .allMatch(code -> PERMISSION_CODE.matcher(code).matches());
         }
-        assertThat(DutyPairs.ALL).hasSize(9);
+        assertThat(DutyPairs.ALL).hasSize(10);
     }
 
     @Test

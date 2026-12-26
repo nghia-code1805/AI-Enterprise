@@ -317,6 +317,7 @@ public abstract class SalesInvoicingTestSupport {
                                 cash,
                                 ReceiptKind.CUSTOMER,
                                 c.customer(),
+                                null,
                                 "Người nộp",
                                 new BigDecimal(amount),
                                 "Thu tiền hóa đơn",

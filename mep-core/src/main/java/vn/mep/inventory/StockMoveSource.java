@@ -23,6 +23,11 @@ public interface StockMoveSource {
     /** Loại phiếu kho lập từ nguồn này (nhập mua, xuất bán…); quyết định hướng phiếu. */
     MoveType moveType();
 
+    /** Loại phiếu mặc định khi người lập không nêu mà chứng từ nguồn có nhiều loại; mỗi loại nguồn tối đa một bean trả {@code true}. */
+    default boolean isDefault() {
+        return false;
+    }
+
     /** Gợi ý phiếu: kho và phần còn lại của các dòng; chứng từ nguồn không dùng được thì ném lỗi. */
     SourceDraft draft(UUID sourceDocId);
 

@@ -91,6 +91,10 @@ public class SupplierInvoice extends DocumentEntity {
     @Transient
     private @Nullable UUID reversedById;
 
+    /** Cảnh báo không chặn; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private List<String> warnings = List.of();
+
     /** Các dòng đã kiểm của hóa đơn; chỉ danh sách của đúng loại hóa đơn có phần tử. */
     record Details(
             List<SupplierInvoiceLine.Content> goods,
@@ -316,6 +320,14 @@ public class SupplierInvoice extends DocumentEntity {
 
     void showReversedBy(@Nullable UUID reversalId) {
         this.reversedById = reversalId;
+    }
+
+    public List<String> getWarnings() {
+        return warnings;
+    }
+
+    void showWarnings(List<String> found) {
+        this.warnings = List.copyOf(found);
     }
 
     public List<SupplierInvoiceLine> sortedLines() {

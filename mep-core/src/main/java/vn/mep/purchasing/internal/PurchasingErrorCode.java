@@ -31,6 +31,21 @@ public enum PurchasingErrorCode implements ErrorCode {
     /** Đảo phiếu nhập khi dòng nhập đã có trên hóa đơn mua. */
     RECEIPT_INVOICED("MEP-PUR-RECEIPT-INVOICED", 409, "Phiếu nhập đã có hóa đơn mua"),
 
+    /** Đảo phiếu nhập khi lần nhận đã có hàng trả nhà cung cấp (ADR 0068). */
+    RECEIPT_IN_USE("MEP-PUR-RECEIPT-IN-USE", 409, "Phiếu nhập đã có hàng trả"),
+
+    /** Số trả nhà cung cấp vượt phần đã nhận chưa trả của lần nhận. */
+    RETURN_EXCEEDS_RECEIPT("MEP-PUR-RETURN-EXCEEDS-RECEIPT", 409, "Trả vượt số đã nhận"),
+
+    /** Chứng từ giảm công nợ sai dạng hoặc tham chiếu (hóa đơn gốc, dòng, số tiền, số hóa đơn điều chỉnh trùng). */
+    CREDIT_NOTE_INVALID("MEP-PUR-CREDIT-NOTE-INVALID", 422, "Chứng từ giảm công nợ không hợp lệ"),
+
+    /** Tổng các lần giảm của một dòng vượt số lượng, tiền hoặc thuế của dòng hóa đơn gốc. */
+    CREDIT_EXCEEDS_INVOICE("MEP-PUR-CREDIT-EXCEEDS-INVOICE", 409, "Giảm vượt hóa đơn gốc"),
+
+    /** Tiền thuế hoặc giá tạm đã khác lúc trình: trả về nháp rồi trình lại. */
+    CREDIT_NOTE_STALE("MEP-PUR-CREDIT-NOTE-STALE", 409, "Chứng từ giảm công nợ cần tính lại"),
+
     /** Hóa đơn mua sai dạng hoặc tham chiếu (dòng nhận hàng, nhà cung cấp, đơn vị, số hóa đơn trùng). */
     INVOICE_INVALID("MEP-PUR-INVOICE-INVALID", 422, "Hóa đơn mua không hợp lệ"),
 

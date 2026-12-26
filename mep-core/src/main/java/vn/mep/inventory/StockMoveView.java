@@ -56,6 +56,7 @@ public record StockMoveView(
      * @param rejectedQuantity số không đạt theo đơn vị của dòng; 0 khi không có
      * @param rejectedBaseQuantity số không đạt kiểm tra đầu vào theo đơn vị cơ sở (dòng nhập mua; 0 khi không có): không vào
      *     kho, nguồn trừ vào phần còn lại
+     * @param lotId        lô hoặc serial; trống khi mặt hàng không theo dõi lô
      */
     public record Line(
             UUID lineId,
@@ -66,5 +67,6 @@ public record StockMoveView(
             BigDecimal quantity,
             BigDecimal baseQuantity,
             BigDecimal rejectedQuantity,
-            BigDecimal rejectedBaseQuantity) {}
+            BigDecimal rejectedBaseQuantity,
+            @Nullable UUID lotId) {}
 }

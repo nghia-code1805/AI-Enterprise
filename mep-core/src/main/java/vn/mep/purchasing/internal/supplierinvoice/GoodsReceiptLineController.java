@@ -14,10 +14,11 @@ import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
 import vn.mep.purchasing.internal.PriceVisibility;
 import vn.mep.purchasing.internal.receipt.GoodsReceiptLine;
+import vn.mep.purchasing.internal.receipt.ReceiptLineState;
 
 /**
- * Dòng nhận hàng còn chưa lập hóa đơn hết của một nhà cung cấp ({@code GET /api/receipt-lines?supplierId=}), để chọn khi lập
- * hóa đơn mua. Quyền {@code purchasing.supplier-invoice:read}; giá tạm ẩn khi thiếu {@code purchasing.price:read}.
+ * Dòng nhận hàng của một nhà cung cấp ({@code GET /api/receipt-lines?supplierId=&state=}): không nêu {@code state} thì các dòng còn
+ * chưa lập hóa đơn hết, để chọn khi lập hóa đơn mua; nêu thì các dòng đang thiếu đúng bước đó (ADR 0068). Quyền {@code purchasing.supplier-invoice:read}; giá tạm ẩn khi thiếu {@code purchasing.price:read}.
  */
 @RestController
 @Profile("api")
@@ -33,12 +34,13 @@ public class GoodsReceiptLineController {
     @GetMapping
     public PageResult<GoodsReceiptLineView> list(
             @RequestParam UUID supplierId,
+            @RequestParam(required = false) @Nullable ReceiptLineState state,
             @SortableBy(
                             value = {"receivedOn", "createdAt"},
                             defaultSort = "receivedOn,asc")
                     PageQuery pageQuery) {
         boolean price = PriceVisibility.visible();
-        return PageResult.of(service.openReceiptLines(supplierId, pageQuery.toPageable()))
+        return PageResult.of(service.receiptLines(supplierId, state, pageQuery.toPageable()))
                 .map(line -> view(line, price));
     }
 
@@ -56,10 +58,14 @@ public class GoodsReceiptLineController {
                 line.getBaseQuantity(),
                 line.getInvoicedQuantity(),
                 line.remainingQuantity(),
+                line.getReturnedQuantity(),
+                line.getCreditedQuantity(),
+                line.state(),
                 price ? line.getAmount() : null,
                 price ? line.getInvoicedAmount() : null);
     }
 
+    /** {@code remainingQuantity} là số chưa lên hóa đơn; {@code state} trống khi lần nhận đã khép. */
     public record GoodsReceiptLineView(
             UUID id,
             UUID purchaseOrderId,
@@ -73,6 +79,9 @@ public class GoodsReceiptLineController {
             BigDecimal baseQuantity,
             BigDecimal invoicedQuantity,
             BigDecimal remainingQuantity,
+            BigDecimal returnedQuantity,
+            BigDecimal creditedQuantity,
+            @Nullable ReceiptLineState state,
             @Nullable BigDecimal amount,
             @Nullable BigDecimal invoicedAmount) {}
 }

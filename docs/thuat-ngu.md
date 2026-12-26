@@ -113,6 +113,10 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Hóa đơn mua vào (số `HDMV-…`; loại `GOODS`, `SERVICE`, `ASSET`; hóa đơn hàng hóa lệch giá quá dung sai thì thêm một cấp duyệt) | `SupplierInvoice`, `SupplierInvoiceLine`, `SupplierInvoiceKind` | `pur.supplier_invoice`, `pur.supplier_invoice_line` | purchasing |
 | Dòng dịch vụ và dòng tài sản cố định của hóa đơn mua (không qua kho; mỗi dòng tài sản một thẻ) | `SupplierInvoiceServiceLine`, `SupplierInvoiceAssetLine` | `pur.supplier_invoice_service_line`, `pur.supplier_invoice_asset_line` | purchasing |
 | Hỏi hóa đơn mua đã đảo được chưa (ADR 0068) | `SupplierInvoiceReversalCheck` | — | purchasing (khai), accounting, maintenance (cài) |
+| Dòng trả hàng: một dòng phiếu xuất trả nhà cung cấp đã ghi sổ (không phải chứng từ; ADR 0068) | `PurchaseReturnLine` | `pur.purchase_return_line` | purchasing |
+| Chứng từ giảm công nợ nhà cung cấp theo hóa đơn điều chỉnh (số `GCN-…`; loại `RETURN` trả hàng, `ALLOWANCE` giảm giá; ADR 0068) | `SupplierCreditNote`, `SupplierCreditNoteLine`, `SupplierCreditNoteKind` | `pur.supplier_credit_note`, `pur.supplier_credit_note_line` | purchasing |
+| Hỏi chứng từ giảm công nợ đã đảo được chưa | `SupplierCreditNoteReversalCheck` | — | purchasing (khai), accounting (cài) |
+| Dòng nhận hàng còn chờ gì: hóa đơn, xuất trả hàng, chứng từ giảm công nợ | `ReceiptLineState` | — | purchasing |
 | Giá tạm: giá trị nhập kho theo đơn giá đơn mua, ghi Có 3388 lúc nhận hàng, xóa khi có hóa đơn (ADR 0048) | `provisionalAmount` | `pur.receipt_line.amount`, `pur.supplier_invoice_line.provisional_amount` | purchasing |
 | Điều chỉnh giá trị tồn theo hóa đơn mua: chênh lệch chia phần còn tồn và phần đã xuất (632) | `InventoryApi.adjustCost`, `CostAdjustment`, `CostAdjusted` | `inv.cost_adjustment` | inventory |
 | Phiếu kho (nhập, xuất, chuyển, kiểm kê; thủ kho lập, ADR 0046) | `StockMove`, `StockMoveLine` | `inv.stock_move`, `inv.stock_move_line` | inventory |
@@ -310,6 +314,8 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FA-ACQ | Mua tài sản cố định (sự kiện của purchasing, GĐ 2; ghi tăng ở GĐ 1 là chứng từ `AssetAcquisition` của chính accounting, ADR 0038) | purchasing | `FixedAssetPurchased` |
 | PUR-INV-REV, PUR-SVC-REV, FA-ACQ-REV | Đảo hóa đơn mua: ảnh đổi bên của bút toán gốc (ADR 0068) | purchasing | `SupplierInvoiceReversed` |
 | PUR-REVAL | Chia lại chênh lệch giá giữa hàng tồn và 632 lúc đảo chứng từ mua (ADR 0068) | purchasing | `PurchaseRevalued` |
+| PUR-RET, PUR-RET-REV | Xuất trả hàng nhà cung cấp và phiếu đảo (ADR 0068) | purchasing | `GoodsReturned`, `GoodsReturnReversed` |
+| PUR-CN, PUR-CN-REV | Giảm công nợ nhà cung cấp và phiếu đảo (ADR 0068) | purchasing | `SupplierCreditNoteRecorded`, `SupplierCreditNoteReversed` |
 | INV-OH | Xuất vật tư, CCDC dùng chung phân xưởng | inventory | `OverheadMaterialIssued` |
 | INV-OH-REV | Đảo phiếu xuất dùng chung | inventory | `OverheadMaterialIssued` (`inv.OverheadMaterialIssueReversed`) |
 | INV-ADJ | Kiểm kê thừa/thiếu | inventory | `StockCountAdjusted` |
@@ -330,6 +336,7 @@ Chi tiết Nợ/Có ở [mục 6](spec/06-hach-toan.md). Module phát và tên r
 | FIN-PAY-REV | Đảo phiếu chi, như trên | finance | `PaymentReversed` |
 | FIN-SAL | Chi lương và tạm ứng lương, nộp bảo hiểm, thuế TNCN | finance | `SalaryPaid` |
 | FIN-SAL-RET | Thu lại lương ngân hàng trả lại (ADR 0067) | finance | `SalaryReturned` |
+| FIN-SUP-REF | Nhà cung cấp hoàn tiền: phiếu thu loại `SUPPLIER_REFUND` (ADR 0068) | finance | `SupplierRefunded` |
 | MFG-CLOSE | Kết chuyển chi phí, giá thành (bút toán nguồn `COSTING` ngày cuối tháng, `COSTING_LATE` ngày duyệt) | accounting (chứng từ `COSTING_RUN`) | — (nội bộ) |
 | ACC-NET | Bù trừ công nợ (chứng từ `NETTING_VOUCHER`, `accounting` tự ghi sổ khi duyệt, không qua outbox; ADR 0034) | accounting | — (nội bộ) |
 | ACC-DEP, ACC-ALLOC, ACC-VAT, ACC-FX, ACC-CLOSE | Khấu hao, phân bổ, khấu trừ GTGT, đánh giá ngoại tệ, kết chuyển (chứng từ chạy kỳ do người dùng lập và duyệt, không job; ACC-DEP đã làm: `DepreciationRun`, ADR 0038; ACC-ALLOC đã làm: `AllocationRun`, ADR 0039; ACC-VAT đã làm: `VatDeductionRun`, ADR 0040; ACC-FX đã làm: `FxRevaluationRun`, ADR 0041; ACC-CLOSE đã làm: `ClosingRun`, ADR 0042) | accounting | — (nội bộ) |

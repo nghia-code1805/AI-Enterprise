@@ -45,3 +45,9 @@ Phương án đã loại:
 - `accounting` khai thêm gói gốc `purchasing` để cài cổng; `maintenance` đã khai sẵn.
 - Thẻ tài sản có trạng thái "đã hủy". Lát 4 thêm "đã thanh lý" vào cùng cột.
 - Xem lại khi có khách nhập khẩu: thuế nhập khẩu và nhiều lần chi phí về sau cần cách chia khác.
+
+## Cập nhật 2026-12-26 (phần 2b)
+
+- **Đối tác đã ngừng dùng.** Bút toán sinh từ sự kiện chỉ cần khách hàng, nhà cung cấp **có** trong doanh nghiệp, như bút toán đảo. Chứng từ nguồn đã được duyệt; nếu đòi "đang dùng" thì hàng trả hay tiền hoàn của một nhà cung cấp vừa ngừng sẽ kẹt ở hàng đợi lỗi. Phiếu kế toán ghi tay vẫn đòi đối tác đang dùng.
+- **Phiếu nhập có hàng đã trả** thì không đảo được tới khi đảo phiếu xuất trả (`MEP-PUR-RECEIPT-IN-USE`).
+- **Đảo hóa đơn mua** còn bị chặn bởi chứng từ giảm công nợ chưa bị đảo, kể cả đang chờ duyệt.

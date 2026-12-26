@@ -129,7 +129,7 @@ public class PostingEngine {
             row.failed(failure.errorCode().code(), failure.detail(), ruleId);
             return;
         }
-        Optional<BusinessException> problem = ledger.problemsOf(envelope.orgUnitId(), envelope.docDate(), lines);
+        Optional<BusinessException> problem = ledger.problemsOfEvent(envelope.orgUnitId(), envelope.docDate(), lines);
         if (problem.isPresent()) {
             row.failed(problem.get().errorCode().code(), describe(problem.get()), ruleId);
             return;

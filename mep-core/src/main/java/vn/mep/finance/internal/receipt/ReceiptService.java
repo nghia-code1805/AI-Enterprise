@@ -20,6 +20,7 @@ import vn.mep.finance.events.CustomerPaymentReceived;
 import vn.mep.finance.events.CustomerPaymentReceived.SettledLine;
 import vn.mep.finance.events.ReceiptReversed;
 import vn.mep.finance.events.SalaryReturned;
+import vn.mep.finance.events.SupplierRefunded;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
@@ -67,7 +68,12 @@ public class ReceiptService {
     /** Hóa đơn bán đã phát hành (GĐ 2 lát 4): mỗi hóa đơn một khoản mở 131 mang hạn thu. */
     static final String SALES_INVOICE = "SALES_INVOICE";
 
-    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER, SALES_INVOICE);
+    /** Chứng từ giảm công nợ nhà cung cấp (ADR 0068): khoản 331 bên Nợ mà tiền hoàn đóng lại. */
+    static final String SUPPLIER_CREDIT_NOTE = "SUPPLIER_CREDIT_NOTE";
+
+    private static final Set<String> CUSTOMER_SETTLEABLE = Set.of(JOURNAL_VOUCHER, SALES_INVOICE);
+
+    private static final Set<String> SUPPLIER_SETTLEABLE = Set.of(SUPPLIER_CREDIT_NOTE);
 
     private final ReceiptRepository receipts;
     private final CashAccountRepository cashAccounts;
@@ -116,7 +122,8 @@ public class ReceiptService {
     /**
      * Nội dung của phiếu nháp khi lập hoặc sửa.
      *
-     * @param customerId      bắt buộc với phiếu thu tiền khách hàng, trống với phiếu hoàn lương
+     * @param customerId      bắt buộc với phiếu thu tiền khách hàng, trống với loại khác
+     * @param supplierId      bắt buộc với phiếu nhà cung cấp hoàn tiền, trống với loại khác
      * @param salaryReturnIds các khoản lương bị trả lại; chỉ có ở phiếu hoàn lương
      */
     public record ReceiptContent(
@@ -125,6 +132,7 @@ public class ReceiptService {
             UUID cashAccountId,
             ReceiptKind kind,
             @Nullable UUID customerId,
+            @Nullable UUID supplierId,
             String payerName,
             BigDecimal amount,
             String description,
@@ -287,6 +295,8 @@ public class ReceiptService {
                 platform.publish(ReceiptReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, original));
             } else if (saved.getKind() == ReceiptKind.SALARY_RETURN) {
                 platform.publish(SalaryReturned.EVENT_TYPE, TOPIC, id, salaryEvent(saved));
+            } else if (saved.getKind() == ReceiptKind.SUPPLIER_REFUND) {
+                platform.publish(SupplierRefunded.EVENT_TYPE, TOPIC, id, refundEvent(saved));
             } else {
                 platform.publish(CustomerPaymentReceived.EVENT_TYPE, TOPIC, id, event(saved));
             }
@@ -364,9 +374,17 @@ public class ReceiptService {
             return new Lines(List.of(), salaryRules.checked(content));
         }
         List<FieldViolation> violations = new ArrayList<>();
-        UUID customerId = content.customerId();
-        if (customerId == null) {
-            violations.add(new FieldViolation("customerId", "Chọn khách hàng."));
+        boolean refund = content.kind() == ReceiptKind.SUPPLIER_REFUND;
+        UUID partnerId = refund ? content.supplierId() : content.customerId();
+        if (partnerId == null) {
+            violations.add(new FieldViolation(
+                    refund ? "supplierId" : "customerId", refund ? "Chọn nhà cung cấp." : "Chọn khách hàng."));
+        }
+        if (refund && content.customerId() != null) {
+            violations.add(new FieldViolation("customerId", "Phiếu nhà cung cấp hoàn tiền không có khách hàng."));
+        }
+        if (!refund && content.supplierId() != null) {
+            violations.add(new FieldViolation("supplierId", "Chỉ phiếu nhà cung cấp hoàn tiền có nhà cung cấp."));
         }
         if (!content.salaryReturnIds().isEmpty()) {
             violations.add(new FieldViolation("salaryReturnIds", "Chỉ phiếu thu hoàn lương mới có khoản lương."));
@@ -379,7 +397,7 @@ public class ReceiptService {
         for (int i = 0; i < content.lines().size(); i++) {
             Allocation line = content.lines().get(i);
             String field = "lines[" + i + "]";
-            if (!SETTLEABLE_TYPES.contains(line.settleDocType())) {
+            if (!(refund ? SUPPLIER_SETTLEABLE : CUSTOMER_SETTLEABLE).contains(line.settleDocType())) {
                 violations.add(new FieldViolation(
                         field + ".settleDocType",
                         "Loại chứng từ được đóng chưa hỗ trợ: " + line.settleDocType() + "."));
@@ -393,7 +411,7 @@ public class ReceiptService {
                 violations.add(new FieldViolation(field + ".amount", "Số tiền đóng là số VND nguyên dương."));
             }
         }
-        if (customerId == null || !violations.isEmpty()) {
+        if (partnerId == null || !violations.isEmpty()) {
             throw new BusinessException(CommonErrorCode.VALIDATION, "Phiếu thu không hợp lệ.", violations);
         }
         if (allocated.compareTo(content.amount()) > 0) {
@@ -402,7 +420,7 @@ public class ReceiptService {
                     "Tổng số tiền đóng vào chứng từ công nợ vượt số tiền thu.",
                     List.of(new FieldViolation("lines", "Tổng phân bổ không được vượt số tiền thu.")));
         }
-        requireUsable(content.orgUnitId(), content.cashAccountId(), customerId);
+        requireUsable(content.orgUnitId(), content.cashAccountId(), content.kind(), partnerId);
         return new Lines(
                 content.lines().stream()
                         .map(line -> new ReceiptLine.Content(line.settleDocType(), line.settleDocId(), line.amount()))
@@ -433,16 +451,27 @@ public class ReceiptService {
     }
 
     private void requireUsable(Receipt receipt) {
-        requireUsable(receipt.getOrgUnitId(), receipt.getCashAccountId(), customerOf(receipt));
+        requireUsable(
+                receipt.getOrgUnitId(),
+                receipt.getCashAccountId(),
+                receipt.getKind(),
+                receipt.getKind() == ReceiptKind.SUPPLIER_REFUND ? supplierOf(receipt) : customerOf(receipt));
     }
 
-    /** Quỹ đang dùng (giữ khóa chia sẻ tới hết transaction) và cùng đơn vị với phiếu; khách hàng và đơn vị đang dùng. */
-    private void requireUsable(UUID orgUnitId, UUID cashAccountId, UUID customerId) {
+    /**
+     * Quỹ đang dùng (giữ khóa chia sẻ tới hết transaction) và cùng đơn vị với phiếu; đơn vị và khách hàng đang dùng. Nhà cung cấp hoàn tiền
+     * thì chỉ cần có trong doanh nghiệp: đã ngừng giao dịch vẫn phải thu được tiền.
+     */
+    private void requireUsable(UUID orgUnitId, UUID cashAccountId, ReceiptKind kind, UUID partnerId) {
         List<FieldViolation> violations = new ArrayList<>();
         if (!orgUnits.existsActive(orgUnitId)) {
             violations.add(new FieldViolation("orgUnitId", "Đơn vị đã ngừng dùng hoặc không có trong doanh nghiệp."));
         }
-        if (!masterData.customerUsable(customerId)) {
+        if (kind == ReceiptKind.SUPPLIER_REFUND) {
+            if (!masterData.supplierExists(partnerId)) {
+                violations.add(new FieldViolation("supplierId", "Không có nhà cung cấp này trong doanh nghiệp."));
+            }
+        } else if (!masterData.customerUsable(partnerId)) {
             violations.add(
                     new FieldViolation("customerId", "Khách hàng chưa được duyệt, đã ngừng dùng hoặc không có."));
         }
@@ -462,6 +491,10 @@ public class ReceiptService {
         return Objects.requireNonNull(receipt.getCustomerId(), "customerId");
     }
 
+    private static UUID supplierOf(Receipt receipt) {
+        return Objects.requireNonNull(receipt.getSupplierId(), "supplierId");
+    }
+
     private CashAccount cashAccountOf(Receipt receipt) {
         return cashAccounts
                 .findById(receipt.getCashAccountId())
@@ -479,6 +512,21 @@ public class ReceiptService {
                 receipt.getCashAccountId(),
                 cashAccountOf(receipt).getLedgerAccountCode(),
                 receipt.getAmount());
+    }
+
+    private SupplierRefunded refundEvent(Receipt receipt) {
+        return new SupplierRefunded(
+                CustomerPaymentReceived.DOCUMENT_TYPE,
+                receipt.requireId(),
+                receipt.getDocNo(),
+                receipt.getDocDate(),
+                receipt.getOrgUnitId(),
+                supplierOf(receipt),
+                receipt.getCashAccountId(),
+                cashAccountOf(receipt).getLedgerAccountCode(),
+                receipt.getAmount(),
+                receipt.unallocatedAmount(),
+                settled(receipt, SUPPLIER_CREDIT_NOTE));
     }
 
     private CustomerPaymentReceived event(Receipt receipt) {
@@ -516,6 +564,7 @@ public class ReceiptService {
                 content.cashAccountId(),
                 content.kind(),
                 content.customerId(),
+                content.supplierId(),
                 content.payerName(),
                 content.amount(),
                 content.description(),

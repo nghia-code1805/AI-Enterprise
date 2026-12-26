@@ -831,7 +831,9 @@ public class StockMoveService {
                 checkLocation(path + "toLocationId", toLocationId, warehouses.to(), violations);
             }
         }
-        UUID lotId = resolveLot(path, direction, item, baseQuantity, input, violations);
+        SourceDraft.Line fromSource = sourceLineId == null ? null : sourceLines.get(sourceLineId);
+        UUID lotId = resolveLot(
+                path, direction, item, baseQuantity, input, fromSource == null ? null : fromSource.lotId(), violations);
         OverheadUse overhead = input.overhead();
         if (overhead == null && moveType == MoveType.OVERHEAD && sourceLineId != null) {
             overhead = suggestedUse(sourceLines.get(sourceLineId));
@@ -995,6 +997,7 @@ public class StockMoveService {
             ItemInfo item,
             BigDecimal baseQuantity,
             LineInput input,
+            @Nullable UUID requiredLot,
             List<FieldViolation> violations) {
         String lotNo = blankToNull(input.lotNo());
         if (item.tracking() == ItemTracking.NONE) {
@@ -1002,6 +1005,9 @@ public class StockMoveService {
                 violations.add(new FieldViolation(path + "lotNo", "Mặt hàng " + item.code() + " không theo dõi lô."));
             }
             return null;
+        }
+        if (lotNo == null && requiredLot != null) {
+            return requiredLot;
         }
         if (lotNo == null) {
             violations.add(new FieldViolation(
@@ -1138,7 +1144,8 @@ public class StockMoveService {
                                 line.getRejectedQuantity() == null ? BigDecimal.ZERO : line.getRejectedQuantity(),
                                 line.getRejectedBaseQuantity() == null
                                         ? BigDecimal.ZERO
-                                        : line.getRejectedBaseQuantity()))
+                                        : line.getRejectedBaseQuantity(),
+                                line.getLotId()))
                         .toList());
     }
 
@@ -1181,6 +1188,7 @@ public class StockMoveService {
             case PURCHASE,
                     SALES_RETURN,
                     SALES,
+                    PURCHASE_RETURN,
                     PRODUCTION_ISSUE,
                     PRODUCTION_RECEIPT,
                     MATERIAL_RETURN,

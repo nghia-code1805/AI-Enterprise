@@ -115,7 +115,7 @@ public class GeneralLedger {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Checked check(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal) {
-        return check(orgUnitId, entryDate, lines, reversal, false);
+        return check(orgUnitId, entryDate, lines, reversal, false, reversal);
     }
 
     /**
@@ -125,11 +125,17 @@ public class GeneralLedger {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Checked checkFxRevaluation(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal) {
-        return check(orgUnitId, entryDate, lines, reversal, true);
+        return check(orgUnitId, entryDate, lines, reversal, true, reversal);
     }
 
+    /** {@code anyPartner}: đối tượng công nợ chỉ cần có trong tenant, đã ngừng dùng vẫn được. */
     private Checked check(
-            UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal, boolean fxRevaluation) {
+            UUID orgUnitId,
+            LocalDate entryDate,
+            List<LedgerLine> lines,
+            boolean reversal,
+            boolean fxRevaluation,
+            boolean anyPartner) {
         requireWellFormed(lines, fxRevaluation);
         requireBalanced(lines);
         locks.shared(AccountingLocks.ACCOUNT_TREE);
@@ -157,7 +163,7 @@ public class GeneralLedger {
             requirePartners(resolved);
             requireProductionOrders(resolved);
         }
-        requireReferences(orgUnitId, lines, reversal);
+        requireReferences(orgUnitId, lines, reversal, anyPartner);
         requireForeign(resolved, reversal || fxRevaluation);
         // openPeriod trả lý do thay vì ném qua proxy của FiscalPeriodService: lỗi nghiệp vụ chỉ ném ở chính lớp này, để
         // problemsOf bắt được mà không đánh dấu transaction của người gọi phải rollback (ADR 0033).
@@ -179,19 +185,28 @@ public class GeneralLedger {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<BusinessException> problemsOf(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines) {
-        return problemsOf(orgUnitId, entryDate, lines, false);
+        return problemsOf(orgUnitId, entryDate, lines, false, false);
     }
 
     /** Như {@link #problemsOf} cho bút toán đảo: đối tượng đã ngừng dùng vẫn đảo được. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<BusinessException> problemsOfReversal(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines) {
-        return problemsOf(orgUnitId, entryDate, lines, true);
+        return problemsOf(orgUnitId, entryDate, lines, true, true);
+    }
+
+    /**
+     * Như {@link #problemsOf} cho bút toán của sự kiện: đối tượng công nợ đã ngừng dùng vẫn ghi được, vì chứng từ nguồn đã tự quyết định có
+     * nhận đối tượng đó không (nhà cung cấp ngừng giao dịch vẫn hoàn tiền, ADR 0068). {@link #post} áp cùng luật cho nguồn {@code EVENT}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<BusinessException> problemsOfEvent(UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines) {
+        return problemsOf(orgUnitId, entryDate, lines, false, true);
     }
 
     private Optional<BusinessException> problemsOf(
-            UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal) {
+            UUID orgUnitId, LocalDate entryDate, List<LedgerLine> lines, boolean reversal, boolean anyPartner) {
         try {
-            check(orgUnitId, entryDate, lines, reversal);
+            check(orgUnitId, entryDate, lines, reversal, false, anyPartner);
             return Optional.empty();
         } catch (BusinessException problem) {
             return Optional.of(problem);
@@ -237,8 +252,13 @@ public class GeneralLedger {
         if (reversalOf != null) {
             requireMirrorOf(reversalOf, posting);
         }
-        Checked checked =
-                check(posting.orgUnitId(), posting.entryDate(), posting.lines(), reversalOf != null, fxRevaluation);
+        Checked checked = check(
+                posting.orgUnitId(),
+                posting.entryDate(),
+                posting.lines(),
+                reversalOf != null,
+                fxRevaluation,
+                reversalOf != null || posting.source() == LedgerSource.EVENT);
         UUID tenant = TenantContext.requireTenantId();
         UUID actor = TenantContext.currentUserId().orElse(TenantContext.SYSTEM_USER_ID);
         Timestamp now = Timestamp.from(clock.instant());
@@ -562,7 +582,7 @@ public class GeneralLedger {
                 String.valueOf(productionOrder));
     }
 
-    private void requireReferences(UUID orgUnitId, List<LedgerLine> lines, boolean reversal) {
+    private void requireReferences(UUID orgUnitId, List<LedgerLine> lines, boolean reversal, boolean anyPartner) {
         List<FieldViolation> violations = new ArrayList<>();
         if (!(reversal ? orgUnits.exists(orgUnitId) : orgUnits.existsActive(orgUnitId))) {
             violations.add(new FieldViolation("orgUnitId", "Đơn vị không có hoặc đã ngừng dùng."));
@@ -571,7 +591,7 @@ public class GeneralLedger {
             LedgerLine line = lines.get(i);
             UUID partnerId = line.partnerId();
             PartnerType partnerType = line.partnerType();
-            if (partnerId != null && partnerType != null && !partnerAccepted(partnerType, partnerId, reversal)) {
+            if (partnerId != null && partnerType != null && !partnerAccepted(partnerType, partnerId, anyPartner)) {
                 violations.add(new FieldViolation(
                         field(i, "partnerId"),
                         (partnerType == PartnerType.CUSTOMER ? "Khách hàng" : "Nhà cung cấp")
@@ -723,8 +743,8 @@ public class GeneralLedger {
         }
     }
 
-    private boolean partnerAccepted(PartnerType type, UUID id, boolean reversal) {
-        if (reversal) {
+    private boolean partnerAccepted(PartnerType type, UUID id, boolean anyPartner) {
+        if (anyPartner) {
             return type == PartnerType.CUSTOMER ? masterData.customerExists(id) : masterData.supplierExists(id);
         }
         return type == PartnerType.CUSTOMER ? masterData.customerUsable(id) : masterData.supplierUsable(id);

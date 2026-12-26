@@ -151,6 +151,7 @@ public class ReceiptController {
                 Objects.requireNonNull(request.cashAccountId(), "cashAccountId"),
                 request.kind() == null ? ReceiptKind.CUSTOMER : request.kind(),
                 request.customerId(),
+                request.supplierId(),
                 request.payerName().strip(),
                 Objects.requireNonNull(request.amount(), "amount"),
                 request.description().strip(),
@@ -180,6 +181,7 @@ public class ReceiptController {
                 receipt.getCashAccountId(),
                 receipt.getKind(),
                 receipt.getCustomerId(),
+                receipt.getSupplierId(),
                 receipt.getPayerName(),
                 receipt.getAmount(),
                 receipt.getDescription(),
@@ -198,6 +200,7 @@ public class ReceiptController {
                 receipt.getCashAccountId(),
                 receipt.getKind(),
                 receipt.getCustomerId(),
+                receipt.getSupplierId(),
                 receipt.getPayerName(),
                 receipt.getAmount(),
                 receipt.unallocatedAmount(),
@@ -222,7 +225,8 @@ public class ReceiptController {
 
     /**
      * Thân của lập và sửa phiếu nháp. {@code kind} trống là thu tiền khách hàng, khi đó {@code customerId} bắt buộc. Phiếu hoàn lương nêu các
-     * khoản ở {@code salaryReturnIds} và để {@code lines} rỗng.
+     * khoản ở {@code salaryReturnIds} và để {@code lines} rỗng. Phiếu nhà cung cấp hoàn tiền có {@code supplierId}, dòng chỉ đóng
+     * {@code SUPPLIER_CREDIT_NOTE}.
      */
     public record ReceiptWriteRequest(
             @NotNull UUID orgUnitId,
@@ -230,6 +234,7 @@ public class ReceiptController {
             @NotNull UUID cashAccountId,
             @Nullable ReceiptKind kind,
             @Nullable UUID customerId,
+            @Nullable UUID supplierId,
             @NotBlank @Size(max = 200) String payerName,
             @NotNull BigDecimal amount,
             @NotBlank @Size(max = 1000) String description,
@@ -264,6 +269,7 @@ public class ReceiptController {
             UUID cashAccountId,
             ReceiptKind kind,
             @Nullable UUID customerId,
+            @Nullable UUID supplierId,
             String payerName,
             BigDecimal amount,
             String description,
@@ -290,6 +296,7 @@ public class ReceiptController {
             UUID cashAccountId,
             ReceiptKind kind,
             @Nullable UUID customerId,
+            @Nullable UUID supplierId,
             String payerName,
             BigDecimal amount,
             BigDecimal unallocatedAmount,

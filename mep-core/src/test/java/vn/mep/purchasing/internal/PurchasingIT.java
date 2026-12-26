@@ -855,7 +855,7 @@ class PurchasingIT {
         return as(
                 c,
                 c.accountant(),
-                () -> invoices.openReceiptLines(c.supplier(), org.springframework.data.domain.PageRequest.of(0, 20))
+                () -> invoices.receiptLines(c.supplier(), null, org.springframework.data.domain.PageRequest.of(0, 20))
                         .getTotalElements(),
                 ACCOUNTANT);
     }

@@ -15,7 +15,7 @@ class ReceiptHashTest {
 
     @Test
     void receiptsWithoutABankReferenceKeepTheHashedFieldsTheyWerePostedWith() {
-        assertThat(hashed(null).keySet().toString()).doesNotContain("bankRef", "kind", "salaryLines");
+        assertThat(hashed(null).keySet().toString()).doesNotContain("bankRef", "kind", "salaryLines", "supplierId");
         assertThat(hashed("FT001").get("bankRef")).isEqualTo("FT001");
     }
 
@@ -27,6 +27,7 @@ class ReceiptHashTest {
                                 UUID.randomUUID(),
                                 ReceiptKind.CUSTOMER,
                                 UUID.randomUUID(),
+                                null,
                                 "Người nộp",
                                 BigDecimal.TEN,
                                 "Thu",

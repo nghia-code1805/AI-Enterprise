@@ -445,7 +445,8 @@ public class StockLedger {
     /**
      * Điều chỉnh giá trị tồn theo chênh lệch {@code delta} của dòng phiếu nhập {@code line} (thiết kế GĐ 2 mục 4.3, D-4); dòng tồn
      * phải đã khóa ({@link #lock}). Phần còn tồn {@code s}: bình quân di động {@code delta × min(Q, qL) / qL} với {@code Q} là tồn
-     * hiện tại; FIFO {@code delta × còn lại của lớp do dòng tạo / qL}, cộng cả vào lớp đó. Phần giảm không đưa giá trị (tồn hoặc
+     * hiện tại và {@code qL} là {@code spread}, số lượng chịu chênh lệch do bên gọi nêu; FIFO {@code delta × còn lại của lớp do dòng
+     * tạo / qL}, cộng cả vào lớp đó. Phần giảm không đưa giá trị (tồn hoặc
      * lớp) xuống dưới 0: phần thừa dồn sang hàng đã xuất. Ghi một dòng {@code inv.cost_adjustment} (mỗi dòng chứng từ nguồn một
      * lần).
      */
@@ -453,6 +454,7 @@ public class StockLedger {
     public Split adjustValue(
             ReceiptLine line,
             BigDecimal delta,
+            BigDecimal spread,
             CostingMethod method,
             String sourceDocType,
             UUID sourceDocId,
@@ -460,7 +462,7 @@ public class StockLedger {
             LocalDate date) {
         Balance balance = balance(line.key());
         BigDecimal stockAmount = BigDecimal.ZERO;
-        if (delta.signum() != 0 && line.baseQuantity().signum() > 0) {
+        if (delta.signum() != 0 && spread.signum() > 0) {
             if (method == CostingMethod.FIFO) {
                 List<Layer> layers = jdbc.sql("""
                                 select id, received_at, quantity, value, remaining_quantity, remaining_value
@@ -476,18 +478,14 @@ public class StockLedger {
                         .list();
                 if (!layers.isEmpty()) {
                     Layer layer = layers.get(0);
-                    BigDecimal share = Amounts.divide(
-                            delta.multiply(layer.remaining().min(line.baseQuantity())),
-                            line.baseQuantity(),
-                            Amounts.VND_SCALE);
+                    BigDecimal share =
+                            Amounts.divide(delta.multiply(layer.remaining().min(spread)), spread, Amounts.VND_SCALE);
                     stockAmount = share.max(layer.remainingValue().negate());
                     addToLayer(layer.id(), stockAmount);
                 }
             } else {
-                BigDecimal share = Amounts.divide(
-                        delta.multiply(balance.quantity().min(line.baseQuantity())),
-                        line.baseQuantity(),
-                        Amounts.VND_SCALE);
+                BigDecimal share =
+                        Amounts.divide(delta.multiply(balance.quantity().min(spread)), spread, Amounts.VND_SCALE);
                 stockAmount = share.max(balance.value().negate());
             }
         }

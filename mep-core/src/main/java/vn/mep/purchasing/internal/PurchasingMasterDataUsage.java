@@ -43,9 +43,23 @@ class PurchasingMasterDataUsage implements MasterDataUsage {
                         select 1 from pur.receipt_line l
                             join pur.purchase_order_line p on p.id = l.purchase_order_line_id
                             join pur.purchase_order o on o.id = p.purchase_order_id
-                        where o.supplier_id = :id and not l.reversed and l.invoiced_quantity < l.base_quantity
+                        where o.supplier_id = :id and not l.reversed
+                          and l.base_quantity - l.returned_quantity > l.invoiced_quantity - l.credited_quantity
                         """, id)) {
                     reasons.add("Nhà cung cấp còn hàng đã nhận chưa có hóa đơn.");
+                }
+                if (exists("""
+                        select 1 from pur.receipt_line l
+                            join pur.purchase_order_line p on p.id = l.purchase_order_line_id
+                            join pur.purchase_order o on o.id = p.purchase_order_id
+                        where o.supplier_id = :id and not l.reversed
+                          and l.base_quantity - l.returned_quantity < l.invoiced_quantity - l.credited_quantity
+                        """, id)) {
+                    reasons.add("Nhà cung cấp còn hàng đã trả chưa có hóa đơn điều chỉnh.");
+                }
+                if (exists(
+                        "select 1 from pur.supplier_credit_note where supplier_id = :id and status <> 'POSTED'", id)) {
+                    reasons.add("Nhà cung cấp còn chứng từ giảm công nợ chưa ghi sổ.");
                 }
                 if (exists("select 1 from pur.supplier_invoice where supplier_id = :id and status <> 'POSTED'", id)) {
                     reasons.add("Nhà cung cấp còn hóa đơn mua chưa ghi sổ.");

@@ -84,7 +84,12 @@ public class PickSuggestionService {
 
     public record Suggestion(UUID warehouseId, List<Demand> demands, List<Pick> lines) {}
 
-    private record Need(@Nullable UUID sourceLineId, UUID itemId, BigDecimal quantity) {}
+    /** {@code lotId} khác trống thì chỉ lấy đúng lô đó, kể cả đã quá hạn (trả hàng cho nhà cung cấp). */
+    private record Need(
+            @Nullable UUID sourceLineId,
+            UUID itemId,
+            BigDecimal quantity,
+            @Nullable UUID lotId) {}
 
     /** Gợi ý cho {@code quantity} (đơn vị cơ sở) của một mặt hàng. */
     @PreAuthorize("hasAuthority('inventory.stock-balance:read')")
@@ -93,7 +98,7 @@ public class PickSuggestionService {
         if (masterData.warehouse(warehouseId).isEmpty()) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy kho " + warehouseId);
         }
-        return suggest(warehouseId, List.of(new Need(null, itemId, Amounts.quantity(quantity))), date);
+        return suggest(warehouseId, List.of(new Need(null, itemId, Amounts.quantity(quantity), null)), date);
     }
 
     /**
@@ -123,7 +128,7 @@ public class PickSuggestionService {
                 remaining = Amounts.quantity(line.quantity().multiply(factor));
             }
             if (remaining.signum() > 0) {
-                needs.add(new Need(line.sourceLineId(), line.itemId(), remaining));
+                needs.add(new Need(line.sourceLineId(), line.itemId(), remaining, line.lotId()));
             }
         }
         return suggest(draft.warehouseId(), needs, date);
@@ -164,11 +169,15 @@ public class PickSuggestionService {
             BigDecimal expired = BigDecimal.ZERO;
             for (Spot spot : spots) {
                 BigDecimal here = free.getOrDefault(spot.key(), BigDecimal.ZERO);
-                if (!spot.itemId().equals(need.itemId()) || here.signum() <= 0) {
+                UUID requiredLot = need.lotId();
+                if (!spot.itemId().equals(need.itemId())
+                        || here.signum() <= 0
+                        || (requiredLot != null
+                                && !requiredLot.equals(spot.key().lotId()))) {
                     continue;
                 }
                 LotAge lot = spot.lot();
-                if (lot != null && lot.expiredOn(day)) {
+                if (requiredLot == null && lot != null && lot.expiredOn(day)) {
                     expired = expired.add(here);
                     continue;
                 }

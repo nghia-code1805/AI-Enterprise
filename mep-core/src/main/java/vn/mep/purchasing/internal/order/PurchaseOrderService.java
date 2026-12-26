@@ -47,7 +47,7 @@ import vn.mep.purchasing.internal.requisition.RequisitionRepository;
 @Service
 public class PurchaseOrderService {
 
-    static final String TOPIC = "pur.purchase_order";
+    public static final String TOPIC = "pur.purchase_order";
 
     private final PurchaseOrderRepository orders;
     private final RequisitionRepository requisitions;
