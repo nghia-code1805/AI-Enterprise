@@ -34,6 +34,7 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -72,6 +73,7 @@ public class OperationReportService {
     private final StepUp stepUp;
     private final Clock clock;
     private final StockDateGuard dates;
+    private final StationEntryLinks stationEntries;
 
     OperationReportService(
             OperationReportRepository reports,
@@ -83,7 +85,8 @@ public class OperationReportService {
             PlatformApi platform,
             StepUp stepUp,
             Clock clock,
-            StockDateGuard dates) {
+            StockDateGuard dates,
+            StationEntryLinks stationEntries) {
         this.reports = reports;
         this.output = output;
         this.locks = locks;
@@ -94,6 +97,7 @@ public class OperationReportService {
         this.stepUp = stepUp;
         this.clock = clock;
         this.dates = dates;
+        this.stationEntries = stationEntries;
     }
 
     /** Một dòng do người lập nhập; đơn giá khoán chép từ công đoạn. */
@@ -152,6 +156,8 @@ public class OperationReportService {
     @PreAuthorize("hasAuthority('manufacturing.operation-report:create')")
     @Transactional
     public OperationReport update(UUID id, long expectedVersion, ReportContent content) {
+        // Trước khóa dòng của phiếu, cùng thứ tự với lần gom từ trạm.
+        stationEntries.lock();
         OperationReport report = reports.findForLineEdit(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(report, expectedVersion + 1);
         requireDraft(report);
@@ -162,6 +168,7 @@ public class OperationReportService {
         }
         requireScope(CREATE, report.getOrgUnitId());
         requireScope(CREATE, content.orgUnitId());
+        requireSameShiftWhenGathered(report, content);
         List<OperationReportLine.Content> lines = resolve(content);
         requireOnlyReport(content, id);
         report.change(header(content), lines);
@@ -171,10 +178,12 @@ public class OperationReportService {
     @PreAuthorize("hasAuthority('manufacturing.operation-report:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
+        stationEntries.lock();
         OperationReport report = find(id);
         ETags.requireVersion(report, expectedVersion);
         requireDraft(report);
         requireScope(CREATE, report.getOrgUnitId());
+        stationEntries.release(id);
         reports.delete(report);
         reports.flush();
         platform.notifyChange(TOPIC, id);
@@ -207,6 +216,12 @@ public class OperationReportService {
         requireScope(APPROVE, report.getOrgUnitId());
         if (report.isReversal()) {
             stepUp.require();
+            // Lấy trước khóa của lệnh: đủ cấp thì gỡ các dòng việc của phiếu gốc, cùng thứ tự với lần gom.
+            stationEntries.lock();
+        } else if (stationEntries.editedBy(CurrentUser.require().userId(), report)) {
+            throw new BusinessException(
+                    DocumentErrorCode.SEPARATION_VIOLATION,
+                    "Bạn đã sửa, bổ sung hoặc loại dòng việc ở trạm của ca này; người khác phải duyệt.");
         }
         Set<UUID> orderIds = report.sortedLines().stream()
                 .map(OperationReportLine::getProductionOrderId)
@@ -221,6 +236,10 @@ public class OperationReportService {
             OperationReport approved = reports.saveAndFlush(report);
             output.apply(orderIds, deltas);
             lifecycle.markPosted(approved);
+            UUID reversed = approved.getReversalOfId();
+            if (reversed != null) {
+                stationEntries.release(reversed);
+            }
             return saved(approved);
         }
         requirePayrollOpen(report, report.getDocDate());
@@ -398,6 +417,21 @@ public class OperationReportService {
                     closed);
         }
         return operations;
+    }
+
+    /**
+     * Phiếu gom từ trạm đứng yên ở ca của các dòng việc (ADR 0066): dời nó sang ca khác thì ca cũ gom lại được phiếu thứ hai, tiền khoán bị trả hai
+     * lần.
+     */
+    private void requireSameShiftWhenGathered(OperationReport report, ReportContent content) {
+        boolean moved = !report.getOrgUnitId().equals(content.orgUnitId())
+                || !report.getDocDate().equals(content.docDate())
+                || !report.getShift().equalsIgnoreCase(content.shift().strip());
+        if (moved && stationEntries.gathered(report.requireId())) {
+            throw new BusinessException(
+                    ManufacturingErrorCode.REPORT_INVALID,
+                    "Phiếu gom từ trạm không đổi được phân xưởng, ngày hay ca: sửa giờ của dòng việc rồi gom lại, hoặc xóa phiếu.");
+        }
     }
 
     /** ADR 0054: mỗi phân xưởng, ngày, ca một phiếu còn hiệu lực, để một ca không bị báo (và tính khoán) hai lần. */

@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.manufacturing.MachineAvailability.Machine;
+import vn.mep.manufacturing.MachineStops;
 import vn.mep.manufacturing.internal.station.StationQueue.QueuedOperation;
 import vn.mep.platform.kernel.ETags;
 
@@ -113,6 +114,23 @@ public class StationWorkController {
                 sessionId, entryId, ETags.parseIfMatch(ifMatch), request.goodQuantity(), request.rejectedQuantity()));
     }
 
+    /** Báo máy dừng từ bây giờ; lý do {@code OTHER} thì phải ghi chú. */
+    @PostMapping("/sessions/{sessionId}/machine-stops")
+    public StationMachineView stop(@PathVariable UUID sessionId, @Valid @RequestBody StationStopRequest request) {
+        String note = request.note();
+        return view(work.stopMachine(
+                sessionId,
+                request.equipmentId(),
+                request.reason(),
+                note == null || note.isBlank() ? null : note.strip()));
+    }
+
+    /** Báo máy chạy lại; giờ mất tính theo ca của trung tâm. */
+    @PostMapping("/sessions/{sessionId}/machine-stops/{equipmentId}/resume")
+    public StationMachineView resume(@PathVariable UUID sessionId, @PathVariable UUID equipmentId) {
+        return view(work.resumeMachine(sessionId, equipmentId));
+    }
+
     private static ResponseEntity<StationRecordedView> recorded(StationWorkService.Recorded recorded) {
         return ResponseEntity.ok()
                 .eTag(ETags.of(recorded.entry()))
@@ -157,6 +175,8 @@ public class StationWorkController {
                 entry.getShiftCode(),
                 entry.getGoodQuantity(),
                 entry.getRejectedQuantity(),
+                entry.getChangeReason(),
+                entry.isVoided(),
                 Objects.requireNonNull(entry.getVersion(), "version"));
     }
 
@@ -219,7 +239,12 @@ public class StationWorkController {
     public record StationMachineView(
             UUID id, String code, @Nullable Instant stoppedSince) {}
 
-    /** {@code finishedAt} trống là đang làm; {@code workDate} là ngày bắt đầu ca. */
+    public record StationStopRequest(
+            @NotNull UUID equipmentId,
+            MachineStops.@NotNull MachineStopReason reason,
+            @Nullable @Size(max = 300) String note) {}
+
+    /** {@code finishedAt} trống là đang làm; {@code workDate} là ngày bắt đầu ca; {@code changeReason} là lý do quản đốc đã sửa, bổ sung hoặc loại. */
     public record StationEntryView(
             UUID id,
             UUID operationId,
@@ -231,6 +256,8 @@ public class StationWorkController {
             String shiftCode,
             BigDecimal goodQuantity,
             BigDecimal rejectedQuantity,
+            @Nullable String changeReason,
+            boolean voided,
             long version) {}
 
     /** {@code warnings}: chỗ mà phiếu báo công đoạn sẽ bị chặn nếu giữ nguyên số này. */

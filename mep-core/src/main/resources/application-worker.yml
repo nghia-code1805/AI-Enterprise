@@ -78,6 +78,8 @@ mep:
       cron: "0 5 0 * * *" # 00:05 hằng ngày: chốt giờ kế hoạch của trung tâm công việc cho ngày hôm qua (ADR 0065)
     maintenance-due-orders:
       cron: "0 15 0 * * *" # 00:15 hằng ngày: lập phiếu bảo trì tới hạn (ADR 0063)
+    station-purge:
+      cron: "0 45 3 * * *" # 03:45 hằng ngày: xóa dòng việc ở trạm quá 24 tháng và phiên quá 30 ngày (ADR 0066)
     time-punch-purge:
       cron: "0 30 3 * * *" # 03:30 hằng ngày: xóa lượt quẹt quá 24 tháng (ADR 0062)
 

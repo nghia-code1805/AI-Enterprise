@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -113,18 +112,6 @@ class StationQueue {
         return List.copyOf(queue);
     }
 
-    /** Lệnh của công đoạn làm ở trung tâm này; rỗng khi không có. */
-    Optional<UUID> orderOf(UUID operationId, UUID centerId) {
-        return jdbc.sql("""
-                        select production_order_id from mfg.production_order_operation
-                        where id = :id and work_center_id = :center
-                        """)
-                .param("id", operationId)
-                .param("center", centerId)
-                .query(UUID.class)
-                .optional();
-    }
-
     /** Lý do phiếu báo sẽ bị chặn ở công đoạn này nếu gom hết số đã bấm của lệnh; trống là không có gì. */
     List<String> warnings(UUID operationId) {
         UUID orderId = jdbc.sql("select production_order_id from mfg.production_order_operation where id = :id")
@@ -135,7 +122,9 @@ class StationQueue {
                         select op.id, sum(e.good_quantity) as good, sum(e.rejected_quantity) as rejected
                         from mfg.station_entry e
                             join mfg.production_order_operation op on op.id = e.production_order_operation_id
-                        where op.production_order_id = :order and e.finished_at is not null group by op.id
+                            left join mfg.operation_report r on r.id = e.operation_report_id
+                        where op.production_order_id = :order and e.finished_at is not null and e.voided_at is null
+                            and r.status is distinct from 'POSTED' group by op.id
                         """)
                 .param("order", orderId)
                 .query((rs, row) -> new OperationOutput.Delta(
@@ -177,8 +166,10 @@ class StationQueue {
                             join mfg.production_order_operation op on op.production_order_id = o.id
                             left join mfg.schedule_operation s on s.production_order_operation_id = op.id
                             left join lateral (
-                                select sum(good_quantity) as good, sum(rejected_quantity) as rejected from mfg.station_entry
-                                where production_order_operation_id = op.id and finished_at is not null) e on true
+                                select sum(w.good_quantity) as good, sum(w.rejected_quantity) as rejected from mfg.station_entry w
+                                    left join mfg.operation_report r on r.id = w.operation_report_id
+                                where w.production_order_operation_id = op.id and w.finished_at is not null and w.voided_at is null
+                                    and r.status is distinct from 'POSTED') e on true
                         where o.status = 'APPROVED' and o.closed_on is null
                             and exists (select 1 from mfg.production_order_operation here
                                 where here.production_order_id = o.id and here.work_center_id = :center)
@@ -206,7 +197,7 @@ class StationQueue {
     private Map<UUID, List<Worker>> workers(UUID centerId) {
         List<Working> rows = jdbc.sql("""
                         select production_order_operation_id, employee_id, started_at from mfg.station_entry
-                        where work_center_id = :center and finished_at is null order by started_at, id
+                        where work_center_id = :center and finished_at is null and voided_at is null order by started_at, id
                         """)
                 .param("center", centerId)
                 .query((rs, n) -> new Working(

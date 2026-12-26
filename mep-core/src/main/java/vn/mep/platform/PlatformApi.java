@@ -2,6 +2,7 @@ package vn.mep.platform;
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -123,4 +124,7 @@ public interface PlatformApi {
      * kiểm quyền.
      */
     boolean userActive(UUID userId);
+
+    /** Tên hiển thị của các tài khoản trong tenant hiện tại; id không có hồ sơ thì không có trong kết quả. Không kiểm quyền. */
+    Map<UUID, String> userNames(Set<UUID> userIds);
 }

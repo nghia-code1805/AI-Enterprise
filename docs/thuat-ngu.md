@@ -138,6 +138,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Giờ gốc / giờ chờ / điểm nghẽn của lịch xưởng | `baseAt` / `waitMinutes` / `bottleneck` | cột của `mfg.schedule_run`, `mfg.schedule_order` | manufacturing |
 | Cổng hỏi máy dùng được khi xếp lịch | `MachineAvailability` | – | manufacturing (maintenance cài) |
 | Trạm xưởng (`ACTIVE`, `INACTIVE`) | `Station`, `StationStatus` | `mfg.station` | manufacturing |
+| Gom dòng việc thành phiếu báo; đối chiếu phiếu với trạm; giờ công và giờ máy của dòng việc | `StationReportService`; `station-check`; `StationHours` | – | manufacturing |
+| Trạm báo máy dừng, chạy lại (cổng) | `MachineStops` | `mnt.downtime` | manufacturing khai, maintenance cài |
 | Phiên của công nhân ở trạm | `StationSession` | `mfg.station_session` | manufacturing |
 | Dòng việc ở trạm; việc đang chờ của trạm | `StationEntry`; `StationQueue` | `mfg.station_entry`; – | manufacturing |
 | PIN của công nhân ở trạm; nhận diện công nhân | `EmployeePin`; `WorkerPins`, `WorkerIdentity` | `hr.employee_pin` | hr |

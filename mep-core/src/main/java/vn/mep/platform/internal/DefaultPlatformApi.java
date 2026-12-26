@@ -2,12 +2,16 @@ package vn.mep.platform.internal;
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.LegalParamValue;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.internal.changefeed.ChangeFeedStore;
+import vn.mep.platform.internal.iam.AppUser;
 import vn.mep.platform.internal.iam.AppUserRepository;
 import vn.mep.platform.internal.iam.AppUserStatus;
 import vn.mep.platform.internal.legalparam.LegalParamService;
@@ -69,5 +73,12 @@ class DefaultPlatformApi implements PlatformApi {
     @Override
     public boolean userActive(UUID userId) {
         return users.existsByIdAndStatus(userId, AppUserStatus.ACTIVE);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> userNames(Set<UUID> userIds) {
+        return users.findAllById(userIds).stream()
+                .collect(Collectors.toMap(AppUser::requireId, AppUser::getDisplayName));
     }
 }

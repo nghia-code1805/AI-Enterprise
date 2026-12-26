@@ -11135,6 +11135,17 @@
         ],
         "type" : "object"
       },
+      "MachineStopReason" : {
+        "enum" : [
+          "BREAKDOWN",
+          "SETUP",
+          "NO_MATERIAL",
+          "NO_OPERATOR",
+          "NO_ORDER",
+          "OTHER"
+        ],
+        "type" : "string"
+      },
       "MaintenanceAmounts" : {
         "properties" : {
           "averageBreakdownHours" : {
@@ -17811,6 +17822,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/SlowMovingRow"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultStationEntryDetailView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StationEntryDetailView"
             },
             "type" : "array"
           },
@@ -27933,6 +27978,38 @@
         ],
         "type" : "object"
       },
+      "StationCheckView" : {
+        "properties" : {
+          "adjusted" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StationEntryDetailView"
+            },
+            "type" : "array"
+          },
+          "differences" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StationDifferenceView"
+            },
+            "type" : "array"
+          },
+          "stationUsed" : {
+            "type" : "boolean"
+          },
+          "unfinished" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StationEntryDetailView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "adjusted",
+          "differences",
+          "stationUsed",
+          "unfinished"
+        ],
+        "type" : "object"
+      },
       "StationCreateRequest" : {
         "properties" : {
           "code" : {
@@ -27963,8 +28040,312 @@
         ],
         "type" : "object"
       },
+      "StationDifferenceView" : {
+        "properties" : {
+          "employeeCode" : {
+            "type" : "string"
+          },
+          "employeeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "opNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "operationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "operationName" : {
+            "type" : "string"
+          },
+          "orderNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "report" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/StationTotalsView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "station" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/StationTotalsView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "employeeCode",
+          "employeeId",
+          "fullName",
+          "opNo",
+          "operationId",
+          "operationName",
+          "orderNo",
+          "report",
+          "station"
+        ],
+        "type" : "object"
+      },
+      "StationEntryAddRequest" : {
+        "properties" : {
+          "employeeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "equipmentId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "operationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 10,
+            "type" : "string"
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "employeeId",
+          "equipmentId",
+          "finishedAt",
+          "goodQuantity",
+          "operationId",
+          "reason",
+          "rejectedQuantity",
+          "startedAt"
+        ],
+        "type" : "object"
+      },
+      "StationEntryChangeRequest" : {
+        "properties" : {
+          "finishedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 10,
+            "type" : "string"
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "finishedAt",
+          "goodQuantity",
+          "reason",
+          "rejectedQuantity",
+          "startedAt"
+        ],
+        "type" : "object"
+      },
+      "StationEntryDetailView" : {
+        "properties" : {
+          "changeReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "changedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "changedByName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "employeeCode" : {
+            "type" : "string"
+          },
+          "employeeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "equipmentCode" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "equipmentId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "opNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "operationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "operationName" : {
+            "type" : "string"
+          },
+          "operationReportId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "orderNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "shiftCode" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "stationId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "voided" : {
+            "type" : "boolean"
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "worker" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/StationWorkerValuesView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "changeReason",
+          "changedBy",
+          "changedByName",
+          "employeeCode",
+          "employeeId",
+          "equipmentCode",
+          "equipmentId",
+          "finishedAt",
+          "fullName",
+          "goodQuantity",
+          "id",
+          "opNo",
+          "operationId",
+          "operationName",
+          "operationReportId",
+          "orderNo",
+          "rejectedQuantity",
+          "shiftCode",
+          "startedAt",
+          "stationId",
+          "version",
+          "voided",
+          "workDate",
+          "worker"
+        ],
+        "type" : "object"
+      },
       "StationEntryView" : {
         "properties" : {
+          "changeReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "equipmentCode" : {
             "type" : [
               "string",
@@ -28012,12 +28393,16 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "voided" : {
+            "type" : "boolean"
+          },
           "workDate" : {
             "format" : "date",
             "type" : "string"
           }
         },
         "required" : [
+          "changeReason",
           "equipmentCode",
           "equipmentId",
           "finishedAt",
@@ -28028,7 +28413,44 @@
           "shiftCode",
           "startedAt",
           "version",
+          "voided",
           "workDate"
+        ],
+        "type" : "object"
+      },
+      "StationEntryVoidRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 10,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "StationGatherRequest" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "shift" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "docDate",
+          "orgUnitId",
+          "shift"
         ],
         "type" : "object"
       },
@@ -28263,6 +28685,58 @@
         ],
         "type" : "string"
       },
+      "StationStopRequest" : {
+        "properties" : {
+          "equipmentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "note" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "$ref" : "#/components/schemas/MachineStopReason"
+          }
+        },
+        "required" : [
+          "equipmentId",
+          "note",
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "StationTotalsView" : {
+        "properties" : {
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "laborHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "machineHours" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "goodQuantity",
+          "laborHours",
+          "machineHours",
+          "rejectedQuantity"
+        ],
+        "type" : "object"
+      },
       "StationUpdateRequest" : {
         "properties" : {
           "name" : {
@@ -28326,6 +28800,36 @@
           "userId",
           "version",
           "workCenterId"
+        ],
+        "type" : "object"
+      },
+      "StationWorkerValuesView" : {
+        "properties" : {
+          "finishedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "goodQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "rejectedQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "finishedAt",
+          "goodQuantity",
+          "rejectedQuantity",
+          "startedAt"
         ],
         "type" : "object"
       },
@@ -33071,7 +33575,7 @@
   "paths" : {
     "/api/account-requests" : {
       "get" : {
-        "operationId" : "list_77",
+        "operationId" : "list_78",
         "parameters" : [
           {
             "in" : "query",
@@ -33238,7 +33742,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_93",
+        "operationId" : "get_94",
         "parameters" : [
           {
             "in" : "path",
@@ -33279,7 +33783,7 @@
     },
     "/api/accounts" : {
       "get" : {
-        "operationId" : "list_76",
+        "operationId" : "list_77",
         "parameters" : [
           {
             "in" : "query",
@@ -33369,7 +33873,7 @@
     },
     "/api/accounts/{id}" : {
       "get" : {
-        "operationId" : "get_71",
+        "operationId" : "get_72",
         "parameters" : [
           {
             "in" : "path",
@@ -33470,7 +33974,7 @@
     },
     "/api/allocation-runs" : {
       "get" : {
-        "operationId" : "list_75",
+        "operationId" : "list_76",
         "parameters" : [
           {
             "in" : "query",
@@ -33617,7 +34121,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_92",
+        "operationId" : "get_93",
         "parameters" : [
           {
             "in" : "path",
@@ -34166,7 +34670,7 @@
     },
     "/api/asset-acquisitions" : {
       "get" : {
-        "operationId" : "list_74",
+        "operationId" : "list_75",
         "parameters" : [
           {
             "in" : "query",
@@ -34313,7 +34817,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_70",
+        "operationId" : "get_71",
         "parameters" : [
           {
             "in" : "path",
@@ -34630,7 +35134,7 @@
     },
     "/api/bank-statement-requests" : {
       "get" : {
-        "operationId" : "list_73",
+        "operationId" : "list_74",
         "parameters" : [
           {
             "in" : "query",
@@ -34720,7 +35224,7 @@
     },
     "/api/bank-statement-requests/{id}" : {
       "get" : {
-        "operationId" : "get_91",
+        "operationId" : "get_92",
         "parameters" : [
           {
             "in" : "path",
@@ -34761,7 +35265,7 @@
     },
     "/api/bank-statements" : {
       "get" : {
-        "operationId" : "list_72",
+        "operationId" : "list_73",
         "parameters" : [
           {
             "in" : "query",
@@ -35029,7 +35533,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_90",
+        "operationId" : "get_91",
         "parameters" : [
           {
             "in" : "path",
@@ -35474,7 +35978,7 @@
     },
     "/api/bin-transfers" : {
       "get" : {
-        "operationId" : "list_71",
+        "operationId" : "list_72",
         "parameters" : [
           {
             "in" : "query",
@@ -35591,7 +36095,7 @@
     },
     "/api/boms" : {
       "get" : {
-        "operationId" : "list_70",
+        "operationId" : "list_71",
         "parameters" : [
           {
             "in" : "query",
@@ -35782,7 +36286,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_69",
+        "operationId" : "get_70",
         "parameters" : [
           {
             "in" : "path",
@@ -36038,7 +36542,7 @@
     },
     "/api/cash-accounts" : {
       "get" : {
-        "operationId" : "list_69",
+        "operationId" : "list_70",
         "parameters" : [
           {
             "in" : "query",
@@ -36124,7 +36628,7 @@
     },
     "/api/cash-accounts/{cashAccountId}/statement-layout" : {
       "get" : {
-        "operationId" : "get_68",
+        "operationId" : "get_69",
         "parameters" : [
           {
             "in" : "path",
@@ -36225,7 +36729,7 @@
     },
     "/api/cash-accounts/{cashAccountId}/transfer-layout" : {
       "get" : {
-        "operationId" : "get_67",
+        "operationId" : "get_68",
         "parameters" : [
           {
             "in" : "path",
@@ -36326,7 +36830,7 @@
     },
     "/api/cash-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_66",
+        "operationId" : "get_67",
         "parameters" : [
           {
             "in" : "path",
@@ -36427,7 +36931,7 @@
     },
     "/api/closing-runs" : {
       "get" : {
-        "operationId" : "list_68",
+        "operationId" : "list_69",
         "parameters" : [
           {
             "in" : "query",
@@ -36574,7 +37078,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_89",
+        "operationId" : "get_90",
         "parameters" : [
           {
             "in" : "path",
@@ -36933,7 +37437,7 @@
     },
     "/api/contracts" : {
       "get" : {
-        "operationId" : "list_67",
+        "operationId" : "list_68",
         "parameters" : [
           {
             "in" : "query",
@@ -37222,7 +37726,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_65",
+        "operationId" : "get_66",
         "parameters" : [
           {
             "in" : "path",
@@ -37583,7 +38087,7 @@
     },
     "/api/cost-allocation-bases" : {
       "get" : {
-        "operationId" : "list_66",
+        "operationId" : "list_67",
         "responses" : {
           "200" : {
             "content" : {
@@ -37840,7 +38344,7 @@
     },
     "/api/costing-runs" : {
       "get" : {
-        "operationId" : "list_65",
+        "operationId" : "list_66",
         "parameters" : [
           {
             "in" : "query",
@@ -37987,7 +38491,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_64",
+        "operationId" : "get_65",
         "parameters" : [
           {
             "in" : "path",
@@ -38494,7 +38998,7 @@
     },
     "/api/currencies" : {
       "get" : {
-        "operationId" : "list_64",
+        "operationId" : "list_65",
         "parameters" : [
           {
             "in" : "query",
@@ -38572,7 +39076,7 @@
     },
     "/api/currencies/{id}" : {
       "get" : {
-        "operationId" : "get_63",
+        "operationId" : "get_64",
         "parameters" : [
           {
             "in" : "path",
@@ -39296,7 +39800,7 @@
     },
     "/api/customers" : {
       "get" : {
-        "operationId" : "list_62",
+        "operationId" : "list_63",
         "parameters" : [
           {
             "in" : "query",
@@ -39382,7 +39886,7 @@
     },
     "/api/customers/{customerId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_63",
+        "operationId" : "list_64",
         "parameters" : [
           {
             "in" : "path",
@@ -39480,7 +39984,7 @@
     },
     "/api/customers/{customerId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_62",
+        "operationId" : "get_63",
         "parameters" : [
           {
             "in" : "path",
@@ -39599,7 +40103,7 @@
     },
     "/api/customers/{id}" : {
       "get" : {
-        "operationId" : "get_61",
+        "operationId" : "get_62",
         "parameters" : [
           {
             "in" : "path",
@@ -39970,7 +40474,7 @@
     },
     "/api/deferred-expense-recognitions" : {
       "get" : {
-        "operationId" : "list_61",
+        "operationId" : "list_62",
         "parameters" : [
           {
             "in" : "query",
@@ -40117,7 +40621,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_60",
+        "operationId" : "get_61",
         "parameters" : [
           {
             "in" : "path",
@@ -40434,7 +40938,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_91",
+        "operationId" : "list_92",
         "parameters" : [
           {
             "in" : "query",
@@ -40486,7 +40990,7 @@
     },
     "/api/deferred-expenses/{id}" : {
       "get" : {
-        "operationId" : "get_59",
+        "operationId" : "get_60",
         "parameters" : [
           {
             "in" : "path",
@@ -40587,7 +41091,7 @@
     },
     "/api/delivery-lines" : {
       "get" : {
-        "operationId" : "list_90",
+        "operationId" : "list_91",
         "parameters" : [
           {
             "in" : "query",
@@ -40636,7 +41140,7 @@
     },
     "/api/demand-forecasts" : {
       "get" : {
-        "operationId" : "list_60",
+        "operationId" : "list_61",
         "parameters" : [
           {
             "in" : "query",
@@ -40775,7 +41279,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_58",
+        "operationId" : "get_59",
         "parameters" : [
           {
             "in" : "path",
@@ -40876,7 +41380,7 @@
     },
     "/api/depreciation-runs" : {
       "get" : {
-        "operationId" : "list_59",
+        "operationId" : "list_60",
         "parameters" : [
           {
             "in" : "query",
@@ -41023,7 +41527,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_88",
+        "operationId" : "get_89",
         "parameters" : [
           {
             "in" : "path",
@@ -41433,7 +41937,7 @@
     },
     "/api/downtimes" : {
       "get" : {
-        "operationId" : "list_58",
+        "operationId" : "list_59",
         "parameters" : [
           {
             "in" : "query",
@@ -41623,7 +42127,7 @@
     },
     "/api/downtimes/{id}" : {
       "get" : {
-        "operationId" : "get_57",
+        "operationId" : "get_58",
         "parameters" : [
           {
             "in" : "path",
@@ -41786,7 +42290,7 @@
     },
     "/api/employees" : {
       "get" : {
-        "operationId" : "list_55",
+        "operationId" : "list_56",
         "parameters" : [
           {
             "in" : "query",
@@ -41884,7 +42388,7 @@
     },
     "/api/employees/{employeeId}/bank-accounts" : {
       "get" : {
-        "operationId" : "list_57",
+        "operationId" : "list_58",
         "parameters" : [
           {
             "in" : "path",
@@ -41977,7 +42481,7 @@
     },
     "/api/employees/{employeeId}/bank-accounts/{id}" : {
       "get" : {
-        "operationId" : "get_56",
+        "operationId" : "get_57",
         "parameters" : [
           {
             "in" : "path",
@@ -42096,7 +42600,7 @@
     },
     "/api/employees/{employeeId}/dependents" : {
       "get" : {
-        "operationId" : "list_56",
+        "operationId" : "list_57",
         "parameters" : [
           {
             "in" : "path",
@@ -42241,7 +42745,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_55",
+        "operationId" : "get_56",
         "parameters" : [
           {
             "in" : "path",
@@ -42433,7 +42937,7 @@
     },
     "/api/employees/{employeeId}/private" : {
       "get" : {
-        "operationId" : "get_54",
+        "operationId" : "get_55",
         "parameters" : [
           {
             "in" : "path",
@@ -42583,7 +43087,7 @@
     },
     "/api/employees/{id}" : {
       "get" : {
-        "operationId" : "get_53",
+        "operationId" : "get_54",
         "parameters" : [
           {
             "in" : "path",
@@ -42684,7 +43188,7 @@
     },
     "/api/equipment" : {
       "get" : {
-        "operationId" : "list_54",
+        "operationId" : "list_55",
         "parameters" : [
           {
             "in" : "query",
@@ -42794,7 +43298,7 @@
     },
     "/api/equipment/{id}" : {
       "get" : {
-        "operationId" : "get_52",
+        "operationId" : "get_53",
         "parameters" : [
           {
             "in" : "path",
@@ -43053,7 +43557,7 @@
     },
     "/api/exchange-rates" : {
       "get" : {
-        "operationId" : "list_53",
+        "operationId" : "list_54",
         "parameters" : [
           {
             "in" : "query",
@@ -43192,7 +43696,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_87",
+        "operationId" : "get_88",
         "parameters" : [
           {
             "in" : "path",
@@ -43285,7 +43789,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_86",
+        "operationId" : "get_87",
         "parameters" : [
           {
             "in" : "path",
@@ -43410,7 +43914,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_89",
+        "operationId" : "list_90",
         "parameters" : [
           {
             "in" : "query",
@@ -43454,7 +43958,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_85",
+        "operationId" : "get_86",
         "parameters" : [
           {
             "in" : "path",
@@ -43652,7 +44156,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_88",
+        "operationId" : "list_89",
         "parameters" : [
           {
             "in" : "query",
@@ -43704,7 +44208,7 @@
     },
     "/api/fixed-assets/{id}" : {
       "get" : {
-        "operationId" : "get_51",
+        "operationId" : "get_52",
         "parameters" : [
           {
             "in" : "path",
@@ -43805,7 +44309,7 @@
     },
     "/api/fx-revaluation-runs" : {
       "get" : {
-        "operationId" : "list_52",
+        "operationId" : "list_53",
         "parameters" : [
           {
             "in" : "query",
@@ -43952,7 +44456,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_84",
+        "operationId" : "get_85",
         "parameters" : [
           {
             "in" : "path",
@@ -44440,7 +44944,7 @@
     },
     "/api/import-batches" : {
       "get" : {
-        "operationId" : "list_51",
+        "operationId" : "list_52",
         "parameters" : [
           {
             "in" : "query",
@@ -44529,7 +45033,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_83",
+        "operationId" : "get_84",
         "parameters" : [
           {
             "in" : "path",
@@ -44799,7 +45303,7 @@
     },
     "/api/income-tax-summaries" : {
       "get" : {
-        "operationId" : "list_87",
+        "operationId" : "list_88",
         "parameters" : [
           {
             "in" : "query",
@@ -44890,7 +45394,7 @@
     },
     "/api/inspection-plans" : {
       "get" : {
-        "operationId" : "list_50",
+        "operationId" : "list_51",
         "parameters" : [
           {
             "in" : "query",
@@ -45039,7 +45543,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_50",
+        "operationId" : "get_51",
         "parameters" : [
           {
             "in" : "path",
@@ -45244,7 +45748,7 @@
     },
     "/api/inspections" : {
       "get" : {
-        "operationId" : "list_86",
+        "operationId" : "list_87",
         "parameters" : [
           {
             "in" : "query",
@@ -45447,7 +45951,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_49",
+        "operationId" : "get_50",
         "parameters" : [
           {
             "in" : "path",
@@ -45600,7 +46104,7 @@
     },
     "/api/integration-jobs" : {
       "get" : {
-        "operationId" : "list_85",
+        "operationId" : "list_86",
         "parameters" : [
           {
             "in" : "query",
@@ -45732,7 +46236,7 @@
     },
     "/api/inventory-reconciliation" : {
       "get" : {
-        "operationId" : "get_82",
+        "operationId" : "get_83",
         "parameters" : [
           {
             "in" : "query",
@@ -45773,7 +46277,7 @@
     },
     "/api/item-plannings" : {
       "get" : {
-        "operationId" : "list_49",
+        "operationId" : "list_50",
         "parameters" : [
           {
             "in" : "query",
@@ -45863,7 +46367,7 @@
     },
     "/api/item-plannings/{id}" : {
       "get" : {
-        "operationId" : "get_48",
+        "operationId" : "get_49",
         "parameters" : [
           {
             "in" : "path",
@@ -45964,7 +46468,7 @@
     },
     "/api/item-warehouse-settings" : {
       "get" : {
-        "operationId" : "list_84",
+        "operationId" : "list_85",
         "parameters" : [
           {
             "in" : "query",
@@ -46028,7 +46532,7 @@
     },
     "/api/item-warehouse-settings/{warehouseId}/{itemId}" : {
       "get" : {
-        "operationId" : "get_47",
+        "operationId" : "get_48",
         "parameters" : [
           {
             "in" : "path",
@@ -46147,7 +46651,7 @@
     },
     "/api/items" : {
       "get" : {
-        "operationId" : "list_46",
+        "operationId" : "list_47",
         "parameters" : [
           {
             "in" : "query",
@@ -46233,7 +46737,7 @@
     },
     "/api/items/{id}" : {
       "get" : {
-        "operationId" : "get_46",
+        "operationId" : "get_47",
         "parameters" : [
           {
             "in" : "path",
@@ -46334,7 +46838,7 @@
     },
     "/api/items/{itemId}/barcodes" : {
       "get" : {
-        "operationId" : "list_48",
+        "operationId" : "list_49",
         "parameters" : [
           {
             "in" : "path",
@@ -46432,7 +46936,7 @@
     },
     "/api/items/{itemId}/barcodes/{id}" : {
       "get" : {
-        "operationId" : "get_45",
+        "operationId" : "get_46",
         "parameters" : [
           {
             "in" : "path",
@@ -46551,7 +47055,7 @@
     },
     "/api/items/{itemId}/uom-conversions" : {
       "get" : {
-        "operationId" : "list_47",
+        "operationId" : "list_48",
         "parameters" : [
           {
             "in" : "path",
@@ -46649,7 +47153,7 @@
     },
     "/api/items/{itemId}/uom-conversions/{id}" : {
       "get" : {
-        "operationId" : "get_44",
+        "operationId" : "get_45",
         "parameters" : [
           {
             "in" : "path",
@@ -46768,7 +47272,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_83",
+        "operationId" : "list_84",
         "parameters" : [
           {
             "in" : "query",
@@ -46834,7 +47338,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_81",
+        "operationId" : "get_82",
         "parameters" : [
           {
             "in" : "path",
@@ -46875,7 +47379,7 @@
     },
     "/api/journal-vouchers" : {
       "get" : {
-        "operationId" : "list_45",
+        "operationId" : "list_46",
         "parameters" : [
           {
             "in" : "query",
@@ -47022,7 +47526,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_43",
+        "operationId" : "get_44",
         "parameters" : [
           {
             "in" : "path",
@@ -47550,7 +48054,7 @@
     },
     "/api/leave-requests" : {
       "get" : {
-        "operationId" : "list_44",
+        "operationId" : "list_45",
         "parameters" : [
           {
             "in" : "query",
@@ -47709,7 +48213,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_42",
+        "operationId" : "get_43",
         "parameters" : [
           {
             "in" : "path",
@@ -48077,7 +48581,7 @@
     },
     "/api/ledger-books/{form}" : {
       "get" : {
-        "operationId" : "get_80",
+        "operationId" : "get_81",
         "parameters" : [
           {
             "in" : "path",
@@ -48357,7 +48861,7 @@
     },
     "/api/locations" : {
       "get" : {
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "parameters" : [
           {
             "in" : "query",
@@ -48447,7 +48951,7 @@
     },
     "/api/locations/{id}" : {
       "get" : {
-        "operationId" : "get_41",
+        "operationId" : "get_42",
         "parameters" : [
           {
             "in" : "path",
@@ -48548,7 +49052,7 @@
     },
     "/api/lot-deviations" : {
       "get" : {
-        "operationId" : "list_82",
+        "operationId" : "list_83",
         "parameters" : [
           {
             "in" : "query",
@@ -48719,7 +49223,7 @@
     },
     "/api/maintenance-orders" : {
       "get" : {
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "parameters" : [
           {
             "in" : "query",
@@ -48846,7 +49350,7 @@
     },
     "/api/maintenance-orders/{id}" : {
       "get" : {
-        "operationId" : "get_40",
+        "operationId" : "get_41",
         "parameters" : [
           {
             "in" : "path",
@@ -49387,7 +49891,7 @@
     },
     "/api/maintenance-plans" : {
       "get" : {
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "parameters" : [
           {
             "in" : "query",
@@ -49485,7 +49989,7 @@
     },
     "/api/maintenance-plans/{id}" : {
       "get" : {
-        "operationId" : "get_38",
+        "operationId" : "get_39",
         "parameters" : [
           {
             "in" : "path",
@@ -49586,7 +50090,7 @@
     },
     "/api/maintenance-plans/{id}/parts" : {
       "get" : {
-        "operationId" : "get_39",
+        "operationId" : "get_40",
         "parameters" : [
           {
             "in" : "path",
@@ -49717,7 +50221,7 @@
     },
     "/api/mrp-runs" : {
       "get" : {
-        "operationId" : "list_40",
+        "operationId" : "list_41",
         "parameters" : [
           {
             "in" : "query",
@@ -49795,7 +50299,7 @@
     },
     "/api/mrp-runs/{id}" : {
       "get" : {
-        "operationId" : "get_79",
+        "operationId" : "get_80",
         "parameters" : [
           {
             "in" : "path",
@@ -49836,7 +50340,7 @@
     },
     "/api/mrp-suggestions" : {
       "get" : {
-        "operationId" : "list_81",
+        "operationId" : "list_82",
         "parameters" : [
           {
             "in" : "query",
@@ -49933,7 +50437,7 @@
     },
     "/api/ncrs" : {
       "get" : {
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "parameters" : [
           {
             "in" : "query",
@@ -50092,7 +50596,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_37",
+        "operationId" : "get_38",
         "parameters" : [
           {
             "in" : "path",
@@ -50409,7 +50913,7 @@
     },
     "/api/netting-vouchers" : {
       "get" : {
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "parameters" : [
           {
             "in" : "query",
@@ -50556,7 +51060,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_36",
+        "operationId" : "get_37",
         "parameters" : [
           {
             "in" : "path",
@@ -51349,7 +51853,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_78",
+        "operationId" : "get_79",
         "parameters" : [
           {
             "in" : "path",
@@ -51851,7 +52355,7 @@
     },
     "/api/operation-reports" : {
       "get" : {
-        "operationId" : "list_37",
+        "operationId" : "list_38",
         "parameters" : [
           {
             "in" : "query",
@@ -51953,6 +52457,59 @@
         ]
       }
     },
+    "/api/operation-reports/from-station" : {
+      "post" : {
+        "operationId" : "gather",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StationGatherRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationReportView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-report-controller"
+        ]
+      }
+    },
     "/api/operation-reports/{id}" : {
       "delete" : {
         "operationId" : "delete_19",
@@ -51998,7 +52555,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_35",
+        "operationId" : "get_36",
         "parameters" : [
           {
             "in" : "path",
@@ -52313,6 +52870,47 @@
         ]
       }
     },
+    "/api/operation-reports/{id}/station-check" : {
+      "get" : {
+        "operationId" : "check",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StationCheckView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-report-controller"
+        ]
+      }
+    },
     "/api/operation-reports/{id}/submit" : {
       "post" : {
         "operationId" : "submit_16",
@@ -52365,7 +52963,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_80",
+        "operationId" : "list_81",
         "parameters" : [
           {
             "in" : "query",
@@ -52779,7 +53377,7 @@
     },
     "/api/org-units" : {
       "get" : {
-        "operationId" : "list_36",
+        "operationId" : "list_37",
         "parameters" : [
           {
             "in" : "query",
@@ -52857,7 +53455,7 @@
     },
     "/api/org-units/{id}" : {
       "get" : {
-        "operationId" : "get_34",
+        "operationId" : "get_35",
         "parameters" : [
           {
             "in" : "path",
@@ -52958,7 +53556,7 @@
     },
     "/api/pay-components" : {
       "get" : {
-        "operationId" : "list_35",
+        "operationId" : "list_36",
         "parameters" : [
           {
             "in" : "query",
@@ -53125,7 +53723,7 @@
     },
     "/api/pay-components/{id}" : {
       "get" : {
-        "operationId" : "get_33",
+        "operationId" : "get_34",
         "parameters" : [
           {
             "in" : "path",
@@ -53612,7 +54210,7 @@
     },
     "/api/payments" : {
       "get" : {
-        "operationId" : "list_34",
+        "operationId" : "list_35",
         "parameters" : [
           {
             "in" : "query",
@@ -53842,7 +54440,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_32",
+        "operationId" : "get_33",
         "parameters" : [
           {
             "in" : "path",
@@ -54200,7 +54798,7 @@
     },
     "/api/payroll-reconciliation" : {
       "get" : {
-        "operationId" : "get_77",
+        "operationId" : "get_78",
         "parameters" : [
           {
             "in" : "query",
@@ -54322,7 +54920,7 @@
     },
     "/api/payrolls" : {
       "get" : {
-        "operationId" : "list_33",
+        "operationId" : "list_34",
         "parameters" : [
           {
             "in" : "query",
@@ -54481,7 +55079,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_31",
+        "operationId" : "get_32",
         "parameters" : [
           {
             "in" : "path",
@@ -55448,7 +56046,7 @@
     },
     "/api/picking-list" : {
       "get" : {
-        "operationId" : "get_76",
+        "operationId" : "get_77",
         "parameters" : [
           {
             "in" : "query",
@@ -55545,7 +56143,7 @@
     },
     "/api/plan-lines" : {
       "get" : {
-        "operationId" : "list_32",
+        "operationId" : "list_33",
         "parameters" : [
           {
             "in" : "query",
@@ -55684,7 +56282,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_30",
+        "operationId" : "get_31",
         "parameters" : [
           {
             "in" : "path",
@@ -55785,7 +56383,7 @@
     },
     "/api/planned-costs" : {
       "get" : {
-        "operationId" : "list_31",
+        "operationId" : "list_32",
         "parameters" : [
           {
             "in" : "query",
@@ -56434,7 +57032,7 @@
     },
     "/api/price-lists" : {
       "get" : {
-        "operationId" : "list_30",
+        "operationId" : "list_31",
         "parameters" : [
           {
             "in" : "query",
@@ -56603,7 +57201,7 @@
     },
     "/api/price-lists/{id}" : {
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_30",
         "parameters" : [
           {
             "in" : "path",
@@ -56808,7 +57406,7 @@
     },
     "/api/production-orders" : {
       "get" : {
-        "operationId" : "list_29",
+        "operationId" : "list_30",
         "parameters" : [
           {
             "in" : "query",
@@ -56955,7 +57553,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_29",
         "parameters" : [
           {
             "in" : "path",
@@ -57387,7 +57985,7 @@
     },
     "/api/production-settings" : {
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_28",
         "responses" : {
           "200" : {
             "content" : {
@@ -57549,7 +58147,7 @@
     },
     "/api/purchase-orders" : {
       "get" : {
-        "operationId" : "list_28",
+        "operationId" : "list_29",
         "parameters" : [
           {
             "in" : "query",
@@ -57736,7 +58334,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [
           {
             "in" : "path",
@@ -58115,7 +58713,7 @@
     },
     "/api/purchasing-settings" : {
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_26",
         "responses" : {
           "200" : {
             "content" : {
@@ -58260,7 +58858,7 @@
     },
     "/api/quotations" : {
       "get" : {
-        "operationId" : "list_27",
+        "operationId" : "list_28",
         "parameters" : [
           {
             "in" : "query",
@@ -58407,7 +59005,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_24",
+        "operationId" : "get_25",
         "parameters" : [
           {
             "in" : "path",
@@ -58724,7 +59322,7 @@
     },
     "/api/receipt-lines" : {
       "get" : {
-        "operationId" : "list_79",
+        "operationId" : "list_80",
         "parameters" : [
           {
             "in" : "query",
@@ -58773,7 +59371,7 @@
     },
     "/api/receipts" : {
       "get" : {
-        "operationId" : "list_26",
+        "operationId" : "list_27",
         "parameters" : [
           {
             "in" : "query",
@@ -58920,7 +59518,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_23",
+        "operationId" : "get_24",
         "parameters" : [
           {
             "in" : "path",
@@ -60580,7 +61178,7 @@
     },
     "/api/requisitions" : {
       "get" : {
-        "operationId" : "list_25",
+        "operationId" : "list_26",
         "parameters" : [
           {
             "in" : "query",
@@ -60727,7 +61325,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_22",
+        "operationId" : "get_23",
         "parameters" : [
           {
             "in" : "path",
@@ -61044,7 +61642,7 @@
     },
     "/api/rfqs" : {
       "get" : {
-        "operationId" : "list_24",
+        "operationId" : "list_25",
         "parameters" : [
           {
             "in" : "query",
@@ -61130,7 +61728,7 @@
     },
     "/api/rfqs/{id}" : {
       "get" : {
-        "operationId" : "get_21",
+        "operationId" : "get_22",
         "parameters" : [
           {
             "in" : "path",
@@ -61648,7 +62246,7 @@
     },
     "/api/routings" : {
       "get" : {
-        "operationId" : "list_23",
+        "operationId" : "list_24",
         "parameters" : [
           {
             "in" : "query",
@@ -61839,7 +62437,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_20",
+        "operationId" : "get_21",
         "parameters" : [
           {
             "in" : "path",
@@ -62095,7 +62693,7 @@
     },
     "/api/salary-advances" : {
       "get" : {
-        "operationId" : "list_22",
+        "operationId" : "list_23",
         "parameters" : [
           {
             "in" : "query",
@@ -62254,7 +62852,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_19",
+        "operationId" : "get_20",
         "parameters" : [
           {
             "in" : "path",
@@ -62613,7 +63211,7 @@
     },
     "/api/salary-payouts" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_22",
         "parameters" : [
           {
             "in" : "query",
@@ -62723,7 +63321,7 @@
     },
     "/api/salary-payouts/{id}" : {
       "get" : {
-        "operationId" : "get_75",
+        "operationId" : "get_76",
         "parameters" : [
           {
             "in" : "path",
@@ -62929,7 +63527,7 @@
     },
     "/api/sales-invoices" : {
       "get" : {
-        "operationId" : "list_20",
+        "operationId" : "list_21",
         "parameters" : [
           {
             "in" : "query",
@@ -63084,7 +63682,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_18",
+        "operationId" : "get_19",
         "parameters" : [
           {
             "in" : "path",
@@ -63495,7 +64093,7 @@
     },
     "/api/sales-orders" : {
       "get" : {
-        "operationId" : "list_19",
+        "operationId" : "list_20",
         "parameters" : [
           {
             "in" : "query",
@@ -63682,7 +64280,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_17",
+        "operationId" : "get_18",
         "parameters" : [
           {
             "in" : "path",
@@ -64061,7 +64659,7 @@
     },
     "/api/sales-returns" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [
           {
             "in" : "query",
@@ -64264,7 +64862,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_16",
+        "operationId" : "get_17",
         "parameters" : [
           {
             "in" : "path",
@@ -64675,7 +65273,7 @@
     },
     "/api/sales-settings" : {
       "get" : {
-        "operationId" : "get_15",
+        "operationId" : "get_16",
         "responses" : {
           "200" : {
             "content" : {
@@ -65091,7 +65689,7 @@
     },
     "/api/schedule-runs" : {
       "get" : {
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "parameters" : [
           {
             "in" : "query",
@@ -65169,7 +65767,7 @@
     },
     "/api/schedule-runs/{id}" : {
       "get" : {
-        "operationId" : "get_74",
+        "operationId" : "get_75",
         "parameters" : [
           {
             "in" : "path",
@@ -65477,7 +66075,7 @@
     },
     "/api/shift-assignments" : {
       "get" : {
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [
           {
             "in" : "query",
@@ -65610,7 +66208,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_14",
+        "operationId" : "get_15",
         "parameters" : [
           {
             "in" : "path",
@@ -65711,7 +66309,7 @@
     },
     "/api/shifts" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "responses" : {
           "200" : {
             "content" : {
@@ -65782,7 +66380,7 @@
     },
     "/api/shifts/{id}" : {
       "get" : {
-        "operationId" : "get_13",
+        "operationId" : "get_14",
         "parameters" : [
           {
             "in" : "path",
@@ -65878,6 +66476,303 @@
         },
         "tags" : [
           "shift-controller"
+        ]
+      }
+    },
+    "/api/station-entries" : {
+      "get" : {
+        "operationId" : "list_15",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "shift",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "unreported",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "unfinished",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultStationEntryDetailView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-entry-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "add_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StationEntryAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StationEntryDetailView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-entry-controller"
+        ]
+      }
+    },
+    "/api/station-entries/{id}" : {
+      "get" : {
+        "operationId" : "get_13",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StationEntryDetailView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-entry-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "correct_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StationEntryChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StationEntryDetailView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-entry-controller"
+        ]
+      }
+    },
+    "/api/station-entries/{id}/void" : {
+      "post" : {
+        "operationId" : "discard",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StationEntryVoidRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StationEntryDetailView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-entry-controller"
         ]
       }
     },
@@ -66233,6 +67128,107 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/StationRecordedView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-work-controller"
+        ]
+      }
+    },
+    "/api/station/sessions/{sessionId}/machine-stops" : {
+      "post" : {
+        "operationId" : "stop",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "sessionId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StationStopRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StationMachineView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "station-work-controller"
+        ]
+      }
+    },
+    "/api/station/sessions/{sessionId}/machine-stops/{equipmentId}/resume" : {
+      "post" : {
+        "operationId" : "resume",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "sessionId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "equipmentId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StationMachineView"
                 }
               }
             },
@@ -68999,7 +69995,7 @@
     },
     "/api/system-accounts" : {
       "get" : {
-        "operationId" : "list_78",
+        "operationId" : "list_79",
         "parameters" : [
           {
             "in" : "query",
@@ -70691,7 +71687,7 @@
     },
     "/api/transfer-orders/{id}" : {
       "get" : {
-        "operationId" : "get_73",
+        "operationId" : "get_74",
         "parameters" : [
           {
             "in" : "path",
@@ -71644,7 +72640,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_72",
+        "operationId" : "get_73",
         "parameters" : [
           {
             "in" : "path",

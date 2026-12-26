@@ -309,6 +309,11 @@ public class ProductionOrderService {
                     ManufacturingErrorCode.ORDER_HAS_OPEN_REPORTS,
                     "Lệnh còn phiếu báo công đoạn chưa ghi sổ: duyệt hoặc xóa các phiếu đó trước khi đóng.");
         }
+        if (counters.hasPendingStationWork(id)) {
+            throw new BusinessException(
+                    ManufacturingErrorCode.ORDER_HAS_OPEN_REPORTS,
+                    "Lệnh còn việc ở trạm chưa vào phiếu báo đã duyệt: gom và duyệt phiếu, hoặc loại dòng việc sai trước khi đóng.");
+        }
         inventory.releaseReservation(ProductionOrder.DOCUMENT_TYPE, id);
         order.close(closedOn, CurrentUser.require().userId(), stripped);
         return saved(order);

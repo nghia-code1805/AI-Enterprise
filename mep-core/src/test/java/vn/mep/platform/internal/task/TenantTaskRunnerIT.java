@@ -72,7 +72,8 @@ class TenantTaskRunnerIT {
     void theModulesDeclareTheseTasks() {
         assertThat(context.getBeansOfType(ScheduledTenantTask.class).values())
                 .extracting(ScheduledTenantTask::name)
-                .containsExactlyInAnyOrder("capacity-days", "maintenance-due-orders", "time-punch-purge");
+                .containsExactlyInAnyOrder(
+                        "capacity-days", "maintenance-due-orders", "station-purge", "time-punch-purge");
     }
 
     private List<String> statusOf(String name) {

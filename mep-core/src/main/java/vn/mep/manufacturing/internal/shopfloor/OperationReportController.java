@@ -174,7 +174,7 @@ public class OperationReportController {
                 Objects.requireNonNull(report.getVersion(), "version"));
     }
 
-    private static OperationReportView view(OperationReport report) {
+    public static OperationReportView view(OperationReport report) {
         return new OperationReportView(
                 report.requireId(),
                 report.getDocNo(),

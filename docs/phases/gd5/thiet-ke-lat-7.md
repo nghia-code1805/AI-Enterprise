@@ -77,13 +77,18 @@ Không bút toán, không chứng từ mới. Cách duyệt phiếu báo, tính 
 - Kết thúc với 0 đạt, 0 hỏng được phép: chỉ tính giờ.
 - Số vượt mức mà phiếu báo sẽ chặn (công đoạn trước chưa đạt đủ, quá số lượng lệnh) thì vẫn ghi và trả cảnh báo. Hàng đã nằm trên bàn, từ chối cũng không làm nó biến mất.
 - Máy chạy lại thì giờ mất tính theo ca của trung tâm, như gợi ý của lát 6; tổ bảo trì sửa được ở `/api/downtimes`. Ghi chú có mã trạm và mã nhân viên.
-- Tài khoản trạm không có quyền ghi giờ dừng máy ở `/api/downtimes`. Cổng chỉ nhận máy thuộc trung tâm của trạm, và trạm chỉ báo chạy lại lần dừng đang mở của máy đó.
+- Tài khoản trạm không có quyền ghi giờ dừng máy ở `/api/downtimes`. Cổng chỉ nhận máy thuộc trung tâm của trạm, và trạm chỉ báo chạy lại lần dừng đang mở của máy đó. Lần dừng để bảo trì thì tổ bảo trì báo chạy lại, trạm không báo được. Giờ dừng ghi tới giây.
+- Công nhân không sửa được số khi việc đã gom hoặc quản đốc đã sửa; danh sách việc của họ nêu lý do quản đốc đã ghi.
 
 **Ca của một dòng việc:** ca có giờ bắt đầu gần nhất, không muộn hơn lúc bấm cộng 60 phút. Đến sớm tối đa một giờ vẫn vào đúng ca sắp tới; làm thêm sau ca thì thuộc ca vừa xong. Ngày của dòng là ngày bắt đầu ca. Ngày nghỉ vẫn dùng các ca thường ngày.
 
 ## 7. Từ dòng việc tới phiếu báo (XU-3, XU-4)
 
 **Xem và sửa:** `GET /api/station-entries` lọc theo phân xưởng, ngày, ca, chưa gom, chưa kết thúc. Quản đốc `PUT` sửa giờ, số lượng; `POST` bổ sung dòng khi trạm hỏng; `POST …/{id}/void` loại dòng. Cả ba cần lý do 10–500 ký tự. Số công nhân đã bấm được giữ lại.
+
+- Giờ bỏ phần giây, không ở tương lai, mỗi dòng tối đa 24 giờ. Một người không có hai dòng chồng giờ.
+- Đổi giờ thì ngày và ca tính lại; dòng sang ca khác thì rời phiếu nháp của ca cũ.
+- Người đã sửa, bổ sung hoặc loại dòng việc của một ca thì không duyệt được phiếu báo của ca đó, kể cả khi người khác bấm gom. Không có ngoại lệ, như lượt quẹt thẻ ở lát 3.
 
 **Gom:** `POST /api/operation-reports/from-station` với phân xưởng, ngày, ca.
 
@@ -94,18 +99,18 @@ Không bút toán, không chứng từ mới. Cách duyệt phiếu báo, tính 
 | Số trên dòng phiếu | Cách tính |
 |---|---|
 | Giờ công | Kết thúc − bắt đầu, trừ phần trùng giờ nghỉ của ca |
-| Giờ máy | Như giờ công, trừ thêm lúc máy dừng; phút đã tính cho người bắt đầu trước thì không tính lại **[CM]** |
+| Giờ máy | Như giờ công, trừ thêm lúc máy dừng; phút đã tính cho người bắt đầu trước thì không tính lại **[CM]**. Trung tâm chưa khai máy thì bằng 0 |
 | Số đạt, số hỏng | Cộng các dòng |
 
 Giờ dừng máy không trừ khỏi giờ công: người vẫn có mặt. **[CM]**
 
-**Sau khi gom:** dòng việc khóa khi phiếu đã trình; trả về nháp thì mở lại. Phiếu bị xóa, hoặc phiếu đảo của nó đã ghi sổ, thì các dòng lại ở trạng thái chưa gom.
+**Sau khi gom:** dòng việc khóa khi phiếu đã trình; trả về nháp thì mở lại. Sửa dòng việc không tự sửa phiếu nháp: đối chiếu báo lệch, quản đốc gom lại. Phiếu gom từ trạm không đổi được phân xưởng, ngày hay ca, nếu không ca cũ gom ra phiếu thứ hai và tiền khoán bị trả hai lần. Phiếu bị xóa, hoặc phiếu đảo của nó đã ghi sổ, thì các dòng lại ở trạng thái chưa gom.
 
 **Người duyệt đối chiếu:** `GET /api/operation-reports/{id}/station-check` nêu dòng phiếu lệch so với trạm, dòng do quản đốc sửa, bổ sung hay loại, kèm lý do. Chỉ báo, không chặn.
 
 **Đóng lệnh** bị từ chối khi lệnh còn dòng việc chưa vào phiếu đã duyệt, để không mất tiền khoán của công nhân.
 
-**Xóa:** dòng việc thuộc phiếu đã ghi sổ được xóa sau 24 tháng, phiên sau 30 ngày, bằng việc theo lịch `station-purge`. Phiếu báo giữ theo hạn riêng của nó.
+**Xóa** bằng việc theo lịch `station-purge`: dòng việc thuộc phiếu đã ghi sổ hoặc đã loại sau 24 tháng, phiên sau 30 ngày. Dòng chưa vào phiếu nào thì giữ. Phiếu báo giữ theo hạn riêng của nó.
 
 ## 8. Quyền và tách nhiệm
 

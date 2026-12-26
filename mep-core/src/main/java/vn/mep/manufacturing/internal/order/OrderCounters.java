@@ -165,6 +165,19 @@ class OrderCounters {
                         """).param("order", orderId).query(Boolean.class).single());
     }
 
+    /** Còn dòng việc ở trạm chưa vào phiếu báo đã ghi sổ (TK-113): đóng lệnh thì công nhân mất tiền khoán của phần đó. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean hasPendingStationWork(UUID orderId) {
+        return Boolean.TRUE.equals(
+                jdbc.sql("""
+                        select exists (
+                            select 1 from mfg.station_entry e
+                                join mfg.production_order_operation op on op.id = e.production_order_operation_id
+                                left join mfg.operation_report r on r.id = e.operation_report_id
+                            where op.production_order_id = :order and e.voided_at is null and r.status is distinct from 'POSTED')
+                        """).param("order", orderId).query(Boolean.class).single());
+    }
+
     /** Ghi một dòng phiếu kho vừa ghi sổ và cộng vào số theo dõi của lệnh. */
     @Transactional(propagation = Propagation.MANDATORY)
     void add(UUID orderId, StockLine line) {

@@ -4,10 +4,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -18,17 +17,13 @@ import vn.mep.hr.EmployeeInfo;
 import vn.mep.hr.HrApi;
 import vn.mep.manufacturing.MachineAvailability;
 import vn.mep.manufacturing.MachineAvailability.Machine;
+import vn.mep.manufacturing.MachineStops;
 import vn.mep.manufacturing.internal.ManufacturingErrorCode;
-import vn.mep.manufacturing.internal.ManufacturingLocks;
-import vn.mep.manufacturing.internal.order.OperationOutput;
 import vn.mep.manufacturing.internal.station.StationQueue.QueuedOperation;
-import vn.mep.manufacturing.internal.workcenter.CenterCalendar.WorkedShift;
-import vn.mep.manufacturing.internal.workcenter.CenterCalendars;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.ETags;
-import vn.mep.platform.kernel.FieldViolation;
 
 /**
  * Việc ở trạm (XU-2, XU-3, thiết kế GĐ 5 lát 7 mục 5 và 6): xem việc đang chờ ({@code manufacturing.station-work:read}), bắt đầu, kết thúc và
@@ -45,11 +40,10 @@ public class StationWorkService {
     private final StationSessions sessions;
     private final StationEntryRepository entries;
     private final StationQueue queue;
-    private final OperationOutput output;
-    private final CenterCalendars calendars;
+    private final StationEntryRules rules;
     private final MachineAvailability availability;
+    private final MachineStops stops;
     private final HrApi hr;
-    private final ManufacturingLocks locks;
     private final PlatformApi platform;
     private final Clock clock;
 
@@ -57,21 +51,19 @@ public class StationWorkService {
             StationSessions sessions,
             StationEntryRepository entries,
             StationQueue queue,
-            OperationOutput output,
-            CenterCalendars calendars,
+            StationEntryRules rules,
             MachineAvailability availability,
+            MachineStops stops,
             HrApi hr,
-            ManufacturingLocks locks,
             PlatformApi platform,
             Clock clock) {
         this.sessions = sessions;
         this.entries = entries;
         this.queue = queue;
-        this.output = output;
-        this.calendars = calendars;
+        this.rules = rules;
         this.availability = availability;
+        this.stops = stops;
         this.hr = hr;
-        this.locks = locks;
         this.platform = platform;
         this.clock = clock;
     }
@@ -115,8 +107,7 @@ public class StationWorkService {
     public StationEntry start(UUID sessionId, UUID operationId, @Nullable UUID equipmentId) {
         StationSessions.Active active = sessions.requireWorking(sessionId);
         UUID employeeId = active.session().getEmployeeId();
-        // Một người có thể mở phiên ở hai trạm cùng lúc.
-        locks.lock(TOPIC + "/" + employeeId);
+        rules.lockWorker(employeeId);
         if (hr.employee(employeeId).filter(EmployeeInfo::active).isEmpty()) {
             throw new BusinessException(
                     ManufacturingErrorCode.STATION_SESSION_ENDED, "Nhân viên không còn làm việc. Hãy hỏi nhân sự.");
@@ -127,10 +118,15 @@ public class StationWorkService {
                     "Bạn còn một việc chưa kết thúc" + where(open, active.station()) + ". Kết thúc việc đó trước.");
         });
         UUID centerId = active.station().getWorkCenterId();
-        requireStartable(operationId, centerId);
-        Machine machine = machine(centerId, equipmentId);
+        if (rules.centerOf(operationId).filter(centerId::equals).isEmpty()) {
+            throw StationEntryRules.invalid(
+                    "operationId", "Công đoạn không có hoặc không làm ở trung tâm của trạm này.");
+        }
+        rules.openOperation(operationId);
+        Machine machine = rules.machine(centerId, equipmentId);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MINUTES);
-        return saved(new StationEntry(active.station(), employeeId, operationId, machine, now, shiftAt(centerId, now)));
+        return saved(new StationEntry(
+                active.station(), employeeId, operationId, machine, now, rules.shiftAt(centerId, now)));
     }
 
     /**
@@ -142,8 +138,9 @@ public class StationWorkService {
     @Transactional
     public Recorded finish(UUID sessionId, UUID entryId, BigDecimal good, BigDecimal rejected) {
         StationEntry entry = ownEntry(sessionId, entryId);
-        if (entry.getFinishedAt() != null) {
-            throw new BusinessException(ManufacturingErrorCode.STATION_ENTRY_STATE, "Việc này đã kết thúc.");
+        if (entry.getFinishedAt() != null || entry.isVoided()) {
+            throw new BusinessException(
+                    ManufacturingErrorCode.STATION_ENTRY_STATE, "Việc này đã kết thúc hoặc đã bị quản đốc loại.");
         }
         entry.finish(clock.instant().truncatedTo(ChronoUnit.MINUTES), good, rejected);
         return recorded(entry);
@@ -159,8 +156,50 @@ public class StationWorkService {
             throw new BusinessException(
                     ManufacturingErrorCode.STATION_ENTRY_STATE, "Việc này chưa kết thúc nên chưa có số để sửa.");
         }
+        if (entry.getChangeReason() != null || entry.getOperationReportId() != null) {
+            throw new BusinessException(
+                    ManufacturingErrorCode.STATION_ENTRY_STATE,
+                    "Quản đốc đã sửa hoặc đã gom việc này vào phiếu báo; hãy nhờ quản đốc sửa.");
+        }
         entry.count(good, rejected);
         return recorded(entry);
+    }
+
+    /**
+     * Báo máy của trung tâm dừng từ bây giờ. Trạm không có quyền ở {@code /api/downtimes}: cổng chỉ nhận máy của trung tâm này.
+     *
+     * @throws BusinessException {@code STATION_ENTRY_INVALID}, {@code MEP-MNT-DOWNTIME-OVERLAP}, lỗi của phiên
+     */
+    @PreAuthorize("hasAuthority('manufacturing.station-work:create')")
+    @Transactional
+    public Machine stopMachine(
+            UUID sessionId, UUID equipmentId, MachineStops.MachineStopReason reason, @Nullable String note) {
+        StationSessions.Active active = sessions.requireWorking(sessionId);
+        UUID centerId = active.station().getWorkCenterId();
+        rules.machine(centerId, equipmentId);
+        if (reason == MachineStops.MachineStopReason.OTHER && note == null) {
+            throw StationEntryRules.invalid("note", "Lý do khác thì phải ghi chú.");
+        }
+        stops.stop(equipmentId, reason, who(active) + (note == null ? "." : ": " + note));
+        return Objects.requireNonNull(rules.machine(centerId, equipmentId));
+    }
+
+    /** Báo máy chạy lại. @throws BusinessException {@code STATION_ENTRY_INVALID}, {@code MEP-MNT-DOWNTIME-INVALID}, lỗi của phiên */
+    @PreAuthorize("hasAuthority('manufacturing.station-work:create')")
+    @Transactional
+    public Machine resumeMachine(UUID sessionId, UUID equipmentId) {
+        StationSessions.Active active = sessions.requireWorking(sessionId);
+        UUID centerId = active.station().getWorkCenterId();
+        rules.machine(centerId, equipmentId);
+        stops.resume(equipmentId, "Chạy lại: " + who(active) + ".");
+        return Objects.requireNonNull(rules.machine(centerId, equipmentId));
+    }
+
+    private String who(StationSessions.Active active) {
+        return "trạm " + active.station().getCode()
+                + hr.employee(active.session().getEmployeeId())
+                        .map(employee -> ", " + employee.code())
+                        .orElse("");
     }
 
     private Recorded recorded(StationEntry entry) {
@@ -171,65 +210,20 @@ public class StationWorkService {
     /** Dòng phiên bị khóa trước nên hai lần bấm cùng lúc của một phiên xếp hàng. */
     private StationEntry ownEntry(UUID sessionId, UUID entryId) {
         StationSessions.Active active = sessions.requireWorking(sessionId);
-        return entries.findById(entryId)
+        return entries.findForUpdate(entryId)
                 .filter(entry -> entry.getEmployeeId().equals(active.session().getEmployeeId())
-                        && entry.getStationId().equals(active.station().requireId()))
+                        && active.station().requireId().equals(entry.getStationId()))
                 .orElseThrow(() -> new BusinessException(
                         CommonErrorCode.NOT_FOUND, "Không có việc " + entryId + " của bạn ở trạm này."));
     }
 
-    private void requireStartable(UUID operationId, UUID centerId) {
-        UUID orderId = queue.orderOf(operationId, centerId)
-                .orElseThrow(
-                        () -> invalid("operationId", "Công đoạn không có hoặc không làm ở trung tâm của trạm này."));
-        // Khóa đầu lệnh: lần đóng lệnh đang chạy phải xong trước rồi mới đọc trạng thái.
-        output.lock(Set.of(orderId));
-        OperationOutput.Operation operation =
-                output.operations(Set.of(operationId)).get(operationId);
-        if (operation == null || !operation.open()) {
-            throw new BusinessException(
-                    ManufacturingErrorCode.ORDER_NOT_OPEN, "Lệnh sản xuất chưa duyệt hoặc đã đóng.");
-        }
-    }
-
-    private @Nullable Machine machine(UUID centerId, @Nullable UUID equipmentId) {
-        List<Machine> machines = availability.machines(Set.of(centerId));
-        if (equipmentId == null) {
-            if (!machines.isEmpty()) {
-                throw invalid("equipmentId", "Hãy chọn máy.");
-            }
-            return null;
-        }
-        return machines.stream()
-                .filter(machine -> machine.id().equals(equipmentId))
-                .findFirst()
-                .orElseThrow(() -> invalid("equipmentId", "Máy không thuộc trung tâm này hoặc đã ngừng dùng."));
-    }
-
-    private WorkedShift shiftAt(UUID centerId, Instant at) {
-        LocalDateTime local = LocalDateTime.ofInstant(at, clock.getZone());
-        LocalDate date = local.toLocalDate();
-        return calendars
-                .of(centerId, date.minusDays(1), date.plusDays(1))
-                .flatMap(calendar -> calendar.shiftAt(local))
-                .orElseThrow(() ->
-                        invalid("operationId", "Không xác định được ca làm việc; hãy báo quản đốc khai lại năng lực."));
-    }
-
     private static String where(StationEntry open, Station station) {
-        return open.getStationId().equals(station.requireId()) ? "" : " ở trạm khác";
+        return station.requireId().equals(open.getStationId()) ? "" : " ở trạm khác";
     }
 
     private StationEntry saved(StationEntry entry) {
         StationEntry saved = entries.saveAndFlush(entry);
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
-    }
-
-    private static BusinessException invalid(String field, String message) {
-        return new BusinessException(
-                ManufacturingErrorCode.STATION_ENTRY_INVALID,
-                "Chưa ghi được việc.",
-                List.of(new FieldViolation(field, message)));
     }
 }
