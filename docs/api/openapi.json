@@ -9035,6 +9035,13 @@
         ],
         "type" : "object"
       },
+      "InvoiceKind" : {
+        "enum" : [
+          "GOODS",
+          "OTHER_INCOME"
+        ],
+        "type" : "string"
+      },
       "IssuedPinView" : {
         "properties" : {
           "pin" : {
@@ -26065,6 +26072,106 @@
         ],
         "type" : "object"
       },
+      "SalesInvoiceIncomeLineRequest" : {
+        "properties" : {
+          "accountCode" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "unit" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "vatCategory" : {
+            "$ref" : "#/components/schemas/VatCategory"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "description",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "vatCategory"
+        ],
+        "type" : "object"
+      },
+      "SalesInvoiceIncomeLineView" : {
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lineNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "vatAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "vatCategory" : {
+            "$ref" : "#/components/schemas/VatCategory"
+          },
+          "vatRate" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountCode",
+          "amount",
+          "description",
+          "id",
+          "lineNo",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "vatAmount",
+          "vatCategory",
+          "vatRate"
+        ],
+        "type" : "object"
+      },
       "SalesInvoiceLineRequest" : {
         "properties" : {
           "deliveryLineId" : {
@@ -26196,6 +26303,17 @@
               "null"
             ]
           },
+          "incomeLines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SalesInvoiceIncomeLineRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : [
+              "array",
+              "null"
+            ]
+          },
           "lines" : {
             "items" : {
               "$ref" : "#/components/schemas/SalesInvoiceReplacementLineRequest"
@@ -26216,6 +26334,7 @@
           "agreementNo",
           "description",
           "docDate",
+          "incomeLines",
           "lines",
           "reason"
         ],
@@ -26320,6 +26439,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "kind" : {
+            "$ref" : "#/components/schemas/InvoiceKind"
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -26361,6 +26483,7 @@
           "einvoiceSeries",
           "einvoiceStatus",
           "id",
+          "kind",
           "orgUnitId",
           "replacementId",
           "replacesId",
@@ -26465,6 +26588,15 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "incomeLines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SalesInvoiceIncomeLineView"
+            },
+            "type" : "array"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/InvoiceKind"
+          },
           "lines" : {
             "items" : {
               "$ref" : "#/components/schemas/SalesInvoiceLineView"
@@ -26528,6 +26660,8 @@
           "einvoiceSeries",
           "einvoiceStatus",
           "id",
+          "incomeLines",
+          "kind",
           "lines",
           "orgUnitId",
           "paymentTermDays",
@@ -26555,13 +26689,37 @@
             "format" : "date",
             "type" : "string"
           },
+          "incomeLines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SalesInvoiceIncomeLineRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : [
+              "array",
+              "null"
+            ]
+          },
+          "kind" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/InvoiceKind"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "lines" : {
             "items" : {
               "$ref" : "#/components/schemas/SalesInvoiceLineRequest"
             },
             "maxItems" : 200,
             "minItems" : 0,
-            "type" : "array"
+            "type" : [
+              "array",
+              "null"
+            ]
           },
           "orgUnitId" : {
             "format" : "uuid",
@@ -26572,6 +26730,8 @@
           "customerId",
           "description",
           "docDate",
+          "incomeLines",
+          "kind",
           "lines",
           "orgUnitId"
         ],

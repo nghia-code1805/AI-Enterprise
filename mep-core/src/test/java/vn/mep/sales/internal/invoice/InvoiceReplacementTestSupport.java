@@ -74,7 +74,8 @@ abstract class InvoiceReplacementTestSupport extends SalesInvoicingTestSupport {
                 REASON,
                 agreementNo,
                 agreementDate,
-                List.of(new InvoiceReplacements.LineChange(deliveryLine, new BigDecimal(price), vat)));
+                List.of(new InvoiceReplacements.LineChange(deliveryLine, new BigDecimal(price), vat)),
+                null);
     }
 
     protected SalesInvoice replace(Company c, UUID old, SalesInvoiceService.ReplacementInput input) {

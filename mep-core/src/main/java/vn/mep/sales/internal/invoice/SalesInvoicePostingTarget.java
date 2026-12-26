@@ -37,6 +37,7 @@ class SalesInvoicePostingTarget implements DocumentPostingTarget {
             return;
         }
         invoice.sortedLines();
+        invoice.sortedIncomeLines();
         lifecycle.markPosted(invoice);
         invoices.saveAndFlush(invoice);
     }

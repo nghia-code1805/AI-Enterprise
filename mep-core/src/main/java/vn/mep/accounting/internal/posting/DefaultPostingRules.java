@@ -491,6 +491,31 @@ class DefaultPostingRules implements TenantInitializer {
                     new PostingRuleLineSpec(PostingSide.CREDIT, "511", null, "revenue", null, null, null, null),
                     new PostingRuleLineSpec(PostingSide.CREDIT, "33311", null, "vatAmount", null, null, null, null)));
 
+    /** SAL-OTH: Nợ 131 theo khách hàng (một khoản mở mang hạn thu) / Có 711 theo dòng, Có 33311 thuế GTGT đầu ra (ADR 0069). */
+    static final DefaultRule SAL_OTH = new DefaultRule(
+            "SAL-OTH",
+            "Hóa đơn thu nhập khác đã phát hành: Nợ 131 theo khách hàng / Có 711 theo từng dòng, Có 33311 thuế GTGT đầu ra (ADR 0069)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "131",
+                            null,
+                            "receivable",
+                            null,
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            null,
+                            "line.accountCode",
+                            "line.amount",
+                            "incomeLines",
+                            null,
+                            null,
+                            null),
+                    new PostingRuleLineSpec(PostingSide.CREDIT, "33311", null, "vatAmount", null, null, null, null)));
+
     /** SAL-RET: Nợ 521, Nợ 33311 / Có 131 theo khách hàng, đóng hóa đơn gốc (ADR 0048). */
     static final DefaultRule SAL_RET = new DefaultRule(
             "SAL-RET",
@@ -730,6 +755,7 @@ class DefaultPostingRules implements TenantInitializer {
             SAL_DLV,
             SAL_DLV_REV,
             SAL_INV,
+            SAL_OTH,
             SAL_RET,
             SAL_RET_GR,
             SAL_RET_REV,

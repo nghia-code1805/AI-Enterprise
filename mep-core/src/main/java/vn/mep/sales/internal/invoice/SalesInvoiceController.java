@@ -64,7 +64,10 @@ public class SalesInvoiceController {
                 .map(SalesInvoiceController::summary);
     }
 
-    /** Lập hóa đơn nháp từ các dòng giao hàng chưa lập hóa đơn của một khách hàng ({@code GET /api/delivery-lines}). */
+    /**
+     * Lập hóa đơn nháp: bán hàng từ các dòng giao hàng chưa lập hóa đơn của một khách hàng ({@code GET /api/delivery-lines}), hoặc thu nhập
+     * khác ({@code kind = OTHER_INCOME}) từ các dòng ghi tay.
+     */
     @PostMapping
     public ResponseEntity<SalesInvoiceView> create(@Valid @RequestBody SalesInvoiceWriteRequest request) {
         SalesInvoice invoice = service.create(content(request));
@@ -179,16 +182,37 @@ public class SalesInvoiceController {
     }
 
     private static SalesInvoiceService.InvoiceContent content(SalesInvoiceWriteRequest request) {
+        InvoiceKind kind = request.kind();
+        List<SalesInvoiceLineRequest> lines = request.lines();
+        List<IncomeLines.Input> income = incomeLines(request.incomeLines());
         return new SalesInvoiceService.InvoiceContent(
+                kind == null ? InvoiceKind.GOODS : kind,
                 Objects.requireNonNull(request.orgUnitId(), "orgUnitId"),
                 Objects.requireNonNull(request.docDate(), "docDate"),
                 Objects.requireNonNull(request.customerId(), "customerId"),
                 request.description().strip(),
-                request.lines().stream()
-                        .map(line -> new SalesInvoiceService.LineInput(
-                                Objects.requireNonNull(line.deliveryLineId(), "deliveryLineId"),
-                                Objects.requireNonNull(line.quantity(), "quantity")))
-                        .toList());
+                lines == null
+                        ? List.of()
+                        : lines.stream()
+                                .map(line -> new SalesInvoiceService.LineInput(
+                                        Objects.requireNonNull(line.deliveryLineId(), "deliveryLineId"),
+                                        Objects.requireNonNull(line.quantity(), "quantity")))
+                                .toList(),
+                income == null ? List.of() : income);
+    }
+
+    private static @Nullable List<IncomeLines.Input> incomeLines(@Nullable List<SalesInvoiceIncomeLineRequest> lines) {
+        return lines == null
+                ? null
+                : lines.stream()
+                        .map(line -> new IncomeLines.Input(
+                                line.description().strip(),
+                                line.unit().strip(),
+                                Objects.requireNonNull(line.quantity(), "quantity"),
+                                Objects.requireNonNull(line.unitPrice(), "unitPrice"),
+                                Objects.requireNonNull(line.vatCategory(), "vatCategory"),
+                                stripped(line.accountCode())))
+                        .toList();
     }
 
     private static SalesInvoiceService.ReplacementInput replacement(SalesInvoiceReplacementRequest request) {
@@ -206,7 +230,8 @@ public class SalesInvoiceController {
                                         Objects.requireNonNull(line.deliveryLineId(), "deliveryLineId"),
                                         Objects.requireNonNull(line.unitPrice(), "unitPrice"),
                                         Objects.requireNonNull(line.vatCategory(), "vatCategory")))
-                                .toList());
+                                .toList(),
+                incomeLines(request.incomeLines()));
     }
 
     private static @Nullable String stripped(@Nullable String text) {
@@ -235,6 +260,7 @@ public class SalesInvoiceController {
                 invoice.getDocNo(),
                 invoice.getDocDate(),
                 invoice.getOrgUnitId(),
+                invoice.getKind(),
                 invoice.getStatus(),
                 invoice.getCustomerId(),
                 invoice.getTotalAmount(),
@@ -255,6 +281,7 @@ public class SalesInvoiceController {
                 invoice.getDocNo(),
                 invoice.getDocDate(),
                 invoice.getOrgUnitId(),
+                invoice.getKind(),
                 invoice.getStatus(),
                 invoice.getCustomerId(),
                 invoice.getDescription(),
@@ -288,15 +315,41 @@ public class SalesInvoiceController {
                                 line.getVatRate(),
                                 line.getVatAmount()))
                         .toList(),
+                invoice.sortedIncomeLines().stream()
+                        .map(line -> new SalesInvoiceIncomeLineView(
+                                line.requireId(),
+                                line.getLineNo(),
+                                line.getDescription(),
+                                line.getUnit(),
+                                line.getQuantity(),
+                                line.getUnitPrice(),
+                                line.getAmount(),
+                                line.getVatCategory(),
+                                line.getVatRate(),
+                                line.getVatAmount(),
+                                line.getAccountCode()))
+                        .toList(),
                 Objects.requireNonNull(invoice.getVersion(), "version"));
     }
 
+    /** {@code kind} trống là {@code GOODS}: gửi {@code lines}; {@code OTHER_INCOME}: gửi {@code incomeLines}. */
     public record SalesInvoiceWriteRequest(
+            @Nullable InvoiceKind kind,
             @NotNull UUID orgUnitId,
             @NotNull LocalDate docDate,
             @NotNull UUID customerId,
             @NotBlank @Size(max = 1000) String description,
-            @NotNull @Size(max = 200) List<@NotNull @Valid SalesInvoiceLineRequest> lines) {}
+            @Nullable @Size(max = 200) List<@NotNull @Valid SalesInvoiceLineRequest> lines,
+            @Nullable @Size(max = 200) List<@NotNull @Valid SalesInvoiceIncomeLineRequest> incomeLines) {}
+
+    /** Dòng ghi tay của hóa đơn thu nhập khác: đơn giá trước thuế; {@code accountCode} trống là 711. */
+    public record SalesInvoiceIncomeLineRequest(
+            @NotBlank @Size(max = 500) String description,
+            @NotBlank @Size(max = 50) String unit,
+            @NotNull BigDecimal quantity,
+            @NotNull BigDecimal unitPrice,
+            @NotNull VatCategory vatCategory,
+            @Nullable @Size(max = 20) String accountCode) {}
 
     /** Số lượng theo đơn vị cơ sở của mặt hàng; giá theo đơn bán. */
     public record SalesInvoiceLineRequest(
@@ -313,7 +366,8 @@ public class SalesInvoiceController {
 
     /**
      * Hóa đơn thay thế: {@code docDate} trống là hôm nay, {@code description} trống thì giữ như hóa đơn cũ. {@code agreementNo} và
-     * {@code agreementDate} bắt buộc lúc trình khi người mua có mã số thuế. Dòng không nêu ở {@code lines} giữ như hóa đơn cũ.
+     * {@code agreementDate} bắt buộc lúc trình khi người mua có mã số thuế. Dòng không nêu ở {@code lines} giữ như hóa đơn cũ;
+     * {@code incomeLines} (chỉ hóa đơn thu nhập khác) thay cả bộ dòng, trống là giữ như cũ.
      */
     public record SalesInvoiceReplacementRequest(
             @Nullable LocalDate docDate,
@@ -321,7 +375,8 @@ public class SalesInvoiceController {
             @NotNull String reason,
             @Nullable @Size(max = 50) String agreementNo,
             @Nullable LocalDate agreementDate,
-            @Nullable @Size(max = 200) List<@NotNull @Valid SalesInvoiceReplacementLineRequest> lines) {}
+            @Nullable @Size(max = 200) List<@NotNull @Valid SalesInvoiceReplacementLineRequest> lines,
+            @Nullable @Size(max = 200) List<@NotNull @Valid SalesInvoiceIncomeLineRequest> incomeLines) {}
 
     /** Đơn giá trước thuế theo đơn vị cơ sở và loại thuế đúng của một dòng; số lượng và lần giao không đổi. */
     public record SalesInvoiceReplacementLineRequest(
@@ -343,6 +398,7 @@ public class SalesInvoiceController {
             @Nullable String docNo,
             LocalDate docDate,
             UUID orgUnitId,
+            InvoiceKind kind,
             DocumentStatus status,
             UUID customerId,
             BigDecimal totalAmount,
@@ -369,11 +425,25 @@ public class SalesInvoiceController {
             BigDecimal vatRate,
             BigDecimal vatAmount) {}
 
+    public record SalesInvoiceIncomeLineView(
+            UUID id,
+            int lineNo,
+            String description,
+            String unit,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal amount,
+            VatCategory vatCategory,
+            BigDecimal vatRate,
+            BigDecimal vatAmount,
+            String accountCode) {}
+
     public record SalesInvoiceView(
             UUID id,
             @Nullable String docNo,
             LocalDate docDate,
             UUID orgUnitId,
+            InvoiceKind kind,
             DocumentStatus status,
             UUID customerId,
             String description,
@@ -393,5 +463,6 @@ public class SalesInvoiceController {
             @Nullable UUID replacementId,
             @Nullable EInvoiceCancellationView cancellation,
             List<SalesInvoiceLineView> lines,
+            List<SalesInvoiceIncomeLineView> incomeLines,
             long version) {}
 }

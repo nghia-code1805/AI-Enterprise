@@ -38,6 +38,7 @@ import vn.mep.sales.internal.SalesReasons;
 import vn.mep.sales.internal.invoice.EInvoiceParties;
 import vn.mep.sales.internal.invoice.EInvoiceState;
 import vn.mep.sales.internal.invoice.EInvoiceStatus;
+import vn.mep.sales.internal.invoice.InvoiceKind;
 import vn.mep.sales.internal.invoice.IssuedInvoices;
 import vn.mep.sales.internal.invoice.SalesInvoice;
 import vn.mep.sales.internal.returns.ReturnBalances.InvoiceLine;
@@ -494,24 +495,27 @@ public class SalesReturnService {
     }
 
     private SalesInvoice invoice(UUID invoiceId) {
-        return invoices.find(invoiceId)
-                .orElseThrow(() -> new BusinessException(
-                        SalesErrorCode.RETURN_INVALID,
-                        "Chứng từ trả lại không hợp lệ.",
-                        List.of(new FieldViolation(
-                                "invoiceId", "Không có hóa đơn này, hoặc hóa đơn chưa phát hành."))));
+        SalesInvoice invoice = invoices.find(invoiceId)
+                .orElseThrow(() -> invalidInvoice("Không có hóa đơn này, hoặc hóa đơn chưa phát hành."));
+        if (invoice.getKind() != InvoiceKind.GOODS) {
+            throw invalidInvoice(
+                    "Hóa đơn thu nhập khác không trả lại hay giảm giá được; sai thì lập hóa đơn thay thế.");
+        }
+        return invoice;
+    }
+
+    private static BusinessException invalidInvoice(String message) {
+        return new BusinessException(
+                SalesErrorCode.RETURN_INVALID,
+                "Chứng từ trả lại không hợp lệ.",
+                List.of(new FieldViolation("invoiceId", message)));
     }
 
     /** Hóa đơn đang được thay thế, kể cả bản nháp, thì không trả lại hàng trên nó (TK-164). */
     private void requireNotReplaced(UUID invoiceId) {
         invoices.replacementOf(invoiceId).ifPresent(docNo -> {
-            throw new BusinessException(
-                    SalesErrorCode.RETURN_INVALID,
-                    "Chứng từ trả lại không hợp lệ.",
-                    List.of(new FieldViolation(
-                            "invoiceId",
-                            "Hóa đơn đã có hóa đơn thay thế " + (docNo.isEmpty() ? "còn nháp" : docNo)
-                                    + ". Lập trên hóa đơn đó sau khi nó phát hành, hoặc bỏ hóa đơn thay thế trước.")));
+            throw invalidInvoice("Hóa đơn đã có hóa đơn thay thế " + (docNo.isEmpty() ? "còn nháp" : docNo)
+                    + ". Lập trên hóa đơn đó sau khi nó phát hành, hoặc bỏ hóa đơn thay thế trước.");
         });
     }
 

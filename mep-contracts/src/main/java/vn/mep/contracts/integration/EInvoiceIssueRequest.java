@@ -45,7 +45,7 @@ public record EInvoiceIssueRequest(
      */
     public record Line(
             int lineNo,
-            String itemCode,
+            @Nullable String itemCode,
             String itemName,
             String unit,
             BigDecimal quantity,

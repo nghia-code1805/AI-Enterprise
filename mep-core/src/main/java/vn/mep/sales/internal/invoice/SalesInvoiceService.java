@@ -75,6 +75,7 @@ public class SalesInvoiceService {
     private final PlatformApi platform;
     private final EntityManager entityManager;
     private final InvoiceReplacements replacements;
+    private final IncomeLines incomeLines;
     private final StepUp stepUp;
     private final Clock clock;
 
@@ -91,6 +92,7 @@ public class SalesInvoiceService {
             PlatformApi platform,
             EntityManager entityManager,
             InvoiceReplacements replacements,
+            IncomeLines incomeLines,
             StepUp stepUp,
             Clock clock) {
         this.invoices = invoices;
@@ -105,6 +107,7 @@ public class SalesInvoiceService {
         this.platform = platform;
         this.entityManager = entityManager;
         this.replacements = replacements;
+        this.incomeLines = incomeLines;
         this.stepUp = stepUp;
         this.clock = clock;
     }
@@ -118,16 +121,30 @@ public class SalesInvoiceService {
         }
     }
 
-    /** Nội dung hóa đơn khi lập hoặc sửa. */
+    /** Nội dung hóa đơn khi lập hoặc sửa; chỉ danh sách dòng của {@code kind} được có phần tử. */
     public record InvoiceContent(
-            UUID orgUnitId, LocalDate docDate, UUID customerId, String description, List<LineInput> lines) {
+            InvoiceKind kind,
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID customerId,
+            String description,
+            List<LineInput> lines,
+            List<IncomeLines.Input> incomeLines) {
+
+        /** Hóa đơn bán hàng. */
+        public InvoiceContent(
+                UUID orgUnitId, LocalDate docDate, UUID customerId, String description, List<LineInput> lines) {
+            this(InvoiceKind.GOODS, orgUnitId, docDate, customerId, description, lines, List.of());
+        }
 
         public InvoiceContent {
+            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(orgUnitId, "orgUnitId");
             Objects.requireNonNull(docDate, "docDate");
             Objects.requireNonNull(customerId, "customerId");
             Objects.requireNonNull(description, "description");
             lines = List.copyOf(lines);
+            incomeLines = List.copyOf(incomeLines);
         }
     }
 
@@ -177,7 +194,7 @@ public class SalesInvoiceService {
     @Transactional
     public SalesInvoice create(InvoiceContent content) {
         SalesInvoice.Header header = header(content);
-        SalesInvoice saved = invoices.saveAndFlush(new SalesInvoice(header, lines(content, Map.of())));
+        SalesInvoice saved = invoices.saveAndFlush(new SalesInvoice(content.kind(), header, body(content)));
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
     }
@@ -190,8 +207,11 @@ public class SalesInvoiceService {
         ETags.requireVersion(invoice, expectedVersion + 1);
         requireDraft(invoice);
         requireKind(invoice, false);
+        if (invoice.getKind() != content.kind()) {
+            throw invalid(List.of(new FieldViolation("kind", "Loại hóa đơn không đổi được sau khi lập.")));
+        }
         invoice.changeHeader(header(content));
-        invoice.replaceLines(lines(content, Map.of()));
+        invoice.replaceLines(body(content));
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -224,11 +244,11 @@ public class SalesInvoiceService {
         if (replaced == null) {
             InvoiceContent content = contentOf(invoice);
             invoice.changeHeader(header(content));
-            invoice.replaceLines(lines(content, Map.of()));
+            invoice.replaceLines(body(content));
         } else {
             SalesInvoice old = loaded(find(replaced));
             replacements.requireReplaceable(old, id);
-            invoice.replaceLines(replacements.lines(old, replacementContentOf(invoice)));
+            invoice.replaceLines(replacements.body(old, replacementContentOf(invoice)));
             replacements.requireComplete(invoice, old);
         }
         parties.seller(invoice.getOrgUnitId());
@@ -255,8 +275,12 @@ public class SalesInvoiceService {
         if (replaced != null) {
             return approveReplacement(invoice, loaded(find(replaced)), comment, exceptionReason);
         }
-        Map<UUID, DeliveryLine> locked = lockDeliveries(invoice);
-        lines(contentOf(invoice), locked);
+        // Hóa đơn thu nhập khác không có lần giao nào để khóa và cộng số.
+        Map<UUID, DeliveryLine> locked = Map.of();
+        if (invoice.getKind() == InvoiceKind.GOODS) {
+            locked = lockDeliveries(invoice);
+            lines(contentOf(invoice), locked);
+        }
         DocumentStatus status = lifecycle.approve(invoice, comment, exceptionReason);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         if (status == DocumentStatus.APPROVED) {
@@ -316,7 +340,7 @@ public class SalesInvoiceService {
                 old,
                 InvoiceReplacements.taxDateOf(old),
                 replacementHeader(content, old),
-                replacements.lines(old, content)));
+                replacements.body(old, content)));
         platform.notifyChange(TOPIC, id);
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
@@ -332,9 +356,9 @@ public class SalesInvoiceService {
         requireKind(invoice, true);
         SalesInvoice old = loaded(find(Objects.requireNonNull(invoice.getReplacesId(), "replacesId")));
         InvoiceReplacements.Content content = content(input);
-        List<SalesInvoiceLine.Content> lines = replacements.lines(old, content);
+        SalesInvoice.Body body = replacements.body(old, content);
         invoice.changeReplacement(replacementHeader(content, old));
-        invoice.replaceLines(lines);
+        invoice.replaceLines(body);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -355,8 +379,8 @@ public class SalesInvoiceService {
         EInvoiceState.requireCancellable(invoice.getEinvoiceStatus(), invoice.getCancelledAt());
         EInvoiceState.requireRejected(
                 jobs.lockRejected(Objects.requireNonNull(invoice.getEinvoiceJobId(), "einvoiceJobId")));
-        // Hóa đơn thay thế không ghi số đã lập hóa đơn nên không có gì để trả.
-        boolean counted = invoice.getReplacesId() == null;
+        // Hóa đơn thay thế và hóa đơn thu nhập khác không ghi số đã lập hóa đơn nên không có gì để trả.
+        boolean counted = invoice.getReplacesId() == null && invoice.getKind() == InvoiceKind.GOODS;
         Map<UUID, DeliveryLine> locked = counted ? lockDeliveries(invoice) : Map.of();
         entityManager.detach(invoice);
         invoice = loaded(invoices.findForUpdate(id).orElseThrow(() -> notFound(id)));
@@ -440,6 +464,20 @@ public class SalesInvoiceService {
             locked.put(delivery.requireId(), delivery);
         }
         return locked;
+    }
+
+    /** Kiểm và dựng các dòng của bản nháp theo loại hóa đơn. */
+    private SalesInvoice.Body body(InvoiceContent content) {
+        if (content.kind() == InvoiceKind.GOODS) {
+            if (!content.incomeLines().isEmpty()) {
+                throw invalid(List.of(new FieldViolation("incomeLines", "Hóa đơn bán hàng không có dòng ghi tay.")));
+            }
+            return SalesInvoice.Body.goods(lines(content, Map.of()));
+        }
+        if (!content.lines().isEmpty()) {
+            throw invalid(List.of(new FieldViolation("lines", "Hóa đơn thu nhập khác không có dòng giao hàng.")));
+        }
+        return SalesInvoice.Body.income(incomeLines.build(content.incomeLines(), content.docDate()));
     }
 
     /**
@@ -591,6 +629,19 @@ public class SalesInvoiceService {
                     line.getVatRate(),
                     line.getVatAmount()));
         }
+        for (InvoiceIncomeLine line : invoice.sortedIncomeLines()) {
+            lines.add(new EInvoiceIssueRequest.Line(
+                    line.getLineNo(),
+                    null,
+                    line.getDescription(),
+                    line.getUnit(),
+                    line.getQuantity(),
+                    line.getUnitPrice(),
+                    line.getAmount(),
+                    line.getVatCategory().name(),
+                    line.getVatRate(),
+                    line.getVatAmount()));
+        }
         return new EInvoiceIssueRequest(
                 invoice.requireId(),
                 Objects.requireNonNull(invoice.getDocNo(), "docNo"),
@@ -603,15 +654,21 @@ public class SalesInvoiceService {
                 invoice.getTotalAmount());
     }
 
+    private static List<IncomeLines.Input> inputs(SalesInvoice invoice) {
+        return invoice.sortedIncomeLines().stream().map(IncomeLines.Input::of).toList();
+    }
+
     private static InvoiceContent contentOf(SalesInvoice invoice) {
         return new InvoiceContent(
+                invoice.getKind(),
                 invoice.getOrgUnitId(),
                 invoice.getDocDate(),
                 invoice.getCustomerId(),
                 invoice.getDescription(),
                 invoice.sortedLines().stream()
                         .map(line -> new LineInput(line.getDeliveryLineId(), line.getQuantity()))
-                        .toList());
+                        .toList(),
+                inputs(invoice));
     }
 
     /** Nội dung người lập nhập cho hóa đơn thay thế; ngày trống là hôm nay. */
@@ -621,10 +678,12 @@ public class SalesInvoiceService {
             @Nullable String reason,
             @Nullable String agreementNo,
             @Nullable LocalDate agreementDate,
-            List<InvoiceReplacements.LineChange> lines) {
+            List<InvoiceReplacements.LineChange> lines,
+            @Nullable List<IncomeLines.Input> incomeLines) {
 
         public ReplacementInput {
             lines = List.copyOf(lines);
+            incomeLines = incomeLines == null ? null : List.copyOf(incomeLines);
         }
     }
 
@@ -641,7 +700,8 @@ public class SalesInvoiceService {
                 SalesReasons.require(input.reason()),
                 agreementNo,
                 input.agreementDate(),
-                input.lines());
+                input.lines(),
+                input.incomeLines());
     }
 
     private static SalesInvoice.ReplacementHeader replacementHeader(
@@ -664,7 +724,8 @@ public class SalesInvoiceService {
                 invoice.sortedLines().stream()
                         .map(line -> new InvoiceReplacements.LineChange(
                                 line.getDeliveryLineId(), line.getUnitPrice(), line.getVatCategory()))
-                        .toList());
+                        .toList(),
+                invoice.getKind() == InvoiceKind.GOODS ? null : inputs(invoice));
     }
 
     /** Hóa đơn thường và hóa đơn thay thế sửa bằng hai đường khác nhau vì nội dung sửa được khác nhau. */
@@ -674,7 +735,7 @@ public class SalesInvoiceService {
                     "lines",
                     replacement
                             ? "Đây là hóa đơn thường, không phải hóa đơn thay thế."
-                            : "Hóa đơn thay thế chỉ sửa được đơn giá và loại thuế, qua đường sửa hóa đơn thay thế.")));
+                            : "Hóa đơn thay thế sửa qua đường sửa hóa đơn thay thế.")));
         }
     }
 
@@ -698,6 +759,7 @@ public class SalesInvoiceService {
 
     private static SalesInvoice loaded(SalesInvoice invoice) {
         invoice.sortedLines();
+        invoice.sortedIncomeLines();
         return invoice;
     }
 

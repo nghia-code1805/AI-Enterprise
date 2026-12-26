@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -34,6 +35,7 @@ public class InvoiceReplacements {
     private final SalesInvoiceRepository invoices;
     private final EInvoiceParties parties;
     private final MasterDataApi masterData;
+    private final IncomeLines incomeLines;
     private final List<SalesInvoiceReplacementCheck> checks;
     private final JdbcClient jdbc;
 
@@ -41,11 +43,13 @@ public class InvoiceReplacements {
             SalesInvoiceRepository invoices,
             EInvoiceParties parties,
             MasterDataApi masterData,
+            IncomeLines incomeLines,
             List<SalesInvoiceReplacementCheck> checks,
             JdbcClient jdbc) {
         this.invoices = invoices;
         this.parties = parties;
         this.masterData = masterData;
+        this.incomeLines = incomeLines;
         this.checks = List.copyOf(checks);
         this.jdbc = jdbc;
     }
@@ -60,19 +64,21 @@ public class InvoiceReplacements {
         }
     }
 
-    /** Phần đầu người lập nhập; {@code description} trống thì giữ như hóa đơn cũ. */
+    /** Phần đầu người lập nhập; {@code description} trống thì giữ như hóa đơn cũ, {@code incomeLines} thay cả bộ dòng ghi tay. */
     public record Content(
             LocalDate docDate,
             @Nullable String description,
             String reason,
             @Nullable String agreementNo,
             @Nullable LocalDate agreementDate,
-            List<LineChange> lines) {
+            List<LineChange> lines,
+            @Nullable List<IncomeLines.Input> incomeLines) {
 
         public Content {
             Objects.requireNonNull(docDate, "docDate");
             Objects.requireNonNull(reason, "reason");
             lines = List.copyOf(lines);
+            incomeLines = incomeLines == null ? null : List.copyOf(incomeLines);
         }
     }
 
@@ -111,16 +117,36 @@ public class InvoiceReplacements {
     }
 
     /**
-     * Dòng của hóa đơn thay thế: mọi dòng của hóa đơn cũ, cùng lần giao và số lượng; thuế suất tra lại theo loại thuế ở ngày của hóa đơn đầu
-     * tiên.
+     * Dòng của hóa đơn thay thế. Hóa đơn bán hàng: mọi dòng của hóa đơn cũ, cùng lần giao và số lượng. Hóa đơn thu nhập khác: bộ dòng mới,
+     * hoặc như cũ khi không nêu. Thuế suất tra lại theo loại thuế ở ngày của hóa đơn đầu tiên.
      *
      * @throws BusinessException {@code INVOICE_INVALID}
      */
-    List<SalesInvoiceLine.Content> lines(SalesInvoice old, Content content) {
+    SalesInvoice.Body body(SalesInvoice old, Content content) {
         List<FieldViolation> violations = new ArrayList<>();
         LocalDate issued = Objects.requireNonNull(old.getEinvoiceDate(), "einvoiceDate");
         if (content.docDate().isBefore(issued)) {
             violations.add(new FieldViolation("docDate", "Không trước ngày hóa đơn cũ " + issued + "."));
+        }
+        boolean goods = old.getKind() == InvoiceKind.GOODS;
+        List<IncomeLines.Input> income = content.incomeLines();
+        if (goods && income != null) {
+            violations.add(new FieldViolation("incomeLines", "Hóa đơn bán hàng không có dòng ghi tay."));
+        }
+        if (!goods && !content.lines().isEmpty()) {
+            violations.add(new FieldViolation("lines", "Hóa đơn thu nhập khác không có dòng giao hàng."));
+        }
+        if (!goods) {
+            if (!violations.isEmpty()) {
+                throw invalid(violations);
+            }
+            return SalesInvoice.Body.income(incomeLines.build(
+                    income == null
+                            ? old.sortedIncomeLines().stream()
+                                    .map(IncomeLines.Input::of)
+                                    .toList()
+                            : income,
+                    taxDateOf(old)));
         }
         Map<UUID, LineChange> changes = new HashMap<>();
         for (int i = 0; i < content.lines().size(); i++) {
@@ -173,7 +199,7 @@ public class InvoiceReplacements {
                     "Tổng thanh toán của hóa đơn phải lớn hơn 0. Hủy bỏ hết giá trị"
                             + " thì lập chứng từ trả lại hoặc giảm giá.")));
         }
-        return lines;
+        return SalesInvoice.Body.goods(lines);
     }
 
     static LocalDate taxDateOf(SalesInvoice old) {
@@ -204,7 +230,7 @@ public class InvoiceReplacements {
         if (Objects.equals(before.taxCode(), now.taxCode()) && !linesDiffer(invoice, old)) {
             violations.add(new FieldViolation(
                     "lines",
-                    "Hóa đơn thay thế không khác hóa đơn cũ về mã số thuế, đơn giá hay thuế suất. Chỉ sai tên, địa chỉ người"
+                    "Hóa đơn thay thế không khác hóa đơn cũ về mã số thuế, nội dung dòng, đơn giá hay thuế suất. Chỉ sai tên, địa chỉ người"
                             + " mua thì thông báo cho người mua và cơ quan thuế, không lập lại hóa đơn."));
         }
         if (!violations.isEmpty()) {
@@ -213,6 +239,12 @@ public class InvoiceReplacements {
     }
 
     private static boolean linesDiffer(SalesInvoice invoice, SalesInvoice old) {
+        if (old.getKind() == InvoiceKind.OTHER_INCOME) {
+            List<InvoiceIncomeLine> now = invoice.sortedIncomeLines();
+            List<InvoiceIncomeLine> before = old.sortedIncomeLines();
+            return now.size() != before.size()
+                    || IntStream.range(0, now.size()).anyMatch(i -> now.get(i).printedDifferently(before.get(i)));
+        }
         Map<UUID, SalesInvoiceLine> before = new HashMap<>();
         old.sortedLines().forEach(line -> before.put(line.getDeliveryLineId(), line));
         return invoice.sortedLines().stream().anyMatch(line -> {

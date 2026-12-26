@@ -1993,6 +1993,8 @@ export type InventoryTurnover = {
     total: TurnoverAmounts;
 };
 
+export type InvoiceKind = 'GOODS' | 'OTHER_INCOME';
+
 export type IssuedPinView = {
     pin: string;
 };
@@ -5746,6 +5748,29 @@ export type SalesInvoiceCommentRequest = {
     comment: string | null;
 };
 
+export type SalesInvoiceIncomeLineRequest = {
+    accountCode: string | null;
+    description: string;
+    quantity: string;
+    unit: string;
+    unitPrice: string;
+    vatCategory: VatCategory;
+};
+
+export type SalesInvoiceIncomeLineView = {
+    accountCode: string;
+    amount: string;
+    description: string;
+    id: string;
+    lineNo: number;
+    quantity: string;
+    unit: string;
+    unitPrice: string;
+    vatAmount: string;
+    vatCategory: VatCategory;
+    vatRate: string;
+};
+
 export type SalesInvoiceLineRequest = {
     deliveryLineId: string;
     quantity: string;
@@ -5776,6 +5801,7 @@ export type SalesInvoiceReplacementRequest = {
     agreementNo: string | null;
     description: string | null;
     docDate: string | null;
+    incomeLines: Array<SalesInvoiceIncomeLineRequest> | null;
     lines: Array<SalesInvoiceReplacementLineRequest> | null;
     reason: string;
 };
@@ -5799,6 +5825,7 @@ export type SalesInvoiceSummaryView = {
     einvoiceSeries: string | null;
     einvoiceStatus: EInvoiceStatus | null;
     id: string;
+    kind: InvoiceKind;
     orgUnitId: string;
     replacementId: string | null;
     replacesId: string | null;
@@ -5823,6 +5850,8 @@ export type SalesInvoiceView = {
     einvoiceSeries: string | null;
     einvoiceStatus: EInvoiceStatus | null;
     id: string;
+    incomeLines: Array<SalesInvoiceIncomeLineView>;
+    kind: InvoiceKind;
     lines: Array<SalesInvoiceLineView>;
     orgUnitId: string;
     paymentTermDays: number;
@@ -5838,7 +5867,9 @@ export type SalesInvoiceWriteRequest = {
     customerId: string;
     description: string;
     docDate: string;
-    lines: Array<SalesInvoiceLineRequest>;
+    incomeLines: Array<SalesInvoiceIncomeLineRequest> | null;
+    kind: InvoiceKind | null;
+    lines: Array<SalesInvoiceLineRequest> | null;
     orgUnitId: string;
 };
 
