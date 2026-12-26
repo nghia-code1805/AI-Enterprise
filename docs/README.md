@@ -93,6 +93,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0064](adr/0064-viec-theo-lich-cua-module-nghiep-vu.md) | Việc theo lịch của module nghiệp vụ (GĐ 5): module khai việc qua cổng `ScheduledTenantTask`, `platform` lo lịch, khóa, danh tính và đi qua từng doanh nghiệp |
 | [0065](adr/0065-xep-lich-xuong.md) | Xếp lịch xưởng (GĐ 5): xếp theo quy tắc lệnh gấp trước, chính xác tới phút, chạy ở worker; lịch không đổi lệnh; giờ bảo trì qua cổng do `maintenance` cài; giờ kế hoạch chốt mỗi đêm |
 | [0066](adr/0066-nhan-dien-cong-nhan-o-tram.md) | Nhận diện công nhân ở trạm (GĐ 5): trạm một tài khoản, công nhân dùng thẻ và PIN do `hr` giữ; trạm chỉ sinh phiếu báo công đoạn nháp |
+| [0067](adr/0067-dao-chung-tu-hach-toan-theo-su-kien.md) | Đảo chứng từ hạch toán theo sự kiện (bổ sung lát 1): bút toán đảo lấy từ bút toán gốc, gỡ khớp công nợ đích danh, phiếu đảo cần đăng nhập hai lớp |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
@@ -117,7 +118,7 @@ Mỗi giai đoạn một thư mục: phạm vi, việc chính, cổng kiểm tra
 
 [Base](phases/base/README.md) (nền tảng kỹ thuật BE + FE, làm trước GĐ 0) · [GĐ 0](phases/gd0/README.md) · [GĐ 1](phases/gd1/README.md) · [GĐ 2](phases/gd2/README.md) · [GĐ 3](phases/gd3/README.md) · [GĐ 4](phases/gd4/README.md) · [GĐ 5](phases/gd5/README.md)
 
-Việc còn lại của mọi giai đoạn và thứ tự làm: [viec-ton.md](phases/viec-ton.md). Đợt bổ sung sau GĐ 5: [bản yêu cầu](phases/bo-sung/yeu-cau.md).
+Việc còn lại của mọi giai đoạn và thứ tự làm: [viec-ton.md](phases/viec-ton.md). Đợt bổ sung sau GĐ 5: [bo-sung](phases/bo-sung/README.md).
 
 ## Khác
 

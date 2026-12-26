@@ -1,0 +1,22 @@
+# Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
+
+- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; đang code lát 1.
+- **Tài liệu:** [bản yêu cầu](yeu-cau.md) · [thiết kế lát 1](thiet-ke-lat-1.md) · [số liệu tính tay](data/README.md)
+
+## Việc chính
+
+- [ ] **Lát 1:** đảo phiếu thu, phiếu chi; phiếu thu hoàn lương; hủy tạm ứng
+- [ ] **Lát 2:** đảo hóa đơn mua; hàng trả nhà cung cấp; chi phí mua hàng
+- [ ] **Lát 3:** trả tiền khách; sửa thông tin đối tác; hủy, thay thế hóa đơn; hóa đơn thu nhập khác
+- [ ] **Lát 4:** thanh lý, ghi giảm; đảo ghi tăng tài sản và chi phí 242
+- [ ] **Lát 5:** nộp thuế; thuế thu nhập doanh nghiệp; chuyển 4211; test cổng
+
+## Cổng kiểm tra
+
+- [ ] Bảy tình huống ở mục 10 của [bản yêu cầu](yeu-cau.md) khớp số tính tay (`BoSungGateIT`)
+
+## Nhật ký
+
+| Ngày | Việc |
+|---|---|
+| 2026-12-26 | Người dùng chốt 26 điểm của bản yêu cầu. Viết ADR 0067, thiết kế và số tính tay lát 1 |
