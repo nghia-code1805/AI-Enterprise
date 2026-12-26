@@ -287,6 +287,11 @@ class PurchaseOrderStockSource implements StockMoveSource {
                     PurchasingErrorCode.RECEIPT_IN_USE,
                     "Phiếu nhập đã có hàng trả nhà cung cấp; đảo phiếu xuất trả trước.");
         }
+        if (line.getLandedCostAmount().signum() != 0) {
+            throw new BusinessException(
+                    PurchasingErrorCode.RECEIPT_IN_USE,
+                    "Phiếu nhập đã được chia chi phí mua hàng; đảo hóa đơn chi phí đó trước.");
+        }
     }
 
     private WarehouseInfo warehouse(UUID warehouseId) {

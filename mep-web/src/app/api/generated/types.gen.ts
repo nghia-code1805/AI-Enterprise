@@ -1687,6 +1687,7 @@ export type GoodsReceiptLineView = {
     invoicedAmount: string | null;
     invoicedQuantity: string;
     itemId: string;
+    landedCostAmount: string | null;
     orgUnitId: string;
     purchaseOrderId: string;
     purchaseOrderLineId: string;
@@ -2202,6 +2203,22 @@ export type LaborCostRow = {
     receivedQuantity: string;
     uomCode: string;
 };
+
+export type LandedCostAllocationRequest = {
+    amount: string | null;
+    receiptLineId: string;
+};
+
+export type LandedCostAllocationView = {
+    amount: string | null;
+    id: string;
+    issuedAdjustment: string | null;
+    itemId: string;
+    receiptLineId: string;
+    stockAdjustment: string | null;
+};
+
+export type LandedCostBasis = 'VALUE' | 'QUANTITY';
 
 export type LeaveApproveRequest = {
     comment: string | null;
@@ -6122,6 +6139,8 @@ export type ScrapRow = {
     name: string;
 };
 
+export type ServiceLinePurpose = 'EXPENSE' | 'LANDED_COST';
+
 export type SettingView = {
     description: string;
     isDefault: boolean;
@@ -6862,20 +6881,26 @@ export type SupplierInvoiceReverseRequest = {
 };
 
 export type SupplierInvoiceServiceLineRequest = {
+    allocations: Array<LandedCostAllocationRequest> | null;
     amount: string;
+    basis: LandedCostBasis | null;
     description: string;
-    expenseAccount: string;
-    expenseOrgUnitId: string;
+    expenseAccount: string | null;
+    expenseOrgUnitId: string | null;
+    purpose: ServiceLinePurpose | null;
     vatCategory: VatCategory;
 };
 
 export type SupplierInvoiceServiceLineView = {
+    allocations: Array<LandedCostAllocationView>;
     amount: string | null;
+    basis: LandedCostBasis | null;
     description: string;
-    expenseAccount: string;
-    expenseOrgUnitId: string;
+    expenseAccount: string | null;
+    expenseOrgUnitId: string | null;
     id: string;
     lineNo: number;
+    purpose: ServiceLinePurpose;
     vatAmount: string | null;
     vatCategory: VatCategory;
     vatRate: string;
@@ -21863,7 +21888,8 @@ export type List81Data = {
     body?: never;
     path?: never;
     query: {
-        supplierId: string;
+        supplierId?: string | null;
+        purchaseOrderId?: string | null;
         state?: ReceiptLineState;
         pageQuery: PageQuery;
     };

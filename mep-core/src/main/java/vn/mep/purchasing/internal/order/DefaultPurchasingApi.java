@@ -84,7 +84,7 @@ class DefaultPurchasingApi implements PurchasingApi {
                             exists (select 1 from pur.supplier_invoice r where r.reversal_of_id = i.id
                                 and r.status in ('APPROVED', 'POSTED')) as reversed
                         from pur.supplier_invoice i join pur.supplier_invoice_service_line l on l.supplier_invoice_id = i.id
-                        where i.doc_no = :docNo and l.line_no = :lineNo and i.reversal_of_id is null
+                        where i.doc_no = :docNo and l.line_no = :lineNo and l.purpose = 'EXPENSE' and i.reversal_of_id is null
                         """)
                 .param("docNo", docNo)
                 .param("lineNo", lineNo)

@@ -33,14 +33,15 @@ public class GoodsReceiptLineController {
 
     @GetMapping
     public PageResult<GoodsReceiptLineView> list(
-            @RequestParam UUID supplierId,
+            @RequestParam(required = false) @Nullable UUID supplierId,
+            @RequestParam(required = false) @Nullable UUID purchaseOrderId,
             @RequestParam(required = false) @Nullable ReceiptLineState state,
             @SortableBy(
                             value = {"receivedOn", "createdAt"},
                             defaultSort = "receivedOn,asc")
                     PageQuery pageQuery) {
         boolean price = PriceVisibility.visible();
-        return PageResult.of(service.receiptLines(supplierId, state, pageQuery.toPageable()))
+        return PageResult.of(service.receiptLines(supplierId, purchaseOrderId, state, pageQuery.toPageable()))
                 .map(line -> view(line, price));
     }
 
@@ -62,7 +63,8 @@ public class GoodsReceiptLineController {
                 line.getCreditedQuantity(),
                 line.state(),
                 price ? line.getAmount() : null,
-                price ? line.getInvoicedAmount() : null);
+                price ? line.getInvoicedAmount() : null,
+                price ? line.getLandedCostAmount() : null);
     }
 
     /** {@code remainingQuantity} là số chưa lên hóa đơn; {@code state} trống khi lần nhận đã khép. */
@@ -83,5 +85,6 @@ public class GoodsReceiptLineController {
             BigDecimal creditedQuantity,
             @Nullable ReceiptLineState state,
             @Nullable BigDecimal amount,
-            @Nullable BigDecimal invoicedAmount) {}
+            @Nullable BigDecimal invoicedAmount,
+            @Nullable BigDecimal landedCostAmount) {}
 }

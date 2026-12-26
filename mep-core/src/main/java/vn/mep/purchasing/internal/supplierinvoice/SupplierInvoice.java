@@ -342,6 +342,13 @@ public class SupplierInvoice extends DocumentEntity {
         return Collections.unmodifiableList(sorted);
     }
 
+    /** Mọi phần chi phí mua hàng của hóa đơn dịch vụ. */
+    public List<LandedCostAllocation> landedCosts() {
+        return sortedServiceLines().stream()
+                .flatMap(line -> line.sortedAllocations().stream())
+                .toList();
+    }
+
     public List<SupplierInvoiceAssetLine> sortedAssetLines() {
         List<SupplierInvoiceAssetLine> sorted = new ArrayList<>(assetLines);
         sorted.sort(Comparator.comparingInt(SupplierInvoiceAssetLine::getLineNo));
@@ -402,7 +409,7 @@ public class SupplierInvoice extends DocumentEntity {
         this.totalAmount = amount.add(vatAmount);
     }
 
-    private static <L, C> void replace(
+    static <L, C> void replace(
             List<L> owned,
             List<L> current,
             List<C> contents,

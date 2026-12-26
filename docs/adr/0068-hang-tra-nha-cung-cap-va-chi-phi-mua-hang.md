@@ -51,3 +51,9 @@ Phương án đã loại:
 - **Đối tác đã ngừng dùng.** Bút toán sinh từ sự kiện chỉ cần khách hàng, nhà cung cấp **có** trong doanh nghiệp, như bút toán đảo. Chứng từ nguồn đã được duyệt; nếu đòi "đang dùng" thì hàng trả hay tiền hoàn của một nhà cung cấp vừa ngừng sẽ kẹt ở hàng đợi lỗi. Phiếu kế toán ghi tay vẫn đòi đối tác đang dùng.
 - **Phiếu nhập có hàng đã trả** thì không đảo được tới khi đảo phiếu xuất trả (`MEP-PUR-RECEIPT-IN-USE`).
 - **Đảo hóa đơn mua** còn bị chặn bởi chứng từ giảm công nợ chưa bị đảo, kể cả đang chờ duyệt.
+
+## Cập nhật 2026-12-26 (phần 2c)
+
+- **Chi phí mua hàng chia theo phần hàng còn giữ** (đã nhận trừ đã trả), cả khi tính trọng số lẫn khi chia vào tồn và 632. Hàng đã trả nhà cung cấp không gánh chi phí; lần nhận đã trả hết thì không chọn được.
+- **Số tiền từng phần chốt lúc lập**, hiện ngay trên bản nháp. Lúc trình và mỗi lần duyệt chỉ kiểm lần nhận còn dùng được, không chia lại.
+- **Phiếu nhập đã gánh chi phí** thì không đảo được tới khi đảo hóa đơn chi phí (`MEP-PUR-RECEIPT-IN-USE`).

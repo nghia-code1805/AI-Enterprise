@@ -75,6 +75,9 @@ public class GoodsReceiptLine extends TenantEntity {
     @Column(name = "credited_amount", nullable = false, precision = 19, scale = 0)
     private BigDecimal creditedAmount = Amounts.vnd(BigDecimal.ZERO);
 
+    @Column(name = "landed_cost_amount", nullable = false, precision = 19, scale = 0)
+    private BigDecimal landedCostAmount = Amounts.vnd(BigDecimal.ZERO);
+
     @Column(name = "reversed", nullable = false)
     private boolean reversed;
 
@@ -265,11 +268,26 @@ public class GoodsReceiptLine extends TenantEntity {
         this.creditedAmount = Amounts.vnd(creditedAmount.subtract(provisional));
     }
 
-    /** Phiếu nhập bị đảo. Người gọi đã kiểm dòng chưa có trên hóa đơn và chưa có hàng trả. */
-    public void markReversed() {
-        if (invoicedQuantity.signum() != 0 || returnedQuantity.signum() != 0) {
+    /** Giá tạm của phần hàng còn giữ: trọng số chia chi phí mua hàng. */
+    public BigDecimal keptProvisional() {
+        return amount.subtract(returnedAmount).max(BigDecimal.ZERO);
+    }
+
+    /** Chia chi phí mua hàng vào lần nhận; số âm khi hóa đơn chi phí bị đảo. Người gọi đã khóa đơn mua và dòng này. */
+    public void addLandedCost(BigDecimal delta) {
+        BigDecimal changed = Amounts.vnd(landedCostAmount.add(delta));
+        if (reversed || changed.signum() < 0) {
             throw new IllegalStateException(
-                    "Dòng nhận hàng " + getId() + " đã có hóa đơn hoặc hàng trả, không đảo được.");
+                    "Dòng nhận hàng " + getId() + " không nhận được chi phí mua hàng " + delta + ".");
+        }
+        this.landedCostAmount = changed;
+    }
+
+    /** Phiếu nhập bị đảo. Người gọi đã kiểm dòng chưa có trên hóa đơn, chưa có hàng trả và chưa gánh chi phí mua hàng. */
+    public void markReversed() {
+        if (invoicedQuantity.signum() != 0 || returnedQuantity.signum() != 0 || landedCostAmount.signum() != 0) {
+            throw new IllegalStateException(
+                    "Dòng nhận hàng " + getId() + " đã có hóa đơn, hàng trả hoặc chi phí mua hàng, không đảo được.");
         }
         this.reversed = true;
     }
@@ -340,6 +358,10 @@ public class GoodsReceiptLine extends TenantEntity {
 
     public BigDecimal getCreditedAmount() {
         return creditedAmount;
+    }
+
+    public BigDecimal getLandedCostAmount() {
+        return landedCostAmount;
     }
 
     public boolean isReversed() {

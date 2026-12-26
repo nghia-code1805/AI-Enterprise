@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.inventory.events.GroupAmounts;
 import vn.mep.platform.kernel.PostableEvent;
 
 /**
@@ -23,6 +24,8 @@ import vn.mep.platform.kernel.PostableEvent;
  * @param invoiceDate   ngày hóa đơn
  * @param dueDate       hạn thanh toán của khoản công nợ mở
  * @param expenseLines  các dòng chi phí
+ * @param landedCostByGroup chi phí mua hàng của phần còn tồn, vào tài khoản của nhóm hàng (ADR 0068)
+ * @param cogsIncrease  chi phí mua hàng của phần đã xuất (Nợ 632)
  * @param vatAmount     thuế GTGT đầu vào (Nợ 1331)
  * @param payable       phải trả (Có 331)
  */
@@ -38,13 +41,19 @@ public record ServiceInvoiceRecorded(
         LocalDate invoiceDate,
         LocalDate dueDate,
         List<Line> expenseLines,
+        GroupAmounts landedCostByGroup,
+        BigDecimal cogsIncrease,
         BigDecimal vatAmount,
         BigDecimal payable)
         implements PostableEvent {
 
     public ServiceInvoiceRecorded {
         expenseLines = List.copyOf(expenseLines);
-        BigDecimal expected = expenseLines.stream().map(Line::amount).reduce(vatAmount, BigDecimal::add);
+        BigDecimal expected = expenseLines.stream()
+                .map(Line::amount)
+                .reduce(vatAmount, BigDecimal::add)
+                .add(landedCostByGroup.total())
+                .add(cogsIncrease);
         if (payable.compareTo(expected) != 0) {
             throw new IllegalArgumentException("PUR-SVC không cân: phải trả " + payable + " khác " + expected + ".");
         }

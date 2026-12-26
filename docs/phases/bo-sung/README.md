@@ -1,12 +1,12 @@
 # Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
 
-- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1 xong; lát 2 đang làm.
+- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2 xong; kế tiếp lát 3.
 - **Tài liệu:** [bản yêu cầu](yeu-cau.md) · thiết kế [lát 1](thiet-ke-lat-1.md), [lát 2](thiet-ke-lat-2.md) · [số liệu tính tay](data/README.md)
 
 ## Việc chính
 
 - [x] **Lát 1:** đảo phiếu thu, phiếu chi; phiếu thu hoàn lương; hủy tạm ứng
-- [ ] **Lát 2:** đảo hóa đơn mua; hàng trả nhà cung cấp; chi phí mua hàng
+- [x] **Lát 2:** đảo hóa đơn mua; hàng trả nhà cung cấp; chi phí mua hàng
 - [ ] **Lát 3:** trả tiền khách; sửa thông tin đối tác; hủy, thay thế hóa đơn; hóa đơn thu nhập khác
 - [ ] **Lát 4:** thanh lý, ghi giảm; đảo ghi tăng tài sản và chi phí 242
 - [ ] **Lát 5:** nộp thuế; thuế thu nhập doanh nghiệp; chuyển 4211; test cổng
@@ -25,3 +25,4 @@
 | 2026-12-26 | Viết ADR 0068, thiết kế và số tính tay lát 2 (tình huống 8–14); người dùng duyệt 19 quyết định TK-129…TK-147 |
 | 2026-12-26 | Lát 2, phần 2a: đảo hóa đơn mua hàng hóa, dịch vụ, tài sản (cổng điều kiện `SupplierInvoiceReversalCheck`, bút toán chia lại giá PUR-REVAL, thẻ tài sản "đã hủy", nhập lại được đúng số hóa đơn). Tình huống 10 và 12 khớp số tính tay (`SupplierInvoiceReversalIT`, `MaintenanceCostIT`). Kiểm: 1.283 test đơn vị, 1.357 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 1b qua. HawkScan không chạy được (tài khoản trả lỗi 402). Còn 2b: hàng trả nhà cung cấp; 2c: chi phí mua hàng |
 | 2026-12-26 | Lát 2, phần 2b: hàng trả nhà cung cấp (phiếu xuất `PURCHASE_RETURN`), chứng từ giảm công nợ (trả hàng, giảm giá), nhà cung cấp hoàn tiền (FIN-SUP-REF), danh sách lần nhận còn chờ bước nào. Tình huống 8, 9, 11 và phần trả hàng của 14 khớp số tính tay (`PurchaseReturnIT`). Kiểm: 1.283 test đơn vị, 1.368 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 2a qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Còn 2c: chi phí mua hàng |
+| 2026-12-26 | Lát 2, phần 2c, xong lát 2: chi phí mua hàng trên hóa đơn dịch vụ, chia cho các lần nhận theo giá trị, số lượng hoặc nhập tay (`pur.landed_cost_allocation`, thêm dòng vào quy tắc PUR-SVC). Tình huống 13 khớp số tính tay, cả bình quân và FIFO (`LandedCostIT`). Kiểm: 1.283 test đơn vị, 1.375 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 2b qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước) |

@@ -155,8 +155,15 @@ public class SupplierInvoiceController {
                 orEmpty(request.serviceLines()).stream()
                         .map(line -> new SupplierInvoiceService.ServiceInput(
                                 line.description(),
+                                line.purpose() == null ? ServiceLinePurpose.EXPENSE : line.purpose(),
                                 line.expenseAccount(),
-                                Objects.requireNonNull(line.expenseOrgUnitId(), "expenseOrgUnitId"),
+                                line.expenseOrgUnitId(),
+                                line.basis() == null ? LandedCostBasis.VALUE : line.basis(),
+                                orEmpty(line.allocations()).stream()
+                                        .map(part -> new SupplierInvoiceService.AllocationInput(
+                                                Objects.requireNonNull(part.receiptLineId(), "receiptLineId"),
+                                                part.amount()))
+                                        .toList(),
                                 Objects.requireNonNull(line.amount(), "amount"),
                                 Objects.requireNonNull(line.vatCategory(), "vatCategory")))
                         .toList(),
@@ -249,8 +256,19 @@ public class SupplierInvoiceController {
                                 line.requireId(),
                                 line.getLineNo(),
                                 line.getDescription(),
+                                line.getPurpose(),
                                 line.getExpenseAccount(),
                                 line.getExpenseOrgUnitId(),
+                                line.getBasis(),
+                                line.sortedAllocations().stream()
+                                        .map(part -> new LandedCostAllocationView(
+                                                part.requireId(),
+                                                part.getReceiptLineId(),
+                                                part.getItemId(),
+                                                shown(part.getAmount(), price),
+                                                shown(part.getStockAdjustment(), price),
+                                                shown(part.getIssuedAdjustment(), price)))
+                                        .toList(),
                                 shown(line.getAmount(), price),
                                 line.getVatCategory(),
                                 line.getVatRate(),
@@ -292,13 +310,24 @@ public class SupplierInvoiceController {
             @Nullable @Size(max = 200) List<@NotNull @Valid SupplierInvoiceServiceLineRequest> serviceLines,
             @Nullable @Size(max = 50) List<@NotNull @Valid SupplierInvoiceAssetLineRequest> assetLines) {}
 
-    /** Một dòng dịch vụ: tiền là VND nguyên trước thuế, thuế suất hệ thống tra theo ngày hóa đơn. */
+    /**
+     * Một dòng dịch vụ: tiền là VND nguyên trước thuế, thuế suất hệ thống tra theo ngày hóa đơn. {@code purpose} trống là {@code EXPENSE}, cần
+     * tài khoản và đơn vị chịu chi phí. {@code LANDED_COST} thay hai trường đó bằng {@code basis} (trống là {@code VALUE}) và
+     * {@code allocations}.
+     */
     public record SupplierInvoiceServiceLineRequest(
             @NotBlank @Size(max = 500) String description,
-            @NotBlank @Size(max = 20) String expenseAccount,
-            @NotNull UUID expenseOrgUnitId,
+            @Nullable ServiceLinePurpose purpose,
+            @Nullable @Size(max = 20) String expenseAccount,
+            @Nullable UUID expenseOrgUnitId,
+            @Nullable LandedCostBasis basis,
+            @Nullable @Size(max = 200) List<@NotNull @Valid LandedCostAllocationRequest> allocations,
             @NotNull BigDecimal amount,
             @NotNull VatCategory vatCategory) {}
+
+    /** Lần nhận gánh chi phí; {@code amount} để trống ở mọi phần thì hệ thống chia theo {@code basis}. */
+    public record LandedCostAllocationRequest(
+            @NotNull UUID receiptLineId, @Nullable BigDecimal amount) {}
 
     /** Một tài sản cố định: mỗi dòng thành một thẻ khi hóa đơn ghi sổ. */
     public record SupplierInvoiceAssetLineRequest(
@@ -368,12 +397,24 @@ public class SupplierInvoiceController {
             UUID id,
             int lineNo,
             String description,
-            String expenseAccount,
-            UUID expenseOrgUnitId,
+            ServiceLinePurpose purpose,
+            @Nullable String expenseAccount,
+            @Nullable UUID expenseOrgUnitId,
+            @Nullable LandedCostBasis basis,
+            List<LandedCostAllocationView> allocations,
             @Nullable BigDecimal amount,
             VatCategory vatCategory,
             BigDecimal vatRate,
             @Nullable BigDecimal vatAmount) {}
+
+    /** {@code stockAdjustment}: phần vào giá trị tồn, {@code issuedAdjustment}: phần của hàng đã xuất (632); có khi đã duyệt đủ cấp. */
+    public record LandedCostAllocationView(
+            UUID id,
+            UUID receiptLineId,
+            UUID itemId,
+            @Nullable BigDecimal amount,
+            @Nullable BigDecimal stockAdjustment,
+            @Nullable BigDecimal issuedAdjustment) {}
 
     public record SupplierInvoiceAssetLineView(
             UUID id,

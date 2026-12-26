@@ -3,6 +3,7 @@ package vn.mep.purchasing.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import java.math.BigDecimal;
@@ -16,6 +17,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
@@ -257,6 +259,19 @@ abstract class PurchasingApiScenario {
                 number,
                 "\"lines\":[{\"receiptLineId\":\"" + receiptLine + "\",\"quantity\":\"" + quantity
                         + "\",\"unitPrice\":\"" + price + "\"}]");
+    }
+
+    void useCosting(Company c, String method) {
+        if (method.equals("FIFO")) {
+            assertThat(maker(
+                                    c,
+                                    put("/api/costing-policy")
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .content("{\"method\":\"FIFO\"}")
+                                            .header("If-Match", etag(c, "/api/costing-policy")))
+                            .status())
+                    .isEqualTo(200);
+        }
     }
 
     // ---- gọi API và đọc sổ

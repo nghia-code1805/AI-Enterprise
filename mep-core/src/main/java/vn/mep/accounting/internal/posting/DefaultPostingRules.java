@@ -319,31 +319,39 @@ class DefaultPostingRules implements TenantInitializer {
                             "supplierId",
                             null)));
 
-    /** PUR-SVC: Nợ tài khoản chi phí của từng dòng ở đơn vị chịu chi phí, Nợ 1331 / Có 331 (không qua 3388, ADR 0048). */
+    /**
+     * PUR-SVC: Nợ tài khoản chi phí của từng dòng ở đơn vị chịu chi phí, Nợ 1331 / Có 331 (không qua 3388, ADR 0048). Chi phí mua hàng: Nợ tài
+     * khoản của nhóm hàng còn tồn, Nợ 632 phần đã xuất (ADR 0068).
+     */
     static final DefaultRule PUR_SVC = new DefaultRule(
             "PUR-SVC",
-            "Hóa đơn mua dịch vụ: Nợ tài khoản chi phí theo từng dòng, Nợ 1331 thuế GTGT được khấu trừ / Có 331 theo nhà cung cấp "
-                    + "(thiết kế GĐ 2 mục 10)",
-            List.of(
-                    new PostingRuleLineSpec(
-                            PostingSide.DEBIT,
-                            null,
-                            "line.expenseAccountCode",
-                            "line.amount",
-                            "expenseLines",
-                            null,
-                            null,
-                            "line.expenseOrgUnitId"),
-                    new PostingRuleLineSpec(PostingSide.DEBIT, "1331", null, "vatAmount", null, null, null, null),
-                    new PostingRuleLineSpec(
-                            PostingSide.CREDIT,
-                            "331",
-                            null,
-                            "payable",
-                            null,
-                            PartnerType.SUPPLIER,
-                            "supplierId",
-                            null)));
+            "Hóa đơn mua dịch vụ: Nợ tài khoản chi phí theo từng dòng, chi phí mua hàng Nợ tài khoản của nhóm hàng và 632, Nợ 1331 thuế GTGT "
+                    + "được khấu trừ / Có 331 theo nhà cung cấp (thiết kế GĐ 2 mục 10, ADR 0068)",
+            concat(
+                    List.of(
+                            new PostingRuleLineSpec(
+                                    PostingSide.DEBIT,
+                                    null,
+                                    "line.expenseAccountCode",
+                                    "line.amount",
+                                    "expenseLines",
+                                    null,
+                                    null,
+                                    "line.expenseOrgUnitId"),
+                            new PostingRuleLineSpec(
+                                    PostingSide.DEBIT, "632", null, "cogsIncrease", null, null, null, null),
+                            new PostingRuleLineSpec(
+                                    PostingSide.DEBIT, "1331", null, "vatAmount", null, null, null, null),
+                            new PostingRuleLineSpec(
+                                    PostingSide.CREDIT,
+                                    "331",
+                                    null,
+                                    "payable",
+                                    null,
+                                    PartnerType.SUPPLIER,
+                                    "supplierId",
+                                    null)),
+                    groupLines(PostingSide.DEBIT, "landedCostByGroup", null)));
 
     /** FA-ACQ: Nợ tài khoản nguyên giá của từng tài sản, Nợ 1332 / Có 331; thẻ tạo cùng transaction (D-17). */
     static final DefaultRule FA_ACQ = new DefaultRule(

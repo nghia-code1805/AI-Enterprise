@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import vn.mep.masterdata.MasterDataApi;
@@ -12,6 +13,7 @@ import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
+import vn.mep.purchasing.internal.receipt.GoodsReceiptLine;
 
 /**
  * Kiểm và dựng dòng của hóa đơn mua không qua kho: dịch vụ (PUR-SVC) và tài sản cố định (FA-ACQ), thiết kế GĐ 2 mục 5.3. Tài khoản kiểm
@@ -26,16 +28,22 @@ class DirectInvoiceLines {
 
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
+    private final LandedCosts landedCosts;
 
-    DirectInvoiceLines(MasterDataApi masterData, OrgUnitDirectory orgUnits) {
+    DirectInvoiceLines(MasterDataApi masterData, OrgUnitDirectory orgUnits, LandedCosts landedCosts) {
         this.masterData = masterData;
         this.orgUnits = orgUnits;
+        this.landedCosts = landedCosts;
     }
 
     /** @throws BusinessException {@code INVOICE_INVALID} */
     List<SupplierInvoiceServiceLine.Content> services(
-            List<SupplierInvoiceService.ServiceInput> inputs, LocalDate invoiceDate) {
+            List<SupplierInvoiceService.ServiceInput> inputs,
+            UUID orgUnitId,
+            LocalDate invoiceDate,
+            Map<UUID, GoodsReceiptLine> locked) {
         List<FieldViolation> violations = new ArrayList<>();
+        List<List<LandedCostAllocation.Content>> allocations = new ArrayList<>();
         if (inputs.isEmpty()) {
             violations.add(new FieldViolation("serviceLines", "Hóa đơn dịch vụ cần ít nhất một dòng."));
         }
@@ -43,24 +51,45 @@ class DirectInvoiceLines {
             SupplierInvoiceService.ServiceInput input = inputs.get(i);
             String path = "serviceLines[" + i + "].";
             requireText(violations, path + "description", input.description(), 500, "Diễn giải");
-            requireAccount(violations, path + "expenseAccount", input.expenseAccount(), "Chi phí", EXPENSE);
-            requireOrgUnit(violations, path + "expenseOrgUnitId", input.expenseOrgUnitId());
             requireAmount(violations, path + "amount", input.amount());
+            if (input.purpose() == ServiceLinePurpose.LANDED_COST) {
+                allocations.add(landedCosts.allocate(path, input, orgUnitId, locked, violations));
+                continue;
+            }
+            allocations.add(List.of());
+            String account = input.expenseAccount();
+            requireAccount(violations, path + "expenseAccount", account == null ? "" : account, "Chi phí", EXPENSE);
+            UUID expenseOrgUnitId = input.expenseOrgUnitId();
+            if (expenseOrgUnitId == null) {
+                violations.add(new FieldViolation(path + "expenseOrgUnitId", "Chọn đơn vị chịu chi phí."));
+            } else {
+                requireOrgUnit(violations, path + "expenseOrgUnitId", expenseOrgUnitId);
+            }
+            if (!input.allocations().isEmpty()) {
+                violations.add(new FieldViolation(
+                        path + "allocations", "Chỉ dòng chi phí mua hàng (LANDED_COST) mới chia cho lần nhận."));
+            }
         }
         requireNone(violations);
-        return inputs.stream()
-                .map(input -> {
-                    BigDecimal rate = masterData.vatRate(input.vatCategory(), invoiceDate);
-                    return new SupplierInvoiceServiceLine.Content(
-                            input.description().strip(),
-                            input.expenseAccount().strip(),
-                            input.expenseOrgUnitId(),
-                            input.amount(),
-                            input.vatCategory(),
-                            rate,
-                            Amounts.vndPercentOf(input.amount(), rate));
-                })
-                .toList();
+        List<SupplierInvoiceServiceLine.Content> contents = new ArrayList<>();
+        for (int i = 0; i < inputs.size(); i++) {
+            SupplierInvoiceService.ServiceInput input = inputs.get(i);
+            boolean landed = input.purpose() == ServiceLinePurpose.LANDED_COST;
+            String account = input.expenseAccount();
+            BigDecimal rate = masterData.vatRate(input.vatCategory(), invoiceDate);
+            contents.add(new SupplierInvoiceServiceLine.Content(
+                    input.description().strip(),
+                    input.purpose(),
+                    account == null ? null : account.strip(),
+                    input.expenseOrgUnitId(),
+                    landed ? input.basis() : null,
+                    allocations.get(i),
+                    input.amount(),
+                    input.vatCategory(),
+                    rate,
+                    Amounts.vndPercentOf(input.amount(), rate)));
+        }
+        return contents;
     }
 
     /** @throws BusinessException {@code INVOICE_INVALID} */

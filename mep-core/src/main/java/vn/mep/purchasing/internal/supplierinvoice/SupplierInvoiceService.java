@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -145,20 +146,38 @@ public class SupplierInvoiceService {
         }
     }
 
-    /** Một dòng dịch vụ: chi phí vào tài khoản nào, đơn vị nào chịu, tiền trước thuế. */
+    /**
+     * Một dòng dịch vụ. {@code EXPENSE}: tài khoản chi phí (627, 641, 642) và đơn vị chịu chi phí. {@code LANDED_COST}: cách chia và các lần
+     * nhận gánh chi phí (ADR 0068).
+     *
+     * @param amount tiền trước thuế (VND)
+     */
     public record ServiceInput(
             String description,
-            String expenseAccount,
-            UUID expenseOrgUnitId,
+            ServiceLinePurpose purpose,
+            @Nullable String expenseAccount,
+            @Nullable UUID expenseOrgUnitId,
+            LandedCostBasis basis,
+            List<AllocationInput> allocations,
             BigDecimal amount,
             VatCategory vatCategory) {
 
         public ServiceInput {
             Objects.requireNonNull(description, "description");
-            Objects.requireNonNull(expenseAccount, "expenseAccount");
-            Objects.requireNonNull(expenseOrgUnitId, "expenseOrgUnitId");
+            Objects.requireNonNull(purpose, "purpose");
+            Objects.requireNonNull(basis, "basis");
+            allocations = List.copyOf(allocations);
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(vatCategory, "vatCategory");
+        }
+    }
+
+    /** Phần của một lần nhận; {@code amount} trống ở mọi phần thì hệ thống chia. */
+    public record AllocationInput(
+            UUID receiptLineId, @Nullable BigDecimal amount) {
+
+        public AllocationInput {
+            Objects.requireNonNull(receiptLineId, "receiptLineId");
         }
     }
 
@@ -265,10 +284,27 @@ public class SupplierInvoiceService {
         return loaded(find(id));
     }
 
-    /** Dòng nhận hàng của nhà cung cấp ở bước {@code state}; trống thì các dòng còn chưa lập hóa đơn hết (để chọn khi lập hóa đơn). */
+    /**
+     * Dòng nhận hàng để chọn. Theo nhà cung cấp: ở bước {@code state}, trống thì các dòng còn chưa lập hóa đơn hết. Theo đơn mua: mọi lần nhận, để
+     * chia chi phí mua hàng. Nêu đúng một trong hai.
+     */
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:read')")
     @Transactional(readOnly = true)
-    public Page<GoodsReceiptLine> receiptLines(UUID supplierId, @Nullable ReceiptLineState state, Pageable pageable) {
+    public Page<GoodsReceiptLine> receiptLines(
+            @Nullable UUID supplierId,
+            @Nullable UUID purchaseOrderId,
+            @Nullable ReceiptLineState state,
+            Pageable pageable) {
+        if (purchaseOrderId != null && supplierId == null && state == null) {
+            return receiptLines.findByPurchaseOrderId(purchaseOrderId, pageable);
+        }
+        if (supplierId == null || purchaseOrderId != null) {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER,
+                    "Tham số không hợp lệ.",
+                    List.of(new FieldViolation(
+                            "supplierId", "Nêu nhà cung cấp (kèm bước, nếu cần) hoặc chỉ nêu đơn mua.")));
+        }
         return state == null
                 ? receiptLines.findOpenBySupplier(supplierId, pageable)
                 : receiptLines.findBySupplierInState(supplierId, state.name(), pageable);
@@ -398,7 +434,11 @@ public class SupplierInvoiceService {
                     entityManager.refresh(saved);
                     platform.publish(SupplierInvoiceRecorded.EVENT_TYPE, TOPIC, id, event);
                 }
-                case SERVICE -> platform.publish(ServiceInvoiceRecorded.EVENT_TYPE, TOPIC, id, serviceEvent(saved));
+                case SERVICE -> {
+                    ServiceInvoiceRecorded event = serviceEvent(saved, recordLandedCosts(saved, locked));
+                    entityManager.refresh(saved);
+                    platform.publish(ServiceInvoiceRecorded.EVENT_TYPE, TOPIC, id, event);
+                }
                 case ASSET -> platform.publish(FixedAssetPurchased.EVENT_TYPE, TOPIC, id, assetEvent(saved));
             }
         }
@@ -453,6 +493,10 @@ public class SupplierInvoiceService {
             for (SupplierInvoiceLine line : saved.sortedLines()) {
                 Objects.requireNonNull(locked.get(line.getReceiptLineId()), "receipt")
                         .uninvoice(line.getQuantity(), line.getProvisionalAmount());
+            }
+            for (LandedCostAllocation part : saved.landedCosts()) {
+                receiptOf(part.getReceiptLineId(), locked)
+                        .addLandedCost(part.getAmount().negate());
             }
             receiptLines.flush();
             entityManager.refresh(saved);
@@ -534,7 +578,20 @@ public class SupplierInvoiceService {
                 change.cogsDecrease());
     }
 
-    private static ServiceInvoiceRecorded serviceEvent(SupplierInvoice invoice) {
+    /** Chi phí mua hàng: ghi vào các lần nhận rồi chia vào tồn và 632 theo số còn tồn. */
+    private ValueChange recordLandedCosts(SupplierInvoice invoice, Map<UUID, GoodsReceiptLine> locked) {
+        for (LandedCostAllocation part : invoice.landedCosts()) {
+            receiptOf(part.getReceiptLineId(), locked).addLandedCost(part.getAmount());
+        }
+        receiptLines.flush();
+        return adjust(invoice, locked);
+    }
+
+    private static GoodsReceiptLine receiptOf(UUID receiptLineId, Map<UUID, GoodsReceiptLine> locked) {
+        return Objects.requireNonNull(locked.get(receiptLineId), "receipt");
+    }
+
+    private static ServiceInvoiceRecorded serviceEvent(SupplierInvoice invoice, ValueChange landed) {
         return new ServiceInvoiceRecorded(
                 SupplierInvoiceRecorded.DOCUMENT_TYPE,
                 invoice.requireId(),
@@ -547,13 +604,16 @@ public class SupplierInvoiceService {
                 invoice.getInvoiceDate(),
                 invoice.getDueDate(),
                 invoice.sortedServiceLines().stream()
+                        .filter(line -> line.getPurpose() == ServiceLinePurpose.EXPENSE)
                         .map(line -> new ServiceInvoiceRecorded.Line(
                                 line.getLineNo(),
                                 line.getDescription(),
-                                line.getExpenseAccount(),
-                                line.getExpenseOrgUnitId(),
+                                Objects.requireNonNull(line.getExpenseAccount(), "expenseAccount"),
+                                Objects.requireNonNull(line.getExpenseOrgUnitId(), "expenseOrgUnitId"),
                                 line.getAmount()))
                         .toList(),
+                landed.stockIncrease(),
+                landed.cogsIncrease(),
                 invoice.getVatAmount(),
                 invoice.getTotalAmount());
     }
@@ -586,36 +646,56 @@ public class SupplierInvoiceService {
                 invoice.getTotalAmount());
     }
 
-    /** Chia chênh lệch giá; phiếu đảo thì đổi dấu. {@code receipts} đang khóa và đã gồm phần của hóa đơn (gốc). */
+    /**
+     * Chia chênh lệch giá và chi phí mua hàng vào tồn và 632; phiếu đảo thì đổi dấu. {@code receipts} đang khóa và đã gồm phần của hóa đơn (gốc).
+     * Chi phí mua hàng trải trên phần hàng còn giữ: số chưa lên hóa đơn hay đã giảm công nợ không ảnh hưởng tới nó.
+     */
     private ValueChange adjust(SupplierInvoice invoice, Map<UUID, GoodsReceiptLine> receipts) {
         boolean reversal = invoice.getReversalOfId() != null;
+        List<PriceAdjustments.Part> goods = invoice.sortedLines().stream()
+                .map(line -> new PriceAdjustments.Part(
+                        line.requireId(),
+                        line.getStockMoveLineId(),
+                        signed(line.content().delta(), reversal),
+                        receiptOf(line.getReceiptLineId(), receipts).adjustmentBase()))
+                .toList();
+        List<PriceAdjustments.Part> landed = invoice.landedCosts().stream()
+                .map(part -> new PriceAdjustments.Part(
+                        part.requireId(),
+                        part.getStockMoveLineId(),
+                        signed(part.getAmount(), reversal),
+                        receiptOf(part.getReceiptLineId(), receipts).returnableQuantity()))
+                .toList();
+        return adjust(PriceAdjustments.LineTable.SUPPLIER_INVOICE, invoice, goods)
+                .plus(adjust(PriceAdjustments.LineTable.LANDED_COST, invoice, landed));
+    }
+
+    private ValueChange adjust(
+            PriceAdjustments.LineTable table, SupplierInvoice invoice, List<PriceAdjustments.Part> parts) {
         return costs.apply(
-                PriceAdjustments.LineTable.SUPPLIER_INVOICE,
-                SupplierInvoiceRecorded.DOCUMENT_TYPE,
-                invoice.requireId(),
-                invoice.getDocDate(),
-                invoice.sortedLines().stream()
-                        .map(line -> new PriceAdjustments.Part(
-                                line.requireId(),
-                                line.getStockMoveLineId(),
-                                reversal
-                                        ? line.content().delta().negate()
-                                        : line.content().delta(),
-                                Objects.requireNonNull(receipts.get(line.getReceiptLineId()), "receipt")
-                                        .adjustmentBase()))
-                        .toList());
+                table, SupplierInvoiceRecorded.DOCUMENT_TYPE, invoice.requireId(), invoice.getDocDate(), parts);
+    }
+
+    private static BigDecimal signed(BigDecimal amount, boolean reversal) {
+        return reversal ? amount.negate() : amount;
     }
 
     private ValueChange recorded(SupplierInvoice invoice) {
-        return costs.recorded(invoice.sortedLines().stream()
-                .map(line -> new PriceAdjustments.Recorded(
-                        line.getItemId(), line.getStockAdjustment(), line.getIssuedAdjustment()))
+        return costs.recorded(Stream.concat(
+                        invoice.sortedLines().stream()
+                                .map(line -> new PriceAdjustments.Recorded(
+                                        line.getItemId(), line.getStockAdjustment(), line.getIssuedAdjustment())),
+                        invoice.landedCosts().stream()
+                                .map(part -> new PriceAdjustments.Recorded(
+                                        part.getItemId(), part.getStockAdjustment(), part.getIssuedAdjustment())))
                 .toList());
     }
 
     private Map<UUID, GoodsReceiptLine> lockReceipts(SupplierInvoice invoice) {
-        return receiptLocks.lock(invoice.sortedLines().stream()
-                .map(SupplierInvoiceLine::getReceiptLineId)
+        return receiptLocks.lock(Stream.concat(
+                        invoice.sortedLines().stream().map(SupplierInvoiceLine::getReceiptLineId),
+                        invoice.landedCosts().stream().map(LandedCostAllocation::getReceiptLineId))
+                .distinct()
                 .toList());
     }
 
@@ -639,7 +719,10 @@ public class SupplierInvoiceService {
             case GOODS -> new SupplierInvoice.Details(lines(content, locked), List.of(), List.of());
             case SERVICE ->
                 new SupplierInvoice.Details(
-                        List.of(), directLines.services(content.serviceLines(), content.invoiceDate()), List.of());
+                        List.of(),
+                        directLines.services(
+                                content.serviceLines(), content.orgUnitId(), content.invoiceDate(), locked),
+                        List.of());
             case ASSET ->
                 new SupplierInvoice.Details(
                         List.of(), List.of(), directLines.assets(content.assetLines(), content.invoiceDate()));
@@ -830,8 +913,13 @@ public class SupplierInvoiceService {
                 invoice.sortedServiceLines().stream()
                         .map(line -> new ServiceInput(
                                 line.getDescription(),
+                                line.getPurpose(),
                                 line.getExpenseAccount(),
                                 line.getExpenseOrgUnitId(),
+                                line.getBasis() == null ? LandedCostBasis.VALUE : line.getBasis(),
+                                line.sortedAllocations().stream()
+                                        .map(part -> new AllocationInput(part.getReceiptLineId(), part.getAmount()))
+                                        .toList(),
                                 line.getAmount(),
                                 line.getVatCategory()))
                         .toList(),
@@ -893,7 +981,7 @@ public class SupplierInvoiceService {
                 .map(SupplierInvoice::requireId)
                 .orElse(null));
         invoice.sortedLines();
-        invoice.sortedServiceLines();
+        invoice.landedCosts();
         invoice.sortedAssetLines();
         return invoice;
     }

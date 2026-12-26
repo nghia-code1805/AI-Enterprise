@@ -7646,6 +7646,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "landedCostAmount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : "string"
@@ -7701,6 +7708,7 @@
           "invoicedAmount",
           "invoicedQuantity",
           "itemId",
+          "landedCostAmount",
           "orgUnitId",
           "purchaseOrderId",
           "purchaseOrderLineId",
@@ -10069,6 +10077,79 @@
           "uomCode"
         ],
         "type" : "object"
+      },
+      "LandedCostAllocationRequest" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "receiptLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "receiptLineId"
+        ],
+        "type" : "object"
+      },
+      "LandedCostAllocationView" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "issuedAdjustment" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "receiptLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "stockAdjustment" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "amount",
+          "id",
+          "issuedAdjustment",
+          "itemId",
+          "receiptLineId",
+          "stockAdjustment"
+        ],
+        "type" : "object"
+      },
+      "LandedCostBasis" : {
+        "enum" : [
+          "VALUE",
+          "QUANTITY"
+        ],
+        "type" : "string"
       },
       "LeaveApproveRequest" : {
         "properties" : {
@@ -27846,6 +27927,13 @@
         ],
         "type" : "object"
       },
+      "ServiceLinePurpose" : {
+        "enum" : [
+          "EXPENSE",
+          "LANDED_COST"
+        ],
+        "type" : "string"
+      },
       "SettingView" : {
         "properties" : {
           "description" : {
@@ -31440,9 +31528,30 @@
       },
       "SupplierInvoiceServiceLineRequest" : {
         "properties" : {
+          "allocations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LandedCostAllocationRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : [
+              "array",
+              "null"
+            ]
+          },
           "amount" : {
             "format" : "decimal",
             "type" : "string"
+          },
+          "basis" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LandedCostBasis"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           },
           "description" : {
             "maxLength" : 500,
@@ -31452,27 +31561,52 @@
           "expenseAccount" : {
             "maxLength" : 20,
             "minLength" : 0,
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "expenseOrgUnitId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "purpose" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/ServiceLinePurpose"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           },
           "vatCategory" : {
             "$ref" : "#/components/schemas/VatCategory"
           }
         },
         "required" : [
+          "allocations",
           "amount",
+          "basis",
           "description",
           "expenseAccount",
           "expenseOrgUnitId",
+          "purpose",
           "vatCategory"
         ],
         "type" : "object"
       },
       "SupplierInvoiceServiceLineView" : {
         "properties" : {
+          "allocations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LandedCostAllocationView"
+            },
+            "type" : "array"
+          },
           "amount" : {
             "format" : "decimal",
             "type" : [
@@ -31480,15 +31614,31 @@
               "null"
             ]
           },
+          "basis" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LandedCostBasis"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "description" : {
             "type" : "string"
           },
           "expenseAccount" : {
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "expenseOrgUnitId" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "id" : {
             "format" : "uuid",
@@ -31497,6 +31647,9 @@
           "lineNo" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "purpose" : {
+            "$ref" : "#/components/schemas/ServiceLinePurpose"
           },
           "vatAmount" : {
             "format" : "decimal",
@@ -31514,12 +31667,15 @@
           }
         },
         "required" : [
+          "allocations",
           "amount",
+          "basis",
           "description",
           "expenseAccount",
           "expenseOrgUnitId",
           "id",
           "lineNo",
+          "purpose",
           "vatAmount",
           "vatCategory",
           "vatRate"
@@ -60319,10 +60475,25 @@
           {
             "in" : "query",
             "name" : "supplierId",
-            "required" : true,
+            "required" : false,
             "schema" : {
               "format" : "uuid",
-              "type" : "string"
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "purchaseOrderId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {

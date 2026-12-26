@@ -34,7 +34,8 @@ public class PriceAdjustments {
     /** Bảng dòng chứng từ giữ phần chia. */
     public enum LineTable {
         SUPPLIER_INVOICE("pur.supplier_invoice_line"),
-        SUPPLIER_CREDIT_NOTE("pur.supplier_credit_note_line");
+        SUPPLIER_CREDIT_NOTE("pur.supplier_credit_note_line"),
+        LANDED_COST("pur.landed_cost_allocation");
 
         private final String table;
 

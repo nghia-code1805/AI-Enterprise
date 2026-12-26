@@ -292,7 +292,8 @@ public class MaintenanceOrderService {
         MaintenanceOrder order = notCancelled(id);
         PurchasingApi.ServiceInvoiceLine line = purchasing
                 .serviceInvoiceLine(invoiceDocNo, lineNo)
-                .orElseThrow(() -> serviceInvalid("Không có dòng này trên hóa đơn mua dịch vụ " + invoiceDocNo + "."));
+                .orElseThrow(() -> serviceInvalid(
+                        "Hóa đơn " + invoiceDocNo + " không có dòng dịch vụ này, hoặc dòng là chi phí mua hàng."));
         if (line.reversed()) {
             throw serviceInvalid("Hóa đơn " + invoiceDocNo + " đã bị đảo.");
         }

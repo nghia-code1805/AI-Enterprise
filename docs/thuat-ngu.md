@@ -112,6 +112,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cài đặt mua hàng (dung sai giá của hóa đơn mua) | `PurchasingSetting` | `pur.purchasing_setting` | purchasing |
 | Hóa đơn mua vào (số `HDMV-…`; loại `GOODS`, `SERVICE`, `ASSET`; hóa đơn hàng hóa lệch giá quá dung sai thì thêm một cấp duyệt) | `SupplierInvoice`, `SupplierInvoiceLine`, `SupplierInvoiceKind` | `pur.supplier_invoice`, `pur.supplier_invoice_line` | purchasing |
 | Dòng dịch vụ và dòng tài sản cố định của hóa đơn mua (không qua kho; mỗi dòng tài sản một thẻ) | `SupplierInvoiceServiceLine`, `SupplierInvoiceAssetLine` | `pur.supplier_invoice_service_line`, `pur.supplier_invoice_asset_line` | purchasing |
+| Chi phí mua hàng (vận chuyển, bốc xếp) trên hóa đơn dịch vụ, chia cho các lần nhận theo giá trị hoặc số lượng (ADR 0068) | `ServiceLinePurpose.LANDED_COST`, `LandedCostBasis`, `LandedCostAllocation` | `pur.landed_cost_allocation` | purchasing |
 | Hỏi hóa đơn mua đã đảo được chưa (ADR 0068) | `SupplierInvoiceReversalCheck` | — | purchasing (khai), accounting, maintenance (cài) |
 | Dòng trả hàng: một dòng phiếu xuất trả nhà cung cấp đã ghi sổ (không phải chứng từ; ADR 0068) | `PurchaseReturnLine` | `pur.purchase_return_line` | purchasing |
 | Chứng từ giảm công nợ nhà cung cấp theo hóa đơn điều chỉnh (số `GCN-…`; loại `RETURN` trả hàng, `ALLOWANCE` giảm giá; ADR 0068) | `SupplierCreditNote`, `SupplierCreditNoteLine`, `SupplierCreditNoteKind` | `pur.supplier_credit_note`, `pur.supplier_credit_note_line` | purchasing |

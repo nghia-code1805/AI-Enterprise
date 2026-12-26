@@ -394,19 +394,6 @@ class PurchaseReturnIT extends PurchasingApiScenario {
                 .toList();
     }
 
-    private void useCosting(Company c, String method) {
-        if (method.equals("FIFO")) {
-            assertThat(maker(
-                                    c,
-                                    put("/api/costing-policy")
-                                            .contentType(MediaType.APPLICATION_JSON)
-                                            .content("{\"method\":\"FIFO\"}")
-                                            .header("If-Match", etag(c, "/api/costing-policy")))
-                            .status())
-                    .isEqualTo(200);
-        }
-    }
-
     /** Tồn sẵn, kèm phiếu kế toán để sổ cái có cùng giá trị. */
     private void openingStock(Company c, String quantity, String unitCost, String value) {
         settle(

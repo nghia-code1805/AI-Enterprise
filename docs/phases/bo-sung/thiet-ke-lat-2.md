@@ -106,7 +106,7 @@ Không hoàn tiền thì khoản nợ âm nằm ở công nợ mở, khớp tay 
 
 Dòng của hóa đơn dịch vụ chọn `purpose: LANDED_COST` thì mang `basis` và danh sách `allocations` thay cho tài khoản chi phí.
 
-- `basis`: `VALUE` (mặc định, theo giá tạm của lần nhận) hoặc `QUANTITY`. Theo số lượng chỉ được khi mọi mặt hàng cùng đơn vị cơ sở.
+- `basis`: `VALUE` (mặc định, theo giá tạm của phần hàng còn giữ) hoặc `QUANTITY` (số lượng còn giữ). Hàng đã trả nhà cung cấp không gánh chi phí. Theo số lượng chỉ được khi mọi mặt hàng cùng đơn vị cơ sở.
 - Để trống tiền ở mọi phần thì hệ thống chia, hết từng đồng. Nhập tiền thì phải nhập đủ mọi phần và cộng lại bằng số tiền của dòng.
 - Lần nhận của bất kỳ nhà cung cấp nào, cùng đơn vị với hóa đơn, đã ghi sổ và chưa bị đảo.
 - Duyệt đủ cấp: mỗi phần chia vào tồn và 632 theo số còn tồn lúc duyệt, như lệch giá hóa đơn.

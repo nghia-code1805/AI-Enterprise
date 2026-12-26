@@ -1,5 +1,6 @@
 package vn.mep.purchasing.internal.supplierinvoice;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -7,9 +8,14 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -32,8 +38,11 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
     /** Nội dung một dòng (thuế đã tính theo thuế suất ở ngày hóa đơn). */
     record Content(
             String description,
-            String expenseAccount,
-            UUID expenseOrgUnitId,
+            ServiceLinePurpose purpose,
+            @Nullable String expenseAccount,
+            @Nullable UUID expenseOrgUnitId,
+            @Nullable LandedCostBasis basis,
+            List<LandedCostAllocation.Content> allocations,
             BigDecimal amount,
             VatCategory vatCategory,
             BigDecimal vatRate,
@@ -41,8 +50,8 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
 
         Content {
             Objects.requireNonNull(description, "description");
-            Objects.requireNonNull(expenseAccount, "expenseAccount");
-            Objects.requireNonNull(expenseOrgUnitId, "expenseOrgUnitId");
+            Objects.requireNonNull(purpose, "purpose");
+            allocations = List.copyOf(allocations);
             amount = Amounts.vnd(amount);
             Objects.requireNonNull(vatCategory, "vatCategory");
             vatRate = Amounts.quantity(vatRate);
@@ -60,11 +69,22 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
     @Column(name = "description", nullable = false, length = 500)
     private String description;
 
-    @Column(name = "expense_account", nullable = false, length = 20)
-    private String expenseAccount;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "purpose", nullable = false)
+    private ServiceLinePurpose purpose;
 
-    @Column(name = "expense_org_unit_id", nullable = false)
-    private UUID expenseOrgUnitId;
+    @Column(name = "expense_account", length = 20)
+    private @Nullable String expenseAccount;
+
+    @Column(name = "expense_org_unit_id")
+    private @Nullable UUID expenseOrgUnitId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "allocation_basis")
+    private @Nullable LandedCostBasis basis;
+
+    @OneToMany(mappedBy = "serviceLine", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<LandedCostAllocation> allocations = new ArrayList<>();
 
     @Column(name = "amount", nullable = false, precision = 19, scale = 0)
     private BigDecimal amount;
@@ -82,8 +102,7 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
     /** Dành cho JPA. */
     protected SupplierInvoiceServiceLine() {
         this.description = "";
-        this.expenseAccount = "";
-        this.expenseOrgUnitId = new UUID(0, 0);
+        this.purpose = ServiceLinePurpose.EXPENSE;
         this.amount = BigDecimal.ZERO;
         this.vatCategory = VatCategory.STANDARD;
         this.vatRate = BigDecimal.ZERO;
@@ -108,13 +127,31 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
     }
 
     Content content() {
-        return new Content(description, expenseAccount, expenseOrgUnitId, amount, vatCategory, vatRate, vatAmount);
+        return new Content(
+                description,
+                purpose,
+                expenseAccount,
+                expenseOrgUnitId,
+                basis,
+                sortedAllocations().stream().map(LandedCostAllocation::content).toList(),
+                amount,
+                vatCategory,
+                vatRate,
+                vatAmount);
     }
 
     void change(Content content) {
         this.description = content.description();
+        this.purpose = content.purpose();
         this.expenseAccount = content.expenseAccount();
         this.expenseOrgUnitId = content.expenseOrgUnitId();
+        this.basis = content.basis();
+        SupplierInvoice.replace(
+                allocations,
+                sortedAllocations(),
+                content.allocations(),
+                LandedCostAllocation::change,
+                (no, part) -> new LandedCostAllocation(invoice, this, no, part));
         this.amount = content.amount();
         this.vatCategory = content.vatCategory();
         this.vatRate = content.vatRate();
@@ -129,11 +166,26 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
         return description;
     }
 
-    public String getExpenseAccount() {
+    public ServiceLinePurpose getPurpose() {
+        return purpose;
+    }
+
+    public @Nullable LandedCostBasis getBasis() {
+        return basis;
+    }
+
+    /** Các phần chia cho lần nhận; trống khi là dòng chi phí. */
+    public List<LandedCostAllocation> sortedAllocations() {
+        List<LandedCostAllocation> sorted = new ArrayList<>(allocations);
+        sorted.sort(Comparator.comparingInt(LandedCostAllocation::getLineNo));
+        return Collections.unmodifiableList(sorted);
+    }
+
+    public @Nullable String getExpenseAccount() {
         return expenseAccount;
     }
 
-    public UUID getExpenseOrgUnitId() {
+    public @Nullable UUID getExpenseOrgUnitId() {
         return expenseOrgUnitId;
     }
 
@@ -163,6 +215,16 @@ public class SupplierInvoiceServiceLine extends TenantEntity implements Document
         content.put("vatCategory", vatCategory.name());
         content.put("vatRate", vatRate);
         content.put("vatAmount", vatAmount);
+        // Chỉ thêm khóa ở dòng chi phí mua hàng: mã băm của hóa đơn dịch vụ đã ghi sổ không đổi (ADR 0044).
+        if (purpose == ServiceLinePurpose.LANDED_COST) {
+            content.put("purpose", purpose.name());
+            content.put("basis", String.valueOf(basis));
+            content.put(
+                    "allocations",
+                    sortedAllocations().stream()
+                            .map(LandedCostAllocation::contentForHash)
+                            .toList());
+        }
         return content;
     }
 }
