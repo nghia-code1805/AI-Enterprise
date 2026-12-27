@@ -166,6 +166,18 @@ class FinancialStatementReader {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** Có chứng từ thuế thu nhập doanh nghiệp đã ghi sổ, chưa bị đảo, của quý hoặc năm kết thúc ngày {@code periodEnd} (ADR 0071). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean hasIncomeTaxRun(LocalDate periodEnd) {
+        return jdbc.sql("""
+                        select exists (
+                            select 1 from acc.income_tax_run r
+                            where r.doc_date = :periodEnd and r.status = 'POSTED' and r.reversal_of_id is null
+                              and not exists (select 1 from acc.income_tax_run v
+                                              where v.tenant_id = r.tenant_id and v.reversal_of_id = r.id and v.status = 'POSTED'))
+                        """).param("periodEnd", periodEnd).query(Boolean.class).single();
+    }
+
     /** Mọi kỳ từ tháng {@code fromMonth} đến {@code toMonth} của năm đã có và đã khóa. */
     @Transactional(propagation = Propagation.MANDATORY)
     boolean allPeriodsClosed(int year, int fromMonth, int toMonth) {

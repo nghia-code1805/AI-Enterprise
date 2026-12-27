@@ -96,6 +96,15 @@ public class FinancialStatementService {
                                     + " chỉ tiêu 23 bằng 0",
                             List.of()));
                 }
+                if (to.getMonthValue() % 3 == 0
+                        && StatementCalculator.require(current, "50").signum() > 0
+                        && !reader.hasIncomeTaxRun(to)) {
+                    warnings.add(new FinancialStatement.FinancialStatementWarning(
+                            "INCOME_TAX_MISSING",
+                            "Quý có lãi mà chưa có chứng từ thuế thu nhập doanh nghiệp đã ghi sổ, nên lợi nhuận sau thuế có thể"
+                                    + " chưa trừ thuế",
+                            List.of()));
+                }
                 currentLabel = form.currentLabel();
                 previousLabel = form.previousLabel();
             }

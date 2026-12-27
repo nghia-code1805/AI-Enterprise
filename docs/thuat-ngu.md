@@ -292,6 +292,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Số thuế còn phải nộp tới cuối một kỳ, đọc từ sổ cái (ADR 0071) | `TaxBalances` | (`acc.journal_line`) | finance (khai), accounting (cài) |
 | Dòng của phiếu chi nộp thuế: loại thuế, tài khoản 333, kỳ (`2026-06`, `2026-Q2`, `2026`; ADR 0071) | `PaymentTaxLine`, `TaxType`, `TaxPeriod` | `fin.payment_tax_line` | finance |
 | Chuyển lợi nhuận đầu năm từ 4212 sang 4211 (chứng từ `PROFIT_TRANSFER`, số `CLN-…`, ngày 01/01; ADR 0071) | `ProfitTransfer`, `ProfitTransferLine` | `acc.profit_transfer`, `acc.profit_transfer_line` | accounting |
+| Chứng từ thuế thu nhập doanh nghiệp theo quý hoặc năm (`INCOME_TAX_RUN`, số `TNDN-…`; thuế lũy kế từ đầu năm, ghi phần chênh; ADR 0071) | `IncomeTaxRun`, `IncomeTaxRunItem`, `IncomeTaxItemKind` | `acc.income_tax_run`, `acc.income_tax_run_item` | accounting |
+| Bảng theo dõi thuế thu nhập doanh nghiệp một năm: đã ghi, đã nộp, mức 80%, lỗ còn được chuyển (ADR 0071) | `IncomeTaxSummary`, `TaxLosses` | (tính lúc xem) | accounting |
+| Thuế thu nhập doanh nghiệp đã nộp bằng phiếu chi, cho kế toán đọc (ADR 0071) | `FinanceApi.corporateIncomeTaxPayments` | (`fin.payment_tax_line`) | finance |
 | Số cấp duyệt thêm của một chứng từ ngoài luồng duyệt (phiếu chi tới tài khoản đổi trong 7 ngày; ADR 0036) | `extraApprovalLevels` | `fin.payment.extra_approval_levels` | platform (`kernel`), finance |
 | Bước nạp dữ liệu mặc định của một module khi khởi tạo tenant (quy tắc hạch toán mặc định của accounting; ADR 0035) | `TenantInitializer` | — | platform (`kernel`) |
 | Sao kê ngân hàng | `BankStatement` | `fin.bank_statement` | finance |

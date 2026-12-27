@@ -44,7 +44,8 @@ public record FinancialStatement(
     /**
      * Cảnh báo không chặn việc lập báo cáo.
      *
-     * @param code {@code UNCLOSED_RESULT}, {@code UNBALANCED}, {@code INTEREST_UNTAGGED} hoặc {@code UNCLASSIFIED_CASH_FLOW}
+     * @param code {@code UNCLOSED_RESULT}, {@code UNBALANCED}, {@code INTEREST_UNTAGGED}, {@code INCOME_TAX_MISSING} hoặc
+     *     {@code UNCLASSIFIED_CASH_FLOW}
      * @param entryIds bút toán liên quan (tối đa 50), rỗng khi không áp dụng
      */
     public record FinancialStatementWarning(String code, String message, List<UUID> entryIds) {

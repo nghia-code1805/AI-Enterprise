@@ -185,6 +185,12 @@ public enum AccountingErrorCode implements ErrorCode {
      */
     CLOSING_STALE("MEP-ACC-CLOSING-STALE", 409, "Chứng từ kết chuyển đã tính lại cần làm mới"),
 
+    /** Sai thứ tự kỳ, năm đang có chứng từ chưa ghi sổ, lỗ được chuyển vượt mức hoặc quá hạn, thiếu lý do (ADR 0071). */
+    INCOME_TAX_INVALID("MEP-ACC-INCOME-TAX-INVALID", 422, "Chứng từ thuế thu nhập doanh nghiệp không hợp lệ"),
+
+    /** Lợi nhuận trên sổ cái hoặc số thuế đã ghi trong năm đã đổi so với lúc tính chứng từ (ADR 0071). */
+    INCOME_TAX_STALE("MEP-ACC-INCOME-TAX-STALE", 409, "Chứng từ thuế thu nhập doanh nghiệp cần tính lại"),
+
     /** Năm trước chưa kết chuyển xong, năm đang có chứng từ chưa ghi sổ, hoặc không còn gì để chuyển (ADR 0071). */
     PROFIT_TRANSFER_INVALID("MEP-ACC-PROFIT-TRANSFER-INVALID", 422, "Chứng từ chuyển lợi nhuận không hợp lệ"),
 

@@ -45,6 +45,9 @@ public record LegalParamValue(
         HOURS,
 
         /** Số ngày (ví dụ số ngày không hưởng lương làm tháng đó không đóng bảo hiểm). */
-        DAYS
+        DAYS,
+
+        /** Số năm (ví dụ số năm được chuyển lỗ). */
+        YEARS
     }
 }

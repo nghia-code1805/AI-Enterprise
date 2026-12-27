@@ -184,7 +184,9 @@ class FinancialStatementIT {
                         Map.entry("52", "0"),
                         Map.entry("60", "11400000")));
         assertAllZero(b02, "previous");
-        assertThat(b02.get("warnings")).isEmpty();
+        // Thuế ghi bằng phiếu kế toán, không có chứng từ thuế, nên chỉ nhắc (ADR 0071).
+        assertThat(b02.get("warnings")).hasSize(1);
+        assertThat(b02.get("warnings").get(0).get("code").asString()).isEqualTo("INCOME_TAX_MISSING");
 
         JsonNode b03 = statement(company, "B03", "2027-01-01", "2027-03-31");
         assertValues(

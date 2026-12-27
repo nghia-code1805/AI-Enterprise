@@ -49,6 +49,7 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | FIN-SUP-REF | Nhà cung cấp hoàn tiền | 111, 112 | 331 | Đóng khoản nhà cung cấp còn nợ của chứng từ giảm công nợ |
 | FIN-CUS-REF | Trả tiền cho khách hàng | 131 | 111, 112 | Đóng từng khoản doanh nghiệp đang nợ khách: phần dư của phiếu thu, hàng trả lại, giảm giá |
 | FIN-TAX | Nộp thuế | 33311, 33312, 3332, 3333, 3334, 3336, 3337, 3338, 3339 | 111, 112 | Mỗi dòng một loại thuế, một kỳ; thuế TNCN theo bảng lương ở FIN-SAL |
+| INCOME_TAX_RUN | Thuế thu nhập doanh nghiệp theo quý, năm | 82111 (thuế tăng); 3334 (thuế giảm) | 3334; 82111 | Thuế tính lũy kế từ đầu năm, ghi phần chênh so với các chứng từ trước; làm trước khi kết chuyển |
 | ACC-DEP | Khấu hao TSCĐ | 627, 641, 642 | 214 | Theo bộ phận sử dụng tài sản |
 | ASSET_DISPOSAL | Ghi giảm tài sản cố định, chi phí chờ phân bổ (thanh lý, bán, mất, hỏng) | 214; 811 hoặc 1381; 627, 641, 642 | 211, 213; 214; 242 | Khấu hao còn thiếu tới hết tháng ghi giảm ghi trước; phần chưa phân bổ của thẻ 242 vào chi phí của thẻ hoặc 811; gắn hóa đơn bán (711) và chi phí thanh lý (811) để tính lãi, lỗ và trình bày B02, B03 theo số thuần |
 | ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
