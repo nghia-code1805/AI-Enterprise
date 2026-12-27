@@ -394,3 +394,210 @@ Máy M6 50.000.000 + thuế 5.000.000, mã `MAY-06`, ghi tăng 10/06: Nợ 211 5
 ### 32. Đảo chứng từ ghi nhận chi phí 242
 
 Bảo hiểm 12.000.000 + thuế 1.200.000, 12 tháng từ tháng 6. Đảo trước khi phân bổ: 242, 1331, 331 về 0, bảng phân bổ tháng 6 không có thẻ này. Đã phân bổ 1.000.000 thì từ chối.
+
+## Lát 5 – Thuế, chuyển lợi nhuận đầu năm
+
+### 33. Nộp thuế GTGT
+
+Cuối tháng 6 sau khi khấu trừ, 33311 dư Có 20.000.000. Từ 01/07 tới 19/07 bán hàng thêm 8.000.000 thuế đầu ra.
+
+| Việc | Còn phải nộp kỳ `2026-06` | Số dư 33311 (Có) |
+|---|---|---|
+| Trước khi nộp, ngày 20/07 | 20.000.000 | 28.000.000 |
+| Nộp 20.000.000 ngày 20/07 | 0 | 8.000.000 |
+| Lập thêm phiếu 5.000.000 cho kỳ `2026-06` | cảnh báo nộp thừa 5.000.000 | 8.000.000 |
+| Xóa phiếu đó, đảo phiếu 20.000.000 | 20.000.000 | 28.000.000 |
+
+Nếu tháng 6 chưa chạy khấu trừ (đầu ra 50.000.000, đầu vào 30.000.000): còn phải nộp hiện 50.000.000 kèm cảnh báo còn 30.000.000 thuế đầu vào chưa khấu trừ.
+
+Phiếu hai dòng: GTGT kỳ `2026-06` 20.000.000 và tiền chậm nộp (3339) 1.000.000. Nợ 33311 20.000.000, Nợ 3339 1.000.000 / Có 1121 21.000.000. B03 chỉ tiêu 07: −21.000.000, chỉ tiêu 01 không đổi. Đảo cùng tháng thì chỉ tiêu 07 về 0.
+
+### 34. Thuế bốn quý và cả năm
+
+Thuế suất 20%. Điều chỉnh tăng 20.000.000 từ quý 1. Chứng từ năm: điều chỉnh tăng 50.000.000, chuyển lỗ năm 2024 150.000.000.
+
+| Chứng từ | Lợi nhuận lũy kế | Thu nhập tính thuế | Thuế lũy kế | Số ghi | Bút toán |
+|---|---|---|---|---|---|
+| Quý 1 | 300.000.000 | 320.000.000 | 64.000.000 | 64.000.000 | Nợ 82111 / Có 3334 |
+| Quý 2 | −200.000.000 | 0 (tính ra −180.000.000) | 0 | −64.000.000 | Nợ 3334 / Có 82111 |
+| Quý 3 | 200.000.000 | 220.000.000 | 44.000.000 | 44.000.000 | Nợ 82111 / Có 3334 |
+| Quý 4 | 800.000.000 | 820.000.000 | 164.000.000 | 120.000.000 | Nợ 82111 / Có 3334 |
+| Năm | 800.000.000 | 700.000.000 | 140.000.000 | −24.000.000 | Nợ 3334 / Có 82111 |
+
+B02 cả năm: chỉ tiêu 50 là 800.000.000, 51 là 140.000.000, 60 là 660.000.000.
+
+Mức 80%: phải nộp ít nhất 112.000.000 tới 31/01.
+
+| Đã nộp | Tổng bốn quý | Thiếu so với 80% | 3334 sau chứng từ năm |
+|---|---|---|---|
+| Quý 1 64.000.000; quý 4 100.000.000 ngày 28/01 | 164.000.000 | 0 | dư Nợ 24.000.000 |
+| Quý 1 64.000.000; quý 4 40.000.000 ngày 28/01 | 104.000.000 | 8.000.000 | dư Có 36.000.000 |
+| Quý 1 64.000.000; quý 4 100.000.000 ngày 02/02 | 64.000.000 | 48.000.000 | dư Nợ 24.000.000 |
+
+Trước khi nộp quý 4 và trước chứng từ năm, còn phải nộp của kỳ `2026-Q4` là 100.000.000.
+
+### 35. Gợi ý thuế suất
+
+| Doanh thu năm trước (Có 511 + 515 + 711) | Gợi ý |
+|---|---|
+| 511 2.600.000.000, 515 50.000.000, 711 400.000.000; giảm trừ 521 100.000.000 | 3.050.000.000: 17% |
+| Đúng 3.000.000.000 | 15% |
+| Đúng 50.000.000.000 | 17% |
+| 50.000.000.001 | 20% |
+| Sổ bắt đầu từ tháng 4 năm trước, 2.600.000.000 | Không gợi ý (quy ra 12 tháng là 3.466.666.667, kế toán tự chọn 17%) |
+
+Nhập 15% khi gợi ý 17% mà không có lý do thì bị từ chối.
+
+### 36. Giảm thuế và làm tròn
+
+Thu nhập tính thuế 123.456.789, thuế suất 17%.
+
+| Giảm | Thuế |
+|---|---|
+| 0% | 20.987.654 (từ 20.987.654,13) |
+| 30% | 14.691.358 (từ 14.691.357,891) |
+
+### 37. Lỗ được chuyển
+
+Chứng từ năm 2026, thu nhập trước khi trừ lỗ 100.000.000.
+
+| Nhập | Kết quả |
+|---|---|
+| Lỗ 2024 150.000.000 | Từ chối: tối đa 100.000.000 |
+| Lỗ 2021 40.000.000 và 2024 60.000.000 | Nhận, thu nhập tính thuế 0 |
+| Lỗ 2020 10.000.000 | Từ chối: năm cuối được chuyển là 2025 |
+
+Năm 2026 có chứng từ năm ra −90.000.000: số lỗ hệ thống biết là 90.000.000, chuyển được tới hết năm 2031. Năm 2027 chuyển 50.000.000 thì còn 40.000.000; năm 2028 nhập 60.000.000 thì nhận kèm cảnh báo vượt 20.000.000.
+
+### 38. Chuyển lãi và chứng từ bổ sung
+
+Tiếp tình huống 34: 4212 dư Có 660.000.000 ngày 31/12/2026.
+
+| Việc | Bút toán ngày 01/01/2027 | 4212 | 4211 |
+|---|---|---|---|
+| Chuyển | Nợ 4212 / Có 4211 660.000.000 | 0 | 660.000.000 |
+| Mở lại tháng 1 và 12, ghi thêm chi phí 10.000.000 được trừ thuế; chứng từ năm bổ sung −2.000.000; kết chuyển bổ sung −8.000.000 | | −8.000.000 | 660.000.000 |
+| Chuyển bổ sung | Nợ 4211 / Có 4212 8.000.000 | 0 | 652.000.000 |
+
+B01 ngày 31/01/2027, tháng 1 lãi 5.000.000 đã kết chuyển: 421a là 652.000.000, 421b là 5.000.000. Trước chứng từ bổ sung, hai số này cũng đúng như vậy.
+
+### 39. Chuyển lỗ và nhiều tài khoản chi tiết
+
+| Số dư cuối năm trước | Bút toán |
+|---|---|
+| 4212 dư Nợ 90.000.000 | Nợ 4211 / Có 4212 90.000.000 |
+| 42121 dư Có 100.000.000; 42122 dư Nợ 30.000.000 | Nợ 42121 / Có 4211 100.000.000; Nợ 4211 / Có 42122 30.000.000 |
+| 4212 dư Có 100.000.000, kế toán đã ghi tay Nợ 4212 / Có 4211 60.000.000 ngày 05/01 | Nợ 4212 / Có 4211 40.000.000 |
+
+### 40. Khóa tháng 1
+
+| Tình trạng | Khóa tháng 1 |
+|---|---|
+| 4212 cuối năm trước 660.000.000, chưa chuyển | Từ chối, nêu số còn phải chuyển |
+| Chứng từ chuyển đang chờ duyệt | Từ chối, nêu cả hai lý do |
+| Đã chuyển đủ | Được |
+| 4212 cuối năm trước bằng 0 | Được |
+
+## Cổng – `BoSungGateIT`
+
+### A. Thương mại, năm 2026
+
+Doanh nghiệp mới, thuế GTGT 10%, một kho, giá bình quân di động, khấu hao 60 tháng. Mặt hàng A thuộc nhóm hàng hóa (156).
+
+| # | Ngày | Nghiệp vụ |
+|---|---|---|
+| 1 | 01/01 | Góp vốn 2.000.000.000 vào ngân hàng |
+| 2 | 05/01 | Nhận 100 cái × 1.000.000; hóa đơn 100.000.000 + 10.000.000; trả đủ ngày 07/01 |
+| 3 | 08/01 | Vận chuyển 2.000.000 + 200.000 chia vào lần nhận; trả ngày 15/01 |
+| 4 | 10/01 | Trả lại 20 cái, giảm công nợ 20.000.000 + 2.000.000; nhà cung cấp hoàn 22.000.000 ngày 15/01 |
+| 5 | 10/01 | Mua máy 60.000.000 + 6.000.000 bằng hóa đơn mua tài sản; trả ngày 31/01 |
+| 6 | 20/01 | Bán 30 cái × 2.000.000, hóa đơn H1 66.000.000; thu 22/01, đảo 23/01, thu lại 24/01 |
+| 7 | 25/01 | Bán 10 cái, H2 bị từ chối vì sai mã số thuế; sửa mã, hủy, lập lại 22.000.000 ngày 26/01; thu 30/01 |
+| 8 | 27/01 | Bán 10 cái, H3 22.000.000, thu 28/01; thay thế ngày 29/01 bằng đơn giá 1.900.000; trả khách 1.100.000 ngày 30/01 |
+| 9 | Tháng 2–5 | Khấu hao mỗi tháng 1.000.000 vào 642 |
+| 10 | 10/06 | Nhượng bán máy; hóa đơn 50.000.000 + 5.000.000 ngày 15/06, thu đủ |
+| 11 | Mỗi tháng | Khấu trừ GTGT, thuế thu nhập doanh nghiệp cuối quý, kết chuyển, khóa kỳ |
+| 12 | 28/04, 20/07 | Nộp thuế thu nhập doanh nghiệp quý 1; nộp GTGT tháng 6 |
+| 13 | 31/12 | Chứng từ thuế năm: điều chỉnh tăng 2.400.000 |
+| 14 | 01/01/2027 | Chuyển lợi nhuận, khóa tháng 1 |
+
+**Tồn kho và giá vốn**
+
+| Sau khi | Số lượng | Giá trị | Giá vốn 632 |
+|---|---|---|---|
+| Nhận và vận chuyển | 100 | 102.000.000 | 0 |
+| Trả hàng 20 | 80 | 81.600.000 | 400.000 |
+| Bán 50 | 30 | 30.600.000 | 51.400.000 |
+
+Sau dòng 5 của bảng nghiệp vụ và khi trả tiền xong: 3388 và 331 bằng 0.
+
+**Thuế GTGT**
+
+| | Đầu ra | Đầu vào | Khấu trừ | Còn lại |
+|---|---|---|---|---|
+| Tháng 1 | 6.000.000 + 2.000.000 + 1.900.000 = 9.900.000 | 8.200.000 (1331) + 6.000.000 (1332) = 14.200.000 | 9.900.000 | 1332 còn 4.300.000 |
+| Tháng 6 | 5.000.000 | 4.300.000 | 4.300.000 | Phải nộp 700.000 |
+
+**Máy:** hao mòn tới hết tháng 6 là 5.000.000, giá trị còn lại 55.000.000, lỗ nhượng bán 5.000.000. 211 và 214 về 0.
+
+**Thuế thu nhập doanh nghiệp**, thuế suất 15% (năm đầu, nhập kèm lý do)
+
+| Chứng từ | Lợi nhuận lũy kế | Thuế lũy kế | Số ghi |
+|---|---|---|---|
+| Quý 1 | 45.600.000 | 6.840.000 | 6.840.000 |
+| Quý 2 | 37.600.000 | 5.640.000 | −1.200.000 |
+| Quý 3, quý 4 | 37.600.000 | 5.640.000 | 0 |
+| Năm | 37.600.000 + 2.400.000 = 40.000.000 | 6.000.000 | 360.000 |
+
+Đã nộp 6.840.000, trên mức 80% là 4.800.000. 3334 dư Nợ 840.000.
+
+**B02 năm 2026**
+
+| Chỉ tiêu | Số |
+|---|---|
+| Doanh thu bán hàng (01) | 99.000.000 |
+| Giá vốn (11) | 51.400.000 |
+| Lợi nhuận gộp (20) | 47.600.000 |
+| Chi phí quản lý | 5.000.000 |
+| Thu nhập khác (31), chi phí khác (32) | 0; 5.000.000 |
+| Lợi nhuận trước thuế (50) | 37.600.000 |
+| Thuế hiện hành (51) | 6.000.000 |
+| Lợi nhuận sau thuế (60) | 31.600.000 |
+
+**B03 năm 2026**
+
+| Chỉ tiêu | Cách ra | Số |
+|---|---|---|
+| 01 | 66 − 66 + 66 + 22 + 22 − 1,1 (triệu) | 108.900.000 |
+| 02 | −(110 + 2,2 − 22 + 66) (triệu) | −156.200.000 |
+| 05 | Thuế quý 1 | −6.840.000 |
+| 07 | GTGT tháng 6 | −700.000 |
+| 22 | Bán máy | 55.000.000 |
+| 31 | Góp vốn | 2.000.000.000 |
+| 70 | Tiền cuối kỳ | 2.000.160.000 |
+
+**B01 ngày 31/12/2026**
+
+| Tài sản | Số | Nguồn vốn | Số |
+|---|---|---|---|
+| Tiền | 2.000.160.000 | Vốn góp | 2.000.000.000 |
+| Thuế nộp thừa (153) | 840.000 | 421a | 0 |
+| Hàng tồn kho | 30.600.000 | 421b | 31.600.000 |
+| **Cộng** | **2.031.600.000** | **Cộng** | **2.031.600.000** |
+
+Ngày 31/01/2027, tháng 1 không có nghiệp vụ: 421a 31.600.000, 421b 0, tổng không đổi.
+
+**Đối chiếu:** tồn kho với sổ cái lệch 0. Báo cáo lãi gộp: doanh thu 99.000.000, giá vốn theo khách hàng 51.000.000, dòng "Chưa phân bổ" 400.000, đối chiếu với 511 và 632 lệch 0.
+
+### B. Lương, tháng 1/2027
+
+Doanh nghiệp khác, chỉ có `NV01` và `NV02` của [bộ số liệu GĐ 4](../../gd4/data/README.md): thực nhận 17.780.000 và 32.805.000, cộng 50.585.000. Cả hai nhận chuyển khoản.
+
+| Cuối ngày | Nghiệp vụ | 334 trên sổ cái (Có) | Còn phải trả theo nhân sự |
+|---|---|---|---|
+| 31/01 | Bảng lương ghi sổ; chi 50.585.000; ngân hàng trả lại toàn bộ, đảo phiếu; chi lại 50.585.000 | 0 | 0 |
+| 02/02 | Ngân hàng trả lại lương của `NV02` | 0 | 32.805.000 |
+| 03/02 | Phiếu thu hoàn lương 32.805.000 | 32.805.000 | 32.805.000 |
+| 04/02 | Chi lại cho `NV02`, kèm lý do chi muộn | 0 | 0 |
+
+Trong ngày 31/01, ngay sau khi đảo phiếu: cả hai số đều là 50.585.000. Tổng tiền ra trừ tiền vào của lương là 50.585.000.

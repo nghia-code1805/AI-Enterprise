@@ -97,6 +97,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0068](adr/0068-hang-tra-nha-cung-cap-va-chi-phi-mua-hang.md) | Hàng trả nhà cung cấp, đảo hóa đơn mua, chi phí mua hàng (bổ sung lát 2): hai chứng từ gặp nhau ở 3388 theo giá tạm, đảo bằng ảnh bút toán gốc cộng bút toán chia lại giá trị tồn |
 | [0069](adr/0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md) | Hủy, thay thế hóa đơn bán và trả tiền cho khách (bổ sung lát 3): hủy chỉ khi bị từ chối dứt khoát; hóa đơn thay thế đảo bút toán cũ, tiền đã thu đi theo hóa đơn mới; trả khách theo từng khoản đang nợ |
 | [0070](adr/0070-ghi-giam-tai-san-co-dinh-va-chi-phi-cho-phan-bo.md) | Ghi giảm tài sản cố định và chi phí chờ phân bổ (bổ sung lát 4): một chứng từ cho hai loại thẻ, tự ghi nốt khấu hao tháng ghi giảm, hóa đơn gắn sau, báo cáo bù trừ 711 với 811 |
+| [0071](adr/0071-thue-tndn-va-chuyen-loi-nhuan-dau-nam.md) | Thuế thu nhập doanh nghiệp và chuyển lợi nhuận đầu năm (bổ sung lát 5): thuế tính lũy kế từ đầu năm, ghi phần chênh; nộp thuế là một loại phiếu chi; chưa chuyển 4212 sang 4211 thì chưa khóa tháng 1 |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
