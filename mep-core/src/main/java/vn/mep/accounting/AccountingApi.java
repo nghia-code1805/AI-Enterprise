@@ -1,5 +1,7 @@
 package vn.mep.accounting;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,9 +19,22 @@ public interface AccountingApi {
     /** Thẻ tài sản cố định của tenant hiện tại; trống khi không có. */
     Optional<FixedAssetInfo> fixedAsset(UUID fixedAssetId);
 
+    /** Các thẻ tài sản cố định theo id, thiếu thì bỏ qua. */
+    List<FixedAssetInfo> fixedAssets(Collection<UUID> fixedAssetIds);
+
     /** Id thẻ tài sản cố định đang dùng theo mã, không phân biệt hoa thường; cho mẫu nhập. */
     Optional<UUID> fixedAssetIdByCode(String code);
 
-    /** Thẻ tài sản cố định; {@code cancelled} khi hóa đơn mua sinh ra thẻ đã bị đảo (ADR 0068). */
-    record FixedAssetInfo(UUID id, String code, String name, boolean cancelled) {}
+    /** Thẻ tài sản cố định. */
+    record FixedAssetInfo(UUID id, String code, String name, FixedAssetState state) {}
+
+    /** Trạng thái của thẻ tài sản cố định đối với module khác. */
+    enum FixedAssetState {
+        /** Đang dùng. */
+        ACTIVE,
+        /** Hóa đơn mua sinh ra thẻ đã bị đảo (ADR 0068). */
+        CANCELLED,
+        /** Đã thanh lý, nhượng bán hoặc mất (ADR 0070). */
+        DISPOSED
+    }
 }

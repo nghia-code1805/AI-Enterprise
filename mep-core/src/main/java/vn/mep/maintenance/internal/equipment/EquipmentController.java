@@ -11,10 +11,13 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.accounting.AccountingApi.FixedAssetState;
 import vn.mep.maintenance.internal.UsageStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
@@ -50,17 +54,22 @@ public class EquipmentController {
         this.meters = meters;
     }
 
+    /** {@code assetWrittenOff}: chỉ thiết bị đang dùng mà thẻ tài sản đã ghi giảm hoặc đã hủy ({@code status} khi đó không dùng tới). */
     @GetMapping
     public PageResult<EquipmentView> list(
             @RequestParam(required = false) @Nullable UUID orgUnitId,
             @RequestParam(required = false) @Nullable UUID workCenterId,
             @RequestParam(required = false) @Nullable UsageStatus status,
+            @RequestParam(defaultValue = "false") boolean assetWrittenOff,
             @SortableBy(
                             value = {"code", "name", "createdAt"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(orgUnitId, workCenterId, status, pageQuery.toPageable()))
-                .map(EquipmentController::view);
+        Page<Equipment> page = assetWrittenOff
+                ? service.pageOfWrittenOffAssets(orgUnitId, workCenterId, pageQuery.toPageable())
+                : service.page(orgUnitId, workCenterId, status, pageQuery.toPageable());
+        Map<UUID, FixedAssetState> assetStates = service.assetStates(page.getContent());
+        return PageResult.of(page).map(machine -> view(machine, assetStates));
     }
 
     @GetMapping("/{id}")
@@ -74,7 +83,7 @@ public class EquipmentController {
                 service.create(request.code().strip(), request.content().toContent());
         return ResponseEntity.created(URI.create(BASE_PATH + "/" + created.requireId()))
                 .eTag(ETags.of(created))
-                .body(view(created));
+                .body(view(created, service.assetStates(List.of(created))));
     }
 
     @PutMapping("/{id}")
@@ -109,18 +118,20 @@ public class EquipmentController {
         return view(meters.markVoided(id, readingId, request.reason().strip()));
     }
 
-    private static ResponseEntity<EquipmentView> withETag(Equipment machine) {
-        return ResponseEntity.ok().eTag(ETags.of(machine)).body(view(machine));
+    private ResponseEntity<EquipmentView> withETag(Equipment machine) {
+        return ResponseEntity.ok().eTag(ETags.of(machine)).body(view(machine, service.assetStates(List.of(machine))));
     }
 
-    private static EquipmentView view(Equipment machine) {
+    private static EquipmentView view(Equipment machine, Map<UUID, FixedAssetState> assetStates) {
+        UUID asset = machine.getFixedAssetId();
         return new EquipmentView(
                 machine.requireId(),
                 machine.getCode(),
                 machine.getName(),
                 machine.getOrgUnitId(),
                 machine.getWorkCenterId(),
-                machine.getFixedAssetId(),
+                asset,
+                asset == null ? null : assetStates.get(asset),
                 machine.getSerialNo(),
                 machine.getInServiceOn(),
                 machine.getStatus(),
@@ -170,6 +181,7 @@ public class EquipmentController {
             @NotNull @Valid EquipmentContentRequest content,
             @NotNull UsageStatus status) {}
 
+    /** {@code fixedAssetState} khác {@code ACTIVE}: thẻ đã hủy hoặc đã ghi giảm, người phụ trách xem để ngừng dùng thiết bị. */
     public record EquipmentView(
             UUID id,
             String code,
@@ -177,6 +189,7 @@ public class EquipmentController {
             UUID orgUnitId,
             @Nullable UUID workCenterId,
             @Nullable UUID fixedAssetId,
+            @Nullable FixedAssetState fixedAssetState,
             @Nullable String serialNo,
             @Nullable LocalDate inServiceOn,
             UsageStatus status,

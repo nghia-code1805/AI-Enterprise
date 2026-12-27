@@ -68,6 +68,9 @@ public class FixedAssetService {
         if (asset.getStatus() == FixedAssetStatus.CANCELLED) {
             violations.add(new FieldViolation("status", "Thẻ đã hủy vì hóa đơn mua bị đảo, không sửa được."));
         }
+        if (asset.getStatus() == FixedAssetStatus.DISPOSED) {
+            violations.add(new FieldViolation("status", "Thẻ đã ghi giảm, không sửa được."));
+        }
         if (!(expenseAccount.startsWith("627")
                 || expenseAccount.startsWith("641")
                 || expenseAccount.startsWith("642"))) {

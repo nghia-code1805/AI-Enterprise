@@ -291,7 +291,7 @@ public class AllocationRunService {
     /** Phân bổ của mọi thẻ đến hạn trong tháng, theo mã thẻ; rỗng thì báo lỗi. */
     private List<AllocationRunLine.Content> compute(YearMonth period) {
         List<AllocationRunLine.Content> lines = new ArrayList<>();
-        for (DeferredExpense card : cards.findAllOrderByCode()) {
+        for (DeferredExpense card : cards.findActiveOrderByCode()) {
             BigDecimal amount = card.allocationFor(period);
             if (amount.signum() > 0) {
                 lines.add(new AllocationRunLine.Content(
@@ -341,6 +341,11 @@ public class AllocationRunService {
             if (card == null) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]", "Không còn thẻ chi phí chờ phân bổ."));
+            } else if (card.getStatus() == DeferredExpenseStatus.ENDED) {
+                violations.add(new FieldViolation(
+                        "lines[" + (line.getLineNo() - 1) + "]",
+                        "Thẻ " + card.getCode() + " đã kết thúc sớm ngày " + card.getEndedOn()
+                                + "; muốn đảo phân bổ thì đảo chứng từ ghi giảm trước."));
             } else if (card.getAllocatedAmount().compareTo(line.getAllocatedBefore()) != 0) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]",

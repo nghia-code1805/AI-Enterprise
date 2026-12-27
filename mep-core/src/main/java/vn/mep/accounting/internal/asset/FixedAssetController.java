@@ -90,6 +90,8 @@ public class FixedAssetController {
                 asset.getStatus(),
                 asset.getCancelledOn(),
                 asset.getCancelDocId(),
+                asset.getDisposedOn(),
+                asset.getDisposalId(),
                 Objects.requireNonNull(asset.getVersion(), "version"));
     }
 
@@ -120,5 +122,7 @@ public class FixedAssetController {
             FixedAssetStatus status,
             @Nullable LocalDate cancelledOn,
             @Nullable UUID cancelDocId,
+            @Nullable LocalDate disposedOn,
+            @Nullable UUID disposalId,
             long version) {}
 }

@@ -1,9 +1,14 @@
 package vn.mep.maintenance.internal.equipment;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +16,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.AccountingApi;
+import vn.mep.accounting.AccountingApi.FixedAssetInfo;
+import vn.mep.accounting.AccountingApi.FixedAssetState;
 import vn.mep.maintenance.internal.MaintenanceErrorCode;
 import vn.mep.maintenance.internal.MaintenanceLock;
 import vn.mep.maintenance.internal.UsageStatus;
@@ -65,6 +72,35 @@ public class EquipmentService {
     public Page<Equipment> page(
             @Nullable UUID orgUnitId, @Nullable UUID workCenterId, @Nullable UsageStatus status, Pageable pageable) {
         return equipment.page(orgUnitId, workCenterId, status, pageable);
+    }
+
+    /** Thiết bị đang dùng mà thẻ tài sản đã ghi giảm hoặc đã hủy: người phụ trách xem để ngừng dùng (ADR 0070). */
+    @PreAuthorize("hasAuthority('maintenance.equipment:read')")
+    @Transactional(readOnly = true)
+    public Page<Equipment> pageOfWrittenOffAssets(
+            @Nullable UUID orgUnitId, @Nullable UUID workCenterId, Pageable pageable) {
+        List<UUID> writtenOff = accounting.fixedAssets(equipment.assetsInUse()).stream()
+                .filter(card -> card.state() != FixedAssetState.ACTIVE)
+                .map(FixedAssetInfo::id)
+                .toList();
+        return writtenOff.isEmpty()
+                ? Page.empty(pageable)
+                : equipment.pageInUseOfAssets(writtenOff, orgUnitId, workCenterId, pageable);
+    }
+
+    /** Trạng thái thẻ tài sản của các thiết bị, theo id thẻ. */
+    @PreAuthorize("hasAuthority('maintenance.equipment:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, FixedAssetState> assetStates(Collection<Equipment> machines) {
+        Set<UUID> ids = new HashSet<>();
+        for (Equipment machine : machines) {
+            UUID asset = machine.getFixedAssetId();
+            if (asset != null) {
+                ids.add(asset);
+            }
+        }
+        return accounting.fixedAssets(ids).stream()
+                .collect(Collectors.toMap(FixedAssetInfo::id, FixedAssetInfo::state));
     }
 
     @PreAuthorize("hasAuthority('maintenance.equipment:read')")
@@ -128,15 +164,19 @@ public class EquipmentService {
             violations.add(new FieldViolation("orgUnitId", "Đơn vị không có hoặc đã ngừng dùng."));
         }
         UUID asset = content.fixedAssetId();
-        // Thẻ bị hủy sau khi đã gắn thì giữ nguyên (ADR 0068, TK-135); chỉ chặn gắn mới.
+        // Thẻ bị hủy hoặc ghi giảm sau khi đã gắn thì giữ nguyên (ADR 0068, 0070); chỉ chặn gắn mới.
         if (asset != null && (current == null || !asset.equals(current.getFixedAssetId()))) {
             accounting
                     .fixedAsset(asset)
                     .ifPresentOrElse(
                             card -> {
-                                if (card.cancelled()) {
+                                if (card.state() != FixedAssetState.ACTIVE) {
                                     violations.add(new FieldViolation(
-                                            "fixedAssetId", "Thẻ tài sản cố định " + card.code() + " đã hủy."));
+                                            "fixedAssetId",
+                                            "Thẻ tài sản cố định " + card.code()
+                                                    + (card.state() == FixedAssetState.CANCELLED
+                                                            ? " đã hủy."
+                                                            : " đã ghi giảm.")));
                                 }
                             },
                             () -> violations.add(

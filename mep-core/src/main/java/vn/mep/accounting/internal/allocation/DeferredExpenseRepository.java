@@ -22,8 +22,10 @@ interface DeferredExpenseRepository extends JpaRepository<DeferredExpense, UUID>
     @Query("select d from DeferredExpense d where d.id in :ids order by d.id")
     List<DeferredExpense> findAllForUpdate(@Param("ids") Collection<UUID> ids);
 
-    @Query("select d from DeferredExpense d order by d.code")
-    List<DeferredExpense> findAllOrderByCode();
+    /** Thẻ đang phân bổ, theo mã. */
+    @Query(
+            "select d from DeferredExpense d where d.status = vn.mep.accounting.internal.allocation.DeferredExpenseStatus.ACTIVE order by d.code")
+    List<DeferredExpense> findActiveOrderByCode();
 
     @Query("select d from DeferredExpense d where d.orgUnitId = :orgUnitId")
     Page<DeferredExpense> findByOrgUnit(@Param("orgUnitId") UUID orgUnitId, Pageable pageable);

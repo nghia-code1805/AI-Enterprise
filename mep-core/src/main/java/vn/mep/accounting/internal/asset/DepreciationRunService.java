@@ -347,6 +347,11 @@ public class DepreciationRunService {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]",
                         "Thẻ " + asset.getCode() + " đã hủy vì hóa đơn mua bị đảo."));
+            } else if (asset.getStatus() == FixedAssetStatus.DISPOSED) {
+                violations.add(new FieldViolation(
+                        "lines[" + (line.getLineNo() - 1) + "]",
+                        "Thẻ " + asset.getCode() + " đã ghi giảm ngày " + asset.getDisposedOn()
+                                + "; muốn đảo khấu hao thì đảo chứng từ ghi giảm trước."));
             } else if (asset.getAccumulatedDepreciation().compareTo(line.getAccumulatedBefore()) != 0) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]",

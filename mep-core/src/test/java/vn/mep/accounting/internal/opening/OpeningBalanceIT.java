@@ -273,6 +273,9 @@ class OpeningBalanceIT {
         assertThat(inTenant(company, () -> ledger.post(posting(company, "2027-02-02"))))
                 .isNotNull();
 
+        openingCardsAreWrittenOffAndComeBackWithTheirOpeningFigures(
+                company, asset.get("id").asString(), card.get("id").asString());
+
         // Cách ly tenant: tenant khác không thấy chứng từ.
         Company other = company();
         mvc.perform(get(BASE + "/" + id).with(other.as(READER))).andExpect(status().isNotFound());
@@ -325,6 +328,54 @@ class OpeningBalanceIT {
     }
 
     // ---------------------------------------------------------------- công cụ
+
+    /** Ghi giảm thẻ đầu kỳ (ADR 0070): khấu hao từ tháng chuyển đổi, đảo thì hao mòn mốc còn nguyên. */
+    private void openingCardsAreWrittenOffAndComeBackWithTheirOpeningFigures(Company company, String asset, String tool)
+            throws Exception {
+        String base = "/api/asset-disposals";
+        String body = "{\"orgUnitId\":\"" + company.orgUnit()
+                + "\",\"docDate\":\"%s\",\"kind\":\"SCRAP\",\"reason\":\"Máy hỏng không sửa được\",\"minutesNo\":\"BB-1\","
+                + "\"minutesDate\":\"2027-01-20\",\"lines\":[{\"fixedAssetId\":\"" + asset
+                + "\"},{\"deferredExpenseId\":\"" + tool + "\"}]}";
+        RequestPostProcessor maker = company.as("accounting.asset-disposal:create");
+        mvc.perform(postJson(base, body.formatted("2027-01-25")).with(maker))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errors.length()").value(2));
+        JsonNode disposal =
+                read(mvc.perform(postJson(base, body.formatted("2027-02-03")).with(maker))
+                        .andExpect(status().isCreated()));
+        assertThat(disposal.get("totalDepreciation").asString()).isEqualTo("10000000");
+        assertThat(disposal.get("totalWrittenOff").asString()).isEqualTo("476000000");
+        postDisposal(company, base + "/" + disposal.get("id").asString());
+
+        JsonNode reversal = read(mvc.perform(postJson(
+                                base + "/" + disposal.get("id").asString() + "/reverse",
+                                "{\"reason\":\"Lập nhầm chứng từ ghi giảm\"}")
+                        .with(maker))
+                .andExpect(status().isCreated()));
+        postDisposal(company, base + "/" + reversal.get("id").asString());
+        mvc.perform(get("/api/fixed-assets/" + asset).with(company.as(READER)))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.accumulatedDepreciation").value("150000000"))
+                .andExpect(jsonPath("$.openingAccumulated").value("150000000"));
+        mvc.perform(get("/api/deferred-expenses/" + tool).with(company.as(READER)))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.remainingAmount").value("36000000"));
+    }
+
+    private void postDisposal(Company company, String path) throws Exception {
+        MvcResult waiting = mvc.perform(
+                        postJson(path + "/submit", "{}").with(company.as("accounting.asset-disposal:create")))
+                .andExpect(status().isOk())
+                .andReturn();
+        mvc.perform(postJson(path + "/approve", "{}")
+                        .header(
+                                "If-Match",
+                                Objects.requireNonNull(waiting.getResponse().getHeader("ETag")))
+                        .with(company.as("accounting.asset-disposal:approve")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"));
+    }
 
     private Company company() throws Exception {
         UUID tenant = TenantFixtures.newTenant();

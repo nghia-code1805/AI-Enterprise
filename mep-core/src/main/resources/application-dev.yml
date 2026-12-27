@@ -85,6 +85,8 @@ mep:
         - accounting.asset-acquisition:create
         - accounting.depreciation:read
         - accounting.depreciation:create
+        - accounting.asset-disposal:read
+        - accounting.asset-disposal:create
         - accounting.deferred-expense:read
         - accounting.deferred-expense:update
         - accounting.expense-recognition:read
@@ -148,6 +150,8 @@ mep:
         - accounting.asset-acquisition:approve
         - accounting.depreciation:read
         - accounting.depreciation:approve
+        - accounting.asset-disposal:read
+        - accounting.asset-disposal:approve
         - accounting.deferred-expense:read
         - accounting.expense-recognition:read
         - accounting.expense-recognition:approve

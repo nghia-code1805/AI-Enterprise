@@ -85,6 +85,9 @@ public class DeferredExpenseController {
                 card.getPeriods(),
                 card.getAllocationStart(),
                 card.getRecognitionId(),
+                card.getStatus(),
+                card.getEndedOn(),
+                card.getDisposalId(),
                 Objects.requireNonNull(card.getVersion(), "version"));
     }
 
@@ -107,5 +110,8 @@ public class DeferredExpenseController {
             int periods,
             LocalDate allocationStart,
             @Nullable UUID recognitionId,
+            DeferredExpenseStatus status,
+            @Nullable LocalDate endedOn,
+            @Nullable UUID disposalId,
             long version) {}
 }

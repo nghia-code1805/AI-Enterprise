@@ -459,30 +459,100 @@ class MaintenanceCostIT {
     }
 
     @Test
+    void aMachineWhoseAssetWasWrittenOffIsListedForItsKeeper() {
+        Company c = company();
+        LocalDate day = LocalDate.now(clock);
+        String invoice = "/api/supplier-invoices/" + assetInvoice(c, day).text("id");
+        approveInvoice(c, invoice);
+        processor.processBatch();
+        UUID card = onlyAssetCard(c);
+        String content =
+                "{\"name\":\"Máy phay\",\"orgUnitId\":\"" + c.workshop() + "\",\"fixedAssetId\":\"" + card + "\"}";
+        Reply machine = technician(c, postJson("/api/equipment", "{\"code\":\"M2\",\"content\":" + content + "}"));
+        assertThat(machine.text("fixedAssetState")).isEqualTo("ACTIVE");
+        assertThat(technician(c, get("/api/equipment?assetWrittenOff=true"))
+                        .body()
+                        .path("items"))
+                .isEmpty();
+
+        Reply disposal = scrap(c, day, card);
+        assertThat(disposal.status()).as(disposal.body().toString()).isEqualTo(201);
+        String path = "/api/asset-disposals/" + disposal.text("id");
+        Reply waiting = call(c, keeper, postJson(path + "/submit", "{}"), "accounting.asset-disposal:create");
+        Reply posted = call(
+                c,
+                chiefKeeper,
+                postJson(path + "/approve", "{}").header("If-Match", Objects.requireNonNull(waiting.etag())),
+                "accounting.asset-disposal:approve");
+        assertThat(posted.text("status")).as(posted.body().toString()).isEqualTo("POSTED");
+
+        // Chỉ báo, không tự ngừng thiết bị; thẻ không gắn được cho máy khác.
+        Reply listed = technician(c, get("/api/equipment?assetWrittenOff=true"));
+        assertThat(listed.body().path("items")).hasSize(1);
+        assertThat(listed.body().path("items").get(0).path("code").asString()).isEqualTo("M2");
+        assertThat(listed.body().path("items").get(0).path("fixedAssetState").asString())
+                .isEqualTo("DISPOSED");
+        assertThat(technician(c, get("/api/equipment/" + machine.text("id"))).text("status"))
+                .isEqualTo("ACTIVE");
+        assertThat(technician(c, postJson("/api/equipment", "{\"code\":\"M3\",\"content\":" + content + "}"))
+                        .error())
+                .contains("fixedAssetId", "đã ghi giảm");
+        assertThat(reverseInvoice(c, invoice).error()).contains("đã ghi giảm");
+    }
+
+    @Test
+    void anAssetIsEitherWrittenOffOrCancelledWithItsInvoiceNeverBoth() {
+        Company c = company();
+        LocalDate day = LocalDate.now(clock);
+        String invoice = "/api/supplier-invoices/" + assetInvoice(c, day).text("id");
+        approveInvoice(c, invoice);
+        processor.processBatch();
+        UUID card = onlyAssetCard(c);
+        String path = "/api/asset-disposals/" + scrap(c, day, card).text("id");
+        String etag = Objects.requireNonNull(
+                call(c, keeper, postJson(path + "/submit", "{}"), "accounting.asset-disposal:create")
+                        .etag());
+        // Phiếu đảo đã duyệt, bút toán đảo còn chờ ở outbox.
+        approveInvoice(c, "/api/supplier-invoices/" + reverseInvoice(c, invoice).text("id"));
+
+        AtomicInteger turn = new AtomicInteger();
+        List<Concurrency.Outcome<String>> outcomes = Concurrency.runTogether(2, Duration.ofSeconds(60), () -> {
+            if (turn.getAndIncrement() == 0) {
+                processor.processBatch();
+                return "";
+            }
+            return call(
+                            c,
+                            chiefKeeper,
+                            postJson(path + "/approve", "{}").header("If-Match", etag),
+                            "accounting.asset-disposal:approve")
+                    .text("status");
+        });
+        assertThat(outcomes).allMatch(Concurrency.Outcome::isSuccess);
+        boolean disposed = outcomes.stream().anyMatch(outcome -> "POSTED".equals(outcome.value()));
+        assertThat(inTenantOne(c, "select status from acc.fixed_asset")).isEqualTo(disposed ? "DISPOSED" : "CANCELLED");
+        assertThat(inTenantOne(c, "select status from acc.posting_event where event_code = 'FA-ACQ-REV'"))
+                .isEqualTo(disposed ? "ERROR" : "POSTED");
+        assertThat(inTenantOne(
+                        c, "select sum(debit - credit)::text from acc.journal_line where account_code like '211%'"))
+                .isEqualTo("0");
+    }
+
+    private String inTenantOne(Company c, String sql) {
+        return Objects.requireNonNull(AsTenantUser.call(
+                c.tenant(),
+                () -> tx.execute(s -> jdbc.sql(sql).query(String.class).single())));
+    }
+
+    @Test
     void aMachineKeepsTheCardOfAReversedInvoiceButANewOneCannotTakeIt() {
         Company c = company();
         LocalDate day = LocalDate.now(clock);
-        Reply draft = call(
-                c,
-                keeper,
-                postJson(
-                        "/api/supplier-invoices",
-                        "{\"kind\":\"ASSET\",\"orgUnitId\":\"" + c.factory() + "\",\"docDate\":\"" + day
-                                + "\",\"supplierId\":\"" + c.supplier() + "\",\"invoiceNo\":\"TS-1\",\"invoiceDate\":\""
-                                + day + "\",\"description\":\"Mua máy\",\"assetLines\":[{\"assetName\":\"Máy phay\","
-                                + "\"assetOrgUnitId\":\"" + c.workshop() + "\",\"assetAccount\":\"211\","
-                                + "\"accumulatedAccount\":\"2141\",\"expenseAccount\":\"6274\",\"usefulLifeMonths\":60,"
-                                + "\"inServiceDate\":\"" + day
-                                + "\",\"amount\":\"120000000\",\"vatCategory\":\"STANDARD\"}]}"),
-                ACCOUNTANT);
+        Reply draft = assetInvoice(c, day);
         String invoice = "/api/supplier-invoices/" + draft.text("id");
         approveInvoice(c, invoice);
         processor.processBatch();
-        UUID card = Objects.requireNonNull(AsTenantUser.call(
-                c.tenant(),
-                () -> tx.execute(s -> jdbc.sql("select id from acc.fixed_asset")
-                        .query(UUID.class)
-                        .single())));
+        UUID card = onlyAssetCard(c);
         String content =
                 "{\"name\":\"Máy phay\",\"orgUnitId\":\"" + c.workshop() + "\",\"fixedAssetId\":\"" + card + "\"}";
         Reply machine = technician(c, postJson("/api/equipment", "{\"code\":\"M2\",\"content\":" + content + "}"));
@@ -502,6 +572,42 @@ class MaintenanceCostIT {
                         "{\"content\":" + content.replace("Máy phay", "Máy phay cũ") + ",\"status\":\"ACTIVE\"}"));
         assertThat(kept.status()).as(kept.body().toString()).isEqualTo(200);
         assertThat(kept.text("fixedAssetId")).isEqualTo(card.toString());
+    }
+
+    private Reply scrap(Company c, LocalDate day, UUID card) {
+        return call(
+                c,
+                keeper,
+                postJson(
+                        "/api/asset-disposals",
+                        "{\"orgUnitId\":\"" + c.factory() + "\",\"docDate\":\"" + day
+                                + "\",\"kind\":\"SCRAP\",\"reason\":\"Máy hỏng không sửa được\",\"minutesNo\":\"BB-1\","
+                                + "\"minutesDate\":\"" + day + "\",\"lines\":[{\"fixedAssetId\":\"" + card + "\"}]}"),
+                "accounting.asset-disposal:create");
+    }
+
+    private Reply assetInvoice(Company c, LocalDate day) {
+        return call(
+                c,
+                keeper,
+                postJson(
+                        "/api/supplier-invoices",
+                        "{\"kind\":\"ASSET\",\"orgUnitId\":\"" + c.factory() + "\",\"docDate\":\"" + day
+                                + "\",\"supplierId\":\"" + c.supplier() + "\",\"invoiceNo\":\"TS-1\",\"invoiceDate\":\""
+                                + day + "\",\"description\":\"Mua máy\",\"assetLines\":[{\"assetName\":\"Máy phay\","
+                                + "\"assetOrgUnitId\":\"" + c.workshop() + "\",\"assetAccount\":\"211\","
+                                + "\"accumulatedAccount\":\"2141\",\"expenseAccount\":\"6274\",\"usefulLifeMonths\":60,"
+                                + "\"inServiceDate\":\"" + day
+                                + "\",\"amount\":\"120000000\",\"vatCategory\":\"STANDARD\"}]}"),
+                ACCOUNTANT);
+    }
+
+    private UUID onlyAssetCard(Company c) {
+        return Objects.requireNonNull(AsTenantUser.call(
+                c.tenant(),
+                () -> tx.execute(s -> jdbc.sql("select id from acc.fixed_asset")
+                        .query(UUID.class)
+                        .single())));
     }
 
     private Reply reverseInvoice(Company c, String path) {

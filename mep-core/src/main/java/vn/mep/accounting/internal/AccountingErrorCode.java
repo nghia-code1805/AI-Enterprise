@@ -120,6 +120,12 @@ public enum AccountingErrorCode implements ErrorCode {
      */
     DEPRECIATION_STALE("MEP-ACC-DEPRECIATION-STALE", 409, "Khấu hao đã tính lại cần làm mới"),
 
+    /** Chứng từ ghi giảm không hợp lệ: thẻ không còn dùng, ngày trước ngày ghi nhận, đã khấu hao tháng sau, tài khoản sai (ADR 0070). */
+    ASSET_DISPOSAL_INVALID("MEP-ACC-ASSET-DISPOSAL-INVALID", 422, "Chứng từ ghi giảm không hợp lệ"),
+
+    /** Thẻ đã đổi so với lúc tính chứng từ ghi giảm (ADR 0070). */
+    ASSET_DISPOSAL_STALE("MEP-ACC-ASSET-DISPOSAL-STALE", 409, "Chứng từ ghi giảm cần tính lại"),
+
     /**
      * Chứng từ ghi nhận chi phí chờ phân bổ hoặc thẻ không hợp lệ (ADR 0039): tài khoản sai nhóm (chờ phân bổ 242, chi phí 627/641/642,
      * thuế 133), thiếu tài khoản thuế khi có thuế, số tháng ngoài khoảng cho phép.

@@ -49,6 +49,7 @@ Mỗi sự kiện nghiệp vụ được ánh xạ sang bút toán theo hệ th�
 | FIN-SUP-REF | Nhà cung cấp hoàn tiền | 111, 112 | 331 | Đóng khoản nhà cung cấp còn nợ của chứng từ giảm công nợ |
 | FIN-CUS-REF | Trả tiền cho khách hàng | 131 | 111, 112 | Đóng từng khoản doanh nghiệp đang nợ khách: phần dư của phiếu thu, hàng trả lại, giảm giá |
 | ACC-DEP | Khấu hao TSCĐ | 627, 641, 642 | 214 | Theo bộ phận sử dụng tài sản |
+| ASSET_DISPOSAL | Ghi giảm tài sản cố định, chi phí chờ phân bổ (thanh lý, bán, mất, hỏng) | 214; 811 hoặc 1381; 627, 641, 642 | 211, 213; 214; 242 | Khấu hao còn thiếu tới hết tháng ghi giảm ghi trước; phần chưa phân bổ của thẻ 242 vào chi phí của thẻ hoặc 811 |
 | ACC-ALLOC | Phân bổ chi phí chờ phân bổ | 627, 641, 642 | 242 | TT99 đổi tên 242 thành "Chi phí chờ phân bổ" |
 | ACC-VAT | Khấu trừ thuế GTGT cuối tháng | 3331 | 133 | |
 | ACC-FX | Đánh giá lại ngoại tệ | 413 | 515 hoặc 635 | Kết chuyển chênh lệch sau khi đánh giá lại |

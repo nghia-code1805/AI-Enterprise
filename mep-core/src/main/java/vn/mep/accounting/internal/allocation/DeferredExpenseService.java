@@ -62,6 +62,9 @@ public class DeferredExpenseService {
         DeferredExpense card = find(id);
         ETags.requireVersion(card, expectedVersion);
         List<FieldViolation> violations = new ArrayList<>();
+        if (card.getStatus() == DeferredExpenseStatus.ENDED) {
+            violations.add(new FieldViolation("status", "Thẻ đã kết thúc sớm, không sửa được."));
+        }
         if (!DeferredExpenseRecognitionService.isExpenseAccount(expenseAccount)) {
             violations.add(new FieldViolation(
                     "expenseAccount", "Chi phí phân bổ phải là tài khoản bắt đầu bằng 627, 641, 642."));

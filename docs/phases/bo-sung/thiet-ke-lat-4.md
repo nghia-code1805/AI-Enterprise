@@ -71,7 +71,7 @@ Lúc trình và mỗi lần duyệt, số tính lại phải trùng (`409 MEP-AC
 
 Không đảo được (`409 MEP-ACC-NOT-REVERSIBLE`) khi:
 
-- Đã có bảng khấu hao (hoặc phân bổ, với thẻ 242) **ghi sổ sau** chứng từ ghi giảm và còn hiệu lực. Đảo bảng đó trước, rồi chạy lại.
+- Đã có bảng khấu hao (hoặc phân bổ, với thẻ 242) còn hiệu lực của một tháng mà thẻ, khi dùng lại, vẫn phải khấu hao: bảng đó không có phần của thẻ. Đảo bảng đó trước, rồi chạy lại.
 - Còn hóa đơn đang gắn. Gỡ trước.
 
 ## 6. Hóa đơn bán và chi phí thanh lý (TS-3)

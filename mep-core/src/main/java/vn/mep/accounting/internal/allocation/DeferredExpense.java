@@ -2,6 +2,8 @@ package vn.mep.accounting.internal.allocation;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -90,6 +92,17 @@ public class DeferredExpense extends TenantEntity {
     @Column(name = "source_doc_id", updatable = false)
     private @Nullable UUID sourceDocId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private DeferredExpenseStatus status = DeferredExpenseStatus.ACTIVE;
+
+    @Column(name = "ended_on")
+    private @Nullable LocalDate endedOn;
+
+    /** Chứng từ ghi giảm đang có hiệu lực. */
+    @Column(name = "disposal_id")
+    private @Nullable UUID disposalId;
+
     /** Dành cho JPA. */
     protected DeferredExpense() {
         this.code = "";
@@ -143,9 +156,41 @@ public class DeferredExpense extends TenantEntity {
         this.allocatedAmount = updated;
     }
 
+    /** Kết thúc sớm: phần chưa phân bổ đã vào chi phí một lần, thẻ ra khỏi bảng phân bổ (ADR 0070). */
+    void end(LocalDate on, UUID docId) {
+        if (status != DeferredExpenseStatus.ACTIVE) {
+            throw new IllegalStateException("Thẻ " + code + " không còn phân bổ, không kết thúc được.");
+        }
+        this.status = DeferredExpenseStatus.ENDED;
+        this.endedOn = on;
+        this.disposalId = docId;
+    }
+
+    /** Đảo chứng từ ghi giảm {@code docId}: thẻ phân bổ tiếp phần còn lại. */
+    void restore(UUID docId) {
+        if (status != DeferredExpenseStatus.ENDED || !docId.equals(disposalId)) {
+            throw new IllegalStateException("Thẻ " + code + " không do chứng từ " + docId + " kết thúc.");
+        }
+        this.status = DeferredExpenseStatus.ACTIVE;
+        this.endedOn = null;
+        this.disposalId = null;
+    }
+
     /** Số phân bổ của tháng {@code period} theo lịch, trừ phần đã ghi sổ (cùng công thức với khấu hao đường thẳng). */
     BigDecimal allocationFor(YearMonth period) {
         return DepreciationSchedule.amountFor(totalAmount, allocatedAmount, periods, allocationStart, period);
+    }
+
+    public DeferredExpenseStatus getStatus() {
+        return status;
+    }
+
+    public @Nullable LocalDate getEndedOn() {
+        return endedOn;
+    }
+
+    public @Nullable UUID getDisposalId() {
+        return disposalId;
     }
 
     public String getCode() {
@@ -191,5 +236,14 @@ public class DeferredExpense extends TenantEntity {
 
     public @Nullable UUID getRecognitionId() {
         return recognitionId;
+    }
+
+    /** Loại chứng từ của module khác sinh ra thẻ (phiếu xuất dùng chung), nếu có. */
+    public @Nullable String getSourceDocType() {
+        return sourceDocType;
+    }
+
+    public @Nullable UUID getSourceDocId() {
+        return sourceDocId;
     }
 }

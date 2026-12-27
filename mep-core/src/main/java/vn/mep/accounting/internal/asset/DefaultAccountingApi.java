@@ -1,5 +1,7 @@
 package vn.mep.accounting.internal.asset;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,14 +23,23 @@ class DefaultAccountingApi implements AccountingApi {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<FixedAssetInfo> fixedAsset(UUID fixedAssetId) {
-        return jdbc.sql("select id, code, name, status = 'CANCELLED' as cancelled from acc.fixed_asset where id = :id")
-                .param("id", fixedAssetId)
+        return fixedAssets(List.of(fixedAssetId)).stream().findFirst();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<FixedAssetInfo> fixedAssets(Collection<UUID> fixedAssetIds) {
+        if (fixedAssetIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("select id, code, name, status from acc.fixed_asset where id in (:ids)")
+                .param("ids", fixedAssetIds)
                 .query((rs, row) -> new FixedAssetInfo(
                         rs.getObject("id", UUID.class),
                         rs.getString("code"),
                         rs.getString("name"),
-                        rs.getBoolean("cancelled")))
-                .optional();
+                        FixedAssetState.valueOf(rs.getString("status"))))
+                .list();
     }
 
     @Override

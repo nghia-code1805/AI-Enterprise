@@ -17,7 +17,7 @@ import vn.mep.platform.kernel.BusinessException;
 import vn.mep.purchasing.events.SupplierInvoiceReversed;
 
 /**
- * Hủy thẻ tài sản cố định của hóa đơn mua bị đảo (FA-ACQ-REV, ADR 0068), cùng transaction với bút toán đảo. Khấu hao chạy chen giữa lúc duyệt
+ * Hủy thẻ tài sản cố định của hóa đơn mua bị đảo (FA-ACQ-REV, ADR 0068), cùng transaction với bút toán đảo. Khấu hao hoặc ghi giảm chen giữa lúc duyệt
  * và lúc hạch toán thì sự kiện vào hàng đợi lỗi.
  */
 @Component
@@ -42,12 +42,13 @@ class CancelledAssetCards implements PostingFollowUp {
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<BusinessException> problemsOf(PostingEnvelope envelope, JsonNode payload) {
         return locked(envelope).stream()
-                .filter(FixedAsset::isDepreciated)
+                .filter(card -> card.getStatus() == FixedAssetStatus.DISPOSED || card.isDepreciated())
                 .findFirst()
-                .map(card -> new BusinessException(
-                        AccountingErrorCode.REVERSAL_BLOCKED,
-                        "Thẻ tài sản " + card.getCode()
-                                + " đã khấu hao sau khi duyệt phiếu đảo. Đảo chứng từ khấu hao rồi hạch toán lại."));
+                .map(
+                        card -> new BusinessException(
+                                AccountingErrorCode.REVERSAL_BLOCKED,
+                                "Thẻ tài sản " + card.getCode()
+                                        + " đã khấu hao hoặc ghi giảm sau khi duyệt phiếu đảo. Đảo chứng từ đó rồi hạch toán lại."));
     }
 
     @Override

@@ -1,5 +1,7 @@
 package vn.mep.maintenance.internal.equipment;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +23,19 @@ public interface EquipmentRepository extends JpaRepository<Equipment, UUID> {
             @Param("workCenterId") @Nullable UUID workCenterId,
             @Param("status") @Nullable UsageStatus status,
             Pageable pageable);
+
+    @Query(
+            "select e from Equipment e where e.status = 'ACTIVE' and e.fixedAssetId in :assets"
+                    + " and (:orgUnitId is null or e.orgUnitId = :orgUnitId) and (:workCenterId is null or e.workCenterId = :workCenterId)")
+    Page<Equipment> pageInUseOfAssets(
+            @Param("assets") Collection<UUID> assets,
+            @Param("orgUnitId") @Nullable UUID orgUnitId,
+            @Param("workCenterId") @Nullable UUID workCenterId,
+            Pageable pageable);
+
+    /** Thẻ tài sản của mọi thiết bị đang dùng. */
+    @Query("select distinct e.fixedAssetId from Equipment e where e.status = 'ACTIVE' and e.fixedAssetId is not null")
+    List<UUID> assetsInUse();
 
     @Query("select e from Equipment e where lower(e.code) = lower(:code)")
     Optional<Equipment> ofCode(@Param("code") String code);

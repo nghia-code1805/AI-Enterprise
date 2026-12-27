@@ -118,6 +118,13 @@ public class FixedAsset extends TenantEntity {
     @Column(name = "cancel_doc_id")
     private @Nullable UUID cancelDocId;
 
+    @Column(name = "disposed_on")
+    private @Nullable LocalDate disposedOn;
+
+    /** Chứng từ ghi giảm đang có hiệu lực. */
+    @Column(name = "disposal_id")
+    private @Nullable UUID disposalId;
+
     /** Dành cho JPA. */
     protected FixedAsset() {
         this.code = "";
@@ -195,19 +202,46 @@ public class FixedAsset extends TenantEntity {
 
     /** Hủy thẻ vì hóa đơn mua sinh ra nó bị đảo; người gọi đã kiểm thẻ chưa khấu hao. */
     void cancel(LocalDate on, UUID docId) {
-        if (status == FixedAssetStatus.CANCELLED || isDepreciated()) {
-            throw new IllegalStateException("Thẻ " + code + " đã hủy hoặc đã khấu hao, không hủy được.");
+        if (status != FixedAssetStatus.ACTIVE || isDepreciated()) {
+            throw new IllegalStateException("Thẻ " + code + " không còn dùng hoặc đã khấu hao, không hủy được.");
         }
         this.status = FixedAssetStatus.CANCELLED;
         this.cancelledOn = on;
         this.cancelDocId = docId;
     }
 
+    /** Ghi giảm thẻ: cộng khấu hao còn thiếu tới tháng ghi giảm rồi ra khỏi bảng khấu hao (ADR 0070). */
+    void dispose(LocalDate on, UUID docId, BigDecimal missingDepreciation) {
+        if (status != FixedAssetStatus.ACTIVE) {
+            throw new IllegalStateException("Thẻ " + code + " không còn dùng, không ghi giảm được.");
+        }
+        addDepreciation(missingDepreciation);
+        this.status = FixedAssetStatus.DISPOSED;
+        this.disposedOn = on;
+        this.disposalId = docId;
+    }
+
+    /** Đảo chứng từ ghi giảm {@code docId}: thẻ dùng lại với đúng hao mòn trước khi ghi giảm. */
+    void restore(UUID docId, BigDecimal missingDepreciation) {
+        if (status != FixedAssetStatus.DISPOSED || !docId.equals(disposalId)) {
+            throw new IllegalStateException("Thẻ " + code + " không do chứng từ " + docId + " ghi giảm.");
+        }
+        removeDepreciation(missingDepreciation);
+        this.status = FixedAssetStatus.ACTIVE;
+        this.disposedOn = null;
+        this.disposalId = null;
+    }
+
     /** Khấu hao của tháng {@code period} theo lịch, trừ phần đã ghi sổ. */
     BigDecimal depreciationFor(YearMonth period) {
+        return depreciationFor(period, accumulatedDepreciation);
+    }
+
+    /** Như {@link #depreciationFor(YearMonth)} nếu hao mòn đã ghi sổ là {@code accumulated}. */
+    BigDecimal depreciationFor(YearMonth period, BigDecimal accumulated) {
         return DepreciationSchedule.amountFor(
                 originalCost.subtract(openingAccumulated),
-                accumulatedDepreciation.subtract(openingAccumulated),
+                accumulated.subtract(openingAccumulated),
                 usefulLifeMonths,
                 depreciationStart,
                 period);
@@ -223,6 +257,14 @@ public class FixedAsset extends TenantEntity {
 
     public @Nullable UUID getCancelDocId() {
         return cancelDocId;
+    }
+
+    public @Nullable LocalDate getDisposedOn() {
+        return disposedOn;
+    }
+
+    public @Nullable UUID getDisposalId() {
+        return disposalId;
     }
 
     public String getCode() {
