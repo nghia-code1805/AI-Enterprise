@@ -41,8 +41,8 @@ Bản yêu cầu và các điểm cần chốt: [bo-sung/yeu-cau.md](bo-sung/yeu
 - [x] Trả lại tiền cho khách bằng phiếu chi (bổ sung lát 3)
 - [x] Hủy hóa đơn bán bị từ chối phát hành; hóa đơn thay thế (NĐ 254/2026, TT 91/2026) (bổ sung lát 3)
 - [x] Thanh lý, nhượng bán tài sản cố định; đảo chứng từ ghi tăng tài sản và ghi nhận chi phí 242 (bổ sung lát 4)
-- [ ] Nộp thuế GTGT bằng phiếu chi; tính thuế TNDN
-- [ ] Chuyển 4212 sang 4211 đầu năm
+- [x] Nộp thuế GTGT bằng phiếu chi; tính thuế TNDN (bổ sung lát 5)
+- [x] Chuyển 4212 sang 4211 đầu năm (bổ sung lát 5)
 - [x] Chi phí mua hàng (vận chuyển, bốc dỡ) cộng vào giá trị tồn (bổ sung lát 2)
 - [x] Hủy tạm ứng lương đã duyệt
 

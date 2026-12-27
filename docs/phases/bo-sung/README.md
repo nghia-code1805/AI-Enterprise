@@ -1,6 +1,6 @@
 # Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
 
-- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2, 3, 4 và phần 5a xong; kế tiếp là phần 5b (chứng từ thuế thu nhập doanh nghiệp).
+- **Trạng thái:** Xong phần code, cổng qua ngày 2026-12-28. Các điểm ghi [CM] còn chờ kế toán, nhân sự đối chiếu văn bản gốc; kế tiếp là giao diện ([việc tồn](../viec-ton.md)).
 - **Tài liệu:** [bản yêu cầu](yeu-cau.md) · thiết kế [lát 1](thiet-ke-lat-1.md), [lát 2](thiet-ke-lat-2.md), [lát 3](thiet-ke-lat-3.md), [lát 4](thiet-ke-lat-4.md), [lát 5](thiet-ke-lat-5.md) · [số liệu tính tay](data/README.md)
 
 ## Việc chính
@@ -9,11 +9,11 @@
 - [x] **Lát 2:** đảo hóa đơn mua; hàng trả nhà cung cấp; chi phí mua hàng
 - [x] **Lát 3:** trả tiền khách; sửa thông tin đối tác; hủy, thay thế hóa đơn; hóa đơn thu nhập khác
 - [x] **Lát 4:** thanh lý, ghi giảm; đảo ghi tăng tài sản và chi phí 242
-- [ ] **Lát 5:** nộp thuế; thuế thu nhập doanh nghiệp; chuyển 4211; test cổng
+- [x] **Lát 5:** nộp thuế; thuế thu nhập doanh nghiệp; chuyển 4211; test cổng
 
 ## Cổng kiểm tra
 
-- [ ] Bảy tình huống ở mục 10 của [bản yêu cầu](yeu-cau.md) khớp số tính tay (`BoSungGateIT`)
+- [x] Bảy tình huống ở mục 10 của [bản yêu cầu](yeu-cau.md) khớp số tính tay (`BoSungGateIT`)
 
 ## Nhật ký
 
@@ -36,3 +36,4 @@
 | 2026-12-27 | Viết ADR 0071, thiết kế và số tính tay lát 5 (tình huống 33–40 và bộ số của cổng), người dùng duyệt TK-186…TK-205. Chưa đọc được văn bản gốc NĐ 252/2026, NĐ 320/2025, NĐ 398/2026, nên các điểm liên quan ghi [CM] |
 | 2026-12-27 | Lát 5, phần 5a: phiếu chi nộp thuế (`TAX`, FIN-TAX, số còn phải nộp qua cổng `TaxBalances`, B03 chỉ tiêu 05 và 07) và chuyển lợi nhuận đầu năm (`acc.profit_transfer`, chứng từ bổ sung khi năm trước sửa thêm, chặn khóa tháng 1). Tình huống 33, 39, 40 và phần chuyển lợi nhuận của 38 khớp số tính tay (`TaxPaymentIT`, `ProfitTransferIT`). Kiểm: 1.287 test đơn vị, 1.451 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 4b qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Còn 5b, 5c |
 | 2026-12-28 | Lát 5, phần 5b: chứng từ thuế thu nhập doanh nghiệp theo quý và năm (`acc.income_tax_run`, tính lũy kế, ghi phần chênh, phiếu đảo), bảy tham số `cit.*`, bảng theo dõi năm (đã ghi, đã nộp, mức 80%, lỗ còn được chuyển), cảnh báo `INCOME_TAX_MISSING` ở B02. Thiết kế chưa nói nên tự chọn: chép lỗ sang kỳ mới mà thu nhập thấp hơn thì tự bớt phần vượt, giữ năm lỗ cũ trước. Tình huống 34–37 và phần thuế của 38 khớp số tính tay (`IncomeTaxTest`, `IncomeTaxRunIT`, `IncomeTaxYearIT`). Kiểm: 1.291 test đơn vị, 1.466 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 5a qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Bảy tham số chưa đối chiếu văn bản gốc. Còn 5c |
+| 2026-12-28 | Lát 5, phần 5c, xong lát 5 và cả đợt: test cổng `BoSungGateIT` (một năm thương mại 2026 và lương tháng 1/2027 bị ngân hàng trả lại rồi chi lại), mọi số khớp số tính tay ở `data/README.md`. Tách nền tính lương của `Gd4GateIT` ra `PayrollGateScenario`; ba test cổng GĐ 2, 3, 4 vẫn xanh. Kiểm: 1.291 test đơn vị, 1.468 test tích hợp qua, `ReportSpeedIT` bỏ qua. Chỉ đổi test và tài liệu nên không chạy lại test giao diện, smoke, nâng cấp và HawkScan |

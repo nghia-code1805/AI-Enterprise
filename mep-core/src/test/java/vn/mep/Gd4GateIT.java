@@ -2,19 +2,15 @@ package vn.mep;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
@@ -25,30 +21,13 @@ import vn.mep.testsupport.MepWorkerIntegrationTest;
  * mang quyền của vai trò mẫu. Số mong đợi tính tay ở tài liệu, không lấy từ chương trình.
  */
 @MepWorkerIntegrationTest
-class Gd4GateIT extends GateScenario {
+class Gd4GateIT extends PayrollGateScenario {
 
     private static final String ORDERS = "/api/production-orders";
     private static final String REPORTS = "/api/operation-reports";
-    private static final String CONTRACTS = "/api/contracts";
     private static final String LEAVES = "/api/leave-requests";
-    private static final String SHEETS = "/api/timesheets";
-    private static final String PAYROLLS = "/api/payrolls";
     private static final String ADVANCES = "/api/salary-advances";
-    private static final String PAYOUTS = "/api/salary-payouts";
-    private static final String PAYMENTS = "/api/payments";
     private static final String COSTING = "/api/costing-runs";
-    private static final LocalDate MONTH = LocalDate.parse("2027-01-01");
-
-    /** Mục 3: thu nhập, miễn thuế, bảo hiểm, thu nhập tính thuế, thuế, tạm ứng, thực nhận, doanh nghiệp đóng. */
-    private static final List<String> SLIPS = List.of(
-            "NV01 20000000 0 2100000 2400000 120000 0 17780000 4700000",
-            "NV02 36500000 1200000 3150000 10450000 545000 0 32805000 7050000",
-            "NV03 60000000 0 5407000 26693000 2169300 0 52423700 11985000",
-            "NV04 14960000 3960000 1201200 0 0 0 13758800 2688400",
-            "NV05 10014286 214286 819000 0 0 0 9195286 1833000",
-            "NV06 5400000 0 0 0 0 0 5400000 0",
-            "NV07 6000000 0 0 6000000 600000 0 5400000 0",
-            "NV08 28300000 6000000 2184000 4616000 230800 2000000 23885200 4888000");
 
     /** Mục 4: HR-PAY theo tài khoản, đơn vị, lệnh. */
     private static final List<String> WAGES = List.of(
@@ -86,12 +65,7 @@ class Gd4GateIT extends GateScenario {
             "6421", "30700000",
             "41111", "-500000000");
 
-    private final Map<String, UUID> units = new HashMap<>();
-    private final Map<String, UUID> people = new HashMap<>();
     private final Map<String, UUID> products = new HashMap<>();
-    private final Map<UUID, String> names = new HashMap<>();
-    private UUID cash;
-    private UUID bank;
 
     @Test
     void oneMonthOfPayrollRunsFromTheContractsToTheLastPayment() throws Exception {
@@ -105,7 +79,16 @@ class Gd4GateIT extends GateScenario {
         voucher("2027-01-02", "Rút quỹ", org, line("111", "10000000", null), line("112", "-10000000", null));
 
         // 2. Tám hợp đồng.
-        contracts();
+        String indefinite = ",2027-01-01,INDEFINITE,2027-01-01,,";
+        contracts(
+                "NV01" + indefinite + "TIME,20000000,PROGRESSIVE,Y,Y,Y,\n",
+                "NV02" + indefinite + "TIME,30000000,PROGRESSIVE,Y,Y,Y,MEAL=1500000\n",
+                "NV03" + indefinite + "TIME,60000000,PROGRESSIVE,Y,Y,Y,\n",
+                "NV04" + indefinite + "TIME,10400000,PROGRESSIVE,Y,Y,Y,DUTY=1040000;DILIGENCE=500000\n",
+                "NV05" + indefinite + "PIECEWORK,7800000,PROGRESSIVE,Y,Y,Y,DILIGENCE=500000\n",
+                "NV06,2027-01-02,INDEFINITE,2027-01-18,,PIECEWORK,7800000,PROGRESSIVE,Y,Y,Y,\n",
+                "NV07,2027-01-01,FIXED_TERM,2027-01-01,2027-02-28,TIME,6000000,FLAT,N,N,N,\n",
+                "NV08" + indefinite + "TIME,20800000,PROGRESSIVE,Y,Y,Y,\n");
 
         // 3. Ba lệnh.
         on("2027-01-04");
@@ -311,25 +294,7 @@ class Gd4GateIT extends GateScenario {
         bank = cashAccount("NH", "BANK", "112");
         cash = cashAccount("TM", "CASH", "111");
 
-        ok(
-                Who.HR,
-                postJson(
-                        "/api/wage-regions",
-                        text(body("orgUnitId", org, "region", "I", "effectiveFrom", "2026-01-01"))));
-        ok(Who.HR, postJson("/api/holidays", text(body("holidayDate", "2027-01-01", "name", "Tết Dương lịch"))));
-        component("MEAL", "CONTRACT", "AMOUNT", "taxTreatment", "EXEMPT_UP_TO", "exemptParam", "pit.exempt.meal");
-        component(
-                "DUTY",
-                "CONTRACT",
-                "AMOUNT * PAID_DAYS / STANDARD_DAYS",
-                "taxTreatment",
-                "TAXABLE",
-                "insurable",
-                true,
-                "overtimeBase",
-                true);
-        component("DILIGENCE", "CONTRACT", "IF(UNPAID_DAYS = 0, AMOUNT, 0)", "taxTreatment", "TAXABLE");
-        component("SALES_BONUS", "INPUT", "AMOUNT", "taxTreatment", "TAXABLE");
+        payrollRules();
 
         employee("NV01", "HC", "ADMIN", "2026-01-01");
         employee("NV02", "KD", "SALES", "2026-01-01");
@@ -386,79 +351,6 @@ class Gd4GateIT extends GateScenario {
                         body("code", "KHO", "name", "Kho", "warehouseType", "STANDARD", "orgUnitId", factory)));
     }
 
-    private UUID cashAccount(String code, String kind, String ledger) throws Exception {
-        Map<String, Object> account =
-                body("code", code, "name", "Quỹ " + code, "kind", kind, "ledgerAccountCode", ledger, "orgUnitId", org);
-        if ("BANK".equals(kind)) {
-            account.putAll(body("bankName", "Ngân hàng mẫu", "bankAccountNo", "0011002200"));
-        }
-        return create(Who.ACCOUNTANT, "/api/cash-accounts", account);
-    }
-
-    private void component(String code, String appliesTo, String formula, Object... content) throws Exception {
-        UUID component = create(
-                Who.HR,
-                "/api/pay-components",
-                body("code", code, "name", code, "kind", "EARNING", "appliesTo", appliesTo, "printOrder", 10));
-        Map<String, Object> version = body("effectiveFrom", "2027-01-01", "formula", formula);
-        version.putAll(body(content));
-        String versions = "/api/pay-components/" + component + "/versions";
-        MvcResult created = call(Who.HR, postJson(versions, text(version)));
-        assertThat(created.getResponse().getStatus()).as(content(created)).isEqualTo(201);
-        ok(
-                Who.HR,
-                postJson(versions + "/" + id(tree(created)) + "/activate", "{}").header("If-Match", etag(created)));
-    }
-
-    private void employee(String code, String unit, String costGroup, String hireDate) throws Exception {
-        UUID id = create(
-                Who.HR,
-                "/api/employees",
-                body(
-                        "code",
-                        code,
-                        "fullName",
-                        "Nhân viên " + code,
-                        "orgUnitId",
-                        units.get(unit),
-                        "costGroup",
-                        costGroup,
-                        "hireDate",
-                        hireDate));
-        people.put(code, id);
-        // NV06 nhận tiền mặt nên không khai tài khoản.
-        if (!"NV06".equals(code)) {
-            create(
-                    Who.HR,
-                    "/api/employees/" + id + "/bank-accounts",
-                    body(
-                            "bankName",
-                            "Ngân hàng mẫu",
-                            "accountNo",
-                            "00110022" + code.substring(2),
-                            "accountHolder",
-                            code));
-        }
-    }
-
-    private void dependents(String employee, String... taxCodes) throws Exception {
-        for (String taxCode : taxCodes) {
-            create(Who.HR, "/api/employees/" + people.get(employee) + "/dependents", dependent(taxCode));
-        }
-    }
-
-    private static Map<String, Object> dependent(String taxCode) {
-        return body(
-                "fullName",
-                "Người phụ thuộc " + taxCode,
-                "relationship",
-                "CHILD",
-                "taxCode",
-                taxCode,
-                "fromMonth",
-                "2027-01-01");
-    }
-
     private UUID item(String code, String type, UUID uom) throws Exception {
         return create(
                 Who.ADMIN,
@@ -475,42 +367,6 @@ class Gd4GateIT extends GateScenario {
     }
 
     // ---- nghiệp vụ ----
-
-    /** Nhập bằng mẫu, trình và duyệt một lần. */
-    private void contracts() throws Exception {
-        String indefinite = ",2027-01-01,INDEFINITE,2027-01-01,,";
-        load(
-                Who.HR,
-                "CONTRACT",
-                "employee_code,doc_date,contract_type,effective_from,end_date,wage_type,wage,tax_method,"
-                        + "social_insurance,health_insurance,unemployment_insurance,allowances\n"
-                        + "NV01" + indefinite + "TIME,20000000,PROGRESSIVE,Y,Y,Y,\n"
-                        + "NV02" + indefinite + "TIME,30000000,PROGRESSIVE,Y,Y,Y,MEAL=1500000\n"
-                        + "NV03" + indefinite + "TIME,60000000,PROGRESSIVE,Y,Y,Y,\n"
-                        + "NV04" + indefinite + "TIME,10400000,PROGRESSIVE,Y,Y,Y,DUTY=1040000;DILIGENCE=500000\n"
-                        + "NV05" + indefinite + "PIECEWORK,7800000,PROGRESSIVE,Y,Y,Y,DILIGENCE=500000\n"
-                        + "NV06,2027-01-02,INDEFINITE,2027-01-18,,PIECEWORK,7800000,PROGRESSIVE,Y,Y,Y,\n"
-                        + "NV07,2027-01-01,FIXED_TERM,2027-01-01,2027-02-28,TIME,6000000,FLAT,N,N,N,\n"
-                        + "NV08" + indefinite + "TIME,20800000,PROGRESSIVE,Y,Y,Y,\n");
-        ok(Who.HR, postJson(CONTRACTS + "/submit-batch", text(batch())));
-        Map<String, Object> waiting = batch();
-        assertRefused(
-                callAs(Who.HR, postJson(CONTRACTS + "/approve-batch", text(waiting)), "hr.contract:approve"),
-                "MEP-PLT-SELF-APPROVAL");
-        JsonNode approved = ok(Who.HR_MANAGER, postJson(CONTRACTS + "/approve-batch", text(waiting)));
-        assertThat(approved).hasSize(8);
-        approved.forEach(
-                contract -> assertThat(contract.get("status").asString()).isEqualTo("APPROVED"));
-    }
-
-    private Map<String, Object> batch() throws Exception {
-        List<Object> items = new ArrayList<>();
-        for (JsonNode contract : items(Who.HR, CONTRACTS + "?size=100")) {
-            items.add(
-                    body("id", id(contract), "version", contract.get("version").asLong()));
-        }
-        return body("items", items);
-    }
 
     private UUID productionOrder(String name, String shop, String item, String quantity) throws Exception {
         UUID id = submitted(
@@ -626,118 +482,6 @@ class Gd4GateIT extends GateScenario {
         approve(Who.HR_MANAGER, LEAVES, leave, "APPROVED");
     }
 
-    private void post(String unit, List<Object> lines) throws Exception {
-        UUID sheet = submitted(Who.HR, SHEETS, sheet(unit, lines));
-        approve(Who.HR_MANAGER, SHEETS, sheet, "POSTED");
-    }
-
-    private Map<String, Object> sheet(String unit, List<Object> lines) {
-        return body("orgUnitId", units.get(unit), "workMonth", MONTH, "docDate", "2027-01-31", "lines", lines);
-    }
-
-    /** Mỗi ngày làm việc từ ngày {@code from} 8 giờ và {@code overtime} giờ làm thêm, nghỉ lễ 01/01; {@code special} thay dòng của ngày đó. */
-    private List<Object> days(String employee, int from, String overtime, Map<String, Map<String, Object>> special) {
-        List<Object> lines = new ArrayList<>();
-        for (LocalDate day = MONTH.withDayOfMonth(from); day.getMonthValue() == 1; day = day.plusDays(1)) {
-            Map<String, Object> content = special.get(day.toString());
-            if (content == null && day.getDayOfWeek() == DayOfWeek.SUNDAY) {
-                continue;
-            }
-            if (content == null) {
-                content = day.equals(MONTH)
-                        ? body("leaveType", "HOLIDAY", "leaveDays", "1")
-                        : body("workHours", "8", "overtimeDayHours", overtime);
-            }
-            Map<String, Object> line = body("employeeId", people.get(employee), "workDate", day);
-            line.putAll(content);
-            lines.add(line);
-        }
-        return lines;
-    }
-
-    /** Bảng lương nháp của tháng với thưởng doanh số của NV02. */
-    private UUID newPayroll() throws Exception {
-        UUID payroll =
-                create(Who.HR, PAYROLLS, body("orgUnitId", org, "payMonth", "2027-01-01", "payDate", "2027-01-31"));
-        ok(
-                Who.HR,
-                put(PAYROLLS + "/" + payroll + "/inputs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(text(body(
-                                "inputs",
-                                List.of(body(
-                                        "employeeId",
-                                        people.get("NV02"),
-                                        "componentCode",
-                                        "SALES_BONUS",
-                                        "amount",
-                                        "5000000")))))
-                        .header("If-Match", etag(Who.HR, PAYROLLS, payroll)));
-        return payroll;
-    }
-
-    private UUID calculated(UUID payroll) throws Exception {
-        ok(
-                Who.HR,
-                postJson(PAYROLLS + "/" + payroll + "/calculate", "{}")
-                        .header("If-Match", etag(Who.HR, PAYROLLS, payroll)));
-        drain();
-        JsonNode done = read(Who.HR, PAYROLLS, payroll);
-        assertThat(done.get("calcStatus").asString()).isEqualTo("DONE");
-        for (JsonNode issue : ok(Who.HR, get(PAYROLLS + "/" + payroll + "/issues"))) {
-            assertThat(issue.get("severity").asString()).as(issue.toString()).isEqualTo("WARNING");
-        }
-        return payroll;
-    }
-
-    private Map<String, Object> payment(
-            String kind, UUID account, String day, String amount, String detailName, Object detail) {
-        return body(
-                "orgUnitId",
-                org,
-                "docDate",
-                day,
-                "cashAccountId",
-                account,
-                "kind",
-                kind,
-                "payeeName",
-                "Người nhận",
-                "amount",
-                amount,
-                "description",
-                "Chi " + kind,
-                "lines",
-                List.of(),
-                detailName,
-                detail);
-    }
-
-    private static Map<String, Object> contribution(String si, String hi, String ui, String union, String tax) {
-        return body(
-                "month",
-                MONTH,
-                "socialInsurance",
-                si,
-                "healthInsurance",
-                hi,
-                "unemploymentInsurance",
-                ui,
-                "unionFee",
-                union,
-                "incomeTax",
-                tax);
-    }
-
-    /** Kế toán lập, kế toán trưởng duyệt, bộ hạch toán ghi sổ. */
-    private UUID pay(Map<String, Object> request) throws Exception {
-        UUID payment = submitted(Who.ACCOUNTANT, PAYMENTS, request);
-        approve(Who.CHIEF, PAYMENTS, payment, "APPROVED");
-        drain();
-        assertStatus(Who.ACCOUNTANT, PAYMENTS, payment, "POSTED");
-        return payment;
-    }
-
     private void rule(String event, String status) {
         inTenant(() -> jdbc.sql("update acc.posting_rule set status = :status where event_code = :event")
                 .param("status", status)
@@ -748,16 +492,7 @@ class Gd4GateIT extends GateScenario {
     // ---- khẳng định ----
 
     private void assertSlips(UUID payroll) throws Exception {
-        List<String> actual = new ArrayList<>();
-        for (JsonNode slip : items(Who.HR, PAYROLLS + "/" + payroll + "/payslips?size=100")) {
-            StringBuilder row = new StringBuilder(slip.get("employeeCode").asString());
-            for (String field : List.of(
-                    "gross", "exempt", "employeeInsurance", "taxable", "incomeTax", "advance", "net", "employerCost")) {
-                row.append(' ').append(plain(amount(slip, field)));
-            }
-            actual.add(row.toString());
-        }
-        assertThat(actual).containsExactlyElementsOf(SLIPS);
+        assertThat(slips(payroll)).containsExactlyElementsOf(SLIPS);
         JsonNode total = read(Who.CHIEF, PAYROLLS, payroll);
         assertAmount(total, "gross", "181174286");
         assertAmount(total, "employeeInsurance", "14861200");
@@ -790,11 +525,5 @@ class Gd4GateIT extends GateScenario {
                             + " " + plain(amount);
                 })
                 .list());
-    }
-
-    private Map<String, String> balances() {
-        Map<String, String> balances = ledgerBalances();
-        balances.values().removeIf("0"::equals);
-        return balances;
     }
 }

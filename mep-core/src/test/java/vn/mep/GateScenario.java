@@ -193,10 +193,14 @@ abstract class GateScenario {
     }
 
     UUID customer(String code, int termDays, String creditLimit) throws Exception {
+        return customer(code, null, termDays, creditLimit);
+    }
+
+    UUID customer(String code, String taxCode, int termDays, String creditLimit) throws Exception {
         UUID id = create(
                 Who.SELLER,
                 "/api/customers",
-                body("code", code, "name", "Khách hàng " + code, "paymentTermDays", termDays));
+                body("code", code, "name", "Khách hàng " + code, "taxCode", taxCode, "paymentTermDays", termDays));
         approvePartner(Who.SALES_MANAGER, "/api/customers", id);
         // Tăng hạn mức cần người khác duyệt (ADR 0050).
         MvcResult requested = call(
@@ -297,14 +301,6 @@ abstract class GateScenario {
 
     /** Worker gửi việc, gateway trả số hóa đơn, worker áp kết quả rồi hạch toán. */
     void issue(String docType, UUID document, String number, String day) throws Exception {
-        dispatchJob.run();
-        Map<String, Object> job = inTenant(() -> jdbc.sql(
-                        "select id, status from plt.integration_job where source_doc_type = :t and source_doc_id = :d")
-                .param("t", docType)
-                .param("d", document)
-                .query()
-                .singleRow());
-        assertThat(job.get("status")).isEqualTo("SENT");
         byte[] xml = ("<HDon>" + number + "</HDon>").getBytes(StandardCharsets.UTF_8);
         Map<String, Object> result = body(
                 "outcome",
@@ -315,17 +311,39 @@ abstract class GateScenario {
                 Base64.getEncoder().encodeToString(xml),
                 "documentSha256",
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(xml)));
-        MvcResult accepted = mvc.perform(postJson("/api/integration/jobs/" + job.get("id") + "/result", text(result))
-                        .with(authentication(new MepAuthenticationToken(
-                                new ServiceClient("mep-integration", Set.of("integration.callback:write"))))))
-                .andReturn();
-        assertThat(accepted.getResponse().getStatus()).isEqualTo(204);
-        resultJob.run();
-        drain();
+        answer(docType, document, result);
         String base = "SALES_INVOICE".equals(docType) ? SALES_INVOICES : SALES_RETURNS;
         JsonNode issued = assertStatus(Who.ACCOUNTANT, base, document, "POSTED");
         assertThat(issued.get("einvoiceStatus").asString()).isEqualTo("ISSUED");
         assertThat(issued.get("einvoiceNo").asString()).isEqualTo(number);
+    }
+
+    /** Nhà cung cấp hóa đơn từ chối dứt khoát hóa đơn bán. */
+    void reject(UUID invoice, String error) throws Exception {
+        answer("SALES_INVOICE", invoice, body("outcome", "FAILED", "error", error));
+        assertThat(assertStatus(Who.ACCOUNTANT, SALES_INVOICES, invoice, "APPROVED")
+                        .get("einvoiceStatus")
+                        .asString())
+                .isEqualTo("FAILED");
+    }
+
+    /** Worker gửi việc của chứng từ, gateway trả {@code result}, worker áp kết quả rồi hạch toán. */
+    private void answer(String docType, UUID document, Map<String, Object> result) throws Exception {
+        dispatchJob.run();
+        Map<String, Object> job = inTenant(() -> jdbc.sql(
+                        "select id, status from plt.integration_job where source_doc_type = :t and source_doc_id = :d")
+                .param("t", docType)
+                .param("d", document)
+                .query()
+                .singleRow());
+        assertThat(job.get("status")).isEqualTo("SENT");
+        MvcResult accepted = mvc.perform(postJson("/api/integration/jobs/" + job.get("id") + "/result", text(result))
+                        .with(authentication(new MepAuthenticationToken(
+                                new ServiceClient("mep-integration", Set.of("integration.callback:write"))))))
+                .andReturn();
+        assertThat(accepted.getResponse().getStatus()).as(content(accepted)).isEqualTo(204);
+        resultJob.run();
+        drain();
     }
 
     /** Bút toán của chứng từ, cộng theo tài khoản (và đối tượng), Nợ dương Có âm. */
