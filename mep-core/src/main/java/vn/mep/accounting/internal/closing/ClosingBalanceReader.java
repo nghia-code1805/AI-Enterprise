@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
  * transaction của người gọi (RLS theo tenant của transaction).
  */
 @Component
-class ClosingBalanceReader {
+public class ClosingBalanceReader {
 
     private final JdbcClient jdbc;
 
@@ -24,7 +24,7 @@ class ClosingBalanceReader {
 
     /** Số dư khác 0 theo số hiệu (xếp theo số hiệu) của bút toán hạch toán không muộn hơn {@code asOf}. */
     @Transactional(propagation = Propagation.MANDATORY)
-    Map<String, BigDecimal> balances(LocalDate asOf) {
+    public Map<String, BigDecimal> balances(LocalDate asOf) {
         Map<String, BigDecimal> result = new LinkedHashMap<>();
         // Một điều kiện like cho mỗi tiền tố (như số dư thuế GTGT), để chỉ mục theo số hiệu tài khoản dùng được.
         StringBuilder filter = new StringBuilder();

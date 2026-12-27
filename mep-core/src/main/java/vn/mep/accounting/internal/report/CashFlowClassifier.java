@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import vn.mep.accounting.internal.account.AccountReportTag;
 import vn.mep.accounting.internal.gl.GeneralLedger;
+import vn.mep.finance.events.SupplierPaymentMade;
 
 /**
  * Lưu chuyển tiền tệ theo phương pháp trực tiếp, suy từ đối ứng trong từng bút toán (ADR 0043, mục 6). Mỗi dòng không phải tiền của
@@ -26,6 +27,10 @@ final class CashFlowClassifier {
 
     /** Tiền thu, chi thanh lý, nhượng bán tài sản: số thuần, gồm cả thuế GTGT (ADR 0070). */
     static final String ASSET_DISPOSAL = "22";
+
+    private static final String TAX = "333";
+    private static final String CORPORATE_INCOME_TAX = "3334";
+    private static final String CORPORATE_INCOME_TAX_PAID = "05";
 
     /** Quy tắc phân loại: tiền tố, nhãn bắt buộc ({@code null} là mọi nhãn), chỉ tiêu khi thu và khi chi. */
     record Rule(String prefix, @Nullable AccountReportTag tag, String inflow, String outflow) {}
@@ -163,6 +168,17 @@ final class CashFlowClassifier {
                 }
                 if (line.assetDisposal()) {
                     flows.merge(ASSET_DISPOSAL, contribution, BigDecimal::add);
+                    continue;
+                }
+                // Nộp thuế bằng phiếu chi, và phiếu đảo của nó, vào cùng một chỉ tiêu (ADR 0071): thuế GTGT không trừ
+                // vào tiền
+                // bán hàng, tiền hoàn lại không thành tiền thu khác.
+                if (SupplierPaymentMade.DOCUMENT_TYPE.equals(line.sourceDocType())
+                        && line.accountCode().startsWith(TAX)) {
+                    flows.merge(
+                            line.accountCode().startsWith(CORPORATE_INCOME_TAX) ? CORPORATE_INCOME_TAX_PAID : OTHER_OUT,
+                            contribution,
+                            BigDecimal::add);
                     continue;
                 }
                 Rule rule = ruleFor(line.accountCode(), tags.of(line.accountCode()));

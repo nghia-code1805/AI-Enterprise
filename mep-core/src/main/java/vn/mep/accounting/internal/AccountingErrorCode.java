@@ -185,6 +185,12 @@ public enum AccountingErrorCode implements ErrorCode {
      */
     CLOSING_STALE("MEP-ACC-CLOSING-STALE", 409, "Chứng từ kết chuyển đã tính lại cần làm mới"),
 
+    /** Năm trước chưa kết chuyển xong, năm đang có chứng từ chưa ghi sổ, hoặc không còn gì để chuyển (ADR 0071). */
+    PROFIT_TRANSFER_INVALID("MEP-ACC-PROFIT-TRANSFER-INVALID", 422, "Chứng từ chuyển lợi nhuận không hợp lệ"),
+
+    /** Số lợi nhuận còn phải chuyển trên sổ cái đã đổi so với lúc tính chứng từ (ADR 0071). */
+    PROFIT_TRANSFER_STALE("MEP-ACC-PROFIT-TRANSFER-STALE", 409, "Chứng từ chuyển lợi nhuận cần tính lại"),
+
     /**
      * Chưa tính được giá thành: tháng chưa kết thúc, đã có chứng từ, tháng trước chưa chốt hay tháng sau đã có chứng từ, còn sự kiện
      * chưa vào sổ cái, hoặc số liệu không chia được (ADR 0052).

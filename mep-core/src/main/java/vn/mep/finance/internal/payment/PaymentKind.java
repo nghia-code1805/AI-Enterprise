@@ -5,7 +5,7 @@ import vn.mep.hr.PayableKind;
 
 /**
  * Loại phiếu chi, không đổi sau khi lập (ADR 0059). {@code SUPPLIER} phát FIN-PAY, {@code CUSTOMER_REFUND} phát FIN-CUS-REF
- * (ADR 0069), bốn loại còn lại phát FIN-SAL.
+ * (ADR 0069), {@code TAX} phát FIN-TAX (ADR 0071), bốn loại còn lại phát FIN-SAL.
  */
 public enum PaymentKind {
     SUPPLIER(null),
@@ -17,7 +17,9 @@ public enum PaymentKind {
     /** Nộp thuế TNCN của một tháng lương. */
     INCOME_TAX(null),
     /** Trả lại tiền cho khách hàng. */
-    CUSTOMER_REFUND(null);
+    CUSTOMER_REFUND(null),
+    /** Nộp thuế, trừ thuế TNCN. */
+    TAX(null);
 
     private final @Nullable PayableKind payable;
 
@@ -30,9 +32,14 @@ public enum PaymentKind {
         return payable;
     }
 
-    /** Trả cho đối tác bên ngoài: có thể có tài khoản nhận chép từ dữ liệu chủ; loại khác theo số phải trả của {@code hr}. */
+    /** Trả cho đối tác bên ngoài: có thể có tài khoản nhận chép từ dữ liệu chủ. */
     public boolean toPartner() {
         return this == SUPPLIER || this == CUSTOMER_REFUND;
+    }
+
+    /** Trả theo số {@code hr} giữ: lương, tạm ứng, bảo hiểm, thuế TNCN. */
+    boolean fromPayroll() {
+        return !toPartner() && this != TAX;
     }
 
     boolean isContribution() {

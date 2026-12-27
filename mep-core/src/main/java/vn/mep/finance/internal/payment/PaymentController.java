@@ -36,7 +36,7 @@ import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
 
 /**
- * Phiếu chi ({@code /api/payments}): trả nhà cung cấp FIN-PAY (ADR 0036), trả khách hàng FIN-CUS-REF (ADR 0069), trả lương, bảo hiểm, thuế FIN-SAL (ADR 0059). Quyền kiểm ở {@link PaymentService}; sửa, xóa, duyệt và
+ * Phiếu chi ({@code /api/payments}): trả nhà cung cấp FIN-PAY (ADR 0036), trả khách hàng FIN-CUS-REF (ADR 0069), trả lương, bảo hiểm, thuế TNCN FIN-SAL (ADR 0059), nộp thuế FIN-TAX (ADR 0071). Quyền kiểm ở {@link PaymentService}; sửa, xóa, duyệt và
  * trả về cần {@code If-Match}.
  */
 @RestController
@@ -162,6 +162,24 @@ public class PaymentController {
                 .toList();
     }
 
+    /** Số thuế còn phải nộp tới hết kỳ {@code period} ({@code 2026-06}, {@code 2026-Q2} hoặc {@code 2026}), cả doanh nghiệp. */
+    @GetMapping("/tax-dues")
+    public TaxDuesView taxDues(@RequestParam String period) {
+        TaxPaymentRules.Dues dues = service.taxDues(period);
+        return new TaxDuesView(
+                dues.period().code(),
+                dues.period().end(),
+                dues.dues().stream()
+                        .map(due -> new TaxDueView(
+                                due.taxType(),
+                                due.accountCode(),
+                                due.dueAmount(),
+                                due.heldAmount(),
+                                due.availableAmount()))
+                        .toList(),
+                dues.undeductedVat());
+    }
+
     /** Khoản phải trả của một phiếu chi lương hoặc tạm ứng. */
     @GetMapping("/{id}/payable")
     public SalaryPayable payable(@PathVariable UUID id) {
@@ -180,6 +198,7 @@ public class PaymentController {
         PaymentKind kind = request.kind();
         String lateReason = request.lateReason();
         PaymentContributionRequest contribution = request.contribution();
+        List<PaymentTaxLineRequest> taxLines = request.taxLines();
         return new PaymentService.PaymentContent(
                 Objects.requireNonNull(request.orgUnitId(), "orgUnitId"),
                 Objects.requireNonNull(request.docDate(), "docDate"),
@@ -209,7 +228,16 @@ public class PaymentController {
                                         contribution.healthInsurance(),
                                         contribution.unemploymentInsurance(),
                                         contribution.unionFee(),
-                                        contribution.incomeTax())));
+                                        contribution.incomeTax())),
+                taxLines == null
+                        ? List.of()
+                        : taxLines.stream()
+                                .map(line -> new PaymentService.TaxAllocation(
+                                        Objects.requireNonNull(line.taxType(), "taxType"),
+                                        line.accountCode(),
+                                        line.period().strip(),
+                                        Objects.requireNonNull(line.amount(), "amount")))
+                                .toList());
     }
 
     private static ResponseEntity<PaymentView> withETag(Payment payment) {
@@ -280,6 +308,14 @@ public class PaymentController {
                 contribution == null
                         ? null
                         : new PaymentContributionView(contribution.month().atDay(1), contribution.amounts()),
+                payment.sortedTaxLines().stream()
+                        .map(line -> new PaymentTaxLineView(
+                                line.getLineNo(),
+                                line.getTaxType(),
+                                line.getAccountCode(),
+                                line.getPeriod(),
+                                line.getAmount()))
+                        .toList(),
                 payment.getReversalOfId(),
                 payment.getReversedById(),
                 payment.getWarnings(),
@@ -289,7 +325,7 @@ public class PaymentController {
     /**
      * Thân của lập và sửa phiếu nháp. {@code kind} trống là chi nhà cung cấp, loại này bắt buộc {@code supplierId}. Trả tiền khách hàng nêu
      * {@code customerId}, và từng dòng trỏ một khoản ở {@code /customer-credits}. Trả lương và tạm ứng nêu
-     * {@code payableId}; nộp bảo hiểm và thuế nêu {@code contribution}. {@code lateReason} cho phần lương chi sau tháng trả dự kiến.
+     * {@code payableId}; nộp bảo hiểm và thuế TNCN nêu {@code contribution}; nộp thuế khác nêu {@code taxLines}. {@code lateReason} cho phần lương chi sau tháng trả dự kiến.
      */
     public record PaymentWriteRequest(
             @NotNull UUID orgUnitId,
@@ -306,7 +342,29 @@ public class PaymentController {
             @NotNull @Size(max = 200) List<@NotNull @Valid PaymentAllocationRequest> lines,
             @Nullable UUID payableId,
             @Nullable @Size(max = 500) String lateReason,
-            @Nullable @Valid PaymentContributionRequest contribution) {}
+            @Nullable @Valid PaymentContributionRequest contribution,
+            @Nullable @Size(max = 20) List<@NotNull @Valid PaymentTaxLineRequest> taxLines) {}
+
+    /** {@code accountCode} trống là tài khoản mặc định của loại thuế; {@code period} dạng 2026-06, 2026-Q2 hoặc 2026. */
+    public record PaymentTaxLineRequest(
+            @NotNull TaxType taxType,
+            @Nullable @Size(max = 20) String accountCode,
+            @NotBlank @Size(max = 7) String period,
+            @NotNull BigDecimal amount) {}
+
+    public record PaymentTaxLineView(
+            int lineNo, TaxType taxType, String accountCode, String period, BigDecimal amount) {}
+
+    /** {@code heldAmount} là phần phiếu nộp thuế khác đang chờ duyệt hoặc chờ ghi sổ. */
+    public record TaxDueView(
+            TaxType taxType,
+            String accountCode,
+            BigDecimal dueAmount,
+            BigDecimal heldAmount,
+            BigDecimal availableAmount) {}
+
+    /** {@code undeductedVat} lớn hơn 0 là chưa chạy chứng từ khấu trừ thuế GTGT của kỳ. */
+    public record TaxDuesView(String period, LocalDate asOf, List<TaxDueView> dues, BigDecimal undeductedVat) {}
 
     /** {@code month} là một ngày bất kỳ của tháng lương; tổng năm số bằng số tiền chi. */
     public record PaymentContributionRequest(
@@ -391,6 +449,7 @@ public class PaymentController {
             @Nullable UUID payableId,
             @Nullable String lateReason,
             @Nullable PaymentContributionView contribution,
+            List<PaymentTaxLineView> taxLines,
             @Nullable UUID reversalOfId,
             @Nullable UUID reversedById,
             List<String> warnings,

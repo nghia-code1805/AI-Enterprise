@@ -26,6 +26,7 @@ import vn.mep.finance.events.PaymentReversed;
 import vn.mep.finance.events.SalaryPaid;
 import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.finance.events.SupplierPaymentMade.SettledLine;
+import vn.mep.finance.events.TaxPaid;
 import vn.mep.finance.internal.CustomerRefunds.Refundable;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.FinanceLocks;
@@ -74,6 +75,7 @@ import vn.mep.platform.kernel.StepUp;
  *       khách và tổng phải bằng số chi ({@link CustomerRefundRules}); phát {@link CustomerRefunded}.</li>
  *   <li>Bốn loại trả lương, tạm ứng, bảo hiểm, thuế ({@link PaymentKind}, ADR 0059) theo {@link PayrollPaymentRules} thay cho luật nhà cung cấp ở
  *       trên, và phát {@link SalaryPaid} (FIN-SAL).</li>
+ *   <li>Nộp thuế ({@code TAX}, ADR 0071) theo {@link TaxPaymentRules}: dòng là tài khoản thuế và kỳ thuế; phát {@link TaxPaid}.</li>
  * </ul>
  */
 @Service
@@ -99,6 +101,7 @@ public class PaymentService {
     private final OrgUnitDirectory orgUnits;
     private final PayrollPaymentRules payrollRules;
     private final CustomerRefundRules refundRules;
+    private final TaxPaymentRules taxRules;
     private final HrApi hr;
     private final PlatformApi platform;
     private final Clock clock;
@@ -115,6 +118,7 @@ public class PaymentService {
             OrgUnitDirectory orgUnits,
             PayrollPaymentRules payrollRules,
             CustomerRefundRules refundRules,
+            TaxPaymentRules taxRules,
             HrApi hr,
             PlatformApi platform,
             Clock clock,
@@ -129,6 +133,7 @@ public class PaymentService {
         this.orgUnits = orgUnits;
         this.payrollRules = payrollRules;
         this.refundRules = refundRules;
+        this.taxRules = taxRules;
         this.hr = hr;
         this.platform = platform;
         this.clock = clock;
@@ -148,6 +153,16 @@ public class PaymentService {
         }
     }
 
+    /** Một dòng của phiếu nộp thuế; {@code accountCode} trống là tài khoản mặc định của loại thuế. */
+    public record TaxAllocation(TaxType taxType, @Nullable String accountCode, String period, BigDecimal amount) {
+
+        public TaxAllocation {
+            Objects.requireNonNull(taxType, "taxType");
+            Objects.requireNonNull(period, "period");
+            Objects.requireNonNull(amount, "amount");
+        }
+    }
+
     /**
      * Nội dung của phiếu nháp khi lập hoặc sửa.
      *
@@ -155,7 +170,8 @@ public class PaymentService {
      * @param customerId   khách hàng, chỉ với phiếu trả tiền khách hàng
      * @param payableId    đợt chi lương hoặc tạm ứng, với loại trả người lao động
      * @param lateReason   lý do chi lương sau tháng trả dự kiến
-     * @param contribution tháng và số nộp, với loại nộp bảo hiểm, thuế
+     * @param contribution tháng và số nộp, với loại nộp bảo hiểm, thuế TNCN
+     * @param taxLines     dòng thuế, chỉ với phiếu nộp thuế
      */
     public record PaymentContent(
             UUID orgUnitId,
@@ -172,7 +188,8 @@ public class PaymentService {
             List<Allocation> lines,
             @Nullable UUID payableId,
             @Nullable String lateReason,
-            PaymentPayroll.@Nullable Contribution contribution) {
+            PaymentPayroll.@Nullable Contribution contribution,
+            List<TaxAllocation> taxLines) {
 
         public PaymentContent {
             Objects.requireNonNull(orgUnitId, "orgUnitId");
@@ -183,6 +200,7 @@ public class PaymentService {
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(description, "description");
             lines = List.copyOf(lines);
+            taxLines = List.copyOf(taxLines);
         }
 
         /** Nhà cung cấp hoặc khách hàng nhận tiền, theo loại phiếu. */
@@ -237,7 +255,10 @@ public class PaymentService {
     @Transactional
     public Payment create(PaymentContent content) {
         List<PaymentLine.Content> lines = checked(content);
-        Payment saved = payments.saveAndFlush(new Payment(header(content), lines));
+        List<PaymentTaxLine.Content> taxLines = checkedTaxLines(content);
+        Payment payment = new Payment(header(content), lines);
+        payment.replaceTaxLines(taxLines);
+        Payment saved = payments.saveAndFlush(payment);
         platform.notifyChange(TOPIC, saved.requireId());
         return loaded(saved);
     }
@@ -270,8 +291,10 @@ public class PaymentService {
                             "kind", "Loại phiếu chi không đổi sau khi lập; xóa rồi lập phiếu khác.")));
         }
         List<PaymentLine.Content> lines = checked(content);
+        List<PaymentTaxLine.Content> taxLines = checkedTaxLines(content);
         payment.changeHeader(header(content));
         payment.replaceLines(lines);
+        payment.replaceTaxLines(taxLines);
         Payment saved = payments.saveAndFlush(payment);
         platform.notifyChange(TOPIC, id);
         return loaded(saved);
@@ -312,7 +335,7 @@ public class PaymentService {
             Payment.PayeeAccount payee = requirePayable(payment);
             payment.decideExtraApprovalLevels(isRecentlyChanged(payee) ? 1 : 0);
         } else {
-            payrollRules.claim(payment);
+            requireOwed(payment);
         }
         lifecycle.submit(payment, comment);
         Payment saved = payments.saveAndFlush(payment);
@@ -340,13 +363,13 @@ public class PaymentService {
         } else if (toPartner) {
             requirePayable(payment);
         } else {
-            payrollRules.claim(payment);
+            requireOwed(payment);
         }
         DocumentStatus status = lifecycle.approve(payment, comment, exceptionReason);
         Payment saved = payments.saveAndFlush(payment);
         if (status == DocumentStatus.APPROVED) {
             if (original != null) {
-                if (!toPartner) {
+                if (saved.getKind().fromPayroll()) {
                     payrollRules.reverse(saved, original);
                 }
                 platform.publish(PaymentReversed.EVENT_TYPE, TOPIC, id, reversalEvent(saved, original));
@@ -355,6 +378,8 @@ public class PaymentService {
                         CustomerRefunded.EVENT_TYPE, TOPIC, id, refundRules.event(saved, cashAccountOf(saved)));
             } else if (toPartner) {
                 platform.publish(SupplierPaymentMade.EVENT_TYPE, TOPIC, id, event(saved));
+            } else if (payment.getKind() == PaymentKind.TAX) {
+                platform.publish(TaxPaid.EVENT_TYPE, TOPIC, id, taxRules.event(saved, cashAccountOf(saved)));
             } else {
                 payrollRules.settle(saved);
                 platform.publish(SalaryPaid.EVENT_TYPE, TOPIC, id, payrollRules.event(saved, cashAccountOf(saved)));
@@ -422,7 +447,7 @@ public class PaymentService {
                                     + " chưa trả phiếu này."
                             : " chưa xuất tệp. Hủy lệnh đó trước."));
         });
-        if (!original.getKind().toPartner()) {
+        if (original.getKind().fromPayroll()) {
             payrollRules.requireReversible(original);
         }
     }
@@ -455,6 +480,13 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public List<Refundable> customerCredits(UUID customerId) {
         return refundRules.refundable(customerId);
+    }
+
+    /** Số thuế còn phải nộp của một kỳ theo từng tài khoản, để chọn khi lập phiếu nộp thuế (ADR 0071). */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional(readOnly = true)
+    public TaxPaymentRules.Dues taxDues(String period) {
+        return taxRules.dues(period);
     }
 
     /** Khoản phải trả của phiếu chi lương hoặc tạm ứng, đọc lại từ {@code hr}: cho người duyệt thấy số tài khoản nhận mới đổi. */
@@ -498,6 +530,9 @@ public class PaymentService {
         if (content.kind().toPartner()
                 && (content.payableId() != null || content.lateReason() != null || content.contribution() != null)) {
             violations.add(new FieldViolation("kind", "Phiếu chi cho đối tác không mang khoản lương hay khoản nộp."));
+        }
+        if (content.kind() != PaymentKind.TAX && !content.taxLines().isEmpty()) {
+            violations.add(new FieldViolation("taxLines", "Chỉ phiếu nộp thuế mới có dòng thuế."));
         }
         Set<String> seen = new HashSet<>();
         BigDecimal allocated = BigDecimal.ZERO;
@@ -548,9 +583,22 @@ public class PaymentService {
                 .toList();
     }
 
+    private List<PaymentTaxLine.Content> checkedTaxLines(PaymentContent content) {
+        return content.kind() == PaymentKind.TAX ? taxRules.checked(content) : List.of();
+    }
+
+    /** Lúc trình và mỗi lần duyệt phiếu không trả cho đối tác. */
+    private void requireOwed(Payment payment) {
+        if (payment.getKind() == PaymentKind.TAX) {
+            taxRules.requireUsable(payment);
+        } else {
+            payrollRules.claim(payment);
+        }
+    }
+
     /** Phần đầu của phiếu kèm bản chụp tài khoản nhận lấy lại từ dữ liệu chủ (đã kiểm ở {@link #checked}). */
     private Payment.Header header(PaymentContent content) {
-        PaymentPayroll payroll = content.kind().toPartner() ? null : payrollRules.checked(content);
+        PaymentPayroll payroll = content.kind().fromPayroll() ? payrollRules.checked(content) : null;
         Payment.PayeeAccount payee = null;
         UUID accountId = content.payeeAccountId();
         UUID partnerId = content.partnerId();
@@ -722,7 +770,7 @@ public class PaymentService {
                 .toList();
     }
 
-    private static boolean isPositiveVnd(BigDecimal value) {
+    static boolean isPositiveVnd(BigDecimal value) {
         return value.signum() > 0 && value.stripTrailingZeros().scale() <= 0;
     }
 
@@ -732,13 +780,16 @@ public class PaymentService {
 
     private Payment loaded(Payment payment) {
         payment.sortedLines();
+        payment.sortedTaxLines();
         payment.showReversedBy(payments.findByReversalOfId(payment.requireId())
                 .map(Payment::requireId)
                 .orElse(null));
-        if (payment.getKind() == PaymentKind.CUSTOMER_REFUND
-                && payment.getReversalOfId() == null
-                && payment.getStatus() != DocumentStatus.POSTED) {
-            payment.showWarnings(refundRules.warningsOf(payment));
+        if (payment.getReversalOfId() == null && payment.getStatus() != DocumentStatus.POSTED) {
+            if (payment.getKind() == PaymentKind.CUSTOMER_REFUND) {
+                payment.showWarnings(refundRules.warningsOf(payment));
+            } else if (payment.getKind() == PaymentKind.TAX) {
+                payment.showWarnings(taxRules.warningsOf(payment));
+            }
         }
         return payment;
     }

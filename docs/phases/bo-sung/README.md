@@ -1,6 +1,6 @@
 # Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
 
-- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2, 3, 4 xong; kế tiếp là lát 5, bản thiết kế đã duyệt.
+- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2, 3, 4 và phần 5a xong; kế tiếp là phần 5b (chứng từ thuế thu nhập doanh nghiệp).
 - **Tài liệu:** [bản yêu cầu](yeu-cau.md) · thiết kế [lát 1](thiet-ke-lat-1.md), [lát 2](thiet-ke-lat-2.md), [lát 3](thiet-ke-lat-3.md), [lát 4](thiet-ke-lat-4.md), [lát 5](thiet-ke-lat-5.md) · [số liệu tính tay](data/README.md)
 
 ## Việc chính
@@ -34,3 +34,4 @@
 | 2026-12-27 | Lát 4, phần 4a: chứng từ ghi giảm tài sản cố định và chi phí chờ phân bổ (`acc.asset_disposal`, tự ghi nốt khấu hao tháng ghi giảm, phiếu đảo), trạng thái thẻ "đã ghi giảm", bảng khấu hao và phân bổ bỏ qua thẻ đã đóng, thiết bị có thẻ đã ghi giảm. Tình huống 23–28 khớp số tính tay (`AssetDisposalIT`, `MaintenanceCostIT`, `OpeningBalanceIT`). Kiểm: 1.283 test đơn vị, 1.421 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 3c qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Còn 4b |
 | 2026-12-27 | Lát 4, phần 4b, xong lát 4: gắn hóa đơn bán, hóa đơn mua vào lần ghi giảm (`acc.asset_disposal_invoice`, thu, chi phí, lãi lỗ, danh sách lần nhượng bán chưa gắn hóa đơn), B02 trình bày lãi, lỗ thanh lý theo số thuần, B03 đưa tiền thanh lý vào chỉ tiêu 22, hóa đơn mua dịch vụ nhận tài khoản 811, đảo chứng từ ghi tăng tài sản và ghi nhận chi phí 242. Tình huống 29–32 khớp số tính tay (`AssetDisposalInvoiceIT`, `CardSourceReversalIT`). Kiểm: 1.283 test đơn vị, 1.433 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 4a qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước) |
 | 2026-12-27 | Viết ADR 0071, thiết kế và số tính tay lát 5 (tình huống 33–40 và bộ số của cổng), người dùng duyệt TK-186…TK-205. Chưa đọc được văn bản gốc NĐ 252/2026, NĐ 320/2025, NĐ 398/2026, nên các điểm liên quan ghi [CM] |
+| 2026-12-27 | Lát 5, phần 5a: phiếu chi nộp thuế (`TAX`, FIN-TAX, số còn phải nộp qua cổng `TaxBalances`, B03 chỉ tiêu 05 và 07) và chuyển lợi nhuận đầu năm (`acc.profit_transfer`, chứng từ bổ sung khi năm trước sửa thêm, chặn khóa tháng 1). Tình huống 33, 39, 40 và phần chuyển lợi nhuận của 38 khớp số tính tay (`TaxPaymentIT`, `ProfitTransferIT`). Kiểm: 1.287 test đơn vị, 1.451 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 4b qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Còn 5b, 5c |

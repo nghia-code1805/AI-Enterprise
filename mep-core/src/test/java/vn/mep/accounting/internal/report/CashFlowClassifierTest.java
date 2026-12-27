@@ -82,6 +82,19 @@ class CashFlowClassifierTest {
     }
 
     @Test
+    void taxPaidByAPaymentVoucherAndItsReversalShareOneItem() {
+        entry("PAYMENT", "33311", 20, 0, "3339", 1, 0, "112", 0, 21);
+        entry("PAYMENT", "3334", 31, 0, "112", 0, 31);
+        entry("PAYMENT", "112", 20, 0, "33311", 0, 20);
+        entry("PAYMENT", "112", 30, 0, "3334", 0, 30);
+        Map<String, BigDecimal> flows =
+                CashFlowClassifier.classify(lines, ReportTags.none()).flows();
+        assertThat(flows).containsOnlyKeys("05", "07");
+        assertThat(flows.get("07")).isEqualByComparingTo("-1");
+        assertThat(flows.get("05")).isEqualByComparingTo("-1");
+    }
+
+    @Test
     void fixedAssetPurchaseIncludesItsInputVat() {
         entry("JOURNAL_VOUCHER", "211", 240, 0, "1332", 24, 0, "112", 0, 264);
         Map<String, BigDecimal> flows =

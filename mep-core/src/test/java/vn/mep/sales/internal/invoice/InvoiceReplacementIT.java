@@ -185,7 +185,8 @@ class InvoiceReplacementIT extends InvoiceReplacementTestSupport {
                                 new PaymentService.Allocation("RECEIPT", t2, new BigDecimal("5500000"))),
                         null,
                         null,
-                        null)),
+                        null,
+                        List.of())),
                 PAYMENTS);
         as(c, c.maker(), () -> payments.submit(refund.requireId(), null), PAYMENTS);
         as(

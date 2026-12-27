@@ -154,6 +154,8 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-ACC-FX-REVALUATION-STALE': 'conflict-reload',
   'MEP-ACC-CLOSING-INVALID': 'show-detail',
   'MEP-ACC-CLOSING-STALE': 'conflict-reload',
+  'MEP-ACC-PROFIT-TRANSFER-INVALID': 'show-detail',
+  'MEP-ACC-PROFIT-TRANSFER-STALE': 'conflict-reload',
   'MEP-ACC-COSTING-INVALID': 'show-detail',
   'MEP-ACC-COSTING-STALE': 'conflict-reload',
   'MEP-ACC-COSTING-CLOSED': 'show-detail',

@@ -16,7 +16,9 @@
  * Đã có (ADR 0052, GĐ 3 lát 3a): giá thành theo lệnh, gói con {@code internal.costing}: chứng từ {@code costing_run} với
  * {@code costing_exclusion}, {@code costing_wip_override}, {@code cost_sheet}, {@code costing_run_allocation}, {@code costing_run_variance}
  * và tiêu thức chia {@code cost_allocation_basis}; phần ghi sổ (MFG-CLOSE) làm ở lát 3b.<br>
- * Gói con làm tiếp (trong {@code internal}): tax.
+ * Đã có (ADR 0071): chuyển lợi nhuận đầu năm {@code profit_transfer}/{@code profit_transfer_line} (gói con {@code internal.profit}) và số thuế còn
+ * phải nộp cho phiếu chi (gói con {@code internal.tax}, cài cổng {@code TaxBalances} của {@code finance}).<br>
+ * Gói con làm tiếp: chứng từ thuế thu nhập doanh nghiệp (ADR 0071, trong {@code internal.tax}).
  * <p>
  * Chỉ được phụ thuộc: {@code platform}, {@code platform :: kernel}, {@code masterdata}, {@code sales} (chỉ để cài cổng
  * {@code ReceivableExposure}, ADR 0047), {@code inventory} (chỉ để đọc: giá trị tồn cho đối chiếu tồn – sổ cái, thiết kế GĐ 2 D-18,

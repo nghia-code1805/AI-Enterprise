@@ -319,6 +319,16 @@ class DefaultPostingRules implements TenantInitializer {
                             "supplierId",
                             null)));
 
+    /** FIN-TAX: Nợ tài khoản thuế của từng dòng / Có quỹ (ADR 0071). */
+    static final DefaultRule FIN_TAX = new DefaultRule(
+            "FIN-TAX",
+            "Nộp thuế: Nợ tài khoản thuế 333 của từng dòng / Có tài khoản quỹ (ADR 0071)",
+            List.of(
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT, null, "line.accountCode", "line.amount", "taxLines", null, null, null),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT, null, "cashAccountCode", "amount", null, null, null, null)));
+
     /** FIN-CUS-REF: Nợ 131 đóng từng khoản đang nợ khách / Có quỹ (ADR 0069). */
     static final DefaultRule FIN_CUS_REF = new DefaultRule(
             "FIN-CUS-REF",
@@ -775,7 +785,8 @@ class DefaultPostingRules implements TenantInitializer {
             FIN_SAL,
             FIN_SAL_RET,
             FIN_SUP_REF,
-            FIN_CUS_REF);
+            FIN_CUS_REF,
+            FIN_TAX);
 
     /** Mã sự kiện của các quy tắc mặc định có dòng ở một trong các tài khoản đã cho. */
     static List<String> codesTouching(Collection<String> accounts) {

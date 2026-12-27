@@ -26,7 +26,12 @@ class PaymentHashTest {
         assertThat(hashed(payment(PaymentKind.SALARY, new PaymentPayroll(UUID.randomUUID(), null, null))))
                 .extracting(Map::keySet)
                 .asString()
-                .contains("kind", "payroll");
+                .contains("kind", "payroll")
+                .doesNotContain("taxLines");
+        assertThat(hashed(payment(PaymentKind.TAX, null)))
+                .extracting(Map::keySet)
+                .asString()
+                .contains("kind", "taxLines");
     }
 
     private static Map<?, ?> hashed(Payment payment) {

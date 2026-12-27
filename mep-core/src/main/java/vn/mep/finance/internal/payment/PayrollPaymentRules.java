@@ -17,7 +17,6 @@ import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
-import vn.mep.finance.internal.cash.CashAccountStatus;
 import vn.mep.finance.internal.cash.CashKind;
 import vn.mep.finance.internal.payment.PaymentPayroll.Contribution;
 import vn.mep.finance.internal.payment.PaymentService.PaymentContent;
@@ -31,7 +30,6 @@ import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
-import vn.mep.platform.kernel.OrgUnitDirectory;
 
 /**
  * Luật của phiếu chi trả lương, tạm ứng, bảo hiểm, thuế (ADR 0059). {@code hr} giữ số phải trả và mọi phép kiểm "không chi hai lần"; ở đây chỉ có quỹ,
@@ -46,20 +44,20 @@ class PayrollPaymentRules {
     private final HrApi hr;
     private final CashAccountRepository cashAccounts;
     private final MasterDataApi masterData;
-    private final OrgUnitDirectory orgUnits;
+    private final PaymentReferences references;
 
     PayrollPaymentRules(
-            HrApi hr, CashAccountRepository cashAccounts, MasterDataApi masterData, OrgUnitDirectory orgUnits) {
+            HrApi hr, CashAccountRepository cashAccounts, MasterDataApi masterData, PaymentReferences references) {
         this.hr = hr;
         this.cashAccounts = cashAccounts;
         this.masterData = masterData;
-        this.orgUnits = orgUnits;
+        this.references = references;
     }
 
     /** Kiểm nội dung phiếu nháp và trả phần riêng của nó. */
     PaymentPayroll checked(PaymentContent content) {
         requireShape(content);
-        requireReferences(content.orgUnitId(), content.cashAccountId());
+        references.require(content.orgUnitId(), content.cashAccountId());
         PayableKind payableKind = content.kind().payable();
         Contribution contribution = content.contribution();
         if (payableKind != null) {
@@ -82,7 +80,7 @@ class PayrollPaymentRules {
 
     /** Lúc trình và mỗi lần duyệt: giữ khoản phải trả rồi kiểm lại phiếu với số hiện tại của {@code hr}. */
     void claim(Payment payment) {
-        requireReferences(payment.getOrgUnitId(), payment.getCashAccountId());
+        references.require(payment.getOrgUnitId(), payment.getCashAccountId());
         PayableKind payableKind = payment.getKind().payable();
         PaymentPayroll payroll = payment.payroll();
         Contribution contribution = payroll.contribution();
@@ -279,24 +277,6 @@ class PayrollPaymentRules {
             throw invalid(
                     "contribution",
                     "Vượt số còn phải nộp của tháng " + contribution.month() + " (chỉ tính bảng lương đã ghi sổ).");
-        }
-    }
-
-    /** Đơn vị và quỹ đang dùng, quỹ cùng đơn vị với phiếu; giữ khóa chia sẻ trên quỹ tới hết transaction. */
-    private void requireReferences(UUID orgUnitId, UUID cashAccountId) {
-        List<FieldViolation> violations = new ArrayList<>();
-        if (!orgUnits.existsActive(orgUnitId)) {
-            violations.add(new FieldViolation("orgUnitId", "Đơn vị đã ngừng dùng hoặc không có trong doanh nghiệp."));
-        }
-        CashAccount cashAccount = cashAccounts.findForShare(cashAccountId).orElse(null);
-        if (cashAccount == null || cashAccount.getStatus() != CashAccountStatus.ACTIVE) {
-            violations.add(new FieldViolation("cashAccountId", "Quỹ đã ngừng dùng hoặc không có trong doanh nghiệp."));
-        } else if (!cashAccount.getOrgUnitId().equals(orgUnitId)) {
-            violations.add(new FieldViolation("cashAccountId", "Quỹ thuộc đơn vị khác với đơn vị lập phiếu."));
-        }
-        if (!violations.isEmpty()) {
-            throw new BusinessException(
-                    FinanceErrorCode.REFERENCE_INVALID, "Phiếu chi có tham chiếu không dùng được.", violations);
         }
     }
 

@@ -28,7 +28,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
- * Phiếu chi trả tiền nhà cung cấp, trả lại tiền khách hàng (ADR 0069), và trả lương, bảo hiểm, thuế theo {@link PaymentKind} (ADR 0059); ánh xạ {@code fin.payment} (ADR 0036): chứng từ loại {@value SupplierPaymentMade#DOCUMENT_TYPE},
+ * Phiếu chi trả tiền nhà cung cấp, trả lại tiền khách hàng (ADR 0069), và trả lương, bảo hiểm, thuế theo {@link PaymentKind} (ADR 0059), nộp thuế (ADR 0071); ánh xạ {@code fin.payment} (ADR 0036): chứng từ loại {@value SupplierPaymentMade#DOCUMENT_TYPE},
  * số {@code PC-<năm>-<6 chữ số>} cấp khi duyệt, lưu {@code R10}, tách nhiệm {@code FULL}, chọn luồng duyệt theo số tiền chi. Phiếu
  * còn nháp chính là đề nghị chi. Số tiền là số thực chi; các dòng chỉ đích danh chứng từ công nợ mà phiếu đóng, phần còn lại là
  * tiền ứng trước cho nhà cung cấp.
@@ -93,6 +93,10 @@ public class Payment extends DocumentEntity {
     /** Dòng phân bổ; nạp lười, lưu và xóa theo phiếu. */
     @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PaymentLine> lines = new ArrayList<>();
+
+    /** Dòng của phiếu nộp thuế; rỗng với loại khác. */
+    @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<PaymentTaxLine> taxLines = new ArrayList<>();
 
     /** Phiếu đảo của phiếu này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
     @Transient
@@ -181,6 +185,8 @@ public class Payment extends DocumentEntity {
                         .map(line -> new PaymentLine.Content(
                                 line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
                         .toList());
+        reversal.replaceTaxLines(
+                original.sortedTaxLines().stream().map(PaymentTaxLine::content).toList());
         reversal.reverseOf(original.requireId());
         return reversal;
     }
@@ -233,6 +239,13 @@ public class Payment extends DocumentEntity {
         if (kind == PaymentKind.CUSTOMER_REFUND) {
             content.put("customerId", customerId);
             content.put("customerBankAccountId", customerBankAccountId);
+        }
+        if (kind == PaymentKind.TAX) {
+            content.put(
+                    "taxLines",
+                    sortedTaxLines().stream()
+                            .map(PaymentTaxLine::contentForHash)
+                            .toList());
         }
         if (getReversalOfId() != null) {
             content.put("reversalOfId", getReversalOfId());
@@ -331,6 +344,12 @@ public class Payment extends DocumentEntity {
         return Collections.unmodifiableList(sorted);
     }
 
+    public List<PaymentTaxLine> sortedTaxLines() {
+        List<PaymentTaxLine> sorted = new ArrayList<>(taxLines);
+        sorted.sort(Comparator.comparingInt(PaymentTaxLine::getLineNo));
+        return Collections.unmodifiableList(sorted);
+    }
+
     /** Tổng đã phân bổ vào chứng từ công nợ. */
     public BigDecimal allocatedAmount() {
         return lines.stream().map(PaymentLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -406,6 +425,22 @@ public class Payment extends DocumentEntity {
         }
         for (int i = newLines.size(); i < current.size(); i++) {
             lines.remove(current.get(i));
+        }
+    }
+
+    /** Thay cả bộ dòng thuế của phiếu nháp, như {@link #replaceLines}. */
+    void replaceTaxLines(List<PaymentTaxLine.Content> newLines) {
+        requireDraft();
+        List<PaymentTaxLine> current = new ArrayList<>(sortedTaxLines());
+        for (int i = 0; i < newLines.size(); i++) {
+            if (i < current.size()) {
+                current.get(i).change(newLines.get(i));
+            } else {
+                taxLines.add(new PaymentTaxLine(this, i + 1, newLines.get(i)));
+            }
+        }
+        for (int i = newLines.size(); i < current.size(); i++) {
+            taxLines.remove(current.get(i));
         }
     }
 }
