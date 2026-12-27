@@ -88,6 +88,8 @@ public class DeferredExpenseController {
                 card.getStatus(),
                 card.getEndedOn(),
                 card.getDisposalId(),
+                card.getCancelledOn(),
+                card.getCancelDocId(),
                 Objects.requireNonNull(card.getVersion(), "version"));
     }
 
@@ -113,5 +115,7 @@ public class DeferredExpenseController {
             DeferredExpenseStatus status,
             @Nullable LocalDate endedOn,
             @Nullable UUID disposalId,
+            @Nullable LocalDate cancelledOn,
+            @Nullable UUID cancelDocId,
             long version) {}
 }

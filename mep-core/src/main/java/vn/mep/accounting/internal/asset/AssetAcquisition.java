@@ -131,6 +131,30 @@ public class AssetAcquisition extends DocumentEntity {
         apply(content);
     }
 
+    /** Phiếu đảo nháp của {@code original}: cùng nội dung, khác ngày và diễn giải. Người gọi đã kiểm chứng từ gốc. */
+    static AssetAcquisition reversalOf(AssetAcquisition original, LocalDate docDate, String description) {
+        AssetAcquisition reversal = new AssetAcquisition(new Content(
+                original.getOrgUnitId(),
+                docDate,
+                original.supplierId,
+                original.invoiceNo,
+                original.invoiceDate,
+                original.assetCode,
+                original.assetName,
+                original.assetOrgUnitId,
+                original.assetAccount,
+                original.accumulatedAccount,
+                original.expenseAccount,
+                original.vatAccount,
+                original.cost,
+                original.vatAmount,
+                original.usefulLifeMonths,
+                original.inServiceDate,
+                description));
+        reversal.reverseOf(original.requireId());
+        return reversal;
+    }
+
     @Override
     public String documentType() {
         return DOCUMENT_TYPE;
@@ -168,6 +192,10 @@ public class AssetAcquisition extends DocumentEntity {
         content.put("usefulLifeMonths", usefulLifeMonths);
         content.put("inServiceDate", inServiceDate);
         content.put("description", description);
+        // Chỉ thêm với phiếu đảo: chứng từ đã ghi sổ trước ADR 0070 phải băm ra đúng mã cũ.
+        if (getReversalOfId() != null) {
+            content.put("reversalOfId", getReversalOfId());
+        }
         return content;
     }
 

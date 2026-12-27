@@ -46,18 +46,19 @@ public class AssetDisposalController {
         this.service = service;
     }
 
-    /** Chứng từ có ngày trong {@code [from, to]} (không kèm dòng). */
+    /** Chứng từ có ngày trong {@code [from, to]} (không kèm dòng); {@code missingInvoice} lấy lần nhượng bán chưa gắn hóa đơn bán. */
     @GetMapping
     public PageResult<AssetDisposalSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) @Nullable DocumentStatus status,
             @RequestParam(required = false) @Nullable AssetDisposalKind kind,
+            @RequestParam(defaultValue = "false") boolean missingInvoice,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, kind, pageQuery.toPageable()))
+        return PageResult.of(service.page(from, to, status, kind, missingInvoice, pageQuery.toPageable()))
                 .map(AssetDisposalController::summary);
     }
 
@@ -135,19 +136,37 @@ public class AssetDisposalController {
                 id, request == null ? null : request.docDate(), request == null ? null : request.reason()));
     }
 
+    /** Gắn hóa đơn bán hoặc hóa đơn chi phí thanh lý đã ghi sổ. */
+    @PostMapping("/{id}/invoices")
+    public ResponseEntity<AssetDisposalView> attachInvoice(
+            @PathVariable UUID id, @Valid @RequestBody AssetDisposalInvoiceRequest request) {
+        return withETag(
+                service.attachInvoice(id, request.docType(), request.docNo().strip()));
+    }
+
+    /** Gỡ hóa đơn gắn nhầm; hóa đơn đó gắn lại được cho chứng từ khác. */
+    @PostMapping("/{id}/invoices/{linkId}/remove")
+    public ResponseEntity<AssetDisposalView> removeInvoice(
+            @PathVariable UUID id,
+            @PathVariable UUID linkId,
+            @Valid @RequestBody AssetDisposalInvoiceRemoveRequest request) {
+        return withETag(service.removeInvoice(id, linkId, request.reason().strip()));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
     }
 
-    private static ResponseEntity<AssetDisposalView> created(AssetDisposal disposal) {
-        return ResponseEntity.created(URI.create(BASE_PATH + "/" + disposal.requireId()))
-                .eTag(ETags.of(disposal))
-                .body(view(disposal));
+    private static ResponseEntity<AssetDisposalView> created(AssetDisposalDetail detail) {
+        return ResponseEntity.created(
+                        URI.create(BASE_PATH + "/" + detail.disposal().requireId()))
+                .eTag(ETags.of(detail.disposal()))
+                .body(view(detail));
     }
 
-    private static ResponseEntity<AssetDisposalView> withETag(AssetDisposal disposal) {
-        return ResponseEntity.ok().eTag(ETags.of(disposal)).body(view(disposal));
+    private static ResponseEntity<AssetDisposalView> withETag(AssetDisposalDetail detail) {
+        return ResponseEntity.ok().eTag(ETags.of(detail.disposal())).body(view(detail));
     }
 
     private static AssetDisposalSummaryView summary(AssetDisposal disposal) {
@@ -166,7 +185,8 @@ public class AssetDisposalController {
                 Objects.requireNonNull(disposal.getVersion(), "version"));
     }
 
-    private static AssetDisposalView view(AssetDisposal disposal) {
+    private static AssetDisposalView view(AssetDisposalDetail detail) {
+        AssetDisposal disposal = detail.disposal();
         return new AssetDisposalView(
                 disposal.requireId(),
                 disposal.getDocNo(),
@@ -193,6 +213,20 @@ public class AssetDisposalController {
                                 line.getWriteOffAccount(),
                                 line.getOrgUnitId()))
                         .toList(),
+                detail.invoices().stream()
+                        .map(invoice -> new AssetDisposalInvoiceView(
+                                invoice.linkId(),
+                                invoice.docType(),
+                                invoice.docId(),
+                                invoice.docNo(),
+                                invoice.amount(),
+                                invoice.reversed(),
+                                invoice.currentDocId()))
+                        .toList(),
+                disposal.getReversalOfId() != null
+                        ? null
+                        : new AssetDisposalResultView(
+                                detail.income(), disposal.getTotalWrittenOff(), detail.cost(), detail.profit()),
                 Objects.requireNonNull(disposal.getVersion(), "version"));
     }
 
@@ -270,6 +304,32 @@ public class AssetDisposalController {
             String writeOffAccount,
             UUID orgUnitId) {}
 
+    /**
+     * Hóa đơn đang gắn: {@code amount} là số trước thuế trên sổ cái, theo cả hóa đơn thay thế; {@code reversed} là hóa đơn mua đã bị đảo, lần gắn
+     * hết tác dụng; {@code currentDocId} là hóa đơn mới nhất của chuỗi thay thế.
+     */
+    public record AssetDisposalInvoiceView(
+            UUID linkId,
+            DisposalInvoiceType docType,
+            UUID docId,
+            String docNo,
+            BigDecimal amount,
+            boolean reversed,
+            UUID currentDocId) {}
+
+    /** Kết quả của lần ghi giảm, trước thuế: {@code profit} = tiền bán − giá trị còn lại − chi phí thanh lý; âm là lỗ. */
+    public record AssetDisposalResultView(
+            BigDecimal income, BigDecimal writtenOff, BigDecimal cost, BigDecimal profit) {}
+
+    /** Số chứng từ nội bộ của hóa đơn: {@code HDB-…} hoặc {@code HDMV-…}. */
+    public record AssetDisposalInvoiceRequest(
+            @NotNull DisposalInvoiceType docType,
+            @NotBlank @Size(max = 30) String docNo) {}
+
+    /** Lý do gỡ, 10–500 ký tự. */
+    public record AssetDisposalInvoiceRemoveRequest(
+            @NotBlank @Size(min = 10, max = 500) String reason) {}
+
     public record AssetDisposalView(
             UUID id,
             @Nullable String docNo,
@@ -285,5 +345,7 @@ public class AssetDisposalController {
             BigDecimal totalWrittenOff,
             @Nullable UUID reversalOfId,
             List<AssetDisposalLineView> lines,
+            List<AssetDisposalInvoiceView> invoices,
+            @Nullable AssetDisposalResultView result,
             long version) {}
 }

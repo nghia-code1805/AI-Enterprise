@@ -147,7 +147,7 @@ public class SupplierInvoiceService {
     }
 
     /**
-     * Một dòng dịch vụ. {@code EXPENSE}: tài khoản chi phí (627, 641, 642) và đơn vị chịu chi phí. {@code LANDED_COST}: cách chia và các lần
+     * Một dòng dịch vụ. {@code EXPENSE}: tài khoản chi phí (627, 641, 642, 811) và đơn vị chịu chi phí. {@code LANDED_COST}: cách chia và các lần
      * nhận gánh chi phí (ADR 0068).
      *
      * @param amount tiền trước thuế (VND)

@@ -39,6 +39,7 @@ public interface PurchasingApi {
      * Một dòng hóa đơn mua dịch vụ.
      *
      * @param docDate ngày chứng từ của hóa đơn
+     * @param expenseAccount tài khoản chi phí của dòng
      * @param amount  số tiền trước thuế (VND)
      * @param posted  hóa đơn đã ghi sổ; chưa ghi sổ thì còn đổi được
      * @param reversed hóa đơn đã bị đảo (phiếu đảo đã duyệt đủ cấp)
@@ -49,6 +50,7 @@ public interface PurchasingApi {
             int lineNo,
             LocalDate docDate,
             String description,
+            String expenseAccount,
             BigDecimal amount,
             boolean posted,
             boolean reversed) {}

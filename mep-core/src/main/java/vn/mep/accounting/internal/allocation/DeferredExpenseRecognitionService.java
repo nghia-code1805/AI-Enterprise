@@ -1,6 +1,7 @@
 package vn.mep.accounting.internal.allocation;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -15,11 +16,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.accounting.internal.AccountingLocks;
+import vn.mep.accounting.internal.ReversalProblems;
 import vn.mep.accounting.internal.gl.GeneralLedger;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
 import vn.mep.accounting.internal.gl.LedgerSource;
 import vn.mep.accounting.internal.gl.PartnerType;
+import vn.mep.accounting.internal.openitem.OpenItemBook;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
@@ -29,12 +32,14 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.ReversalRequest;
+import vn.mep.platform.kernel.StepUp;
 
 /**
  * Chứng từ ghi nhận chi phí chờ phân bổ (ADR 0039): lập, sửa, xóa nháp, trình ({@code accounting.expense-recognition:create}),
  * duyệt và trả về ({@code :approve}), xem ({@code :read}). Duyệt đủ cấp thì cùng transaction: tạo thẻ, ghi bút toán {@code MANUAL}
- * Nợ 242 (và thuế GTGT được khấu trừ) / Có 331 của nhà cung cấp, rồi {@code POSTED}; lỗi nào cũng hỏng cả lần duyệt. Chưa có phiếu
- * đảo: ghi nhận sai thì xử lý bằng phiếu kế toán điều chỉnh (ADR 0039).
+ * Nợ 242 (và thuế GTGT được khấu trừ) / Có 331 của nhà cung cấp, rồi {@code POSTED}; lỗi nào cũng hỏng cả lần duyệt. Ghi nhận
+ * sai thì lập phiếu đảo (ADR 0070), duyệt đòi đăng nhập hai lớp: thẻ thành "đã hủy" và nhả mã.
  */
 @Service
 public class DeferredExpenseRecognitionService {
@@ -51,6 +56,9 @@ public class DeferredExpenseRecognitionService {
     private final GeneralLedger ledger;
     private final AccountingLocks locks;
     private final PlatformApi platform;
+    private final OpenItemBook openItems;
+    private final Clock clock;
+    private final StepUp stepUp;
 
     DeferredExpenseRecognitionService(
             DeferredExpenseRecognitionRepository recognitions,
@@ -58,13 +66,19 @@ public class DeferredExpenseRecognitionService {
             DocumentLifecycle lifecycle,
             GeneralLedger ledger,
             AccountingLocks locks,
-            PlatformApi platform) {
+            PlatformApi platform,
+            OpenItemBook openItems,
+            Clock clock,
+            StepUp stepUp) {
         this.recognitions = recognitions;
         this.cards = cards;
         this.lifecycle = lifecycle;
         this.ledger = ledger;
         this.locks = locks;
         this.platform = platform;
+        this.openItems = openItems;
+        this.clock = clock;
+        this.stepUp = stepUp;
     }
 
     /**
@@ -121,6 +135,7 @@ public class DeferredExpenseRecognitionService {
             UUID id, long expectedVersion, DeferredExpenseRecognition.Content content) {
         DeferredExpenseRecognition recognition = find(id);
         ETags.requireVersion(recognition, expectedVersion);
+        requireNotReversal(recognition);
         requireDraft(recognition, "Chỉ sửa được chứng từ ghi nhận còn nháp.");
         DeferredExpenseRecognition.Content checked = checked(content);
         locks.exclusiveRecord(codeLock(checked.cardCode()));
@@ -156,9 +171,16 @@ public class DeferredExpenseRecognitionService {
     @Transactional
     public DeferredExpenseRecognition submit(UUID id, @Nullable String comment) {
         DeferredExpenseRecognition recognition = find(id);
-        requireCodeFree(recognition.getCardCode(), id);
-        ledger.check(recognition.getOrgUnitId(), recognition.getDocDate(), ledgerLines(recognition), false);
-        requireAllocationPostable(recognition);
+        UUID originalId = recognition.getReversalOfId();
+        if (originalId == null) {
+            requireCodeFree(recognition.getCardCode(), id);
+            ledger.check(recognition.getOrgUnitId(), recognition.getDocDate(), ledgerLines(recognition), false);
+            requireAllocationPostable(recognition);
+        } else {
+            requireReversible(find(originalId), false);
+            ledger.check(
+                    recognition.getOrgUnitId(), recognition.getDocDate(), ledger.mirrorOf(entryOf(originalId)), true);
+        }
         lifecycle.submit(recognition, comment);
         DeferredExpenseRecognition saved = recognitions.saveAndFlush(recognition);
         platform.notifyChange(TOPIC, id);
@@ -176,9 +198,20 @@ public class DeferredExpenseRecognitionService {
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
         DeferredExpenseRecognition recognition = find(id);
         ETags.requireVersion(recognition, expectedVersion);
+        UUID originalId = recognition.getReversalOfId();
+        if (originalId != null) {
+            stepUp.require();
+        }
         DocumentStatus status = lifecycle.approve(recognition, comment, exceptionReason);
         DeferredExpenseRecognition saved = recognitions.saveAndFlush(recognition);
-        if (status == DocumentStatus.APPROVED) {
+        if (originalId != null) {
+            if (status == DocumentStatus.APPROVED) {
+                cancel(saved, originalId);
+                saved = recognitions.saveAndFlush(saved);
+            } else {
+                requireReversible(find(originalId), false);
+            }
+        } else if (status == DocumentStatus.APPROVED) {
             // Thứ tự khóa của AccountingLocks: cây tài khoản (chia sẻ) trước khóa bản ghi, rồi mới ghi sổ.
             locks.shared(AccountingLocks.ACCOUNT_TREE);
             requireAllocationPostable(saved);
@@ -198,7 +231,7 @@ public class DeferredExpenseRecognitionService {
                     saved.getAllocationStart(),
                     saved.requireId(),
                     null)));
-            ledger.post(posting(saved));
+            ledger.post(posting(saved, ledgerLines(saved), null));
             lifecycle.markPosted(saved);
             saved = recognitions.saveAndFlush(saved);
             platform.notifyChange(DeferredExpenseService.TOPIC, card.requireId());
@@ -223,6 +256,28 @@ public class DeferredExpenseRecognitionService {
         return saved;
     }
 
+    /**
+     * Lập phiếu đảo nháp (ADR 0070). Ghi sổ phiếu đảo thì thẻ thành "đã hủy", công nợ 331 đóng lại và mã thẻ dùng lại được.
+     *
+     * @throws BusinessException {@code VALIDATION}, {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}
+     */
+    @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
+    @Transactional
+    public DeferredExpenseRecognition reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
+        DeferredExpenseRecognition original = recognitions.findForUpdate(id).orElseThrow(() -> notFound(id));
+        ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
+        recognitions.findByReversalOfId(id).ifPresent(existing -> {
+            throw new BusinessException(
+                    AccountingErrorCode.ALREADY_REVERSED,
+                    "Chứng từ " + original.getDocNo() + " đã có phiếu đảo " + existing.requireId() + ".");
+        });
+        requireReversible(original, false);
+        DeferredExpenseRecognition saved = recognitions.saveAndFlush(DeferredExpenseRecognition.reversalOf(
+                original, request.docDate(), "Đảo chứng từ ghi nhận " + original.getDocNo() + ": " + request.reason()));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
+    }
+
     @PreAuthorize("hasAuthority('accounting.expense-recognition:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
@@ -232,6 +287,59 @@ public class DeferredExpenseRecognitionService {
     /** Tài khoản chi phí được phân bổ vào: 627, 641 hoặc 642. */
     static boolean isExpenseAccount(String account) {
         return account.startsWith("627") || account.startsWith("641") || account.startsWith("642");
+    }
+
+    /** Ghi sổ phiếu đảo và hủy thẻ. Thứ tự khóa của {@link AccountingLocks}: cây tài khoản, kỳ, đối tượng công nợ, rồi thẻ. */
+    private void cancel(DeferredExpenseRecognition reversal, UUID originalId) {
+        locks.shared(AccountingLocks.ACCOUNT_TREE);
+        UUID entryId = entryOf(originalId);
+        List<LedgerLine> lines = ledger.mirrorOf(entryId);
+        ledger.check(reversal.getOrgUnitId(), reversal.getDocDate(), lines, true);
+        requireReversible(find(originalId), true);
+        DeferredExpense card = cards.findByRecognitionId(originalId).orElseThrow();
+        card.cancel(reversal.getDocDate(), reversal.requireId());
+        cards.saveAndFlush(card);
+        ledger.post(posting(reversal, lines, entryId));
+        lifecycle.markPosted(reversal);
+        platform.notifyChange(DeferredExpenseService.TOPIC, card.requireId());
+    }
+
+    /** Nêu mọi lý do một lần; {@code locked} thì khóa công nợ và thẻ trước khi đọc. */
+    private void requireReversible(DeferredExpenseRecognition original, boolean locked) {
+        List<String> problems = new ArrayList<>();
+        if (original.getStatus() != DocumentStatus.POSTED) {
+            problems.add("Chỉ đảo được chứng từ ghi nhận đã ghi sổ.");
+        } else if (original.getReversalOfId() != null) {
+            problems.add("Chứng từ " + original.getDocNo() + " là phiếu đảo; không đảo phiếu đảo.");
+        } else {
+            UUID id = original.requireId();
+            if (openItems.isSettled(entryOf(id), locked)) {
+                problems.add("Công nợ của chứng từ đã được khớp hoặc bù trừ; hủy lần khớp hoặc đảo chứng từ bù trừ"
+                        + " trước.");
+            }
+            DeferredExpense card = (locked ? cards.findByRecognitionForUpdate(id) : cards.findByRecognitionId(id))
+                    .orElseThrow(() -> new IllegalStateException("Chứng từ " + original.getDocNo() + " không có thẻ."));
+            if (card.getStatus() == DeferredExpenseStatus.ENDED) {
+                problems.add("Thẻ " + card.getCode() + " đã ghi giảm; đảo chứng từ ghi giảm trước.");
+            } else if (card.isAllocated()) {
+                problems.add("Thẻ " + card.getCode() + " đã phân bổ; đảo chứng từ phân bổ trước.");
+            }
+        }
+        ReversalProblems.requireNone(problems);
+    }
+
+    private UUID entryOf(UUID documentId) {
+        return ledger.manualEntryOf(DeferredExpenseRecognition.DOCUMENT_TYPE, documentId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Chứng từ ghi nhận " + documentId + " đã ghi sổ mà không có bút toán."));
+    }
+
+    private static void requireNotReversal(DeferredExpenseRecognition document) {
+        if (document.getReversalOfId() != null) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE,
+                    "Phiếu đảo không sửa được; xóa phiếu đảo còn nháp rồi lập lại.");
+        }
     }
 
     /** Kiểm dạng; trả nội dung đã chuẩn hóa. */
@@ -361,7 +469,8 @@ public class DeferredExpenseRecognitionService {
         return lines;
     }
 
-    private static LedgerPosting posting(DeferredExpenseRecognition recognition) {
+    private static LedgerPosting posting(
+            DeferredExpenseRecognition recognition, List<LedgerLine> lines, @Nullable UUID reversalOfEntryId) {
         return new LedgerPosting(
                 recognition.getOrgUnitId(),
                 recognition.getDocDate(),
@@ -370,15 +479,17 @@ public class DeferredExpenseRecognitionService {
                 recognition.requireId(),
                 recognition.getDocNo(),
                 null,
-                null,
+                reversalOfEntryId,
                 recognition.getDescription(),
-                ledgerLines(recognition));
+                lines);
     }
 
     private DeferredExpenseRecognition find(UUID id) {
-        return recognitions
-                .findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ ghi nhận chi phí chờ phân bổ " + id));
+        return recognitions.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(
+                CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ ghi nhận chi phí chờ phân bổ " + id);
     }
 }

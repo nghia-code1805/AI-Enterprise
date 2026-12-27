@@ -1,6 +1,7 @@
 package vn.mep.accounting.internal.asset;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,11 +15,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.accounting.internal.AccountingLocks;
+import vn.mep.accounting.internal.ReversalProblems;
 import vn.mep.accounting.internal.gl.GeneralLedger;
 import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
 import vn.mep.accounting.internal.gl.LedgerSource;
 import vn.mep.accounting.internal.gl.PartnerType;
+import vn.mep.accounting.internal.openitem.OpenItemBook;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
@@ -28,12 +31,14 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.ReversalRequest;
+import vn.mep.platform.kernel.StepUp;
 
 /**
  * Chứng từ ghi tăng TSCĐ FA-ACQ (ADR 0038): lập, sửa, xóa nháp, trình ({@code accounting.asset-acquisition:create}), duyệt và trả
  * về ({@code :approve}), xem ({@code :read}). Duyệt đủ cấp thì cùng transaction: tạo thẻ TSCĐ, ghi bút toán {@code MANUAL} Nợ
  * nguyên giá (và thuế GTGT được khấu trừ) / Có 331 của nhà cung cấp, rồi {@code POSTED}; lỗi nào cũng hỏng cả lần duyệt.
- * Chưa có phiếu đảo: ghi tăng sai thì xử lý bằng thanh lý hoặc phiếu kế toán điều chỉnh (ADR 0038).
+ * Ghi tăng sai thì lập phiếu đảo (ADR 0070), duyệt đòi đăng nhập hai lớp: thẻ thành "đã hủy" và nhả mã.
  */
 @Service
 public class AssetAcquisitionService {
@@ -50,6 +55,9 @@ public class AssetAcquisitionService {
     private final GeneralLedger ledger;
     private final AccountingLocks locks;
     private final PlatformApi platform;
+    private final OpenItemBook openItems;
+    private final Clock clock;
+    private final StepUp stepUp;
 
     AssetAcquisitionService(
             AssetAcquisitionRepository acquisitions,
@@ -57,13 +65,19 @@ public class AssetAcquisitionService {
             DocumentLifecycle lifecycle,
             GeneralLedger ledger,
             AccountingLocks locks,
-            PlatformApi platform) {
+            PlatformApi platform,
+            OpenItemBook openItems,
+            Clock clock,
+            StepUp stepUp) {
         this.acquisitions = acquisitions;
         this.assets = assets;
         this.lifecycle = lifecycle;
         this.ledger = ledger;
         this.locks = locks;
         this.platform = platform;
+        this.openItems = openItems;
+        this.clock = clock;
+        this.stepUp = stepUp;
     }
 
     /**
@@ -119,6 +133,7 @@ public class AssetAcquisitionService {
     public AssetAcquisition update(UUID id, long expectedVersion, AssetAcquisition.Content content) {
         AssetAcquisition acquisition = find(id);
         ETags.requireVersion(acquisition, expectedVersion);
+        requireNotReversal(acquisition);
         requireDraft(acquisition, "Chỉ sửa được chứng từ ghi tăng còn nháp.");
         AssetAcquisition.Content checked = checked(content);
         locks.exclusiveRecord(codeLock(checked.assetCode()));
@@ -154,9 +169,16 @@ public class AssetAcquisitionService {
     @Transactional
     public AssetAcquisition submit(UUID id, @Nullable String comment) {
         AssetAcquisition acquisition = find(id);
-        requireCodeFree(acquisition.getAssetCode(), id);
-        ledger.check(acquisition.getOrgUnitId(), acquisition.getDocDate(), ledgerLines(acquisition), false);
-        requireDepreciationPostable(acquisition);
+        UUID originalId = acquisition.getReversalOfId();
+        if (originalId == null) {
+            requireCodeFree(acquisition.getAssetCode(), id);
+            ledger.check(acquisition.getOrgUnitId(), acquisition.getDocDate(), ledgerLines(acquisition), false);
+            requireDepreciationPostable(acquisition);
+        } else {
+            requireReversible(find(originalId), false);
+            ledger.check(
+                    acquisition.getOrgUnitId(), acquisition.getDocDate(), ledger.mirrorOf(entryOf(originalId)), true);
+        }
         lifecycle.submit(acquisition, comment);
         AssetAcquisition saved = acquisitions.saveAndFlush(acquisition);
         platform.notifyChange(TOPIC, id);
@@ -174,9 +196,20 @@ public class AssetAcquisitionService {
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
         AssetAcquisition acquisition = find(id);
         ETags.requireVersion(acquisition, expectedVersion);
+        UUID originalId = acquisition.getReversalOfId();
+        if (originalId != null) {
+            stepUp.require();
+        }
         DocumentStatus status = lifecycle.approve(acquisition, comment, exceptionReason);
         AssetAcquisition saved = acquisitions.saveAndFlush(acquisition);
-        if (status == DocumentStatus.APPROVED) {
+        if (originalId != null) {
+            if (status == DocumentStatus.APPROVED) {
+                cancel(saved, originalId);
+                saved = acquisitions.saveAndFlush(saved);
+            } else {
+                requireReversible(find(originalId), false);
+            }
+        } else if (status == DocumentStatus.APPROVED) {
             // Thứ tự khóa của AccountingLocks: cây tài khoản (chia sẻ) trước khóa bản ghi, rồi mới ghi sổ.
             locks.shared(AccountingLocks.ACCOUNT_TREE);
             requireDepreciationPostable(saved);
@@ -197,7 +230,7 @@ public class AssetAcquisitionService {
                     saved.getInServiceDate(),
                     saved.requireId(),
                     null)));
-            ledger.post(posting(saved));
+            ledger.post(posting(saved, ledgerLines(saved), null));
             lifecycle.markPosted(saved);
             saved = acquisitions.saveAndFlush(saved);
             platform.notifyChange(FixedAssetService.TOPIC, card.requireId());
@@ -222,10 +255,85 @@ public class AssetAcquisitionService {
         return saved;
     }
 
+    /**
+     * Lập phiếu đảo nháp (ADR 0070). Ghi sổ phiếu đảo thì thẻ thành "đã hủy", công nợ 331 đóng lại và mã thẻ dùng lại được.
+     *
+     * @throws BusinessException {@code VALIDATION}, {@code NOT_REVERSIBLE}, {@code ALREADY_REVERSED}
+     */
+    @PreAuthorize("hasAuthority('accounting.asset-acquisition:create')")
+    @Transactional
+    public AssetAcquisition reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
+        AssetAcquisition original = acquisitions.findForUpdate(id).orElseThrow(() -> notFound(id));
+        ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
+        acquisitions.findByReversalOfId(id).ifPresent(existing -> {
+            throw new BusinessException(
+                    AccountingErrorCode.ALREADY_REVERSED,
+                    "Chứng từ " + original.getDocNo() + " đã có phiếu đảo " + existing.requireId() + ".");
+        });
+        requireReversible(original, false);
+        AssetAcquisition saved = acquisitions.saveAndFlush(AssetAcquisition.reversalOf(
+                original, request.docDate(), "Đảo chứng từ ghi tăng " + original.getDocNo() + ": " + request.reason()));
+        platform.notifyChange(TOPIC, saved.requireId());
+        return saved;
+    }
+
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
         return lifecycle.history(find(id));
+    }
+
+    /** Ghi sổ phiếu đảo và hủy thẻ. Thứ tự khóa của {@link AccountingLocks}: cây tài khoản, kỳ, đối tượng công nợ, rồi thẻ. */
+    private void cancel(AssetAcquisition reversal, UUID originalId) {
+        locks.shared(AccountingLocks.ACCOUNT_TREE);
+        UUID entryId = entryOf(originalId);
+        List<LedgerLine> lines = ledger.mirrorOf(entryId);
+        ledger.check(reversal.getOrgUnitId(), reversal.getDocDate(), lines, true);
+        requireReversible(find(originalId), true);
+        FixedAsset card = assets.findByAcquisitionId(originalId).orElseThrow();
+        card.cancel(reversal.getDocDate(), reversal.requireId());
+        assets.saveAndFlush(card);
+        ledger.post(posting(reversal, lines, entryId));
+        lifecycle.markPosted(reversal);
+        platform.notifyChange(FixedAssetService.TOPIC, card.requireId());
+    }
+
+    /** Nêu mọi lý do một lần; {@code locked} thì khóa công nợ và thẻ trước khi đọc. */
+    private void requireReversible(AssetAcquisition original, boolean locked) {
+        List<String> problems = new ArrayList<>();
+        if (original.getStatus() != DocumentStatus.POSTED) {
+            problems.add("Chỉ đảo được chứng từ ghi tăng đã ghi sổ.");
+        } else if (original.getReversalOfId() != null) {
+            problems.add("Chứng từ " + original.getDocNo() + " là phiếu đảo; không đảo phiếu đảo.");
+        } else {
+            UUID id = original.requireId();
+            if (openItems.isSettled(entryOf(id), locked)) {
+                problems.add("Công nợ của chứng từ đã được khớp hoặc bù trừ; hủy lần khớp hoặc đảo chứng từ bù trừ"
+                        + " trước.");
+            }
+            FixedAsset card = (locked ? assets.findByAcquisitionForUpdate(id) : assets.findByAcquisitionId(id))
+                    .orElseThrow(() -> new IllegalStateException("Chứng từ " + original.getDocNo() + " không có thẻ."));
+            if (card.getStatus() == FixedAssetStatus.DISPOSED) {
+                problems.add("Thẻ " + card.getCode() + " đã ghi giảm; đảo chứng từ ghi giảm trước.");
+            } else if (card.isDepreciated()) {
+                problems.add("Thẻ " + card.getCode() + " đã khấu hao; đảo chứng từ khấu hao trước.");
+            }
+        }
+        ReversalProblems.requireNone(problems);
+    }
+
+    private UUID entryOf(UUID documentId) {
+        return ledger.manualEntryOf(AssetAcquisition.DOCUMENT_TYPE, documentId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Chứng từ ghi tăng " + documentId + " đã ghi sổ mà không có bút toán."));
+    }
+
+    private static void requireNotReversal(AssetAcquisition document) {
+        if (document.getReversalOfId() != null) {
+            throw new BusinessException(
+                    DocumentErrorCode.DOCUMENT_INVALID_STATE,
+                    "Phiếu đảo không sửa được; xóa phiếu đảo còn nháp rồi lập lại.");
+        }
     }
 
     /** Kiểm dạng; trả nội dung đã chuẩn hóa (cắt khoảng trắng, số hiệu tài khoản và mã thẻ giữ nguyên chữ). */
@@ -356,7 +464,8 @@ public class AssetAcquisitionService {
         return lines;
     }
 
-    private static LedgerPosting posting(AssetAcquisition acquisition) {
+    private static LedgerPosting posting(
+            AssetAcquisition acquisition, List<LedgerLine> lines, @Nullable UUID reversalOfEntryId) {
         return new LedgerPosting(
                 acquisition.getOrgUnitId(),
                 acquisition.getDocDate(),
@@ -365,15 +474,17 @@ public class AssetAcquisitionService {
                 acquisition.requireId(),
                 acquisition.getDocNo(),
                 null,
-                null,
+                reversalOfEntryId,
                 acquisition.getDescription(),
-                ledgerLines(acquisition));
+                lines);
     }
 
     private AssetAcquisition find(UUID id) {
-        return acquisitions
-                .findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ ghi tăng tài sản cố định " + id));
+        return acquisitions.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(
+                CommonErrorCode.NOT_FOUND, "Không tìm thấy chứng từ ghi tăng tài sản cố định " + id);
     }
 }

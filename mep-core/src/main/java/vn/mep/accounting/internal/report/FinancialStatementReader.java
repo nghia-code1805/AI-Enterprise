@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -106,10 +107,11 @@ class FinancialStatementReader {
 
     /**
      * Mọi dòng của các bút toán trong kỳ (trừ {@code OPENING}) có ít nhất một dòng tiền: 111, 112, 113 hoặc tài khoản tương đương
-     * tiền. Xếp theo bút toán rồi số dòng.
+     * tiền. Xếp theo bút toán rồi số dòng. {@code assetDisposalLines}: id các dòng thuộc hóa đơn gắn với lần ghi giảm tài sản.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    List<LedgerRows.EntryLine> cashEntryLines(LocalDate from, LocalDate to, ReportTags tags) {
+    List<LedgerRows.EntryLine> cashEntryLines(
+            LocalDate from, LocalDate to, ReportTags tags, Set<UUID> assetDisposalLines) {
         List<String> prefixes = cashPrefixes(tags);
         StringBuilder filter = new StringBuilder();
         for (int i = 0; i < prefixes.size(); i++) {
@@ -119,7 +121,7 @@ class FinancialStatementReader {
                     .append(")");
         }
         JdbcClient.StatementSpec statement = jdbc.sql("""
-                        select e.id, e.source_doc_type, l.account_code, l.debit, l.credit
+                        select e.id, l.id as line_id, e.source_doc_type, l.account_code, l.debit, l.credit
                         %s
                         where e.entry_date between :from and :to and e.source_type <> 'OPENING'
                           and exists (select 1 from acc.journal_line c
@@ -137,7 +139,8 @@ class FinancialStatementReader {
                         rs.getString("source_doc_type"),
                         rs.getString("account_code"),
                         rs.getBigDecimal("debit"),
-                        rs.getBigDecimal("credit")))
+                        rs.getBigDecimal("credit"),
+                        assetDisposalLines.contains(rs.getObject("line_id", UUID.class))))
                 .list();
     }
 

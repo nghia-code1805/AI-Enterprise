@@ -341,6 +341,10 @@ public class AllocationRunService {
             if (card == null) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]", "Không còn thẻ chi phí chờ phân bổ."));
+            } else if (card.getStatus() == DeferredExpenseStatus.CANCELLED) {
+                violations.add(new FieldViolation(
+                        "lines[" + (line.getLineNo() - 1) + "]",
+                        "Thẻ " + card.getCode() + " đã hủy vì chứng từ ghi nhận bị đảo."));
             } else if (card.getStatus() == DeferredExpenseStatus.ENDED) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]",

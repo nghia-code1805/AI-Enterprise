@@ -396,6 +396,12 @@ class MaintenanceCostIT {
                         .text("code"))
                 .isEqualTo("MEP-MNT-SERVICE-INVALID");
         assertThat(attach(c, second, unposted, 1).status()).isEqualTo(201);
+        String disposal = approveInvoice(c, invoiceDraft(c, "3000000", "811"));
+        processor.processBatch();
+        assertThat(attach(c, second, disposal, 1).error())
+                .as("chi phí thanh lý tài sản không phải chi phí bảo trì")
+                .startsWith("MEP-MNT-SERVICE-INVALID")
+                .contains("811");
         assertThat(cost(c, first)).isEqualTo("0/0/0");
         assertThat(cost(c, second)).isEqualTo("0/900000/900000");
         assertThat(AsTenantUser.sqlState("mep_app", c.tenant(), "update mnt.order_service set amount = 1"))
@@ -803,6 +809,10 @@ class MaintenanceCostIT {
     // ---- hóa đơn dịch vụ ----
 
     private String invoiceDraft(Company c, String amount) {
+        return invoiceDraft(c, amount, "6277");
+    }
+
+    private String invoiceDraft(Company c, String amount, String account) {
         LocalDate day = LocalDate.now(clock);
         Reply draft = call(
                 c,
@@ -813,7 +823,8 @@ class MaintenanceCostIT {
                                 + "\",\"supplierId\":\"" + c.supplier() + "\",\"invoiceNo\":\"DV-" + amount
                                 + "\",\"invoiceDate\":\"" + day
                                 + "\",\"description\":\"Sửa máy tiện\",\"serviceLines\":["
-                                + "{\"description\":\"Công sửa trục\",\"expenseAccount\":\"6277\",\"expenseOrgUnitId\":\""
+                                + "{\"description\":\"Công sửa trục\",\"expenseAccount\":\"" + account
+                                + "\",\"expenseOrgUnitId\":\""
                                 + c.workshop() + "\",\"amount\":\"" + amount + "\",\"vatCategory\":\"STANDARD\"}]}"),
                 ACCOUNTANT);
         assertThat(draft.status()).as(draft.body().toString()).isEqualTo(201);

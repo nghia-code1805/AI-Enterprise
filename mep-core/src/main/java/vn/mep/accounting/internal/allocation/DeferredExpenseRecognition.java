@@ -126,6 +126,30 @@ public class DeferredExpenseRecognition extends DocumentEntity {
         apply(content);
     }
 
+    /** Phiếu đảo nháp của {@code original}: cùng nội dung, khác ngày và diễn giải. Người gọi đã kiểm chứng từ gốc. */
+    static DeferredExpenseRecognition reversalOf(
+            DeferredExpenseRecognition original, LocalDate docDate, String description) {
+        DeferredExpenseRecognition reversal = new DeferredExpenseRecognition(new Content(
+                original.getOrgUnitId(),
+                docDate,
+                original.supplierId,
+                original.invoiceNo,
+                original.invoiceDate,
+                original.cardCode,
+                original.cardName,
+                original.cardOrgUnitId,
+                original.deferredAccount,
+                original.expenseAccount,
+                original.vatAccount,
+                original.amount,
+                original.vatAmount,
+                original.periods,
+                original.allocationStart,
+                description));
+        reversal.reverseOf(original.requireId());
+        return reversal;
+    }
+
     @Override
     public String documentType() {
         return DOCUMENT_TYPE;
@@ -162,6 +186,10 @@ public class DeferredExpenseRecognition extends DocumentEntity {
         content.put("periods", periods);
         content.put("allocationStart", allocationStart);
         content.put("description", description);
+        // Chỉ thêm với phiếu đảo: chứng từ đã ghi sổ trước ADR 0070 phải băm ra đúng mã cũ.
+        if (getReversalOfId() != null) {
+            content.put("reversalOfId", getReversalOfId());
+        }
         return content;
     }
 

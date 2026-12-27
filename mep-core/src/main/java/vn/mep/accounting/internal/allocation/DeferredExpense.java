@@ -103,6 +103,13 @@ public class DeferredExpense extends TenantEntity {
     @Column(name = "disposal_id")
     private @Nullable UUID disposalId;
 
+    @Column(name = "cancelled_on")
+    private @Nullable LocalDate cancelledOn;
+
+    /** Phiếu đảo đã hủy thẻ. */
+    @Column(name = "cancel_doc_id")
+    private @Nullable UUID cancelDocId;
+
     /** Dành cho JPA. */
     protected DeferredExpense() {
         this.code = "";
@@ -166,6 +173,21 @@ public class DeferredExpense extends TenantEntity {
         this.disposalId = docId;
     }
 
+    /** Có phân bổ đã ghi sổ mà chưa đảo. */
+    boolean isAllocated() {
+        return allocatedAmount.signum() > 0;
+    }
+
+    /** Hủy thẻ vì chứng từ ghi nhận bị đảo; người gọi đã kiểm thẻ chưa phân bổ. */
+    void cancel(LocalDate on, UUID docId) {
+        if (status != DeferredExpenseStatus.ACTIVE || isAllocated()) {
+            throw new IllegalStateException("Thẻ " + code + " không còn dùng hoặc đã phân bổ, không hủy được.");
+        }
+        this.status = DeferredExpenseStatus.CANCELLED;
+        this.cancelledOn = on;
+        this.cancelDocId = docId;
+    }
+
     /** Đảo chứng từ ghi giảm {@code docId}: thẻ phân bổ tiếp phần còn lại. */
     void restore(UUID docId) {
         if (status != DeferredExpenseStatus.ENDED || !docId.equals(disposalId)) {
@@ -191,6 +213,14 @@ public class DeferredExpense extends TenantEntity {
 
     public @Nullable UUID getDisposalId() {
         return disposalId;
+    }
+
+    public @Nullable LocalDate getCancelledOn() {
+        return cancelledOn;
+    }
+
+    public @Nullable UUID getCancelDocId() {
+        return cancelDocId;
     }
 
     public String getCode() {

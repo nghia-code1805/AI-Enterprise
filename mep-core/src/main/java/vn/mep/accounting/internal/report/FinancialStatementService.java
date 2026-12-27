@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.account.AccountReportTag;
+import vn.mep.accounting.internal.disposal.DisposalLedger;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
@@ -30,10 +31,12 @@ public class FinancialStatementService {
 
     private final FinancialStatementReader reader;
     private final PlatformApi platform;
+    private final DisposalLedger disposals;
 
-    FinancialStatementService(FinancialStatementReader reader, PlatformApi platform) {
+    FinancialStatementService(FinancialStatementReader reader, PlatformApi platform, DisposalLedger disposals) {
         this.reader = reader;
         this.platform = platform;
+        this.disposals = disposals;
     }
 
     /**
@@ -173,12 +176,20 @@ public class FinancialStatementService {
     }
 
     private StatementCalculator.Column turnoverColumn(LocalDate from, LocalDate to, ReportTags tags) {
-        return new StatementCalculator.Column(List.of(), reader.turnover(from, to), Map.of(), Map.of(), tags);
+        List<LedgerRows.Turnover> turnover = new ArrayList<>(reader.turnover(from, to));
+        // Lãi hoặc lỗ thanh lý tài sản trình bày theo số thuần: bớt cùng một số ở 711 và 811 (ADR 0070).
+        BigDecimal netted = disposals.nettedOtherResult(from, to);
+        if (netted.signum() != 0) {
+            turnover.add(new LedgerRows.Turnover("711", netted));
+            turnover.add(new LedgerRows.Turnover("811", netted.negate()));
+        }
+        return new StatementCalculator.Column(List.of(), turnover, Map.of(), Map.of(), tags);
     }
 
     private StatementCalculator.Column cashColumn(
             LocalDate from, LocalDate to, ReportTags tags, List<UUID> unclassified) {
-        CashFlowClassifier.Result flows = CashFlowClassifier.classify(reader.cashEntryLines(from, to, tags), tags);
+        CashFlowClassifier.Result flows =
+                CashFlowClassifier.classify(reader.cashEntryLines(from, to, tags, disposals.cashLines(from, to)), tags);
         unclassified.addAll(flows.unclassifiedEntries());
         BigDecimal opening = StatementCalculator.cash(reader.balances(from.minusDays(1)), tags)
                 .add(reader.openingCashMovement(from, to, tags));

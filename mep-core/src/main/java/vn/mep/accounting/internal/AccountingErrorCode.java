@@ -126,6 +126,9 @@ public enum AccountingErrorCode implements ErrorCode {
     /** Thẻ đã đổi so với lúc tính chứng từ ghi giảm (ADR 0070). */
     ASSET_DISPOSAL_STALE("MEP-ACC-ASSET-DISPOSAL-STALE", 409, "Chứng từ ghi giảm cần tính lại"),
 
+    /** Không gắn hay gỡ được hóa đơn của chứng từ ghi giảm (ADR 0070). */
+    DISPOSAL_INVOICE_INVALID("MEP-ACC-DISPOSAL-INVOICE-INVALID", 422, "Không gắn được hóa đơn vào chứng từ ghi giảm"),
+
     /**
      * Chứng từ ghi nhận chi phí chờ phân bổ hoặc thẻ không hợp lệ (ADR 0039): tài khoản sai nhóm (chờ phân bổ 242, chi phí 627/641/642,
      * thuế 133), thiếu tài khoản thuế khi có thuế, số tháng ngoài khoảng cho phép.

@@ -231,7 +231,7 @@ class DisposalCards {
             List<String> problems) {
         String name = "Thẻ chi phí " + card.getCode();
         if (card.getStatus() != DeferredExpenseStatus.ACTIVE) {
-            problems.add(name + " đã kết thúc.");
+            problems.add(name + (card.getStatus() == DeferredExpenseStatus.CANCELLED ? " đã hủy." : " đã kết thúc."));
             return;
         }
         LocalDate booked = bookedOn.get(card.requireId());

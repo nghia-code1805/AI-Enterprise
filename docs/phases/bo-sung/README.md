@@ -1,6 +1,6 @@
 # Bổ sung sau GĐ 5 · Nghiệp vụ còn thiếu trước khi dùng thật
 
-- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2, 3 xong; kế tiếp là lát 4.
+- **Trạng thái:** Đang làm. Bản yêu cầu đã chốt; lát 1, 2, 3, 4 xong; kế tiếp là lát 5.
 - **Tài liệu:** [bản yêu cầu](yeu-cau.md) · thiết kế [lát 1](thiet-ke-lat-1.md), [lát 2](thiet-ke-lat-2.md), [lát 3](thiet-ke-lat-3.md), [lát 4](thiet-ke-lat-4.md) · [số liệu tính tay](data/README.md)
 
 ## Việc chính
@@ -8,7 +8,7 @@
 - [x] **Lát 1:** đảo phiếu thu, phiếu chi; phiếu thu hoàn lương; hủy tạm ứng
 - [x] **Lát 2:** đảo hóa đơn mua; hàng trả nhà cung cấp; chi phí mua hàng
 - [x] **Lát 3:** trả tiền khách; sửa thông tin đối tác; hủy, thay thế hóa đơn; hóa đơn thu nhập khác
-- [ ] **Lát 4:** thanh lý, ghi giảm; đảo ghi tăng tài sản và chi phí 242
+- [x] **Lát 4:** thanh lý, ghi giảm; đảo ghi tăng tài sản và chi phí 242
 - [ ] **Lát 5:** nộp thuế; thuế thu nhập doanh nghiệp; chuyển 4211; test cổng
 
 ## Cổng kiểm tra
@@ -32,3 +32,4 @@
 | 2026-12-26 | Lát 3, phần 3c, xong lát 3: hóa đơn thu nhập khác vào 711 (`sal.invoice.kind`, `sal.invoice_income_line`, SAL-OTH), đi chung đường phát hành, thu tiền, hủy, thay thế với hóa đơn bán hàng. Tình huống 21 khớp số tính tay (`OtherIncomeInvoiceIT`). Kiểm: 1.283 test đơn vị, 1.402 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 3b qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước) |
 | 2026-12-26 | Viết ADR 0070, thiết kế và số tính tay lát 4 (tình huống 23–32), người dùng duyệt TK-168…TK-185. Chưa đọc được hướng dẫn tài khoản và cách lập B02, B03 của Thông tư 99, nên các điểm liên quan ghi [CM] |
 | 2026-12-27 | Lát 4, phần 4a: chứng từ ghi giảm tài sản cố định và chi phí chờ phân bổ (`acc.asset_disposal`, tự ghi nốt khấu hao tháng ghi giảm, phiếu đảo), trạng thái thẻ "đã ghi giảm", bảng khấu hao và phân bổ bỏ qua thẻ đã đóng, thiết bị có thẻ đã ghi giảm. Tình huống 23–28 khớp số tính tay (`AssetDisposalIT`, `MaintenanceCostIT`, `OpeningBalanceIT`). Kiểm: 1.283 test đơn vị, 1.421 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 3c qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước). Còn 4b |
+| 2026-12-27 | Lát 4, phần 4b, xong lát 4: gắn hóa đơn bán, hóa đơn mua vào lần ghi giảm (`acc.asset_disposal_invoice`, thu, chi phí, lãi lỗ, danh sách lần nhượng bán chưa gắn hóa đơn), B02 trình bày lãi, lỗ thanh lý theo số thuần, B03 đưa tiền thanh lý vào chỉ tiêu 22, hóa đơn mua dịch vụ nhận tài khoản 811, đảo chứng từ ghi tăng tài sản và ghi nhận chi phí 242. Tình huống 29–32 khớp số tính tay (`AssetDisposalInvoiceIT`, `CardSourceReversalIT`). Kiểm: 1.283 test đơn vị, 1.433 test tích hợp qua, `ReportSpeedIT` bỏ qua; giao diện, smoke, nâng cấp từ bản 4a qua. HawkScan không chạy (tài khoản trả lỗi 402 từ trước) |

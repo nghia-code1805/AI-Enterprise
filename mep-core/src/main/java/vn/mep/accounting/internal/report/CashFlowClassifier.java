@@ -24,6 +24,9 @@ final class CashFlowClassifier {
     static final String OTHER_IN = "06";
     static final String OTHER_OUT = "07";
 
+    /** Tiền thu, chi thanh lý, nhượng bán tài sản: số thuần, gồm cả thuế GTGT (ADR 0070). */
+    static final String ASSET_DISPOSAL = "22";
+
     /** Quy tắc phân loại: tiền tố, nhãn bắt buộc ({@code null} là mọi nhãn), chỉ tiêu khi thu và khi chi. */
     record Rule(String prefix, @Nullable AccountReportTag tag, String inflow, String outflow) {}
 
@@ -156,6 +159,10 @@ final class CashFlowClassifier {
                 }
                 BigDecimal contribution = line.credit().subtract(line.debit());
                 if (contribution.signum() == 0) {
+                    continue;
+                }
+                if (line.assetDisposal()) {
+                    flows.merge(ASSET_DISPOSAL, contribution, BigDecimal::add);
                     continue;
                 }
                 Rule rule = ruleFor(line.accountCode(), tags.of(line.accountCode()));

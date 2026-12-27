@@ -114,7 +114,7 @@ public class FixedAsset extends TenantEntity {
     @Column(name = "cancelled_on")
     private @Nullable LocalDate cancelledOn;
 
-    /** Hóa đơn đảo đã hủy thẻ. */
+    /** Phiếu đảo đã hủy thẻ. */
     @Column(name = "cancel_doc_id")
     private @Nullable UUID cancelDocId;
 
@@ -200,7 +200,7 @@ public class FixedAsset extends TenantEntity {
         return accumulatedDepreciation.compareTo(openingAccumulated) > 0;
     }
 
-    /** Hủy thẻ vì hóa đơn mua sinh ra nó bị đảo; người gọi đã kiểm thẻ chưa khấu hao. */
+    /** Hủy thẻ vì chứng từ ghi tăng hoặc hóa đơn mua sinh ra nó bị đảo; người gọi đã kiểm thẻ chưa khấu hao. */
     void cancel(LocalDate on, UUID docId) {
         if (status != FixedAssetStatus.ACTIVE || isDepreciated()) {
             throw new IllegalStateException("Thẻ " + code + " không còn dùng hoặc đã khấu hao, không hủy được.");

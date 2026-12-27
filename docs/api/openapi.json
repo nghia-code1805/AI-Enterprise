@@ -678,6 +678,28 @@
         ],
         "type" : "object"
       },
+      "AssetAcquisitionReverseRequest" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "docDate",
+          "reason"
+        ],
+        "type" : "object"
+      },
       "AssetAcquisitionView" : {
         "properties" : {
           "accumulatedAccount" : {
@@ -741,6 +763,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -783,6 +812,7 @@
           "invoiceDate",
           "invoiceNo",
           "orgUnitId",
+          "reversalOfId",
           "status",
           "supplierId",
           "usefulLifeMonths",
@@ -973,6 +1003,75 @@
         ],
         "type" : "object"
       },
+      "AssetDisposalInvoiceRemoveRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 10,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "AssetDisposalInvoiceRequest" : {
+        "properties" : {
+          "docNo" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "docType" : {
+            "$ref" : "#/components/schemas/DisposalInvoiceType"
+          }
+        },
+        "required" : [
+          "docNo",
+          "docType"
+        ],
+        "type" : "object"
+      },
+      "AssetDisposalInvoiceView" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "currentDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "docId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : "string"
+          },
+          "docType" : {
+            "$ref" : "#/components/schemas/DisposalInvoiceType"
+          },
+          "linkId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reversed" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "amount",
+          "currentDocId",
+          "docId",
+          "docNo",
+          "docType",
+          "linkId",
+          "reversed"
+        ],
+        "type" : "object"
+      },
       "AssetDisposalKind" : {
         "enum" : [
           "SCRAP",
@@ -1085,6 +1184,33 @@
         ],
         "type" : "object"
       },
+      "AssetDisposalResultView" : {
+        "properties" : {
+          "cost" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "income" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "profit" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "writtenOff" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "cost",
+          "income",
+          "profit",
+          "writtenOff"
+        ],
+        "type" : "object"
+      },
       "AssetDisposalReverseRequest" : {
         "properties" : {
           "docDate" : {
@@ -1191,6 +1317,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "invoices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AssetDisposalInvoiceView"
+            },
+            "type" : "array"
+          },
           "kind" : {
             "$ref" : "#/components/schemas/AssetDisposalKind"
           },
@@ -1213,6 +1345,16 @@
           },
           "reason" : {
             "type" : "string"
+          },
+          "result" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/AssetDisposalResultView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           },
           "reversalOfId" : {
             "format" : "uuid",
@@ -1245,12 +1387,14 @@
           "docDate",
           "docNo",
           "id",
+          "invoices",
           "kind",
           "lines",
           "minutesDate",
           "minutesNo",
           "orgUnitId",
           "reason",
+          "result",
           "reversalOfId",
           "status",
           "totalDepreciation",
@@ -5037,6 +5181,28 @@
         ],
         "type" : "object"
       },
+      "DeferredExpenseRecognitionReverseRequest" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "docDate",
+          "reason"
+        ],
+        "type" : "object"
+      },
       "DeferredExpenseRecognitionView" : {
         "properties" : {
           "allocationStart" : {
@@ -5101,6 +5267,13 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "reversalOfId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -5139,6 +5312,7 @@
           "invoiceNo",
           "orgUnitId",
           "periods",
+          "reversalOfId",
           "status",
           "supplierId",
           "vatAccount",
@@ -5258,7 +5432,8 @@
       "DeferredExpenseStatus" : {
         "enum" : [
           "ACTIVE",
-          "ENDED"
+          "ENDED",
+          "CANCELLED"
         ],
         "type" : "string"
       },
@@ -5295,6 +5470,20 @@
           "allocationStart" : {
             "format" : "date",
             "type" : "string"
+          },
+          "cancelDocId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "code" : {
             "type" : "string"
@@ -5360,6 +5549,8 @@
         "required" : [
           "allocatedAmount",
           "allocationStart",
+          "cancelDocId",
+          "cancelledOn",
           "code",
           "deferredAccount",
           "disposalId",
@@ -5910,6 +6101,13 @@
           "userId"
         ],
         "type" : "object"
+      },
+      "DisposalInvoiceType" : {
+        "enum" : [
+          "SALES_INVOICE",
+          "SUPPLIER_INVOICE"
+        ],
+        "type" : "string"
       },
       "Disposition" : {
         "enum" : [
@@ -36653,7 +36851,7 @@
     },
     "/api/allocation-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_16",
+        "operationId" : "reverse_18",
         "parameters" : [
           {
             "in" : "path",
@@ -37355,6 +37553,56 @@
         ]
       }
     },
+    "/api/asset-acquisitions/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_17",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetAcquisitionReverseRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetAcquisitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-acquisition-controller"
+        ]
+      }
+    },
     "/api/asset-acquisitions/{id}/submit" : {
       "post" : {
         "operationId" : "submit_30",
@@ -37441,6 +37689,15 @@
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/AssetDisposalKind"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "missingInvoice",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
             }
           },
           {
@@ -37766,6 +38023,117 @@
         ]
       }
     },
+    "/api/asset-disposals/{id}/invoices" : {
+      "post" : {
+        "operationId" : "attachInvoice",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetDisposalInvoiceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetDisposalView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-disposal-controller"
+        ]
+      }
+    },
+    "/api/asset-disposals/{id}/invoices/{linkId}/remove" : {
+      "post" : {
+        "operationId" : "removeInvoice",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "linkId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetDisposalInvoiceRemoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetDisposalView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "asset-disposal-controller"
+        ]
+      }
+    },
     "/api/asset-disposals/{id}/recalculate" : {
       "post" : {
         "operationId" : "recalculate_6",
@@ -37881,7 +38249,7 @@
     },
     "/api/asset-disposals/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_15",
+        "operationId" : "reverse_16",
         "parameters" : [
           {
             "in" : "path",
@@ -40184,7 +40552,7 @@
     },
     "/api/closing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_14",
+        "operationId" : "reverse_15",
         "parameters" : [
           {
             "in" : "path",
@@ -41701,7 +42069,7 @@
     },
     "/api/costing-runs/{id}/reverse" : {
       "post" : {
-        "operationId" : "reverse_13",
+        "operationId" : "reverse_14",
         "parameters" : [
           {
             "in" : "path",
@@ -43753,6 +44121,56 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/DeferredExpenseRecognitionCommentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeferredExpenseRecognitionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "deferred-expense-recognition-controller"
+        ]
+      }
+    },
+    "/api/deferred-expense-recognitions/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse_13",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeferredExpenseRecognitionReverseRequest"
               }
             }
           }

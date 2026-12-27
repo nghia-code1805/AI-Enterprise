@@ -143,6 +143,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-ACC-DEPRECIATION-STALE': 'conflict-reload',
   'MEP-ACC-ASSET-DISPOSAL-INVALID': 'show-detail',
   'MEP-ACC-ASSET-DISPOSAL-STALE': 'conflict-reload',
+  'MEP-ACC-DISPOSAL-INVOICE-INVALID': 'show-detail',
   'MEP-ACC-DEFERRED-EXPENSE-INVALID': 'show-detail',
   'MEP-ACC-DEFERRED-EXPENSE-CODE-TAKEN': 'show-detail',
   'MEP-ACC-ALLOCATION-INVALID': 'show-detail',

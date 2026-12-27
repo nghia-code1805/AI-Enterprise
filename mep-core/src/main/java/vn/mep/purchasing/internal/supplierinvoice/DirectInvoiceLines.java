@@ -24,7 +24,11 @@ import vn.mep.purchasing.internal.receipt.GoodsReceiptLine;
 class DirectInvoiceLines {
 
     private static final int MAX_LIFE_MONTHS = 1200;
-    private static final String[] EXPENSE = {"627", "641", "642"};
+    /** Tài khoản chi phí khấu hao của thẻ tài sản. */
+    private static final String[] DEPRECIATION = {"627", "641", "642"};
+
+    /** Tài khoản của dòng dịch vụ: thêm 811 cho chi phí thanh lý, nhượng bán tài sản (ADR 0070). */
+    private static final String[] SERVICE = {"627", "641", "642", "811"};
 
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
@@ -58,7 +62,7 @@ class DirectInvoiceLines {
             }
             allocations.add(List.of());
             String account = input.expenseAccount();
-            requireAccount(violations, path + "expenseAccount", account == null ? "" : account, "Chi phí", EXPENSE);
+            requireAccount(violations, path + "expenseAccount", account == null ? "" : account, "Chi phí", SERVICE);
             UUID expenseOrgUnitId = input.expenseOrgUnitId();
             if (expenseOrgUnitId == null) {
                 violations.add(new FieldViolation(path + "expenseOrgUnitId", "Chọn đơn vị chịu chi phí."));
@@ -106,7 +110,8 @@ class DirectInvoiceLines {
             requireOrgUnit(violations, path + "assetOrgUnitId", input.assetOrgUnitId());
             requireAccount(violations, path + "assetAccount", input.assetAccount(), "Nguyên giá", "211", "213");
             requireAccount(violations, path + "accumulatedAccount", input.accumulatedAccount(), "Hao mòn", "214");
-            requireAccount(violations, path + "expenseAccount", input.expenseAccount(), "Chi phí khấu hao", EXPENSE);
+            requireAccount(
+                    violations, path + "expenseAccount", input.expenseAccount(), "Chi phí khấu hao", DEPRECIATION);
             if (input.usefulLifeMonths() < 1 || input.usefulLifeMonths() > MAX_LIFE_MONTHS) {
                 violations.add(new FieldViolation(
                         path + "usefulLifeMonths", "Số tháng sử dụng từ 1 đến " + MAX_LIFE_MONTHS + "."));

@@ -80,7 +80,7 @@ class DefaultPurchasingApi implements PurchasingApi {
                 .query(Integer.class)
                 .optional();
         return jdbc.sql("""
-                        select l.id, i.doc_no, l.line_no, i.doc_date, l.description, l.amount, i.status = 'POSTED' as posted,
+                        select l.id, i.doc_no, l.line_no, i.doc_date, l.description, l.expense_account, l.amount, i.status = 'POSTED' as posted,
                             exists (select 1 from pur.supplier_invoice r where r.reversal_of_id = i.id
                                 and r.status in ('APPROVED', 'POSTED')) as reversed
                         from pur.supplier_invoice i join pur.supplier_invoice_service_line l on l.supplier_invoice_id = i.id
@@ -94,6 +94,7 @@ class DefaultPurchasingApi implements PurchasingApi {
                         rs.getInt("line_no"),
                         rs.getObject("doc_date", LocalDate.class),
                         rs.getString("description"),
+                        rs.getString("expense_account"),
                         rs.getBigDecimal("amount"),
                         rs.getBoolean("posted"),
                         rs.getBoolean("reversed")))

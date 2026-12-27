@@ -31,12 +31,20 @@ interface AssetDisposalRepository extends JpaRepository<AssetDisposal, UUID> {
     @Query("""
             select d from AssetDisposal d
             where d.docDate between :from and :to and (:status is null or d.status = :status) and (:kind is null or d.kind = :kind)
+              and (:missingInvoice = false or (
+                d.kind = vn.mep.accounting.internal.disposal.AssetDisposalKind.SALE
+                and d.status = vn.mep.platform.kernel.DocumentStatus.POSTED and d.reversalOfId is null
+                and not exists (select 1 from AssetDisposal r
+                    where r.reversalOfId = d.id and r.status = vn.mep.platform.kernel.DocumentStatus.POSTED)
+                and not exists (select 1 from AssetDisposalInvoice i where i.assetDisposalId = d.id and i.removedAt is null
+                    and i.docType = vn.mep.accounting.internal.disposal.DisposalInvoiceType.SALES_INVOICE)))
             """)
     Page<AssetDisposal> page(
             @Param("from") LocalDate from,
             @Param("to") LocalDate to,
             @Param("status") @Nullable DocumentStatus status,
             @Param("kind") @Nullable AssetDisposalKind kind,
+            @Param("missingInvoice") boolean missingInvoice,
             Pageable pageable);
 
     /** Số chứng từ chưa ghi sổ có ngày trong {@code [from, to]} (chặn khóa kỳ). */

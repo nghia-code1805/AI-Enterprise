@@ -125,6 +125,18 @@ public class DeferredExpenseRecognitionController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Lập phiếu đảo nháp của chứng từ đã ghi sổ. */
+    @PostMapping("/{id}/reverse")
+    public ResponseEntity<DeferredExpenseRecognitionView> reverse(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) @Nullable DeferredExpenseRecognitionReverseRequest request) {
+        DeferredExpenseRecognition reversal = service.reverse(
+                id, request == null ? null : request.docDate(), request == null ? null : request.reason());
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + reversal.requireId()))
+                .eTag(ETags.of(reversal))
+                .body(view(reversal));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -180,6 +192,7 @@ public class DeferredExpenseRecognitionController {
                 r.getPeriods(),
                 r.getAllocationStart(),
                 r.getDescription(),
+                r.getReversalOfId(),
                 Objects.requireNonNull(r.getVersion(), "version"));
     }
 
@@ -201,6 +214,10 @@ public class DeferredExpenseRecognitionController {
             @Min(1) @Max(1200) int periods,
             @NotNull LocalDate allocationStart,
             @NotBlank @Size(max = 1000) String description) {}
+
+    /** Ngày (trống là hôm nay) và lý do đảo, 10–500 ký tự. */
+    public record DeferredExpenseRecognitionReverseRequest(
+            @Nullable LocalDate docDate, @Nullable String reason) {}
 
     public record DeferredExpenseRecognitionCommentRequest(
             @Nullable String comment) {}
@@ -229,5 +246,6 @@ public class DeferredExpenseRecognitionController {
             int periods,
             LocalDate allocationStart,
             String description,
+            @Nullable UUID reversalOfId,
             long version) {}
 }

@@ -346,7 +346,7 @@ public class DepreciationRunService {
             } else if (asset.getStatus() == FixedAssetStatus.CANCELLED) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]",
-                        "Thẻ " + asset.getCode() + " đã hủy vì hóa đơn mua bị đảo."));
+                        "Thẻ " + asset.getCode() + " đã hủy vì hóa đơn mua hoặc chứng từ ghi tăng bị đảo."));
             } else if (asset.getStatus() == FixedAssetStatus.DISPOSED) {
                 violations.add(new FieldViolation(
                         "lines[" + (line.getLineNo() - 1) + "]",

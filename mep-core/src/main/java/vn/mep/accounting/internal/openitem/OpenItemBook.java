@@ -680,6 +680,25 @@ public class OpenItemBook implements PostedEntryListener {
                 .list();
     }
 
+    /**
+     * Công nợ của bút toán {@code entryId} đã được khớp dù một phần (khớp tay, bù trừ, phiếu tiền). {@code locked} thì khóa đối tượng trước khi
+     * đọc, nên không ai khớp thêm được cho tới hết transaction.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean isSettled(UUID entryId, boolean locked) {
+        if (locked) {
+            lockPartners(jdbc.sql("select distinct partner_id from acc.open_item where journal_entry_id = :entry")
+                    .param("entry", entryId)
+                    .query(UUID.class)
+                    .list());
+        }
+        return jdbc.sql("select exists (select 1 from acc.open_item where journal_entry_id = :entry"
+                        + " and open_amount < amount)")
+                .param("entry", entryId)
+                .query(Boolean.class)
+                .single();
+    }
+
     private static String sourceOf(LedgerPosting posting) {
         String docNo = posting.sourceDocNo();
         return docNo != null ? docNo : posting.sourceDocType();

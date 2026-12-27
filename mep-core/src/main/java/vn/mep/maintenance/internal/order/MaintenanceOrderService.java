@@ -300,6 +300,10 @@ public class MaintenanceOrderService {
         if (!line.posted()) {
             throw serviceInvalid("Hóa đơn " + invoiceDocNo + " chưa ghi sổ.");
         }
+        if (line.expenseAccount().startsWith("811")) {
+            throw serviceInvalid("Dòng " + lineNo + " của hóa đơn " + invoiceDocNo
+                    + " là chi phí thanh lý tài sản (811), không phải chi phí bảo trì.");
+        }
         OrderServiceLine attached = services.attached(line.lineId()).orElse(null);
         if (attached != null) {
             throw new BusinessException(

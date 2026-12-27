@@ -124,6 +124,18 @@ public class AssetAcquisitionController {
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
     }
 
+    /** Lập phiếu đảo nháp của chứng từ đã ghi sổ. */
+    @PostMapping("/{id}/reverse")
+    public ResponseEntity<AssetAcquisitionView> reverse(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) @Nullable AssetAcquisitionReverseRequest request) {
+        AssetAcquisition reversal = service.reverse(
+                id, request == null ? null : request.docDate(), request == null ? null : request.reason());
+        return ResponseEntity.created(URI.create(BASE_PATH + "/" + reversal.requireId()))
+                .eTag(ETags.of(reversal))
+                .body(view(reversal));
+    }
+
     @GetMapping("/{id}/history")
     public List<DocumentHistoryEntry> history(@PathVariable UUID id) {
         return service.history(id);
@@ -181,6 +193,7 @@ public class AssetAcquisitionController {
                 a.getUsefulLifeMonths(),
                 a.getInServiceDate(),
                 a.getDescription(),
+                a.getReversalOfId(),
                 Objects.requireNonNull(a.getVersion(), "version"));
     }
 
@@ -205,6 +218,10 @@ public class AssetAcquisitionController {
             @NotBlank @Size(max = 1000) String description) {}
 
     public record AssetAcquisitionCommentRequest(@Nullable String comment) {}
+
+    /** Ngày (trống là hôm nay) và lý do đảo, 10–500 ký tự. */
+    public record AssetAcquisitionReverseRequest(
+            @Nullable LocalDate docDate, @Nullable String reason) {}
 
     /** Ý kiến của người duyệt, kèm lý do xin ngoại lệ tách nhiệm của Giám đốc (ADR 0022) nếu có. */
     public record AssetAcquisitionApproveRequest(
@@ -231,5 +248,6 @@ public class AssetAcquisitionController {
             int usefulLifeMonths,
             LocalDate inServiceDate,
             String description,
+            @Nullable UUID reversalOfId,
             long version) {}
 }

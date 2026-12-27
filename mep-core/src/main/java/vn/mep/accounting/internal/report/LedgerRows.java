@@ -15,6 +15,20 @@ final class LedgerRows {
     /** Phát sinh Nợ trừ Có trong kỳ của một số hiệu, đã loại bút toán kết chuyển và số dư đầu kỳ. */
     record Turnover(String accountCode, BigDecimal net) {}
 
-    /** Một dòng của bút toán có dòng tiền, kèm loại chứng từ nguồn của bút toán. */
-    record EntryLine(UUID entryId, String sourceDocType, String accountCode, BigDecimal debit, BigDecimal credit) {}
+    /**
+     * Một dòng của bút toán có dòng tiền, kèm loại chứng từ nguồn của bút toán; {@code assetDisposal} là dòng công nợ của hóa đơn gắn với một lần
+     * ghi giảm tài sản (ADR 0070).
+     */
+    record EntryLine(
+            UUID entryId,
+            String sourceDocType,
+            String accountCode,
+            BigDecimal debit,
+            BigDecimal credit,
+            boolean assetDisposal) {
+
+        EntryLine(UUID entryId, String sourceDocType, String accountCode, BigDecimal debit, BigDecimal credit) {
+            this(entryId, sourceDocType, accountCode, debit, credit, false);
+        }
+    }
 }
