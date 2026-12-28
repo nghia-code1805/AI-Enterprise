@@ -119,7 +119,7 @@ body {
 /* Form nhập liệu: ô xếp hai cột khi đủ rộng. */
 .mep-form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
   gap: 1rem 1.5rem;
   max-width: 60rem;
 }
@@ -179,4 +179,20 @@ body {
   padding: 0.5rem 0.75rem;
   border-left: 3px solid var(--p-orange-400, #fb923c);
   background: var(--p-orange-50, #fff7ed);
+}
+
+/* Danh sách con của một bản ghi: mỗi dòng gồm chữ, nhãn trạng thái và các nút. */
+.mep-row-list {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.mep-row-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--p-content-border-color, #e2e8f0);
 }

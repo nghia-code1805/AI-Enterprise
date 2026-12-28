@@ -63,6 +63,8 @@ Mỗi phần một commit.
 | `/masterdata/partner-links` | Liên kết bù trừ: cặp được gợi ý, đề nghị, duyệt, ngừng | Kế toán viên lập, kế toán trưởng duyệt |
 | `/masterdata/currencies` | Ngoại tệ; tỷ giá theo ngày | Tỷ giá: thêm kế toán viên |
 
+Mọi danh mục đều có trang riêng để thêm mới (`…/new`) và để xem, sửa (`…/:id`), kể cả đơn vị tổ chức, đơn vị tính và ngoại tệ. Vị trí nằm dưới kho: `/masterdata/warehouses/:warehouseId/locations/…`.
+
 ### 5.1 Cây tổ chức
 
 ```text

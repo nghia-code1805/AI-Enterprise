@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -15,17 +14,16 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { CustomerUpdateRequest, CustomerView } from '@api/generated';
-import { ApiError, applyFieldErrors } from '@core/errors';
-import { UnsavedChanges } from '@core/forms';
+import { ApiError } from '@core/errors';
+import { focusFirstError, showFormErrors, UnsavedChanges } from '@core/forms';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { MepDecimalInput, MepField, MepTextInput } from '@ui';
+import { CODE_HINT, CODE_PATTERN, TAX_CODE_PATTERN } from '../common/codes';
 
-/** `10 chữ số` hoặc `10 chữ số - 3 chữ số`, như `PartnerFields.TAX_CODE_PATTERN` của lõi. */
-export const TAX_CODE_PATTERN = /^\s*\d{10}(-\d{3})?\s*$/;
 export const TAX_CODE_HINT = '10 chữ số, hoặc 10 chữ số, gạch ngang, 3 chữ số. Trống là khách không có mã số thuế.';
 
 /** Mã lỗi nói về đúng một ô: hiện ở ô đó, bên cạnh thông báo chung. */
-const FIELD_OF_CODE: Readonly<Record<string, 'code' | 'taxCode'>> = {
+const FIELD_OF_CODE: Readonly<Record<string, string>> = {
   'MEP-MD-CODE-TAKEN': 'code',
   'MEP-MD-TAX-CODE-TAKEN': 'taxCode',
 };
@@ -47,12 +45,7 @@ export interface CustomerFormValue extends CustomerUpdateRequest {
     <form [formGroup]="form" novalidate (ngSubmit)="submit()">
       <div class="mep-form-grid">
         @if (customer() === null) {
-          <mep-field
-            label="Mã khách hàng"
-            required
-            [control]="form.controls.code"
-            hint="Chữ không dấu, số, dấu chấm, gạch. Không đổi được sau khi lưu."
-          >
+          <mep-field label="Mã khách hàng" required [control]="form.controls.code" [hint]="codeHint">
             <mep-text-input formControlName="code" [maxLength]="50" />
           </mep-field>
         }
@@ -99,6 +92,7 @@ export class CustomerForm {
   readonly submitted = output<CustomerFormValue>();
   readonly cancelled = output();
 
+  protected readonly codeHint = CODE_HINT;
   protected readonly taxHint = TAX_CODE_HINT;
   protected readonly locked = computed(() => {
     const customer = this.customer();
@@ -106,10 +100,7 @@ export class CustomerForm {
   });
 
   protected readonly form = new FormGroup({
-    code: new FormControl<string | null>(null, [
-      trimmedLength(1, 50),
-      Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
-    ]),
+    code: new FormControl<string | null>(null, [trimmedLength(1, 50), Validators.pattern(CODE_PATTERN)]),
     name: new FormControl<string | null>(null, trimmedLength(1, 200)),
     taxCode: new FormControl<string | null>(null, Validators.pattern(TAX_CODE_PATTERN)),
     address: new FormControl<string | null>(null, trimmedLength(0, 500)),
@@ -145,7 +136,7 @@ export class CustomerForm {
     }
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.focusFirstError();
+      focusFirstError(this.host, this.injector);
       return;
     }
     const value = this.form.getRawValue();
@@ -179,18 +170,7 @@ export class CustomerForm {
   }
 
   private showErrors(error: ApiError): void {
-    applyFieldErrors(this.form, error);
-    const field = FIELD_OF_CODE[error.code];
-    if (field !== undefined) {
-      this.form.controls[field].setErrors({ server: error.detail });
-      this.form.controls[field].markAsTouched();
-    }
-    this.focusFirstError();
-  }
-
-  private focusFirstError(): void {
-    afterNextRender(() => this.host.querySelector<HTMLElement>('[aria-invalid=true]')?.focus(), {
-      injector: this.injector,
-    });
+    showFormErrors(this.form, error, FIELD_OF_CODE);
+    focusFirstError(this.host, this.injector);
   }
 }

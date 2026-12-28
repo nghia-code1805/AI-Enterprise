@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, forwardRef, input, linkedSignal } from '@angular/core';
 import { NG_VALIDATORS, NG_VALUE_ACCESSOR, ValidationErrors, Validator } from '@angular/forms';
 import { isValidDecimal, parseViDecimalInput } from '@shared/decimal/decimal';
-import { formatQuantity, formatUnitPrice, formatVnd } from '@shared/format';
+import { formatFactor, formatQuantity, formatUnitPrice, formatVnd } from '@shared/format';
 import { ValueInput } from './value-input';
 
-/** `money`: VND, không số lẻ. `quantity`, `unitPrice`: tối đa 4 số lẻ. `percent`: tối đa 4 số lẻ. `integer`: số nguyên. */
-export type MepDecimalKind = 'money' | 'quantity' | 'unitPrice' | 'percent' | 'integer';
+/** `money`: VND, không số lẻ. `quantity`, `unitPrice`: tối đa 4 số lẻ. `percent`: tối đa 4 số lẻ. `integer`: số nguyên. `factor`: hệ số quy đổi, tối đa 6 số lẻ. */
+export type MepDecimalKind = 'money' | 'quantity' | 'unitPrice' | 'percent' | 'integer' | 'factor';
 
 const KINDS: Readonly<Record<MepDecimalKind, { scale: number; format: (value: string) => string }>> = {
   money: { scale: 0, format: formatVnd },
@@ -13,6 +13,7 @@ const KINDS: Readonly<Record<MepDecimalKind, { scale: number; format: (value: st
   unitPrice: { scale: 4, format: formatUnitPrice },
   percent: { scale: 4, format: formatQuantity },
   integer: { scale: 0, format: formatVnd },
+  factor: { scale: 6, format: formatFactor },
 };
 
 const NOT_A_NUMBER = 'Số chưa đúng. Gõ như 1.250,5';

@@ -78,6 +78,8 @@ interface ViewRow {
   key: string;
   /** Địa chỉ trang chi tiết của dòng, hoặc `null`. */
   link: string | null;
+  /** Dòng không còn hiệu lực. */
+  struck: boolean;
   cells: CellView[];
 }
 
@@ -241,7 +243,11 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
           </tr>
         </ng-template>
         <ng-template #body let-item>
-          <tr [class.mep-row-link]="item.link !== null" [attr.data-row-link]="item.link">
+          <tr
+            [class.mep-row-link]="item.link !== null"
+            [class.mep-row-struck]="item.struck"
+            [attr.data-row-link]="item.link"
+          >
             @for (cell of item.cells; track $index) {
               <td [class.mep-cell-numeric]="cell.numeric">
                 @if ($first && item.link !== null && cell.kind === 'text') {
@@ -307,6 +313,10 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
     .mep-row-link:hover > td {
       background: var(--p-content-hover-background, #f1f5f9);
     }
+    .mep-row-struck .mep-value {
+      color: var(--p-text-muted-color, #64748b);
+      text-decoration: line-through;
+    }
     .mep-row-anchor {
       color: var(--p-primary-color, #1d4ed8);
       text-decoration: none;
@@ -339,6 +349,8 @@ export class MepDataTable<T extends object> {
   readonly label = input<string>();
   /** Địa chỉ trang chi tiết của một dòng (`/masterdata/customers/…`); không có thì dòng không bấm được. Cột đầu phải là cột chữ. */
   readonly rowLink = input<(row: T) => string>();
+  /** Dòng không còn hiệu lực: chữ mờ và gạch ngang. Luôn kèm một cột nói bằng chữ vì sao. */
+  readonly rowStruck = input<(row: T) => boolean>(() => false);
   /** Câu hiện khi danh sách còn trống và không lọc gì. */
   readonly emptyText = input('Không có dữ liệu');
   /** Đang có điều kiện lọc: không có dòng nào thì đó là do bộ lọc. */
@@ -380,10 +392,12 @@ export class MepDataTable<T extends object> {
   protected readonly viewRows = computed<ViewRow[]>(() => {
     const columns = this.columnViews();
     const linkOf = this.rowLink();
+    const struck = this.rowStruck();
     return this.rows().map((row, index) => {
       const id = resolveField(row, 'id');
       return {
         link: linkOf === undefined ? null : linkOf(row),
+        struck: struck(row),
         key: typeof id === 'string' || typeof id === 'number' ? String(id) : `#${String(index)}`,
         cells: columns.map((column) => cellOf(column, resolveField(row, column.field))),
       };

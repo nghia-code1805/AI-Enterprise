@@ -16,15 +16,11 @@ import { UnsavedChanges } from '@core/forms';
 import { MfaGate, SessionStore } from '@core/session';
 import { trimmedLength } from '@shared/forms';
 import { Notifier } from '@shared/notify/notifier';
-import { MepField, MepOption, MepSelect, MepTag, MepTagView, MepTextInput } from '@ui';
+import { MepField, MepSelect, MepTag, MepTextInput } from '@ui';
+import { MASTER_STATUS, MASTER_STATUS_OPTIONS } from '../common/master-status';
 import { BankAccountListStore, BankAccountOwner, BankAccountStore } from './customer-bank.store';
 
 const UPDATE = 'masterdata.customer-bank-account:update';
-
-const STATUS: Readonly<Record<MasterStatus, MepTagView>> = {
-  ACTIVE: { label: 'Đang dùng', tone: 'good' },
-  INACTIVE: { label: 'Ngừng dùng', tone: 'neutral' },
-};
 
 /**
  * Thẻ tài khoản ngân hàng của khách hàng (nơi nhận tiền khi trả lại). Thêm và sửa cần xác thực hai lớp nên hỏi **trước** khi mở
@@ -42,7 +38,7 @@ const STATUS: Readonly<Record<MasterStatus, MepTagView>> = {
         <button type="button" class="mep-link-button" (click)="list.reload()">Thử lại</button>
       </p>
     }
-    <ul class="mep-accounts">
+    <ul class="mep-row-list">
       @for (account of list.items(); track account.id) {
         <li>
           <span>
@@ -100,21 +96,6 @@ const STATUS: Readonly<Record<MasterStatus, MepTagView>> = {
       <button type="button" class="mep-button" (click)="add()">Thêm tài khoản</button>
     }
   `,
-  styles: `
-    .mep-accounts {
-      margin: 0 0 1rem;
-      padding: 0;
-      list-style: none;
-    }
-    .mep-accounts li {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem 1rem;
-      padding: 0.5rem 0;
-      border-bottom: 1px solid var(--p-content-border-color, #e2e8f0);
-    }
-  `,
 })
 export class CustomerBankTab {
   readonly customer = input.required<CustomerView>();
@@ -127,11 +108,8 @@ export class CustomerBankTab {
   private readonly notifier = inject(Notifier);
   private readonly unsaved = inject(UnsavedChanges);
 
-  protected readonly statuses = STATUS;
-  protected readonly statusOptions: readonly MepOption[] = Object.entries(STATUS).map(([value, view]) => ({
-    value,
-    label: view.label,
-  }));
+  protected readonly statuses = MASTER_STATUS;
+  protected readonly statusOptions = MASTER_STATUS_OPTIONS;
   /** `new` khi thêm, id khi sửa, `null` khi form đóng. */
   protected readonly editing = signal<string | null>(null);
   protected readonly canUpdate = computed(() => this.session.can(UPDATE));

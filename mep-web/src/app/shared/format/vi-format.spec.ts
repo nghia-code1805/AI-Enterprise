@@ -1,4 +1,4 @@
-import { formatQuantity, formatUnitPrice, formatViDate, formatVnd } from './vi-format';
+import { formatFactor, formatQuantity, formatUnitPrice, formatViDate, formatVnd } from './vi-format';
 
 describe('vi-format', () => {
   describe('formatVnd', () => {
@@ -34,6 +34,11 @@ describe('vi-format', () => {
       expect(() => formatVnd('1e3')).toThrow(/không phải số thập phân hợp lệ/);
       expect(() => formatVnd('abc')).toThrow(/không phải số thập phân hợp lệ/);
     });
+  });
+
+  it('formatFactor giữ đủ 6 số lẻ của hệ số quy đổi, bỏ số 0 thừa', () => {
+    expect(formatFactor('24.000000')).toBe('24');
+    expect(formatFactor('0.333333')).toBe('0,333333');
   });
 
   describe('formatQuantity', () => {

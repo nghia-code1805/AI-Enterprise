@@ -29,11 +29,14 @@ Quyết định và lý do: [ADR 0018](../../docs/adr/0018-frontend-angular-mep-
 
 ## Màn hình
 
-Mẫu dữ liệu chủ: `features/masterdata/customers/`. Mẫu chứng từ: `features/sales/orders/`.
+Mẫu dữ liệu chủ: `features/masterdata/customers/` (có bước duyệt), `features/masterdata/uoms/` (tạo và sửa thẳng). Mẫu chứng từ: `features/sales/orders/`.
 
 - **Trang mới:** một mục ở `pages` của phân hệ (`app.modules.ts`) và route con có `requirePermission` cùng mã quyền. Nút và thẻ ẩn theo quyền; việc không làm được vì luật (người lập tự duyệt) thì thay nút bằng một câu nói lý do.
 - **Danh sách:** `mep-filter-bar` + `mep-data-table` với `rowLink`, `filtered`, `error`; khai `url` ở `withPagedList` để bộ lọc, trang, thứ tự nằm trên địa chỉ trang. `readFilter` bỏ giá trị lạ.
-- **Form:** mỗi ô nằm trong `mep-field` (nhãn, lời nhắc, lỗi, `aria-*` tự gắn). Ô số và ô ngày gõ sai thì form có lỗi và giá trị là `null`, không giữ số cũ. Lỗi của lõi vào ô bằng `applyFieldErrors`. `FormGroup.controls` đặt tên trùng trường của lõi.
+- **Danh mục không có bước duyệt:** danh sách dùng `mep-master-list`, trang thêm mới và chi tiết là một lớp con của `MasterRecordPage` trong khung `mep-record-frame` (`features/masterdata/common`). Nền đã lo `If-Match`, lỗi vào đúng ô, hỏi trước khi bỏ thay đổi, ngừng dùng và lý do lõi từ chối; lớp con chỉ khai kho, form và cách đổi qua lại giữa form và bản ghi. Ô của form dùng `[formControl]`, không dùng `formControlName`, vì form nằm ở khung.
+- **Dữ liệu dạng cây:** `allRows` (`@core/state`, tải mọi trang, tối đa 2.000 dòng) và `mep-master-tree`. Đang lọc thì hiện danh sách phẳng kèm đường dẫn; kết quả lọc luôn hỏi lõi, không lọc trên các dòng đã tải.
+- **Danh sách con** (quy đổi, mã vạch, tỷ giá): ghi qua `RowCommands`.
+- **Form:** mỗi ô nằm trong `mep-field` (nhãn, lời nhắc, lỗi, `aria-*` tự gắn). Ô số và ô ngày gõ sai thì form có lỗi và giá trị là `null`, không giữ số cũ. Lỗi của lõi vào ô bằng `showFormErrors`, đưa con trỏ tới ô sai bằng `focusFirstError` (`@core/forms`). `FormGroup.controls` đặt tên trùng trường của lõi.
 - **Mở form sửa thì gọi `store.beginEdit()`, đóng thì `endEdit()`.** Giữa hai lần đó change feed không đổi `etag`; quên gọi thì bản mới của người khác tới giữa chừng và lần lưu ghi đè họ mà không có 409.
 - **Thay đổi chưa lưu:** trang cấp `UnsavedChanges`, để ở thuộc tính `unsaved`, route có `canDeactivate: [unsavedChangesGuard]`; mỗi form gọi `track`. Đổi thẻ thì tự hỏi `confirmDiscard()`. Lưu xong gọi `markAsPristine()` trước khi chuyển trang.
 - **Hỏi trước khi làm** bằng `Notifier.ask` (kèm ô ý kiến khi cần), không dùng `window.confirm`.

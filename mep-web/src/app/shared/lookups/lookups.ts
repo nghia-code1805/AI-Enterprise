@@ -7,6 +7,7 @@ import type {
   PageResultItemView,
   PageResultOrgUnitView,
   PageResultUomConversionView,
+  PageResultUomView,
   PageResultWarehouseView,
 } from '@api/generated';
 import type { LabelKind } from '@shared/labels';
@@ -50,6 +51,11 @@ export class Lookups {
   readonly orgUnits = (q: string): Observable<LookupChoice[]> =>
     this.api
       .get<OperationData, { 200: PageResultOrgUnitView }>({ url: '/api/org-units', query: active(q) })
+      .pipe(map(({ items }) => items.map(named)));
+
+  readonly uoms = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultUomView }>({ url: '/api/uoms', query: active(q) })
       .pipe(map(({ items }) => items.map(named)));
 
   /** Mặt hàng có tồn kho; dịch vụ không bán, không nhập kho qua các chứng từ này. */

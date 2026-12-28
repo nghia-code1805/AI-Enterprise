@@ -1,3 +1,5 @@
+export { allRows } from './all-rows';
+export type { AllRows, AllRowsConfig } from './all-rows';
 export { toStoreError } from './store-error';
 export { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, toListParams } from './paging';
 export type { ListQuery, PageResult } from './paging';

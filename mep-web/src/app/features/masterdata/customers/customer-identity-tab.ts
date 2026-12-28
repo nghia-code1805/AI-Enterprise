@@ -24,7 +24,8 @@ import type { Observable } from 'rxjs';
 import { ChangeDecider } from './change-decider';
 import { ChangeList, ChangeRow } from './change-list';
 import { IdentityChangesStore } from './customer-changes.store';
-import { TAX_CODE_HINT, TAX_CODE_PATTERN } from './customer-form';
+import { TAX_CODE_PATTERN } from '../common/codes';
+import { TAX_CODE_HINT } from './customer-form';
 import { CustomerStore } from './customer.store';
 
 const NONE = '(không có)';

@@ -40,6 +40,7 @@ describe('@ui (index.ts): API công khai của mep-ui', () => {
         'MepTabs',
         'MepTag',
         'MepTextInput',
+        'MepTreeTable',
         'provideMepUi',
       ].sort(),
     );

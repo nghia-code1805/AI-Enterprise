@@ -4,6 +4,8 @@ import { type DecimalString, roundHalfUp } from '../decimal/decimal';
 const VND_SCALE = 0;
 const QUANTITY_SCALE = 4;
 const UNIT_PRICE_SCALE = 4;
+/** Hệ số quy đổi đơn vị tính (`md.uom_conversion.factor`). */
+const FACTOR_SCALE = 6;
 
 /** Độ lệch giờ Việt Nam so với UTC (+0700, không có giờ mùa hè). */
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -39,6 +41,11 @@ export function formatVnd(value: DecimalString): string {
 /** Số lượng: tối đa 4 số lẻ, dấu phẩy thập phân, bỏ số 0 thừa (`'12.5000'` là `'12,5'`), làm tròn `HALF_UP`. */
 export function formatQuantity(value: DecimalString): string {
   return formatDecimal(value, QUANTITY_SCALE);
+}
+
+/** Hệ số quy đổi đơn vị tính: tối đa 6 số lẻ, bỏ số 0 thừa. */
+export function formatFactor(value: DecimalString): string {
+  return formatDecimal(value, FACTOR_SCALE);
 }
 
 /** Đơn giá: tối đa 4 số lẻ, bỏ số 0 thừa, làm tròn `HALF_UP`. */

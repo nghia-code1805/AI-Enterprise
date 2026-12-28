@@ -72,6 +72,7 @@ describe('pipe định dạng vi-VN', () => {
         'UnitPricePipe',
         'ViDatePipe',
         'VndPipe',
+        'formatFactor',
         'formatQuantity',
         'formatUnitPrice',
         'formatViDate',

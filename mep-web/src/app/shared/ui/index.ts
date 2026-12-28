@@ -35,4 +35,5 @@ export {
   type MepSortChange,
 } from './table/mep-data-table';
 export { MepRef } from './ref/mep-ref';
+export { MepTreeTable, type MepTreeRow } from './tree/mep-tree-table';
 export { MepTag, type MepTagView, type MepTone } from './tag/mep-tag';

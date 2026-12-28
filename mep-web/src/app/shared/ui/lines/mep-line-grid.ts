@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { formatQuantity, formatUnitPrice, formatViDate, formatVnd } from '@shared/format';
+import { formatFactor, formatQuantity, formatUnitPrice, formatViDate, formatVnd } from '@shared/format';
 import type { LabelKind } from '@shared/labels';
 import type { Observable } from 'rxjs';
 import { MepFieldError } from '../field-error/mep-field-error';
@@ -67,6 +67,7 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
   unitPrice: formatUnitPrice,
   percent: formatQuantity,
   integer: formatVnd,
+  factor: formatFactor,
 };
 
 /**

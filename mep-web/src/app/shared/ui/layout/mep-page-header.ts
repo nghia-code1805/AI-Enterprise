@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, UrlTree } from '@angular/router';
 
 /**
  * Đầu trang: tiêu đề, đường về danh sách, nhãn trạng thái và các nút.
@@ -59,6 +59,6 @@ import { RouterLink } from '@angular/router';
 })
 export class MepPageHeader {
   readonly title = input.required<string>();
-  readonly backLink = input<string>();
+  readonly backLink = input<string | UrlTree>();
   readonly backLabel = input('Quay lại');
 }
