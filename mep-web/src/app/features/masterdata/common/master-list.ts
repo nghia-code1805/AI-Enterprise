@@ -3,8 +3,14 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { ApiError } from '@core/errors';
 import { SessionStore } from '@core/session';
-import { MepColumn, MepDataTable, MepFilterBar, MepPageHeader, MepSelect } from '@ui';
-import { isMasterStatus, MASTER_STATUS_OPTIONS, MasterFilter } from './master-status';
+import { MepColumn, MepDataTable, MepFilterBar, MepOption, MepPageHeader, MepSelect } from '@ui';
+import { MASTER_STATUS_OPTIONS } from './master-status';
+
+/** Bộ lọc của trang danh sách; mỗi danh mục thu hẹp `status` về bộ trạng thái của nó. */
+export interface ListFilter {
+  q?: string;
+  status?: string;
+}
 
 /** Phần của kho `withPagedList` mà trang danh sách cần. */
 export interface MasterListStore<T> {
@@ -13,17 +19,17 @@ export interface MasterListStore<T> {
   readonly page: Signal<number>;
   readonly size: Signal<number>;
   readonly sort: Signal<string | null>;
-  readonly filter: Signal<MasterFilter>;
+  readonly filter: Signal<ListFilter>;
   readonly loading: Signal<boolean>;
   readonly error: Signal<ApiError | null>;
   reload(): void;
   setPage(page: number, size: number): void;
   setSort(sort: string): void;
-  setFilter(filter: MasterFilter): void;
+  setFilter(filter: ListFilter): void;
 }
 
 /** Đổi một phần bộ lọc; `undefined` là bỏ điều kiện đó. */
-export function changeFilter<F extends MasterFilter>(filter: F, change: { [K in keyof F]?: F[K] | undefined }): F {
+export function changeFilter<F extends ListFilter>(filter: F, change: { [K in keyof F]?: F[K] | undefined }): F {
   const next: object = Object.fromEntries(
     Object.entries({ ...filter, ...change }).filter(([, value]) => value !== undefined),
   );
@@ -31,7 +37,7 @@ export function changeFilter<F extends MasterFilter>(filter: F, change: { [K in 
 }
 
 /**
- * Trang danh sách của một danh mục không có bước duyệt: tìm, lọc trạng thái, nút thêm, bấm dòng để mở. Bộ lọc riêng của danh mục đặt
+ * Trang danh sách của một danh mục: tìm, lọc trạng thái, nút thêm, bấm dòng để mở. Bộ lọc riêng của danh mục đặt
  * vào trong thẻ này.
  */
 @Component({
@@ -56,7 +62,7 @@ export function changeFilter<F extends MasterFilter>(filter: F, change: { [K in 
         <mep-select
           ariaLabel="Trạng thái"
           emptyLabel="Mọi trạng thái"
-          [options]="statuses"
+          [options]="statuses()"
           [ngModel]="store().filter().status ?? null"
           (ngModelChange)="setStatus($event)"
         />
@@ -94,18 +100,20 @@ export class MasterList<T extends { id: string }> {
   /** Chữ gợi ý ở ô tìm; không có thì danh mục này không tìm, không lọc được. */
   readonly searchHint = input<string>();
 
+  /** Các trạng thái lọc được. */
+  readonly statuses = input<readonly MepOption[]>(MASTER_STATUS_OPTIONS);
+
   private readonly session = inject(SessionStore);
 
-  protected readonly statuses = MASTER_STATUS_OPTIONS;
   protected readonly canCreate = computed(() => this.session.can(this.createPermission()));
   protected readonly filtered = computed(() => Object.keys(this.store().filter()).length > 0);
   protected readonly linkOf = (row: T): string => `${this.path()}/${row.id}`;
 
   protected setStatus(value: string | null): void {
-    this.change({ status: isMasterStatus(value) ? value : undefined });
+    this.change({ status: value ?? undefined });
   }
 
-  protected change(change: { q?: string | undefined; status?: MasterFilter['status'] | undefined }): void {
+  protected change(change: { q?: string | undefined; status?: string | undefined }): void {
     this.store().setFilter(changeFilter(this.store().filter(), change));
   }
 

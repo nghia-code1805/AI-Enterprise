@@ -19,9 +19,9 @@ import { formatVnd } from '@shared/format';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { Notifier } from '@shared/notify/notifier';
 import { MepDecimalInput, MepField, MepTextInput } from '@ui';
-import { ChangeDecider } from './change-decider';
-import { ChangeList, ChangeRow } from './change-list';
-import { CreditLimitChangesStore } from './customer-changes.store';
+import { ChangeDecider } from '../partners/change-decider';
+import { ChangeList, ChangeRow } from '../partners/change-list';
+import { CreditLimitChangesStore } from '../partners/changes.store';
 import { CustomerStore } from './customer.store';
 
 /**

@@ -17,6 +17,8 @@ export const MODULE_CATALOG = [
       { path: 'items', label: 'Mặt hàng', permission: 'masterdata.item:read' },
       { path: 'warehouses', label: 'Kho', permission: 'masterdata.warehouse:read' },
       { path: 'customers', label: 'Khách hàng', permission: 'masterdata.customer:read' },
+      { path: 'suppliers', label: 'Nhà cung cấp', permission: 'masterdata.supplier:read' },
+      { path: 'partner-links', label: 'Liên kết bù trừ', permission: 'masterdata.customer-supplier-link:read' },
       { path: 'currencies', label: 'Ngoại tệ và tỷ giá', permission: 'masterdata.currency:read' },
     ],
   },

@@ -19,10 +19,17 @@ interface WorkType {
   link?: (work: WorkRef) => WorkLink | null;
 }
 
-const customerTab =
+const PARTNER_PATH: Readonly<Record<string, string>> = {
+  CUSTOMER: '/masterdata/customers',
+  SUPPLIER: '/masterdata/suppliers',
+};
+
+const partnerTab =
   (tab: string) =>
-  ({ party }: WorkRef): WorkLink | null =>
-    party?.kind === 'CUSTOMER' ? { path: `/masterdata/customers/${party.id}`, query: { tab } } : null;
+  ({ party }: WorkRef): WorkLink | null => {
+    const path = party === null || !Object.hasOwn(PARTNER_PATH, party.kind) ? undefined : PARTNER_PATH[party.kind];
+    return path === undefined || party === null ? null : { path: `${path}/${party.id}`, query: { tab } };
+  };
 
 /**
  * Tên gọi của mọi loại chứng từ và loại việc chờ duyệt mà lõi trả về, và trang mở được nó. Làm xong màn hình của một loại thì thêm
@@ -31,10 +38,13 @@ const customerTab =
 const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   // Danh mục
   CUSTOMER: { label: 'Khách hàng mới', link: ({ id }) => ({ path: `/masterdata/customers/${id}` }) },
-  SUPPLIER: { label: 'Nhà cung cấp mới' },
-  CUSTOMER_SUPPLIER_LINK: { label: 'Liên kết bù trừ' },
-  CUSTOMER_CREDIT_LIMIT_CHANGE: { label: 'Tăng hạn mức công nợ', link: customerTab('credit') },
-  PARTNER_IDENTITY_CHANGE: { label: 'Đổi tên, mã số thuế', link: customerTab('identity') },
+  SUPPLIER: { label: 'Nhà cung cấp mới', link: ({ id }) => ({ path: `/masterdata/suppliers/${id}` }) },
+  CUSTOMER_SUPPLIER_LINK: {
+    label: 'Liên kết bù trừ',
+    link: ({ id }) => ({ path: `/masterdata/partner-links/${id}` }),
+  },
+  CUSTOMER_CREDIT_LIMIT_CHANGE: { label: 'Tăng hạn mức công nợ', link: partnerTab('credit') },
+  PARTNER_IDENTITY_CHANGE: { label: 'Đổi tên, mã số thuế', link: partnerTab('identity') },
   // Bán hàng
   QUOTATION: { label: 'Báo giá' },
   SALES_ORDER: { label: 'Đơn bán', link: ({ id }) => ({ path: `/sales/orders/${id}` }) },

@@ -5,7 +5,7 @@ import type { CustomerCreditLimitChangeView, PartnerIdentityChangeView } from '@
 import { toListParams, withPagedList } from '@core/state';
 import { signalStore } from '@ngrx/signals';
 
-/** Mỗi khách hàng có ít đề nghị; hiện các đề nghị gần nhất, không phân trang. */
+/** Mỗi đối tác có ít đề nghị; hiện các đề nghị gần nhất, không phân trang. */
 const RECENT = 50;
 
 /** Các đề nghị tăng hạn mức công nợ của một khách hàng. */
@@ -25,7 +25,7 @@ export const CreditLimitChangesStore = signalStore(
   }),
 );
 
-/** Các đề nghị đổi tên, mã số thuế của một khách hàng. */
+/** Các đề nghị đổi tên, mã số thuế của một khách hàng hoặc nhà cung cấp. */
 export const IdentityChangesStore = signalStore(
   withPagedList<PartnerIdentityChangeView, { partnerId?: string }>(() => {
     const api = inject(ApiClient);

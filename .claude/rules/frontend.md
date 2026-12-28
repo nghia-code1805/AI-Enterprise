@@ -29,11 +29,13 @@ Quyết định và lý do: [ADR 0018](../../docs/adr/0018-frontend-angular-mep-
 
 ## Màn hình
 
-Mẫu dữ liệu chủ: `features/masterdata/customers/` (có bước duyệt), `features/masterdata/uoms/` (tạo và sửa thẳng). Mẫu chứng từ: `features/sales/orders/`.
+Mẫu dữ liệu chủ: `features/masterdata/suppliers/` trên nền `partners/` (có bước duyệt), `features/masterdata/uoms/` (tạo và sửa thẳng). Mẫu chứng từ: `features/sales/orders/`.
 
 - **Trang mới:** một mục ở `pages` của phân hệ (`app.modules.ts`) và route con có `requirePermission` cùng mã quyền. Nút và thẻ ẩn theo quyền; việc không làm được vì luật (người lập tự duyệt) thì thay nút bằng một câu nói lý do.
 - **Danh sách:** `mep-filter-bar` + `mep-data-table` với `rowLink`, `filtered`, `error`; khai `url` ở `withPagedList` để bộ lọc, trang, thứ tự nằm trên địa chỉ trang. `readFilter` bỏ giá trị lạ.
 - **Danh mục không có bước duyệt:** danh sách dùng `mep-master-list`, trang thêm mới và chi tiết là một lớp con của `MasterRecordPage` trong khung `mep-record-frame` (`features/masterdata/common`). Nền đã lo `If-Match`, lỗi vào đúng ô, hỏi trước khi bỏ thay đổi, ngừng dùng và lý do lõi từ chối; lớp con chỉ khai kho, form và cách đổi qua lại giữa form và bản ghi. Ô của form dùng `[formControl]`, không dùng `formControlName`, vì form nằm ở khung.
+- **Khách hàng, nhà cung cấp:** phần chung ở `features/masterdata/partners` (`PartnerPage`, `mep-partner-frame`, form, thẻ đổi tên, thẻ tài khoản ngân hàng), đọc loại đối tác từ token `PARTNER`. Sửa một bên là sửa cả hai; thẻ riêng của một bên đặt bên trong khung (mẫu `customer-page.ts`).
+- **Hỏi rồi mới làm trên một bản ghi đang mở** (duyệt, ngừng dùng): `askThen` (`@shared/notify/ask-then`), không tự gọi `Notifier.ask` rồi gửi; bản ghi đổi trong lúc hộp thoại còn mở thì nó không gửi. Lý do lõi từ chối hiện bằng `mep-problem-note`.
 - **Dữ liệu dạng cây:** `allRows` (`@core/state`, tải mọi trang, tối đa 2.000 dòng) và `mep-master-tree`. Đang lọc thì hiện danh sách phẳng kèm đường dẫn; kết quả lọc luôn hỏi lõi, không lọc trên các dòng đã tải.
 - **Danh sách con** (quy đổi, mã vạch, tỷ giá): ghi qua `RowCommands`.
 - **Form:** mỗi ô nằm trong `mep-field` (nhãn, lời nhắc, lỗi, `aria-*` tự gắn). Ô số và ô ngày gõ sai thì form có lỗi và giá trị là `null`, không giữ số cũ. Lỗi của lõi vào ô bằng `showFormErrors`, đưa con trỏ tới ô sai bằng `focusFirstError` (`@core/forms`). `FormGroup.controls` đặt tên trùng trường của lõi.

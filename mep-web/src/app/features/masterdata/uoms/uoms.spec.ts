@@ -116,7 +116,7 @@ describe('màn hình đơn vị tính', () => {
     };
     await screen.click('Ngừng dùng');
     expect(screen.pending('/api/uoms/u1')).toHaveLength(0);
-    expect(screen.notifier.infos).toContain('Bản ghi vừa được cập nhật');
+    expect(screen.notifier.infos).toContain('Thông tin vừa được cập nhật');
   });
 
   it('không mở được thì nói lý do và cho thử lại', async () => {

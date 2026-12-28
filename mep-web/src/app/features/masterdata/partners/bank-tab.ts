@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { CustomerBankAccountView, CustomerView, MasterStatus } from '@api/generated';
+import type { MasterStatus } from '@api/generated';
 import { applyFieldErrors } from '@core/errors';
 import { UnsavedChanges } from '@core/forms';
 import { MfaGate, SessionStore } from '@core/session';
@@ -18,16 +18,15 @@ import { trimmedLength } from '@shared/forms';
 import { Notifier } from '@shared/notify/notifier';
 import { MepField, MepSelect, MepTag, MepTextInput } from '@ui';
 import { MASTER_STATUS, MASTER_STATUS_OPTIONS } from '../common/master-status';
-import { BankAccountListStore, BankAccountOwner, BankAccountStore } from './customer-bank.store';
-
-const UPDATE = 'masterdata.customer-bank-account:update';
+import { BankAccountListStore, BankAccountOwner, BankAccountStore, BankAccountView } from './bank.store';
+import { PARTNER, PartnerView } from './partner';
 
 /**
- * Thẻ tài khoản ngân hàng của khách hàng (nơi nhận tiền khi trả lại). Thêm và sửa cần xác thực hai lớp nên hỏi **trước** khi mở
+ * Thẻ tài khoản ngân hàng của đối tác (nơi nhận tiền của phiếu chi). Thêm và sửa cần xác thực hai lớp nên hỏi **trước** khi mở
  * form (`MfaGate`): hỏi sau thì người dùng mất những gì vừa nhập vì trang phải chuyển sang nơi đăng nhập.
  */
 @Component({
-  selector: 'mep-customer-bank-tab',
+  selector: 'mep-partner-bank-tab',
   imports: [ReactiveFormsModule, MepField, MepSelect, MepTag, MepTextInput],
   providers: [BankAccountOwner, BankAccountListStore, BankAccountStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,6 +65,10 @@ const UPDATE = 'masterdata.customer-bank-account:update';
     </ul>
     @if (editing(); as mode) {
       <h2>{{ mode === 'new' ? 'Thêm tài khoản' : 'Sửa tài khoản' }}</h2>
+      <p class="mep-note">
+        Thêm tài khoản, hoặc đổi ngân hàng, số hay chủ tài khoản, thì phiếu chi vào tài khoản đó gửi duyệt trong 7 ngày
+        tới cần thêm một cấp duyệt.
+      </p>
       <form [formGroup]="form" novalidate (ngSubmit)="submit()">
         <div class="mep-form-grid">
           <mep-field label="Ngân hàng" required [control]="form.controls.bankName">
@@ -92,16 +95,17 @@ const UPDATE = 'masterdata.customer-bank-account:update';
           </button>
         </div>
       </form>
-    } @else if (canUpdate() && customer().status !== 'CANCELLED') {
+    } @else if (canUpdate() && partner().status !== 'CANCELLED' && partner().status !== 'INACTIVE') {
       <button type="button" class="mep-button" (click)="add()">Thêm tài khoản</button>
     }
   `,
 })
-export class CustomerBankTab {
-  readonly customer = input.required<CustomerView>();
+export class PartnerBankTab {
+  readonly partner = input.required<PartnerView>();
 
   protected readonly list = inject(BankAccountListStore);
   protected readonly store = inject(BankAccountStore);
+  private readonly update = `${inject(PARTNER).bankPermission}:update`;
   private readonly owner = inject(BankAccountOwner);
   private readonly session = inject(SessionStore);
   private readonly gate = inject(MfaGate);
@@ -112,7 +116,7 @@ export class CustomerBankTab {
   protected readonly statusOptions = MASTER_STATUS_OPTIONS;
   /** `new` khi thêm, id khi sửa, `null` khi form đóng. */
   protected readonly editing = signal<string | null>(null);
-  protected readonly canUpdate = computed(() => this.session.can(UPDATE));
+  protected readonly canUpdate = computed(() => this.session.can(this.update));
   protected readonly ready = computed(() => (this.editing() === 'new' ? !this.store.saving() : this.store.idle()));
 
   protected readonly form = new FormGroup({
@@ -124,9 +128,9 @@ export class CustomerBankTab {
 
   constructor() {
     this.unsaved.track(() => this.editing() !== null && this.form.dirty, inject(DestroyRef));
-    const customerId = computed(() => this.customer().id);
+    const partnerId = computed(() => this.partner().id);
     effect(() => {
-      this.owner.customerId = customerId();
+      this.owner.partnerId = partnerId();
       untracked(() => this.list.load());
     });
     // Bản đọc lại từ lõi (kèm ETag) mới là bản để sửa, không phải dòng trong danh sách.
@@ -146,14 +150,14 @@ export class CustomerBankTab {
   }
 
   protected async add(): Promise<void> {
-    if (await this.gate.ensure(UPDATE)) {
-      this.form.reset({ bankName: null, accountNo: null, accountHolder: this.customer().name, status: 'ACTIVE' });
+    if (await this.gate.ensure(this.update)) {
+      this.form.reset({ bankName: null, accountNo: null, accountHolder: this.partner().name, status: 'ACTIVE' });
       this.editing.set('new');
     }
   }
 
-  protected async edit(account: CustomerBankAccountView): Promise<void> {
-    if (await this.gate.ensure(UPDATE)) {
+  protected async edit(account: BankAccountView): Promise<void> {
+    if (await this.gate.ensure(this.update)) {
       this.form.reset();
       this.store.load(account.id);
       this.store.beginEdit();

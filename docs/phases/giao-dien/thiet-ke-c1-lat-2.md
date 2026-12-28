@@ -95,12 +95,14 @@ PN-01  Công ty Nội thất Hòa Bình    Pháp nhân    Đang dùng   [+ Thêm
 ### 5.4 Nhà cung cấp
 
 - Dùng lại các thẻ của khách hàng, không chép thành bản thứ hai.
-- Sửa tài khoản ngân hàng thì báo trước: phiếu chi trình trong 7 ngày sau đó cần thêm một cấp duyệt (ADR 0036).
+- Thêm hay sửa tài khoản ngân hàng thì báo trước: phiếu chi trình trong 7 ngày sau đó cần thêm một cấp duyệt (ADR 0036). Khách hàng cũng vậy (ADR 0069).
 
 ### 5.5 Liên kết bù trừ
 
 - Mở ra là danh sách cặp **cùng mã số thuế** mà lõi gợi ý, mỗi cặp một nút "Đề nghị liên kết".
-- Việc "Liên kết bù trừ" ở hàng chờ duyệt mở thẳng tới đây.
+- Dưới phần gợi ý là danh sách các liên kết đã lập. Bấm một dòng thì mở trang riêng `/masterdata/partner-links/:id` có nút duyệt, hủy, ngừng.
+- Phần gợi ý chỉ hiện với người lập được đề nghị.
+- Việc "Liên kết bù trừ" ở hàng chờ duyệt mở thẳng tới trang riêng đó.
 
 ### 5.6 Ngoại tệ và tỷ giá
 

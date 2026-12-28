@@ -26,13 +26,22 @@ describe('loại việc', () => {
     expect(workLink({ type: 'constructor', id: 'x', party: null })).toBeNull();
   });
 
-  it('việc của danh mục dẫn tới đúng thẻ của khách hàng, không phải id của đề nghị', () => {
+  it('việc của danh mục dẫn tới đúng thẻ của đối tác, không phải id của đề nghị', () => {
     const party = { kind: 'CUSTOMER', id: 'k1' };
     expect(workLink({ type: 'CUSTOMER_CREDIT_LIMIT_CHANGE', id: 'dn1', party })).toEqual({
       path: '/masterdata/customers/k1',
       query: { tab: 'credit' },
     });
-    expect(workLink({ type: 'PARTNER_IDENTITY_CHANGE', id: 'dn2', party: { kind: 'SUPPLIER', id: 'n1' } })).toBeNull();
+    expect(workLink({ type: 'PARTNER_IDENTITY_CHANGE', id: 'dn2', party: { kind: 'SUPPLIER', id: 'n1' } })).toEqual({
+      path: '/masterdata/suppliers/n1',
+      query: { tab: 'identity' },
+    });
+    expect(workLink({ type: 'PARTNER_IDENTITY_CHANGE', id: 'dn2', party: { kind: 'LA', id: 'n1' } })).toBeNull();
+    expect(workLink({ type: 'PARTNER_IDENTITY_CHANGE', id: 'dn2', party: null })).toBeNull();
+    expect(workLink({ type: 'SUPPLIER', id: 'n1', party: null })).toEqual({ path: '/masterdata/suppliers/n1' });
+    expect(workLink({ type: 'CUSTOMER_SUPPLIER_LINK', id: 'l1', party })).toEqual({
+      path: '/masterdata/partner-links/l1',
+    });
   });
 });
 

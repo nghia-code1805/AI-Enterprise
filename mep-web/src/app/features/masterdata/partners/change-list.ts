@@ -3,7 +3,7 @@ import type { CreditLimitChangeStatus, IdentityChangeStatus } from '@api/generat
 import { SessionStore } from '@core/session';
 import { MepDate, MepRef, MepTag } from '@ui';
 import type { ChangeDecision } from './change-decider';
-import { CHANGE_STATUS } from './customer-status';
+import { CHANGE_STATUS } from './partner-status';
 
 /** Một đề nghị, dạng chung cho hai loại. */
 export interface ChangeRow {

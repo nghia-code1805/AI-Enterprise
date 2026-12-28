@@ -56,6 +56,7 @@ describe('màn hình khách hàng', () => {
   const ask = vi.fn<(question: Question) => unknown>();
   const notifier = { error: vi.fn(), info: vi.fn(), confirmConflict: vi.fn(() => NEVER), ask };
   const ensure = vi.fn(() => Promise.resolve(true));
+  const requireMfa = vi.fn(() => Promise.resolve(true));
 
   beforeEach(async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -64,6 +65,7 @@ describe('màn hình khách hàng', () => {
     answer = { comment: null };
     ask.mockImplementation(() => of(answer));
     ensure.mockResolvedValue(true);
+    requireMfa.mockResolvedValue(true);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -78,7 +80,7 @@ describe('màn hình khách hàng', () => {
         provideMepUi(),
         { provide: API_BASE_URL, useValue: BASE },
         { provide: Notifier, useValue: notifier },
-        { provide: MfaGate, useValue: { ensure } },
+        { provide: MfaGate, useValue: { ensure, require: requireMfa } },
         { provide: AuthService, useValue: { isAuthenticated: signal(true) } },
         { provide: UpdatesService, useValue: { watch: () => () => undefined } },
         { provide: APP_MODULES, useValue: [] },
@@ -381,6 +383,16 @@ describe('màn hình khách hàng', () => {
       request('GET', '/api/partner-identity-changes');
       await reply(request('GET', '/api/customers/k1'), customer({ name: 'Cơ khí B' }), 4);
       expect(root().querySelector('h1')?.textContent).toContain('Cơ khí B');
+    });
+
+    it('duyệt đổi tên cần hai lớp: chưa xác thực thì chưa hỏi ý kiến; từ chối thì không cần', async () => {
+      await openIdentity('u-khac');
+      requireMfa.mockResolvedValue(false);
+      await click('Duyệt');
+      expect(ask).not.toHaveBeenCalled();
+      answer = null;
+      await click('Từ chối');
+      expect(ask).toHaveBeenCalledOnce();
     });
 
     it('từ chối thì hộp thoại đòi lý do 10 ký tự', async () => {

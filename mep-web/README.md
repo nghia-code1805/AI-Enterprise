@@ -75,7 +75,7 @@ Cấu hình production (cache, CSP, realm thật): [docs/ops/trien-khai.md](../d
 
 ## Viết một màn hình
 
-Có hai mẫu đầy đủ, và một nền cho danh mục tạo, sửa thẳng (`features/masterdata/common/`, mẫu ngắn nhất là `uoms/`): dữ liệu chủ ở `features/masterdata/customers/` (danh sách, thêm mới, chi tiết có thẻ, đề nghị chờ duyệt, tài khoản ngân hàng) và chứng từ ở `features/sales/orders/` (danh sách theo ngày, form có dòng hàng, trình, duyệt, trả về, đóng). Quy tắc ở [`.claude/rules/frontend.md`](../.claude/rules/frontend.md), mục "Màn hình".
+Có hai mẫu đầy đủ, và một nền cho danh mục tạo, sửa thẳng (`features/masterdata/common/`, mẫu ngắn nhất là `uoms/`): dữ liệu chủ ở `features/masterdata/customers/` và `partners/` (danh sách, thêm mới, chi tiết có thẻ, đề nghị chờ duyệt, tài khoản ngân hàng) và chứng từ ở `features/sales/orders/` (danh sách theo ngày, form có dòng hàng, trình, duyệt, trả về, đóng). Quy tắc ở [`.claude/rules/frontend.md`](../.claude/rules/frontend.md), mục "Màn hình".
 
 1. Thêm trang vào `pages` của phân hệ ở `app.modules.ts` (menu tự hiện theo quyền) và route con có `requirePermission`.
 2. Kho dữ liệu: `withPagedList` cho danh sách (khai `url` để bộ lọc nằm trên địa chỉ trang), `withRecord` cho dữ liệu chủ, `withDocument` cho chứng từ. Cấp ở `providers` của component trang.

@@ -19,6 +19,7 @@ import { focusFirstError, showFormErrors, TracksUnsavedChanges, UnsavedChanges }
 import { SessionStore } from '@core/session';
 import { Notifier, Question } from '@shared/notify/notifier';
 import { Observable, of } from 'rxjs';
+import { askThen } from '@shared/notify/ask-then';
 
 /** Bản ghi danh mục không có bước duyệt. */
 export interface MasterView {
@@ -174,18 +175,17 @@ export abstract class MasterRecordPage<
       status === 'INACTIVE'
         ? { title: `Ngừng dùng ${noun}?`, message: deactivateMessage, acceptLabel: 'Ngừng dùng' }
         : { title: `Dùng lại ${noun}?`, acceptLabel: 'Dùng lại' };
-    this.notifier.ask(question).subscribe((answer) => {
-      if (answer === null || !this.store.idle() || this.editing()) {
-        return;
-      }
-      if (this.store.doc() !== seen) {
-        this.notifier.info({ title: 'Bản ghi vừa được cập nhật', detail: 'Hãy xem lại thông tin mới rồi bấm lại.' });
-        return;
-      }
-      this.store.save({ ...this.unchanged(seen), status } as U, () =>
-        this.notifier.info({ title: status === 'INACTIVE' ? `Đã ngừng dùng ${noun}` : `Đã dùng lại ${noun}` }),
-      );
-    });
+    askThen(
+      this.notifier,
+      question,
+      this.store.doc,
+      () => this.store.idle() && !this.editing(),
+      () => {
+        this.store.save({ ...this.unchanged(seen), status } as U, () =>
+          this.notifier.info({ title: status === 'INACTIVE' ? `Đã ngừng dùng ${noun}` : `Đã dùng lại ${noun}` }),
+        );
+      },
+    );
   }
 
   /** Đổi thẻ; thẻ `info` là mặc định nên không ghi lên địa chỉ trang. */

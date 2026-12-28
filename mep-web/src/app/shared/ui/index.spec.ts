@@ -27,6 +27,7 @@ describe('@ui (index.ts): API công khai của mep-ui', () => {
         'MepMoney',
         'MepNavMenu',
         'MepNotifyHost',
+        'MepProblemNote',
         'MepQuantity',
         'MepDateInput',
         'MepDecimalInput',

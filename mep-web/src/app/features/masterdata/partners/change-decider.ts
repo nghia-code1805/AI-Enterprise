@@ -4,6 +4,7 @@ import { ApiClient, OperationData } from '@api/api-client';
 import type { CustomerCreditLimitChangeView, PartnerIdentityChangeView } from '@api/generated';
 import { ErrorPresenter } from '@core/errors';
 import { IdempotentCommand, withIdempotencyKey } from '@core/http';
+import { MfaGate } from '@core/session';
 import { Notifier, Question } from '@shared/notify/notifier';
 import { filter, Observable, switchMap } from 'rxjs';
 
@@ -58,11 +59,16 @@ export class ChangeDecider {
   private readonly api = inject(ApiClient);
   private readonly notifier = inject(Notifier);
   private readonly presenter = inject(ErrorPresenter);
+  private readonly gate = inject(MfaGate);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly busy = signal(false);
 
-  decide(kind: ChangeKind, id: string, decision: ChangeDecision, done: () => void): void {
+  async decide(kind: ChangeKind, id: string, decision: ChangeDecision, done: () => void): Promise<void> {
+    // Lõi đòi hai lớp khi duyệt đổi tên, mã số thuế (ADR 0069) dù mã quyền không nói: hỏi trước khi người dùng viết ý kiến.
+    if (kind === 'identity' && decision === 'approve' && !(await this.gate.require())) {
+      return;
+    }
     this.notifier
       .ask(QUESTIONS[decision])
       .pipe(

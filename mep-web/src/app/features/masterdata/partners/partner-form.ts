@@ -13,14 +13,14 @@ import {
   untracked,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { CustomerUpdateRequest, CustomerView } from '@api/generated';
+import type { SupplierUpdateRequest } from '@api/generated';
 import { ApiError } from '@core/errors';
 import { focusFirstError, showFormErrors, UnsavedChanges } from '@core/forms';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
-import { MepDecimalInput, MepField, MepTextInput } from '@ui';
-import { CODE_HINT, CODE_PATTERN, TAX_CODE_PATTERN } from '../common/codes';
-
-export const TAX_CODE_HINT = '10 chữ số, hoặc 10 chữ số, gạch ngang, 3 chữ số. Trống là khách không có mã số thuế.';
+import { MepDecimalInput, MepField, MepOption, MepSelect, MepTextInput } from '@ui';
+import { CODE_HINT, CODE_PATTERN, TAX_CODE_HINT, TAX_CODE_PATTERN } from '../common/codes';
+import { RATINGS } from './partner-status';
+import { PARTNER, PartnerView } from './partner';
 
 /** Mã lỗi nói về đúng một ô: hiện ở ô đó, bên cạnh thông báo chung. */
 const FIELD_OF_CODE: Readonly<Record<string, string>> = {
@@ -28,24 +28,24 @@ const FIELD_OF_CODE: Readonly<Record<string, string>> = {
   'MEP-MD-TAX-CODE-TAKEN': 'taxCode',
 };
 
-/** Nội dung form; `code` chỉ có khi thêm mới. */
-export interface CustomerFormValue extends CustomerUpdateRequest {
+/** Nội dung form; `code` chỉ có khi thêm mới, `rating` chỉ có ở nhà cung cấp. */
+export interface PartnerFormValue extends SupplierUpdateRequest {
   code: string;
 }
 
 /**
- * Form thông tin chung của khách hàng, dùng cho cả thêm mới (`customer` là `null`) và sửa. Đã duyệt thì tên và mã số thuế khóa lại:
+ * Form thông tin chung của đối tác, dùng cho cả thêm mới (`partner` là `null`) và sửa. Đã duyệt thì tên và mã số thuế khóa lại:
  * muốn đổi phải lập đề nghị ở thẻ "Đổi tên, mã số thuế" (ADR 0069).
  */
 @Component({
-  selector: 'mep-customer-form',
-  imports: [ReactiveFormsModule, MepDecimalInput, MepField, MepTextInput],
+  selector: 'mep-partner-form',
+  imports: [ReactiveFormsModule, MepDecimalInput, MepField, MepSelect, MepTextInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="form" novalidate (ngSubmit)="submit()">
       <div class="mep-form-grid">
-        @if (customer() === null) {
-          <mep-field label="Mã khách hàng" required [control]="form.controls.code" [hint]="codeHint">
+        @if (partner() === null) {
+          <mep-field [label]="'Mã ' + meta.noun" required [control]="form.controls.code" [hint]="codeHint">
             <mep-text-input formControlName="code" [maxLength]="50" />
           </mep-field>
         }
@@ -63,14 +63,18 @@ export interface CustomerFormValue extends CustomerUpdateRequest {
         >
           <mep-decimal-input formControlName="paymentTermDays" kind="integer" />
         </mep-field>
+        @if (meta.kind === 'SUPPLIER') {
+          <mep-field label="Đánh giá" [control]="form.controls.rating">
+            <mep-select formControlName="rating" emptyLabel="Chưa đánh giá" [options]="ratings" />
+          </mep-field>
+        }
         <mep-field class="mep-form-wide" label="Địa chỉ" [control]="form.controls.address">
           <mep-text-input formControlName="address" [maxLength]="500" [rows]="2" />
         </mep-field>
       </div>
       @if (locked()) {
         <p class="mep-note">
-          Khách hàng đã được duyệt nên tên và mã số thuế không sửa thẳng được. Hãy lập đề nghị ở thẻ “Đổi tên, mã số
-          thuế”.
+          Đã được duyệt nên tên và mã số thuế không sửa thẳng được. Hãy lập đề nghị ở thẻ “Đổi tên, mã số thuế”.
         </p>
       }
       <div class="mep-form-actions">
@@ -82,21 +86,23 @@ export interface CustomerFormValue extends CustomerUpdateRequest {
     </form>
   `,
 })
-export class CustomerForm {
-  /** Khách hàng đang sửa; `null` là thêm mới. */
-  readonly customer = input<CustomerView | null>(null);
+export class PartnerForm {
+  /** Đối tác đang sửa; `null` là thêm mới. */
+  readonly partner = input<PartnerView | null>(null);
   readonly busy = input(false);
   /** Lỗi của lần lưu gần nhất, để đưa vào từng ô. */
   readonly error = input<ApiError | null>(null);
 
-  readonly submitted = output<CustomerFormValue>();
+  readonly submitted = output<PartnerFormValue>();
   readonly cancelled = output();
 
+  protected readonly meta = inject(PARTNER);
+  protected readonly ratings: readonly MepOption[] = RATINGS;
   protected readonly codeHint = CODE_HINT;
   protected readonly taxHint = TAX_CODE_HINT;
   protected readonly locked = computed(() => {
-    const customer = this.customer();
-    return customer !== null && customer.status !== 'DRAFT';
+    const partner = this.partner();
+    return partner !== null && partner.status !== 'DRAFT';
   });
 
   protected readonly form = new FormGroup({
@@ -105,6 +111,7 @@ export class CustomerForm {
     taxCode: new FormControl<string | null>(null, Validators.pattern(TAX_CODE_PATTERN)),
     address: new FormControl<string | null>(null, trimmedLength(0, 500)),
     paymentTermDays: new FormControl<string | null>('0', [Validators.required, decimalRange('0', '365')]),
+    rating: new FormControl<string | null>(null),
   });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -114,8 +121,8 @@ export class CustomerForm {
     inject(UnsavedChanges).track(() => this.form.dirty, inject(DestroyRef));
     // Bản ghi chỉ đổi trong lúc sửa khi người dùng vừa lưu hoặc chọn tải lại (xem `withRecord`), nên chép lại là đúng.
     effect(() => {
-      const customer = this.customer();
-      untracked(() => this.fill(customer));
+      const partner = this.partner();
+      untracked(() => this.fill(partner));
     });
     effect(() => {
       const error = this.error();
@@ -146,19 +153,21 @@ export class CustomerForm {
       taxCode: textOrNull(value.taxCode),
       address: textOrNull(value.address),
       paymentTermDays: numberAttribute(value.paymentTermDays),
+      rating: value.rating === null ? null : numberAttribute(value.rating),
     });
   }
 
-  private fill(customer: CustomerView | null): void {
-    if (customer === null) {
+  private fill(partner: PartnerView | null): void {
+    if (partner === null) {
       return;
     }
     this.form.reset({
-      code: customer.code,
-      name: customer.name,
-      taxCode: customer.taxCode,
-      address: customer.address,
-      paymentTermDays: String(customer.paymentTermDays),
+      code: partner.code,
+      name: partner.name,
+      taxCode: partner.taxCode,
+      address: partner.address,
+      paymentTermDays: String(partner.paymentTermDays),
+      rating: partner.rating === undefined || partner.rating === null ? null : String(partner.rating),
     });
     for (const control of [this.form.controls.name, this.form.controls.taxCode]) {
       if (this.locked()) {

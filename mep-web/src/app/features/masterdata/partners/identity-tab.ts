@@ -6,13 +6,14 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiClient, OperationData } from '@api/api-client';
-import type { CustomerView, PartnerIdentityChangeRequest, PartnerIdentityChangeView } from '@api/generated';
+import type { PartnerIdentityChangeRequest, PartnerIdentityChangeView, PartnerKind } from '@api/generated';
 import { applyFieldErrors, ErrorPresenter, isApiError } from '@core/errors';
 import { UnsavedChanges } from '@core/forms';
 import { IdempotentCommand, withIdempotencyKey } from '@core/http';
@@ -23,16 +24,20 @@ import { MepField, MepTextInput } from '@ui';
 import type { Observable } from 'rxjs';
 import { ChangeDecider } from './change-decider';
 import { ChangeList, ChangeRow } from './change-list';
-import { IdentityChangesStore } from './customer-changes.store';
-import { TAX_CODE_PATTERN } from '../common/codes';
-import { TAX_CODE_HINT } from './customer-form';
-import { CustomerStore } from './customer.store';
+import { IdentityChangesStore } from './changes.store';
+import { TAX_CODE_HINT, TAX_CODE_PATTERN } from '../common/codes';
+import { PARTNER, PartnerView } from './partner';
 
 const NONE = '(không có)';
 
-/** Thẻ đổi tên, mã số thuế của khách hàng đã duyệt (ADR 0069): lập đề nghị kèm lý do, người khác duyệt thì mới đổi. */
+const REQUEST = {
+  CUSTOMER: { url: '/api/customers/{id}/identity-changes' },
+  SUPPLIER: { url: '/api/suppliers/{id}/identity-changes' },
+} as const satisfies Record<PartnerKind, unknown>;
+
+/** Thẻ đổi tên, mã số thuế của đối tác đã duyệt (ADR 0069): lập đề nghị kèm lý do, người khác duyệt thì mới đổi. */
 @Component({
-  selector: 'mep-customer-identity-tab',
+  selector: 'mep-partner-identity-tab',
   imports: [ReactiveFormsModule, ChangeList, MepField, MepTextInput],
   providers: [ChangeDecider, IdentityChangesStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,12 +81,14 @@ const NONE = '(không có)';
     />
   `,
 })
-export class CustomerIdentityTab {
-  readonly customer = input.required<CustomerView>();
+export class PartnerIdentityTab {
+  readonly partner = input.required<PartnerView>();
+  /** Một đề nghị vừa được xử lý: tên, mã số thuế của đối tác có thể đã đổi. */
+  readonly changed = output();
 
   protected readonly changes = inject(IdentityChangesStore);
   protected readonly decider = inject(ChangeDecider);
-  private readonly store = inject(CustomerStore);
+  private readonly meta = inject(PARTNER);
   private readonly session = inject(SessionStore);
   private readonly api = inject(ApiClient);
   private readonly notifier = inject(Notifier);
@@ -95,9 +102,9 @@ export class CustomerIdentityTab {
     reason: new FormControl<string | null>(null, trimmedLength(10, 500)),
   });
   protected readonly sending = signal(false);
-  protected readonly canUpdate = computed(() => this.session.can('masterdata.customer:update'));
-  protected readonly canApprove = computed(() => this.session.can('masterdata.customer:approve'));
-  /** Lõi chỉ nhận một đề nghị chờ duyệt cho mỗi khách hàng. */
+  protected readonly canUpdate = computed(() => this.session.can(`${this.meta.permission}:update`));
+  protected readonly canApprove = computed(() => this.session.can(`${this.meta.permission}:approve`));
+  /** Lõi chỉ nhận một đề nghị chờ duyệt cho mỗi đối tác. */
   protected readonly pending = computed(() => this.changes.items().some((change) => change.status === 'PENDING'));
   protected readonly rows = computed(() =>
     this.changes.items().map((change): ChangeRow => ({
@@ -120,19 +127,19 @@ export class CustomerIdentityTab {
   );
   protected readonly refresh = (): void => {
     this.changes.reload();
-    this.store.reload();
+    this.changed.emit();
   };
 
   constructor() {
     inject(UnsavedChanges).track(() => this.form.dirty, this.destroyRef);
-    const customerId = computed(() => this.customer().id);
+    const partnerId = computed(() => this.partner().id);
     effect(() => {
-      const id = customerId();
+      const id = partnerId();
       untracked(() => this.changes.load({ filter: { partnerId: id } }));
     });
     // Điền sẵn tên và mã số thuế đang dùng; người dùng đã gõ thì không đè.
     effect(() => {
-      const { name, taxCode } = this.customer();
+      const { name, taxCode } = this.partner();
       untracked(() => {
         if (this.form.pristine) {
           this.form.reset({ name, taxCode, reason: null });
@@ -147,19 +154,19 @@ export class CustomerIdentityTab {
       return;
     }
     const { name, taxCode, reason } = this.form.getRawValue();
-    const customer = this.customer();
+    const partner = this.partner();
     const body: PartnerIdentityChangeRequest = {
       name: name?.trim() ?? '',
       taxCode: textOrNull(taxCode),
       reason: reason?.trim() ?? '',
     };
-    if (body.name === customer.name && body.taxCode === customer.taxCode) {
+    if (body.name === partner.name && body.taxCode === partner.taxCode) {
       this.form.controls.name.setErrors({ server: 'Tên và mã số thuế giống hiện tại, chưa có gì để đổi.' });
       return;
     }
     const command = new IdempotentCommand((key) =>
       this.api.post<OperationData, { 201: PartnerIdentityChangeView }>(
-        { url: '/api/customers/{id}/identity-changes', path: { id: customer.id }, body },
+        { ...REQUEST[this.meta.kind], path: { id: partner.id }, body },
         { context: withIdempotencyKey(key) },
       ),
     );
@@ -171,7 +178,7 @@ export class CustomerIdentityTab {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.sending.set(false);
-        const { name, taxCode } = this.customer();
+        const { name, taxCode } = this.partner();
         this.form.reset({ name, taxCode, reason: null });
         this.notifier.info({
           title: 'Đã gửi đề nghị',

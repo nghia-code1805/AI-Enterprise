@@ -1,6 +1,6 @@
 # Giao diện nghiệp vụ
 
-- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Lát 1 của C1 (năm phần 1a–1e) đã xong. [Bản thiết kế lát 2](thiet-ke-c1-lat-2.md) (danh mục và nhập tệp) đã duyệt; phần 2a (lõi) và 2b (danh mục nội bộ) xong, kế tiếp là phần 2c.
+- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Lát 1 của C1 (năm phần 1a–1e) đã xong. [Bản thiết kế lát 2](thiet-ke-c1-lat-2.md) (danh mục và nhập tệp) đã duyệt; phần 2a (lõi), 2b (danh mục nội bộ) và 2c (nhà cung cấp, liên kết bù trừ) xong, kế tiếp là phần 2d.
 - **Nguồn:** nhóm C của [danh sách việc tồn](../viec-ton.md)
 
 ## Việc chính
@@ -33,3 +33,4 @@
 | 2026-12-28 | Viết thiết kế C1 lát 2 (16 quyết định TK-224…TK-239). Khảo sát tìm ra năm chỗ lõi chưa đủ (LO-9…LO-13), đáng kể nhất: với vai trò mẫu, không ai nhập được tệp khách hàng, nhà cung cấp và số dư đầu kỳ. Người dùng duyệt cả 16 quyết định |
 | 2026-12-28 | Code phần 2a của lát 2: vai trò mẫu nhập được tệp của mọi loại mình tạo được, chỉ thấy loại và lần nhập của mình, xem lỗi từng dòng qua API; địa chỉ, điện thoại của pháp nhân và chi nhánh, in trên sổ kế toán và gửi kèm hóa đơn điện tử. 1.305 test đơn vị và 1.513 test tích hợp qua, 0 hỏng, bỏ qua 1 (`ReportSpeedIT`); `npm run verify` qua (1.392 test giao diện, 156 test công cụ); chạy thử bản đóng gói qua. Đặc tả không phải sửa vì không nêu tới mức cột |
 | 2026-12-28 | Code phần 2b của lát 2: màn hình cơ cấu tổ chức (cây), đơn vị tính, mặt hàng (đơn vị quy đổi, mã vạch), kho và vị trí (cây), ngoại tệ và tỷ giá. Nền chung cho danh mục tạo, sửa thẳng ở `features/masterdata/common`. Không đổi lõi, không có migration, không đổi API. `npm run verify` qua (1.436 test giao diện, 156 test công cụ, gói đầu 921 kB); xem 15 màn hình trên bản production với máy chủ giả. Bộ e2e với lõi thật chạy sau, cùng phần 2d: qua |
+| 2026-12-28 | Code phần 2c của lát 2: màn hình nhà cung cấp, dùng chung form, thẻ và khung trang với khách hàng (`features/masterdata/partners`); liên kết bù trừ (cặp gợi ý cùng mã số thuế, đề nghị, duyệt, ngừng). Việc nhà cung cấp mới, đổi tên nhà cung cấp và liên kết bù trừ ở hàng chờ duyệt nay mở được. Duyệt đổi tên, mã số thuế hỏi xác thực hai lớp trước khi viết ý kiến. Không đổi lõi. `npm run verify` qua (1.456 test giao diện, 156 test công cụ, gói đầu 922 kB). Bộ e2e với lõi thật chạy sau, cùng phần 2d: qua |

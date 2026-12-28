@@ -47,6 +47,8 @@ const uomPage = () => import('./uoms/uom-page').then((m) => m.UomPage);
 const itemPage = () => import('./items/item-page').then((m) => m.ItemPage);
 const warehousePage = () => import('./warehouses/warehouse-page').then((m) => m.WarehousePage);
 const locationPage = () => import('./warehouses/location-page').then((m) => m.LocationPage);
+const customerPage = () => import('./customers/customer-page').then((m) => m.CustomerPage);
+const supplierPage = () => import('./suppliers/supplier-page').then((m) => m.SupplierPage);
 const currencyPage = () => import('./currencies/currency-page').then((m) => m.CurrencyPage);
 
 /** Route con của phân hệ Danh mục (nạp lazy từ `app.routes.ts`). */
@@ -105,9 +107,35 @@ export const MASTERDATA_ROUTES: Routes = [
     label: 'Khách hàng',
     permission: 'masterdata.customer',
     list: () => import('./customers/customers-page').then((m) => m.CustomersPage),
-    create: () => import('./customers/customer-new-page').then((m) => m.CustomerNewPage),
-    detail: () => import('./customers/customer-page').then((m) => m.CustomerPage),
+    create: customerPage,
+    detail: customerPage,
   }),
+  masterRoutes({
+    path: 'suppliers',
+    label: 'Nhà cung cấp',
+    permission: 'masterdata.supplier',
+    list: () => import('./suppliers/suppliers-page').then((m) => m.SuppliersPage),
+    create: supplierPage,
+    detail: supplierPage,
+  }),
+  {
+    path: 'partner-links',
+    canMatch: [requirePermission('masterdata.customer-supplier-link:read')],
+    data: { breadcrumb: 'Liên kết bù trừ' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () => import('./partner-links/partner-links-page').then((m) => m.PartnerLinksPage),
+      },
+      {
+        path: ':id',
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./partner-links/partner-link-page').then((m) => m.PartnerLinkPage),
+      },
+    ],
+  },
   masterRoutes({
     path: 'currencies',
     label: 'Ngoại tệ',

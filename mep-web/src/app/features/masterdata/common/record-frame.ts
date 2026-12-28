@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
-import { MepPageHeader, MepTag } from '@ui';
+import { MepPageHeader, MepTag, MepProblemNote } from '@ui';
+import { capitalize } from './text';
 import { MASTER_STATUS } from './master-status';
 import { MasterRecordPage, MasterView } from './record-page';
 
@@ -13,7 +14,7 @@ import { MasterRecordPage, MasterView } from './record-page';
  */
 @Component({
   selector: 'mep-record-frame',
-  imports: [MepPageHeader, MepTag],
+  imports: [MepPageHeader, MepTag, MepProblemNote],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let record = page().store.doc();
@@ -34,18 +35,7 @@ import { MasterRecordPage, MasterView } from './record-page';
           </button>
         }
       </ng-container>
-      @if (problem(); as problem) {
-        <div class="mep-note" role="alert">
-          {{ problem.detail }}
-          @if (problem.reasons.length > 0) {
-            <ul>
-              @for (reason of problem.reasons; track $index) {
-                <li>{{ reason }}</li>
-              }
-            </ul>
-          }
-        </div>
-      }
+      <mep-problem-note [error]="page().store.error()" [shownFields]="shownFields()" />
     </mep-page-header>
     @if (record !== null || page().creating()) {
       <ng-content select="[nav]" />
@@ -106,19 +96,7 @@ export class RecordFrame<V extends MasterView> {
     return record === null ? capitalize(noun) : `${record.code} · ${record.name}`;
   });
 
-  /** Lý do lõi từ chối, trừ phần đã hiện ở đúng ô của form. */
-  protected readonly problem = computed(() => {
-    const page = this.page();
-    const error = page.store.error();
-    if (error === null) {
-      return null;
-    }
-    const shownAtField = (field: string): boolean => page.formOpen() && Object.hasOwn(page.form.controls, field);
-    return {
-      detail: error.detail,
-      reasons: error.errors.filter(({ field }) => !shownAtField(field)).map(({ message }) => message),
-    };
-  });
+  protected readonly shownFields = computed(() =>
+    this.page().formOpen() ? Object.keys(this.page().form.controls) : [],
+  );
 }
-
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
