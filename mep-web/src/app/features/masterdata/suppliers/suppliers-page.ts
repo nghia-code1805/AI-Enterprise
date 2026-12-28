@@ -16,6 +16,7 @@ import { SupplierListStore } from './supplier.store';
       title="Nhà cung cấp"
       path="/masterdata/suppliers"
       addLabel="Thêm nhà cung cấp"
+      importKind="SUPPLIER"
       createPermission="masterdata.supplier:create"
       searchHint="Tìm mã, tên, mã số thuế"
       emptyText="Chưa có nhà cung cấp nào."

@@ -187,7 +187,10 @@ export class Shell {
   });
 
   protected readonly menu = computed(() => [
-    ...workMenu(this.inbox.isApprover() ? this.inbox.text() : undefined),
+    ...workMenu(
+      this.inbox.isApprover() ? this.inbox.text() : undefined,
+      this.session.can('platform.import-batch:read'),
+    ),
     ...buildMenu(this.modules, this.session),
   ]);
 

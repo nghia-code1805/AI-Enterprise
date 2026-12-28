@@ -26,6 +26,10 @@ export interface Company {
   deputy: string;
   director: string;
   outsider: string;
+  admin: string;
+  buyer: string;
+  accountant: string;
+  chief: string;
   chair: string;
   table: string;
   warehouse: string;
@@ -39,6 +43,10 @@ export const NAMES = {
   deputy: 'Hoàng Văn Phó Phòng',
   director: 'Vũ Thị Giám Đốc',
   outsider: 'Phạm Thị Chi Nhánh B',
+  admin: 'Đỗ Thị Quản Trị',
+  buyer: 'Bùi Văn Mua Hàng',
+  accountant: 'Ngô Thị Kế Toán',
+  chief: 'Đặng Văn Kế Toán Trưởng',
 } as const;
 
 function totp(secret: string): string {
@@ -194,7 +202,7 @@ export async function createCompany(browser: Browser): Promise<Company> {
     }),
     'Token quản trị Keycloak',
   );
-  const person = async (key: keyof typeof NAMES, role: string, orgUnitId: string): Promise<string> => {
+  const person = async (key: keyof typeof NAMES, role: string, orgUnitId: string | null): Promise<string> => {
     const username = `${key}-${run}`;
     const userId = await createAccount(master.access_token, username, NAMES[key]);
     await core('POST', '/api/users', { userId, displayName: NAMES[key] });
@@ -209,6 +217,10 @@ export async function createCompany(browser: Browser): Promise<Company> {
     deputy: await person('deputy', 'Trưởng phòng kinh doanh', legalEntity),
     director: await person('director', 'Giám đốc', legalEntity),
     outsider: await person('outsider', 'Nhân viên bán hàng', branchB),
+    admin: await person('admin', 'Quản trị doanh nghiệp', null),
+    buyer: await person('buyer', 'Nhân viên mua hàng', null),
+    accountant: await person('accountant', 'Kế toán viên', null),
+    chief: await person('chief', 'Kế toán trưởng', null),
     chair: `GHE-${run}`,
     table: `BAN-${run}`,
     warehouse: `KHO-${run}`,

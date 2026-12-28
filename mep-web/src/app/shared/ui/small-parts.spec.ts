@@ -4,6 +4,7 @@ import { ApiClient, DownloadedFile } from '@api/api-client';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { MepDownloadButton } from './download/mep-download-button';
 import { MepFilterBar } from './filter/mep-filter-bar';
+import { MepFileDrop } from './input/mep-file-drop';
 import { MepPageHeader } from './layout/mep-page-header';
 import { MepTabs } from './layout/mep-tabs';
 import { MepRef } from './ref/mep-ref';
@@ -192,5 +193,45 @@ describe('mep-download-button', () => {
     fixture.detectChanges();
     expect(failed).toHaveBeenCalledOnce();
     expect(button.disabled).toBe(false);
+  });
+});
+
+describe('mep-file-drop', () => {
+  async function render() {
+    const fixture = TestBed.createComponent(MepFileDrop);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const picked: string[] = [];
+    fixture.componentInstance.picked.subscribe((file) => picked.push(file.name));
+    const drop = async (...names: string[]) => {
+      const event = new Event('drop', { bubbles: true, cancelable: true });
+      Object.assign(event, { dataTransfer: { files: names.map((name) => new File(['a'], name)) } });
+      root.querySelector('label')?.dispatchEvent(event);
+      await fixture.whenStable();
+      return event;
+    };
+    return { fixture, root, picked, drop };
+  }
+
+  it('thả một tệp thì phát tệp đó và không để trình duyệt mở tệp', async () => {
+    const { picked, drop } = await render();
+    expect((await drop('a.csv')).defaultPrevented).toBe(true);
+    expect(picked).toEqual(['a.csv']);
+  });
+
+  it('thả nhiều tệp thì không nhận tệp nào và nói rõ', async () => {
+    const { root, picked, drop } = await render();
+    await drop('a.csv', 'b.csv');
+    expect(picked).toEqual([]);
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('chỉ nạp được một tệp');
+  });
+
+  it('đang tải thì không nhận tệp mới', async () => {
+    const { fixture, root, picked, drop } = await render();
+    fixture.componentRef.setInput('busy', true);
+    await fixture.whenStable();
+    await drop('a.csv');
+    expect(picked).toEqual([]);
+    expect(root.querySelector('input')?.disabled).toBe(true);
   });
 });

@@ -52,6 +52,8 @@ export class Screen {
   readonly notifier = new FakeNotifier();
   readonly permissions: WritableSignal<readonly string[]>;
   readonly grants = signal<readonly GrantResponse[]>([]);
+  /** Các quyền cần xác thực hai lớp mà người dùng chưa xác thực; trống là không quyền nào cần. */
+  readonly mfaPermissions = signal<readonly string[]>([]);
   /** Giả một thay đổi tới từ change feed. */
   readonly change: (topic: string, ids: readonly string[]) => void;
   private readonly stubs: [object, string][] = [];
@@ -93,7 +95,14 @@ export class Screen {
           provide: SessionStore,
           useValue: {
             status: signal('ready'),
-            me: () => ({ userId: ME, mfa: null, grants: this.grants() }),
+            me: () => ({
+              userId: ME,
+              mfa:
+                this.mfaPermissions().length === 0
+                  ? null
+                  : { permissions: this.mfaPermissions(), validUntil: null, acrValues: 'mep-mfa' },
+              grants: this.grants(),
+            }),
             permissions: () => new Set(this.permissions()),
             can: (code: string) => this.permissions().includes(code),
             canAnyInModule: () => true,

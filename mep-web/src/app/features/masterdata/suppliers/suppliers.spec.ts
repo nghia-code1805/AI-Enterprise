@@ -58,6 +58,19 @@ describe('màn hình nhà cung cấp', () => {
     expect(screen.text('thead')).toContain('Đánh giá');
   });
 
+  it('nút "Nhập từ tệp" mở đúng loại, chỉ khi có cả quyền nhập tệp lẫn quyền tạo', async () => {
+    const link = () => screen.root().querySelector('a[href="/imports/new/SUPPLIER"]');
+    start(...ALL, 'platform.import-batch:create');
+    await screen.open('/masterdata/suppliers');
+    expect(link()?.textContent).toBe('Nhập từ tệp');
+    screen.permissions.set(['masterdata.supplier:read', 'platform.import-batch:create']);
+    await screen.settle();
+    expect(link()).toBeNull();
+    screen.permissions.set(ALL);
+    await screen.settle();
+    expect(link()).toBeNull();
+  });
+
   it('thêm mới gửi cả đánh giá, rồi mở trang chi tiết; người vừa lập không tự duyệt được', async () => {
     start();
     await screen.open('/masterdata/suppliers/new');

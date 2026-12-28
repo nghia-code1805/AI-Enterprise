@@ -16,6 +16,7 @@ import { CustomerListStore } from './customer.store';
       title="Khách hàng"
       path="/masterdata/customers"
       addLabel="Thêm khách hàng"
+      importKind="CUSTOMER"
       createPermission="masterdata.customer:create"
       searchHint="Tìm mã, tên, mã số thuế"
       emptyText="Chưa có khách hàng nào."

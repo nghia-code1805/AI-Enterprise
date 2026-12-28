@@ -128,6 +128,9 @@ Nhập từ tệp › Mặt hàng
 - Người khác mở lần nhập chưa ghi thì thấy tên người tải và dòng "Chỉ người tải tệp mới ghi được".
 - Lịch sử nhập: loại, tên tệp, người tải, số dòng, trạng thái, thời điểm.
 - Tệp gửi lên không kèm khóa chống trùng, vì lõi chống trùng bằng nội dung tệp. Mất mạng giữa chừng thì tải lại cùng tệp; lõi báo đã nạp và màn hình mở đúng lần nhập đó.
+- Bước 1 và 2 ở `/imports/new/<loại>`; tệp nạp xong thì sang trang riêng của lần nhập `/imports/<id>`, nơi xem lỗi, ghi hoặc hủy.
+- Loại cần xác thực hai lớp thì hỏi ngay khi mở trang, vì xác thực làm mất tệp đã chọn.
+- Dữ liệu đổi từ lúc nạp tới lúc ghi thì lõi từ chối cả tệp; trang nêu từng dòng và cột.
 - Danh mục loại tệp ở giao diện (nhóm, đường dẫn xem kết quả) có test đối chiếu với lõi, như danh mục loại chứng từ.
 
 Vì khung này chung, nhân viên kế toán, nhân sự, kho dùng được ngay các mẫu số dư đầu kỳ, nhân viên, tồn kho. Màn hình xem kết quả của các loại đó tới cùng đợt C2–C5.

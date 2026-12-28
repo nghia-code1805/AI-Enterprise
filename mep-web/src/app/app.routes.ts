@@ -4,7 +4,7 @@ import { ForbiddenPage } from './core/layout/forbidden-page';
 import { LoginErrorPage } from './core/layout/login-error-page';
 import { NotFoundPage } from './core/layout/not-found-page';
 import { Shell } from './core/layout/shell';
-import { FORBIDDEN_PATH, requireModule } from './core/session/permission.guards';
+import { FORBIDDEN_PATH, requireModule, requirePermission } from './core/session/permission.guards';
 import { DEV_ROUTES } from './dev/dev-routes';
 import { MODULE_CATALOG, ModuleCode } from './app.modules';
 
@@ -50,6 +50,12 @@ export const routes: Routes = [
         path: 'approvals',
         data: { breadcrumb: 'Chờ duyệt' },
         loadComponent: () => import('./features/home/approvals-page').then((m) => m.ApprovalsPage),
+      },
+      {
+        path: 'imports',
+        canMatch: [requirePermission('platform.import-batch:read')],
+        data: { breadcrumb: 'Nhập từ tệp' },
+        loadChildren: () => import('./features/imports/imports.routes').then((m) => m.IMPORT_ROUTES),
       },
       { path: FORBIDDEN_PATH.slice(1), component: ForbiddenPage, data: { breadcrumb: 'Không có quyền' } },
       ...MODULE_CATALOG.map((item) => ({

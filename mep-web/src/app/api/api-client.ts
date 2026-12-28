@@ -20,6 +20,8 @@ export interface ApiOptions {
   context?: HttpContext;
   /** Giá trị `If-Match` nguyên văn, thường là `ETag` của lần đọc trước (kể cả dấu nháy: `"3"`). */
   ifMatch?: string;
+  /** Kiểu của thân thô; thân JSON thì bỏ trống. */
+  contentType?: string;
 }
 
 /**
@@ -94,6 +96,18 @@ export class ApiClient {
 
   put<TData extends OperationData, TResponses>(data: TData, options?: ApiOptions): Observable<SuccessBody<TResponses>> {
     return this.request<SuccessBody<TResponses>>('PUT', data, data.body, options);
+  }
+
+  /**
+   * `POST` nội dung thô của một tệp (lõi không nhận `multipart`). `contentType` luôn nói rõ: kiểu trình duyệt tự đoán theo máy, tệp
+   * CSV trên máy có Excel thường mang `application/vnd.ms-excel`.
+   */
+  upload<TData extends OperationData, TResponses>(
+    data: Omit<TData, 'body'>,
+    content: ArrayBuffer,
+    contentType: string,
+  ): Observable<SuccessBody<TResponses>> {
+    return this.request<SuccessBody<TResponses>>('POST', data, content, { contentType });
   }
 
   /** Như `post` nhưng trả thêm `ETag` và mã HTTP; thiếu `ETag` là lỗi. */
@@ -178,7 +192,10 @@ export class ApiClient {
     } catch (error) {
       return throwError(() => error);
     }
-    const headers = options?.ifMatch === undefined ? undefined : { 'If-Match': options.ifMatch };
+    const headers = {
+      ...(options?.ifMatch === undefined ? {} : { 'If-Match': options.ifMatch }),
+      ...(options?.contentType === undefined ? {} : { 'Content-Type': options.contentType }),
+    };
     return this.http.request<T>(method, url, {
       body,
       params: toParams(data.query),

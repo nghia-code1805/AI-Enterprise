@@ -41,6 +41,11 @@ describe('workMenu', () => {
     expect(workMenu(null).map((item) => item.label)).toEqual(['Trang chủ', 'Chờ duyệt']);
   });
 
+  it('người nhập được từ tệp có thêm mục đó, kể cả khi không duyệt gì', () => {
+    expect(workMenu(undefined, true).map((item) => item.label)).toEqual(['Trang chủ', 'Nhập từ tệp']);
+    expect(workMenu('3', true).map((item) => item.routerLink)).toEqual(['/', '/approvals', '/imports']);
+  });
+
   it('có việc chờ thì mục Chờ duyệt mang số, không có thì không', () => {
     expect(workMenu(null)[1]?.badge).toBeUndefined();
     expect(workMenu('12+')[1]?.badge).toEqual({ text: '12+', label: 'việc đang chờ' });

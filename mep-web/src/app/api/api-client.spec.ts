@@ -53,6 +53,17 @@ describe('ApiClient', () => {
     TestBed.inject(HttpTestingController).expectOne('/core/api/me').flush({});
   });
 
+  it('gửi nội dung thô của tệp với đúng kiểu đã nêu', () => {
+    const content = new Uint8Array([1, 2, 3]).buffer;
+    client
+      .upload<OperationData, ThingResponses>({ url: '/api/things', query: { kind: 'A' } }, content, 'text/csv')
+      .subscribe();
+    const { request } = http.expectOne(`${BASE}/api/things?kind=A`);
+    expect(request.method).toBe('POST');
+    expect(request.body).toBe(content);
+    expect(request.headers.get('Content-Type')).toBe('text/csv');
+  });
+
   it('thay {id} bằng giá trị đã mã hóa URL', () => {
     client.get<ThingData, ThingResponses>({ url: '/api/things/{id}', path: { id: 'a/b c?#' } }).subscribe();
     http.expectOne(`${BASE}/api/things/a%2Fb%20c%3F%23`).flush({ id: 'x' });

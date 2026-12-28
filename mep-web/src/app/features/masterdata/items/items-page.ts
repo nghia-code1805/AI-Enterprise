@@ -22,6 +22,7 @@ const TYPE_TAGS = Object.fromEntries(
       title="Mặt hàng"
       path="/masterdata/items"
       addLabel="Thêm mặt hàng"
+      importKind="ITEM"
       createPermission="masterdata.item:create"
       searchHint="Tìm mã, tên"
       emptyText="Chưa có mặt hàng nào."

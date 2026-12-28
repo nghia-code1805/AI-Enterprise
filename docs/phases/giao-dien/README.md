@@ -1,13 +1,13 @@
 # Giao diện nghiệp vụ
 
-- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Lát 1 của C1 (năm phần 1a–1e) đã xong. [Bản thiết kế lát 2](thiet-ke-c1-lat-2.md) (danh mục và nhập tệp) đã duyệt; phần 2a (lõi), 2b (danh mục nội bộ) và 2c (nhà cung cấp, liên kết bù trừ) xong, kế tiếp là phần 2d.
+- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Lát 1 của C1 (năm phần 1a–1e) đã xong. [Bản thiết kế lát 2](thiet-ke-c1-lat-2.md) (danh mục và nhập tệp) đã duyệt; phần 2a (lõi), 2b (danh mục nội bộ), 2c (nhà cung cấp, liên kết bù trừ) và 2d (nhập từ tệp) đã xong.
 - **Nguồn:** nhóm C của [danh sách việc tồn](../viec-ton.md)
 
 ## Việc chính
 
 - [ ] **C1. Nền và quản trị**
   - [x] Lát 1: phần lõi (1a tìm và tra tên, 1b hàng chờ duyệt, 1c phạm vi đơn vị), khung màn hình và khách hàng (1d), đơn bán và trang chủ (1e)
-  - [ ] Lát 2: các danh mục còn lại và nhập tệp Excel (2a phần lõi, 2b danh mục nội bộ, 2c nhà cung cấp và liên kết bù trừ, 2d nhập tệp)
+  - [x] Lát 2: các danh mục còn lại và nhập tệp Excel (2a phần lõi, 2b danh mục nội bộ, 2c nhà cung cấp và liên kết bù trừ, 2d nhập tệp)
   - [ ] Lát 3: người dùng, vai trò, luồng duyệt, cài đặt, yêu cầu tài khoản
 - [ ] **C2. Mua, bán, kho**
 - [ ] **C3. Kế toán và tiền**
@@ -34,3 +34,4 @@
 | 2026-12-28 | Code phần 2a của lát 2: vai trò mẫu nhập được tệp của mọi loại mình tạo được, chỉ thấy loại và lần nhập của mình, xem lỗi từng dòng qua API; địa chỉ, điện thoại của pháp nhân và chi nhánh, in trên sổ kế toán và gửi kèm hóa đơn điện tử. 1.305 test đơn vị và 1.513 test tích hợp qua, 0 hỏng, bỏ qua 1 (`ReportSpeedIT`); `npm run verify` qua (1.392 test giao diện, 156 test công cụ); chạy thử bản đóng gói qua. Đặc tả không phải sửa vì không nêu tới mức cột |
 | 2026-12-28 | Code phần 2b của lát 2: màn hình cơ cấu tổ chức (cây), đơn vị tính, mặt hàng (đơn vị quy đổi, mã vạch), kho và vị trí (cây), ngoại tệ và tỷ giá. Nền chung cho danh mục tạo, sửa thẳng ở `features/masterdata/common`. Không đổi lõi, không có migration, không đổi API. `npm run verify` qua (1.436 test giao diện, 156 test công cụ, gói đầu 921 kB); xem 15 màn hình trên bản production với máy chủ giả. Bộ e2e với lõi thật chạy sau, cùng phần 2d: qua |
 | 2026-12-28 | Code phần 2c của lát 2: màn hình nhà cung cấp, dùng chung form, thẻ và khung trang với khách hàng (`features/masterdata/partners`); liên kết bù trừ (cặp gợi ý cùng mã số thuế, đề nghị, duyệt, ngừng). Việc nhà cung cấp mới, đổi tên nhà cung cấp và liên kết bù trừ ở hàng chờ duyệt nay mở được. Duyệt đổi tên, mã số thuế hỏi xác thực hai lớp trước khi viết ý kiến. Không đổi lõi. `npm run verify` qua (1.456 test giao diện, 156 test công cụ, gói đầu 922 kB). Bộ e2e với lõi thật chạy sau, cùng phần 2d: qua |
+| 2026-12-28 | Code phần 2d của lát 2: trang "Nhập từ tệp" cho cả 31 loại tệp (`features/imports`): tải mẫu, chọn hoặc kéo thả tệp, xem từng dòng lỗi, ghi hoặc hủy, lịch sử nhập; nút "Nhập từ tệp" ở danh sách khách hàng, nhà cung cấp, mặt hàng, kho. Danh mục loại tệp có test đối chiếu tên loại và quyền với lõi. Luồng tự động sáu bước của thiết kế viết ở `e2e/masterdata.spec.ts`. Không đổi lõi. `npm run verify` qua (1.481 test giao diện, 157 test công cụ, gói đầu 922 kB). Bộ e2e với lõi thật (bảy luồng) qua; lần đầu luồng danh mục đỏ ở bước cuối vì bài kiểm ghi thiếu loại tệp tồn kho đầu kỳ mà nhân viên bán hàng nhập được, sửa bài kiểm rồi chạy lại qua |

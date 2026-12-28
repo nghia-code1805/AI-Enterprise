@@ -34,6 +34,7 @@ describe('App', () => {
             tenantName: signal<string | null>(null),
             ensureLoaded: () => Promise.resolve(),
             canAnyInModule: () => false,
+            can: () => false,
           },
         },
         {

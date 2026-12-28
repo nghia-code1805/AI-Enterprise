@@ -13,6 +13,7 @@ export { MepFieldError } from './field-error/mep-field-error';
 export { MepFilterBar } from './filter/mep-filter-bar';
 export { MepDateInput } from './input/mep-date-input';
 export { MepDecimalInput, type MepDecimalKind } from './input/mep-decimal-input';
+export { MepFileDrop } from './input/mep-file-drop';
 export { MepField } from './input/mep-field';
 export { MepSelect, type MepOption } from './input/mep-select';
 export { MepTextInput } from './input/mep-text-input';

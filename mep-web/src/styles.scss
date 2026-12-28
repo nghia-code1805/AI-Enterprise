@@ -181,6 +181,10 @@ body {
   background: var(--p-orange-50, #fff7ed);
 }
 
+.mep-note a {
+  color: var(--p-primary-color, #1d4ed8);
+}
+
 /* Danh sách con của một bản ghi: mỗi dòng gồm chữ, nhãn trạng thái và các nút. */
 .mep-row-list {
   margin: 0 0 1rem;

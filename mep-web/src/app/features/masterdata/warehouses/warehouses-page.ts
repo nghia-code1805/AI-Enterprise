@@ -21,6 +21,7 @@ const TYPE_TAGS = Object.fromEntries(
       title="Kho"
       path="/masterdata/warehouses"
       addLabel="Thêm kho"
+      importKind="WAREHOUSE"
       createPermission="masterdata.warehouse:create"
       searchHint="Tìm mã, tên"
       emptyText="Chưa có kho nào."

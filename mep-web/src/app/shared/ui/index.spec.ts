@@ -33,6 +33,7 @@ describe('@ui (index.ts): API công khai của mep-ui', () => {
         'MepDecimalInput',
         'MepDownloadButton',
         'MepField',
+        'MepFileDrop',
         'MepFilterBar',
         'MepLineGrid',
         'MepPageHeader',

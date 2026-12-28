@@ -46,9 +46,14 @@ export function changeFilter<F extends ListFilter>(filter: F, change: { [K in ke
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mep-page-header [title]="title()">
-      @if (canCreate()) {
-        <a actions class="mep-button" [routerLink]="path() + '/new'">{{ addLabel() }}</a>
-      }
+      <ng-container actions>
+        @if (canImport()) {
+          <a class="mep-button mep-button-secondary" [routerLink]="'/imports/new/' + importKind()">Nhập từ tệp</a>
+        }
+        @if (canCreate()) {
+          <a class="mep-button" [routerLink]="path() + '/new'">{{ addLabel() }}</a>
+        }
+      </ng-container>
     </mep-page-header>
     @if (searchHint(); as hint) {
       <mep-filter-bar
@@ -100,12 +105,18 @@ export class MasterList<T extends { id: string }> {
   /** Chữ gợi ý ở ô tìm; không có thì danh mục này không tìm, không lọc được. */
   readonly searchHint = input<string>();
 
+  /** Loại tệp nhập của danh mục này, nếu nhập được từ tệp. */
+  readonly importKind = input<string>();
+
   /** Các trạng thái lọc được. */
   readonly statuses = input<readonly MepOption[]>(MASTER_STATUS_OPTIONS);
 
   private readonly session = inject(SessionStore);
 
   protected readonly canCreate = computed(() => this.session.can(this.createPermission()));
+  protected readonly canImport = computed(
+    () => this.importKind() !== undefined && this.canCreate() && this.session.can('platform.import-batch:create'),
+  );
   protected readonly filtered = computed(() => Object.keys(this.store().filter()).length > 0);
   protected readonly linkOf = (row: T): string => `${this.path()}/${row.id}`;
 

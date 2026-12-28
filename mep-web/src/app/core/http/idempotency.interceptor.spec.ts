@@ -41,6 +41,18 @@ describe('idempotencyInterceptor', () => {
     expect((failure as Error).message).toMatch(/Idempotency-Key/);
   });
 
+  it('tải tệp nhập là đường duy nhất được miễn khóa; đường con của nó vẫn phải có', () => {
+    http.post(`${BASE}/api/import-batches`, 'a', { params: { kind: 'ITEM' } }).subscribe();
+    const req = controller.expectOne(`${BASE}/api/import-batches?kind=ITEM`);
+    expect(req.request.headers.has('Idempotency-Key')).toBe(false);
+    req.flush({});
+
+    let failure: unknown;
+    http.post(`${BASE}/api/import-batches/1/commit`, null).subscribe({ error: (error: unknown) => (failure = error) });
+    controller.expectNone(`${BASE}/api/import-batches/1/commit`);
+    expect(failure).toBeInstanceOf(IdempotencyKeyError);
+  });
+
   it('khóa trong context sai dạng (đặt thẳng vào token, bỏ qua withIdempotencyKey): vẫn chặn trước khi gửi', () => {
     let failure: unknown;
     const context = new HttpContext().set(IDEMPOTENCY_KEY, 'có dấu');

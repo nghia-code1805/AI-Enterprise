@@ -25,7 +25,9 @@ const shell = (): Route => {
 describe('routes', () => {
   describe('cấu trúc', () => {
     it('mỗi phân hệ của app.modules.ts có đúng một route lazy (loadChildren + canMatch) và ngược lại', () => {
-      const lazy = (shell().children ?? []).filter((route) => route.loadChildren !== undefined);
+      const lazy = (shell().children ?? []).filter(
+        (route) => route.loadChildren !== undefined && route.path !== 'imports',
+      );
       expect(lazy.map((route) => route.path).sort()).toEqual(MODULE_CATALOG.map((m) => m.code).sort());
       for (const route of lazy) {
         expect(route.canMatch).toHaveLength(1);
