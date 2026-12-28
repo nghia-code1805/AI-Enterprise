@@ -1,6 +1,6 @@
 # Giao diện nghiệp vụ
 
-- **Trạng thái:** Đang viết tài liệu; [bản yêu cầu](yeu-cau.md) đã chốt 22 điểm. Chưa có code.
+- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Đang code phần 1a.
 - **Nguồn:** nhóm C của [danh sách việc tồn](../viec-ton.md)
 
 ## Việc chính
@@ -21,3 +21,4 @@
 | Ngày | Việc |
 |---|---|
 | 2026-12-28 | Soát API và khung giao diện, viết bản yêu cầu với 22 điểm cần chốt. Phát hiện lõi chưa lọc chứng từ theo đơn vị khi xem, lệch đặc tả mục 10.1. Người dùng chốt cả 22 điểm theo đề xuất |
+| 2026-12-28 | Viết ADR 0072–0074 và thiết kế C1 lát 1 (18 quyết định TK-206…TK-223). Thử tìm không dấu trên PostgreSQL 17: 50.000 mặt hàng khoảng 18 ms. Phát hiện năm phân hệ chưa kiểm đơn vị cả khi ghi. Người dùng duyệt cả 18 quyết định |

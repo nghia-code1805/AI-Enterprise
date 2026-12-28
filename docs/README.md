@@ -98,6 +98,9 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0069](adr/0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md) | Hủy, thay thế hóa đơn bán và trả tiền cho khách (bổ sung lát 3): hủy chỉ khi bị từ chối dứt khoát; hóa đơn thay thế đảo bút toán cũ, tiền đã thu đi theo hóa đơn mới; trả khách theo từng khoản đang nợ |
 | [0070](adr/0070-ghi-giam-tai-san-co-dinh-va-chi-phi-cho-phan-bo.md) | Ghi giảm tài sản cố định và chi phí chờ phân bổ (bổ sung lát 4): một chứng từ cho hai loại thẻ, tự ghi nốt khấu hao tháng ghi giảm, hóa đơn gắn sau, báo cáo bù trừ 711 với 811 |
 | [0071](adr/0071-thue-tndn-va-chuyen-loi-nhuan-dau-nam.md) | Thuế thu nhập doanh nghiệp và chuyển lợi nhuận đầu năm (bổ sung lát 5): thuế tính lũy kế từ đầu năm, ghi phần chênh; nộp thuế là một loại phiếu chi; chưa chuyển 4212 sang 4211 thì chưa khóa tháng 1 |
+| [0072](adr/0072-tim-theo-chu-va-tra-ten-dung-chung.md) | Tìm theo chữ và tra tên dùng chung (giao diện C1): tham số `q` không phân biệt dấu, một API tra mã và tên theo id, không cài extension |
+| [0073](adr/0073-muc-luc-chung-tu-va-hang-cho-duyet.md) | Mục lục chứng từ và hàng chờ duyệt (giao diện C1): `plt.document_index` do khung chứng từ tự ghi, luật duyệt nằm một chỗ cho cả nút bấm lẫn hàng chờ |
+| [0074](adr/0074-pham-vi-don-vi-khi-xem-va-ghi-chung-tu.md) | Phạm vi đơn vị khi xem và ghi chứng từ (giao diện C1): một luật gồm cả cấp dưới, ngoài phạm vi thì 404, áp dần theo từng đợt màn hình |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
