@@ -2,23 +2,30 @@ package vn.mep.platform.internal.approval;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.platform.internal.approval.FlowCoverage.ActiveFlow;
+import vn.mep.platform.internal.approval.FlowCoverage.Finding;
+import vn.mep.platform.internal.document.ApprovalFlowTypes;
+import vn.mep.platform.internal.document.ApprovalFlowTypes.ApprovalFlowType;
+import vn.mep.platform.internal.iam.AdminGuard;
 import vn.mep.platform.internal.iam.Role;
 import vn.mep.platform.internal.iam.RoleRepository;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
-import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 
@@ -36,11 +43,85 @@ public class ApprovalFlowService {
     private final ApprovalFlowRepository flows;
     private final ApprovalFlowLevelRepository levels;
     private final RoleRepository roles;
+    private final ApprovalFlowTypes types;
+    private final AdminGuard guard;
+    private final JdbcClient jdbc;
 
-    ApprovalFlowService(ApprovalFlowRepository flows, ApprovalFlowLevelRepository levels, RoleRepository roles) {
+    ApprovalFlowService(
+            ApprovalFlowRepository flows,
+            ApprovalFlowLevelRepository levels,
+            RoleRepository roles,
+            ApprovalFlowTypes types,
+            AdminGuard guard,
+            JdbcClient jdbc) {
         this.flows = flows;
         this.levels = levels;
         this.roles = roles;
+        this.types = types;
+        this.guard = guard;
+        this.jdbc = jdbc;
+    }
+
+    /** Một loại luồng và các cảnh báo về cấu hình hiện tại của nó. */
+    public record TypeCoverage(ApprovalFlowType type, List<Finding> findings) {}
+
+    /** Mọi loại lập được luồng, theo mã loại. */
+    @PreAuthorize("hasAuthority('platform.approval-flow:read')")
+    public List<ApprovalFlowType> listTypes() {
+        return List.copyOf(types.all());
+    }
+
+    /** Các loại đang có cảnh báo cấu hình, theo mã loại. Luồng của loại không còn trong hệ thống không được xét. */
+    @PreAuthorize("hasAuthority('platform.approval-flow:read')")
+    @Transactional(readOnly = true)
+    public List<TypeCoverage> coverage() {
+        Map<String, List<ApprovalFlow>> active =
+                flows.findByActiveTrue().stream().collect(Collectors.groupingBy(ApprovalFlow::getDocType));
+        Map<UUID, List<UUID>> roleIds = new HashMap<>();
+        levels
+                .findByFlowIdIn(active.values().stream()
+                        .flatMap(List::stream)
+                        .map(ApprovalFlow::requireId)
+                        .toList())
+                .stream()
+                .sorted(Comparator.comparingInt(ApprovalFlowLevel::getLevelNo))
+                .forEach(level -> roleIds.computeIfAbsent(level.getFlowId(), id -> new ArrayList<>())
+                        .add(level.getRoleId()));
+        FlowCoverage.Roles facts = roleFacts();
+        List<TypeCoverage> result = new ArrayList<>();
+        for (ApprovalFlowType type : types.all()) {
+            List<ActiveFlow> ofType = active.getOrDefault(type.type(), List.of()).stream()
+                    .map(flow -> new ActiveFlow(flow, roleIds.getOrDefault(flow.requireId(), List.of())))
+                    .toList();
+            List<Finding> findings = FlowCoverage.check(type, ofType, facts);
+            if (!findings.isEmpty()) {
+                result.add(new TypeCoverage(type, findings));
+            }
+        }
+        return result;
+    }
+
+    /** Quyền duyệt của các vai trò đang nằm trong luồng, và vai trò nào có người đang hoạt động giữ. */
+    private FlowCoverage.Roles roleFacts() {
+        Map<UUID, Set<String>> permissions = new HashMap<>();
+        jdbc.sql("""
+                        select rp.role_id, p.code
+                          from plt.role_permission rp
+                          join plt.permission p on p.id = rp.permission_id
+                         where p.action = 'approve'
+                           and rp.role_id in (select role_id from plt.approval_flow_level)
+                        """).query(rs -> {
+            permissions
+                    .computeIfAbsent(rs.getObject("role_id", UUID.class), id -> new HashSet<>())
+                    .add(rs.getString("code"));
+        });
+        Set<UUID> held = new HashSet<>(jdbc.sql("""
+                        select distinct ur.role_id
+                          from plt.user_role ur
+                          join plt.app_user u on u.tenant_id = ur.tenant_id and u.id = ur.user_id
+                         where u.status = 'ACTIVE'
+                        """).query(UUID.class).list());
+        return new FlowCoverage.Roles(permissions, held);
     }
 
     /** Luồng kèm vai trò của từng cấp theo thứ tự (phần tử đầu là cấp 1). */
@@ -85,6 +166,7 @@ public class ApprovalFlowService {
             int priority,
             boolean active,
             List<UUID> roleIds) {
+        guard.requireWholeTenant("platform.approval-flow:create");
         validate(docType, name, minAmount, maxAmount, priority, roleIds);
         requireKnownRoles(roleIds);
         if (flows.existsByDocTypeAndName(docType, name)) {
@@ -116,6 +198,7 @@ public class ApprovalFlowService {
             int priority,
             boolean active,
             List<UUID> roleIds) {
+        guard.requireWholeTenant("platform.approval-flow:update");
         ApprovalFlow flow = flows.findForUpdate(id).orElseThrow(() -> notFound(id));
         ETags.requireVersion(flow, expectedVersion);
         validate(flow.getDocType(), name, minAmount, maxAmount, priority, roleIds);
@@ -163,7 +246,7 @@ public class ApprovalFlowService {
         }
     }
 
-    private static void validate(
+    private void validate(
             String docType,
             String name,
             @Nullable BigDecimal minAmount,
@@ -171,9 +254,9 @@ public class ApprovalFlowService {
             int priority,
             List<UUID> roleIds) {
         List<FieldViolation> violations = new ArrayList<>();
-        if (!DocumentEntity.DOCUMENT_TYPE_FORMAT.matcher(docType).matches()) {
-            violations.add(new FieldViolation(
-                    "docType", "Mã loại chứng từ gồm chữ hoa, số, gạch dưới, 2 đến 30 ký tự, bắt đầu bằng chữ."));
+        ApprovalFlowType type = types.find(docType).orElse(null);
+        if (type == null) {
+            violations.add(new FieldViolation("docType", "Không có loại chứng từ này."));
         }
         if (name.isBlank() || name.length() > 100) {
             violations.add(new FieldViolation("name", "Tên luồng dài từ 1 đến 100 ký tự."));
@@ -182,6 +265,11 @@ public class ApprovalFlowService {
         checkAmount("maxAmount", maxAmount, false, violations);
         if (minAmount != null && maxAmount != null && minAmount.compareTo(maxAmount) >= 0) {
             violations.add(new FieldViolation("maxAmount", "Cận trên phải lớn hơn cận dưới."));
+        }
+        if (type != null && !type.hasAmount() && (minAmount != null || maxAmount != null)) {
+            violations.add(new FieldViolation(
+                    minAmount != null ? "minAmount" : "maxAmount",
+                    "Loại chứng từ này không có giá trị tiền nên không chia được theo ngưỡng."));
         }
         if (priority < 0) {
             violations.add(new FieldViolation("priority", "Độ ưu tiên không âm."));

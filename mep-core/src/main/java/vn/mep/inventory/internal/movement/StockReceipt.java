@@ -2,7 +2,9 @@ package vn.mep.inventory.internal.movement;
 
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 import vn.mep.inventory.MoveDirection;
 import vn.mep.platform.kernel.AuditTrail;
 
@@ -21,5 +23,17 @@ public class StockReceipt extends StockMove {
     @Override
     public MoveDirection direction() {
         return MoveDirection.RECEIPT;
+    }
+
+    /**
+     * Giá trị chọn luồng duyệt: tổng giá trị dòng (đơn giá lấy từ nguồn). Phiếu xuất và chuyển chưa có giá trị trước khi ghi sổ nên không
+     * có.
+     */
+    @Override
+    public BigDecimal approvalAmount() {
+        return sortedLines().stream()
+                .map(StockMoveLine::getAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

@@ -244,6 +244,39 @@ class AccountRequestIT {
     }
 
     @Test
+    void anEnableRequestReactivatesTheProfileAtOnceAndWaitsForAnOpenDisableRequest() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID target = UUID.randomUUID();
+        registerUser(tenant, target, "Đi làm lại");
+        UUID disable = asUser(tenant, () -> service.requestDisable(target)).requireId();
+
+        assertThatThrownBy(() -> asUser(tenant, () -> service.requestEnable(target)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(AccountRequestErrorCode.ACCOUNT_REQUEST_DUPLICATE));
+        assertThat(statusOfUser(tenant, target)).isEqualTo(AppUserStatus.DISABLED);
+        runAsOperator(() -> operator.claim(disable));
+        runAsOperator(() -> operator.complete(disable, null));
+
+        AccountRequest enable = asUser(tenant, () -> service.requestEnable(target));
+
+        assertThat(enable.getRequestType()).isEqualTo(AccountRequestType.ENABLE_USER);
+        assertThat(statusOfUser(tenant, target)).isEqualTo(AppUserStatus.ACTIVE);
+        assertThatThrownBy(() -> asUser(tenant, () -> service.requestEnable(target)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(AccountRequestErrorCode.ACCOUNT_REQUEST_DUPLICATE));
+        // Khóa lại thì được nhận ngay, dù yêu cầu mở chưa ai xử lý.
+        asUser(tenant, () -> service.requestDisable(target));
+        assertThat(statusOfUser(tenant, target)).isEqualTo(AppUserStatus.DISABLED);
+
+        runAsOperator(() -> operator.claim(enable.requireId()));
+        runAsOperator(() -> operator.complete(enable.requireId(), null));
+        assertThat(asUser(tenant, () -> service.get(enable.requireId())).getStatus())
+                .isEqualTo(AccountRequestStatus.DONE);
+    }
+
+    @Test
     void queueListsOpenRequestsOfEveryTenantOldestFirstWithTheFieldsOpsNeed() {
         asOperator(this::drainQueue);
         UUID a = TenantFixtures.newTenant();

@@ -6,6 +6,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -23,6 +24,9 @@ final class DocumentTypeCatalog {
      *
      * @param amountPermission quyền phải có thêm mới thấy số tiền; null là không cần
      * @param confidentialAmount số tiền là tiền lương, không ai thấy ở danh sách chung
+     * @param hasApprovalAmount có giá trị để chia ngưỡng duyệt
+     * @param requiresConfiguredFlow luôn phải duyệt theo một luồng đã cấu hình
+     * @param exceptionFlowTypes các loại luồng ngoại lệ
      */
     record DocumentType(
             String type,
@@ -30,7 +34,10 @@ final class DocumentTypeCatalog {
             String entityName,
             String permissionBase,
             @Nullable String amountPermission,
-            boolean confidentialAmount) {
+            boolean confidentialAmount,
+            boolean hasApprovalAmount,
+            boolean requiresConfiguredFlow,
+            List<String> exceptionFlowTypes) {
 
         String readPermission() {
             return permissionBase + ":read";
@@ -58,7 +65,10 @@ final class DocumentTypeCatalog {
                     entity.getName(),
                     blank.permissionBase(),
                     blank.amountPermission(),
-                    blank.confidentialAmount());
+                    blank.confidentialAmount(),
+                    overridesApprovalAmount(entityClass),
+                    blank.requiresConfiguredFlow(),
+                    blank.exceptionFlowTypes());
             if (found.put(type.type(), type) != null) {
                 throw new IllegalStateException("Hai lớp chứng từ cùng mã loại " + type.type());
             }
@@ -77,6 +87,15 @@ final class DocumentTypeCatalog {
 
     Collection<DocumentType> all() {
         return types.values();
+    }
+
+    /** Giá trị của đối tượng trống không nói được gì, nên hỏi lớp có ghi đè hàm trả giá trị hay không. */
+    private static boolean overridesApprovalAmount(Class<? extends DocumentEntity> entityClass) {
+        try {
+            return entityClass.getMethod("approvalAmount").getDeclaringClass() != DocumentEntity.class;
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static DocumentEntity blank(Class<? extends DocumentEntity> entityClass) {

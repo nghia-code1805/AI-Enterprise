@@ -69,6 +69,14 @@ public class AccountRequestController {
                 .body(view(created));
     }
 
+    /** Mở lại tài khoản đã khóa của một người dùng (hồ sơ hoạt động lại ngay; đăng nhập được khi bên vận hành mở xong). */
+    @PostMapping("/enable")
+    public ResponseEntity<AccountRequestView> enable(@Valid @RequestBody EnableAccountRequest request) {
+        AccountRequest created = service.requestEnable(request.userId());
+        return ResponseEntity.created(URI.create("/api/account-requests/" + created.requireId()))
+                .body(view(created));
+    }
+
     /**
      * Nhập nhiều yêu cầu tạo tài khoản: thân {@code text/csv} thô (UTF-8), dòng đầu {@code username,email,display_name}. Không dùng
      * {@code multipart} (ADR 0014, {@code Idempotency-Key} đọc thân trước controller). Luôn 200 kèm kết quả từng dòng.
@@ -117,4 +125,7 @@ public class AccountRequestController {
 
     /** Body gửi yêu cầu khóa tài khoản: {@code userId} là id hồ sơ ({@code sub} của tài khoản). */
     public record DisableAccountRequest(@NotNull UUID userId) {}
+
+    /** Body gửi yêu cầu mở lại tài khoản. */
+    public record EnableAccountRequest(@NotNull UUID userId) {}
 }

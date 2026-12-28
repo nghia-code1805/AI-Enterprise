@@ -17,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.internal.iam.AccessErrorCode;
+import vn.mep.platform.internal.iam.AdminGuard;
 import vn.mep.platform.internal.iam.AppUser;
 import vn.mep.platform.internal.iam.AppUserRepository;
 import vn.mep.platform.internal.iam.AppUserStatus;
@@ -37,6 +38,8 @@ import vn.mep.platform.kernel.TenantContext;
 @Service
 public class AccountRequestService {
 
+    private static final String CREATE = "platform.account-request:create";
+
     private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9._@-]{3,100}$");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s,;]+@[^@\\s,;]+\\.[^@\\s,;]+$");
     /** Ký tự điều khiển và định dạng (xuống dòng, tab, NUL, đảo chiều chữ…): không có chỗ trong tên hay email. */
@@ -51,16 +54,19 @@ public class AccountRequestService {
     private final AppUserRepository users;
     private final JdbcClient jdbc;
     private final int maxOpen;
+    private final AdminGuard guard;
 
     AccountRequestService(
             AccountRequestRepository requests,
             AppUserRepository users,
             JdbcClient jdbc,
-            @Value("${mep.account-requests.max-open:200}") int maxOpen) {
+            @Value("${mep.account-requests.max-open:200}") int maxOpen,
+            AdminGuard guard) {
         this.requests = requests;
         this.users = users;
         this.jdbc = jdbc;
         this.maxOpen = maxOpen;
+        this.guard = guard;
     }
 
     /** Kết quả của một dòng khi nhập CSV. */
@@ -110,6 +116,7 @@ public class AccountRequestService {
     @PreAuthorize("hasAuthority('platform.account-request:create')")
     @Transactional
     public AccountRequest requestCreate(String username, String email, String displayName) {
+        guard.requireWholeTenant(CREATE);
         String name = username.strip();
         String mail = email.strip();
         String display = displayName.strip();
@@ -132,22 +139,56 @@ public class AccountRequestService {
     @PreAuthorize("hasAuthority('platform.account-request:create')")
     @Transactional
     public AccountRequest requestDisable(UUID userId) {
-        AppUser user = users.findById(userId)
-                .orElseThrow(
-                        () -> new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy người dùng " + userId));
+        guard.requireWholeTenant(CREATE);
+        AppUser user = userOf(userId);
         if (userId.equals(CurrentUser.require().userId())) {
             throw new BusinessException(AccessErrorCode.SELF_DISABLE, "Bạn không thể khóa chính tài khoản của mình");
         }
         lockQueue();
         requireRoom(1);
-        if (requests.existsOpenDisable(userId)) {
+        if (requests.existsOpen(AccountRequestType.DISABLE_USER, userId)) {
             throw new BusinessException(
                     AccountRequestErrorCode.ACCOUNT_REQUEST_DUPLICATE,
                     "Đã có yêu cầu khóa tài khoản của người dùng này đang chờ xử lý");
         }
-        user.changeStatus(AppUserStatus.DISABLED);
-        users.saveAndFlush(user);
+        guard.keepAnAdministrator(() -> {
+            user.changeStatus(AppUserStatus.DISABLED);
+            return users.saveAndFlush(user);
+        });
         return requests.saveAndFlush(AccountRequest.disableUser(userId));
+    }
+
+    /**
+     * Gửi yêu cầu mở lại tài khoản của một người dùng: hồ sơ hoạt động lại ngay cùng các vai trò cũ, người đó đăng nhập được khi bên vận
+     * hành mở tài khoản ở Keycloak. Còn yêu cầu khóa chưa xử lý xong thì phải đợi, để hai việc không bị làm ngược thứ tự; chiều ngược
+     * lại thì khóa luôn được nhận ngay.
+     */
+    @PreAuthorize("hasAuthority('platform.account-request:create')")
+    @Transactional
+    public AccountRequest requestEnable(UUID userId) {
+        guard.requireWholeTenant(CREATE);
+        AppUser user = userOf(userId);
+        lockQueue();
+        requireRoom(1);
+        if (requests.existsOpen(AccountRequestType.ENABLE_USER, userId)) {
+            throw new BusinessException(
+                    AccountRequestErrorCode.ACCOUNT_REQUEST_DUPLICATE,
+                    "Đã có yêu cầu mở lại tài khoản của người dùng này đang chờ xử lý");
+        }
+        if (requests.existsOpen(AccountRequestType.DISABLE_USER, userId)) {
+            throw new BusinessException(
+                    AccountRequestErrorCode.ACCOUNT_REQUEST_DUPLICATE,
+                    "Yêu cầu khóa tài khoản của người dùng này chưa xử lý xong; hãy đợi xong rồi gửi yêu cầu mở lại");
+        }
+        user.changeStatus(AppUserStatus.ACTIVE);
+        users.saveAndFlush(user);
+        return requests.saveAndFlush(AccountRequest.enableUser(userId));
+    }
+
+    private AppUser userOf(UUID userId) {
+        return users.findById(userId)
+                .orElseThrow(
+                        () -> new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy người dùng " + userId));
     }
 
     /**
@@ -157,6 +198,7 @@ public class AccountRequestService {
     @PreAuthorize("hasAuthority('platform.account-request:create')")
     @Transactional
     public ImportSummary importCsv(byte[] body) {
+        guard.requireWholeTenant(CREATE);
         List<AccountCsv.Row> rows = AccountCsv.parse(body);
         lockQueue();
         long open = requests.countByStatusIn(OPEN);

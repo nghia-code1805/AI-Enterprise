@@ -11,7 +11,6 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -194,21 +193,6 @@ public abstract class StockMove extends DocumentEntity {
     @Override
     public String amountPermission() {
         return "inventory.cost:read";
-    }
-
-    /**
-     * Giá trị chọn luồng duyệt: tổng giá trị dòng của phiếu nhập (đơn giá lấy từ nguồn); phiếu xuất và chuyển chưa có giá trị
-     * trước khi ghi sổ nên chỉ khớp luồng không giới hạn khoản.
-     */
-    @Override
-    public @Nullable BigDecimal approvalAmount() {
-        if (direction() != MoveDirection.RECEIPT) {
-            return null;
-        }
-        return lines.stream()
-                .map(StockMoveLine::getAmount)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** Phiếu ngoại lệ đi luồng riêng; dấu ngoại lệ đặt lúc trình nên ổn định suốt một lượt trình. */

@@ -251,6 +251,21 @@ class AccessApiIT {
                 .andExpect(header().string("ETag", matchesPattern("\"\\d+\"")));
     }
 
+    @Test
+    void theNameOfARoleIsLookedUpByIdInsideTheTenantOnly() throws Exception {
+        String name = uniqueName();
+        String role = createRole("{\"name\":\"" + name + "\"}");
+
+        mvc.perform(get("/api/labels/ROLE").param("ids", role).with(as(TENANT_A, USER_A)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(role))
+                .andExpect(jsonPath("$[0].name").value(name));
+        mvc.perform(get("/api/labels/ROLE").param("ids", role).with(as(TENANT_B, USER_B)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     // ---------------------------------------------------------------- công cụ
 
     private String registerUser() throws Exception {

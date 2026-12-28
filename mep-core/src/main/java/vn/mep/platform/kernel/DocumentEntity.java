@@ -6,6 +6,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.MappedSuperclass;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -201,6 +202,9 @@ public abstract class DocumentEntity extends TenantEntity {
     /**
      * Giá trị dùng để chọn luồng duyệt theo hạn mức (VND scale 0; ADR 0022). {@code null} (mặc định) thì chỉ khớp luồng không
      * giới hạn giá trị. Chứng từ có tổng tiền trả tổng đã chuẩn hóa bằng {@link Amounts}.
+     * <p>
+     * Lớp chứng từ không có giá trị thì <b>không ghi đè</b> hàm này: danh mục loại luồng dựa vào đó để từ chối luồng có ngưỡng tiền,
+     * vì luồng như vậy không bao giờ khớp.
      */
     public @Nullable BigDecimal approvalAmount() {
         return null;
@@ -231,6 +235,14 @@ public abstract class DocumentEntity extends TenantEntity {
      */
     public String approvalFlowType() {
         return documentType();
+    }
+
+    /**
+     * Mọi loại luồng khác {@link #documentType()} mà {@link #approvalFlowType()} của lớp này có thể trả; các loại đó luôn bắt buộc có
+     * luồng cấu hình. Không đổi theo dữ liệu, để màn hình cấu hình luồng liệt kê được.
+     */
+    public List<String> exceptionFlowTypes() {
+        return List.of();
     }
 
     /**

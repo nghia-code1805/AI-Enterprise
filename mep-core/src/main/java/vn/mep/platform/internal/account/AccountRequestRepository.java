@@ -25,13 +25,13 @@ public interface AccountRequestRepository extends JpaRepository<AccountRequest, 
             """)
     boolean existsOpenCreate(@Param("username") String username);
 
-    /** Có yêu cầu khóa đang mở cho người dùng này không. */
+    /** Có yêu cầu loại này đang mở cho người dùng này không. */
     @Query("""
             select count(r) > 0 from AccountRequest r
-            where r.requestType = vn.mep.platform.internal.account.AccountRequestType.DISABLE_USER
+            where r.requestType = :type
               and r.userId = :userId
               and r.status in (vn.mep.platform.internal.account.AccountRequestStatus.PENDING,
                                vn.mep.platform.internal.account.AccountRequestStatus.CLAIMED)
             """)
-    boolean existsOpenDisable(@Param("userId") UUID userId);
+    boolean existsOpen(@Param("type") AccountRequestType type, @Param("userId") UUID userId);
 }

@@ -1,5 +1,8 @@
 package vn.mep.platform.internal.iam;
 
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,6 +15,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -23,6 +27,7 @@ import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.TenantContext;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Quản lý vai trò, người dùng và giao vai trò của một tenant (mục 10.1–10.3, ADR 0020). Quyền kiểm ở đây bằng
@@ -36,6 +41,9 @@ import vn.mep.platform.kernel.TenantContext;
  * <p>
  * <b>Phạm vi đơn vị.</b> {@code orgUnitId} của lần giao phải là đơn vị đang dùng của tenant: kiểm qua {@link OrgUnitDirectory}
  * ({@code masterdata} cài đặt, ADR 0028; {@code platform} không phụ thuộc {@code masterdata}).
+ * <p>
+ * <b>Ai quản trị được.</b> Mọi việc ghi đòi quyền giao ở toàn doanh nghiệp, không tự nâng quyền và không làm mất người quản trị cuối
+ * cùng: ba luật đó ở {@link AdminGuard}.
  */
 @Service
 public class AccessService {
@@ -51,6 +59,7 @@ public class AccessService {
     private final DutyConflicts duty;
     private final JdbcClient jdbc;
     private final OrgUnitDirectory orgUnits;
+    private final AdminGuard guard;
 
     AccessService(
             AppUserRepository users,
@@ -60,7 +69,8 @@ public class AccessService {
             PermissionRepository permissions,
             DutyConflicts duty,
             JdbcClient jdbc,
-            OrgUnitDirectory orgUnits) {
+            OrgUnitDirectory orgUnits,
+            AdminGuard guard) {
         this.users = users;
         this.roles = roles;
         this.rolePermissions = rolePermissions;
@@ -69,13 +79,44 @@ public class AccessService {
         this.duty = duty;
         this.jdbc = jdbc;
         this.orgUnits = orgUnits;
+        this.guard = guard;
     }
 
     /** Lý do xác nhận ngoại lệ tách nhiệm; có mặt nghĩa là người gửi đang xác nhận ngoại lệ. */
     public record DutyException(String reason) {}
 
-    /** Vai trò kèm mã quyền (đã sắp theo thứ tự chữ). */
-    public record RoleDetail(Role role, List<String> permissionCodes) {}
+    /**
+     * Vai trò kèm mã quyền (đã sắp theo thứ tự chữ).
+     *
+     * @param holders số người đang giữ
+     * @param inApprovalFlow đang là người duyệt của một cấp trong luồng duyệt
+     */
+    public record RoleDetail(Role role, List<String> permissionCodes, int holders, boolean inApprovalFlow) {
+
+        /** Các cặp tách nhiệm mà một mình vai trò này đã chạm cả hai phía. */
+        public List<DutyPair> dutyConflicts() {
+            return DutyPairs.conflictsOf(Set.copyOf(permissionCodes));
+        }
+    }
+
+    /** Vai trò kèm số người đang giữ. */
+    public record RoleWithHolders(Role role, int holders) {}
+
+    /** Người dùng kèm các vai trò đang giữ; {@code assignments} là {@code null} khi người xem không có quyền xem việc giao vai trò. */
+    public record UserWithRoles(AppUser user, @Nullable List<Assignment> assignments) {}
+
+    /**
+     * Bộ lọc của danh sách người dùng.
+     *
+     * @param q chữ tìm trong tên hiển thị
+     * @param roleId chỉ người đang giữ vai trò này
+     * @param withoutRole chỉ người chưa giữ vai trò nào
+     */
+    public record UserFilter(
+            @Nullable String q,
+            @Nullable AppUserStatus status,
+            @Nullable UUID roleId,
+            boolean withoutRole) {}
 
     /** Một lần giao vai trò kèm tên vai trò. */
     public record Assignment(UserRole userRole, String roleName) {}
@@ -93,21 +134,25 @@ public class AccessService {
 
     @PreAuthorize("hasAuthority('platform.role:read')")
     @Transactional(readOnly = true)
-    public Page<Role> pageRoles(Pageable pageable) {
-        return roles.findAll(pageable);
+    public Page<RoleWithHolders> pageRoles(@Nullable String q, Pageable pageable) {
+        Page<Role> page = roles.findAll(TextSearch.of(q).in("name", "description"), pageable);
+        Map<UUID, Integer> holders =
+                duty.holderCounts(page.stream().map(Role::requireId).toList());
+        return page.map(role -> new RoleWithHolders(role, holders.getOrDefault(role.requireId(), 0)));
     }
 
     @PreAuthorize("hasAuthority('platform.role:read')")
     @Transactional(readOnly = true)
     public RoleDetail getRole(UUID id) {
         Role role = roles.findById(id).orElseThrow(() -> notFound("vai trò", id));
-        return new RoleDetail(role, codesOfRole(id));
+        return detail(role, codesOfRole(id));
     }
 
     /** Tạo vai trò kèm tập quyền; vai trò mới chưa có ai giữ nên không có xung đột tách nhiệm. */
     @PreAuthorize("hasAuthority('platform.role:create')")
     @Transactional
     public RoleDetail createRole(String name, @Nullable String description, Set<String> permissionCodes) {
+        guard.requireWholeTenant("platform.role:create");
         if (roles.existsByName(name)) {
             throw roleNameTaken(name);
         }
@@ -117,7 +162,7 @@ public class AccessService {
             rolePermissions.save(new RolePermission(role.requireId(), permission.getId()));
         }
         rolePermissions.flush();
-        return new RoleDetail(role, sortedCodes(wanted));
+        return new RoleDetail(role, sortedCodes(wanted), 0, false);
     }
 
     /**
@@ -134,6 +179,7 @@ public class AccessService {
             Set<String> permissionCodes,
             @Nullable DutyException exception) {
         requireAuthority(exception == null ? "platform.role:update" : APPROVE_EXCEPTION, exception);
+        guard.lock();
         Role role = roles.findForUpdate(id).orElseThrow(() -> notFound("vai trò", id));
         ETags.requireVersion(role, expectedVersion);
         if (!role.getName().equals(name) && roles.existsByName(name)) {
@@ -141,6 +187,7 @@ public class AccessService {
         }
         List<Permission> wanted = resolve(permissionCodes);
         Set<String> wantedCodes = new HashSet<>(sortedCodes(wanted));
+        guard.refuseSelfUpgrade(id, duty.codesOfRole(id), wantedCodes);
 
         Map<UUID, List<DutyPair>> conflicts = new HashMap<>();
         for (UUID holder : duty.holdersOf(id)) {
@@ -156,32 +203,31 @@ public class AccessService {
         }
 
         role.update(name, description);
-        syncPermissions(role, wanted);
-        Role saved = roles.saveAndFlush(role);
+        Role saved = guard.keepAnAdministrator(() -> {
+            syncPermissions(role, wanted);
+            return roles.saveAndFlush(role);
+        });
         if (!conflicts.isEmpty() && exception != null) {
             UUID tenantId = TenantContext.requireTenantId();
             UUID approver = CurrentUser.require().userId();
             conflicts.forEach((holder, pairs) ->
                     duty.record(tenantId, holder, duty.anyAssignment(holder, id), pairs, exception.reason(), approver));
         }
-        return new RoleDetail(saved, sortedCodes(wanted));
+        return detail(saved, sortedCodes(wanted));
     }
 
     /** Xóa vai trò chưa giao cho ai nếu nó vẫn ở phiên bản {@code expectedVersion}. */
     @PreAuthorize("hasAuthority('platform.role:cancel')")
     @Transactional
     public void deleteRole(UUID id, long expectedVersion) {
+        guard.requireWholeTenant("platform.role:cancel");
         Role role = roles.findById(id).orElseThrow(() -> notFound("vai trò", id));
         ETags.requireVersion(role, expectedVersion);
         if (userRoles.existsByRoleId(id)) {
             throw new BusinessException(
                     AccessErrorCode.ROLE_IN_USE, "Vai trò \"" + role.getName() + "\" đang được giao cho người dùng");
         }
-        Long flowLevels = jdbc.sql("select count(*) from plt.approval_flow_level where role_id = :role")
-                .param("role", id)
-                .query(Long.class)
-                .single();
-        if (flowLevels > 0) {
+        if (inApprovalFlow(id)) {
             throw new BusinessException(
                     AccessErrorCode.ROLE_IN_USE,
                     "Vai trò \"" + role.getName() + "\" đang là người duyệt của một cấp trong luồng duyệt");
@@ -196,8 +242,46 @@ public class AccessService {
 
     @PreAuthorize("hasAuthority('platform.user:read')")
     @Transactional(readOnly = true)
-    public Page<AppUser> pageUsers(Pageable pageable) {
-        return users.findAll(pageable);
+    public Page<UserWithRoles> pageUsers(UserFilter filter, Pageable pageable) {
+        boolean seesRoles = CurrentUser.require().hasPermission("platform.user-role:read");
+        if (!seesRoles && (filter.roleId() != null || filter.withoutRole())) {
+            throw new BusinessException(
+                    CommonErrorCode.FORBIDDEN, "Lọc theo vai trò cần quyền platform.user-role:read");
+        }
+        Specification<AppUser> matching = TextSearch.of(filter.q()).in("displayName");
+        Page<AppUser> page = users.findAll(
+                matching.and(TextSearch.equal("status", filter.status()))
+                        .and(holding(filter.roleId()))
+                        .and(filter.withoutRole() ? Specification.not(holdingAnyRole()) : Specification.unrestricted()),
+                pageable);
+        if (!seesRoles) {
+            return page.map(user -> new UserWithRoles(user, null));
+        }
+        Map<UUID, List<Assignment>> assignments = new HashMap<>();
+        named(userRoles.findByUserIdIn(page.stream().map(AppUser::requireId).toList()))
+                .forEach(assignment -> assignments
+                        .computeIfAbsent(assignment.userRole().getUserId(), id -> new ArrayList<>())
+                        .add(assignment));
+        return page.map(user -> new UserWithRoles(user, assignments.getOrDefault(user.requireId(), List.of())));
+    }
+
+    private static Specification<AppUser> holding(@Nullable UUID roleId) {
+        return roleId == null ? Specification.unrestricted() : heldRole(roleId);
+    }
+
+    private static Specification<AppUser> holdingAnyRole() {
+        return heldRole(null);
+    }
+
+    private static Specification<AppUser> heldRole(@Nullable UUID roleId) {
+        return (root, query, cb) -> {
+            Subquery<Integer> held = query.subquery(Integer.class);
+            Root<UserRole> assignment = held.from(UserRole.class);
+            Predicate ofUser = cb.equal(assignment.get("userId"), root.get("id"));
+            held.select(cb.literal(1))
+                    .where(roleId == null ? ofUser : cb.and(ofUser, cb.equal(assignment.get("roleId"), roleId)));
+            return cb.exists(held);
+        };
     }
 
     @PreAuthorize("hasAuthority('platform.user:read')")
@@ -214,6 +298,7 @@ public class AccessService {
     @PreAuthorize("hasAuthority('platform.user:create')")
     @Transactional
     public AppUser registerUser(UUID subject, String displayName) {
+        guard.requireWholeTenant("platform.user:create");
         if (users.existsById(subject)) {
             throw new BusinessException(
                     AccessErrorCode.USER_ALREADY_REGISTERED,
@@ -226,15 +311,18 @@ public class AccessService {
     @PreAuthorize("hasAuthority('platform.user:update')")
     @Transactional
     public AppUser updateUser(UUID id, long expectedVersion, String displayName, AppUserStatus status) {
+        guard.requireWholeTenant("platform.user:update");
         AppUser user = users.findById(id).orElseThrow(() -> notFound("người dùng", id));
         ETags.requireVersion(user, expectedVersion);
         if (status == AppUserStatus.DISABLED && id.equals(CurrentUser.require().userId())) {
             throw new BusinessException(
                     AccessErrorCode.SELF_DISABLE, "Bạn không thể vô hiệu hóa chính tài khoản của mình");
         }
-        user.rename(displayName);
-        user.changeStatus(status);
-        return users.saveAndFlush(user);
+        return guard.keepAnAdministrator(() -> {
+            user.rename(displayName);
+            user.changeStatus(status);
+            return users.saveAndFlush(user);
+        });
     }
 
     // ---------------------------------------------------------------- giao vai trò
@@ -245,7 +333,10 @@ public class AccessService {
         if (!users.existsById(userId)) {
             throw notFound("người dùng", userId);
         }
-        List<UserRole> assigned = userRoles.findByUserId(userId);
+        return named(userRoles.findByUserId(userId));
+    }
+
+    private List<Assignment> named(List<UserRole> assigned) {
         Map<UUID, String> names = new HashMap<>();
         roles.findByIdIn(assigned.stream().map(UserRole::getRoleId).toList())
                 .forEach(role -> names.put(role.requireId(), role.getName()));
@@ -262,6 +353,7 @@ public class AccessService {
     @Transactional
     public UserRole assignRole(UUID userId, UUID roleId, @Nullable UUID orgUnitId, @Nullable DutyException exception) {
         requireAuthority(exception == null ? "platform.user-role:create" : APPROVE_EXCEPTION, exception);
+        guard.lock();
         if (!users.existsById(userId)) {
             throw notFound("người dùng", userId);
         }
@@ -271,6 +363,7 @@ public class AccessService {
                     AccessErrorCode.ORG_UNIT_NOT_FOUND,
                     "Đơn vị tổ chức của phạm vi không có trong doanh nghiệp hoặc đã ngừng dùng");
         }
+        guard.refuseSelfAssignment(userId);
         boolean duplicate = userRoles.findByUserId(userId).stream()
                 .anyMatch(a -> a.getRoleId().equals(roleId) && Objects.equals(a.getOrgUnitId(), orgUnitId));
         if (duplicate) {
@@ -301,16 +394,32 @@ public class AccessService {
     @PreAuthorize("hasAuthority('platform.user-role:cancel')")
     @Transactional
     public void revokeAssignment(UUID userRoleId) {
+        guard.requireWholeTenant("platform.user-role:cancel");
         UserRole assignment =
                 userRoles.findById(userRoleId).orElseThrow(() -> notFound("lần giao vai trò", userRoleId));
-        userRoles.delete(assignment);
-        userRoles.flush();
+        guard.keepAnAdministrator(() -> {
+            userRoles.delete(assignment);
+            userRoles.flush();
+            return true;
+        });
     }
 
     // ---------------------------------------------------------------- nội bộ
 
-    /** Chỉ người giữ {@code authority} mới đi tiếp; kèm ngoại lệ thì lý do không được rỗng. */
-    private static void requireAuthority(String authority, @Nullable DutyException exception) {
+    private RoleDetail detail(Role role, List<String> codes) {
+        UUID id = role.requireId();
+        return new RoleDetail(role, codes, duty.holdersOf(id).size(), inApprovalFlow(id));
+    }
+
+    private boolean inApprovalFlow(UUID roleId) {
+        return jdbc.sql("select exists (select 1 from plt.approval_flow_level where role_id = :role)")
+                .param("role", roleId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Chỉ người giữ {@code authority} ở toàn doanh nghiệp mới đi tiếp; kèm ngoại lệ thì lý do không được rỗng. */
+    private void requireAuthority(String authority, @Nullable DutyException exception) {
         if (!CurrentUser.require().hasPermission(authority)) {
             throw new BusinessException(
                     exception == null ? CommonErrorCode.FORBIDDEN : AccessErrorCode.DUTY_EXCEPTION_FORBIDDEN,
@@ -318,6 +427,7 @@ public class AccessService {
                             ? "Bạn không có quyền " + authority
                             : "Chỉ người có quyền " + authority + " mới xác nhận được ngoại lệ tách nhiệm");
         }
+        guard.requireWholeTenant(authority);
         if (exception != null && exception.reason().isBlank()) {
             throw new BusinessException(
                     AccessErrorCode.DUTY_EXCEPTION_FORBIDDEN,

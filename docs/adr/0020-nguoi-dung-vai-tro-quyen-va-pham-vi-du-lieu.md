@@ -75,3 +75,15 @@ Phần cài đặt nằm ở `vn.mep.platform.internal.iam` (thực thể gắn 
 ## Cập nhật 2026-12-10: phạm vi đơn vị được kiểm có thật (ADR 0028)
 
 `md.org_unit` đã có ([ADR 0028](0028-du-lieu-chu-md.md)). `AccessService.assignRole` kiểm `org_unit_id` là một đơn vị đang dùng của tenant qua interface `platform.kernel.OrgUnitDirectory` do `masterdata` cài (đảo phụ thuộc: `platform` vẫn không phụ thuộc `masterdata`); không có hoặc đã ngừng dùng thì 422 `MEP-PLT-ORG-UNIT-NOT-FOUND`, nên `AccessErrorCode` có chín mã. Đơn vị ngừng dùng sau khi đã giao không làm mất vai trò đã giao (xem Hệ quả của ADR 0028).
+
+## Cập nhật 2026-12-28: ai được quản trị (giao diện C1 lát 3)
+
+Ba lỗ hổng tìm ra khi làm màn hình quản trị, vá ở `AdminGuard` (`internal.iam`):
+
+- **Quyền quản trị phải giao ở toàn doanh nghiệp.** Tạo và sửa người dùng, vai trò, việc giao vai trò, luồng duyệt, cài đặt chung và yêu cầu tài khoản đòi quyền có `org_unit_id` trống. Giao ở một đơn vị thì xem được, ghi là `403 MEP-API-FORBIDDEN`. Trước đây quản trị một chi nhánh giao được quyền ở mọi nơi.
+- **Không tự nâng quyền.** Không tự giao vai trò cho mình, không thêm quyền vào vai trò mình đang giữ, khi doanh nghiệp còn người khác đang hoạt động làm được việc đó (`MEP-PLT-SELF-GRANT`). Chỉ có một quản trị thì vẫn tự làm được, vì chủ doanh nghiệp nhỏ thường vừa quản trị vừa là Giám đốc.
+- **Luôn còn một người quản trị.** Quản trị là người đang hoạt động, giữ ở toàn doanh nghiệp đủ `platform.user:read`, `platform.role:read`, `platform.user-role:create`. Thu hồi vai trò, đổi quyền của vai trò, vô hiệu hóa hay khóa người dùng mà không còn ai như vậy là `MEP-PLT-LAST-ADMIN`. Các việc này xếp hàng bằng khóa advisory theo doanh nghiệp.
+
+Vai trò mẫu Giám đốc thêm bốn quyền xem (người dùng, vai trò, việc giao vai trò, cài đặt), vì không xem được thì không xác nhận được ngoại lệ tách nhiệm. `GET /api/duty-exceptions` liệt kê các lần xác nhận đó, dùng quyền `platform.separation-exception:read`.
+
+**Giới hạn:** hai người thông đồng vẫn nâng quyền cho nhau được. Nhật ký thay đổi ghi lại, còn màn hình xem nhật ký để việc riêng.

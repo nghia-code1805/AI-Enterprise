@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.platform.internal.iam.AdminGuard;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.ETags;
@@ -20,9 +21,11 @@ import vn.mep.platform.kernel.FieldViolation;
 public class TenantSettingService {
 
     private final TenantSettingRepository repository;
+    private final AdminGuard guard;
 
-    TenantSettingService(TenantSettingRepository repository) {
+    TenantSettingService(TenantSettingRepository repository, AdminGuard guard) {
         this.repository = repository;
+        this.guard = guard;
     }
 
     /** Cài đặt đã có dòng (cùng phiên bản) hoặc mặc định của khóa; dùng cho màn cài đặt. */
@@ -59,6 +62,7 @@ public class TenantSettingService {
     @PreAuthorize("hasAuthority('platform.tenant-setting:update')")
     @Transactional
     public Entry update(TenantSettingKey key, String value, @Nullable Long ifMatchVersion) {
+        guard.requireWholeTenant("platform.tenant-setting:update");
         if (!key.accepts(value)) {
             throw new BusinessException(
                     CommonErrorCode.VALIDATION,

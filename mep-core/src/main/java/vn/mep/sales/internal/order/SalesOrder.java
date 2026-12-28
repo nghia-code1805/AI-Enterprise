@@ -175,6 +175,11 @@ public class SalesOrder extends DocumentEntity {
         return exceptionReason == null ? DOCUMENT_TYPE : EXCEPTION_FLOW_TYPE;
     }
 
+    @Override
+    public List<String> exceptionFlowTypes() {
+        return List.of(EXCEPTION_FLOW_TYPE);
+    }
+
     /** Đơn ngoại lệ không được rơi về một cấp khi tenant thiếu luồng (D-9). */
     @Override
     public boolean requiresConfiguredFlow() {

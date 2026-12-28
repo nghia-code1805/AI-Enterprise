@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import vn.mep.platform.internal.account.AccountRequestService.ImportSummary;
 import vn.mep.platform.internal.account.AccountRequestService.LineOutcome;
+import vn.mep.platform.internal.iam.AdminGuard;
 import vn.mep.platform.internal.iam.AppUserRepository;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.TenantContext;
@@ -28,7 +29,7 @@ class AccountRequestServiceTest {
 
     private AccountRequestService service(int maxOpen) {
         when(requests.saveAllAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        return new AccountRequestService(requests, users, jdbc, maxOpen);
+        return new AccountRequestService(requests, users, jdbc, maxOpen, mock(AdminGuard.class));
     }
 
     private <T> T inTenant(java.util.function.Supplier<T> action) {

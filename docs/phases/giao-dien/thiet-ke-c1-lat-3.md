@@ -60,7 +60,7 @@ Mỗi phần một commit.
 
 ### 4.3 Luồng duyệt (LO-20)
 
-- `GET /api/approval-flow-types`: mọi loại lập được luồng, mỗi loại cho biết có **giá trị để chia ngưỡng** không, có **bắt buộc** phải có luồng không, và quyền duyệt tương ứng. Hai loại ngoại lệ (đơn bán vượt hạn mức, xuất vật tư vượt định mức) cũng nằm ở đây. Tạo luồng cho loại không có trong danh sách thì bị từ chối.
+- `GET /api/approval-flows/types`: mọi loại lập được luồng, mỗi loại cho biết có **giá trị để chia ngưỡng** không, có **bắt buộc** phải có luồng không, và quyền duyệt tương ứng. Hai loại ngoại lệ (đơn bán vượt hạn mức, xuất vật tư vượt định mức) cũng nằm ở đây. Tạo luồng cho loại không có trong danh sách thì bị từ chối.
 - Loại không có giá trị (phiếu chuyển kho, lệnh sản xuất, bảng công…) thì không nhận ngưỡng tiền. Hiện lõi nhận, và luồng đó không bao giờ khớp.
 - `GET /api/approval-flows/coverage` trả cảnh báo của từng loại. Chỉ cảnh báo, không chặn:
 

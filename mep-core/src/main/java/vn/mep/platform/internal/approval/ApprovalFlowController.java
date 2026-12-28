@@ -26,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.platform.internal.approval.ApprovalFlowService.FlowDetail;
+import vn.mep.platform.internal.approval.FlowCoverage.FlowProblem;
+import vn.mep.platform.internal.document.ApprovalFlowTypes.ApprovalFlowType;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
@@ -69,6 +71,31 @@ public class ApprovalFlowController {
                         flow.isActive(),
                         counts.getOrDefault(flow.requireId(), 0),
                         version(flow)));
+    }
+
+    /** Mọi loại lập được luồng: có chia được theo ngưỡng tiền không, có bắt buộc phải có luồng không. */
+    @GetMapping("/types")
+    public List<ApprovalFlowType> types() {
+        return service.listTypes();
+    }
+
+    /** Các loại mà cấu hình hiện tại làm chứng từ bị kẹt hoặc được duyệt lỏng; danh sách rỗng là không có gì phải xem. */
+    @GetMapping("/coverage")
+    public List<FlowTypeWarnings> coverage() {
+        return service.coverage().stream()
+                .map(each -> new FlowTypeWarnings(
+                        each.type().type(),
+                        each.type().required(),
+                        each.findings().stream()
+                                .map(finding -> new FlowWarning(
+                                        finding.problem(),
+                                        finding.flowId(),
+                                        finding.levelNo(),
+                                        finding.roleId(),
+                                        finding.from(),
+                                        finding.to()))
+                                .toList()))
+                .toList();
     }
 
     @PostMapping
@@ -128,6 +155,23 @@ public class ApprovalFlowController {
                 detail.roleIds(),
                 version(flow));
     }
+
+    /** Cảnh báo của một loại luồng; {@code required}: thiếu luồng khớp thì không trình được, không phải duyệt một cấp. */
+    public record FlowTypeWarnings(String docType, boolean required, List<FlowWarning> warnings) {}
+
+    /**
+     * Một cảnh báo.
+     *
+     * @param from đầu khoảng giá trị bị hở (tính cả giá trị này)
+     * @param to cuối khoảng bị hở (không tính giá trị này); trống là không có cận trên
+     */
+    public record FlowWarning(
+            FlowProblem problem,
+            @Nullable UUID flowId,
+            @Nullable Integer levelNo,
+            @Nullable UUID roleId,
+            @Nullable BigDecimal from,
+            @Nullable BigDecimal to) {}
 
     /** Dòng của danh sách luồng. */
     public record FlowSummary(

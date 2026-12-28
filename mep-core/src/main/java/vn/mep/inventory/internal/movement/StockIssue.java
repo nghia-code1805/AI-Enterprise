@@ -22,4 +22,9 @@ public class StockIssue extends StockMove {
     public MoveDirection direction() {
         return MoveDirection.ISSUE;
     }
+
+    @Override
+    public List<String> exceptionFlowTypes() {
+        return List.of(OVER_NORM_FLOW_TYPE);
+    }
 }

@@ -2,8 +2,11 @@ package vn.mep.platform.internal.iam;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -61,6 +64,20 @@ class DutyConflicts {
                 .param("role", roleId)
                 .query(UUID.class)
                 .list();
+    }
+
+    /** Số người đang giữ từng vai trò; vai trò chưa ai giữ thì không có trong kết quả. */
+    Map<UUID, Integer> holderCounts(Collection<UUID> roleIds) {
+        Map<UUID, Integer> counts = new HashMap<>();
+        if (!roleIds.isEmpty()) {
+            jdbc.sql("select role_id, count(distinct user_id) as holders from plt.user_role where role_id in (:roles)"
+                            + " group by role_id")
+                    .param("roles", roleIds)
+                    .query(rs -> {
+                        counts.put(rs.getObject("role_id", UUID.class), rs.getInt("holders"));
+                    });
+        }
+        return counts;
     }
 
     /** Lần giao vai trò {@code roleId} của {@code userId} (một lần bất kỳ) để gắn ngoại lệ vào. */

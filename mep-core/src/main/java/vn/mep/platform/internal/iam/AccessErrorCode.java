@@ -37,7 +37,13 @@ public enum AccessErrorCode implements ErrorCode {
     MFA_REQUIRED("MEP-PLT-MFA-REQUIRED", 401, "Cần xác thực hai lớp cho thao tác này"),
 
     /** Người dùng không được tự vô hiệu hóa tài khoản của mình (tránh tự khóa mình ngoài hệ thống). */
-    SELF_DISABLE("MEP-PLT-SELF-DISABLE", 422, "Không thể tự vô hiệu hóa tài khoản của mình");
+    SELF_DISABLE("MEP-PLT-SELF-DISABLE", 422, "Không thể tự vô hiệu hóa tài khoản của mình"),
+
+    /** Tự giao vai trò cho mình, hoặc thêm quyền vào vai trò mình đang giữ, khi còn quản trị viên khác. */
+    SELF_GRANT("MEP-PLT-SELF-GRANT", 422, "Không tự nâng quyền cho mình được"),
+
+    /** Thay đổi làm doanh nghiệp không còn người quản trị nào đang hoạt động. */
+    LAST_ADMIN("MEP-PLT-LAST-ADMIN", 422, "Doanh nghiệp phải còn ít nhất một người quản trị");
 
     private final String code;
     private final int httpStatus;

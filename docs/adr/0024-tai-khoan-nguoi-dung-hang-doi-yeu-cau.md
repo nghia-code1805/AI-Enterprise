@@ -53,3 +53,10 @@ Phần "Quyết định" mục 2 đã cài ở `vn.mep.platform.internal.account
   - **Dữ liệu cá nhân:** `AccountRequest` gắn `@AuditTrail` nên tên đăng nhập, email và tên hiển thị vào `plt.audit_log` (chỉ thêm dòng, không có đường xóa, mục 12). Đây là chỗ duy nhất của lõi giữ email (`plt.app_user` không có cột email). Chấp nhận có chủ ý để biết ai đã xin tài khoản nào; nếu sau này phải xóa dữ liệu cá nhân theo yêu cầu của chủ thể thì cần ADR riêng (che trường trong nhật ký hoặc bỏ email khỏi nhật ký).
   - **Tên đăng nhập là duy nhất trong cả realm** `mep`, còn chỉ mục chỉ chặn trùng trong một tenant: hai tenant có thể cùng xin một tên, `mep-ops` từ chối ở bước tạo (lý do từ chối nên trung tính, đừng nêu tenant nào đang giữ tên). Khuyến nghị đặt tên đăng nhập có tiền tố mã tenant.
 
+## Cập nhật 2026-12-28: yêu cầu mở lại tài khoản (giao diện C1 lát 3)
+
+Trước đây khóa rồi thì doanh nghiệp không có đường mở lại. Thêm loại yêu cầu `ENABLE_USER` (`POST /api/account-requests/enable`, cùng quyền `platform.account-request:create`), cùng hình dạng và cùng quy trình với yêu cầu khóa:
+
+- Hồ sơ hoạt động lại ngay lúc gửi, giữ các vai trò cũ. Người đó đăng nhập được khi `mep-ops` mở tài khoản ở Keycloak rồi `complete` với thân `{}`.
+- Còn yêu cầu khóa chưa xử lý của cùng người thì yêu cầu mở bị từ chối (`409 MEP-PLT-ACCOUNT-REQUEST-DUPLICATE`), để hai việc không bị làm ngược thứ tự. Chiều ngược lại, **khóa luôn được nhận ngay** dù yêu cầu mở còn chờ. Khi đó `mep-ops` phải xử lý theo thứ tự thời gian: yêu cầu cũ trước.
+- Quên mật khẩu hay mất thiết bị nhận mã vẫn phải gọi đội vận hành: người chiếm được tài khoản quản trị sẽ dùng nút như vậy để chiếm tài khoản khác.

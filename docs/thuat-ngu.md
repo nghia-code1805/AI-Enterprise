@@ -22,6 +22,9 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Mức tách nhiệm của người duyệt | `SeparationLevel` (`CREATOR`/`WORKFLOW`/`FULL`) | — | platform |
 | Dòng con của chứng từ (đánh dấu để ghi lịch sử sửa) | `DocumentLine` | — | platform |
 | Ngoại lệ tách nhiệm của Giám đốc (người duyệt đã sửa hoặc trình) | `SeparationException` | `plt.separation_exception` | platform |
+| Ngoại lệ tách nhiệm lúc giao vai trò (một người giữ cả hai phía của một cặp việc) | `DutyExceptionReport`, `DutyPairs` | `plt.duty_exception` | platform |
+| Người quản trị doanh nghiệp và ba luật quản trị (phạm vi, tự nâng quyền, người cuối cùng) | `AdminGuard` | — | platform |
+| Loại luồng duyệt và cảnh báo cấu hình luồng | `ApprovalFlowTypes`, `FlowCoverage` | — | platform |
 | Cài đặt của tenant | `TenantSetting` / `TenantSettingKey` | `plt.tenant_setting` | platform |
 | Dãy số chứng từ | `DocSequence` | `plt.doc_sequence` | platform |
 | Mã loại đứng đầu số chứng từ | `numberPrefix` | — (`DocumentEntity.numberPrefix()`) | platform |
@@ -46,7 +49,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Nhật ký thay đổi | `AuditLog` | `plt.audit_log` | platform |
 | Tham số pháp lý có ngày hiệu lực (chỉ bên vận hành thêm dòng, ADR 0027) | `LegalParamValue` (kết quả tra), `LegalParamService` | `plt.legal_param` | platform |
 | Tra tham số pháp lý theo ngày nghiệp vụ | `PlatformApi.legalParam` | — | platform |
-| Yêu cầu tạo hoặc khóa tài khoản người dùng của tenant (hàng đợi cho đội vận hành `mep-ops`, ADR 0024) | `AccountRequest`, `AccountRequestService`, `AccountRequestOperatorService` | `plt.account_request` | platform |
+| Yêu cầu tạo, khóa hoặc mở lại tài khoản người dùng của tenant (`CREATE_USER`, `DISABLE_USER`, `ENABLE_USER`; hàng đợi cho đội vận hành `mep-ops`, ADR 0024) | `AccountRequest`, `AccountRequestService`, `AccountRequestOperatorService` | `plt.account_request` | platform |
 | Tạo hồ sơ người dùng cho tài khoản đã tạo xong ở Keycloak | `AccountProvisioningJob`, `AccountProvisioner` | `plt.app_user` | platform |
 | Hàng đợi sự kiện | `OutboxEvent` | `plt.outbox_event` | platform |
 | Ghi nhận handler đã xử lý một sự kiện (mỗi cặp sự kiện–handler đúng một dòng) | `OutboxHandled` | `plt.outbox_handled` | platform |

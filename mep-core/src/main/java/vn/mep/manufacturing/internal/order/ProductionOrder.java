@@ -177,12 +177,6 @@ public class ProductionOrder extends DocumentEntity {
         return new DocumentParty(DocumentParty.ITEM, itemId);
     }
 
-    /** Lệnh không có giá trị tiền: luồng duyệt chọn theo loại chứng từ. */
-    @Override
-    public @Nullable BigDecimal approvalAmount() {
-        return null;
-    }
-
     @Override
     public Object contentForHash() {
         Map<String, @Nullable Object> content = new LinkedHashMap<>();

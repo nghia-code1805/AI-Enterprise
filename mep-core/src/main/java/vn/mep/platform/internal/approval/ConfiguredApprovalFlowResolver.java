@@ -1,14 +1,11 @@
 package vn.mep.platform.internal.approval;
 
-import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,12 +33,6 @@ import vn.mep.platform.kernel.DocumentErrorCode;
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
 class ConfiguredApprovalFlowResolver implements ApprovalFlowResolver {
-
-    /** Thứ tự chọn luồng: ưu tiên cao nhất, rồi cận dưới cao nhất (không có cận dưới xếp cuối), rồi id. */
-    private static final Comparator<ApprovalFlow> PREFERENCE = Comparator.comparingInt(ApprovalFlow::getPriority)
-            .reversed()
-            .thenComparing(ApprovalFlow::getMinAmount, Comparator.nullsLast(Comparator.reverseOrder()))
-            .thenComparing(flow -> flow.requireId().toString());
 
     private final ApprovalFlowRepository flows;
     private final ApprovalFlowLevelRepository levels;
@@ -106,7 +97,7 @@ class ConfiguredApprovalFlowResolver implements ApprovalFlowResolver {
         Map<UUID, String> roleNames = roleIds.isEmpty()
                 ? Map.of()
                 : roles.findAllById(roleIds).stream().collect(Collectors.toMap(Role::requireId, Role::getName));
-        return ref -> select(ref, byType.getOrDefault(ref.approvalFlowType(), List.of()))
+        return ref -> FlowSelection.select(byType.getOrDefault(ref.approvalFlowType(), List.of()), ref.amount())
                 .map(flow -> step(ref, flow, byFlow.getOrDefault(flow.requireId(), List.of()), roleNames))
                 .orElseGet(() -> ApprovalStep.withoutFlow(ref));
     }
@@ -127,23 +118,6 @@ class ConfiguredApprovalFlowResolver implements ApprovalFlowResolver {
                 ordered.size() + ref.extraLevels(),
                 new ApprovalStep.LevelRole(roleId, roleNames.getOrDefault(roleId, ""), roleLevel, flow.getName()),
                 false);
-    }
-
-    /**
-     * Luồng áp dụng cho chứng từ trong số các luồng đang dùng của loại; rỗng khi không luồng nào khớp. Chứng từ có giá trị thì khớp khoảng
-     * {@code [min, max)}; không có giá trị thì chỉ khớp luồng không giới hạn.
-     */
-    private static Optional<ApprovalFlow> select(DocumentRef ref, List<ApprovalFlow> candidates) {
-        return candidates.stream().filter(flow -> covers(flow, ref.amount())).min(PREFERENCE);
-    }
-
-    private static boolean covers(ApprovalFlow flow, @Nullable BigDecimal amount) {
-        BigDecimal min = flow.getMinAmount();
-        BigDecimal max = flow.getMaxAmount();
-        if (amount == null) {
-            return min == null && max == null;
-        }
-        return (min == null || min.compareTo(amount) <= 0) && (max == null || max.compareTo(amount) > 0);
     }
 
     private static BusinessException missingFlow(DocumentRef ref) {

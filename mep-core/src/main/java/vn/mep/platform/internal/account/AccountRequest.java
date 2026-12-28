@@ -13,7 +13,7 @@ import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
 
 /**
- * Yêu cầu tạo hoặc khóa tài khoản của tenant, ánh xạ {@code plt.account_request} (ADR 0024). Dòng được <b>thêm</b> bằng JPA
+ * Yêu cầu tạo, khóa hoặc mở lại tài khoản của tenant, ánh xạ {@code plt.account_request} (ADR 0024). Dòng được <b>thêm</b> bằng JPA
  * dưới phạm vi tenant của người gửi; trạng thái đổi bằng hàm {@code SECURITY DEFINER} ({@link AccountRequestRegistry}), nên mọi
  * cột trừ {@code provisioned_at} là {@code updatable = false}: JPA chỉ ghi lại được việc đã tạo hồ sơ.
  */
@@ -93,6 +93,11 @@ public class AccountRequest extends TenantEntity {
     /** Yêu cầu khóa tài khoản của hồ sơ {@code userId}. */
     public static AccountRequest disableUser(UUID userId) {
         return new AccountRequest(AccountRequestType.DISABLE_USER, null, null, null, Objects.requireNonNull(userId));
+    }
+
+    /** Yêu cầu mở lại tài khoản của hồ sơ {@code userId}. */
+    public static AccountRequest enableUser(UUID userId) {
+        return new AccountRequest(AccountRequestType.ENABLE_USER, null, null, null, Objects.requireNonNull(userId));
     }
 
     public AccountRequestType getRequestType() {

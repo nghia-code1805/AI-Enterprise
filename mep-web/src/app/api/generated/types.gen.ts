@@ -16,7 +16,7 @@ export type AccountReportTag = 'LONG_TERM' | 'CASH_EQUIVALENT' | 'INTEREST';
 
 export type AccountRequestStatus = 'PENDING' | 'CLAIMED' | 'DONE' | 'REJECTED';
 
-export type AccountRequestType = 'CREATE_USER' | 'DISABLE_USER';
+export type AccountRequestType = 'CREATE_USER' | 'DISABLE_USER' | 'ENABLE_USER';
 
 export type AccountRequestView = {
     accountId: string | null;
@@ -143,6 +143,14 @@ export type AnnualTaxView = {
 export type AppUserStatus = 'ACTIVE' | 'DISABLED';
 
 export type ApprovalBlocker = 'PERMISSION' | 'SCOPE' | 'SELF' | 'OTHER_LEVEL' | 'EDITED' | 'SUBMITTED' | 'RETURNED' | 'FLOW_MISSING' | 'ROLE';
+
+export type ApprovalFlowType = {
+    approvePermission: string;
+    documentType: string;
+    hasAmount: boolean;
+    required: boolean;
+    type: string;
+};
 
 export type ApprovalInbox = {
     items: Array<ApprovalInboxItem>;
@@ -340,6 +348,8 @@ export type AssignRequest = {
 };
 
 export type AssignmentView = {
+    grantedAt: string | null;
+    grantedBy: string | null;
     id: string;
     orgUnitId: string | null;
     roleId: string;
@@ -1453,6 +1463,22 @@ export type DowntimeView = {
     workCenterId: string | null;
 };
 
+export type DutyExceptionEntry = {
+    active: boolean;
+    approvedAt: string;
+    approvedBy: string;
+    id: string;
+    pairCode: string;
+    pairTitle: string;
+    reason: string;
+    userId: string;
+};
+
+export type DutyPairView = {
+    code: string;
+    title: string;
+};
+
 export type EInvoiceBuyerView = {
     address: string | null;
     name: string;
@@ -1552,6 +1578,10 @@ export type EmployeeView = {
     orgUnitId: string;
     status: EmployeeStatus;
     version: number;
+};
+
+export type EnableAccountRequest = {
+    userId: string;
 };
 
 export type EntityLabel = {
@@ -1790,6 +1820,8 @@ export type FixedAssetView = {
     version: number;
 };
 
+export type FlowProblem = 'FLOW_REQUIRED' | 'AMOUNT_GAP' | 'FLOW_NEVER_USED' | 'ROLE_CANNOT_APPROVE' | 'ROLE_WITHOUT_HOLDER';
+
 export type FlowSummary = {
     active: boolean;
     docType: string;
@@ -1802,6 +1834,12 @@ export type FlowSummary = {
     version: number;
 };
 
+export type FlowTypeWarnings = {
+    docType: string;
+    required: boolean;
+    warnings: Array<FlowWarning>;
+};
+
 export type FlowView = {
     active: boolean;
     docType: string;
@@ -1812,6 +1850,15 @@ export type FlowView = {
     priority: number;
     roleIds: Array<string>;
     version: number;
+};
+
+export type FlowWarning = {
+    flowId: string | null;
+    from: string | null;
+    levelNo: number | null;
+    problem: FlowProblem;
+    roleId: string | null;
+    to: string | null;
 };
 
 export type FxRevaluationRunApproveRequest = {
@@ -3771,6 +3818,14 @@ export type PageResultDowntimeView = {
     totalPages: number;
 };
 
+export type PageResultDutyExceptionEntry = {
+    items: Array<DutyExceptionEntry>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultEmployeeView = {
     items: Array<EmployeeView>;
     page: number;
@@ -4539,8 +4594,8 @@ export type PageResultUomView = {
     totalPages: number;
 };
 
-export type PageResultUserView = {
-    items: Array<UserView>;
+export type PageResultUserSummary = {
+    items: Array<UserSummary>;
     page: number;
     size: number;
     totalItems: number;
@@ -4983,6 +5038,7 @@ export type PermissionView = {
     description: string;
     feature: string;
     module: string;
+    requiresMfa: boolean;
     sensitive: boolean;
 };
 
@@ -5999,6 +6055,7 @@ export type RoleRequest = {
 
 export type RoleSummary = {
     description: string | null;
+    holders: number;
     id: string;
     name: string;
     version: number;
@@ -6013,7 +6070,10 @@ export type RoleUpdateRequest = {
 
 export type RoleView = {
     description: string | null;
+    dutyConflicts: Array<DutyPairView>;
+    holders: number;
     id: string;
+    inApprovalFlow: boolean;
     name: string;
     permissions: Array<string>;
     version: number;
@@ -8032,6 +8092,14 @@ export type UpdatesResponse = {
 
 export type UsageStatus = 'ACTIVE' | 'INACTIVE';
 
+export type UserSummary = {
+    displayName: string;
+    id: string;
+    roles: Array<AssignmentView> | null;
+    status: AppUserStatus;
+    version: number;
+};
+
 export type UserView = {
     displayName: string;
     id: string;
@@ -8272,6 +8340,31 @@ export type DisableResponses = {
 };
 
 export type DisableResponse = DisableResponses[keyof DisableResponses];
+
+export type EnableData = {
+    body: EnableAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/api/account-requests/enable';
+};
+
+export type EnableErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type EnableError = EnableErrors[keyof EnableErrors];
+
+export type EnableResponses = {
+    /**
+     * OK
+     */
+    200: AccountRequestView;
+};
+
+export type EnableResponse = EnableResponses[keyof EnableResponses];
 
 export type ImportCsvData = {
     body: string;
@@ -8768,6 +8861,56 @@ export type Create75Responses = {
 };
 
 export type Create75Response = Create75Responses[keyof Create75Responses];
+
+export type CoverageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/approval-flows/coverage';
+};
+
+export type CoverageErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type CoverageError = CoverageErrors[keyof CoverageErrors];
+
+export type CoverageResponses = {
+    /**
+     * OK
+     */
+    200: Array<FlowTypeWarnings>;
+};
+
+export type CoverageResponse = CoverageResponses[keyof CoverageResponses];
+
+export type TypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/approval-flows/types';
+};
+
+export type TypesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type TypesError = TypesErrors[keyof TypesErrors];
+
+export type TypesResponses = {
+    /**
+     * OK
+     */
+    200: Array<ApprovalFlowType>;
+};
+
+export type TypesResponse = TypesResponses[keyof TypesResponses];
 
 export type FlowData = {
     body?: never;
@@ -13584,6 +13727,36 @@ export type Cancel10Responses = {
 };
 
 export type Cancel10Response = Cancel10Responses[keyof Cancel10Responses];
+
+export type DutyExceptionsData = {
+    body?: never;
+    path?: never;
+    query: {
+        from?: string | null;
+        to?: string | null;
+        userId?: string | null;
+        pageQuery: PageQuery;
+    };
+    url: '/api/duty-exceptions';
+};
+
+export type DutyExceptionsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type DutyExceptionsError = DutyExceptionsErrors[keyof DutyExceptionsErrors];
+
+export type DutyExceptionsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultDutyExceptionEntry;
+};
+
+export type DutyExceptionsResponse = DutyExceptionsResponses[keyof DutyExceptionsResponses];
 
 export type List59Data = {
     body?: never;
@@ -25343,6 +25516,7 @@ export type RolesData = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/roles';
@@ -31449,6 +31623,10 @@ export type UsersData = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        status?: AppUserStatus;
+        roleId?: string | null;
+        withoutRole?: boolean;
         pageQuery: PageQuery;
     };
     url: '/api/users';
@@ -31467,7 +31645,7 @@ export type UsersResponses = {
     /**
      * OK
      */
-    200: PageResultUserView;
+    200: PageResultUserSummary;
 };
 
 export type UsersResponse = UsersResponses[keyof UsersResponses];

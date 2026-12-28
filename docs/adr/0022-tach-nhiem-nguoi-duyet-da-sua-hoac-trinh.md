@@ -72,3 +72,10 @@ Các quyết định lúc cài đặt, không đổi quyết định ở trên:
 - **Luồng được chọn lại ở mỗi lần duyệt** (chưa ghim lúc trình). Nếu luồng đổi giữa chừng và chứng từ đã vượt số cấp của luồng mới, người chốt vẫn phải giữ vai trò của cấp cuối của luồng hiện hành. Ghim luồng lúc trình là việc sau nếu cần.
 - **`DocumentLine` khai mã loại và id chứng từ cha bằng chuỗi/UUID do module tự trả**; quy tắc `DOCUMENT_LINES_DECLARE_DOCUMENT_LINE` chỉ bắt dòng con có `@ManyToOne`/`@OneToOne` tới chứng từ mà quên khai, chưa kiểm giá trị trả về khớp chứng từ cha (module phải có test như `DocumentSeparationIT`).
 - **Lần ghi đầu của một cài đặt tenant không cần `If-Match`** (chưa có dòng nên không có phiên bản); đổi lần sau thì cần (428 khi thiếu).
+
+## Cập nhật 2026-12-28: danh sách loại luồng và cảnh báo cấu hình (giao diện C1 lát 3)
+
+- **Loại luồng** suy ra từ các lớp chứng từ (`ApprovalFlowTypes`): mã loại, quyền duyệt, có giá trị để chia ngưỡng không, có bắt buộc phải có luồng không. Lớp có luồng ngoại lệ khai ở `DocumentEntity.exceptionFlowTypes()`; lớp không có giá trị thì **không ghi đè** `approvalAmount()`. Xem ở `GET /api/approval-flows/types`.
+- Tạo luồng cho loại không có trong danh sách, hoặc đặt ngưỡng tiền ở loại không có giá trị, là `400 MEP-API-VALIDATION`: hai luồng đó không bao giờ chạy.
+- **Cảnh báo** ở `GET /api/approval-flows/coverage` (`FlowCoverage`), chỉ báo, không chặn: khoảng giá trị không luồng nào phủ (`AMOUNT_GAP`), loại bắt buộc mà thiếu luồng (`FLOW_REQUIRED`), luồng không bao giờ được chọn (`FLOW_NEVER_USED`), vai trò của một cấp không có quyền duyệt (`ROLE_CANNOT_APPROVE`), không ai đang hoạt động giữ vai trò đó (`ROLE_WITHOUT_HOLDER`). Luật chọn luồng dùng chung với lúc trình và duyệt (`FlowSelection`).
+- Khoảng giá trị bị hở vẫn duyệt một cấp như trước.

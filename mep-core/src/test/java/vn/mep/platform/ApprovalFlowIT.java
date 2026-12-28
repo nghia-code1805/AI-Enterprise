@@ -652,6 +652,76 @@ class ApprovalFlowIT {
                 .andExpect(jsonPath("$.code").value("MEP-API-VALIDATION"));
     }
 
+    @Test
+    void typesTellWhichHaveAnAmountAndWhichNeedAFlow() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+
+        mvc.perform(get("/api/approval-flows/types")
+                        .with(authentication(TestPrincipals.newUser(tenant, "platform.approval-flow:read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.type == 'SALES_ORDER')].hasAmount").value(true))
+                .andExpect(jsonPath("$[?(@.type == 'SALES_ORDER')].required").value(false))
+                .andExpect(jsonPath("$[?(@.type == 'SALES_ORDER_EXCEPTION')].required")
+                        .value(true))
+                .andExpect(jsonPath("$[?(@.type == 'SALES_ORDER_EXCEPTION')].approvePermission")
+                        .value("sales.order:approve"))
+                .andExpect(jsonPath("$[?(@.type == 'STOCK_RECEIPT')].hasAmount").value(true))
+                .andExpect(
+                        jsonPath("$[?(@.type == 'STOCK_TRANSFER')].hasAmount").value(false))
+                .andExpect(jsonPath("$[?(@.type == 'STOCK_ISSUE_OVER_NORM')].hasAmount")
+                        .value(false))
+                .andExpect(
+                        jsonPath("$[?(@.type == 'PRODUCTION_ORDER')].hasAmount").value(false))
+                .andExpect(jsonPath("$[?(@.type == 'STOCK_COUNT')].required").value(true))
+                .andExpect(jsonPath("$[?(@.type == 'PAYROLL')].required").value(true));
+    }
+
+    @Test
+    void aFlowOfAnUnknownTypeOrAThresholdOnATypeWithoutAmountIsRefused() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID role = role(tenant);
+
+        BusinessException unknown = thrown(
+                () -> asFlowAdmin(
+                        tenant, () -> flows.create("SALES_ODER", "Gõ sai", null, null, 0, true, List.of(role))),
+                BusinessException.class);
+        BusinessException threshold = thrown(
+                () -> asFlowAdmin(
+                        tenant,
+                        () -> flows.create(
+                                "STOCK_TRANSFER", "Ngưỡng", null, new BigDecimal("5"), 0, true, List.of(role))),
+                BusinessException.class);
+
+        assertThat(unknown.violations()).extracting(v -> v.field()).containsExactly("docType");
+        assertThat(threshold.violations()).extracting(v -> v.field()).containsExactly("maxAmount");
+    }
+
+    @Test
+    void theWarningsMatchWhatHappensToADocument() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID role = role(tenant);
+        createFlow(tenant, "Từ 10.000", "10000", null, 0, role);
+        var viewer = TestPrincipals.newUser(tenant, "platform.approval-flow:read");
+
+        mvc.perform(get("/api/approval-flows/coverage").with(authentication(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.docType == '" + DOC_TYPE + "')].warnings[0].problem")
+                        .value("AMOUNT_GAP"))
+                .andExpect(jsonPath("$[?(@.docType == '" + DOC_TYPE + "')].warnings[0].from")
+                        .value("0"))
+                .andExpect(jsonPath("$[?(@.docType == '" + DOC_TYPE + "')].warnings[0].to")
+                        .value("10000"))
+                .andExpect(jsonPath("$[?(@.docType == '" + DOC_TYPE + "')].warnings[1].problem")
+                        .value("ROLE_CANNOT_APPROVE"))
+                .andExpect(jsonPath("$[?(@.docType == 'STOCK_COUNT')].warnings[0].problem")
+                        .value("FLOW_REQUIRED"));
+
+        // Đúng như cảnh báo: chứng từ rơi vào khoảng hở được một người không giữ vai trò nào duyệt.
+        UUID small = pendingVoucher(tenant, "9999");
+        as(tenant, UUID.randomUUID(), () -> vouchers.approve(small));
+        assertThat(statusOf(tenant, small)).isEqualTo("APPROVED");
+    }
+
     // ---- trợ giúp ----
 
     private UUID role(UUID tenant) {

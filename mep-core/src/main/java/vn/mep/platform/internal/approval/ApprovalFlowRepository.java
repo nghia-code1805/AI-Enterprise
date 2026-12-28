@@ -26,6 +26,8 @@ public interface ApprovalFlowRepository extends JpaRepository<ApprovalFlow, UUID
     /** Các luồng đang dùng của những loại này; chọn luồng cho từng chứng từ ở {@link ConfiguredApprovalFlowResolver}. */
     List<ApprovalFlow> findByDocTypeInAndActiveTrue(Collection<String> docTypes);
 
+    List<ApprovalFlow> findByActiveTrue();
+
     /** Nạp luồng kèm tăng {@code version} lúc flush (đổi cấp chỉ đổi dòng cấp, không đổi dòng luồng). */
     @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
     @Query("select f from ApprovalFlow f where f.id = :id")

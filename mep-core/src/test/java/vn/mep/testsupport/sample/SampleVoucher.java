@@ -101,6 +101,11 @@ public class SampleVoucher extends DocumentEntity {
     }
 
     @Override
+    public List<String> exceptionFlowTypes() {
+        return List.of(EXCEPTION_FLOW_TYPE);
+    }
+
+    @Override
     public boolean requiresConfiguredFlow() {
         return isException();
     }

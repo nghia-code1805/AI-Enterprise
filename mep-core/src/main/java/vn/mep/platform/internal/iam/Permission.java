@@ -36,6 +36,9 @@ public class Permission {
     @Column(name = "sensitive", nullable = false, updatable = false)
     private boolean sensitive;
 
+    @Column(name = "requires_mfa", nullable = false, updatable = false)
+    private boolean requiresMfa;
+
     @Column(name = "description", nullable = false, updatable = false)
     private String description;
 
@@ -71,6 +74,11 @@ public class Permission {
 
     public boolean isSensitive() {
         return sensitive;
+    }
+
+    /** Quyền chỉ dùng được sau khi đăng nhập hai lớp (ADR 0023). */
+    public boolean isRequiresMfa() {
+        return requiresMfa;
     }
 
     public String getDescription() {

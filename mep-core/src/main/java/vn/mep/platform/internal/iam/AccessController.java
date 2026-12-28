@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -20,10 +21,14 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.platform.internal.iam.AccessService.Assignment;
 import vn.mep.platform.internal.iam.AccessService.DutyException;
 import vn.mep.platform.internal.iam.AccessService.RoleDetail;
+import vn.mep.platform.internal.iam.AccessService.RoleWithHolders;
+import vn.mep.platform.internal.iam.AccessService.UserFilter;
+import vn.mep.platform.internal.iam.AccessService.UserWithRoles;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
@@ -58,11 +63,12 @@ public class AccessController {
 
     @GetMapping("/roles")
     public PageResult<RoleSummary> roles(
+            @RequestParam(name = "q", required = false) @Nullable String q,
             @SortableBy(
                             value = {"name", "createdAt"},
                             defaultSort = "name,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.pageRoles(pageQuery.toPageable())).map(AccessController::summary);
+        return PageResult.of(service.pageRoles(q, pageQuery.toPageable())).map(AccessController::summary);
     }
 
     @PostMapping("/roles")
@@ -104,13 +110,19 @@ public class AccessController {
 
     // ---------------------------------------------------------------- người dùng
 
+    /** Danh sách người dùng kèm vai trò đang giữ; lọc theo tên, trạng thái, vai trò, hoặc chỉ người chưa có vai trò. */
     @GetMapping("/users")
-    public PageResult<UserView> users(
+    public PageResult<UserSummary> users(
+            @RequestParam(name = "q", required = false) @Nullable String q,
+            @RequestParam(name = "status", required = false) @Nullable AppUserStatus status,
+            @RequestParam(name = "roleId", required = false) @Nullable UUID roleId,
+            @RequestParam(name = "withoutRole", defaultValue = "false") boolean withoutRole,
             @SortableBy(
                             value = {"displayName", "createdAt"},
                             defaultSort = "displayName,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.pageUsers(pageQuery.toPageable())).map(AccessController::view);
+        return PageResult.of(service.pageUsers(new UserFilter(q, status, roleId, withoutRole), pageQuery.toPageable()))
+                .map(AccessController::summary);
     }
 
     /** Đăng ký hồ sơ cho tài khoản Keycloak đã có ({@code userId} là claim {@code sub} của tài khoản). */
@@ -153,8 +165,7 @@ public class AccessController {
         UserRole assigned =
                 service.assignRole(id, request.roleId(), request.orgUnitId(), exception(request.exception()));
         return ResponseEntity.created(URI.create("/api/users/" + id + "/roles"))
-                .body(new AssignmentView(
-                        assigned.requireId(), assigned.getUserId(), assigned.getRoleId(), "", assigned.getOrgUnitId()));
+                .body(view(new Assignment(assigned, "")));
     }
 
     @DeleteMapping("/user-roles/{id}")
@@ -180,17 +191,41 @@ public class AccessController {
                 permission.getFeature(),
                 permission.getAction(),
                 permission.isSensitive(),
+                permission.isRequiresMfa(),
                 permission.getDescription());
     }
 
-    private static RoleSummary summary(Role role) {
-        return new RoleSummary(role.requireId(), role.getName(), role.getDescription(), version(role));
+    private static RoleSummary summary(RoleWithHolders row) {
+        Role role = row.role();
+        return new RoleSummary(role.requireId(), role.getName(), role.getDescription(), row.holders(), version(role));
     }
 
     private static RoleView view(RoleDetail detail) {
         Role role = detail.role();
         return new RoleView(
-                role.requireId(), role.getName(), role.getDescription(), detail.permissionCodes(), version(role));
+                role.requireId(),
+                role.getName(),
+                role.getDescription(),
+                detail.permissionCodes(),
+                detail.holders(),
+                detail.inApprovalFlow(),
+                detail.dutyConflicts().stream()
+                        .map(pair -> new DutyPairView(pair.code(), pair.title()))
+                        .toList(),
+                version(role));
+    }
+
+    private static UserSummary summary(UserWithRoles row) {
+        AppUser user = row.user();
+        List<Assignment> assignments = row.assignments();
+        return new UserSummary(
+                user.requireId(),
+                user.getDisplayName(),
+                user.getStatus(),
+                assignments == null
+                        ? null
+                        : assignments.stream().map(AccessController::view).toList(),
+                version(user));
     }
 
     private static UserView view(AppUser user) {
@@ -204,7 +239,9 @@ public class AccessController {
                 userRole.getUserId(),
                 userRole.getRoleId(),
                 assignment.roleName(),
-                userRole.getOrgUnitId());
+                userRole.getOrgUnitId(),
+                userRole.getCreatedBy(),
+                userRole.getCreatedAt());
     }
 
     private static long version(vn.mep.platform.kernel.BaseEntity entity) {
@@ -215,15 +252,37 @@ public class AccessController {
 
     /** Một quyền trong danh mục. */
     public record PermissionView(
-            String code, String module, String feature, String action, boolean sensitive, String description) {}
+            String code,
+            String module,
+            String feature,
+            String action,
+            boolean sensitive,
+            boolean requiresMfa,
+            String description) {}
 
-    /** Dòng của danh sách vai trò. */
+    /** Một cặp việc phải tách nhiệm (mục 10.3). */
+    public record DutyPairView(String code, String title) {}
+
+    /** Dòng của danh sách vai trò; {@code holders} là số người đang giữ. */
     public record RoleSummary(
-            UUID id, String name, @Nullable String description, long version) {}
+            UUID id, String name, @Nullable String description, int holders, long version) {}
 
-    /** Vai trò kèm mã quyền (sắp theo chữ). */
+    /**
+     * Vai trò kèm mã quyền (sắp theo chữ).
+     *
+     * @param holders số người đang giữ
+     * @param inApprovalFlow đang là người duyệt của một cấp trong luồng duyệt, nên chưa xóa được
+     * @param dutyConflicts các cặp tách nhiệm mà một mình vai trò này đã chạm cả hai phía
+     */
     public record RoleView(
-            UUID id, String name, @Nullable String description, List<String> permissions, long version) {}
+            UUID id,
+            String name,
+            @Nullable String description,
+            List<String> permissions,
+            int holders,
+            boolean inApprovalFlow,
+            List<DutyPairView> dutyConflicts,
+            long version) {}
 
     /** Body tạo vai trò. */
     public record RoleRequest(
@@ -245,6 +304,14 @@ public class AccessController {
     /** Hồ sơ người dùng. */
     public record UserView(UUID id, String displayName, AppUserStatus status, long version) {}
 
+    /** Người dùng trong danh sách; {@code roles} là {@code null} khi người xem không có quyền xem việc giao vai trò. */
+    public record UserSummary(
+            UUID id,
+            String displayName,
+            AppUserStatus status,
+            @Nullable List<AssignmentView> roles,
+            long version) {}
+
     /** Body đăng ký hồ sơ: {@code userId} là {@code sub} của tài khoản Keycloak. */
     public record RegisterUserRequest(
             @NotNull UUID userId, @NotBlank @Size(max = 200) String displayName) {}
@@ -260,7 +327,9 @@ public class AccessController {
             UUID userId,
             UUID roleId,
             String roleName,
-            @Nullable UUID orgUnitId) {}
+            @Nullable UUID orgUnitId,
+            @Nullable UUID grantedBy,
+            @Nullable Instant grantedAt) {}
 
     /** Body giao vai trò; {@code exception} chỉ có khi xác nhận ngoại lệ tách nhiệm. */
     public record AssignRequest(

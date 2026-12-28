@@ -177,8 +177,8 @@ class AccessServiceIT {
 
         Throwable notFound = catchThrowable(() -> as(
                 adminB, TENANT_B, USER_B, () -> service.getRole(created.role().requireId())));
-        List<String> namesSeenByB = as(adminB, TENANT_B, USER_B, () -> service.pageRoles(PageRequest.of(0, 200)))
-                .map(Role::getName)
+        List<String> namesSeenByB = as(adminB, TENANT_B, USER_B, () -> service.pageRoles(null, PageRequest.of(0, 200)))
+                .map(row -> row.role().getName())
                 .toList();
 
         assertThat(notFound)
@@ -423,10 +423,11 @@ class AccessServiceIT {
         int first = TenantContext.callAs(tenant, user, () -> provisioner.provision());
         int second = TenantContext.callAs(tenant, user, () -> provisioner.provision());
         MepAuthenticationToken admin = TestPrincipals.user(tenant, user, ADMIN);
-        Page names = new Page(as(admin, tenant, user, () -> service.pageRoles(PageRequest.of(0, 50))).stream()
-                .map(Role::getName)
+        Page names = new Page(as(admin, tenant, user, () -> service.pageRoles(null, PageRequest.of(0, 50))).stream()
+                .map(row -> row.role().getName())
                 .toList());
-        UUID director = as(admin, tenant, user, () -> service.pageRoles(PageRequest.of(0, 50))).stream()
+        UUID director = as(admin, tenant, user, () -> service.pageRoles(null, PageRequest.of(0, 50))).stream()
+                .map(AccessService.RoleWithHolders::role)
                 .filter(r -> r.getName().equals(DefaultRoleTemplates.DIRECTOR))
                 .findFirst()
                 .orElseThrow()

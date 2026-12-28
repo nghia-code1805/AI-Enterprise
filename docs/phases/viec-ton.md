@@ -90,6 +90,7 @@ Mỗi đợt là một luồng dùng được từ đầu tới cuối. Đợt s
 - [ ] Gói lưu trữ khi khách ngừng thuê; thủ tục tiêu hủy khi hết hạn lưu ([mục 12](../spec/12-luu-tru.md))
 - [ ] Ký và lưu bản báo cáo tài chính, sổ kế toán điện tử
 - [ ] Báo cáo rà soát quyền hằng quý; cảnh báo chứng từ lùi ngày ([mục 10.5](../spec/10-phan-quyen.md))
+- [ ] Màn hình xem nhật ký thay đổi (người dùng, vai trò, danh mục): cần chốt ai xem được dữ liệu cá nhân nằm trong nhật ký (TK-257)
 
 ## G. Nợ kỹ thuật
 
