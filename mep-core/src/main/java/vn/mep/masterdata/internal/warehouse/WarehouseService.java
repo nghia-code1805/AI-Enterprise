@@ -19,6 +19,7 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Kho (ADR 0028): tạo, sửa, ngừng dùng; quyền {@code masterdata.warehouse:*} kiểm ở đây. Kho thuộc một đơn vị tổ chức đang dùng.
@@ -55,8 +56,8 @@ public class WarehouseService {
 
     @PreAuthorize("hasAuthority('masterdata.warehouse:read')")
     @Transactional(readOnly = true)
-    public Page<Warehouse> page(Pageable pageable) {
-        return warehouses.findAll(pageable);
+    public Page<Warehouse> page(@Nullable String q, @Nullable MasterStatus status, Pageable pageable) {
+        return TextSearch.of(q).page(warehouses, TextSearch.equal("status", status), pageable);
     }
 
     @PreAuthorize("hasAuthority('masterdata.warehouse:read')")

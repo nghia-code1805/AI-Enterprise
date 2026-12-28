@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.sales.internal.SalesErrorCode;
 import vn.mep.sales.internal.SalesLocks;
 import vn.mep.sales.internal.pricelist.SalesLinePricing;
@@ -147,16 +149,27 @@ public class SalesOrderService {
 
     @PreAuthorize("hasAuthority('sales.order:read')")
     @Transactional(readOnly = true)
-    public Page<SalesOrder> page(LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+    public Page<SalesOrder> page(
+            LocalDate from,
+            LocalDate to,
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable UUID customerId,
+            @Nullable UUID orgUnitId,
+            Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessException(
                     CommonErrorCode.INVALID_PARAMETER,
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
-                ? orders.findByDocDateBetween(from, to, pageable)
-                : orders.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Specification<SalesOrder> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        return orders.findAll(
+                inRange.and(TextSearch.equal("status", status))
+                        .and(TextSearch.equal("customerId", customerId))
+                        .and(TextSearch.equal("orgUnitId", orgUnitId))
+                        .and(TextSearch.of(q).in("docNo", "description", "openingRef")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('sales.order:read')")

@@ -1507,6 +1507,13 @@ export type EmployeeView = {
     version: number;
 };
 
+export type EntityLabel = {
+    code: string | null;
+    id: string;
+    inactive: boolean;
+    name: string;
+};
+
 export type Entry = {
     approvedAt: string;
     approverId: string;
@@ -2949,6 +2956,7 @@ export type MeResponse = {
     displayName: string | null;
     grants: Array<GrantResponse>;
     kind: PrincipalKind;
+    mfa: MfaResponse | null;
     name: string;
     permissions: Array<string>;
     tenantId: string | null;
@@ -2975,6 +2983,11 @@ export type MeterReadingView = {
 
 export type MeterReadingVoidRequest = {
     reason: string;
+};
+
+export type MfaResponse = {
+    permissions: Array<string>;
+    validUntil: string | null;
 };
 
 export type MoveDirection = 'RECEIPT' | 'ISSUE' | 'TRANSFER';
@@ -11953,6 +11966,7 @@ export type List66Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         pageQuery: PageQuery;
         status?: PartnerStatus;
     };
@@ -16167,6 +16181,8 @@ export type List49Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        itemType?: ItemType;
         pageQuery: PageQuery;
         status?: MasterStatus;
     };
@@ -16841,6 +16857,35 @@ export type Submit23Responses = {
 
 export type Submit23Response = Submit23Responses[keyof Submit23Responses];
 
+export type EntityLabelsData = {
+    body?: never;
+    path: {
+        kind: string;
+    };
+    query: {
+        ids: Array<string>;
+    };
+    url: '/api/labels/{kind}';
+};
+
+export type EntityLabelsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type EntityLabelsError = EntityLabelsErrors[keyof EntityLabelsErrors];
+
+export type EntityLabelsResponses = {
+    /**
+     * OK
+     */
+    200: Array<EntityLabel>;
+};
+
+export type EntityLabelsResponse = EntityLabelsResponses[keyof EntityLabelsResponses];
+
 export type EntitlementsData = {
     body?: never;
     path?: never;
@@ -17332,6 +17377,8 @@ export type List46Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        status?: MasterStatus;
         warehouseId?: string | null;
         pageQuery: PageQuery;
     };
@@ -19856,6 +19903,8 @@ export type List39Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        status?: MasterStatus;
         pageQuery: PageQuery;
     };
     url: '/api/org-units';
@@ -23421,7 +23470,10 @@ export type List29Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        customerId?: string | null;
+        orgUnitId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/quotations';
@@ -26329,7 +26381,10 @@ export type List21Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        customerId?: string | null;
+        orgUnitId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/sales-orders';
@@ -29527,6 +29582,7 @@ export type List9Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         pageQuery: PageQuery;
         status?: PartnerStatus;
     };
@@ -30991,6 +31047,8 @@ export type List3Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        status?: MasterStatus;
         pageQuery: PageQuery;
     };
     url: '/api/uoms';
@@ -31677,6 +31735,8 @@ export type List1Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        status?: MasterStatus;
         pageQuery: PageQuery;
     };
     url: '/api/warehouses';

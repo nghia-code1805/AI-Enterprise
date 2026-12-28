@@ -122,6 +122,18 @@ class MfaSatisfiedTest {
         assertThat(satisfied(refreshed)).isFalse();
     }
 
+    /** Thời điểm hết hiệu lực báo cho giao diện là giờ đăng nhập gốc cộng thời hạn; chưa thỏa thì không có. */
+    @Test
+    void validUntilIsTheOriginalLoginPlusMaxAge() {
+        Instant login = NOW.minus(Duration.ofMinutes(10));
+        Jwt fresh = token().claim("acr", "mep-mfa")
+                .claim("auth_time", login.getEpochSecond())
+                .build();
+        assertThat(converter(true).convert(fresh).mfaValidUntil()).isEqualTo(login.plus(Duration.ofMinutes(15)));
+        assertThat(converter(true).convert(token().build()).mfaValidUntil()).isNull();
+        assertThat(converter(false).convert(fresh).mfaValidUntil()).isNull();
+    }
+
     @Test
     void disabledMfaCountsAsSatisfiedForDevOnly() {
         assertThat(converter(false).convert(token().build()).mfaSatisfied()).isTrue();

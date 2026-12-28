@@ -52,12 +52,13 @@ public class CustomerController {
 
     @GetMapping
     public PageResult<CustomerView> list(
+            @RequestParam(required = false) @Nullable String q,
             @SortableBy(
                             value = {"code", "name", "createdAt"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery,
             @RequestParam(required = false) @Nullable PartnerStatus status) {
-        return PageResult.of(service.page(status, pageQuery.toPageable())).map(CustomerController::view);
+        return PageResult.of(service.page(q, status, pageQuery.toPageable())).map(CustomerController::view);
     }
 
     @GetMapping("/{id}")

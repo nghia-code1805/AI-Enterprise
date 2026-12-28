@@ -19,6 +19,7 @@ import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Khách hàng (ADR 0028): tạo ở {@code DRAFT}, người khác duyệt thì {@code ACTIVE}; quyền {@code masterdata.customer:*} kiểm ở
@@ -54,8 +55,8 @@ public class CustomerService {
 
     @PreAuthorize("hasAuthority('masterdata.customer:read')")
     @Transactional(readOnly = true)
-    public Page<Customer> page(@Nullable PartnerStatus status, Pageable pageable) {
-        return status == null ? customers.findAll(pageable) : customers.findByStatus(status, pageable);
+    public Page<Customer> page(@Nullable String q, @Nullable PartnerStatus status, Pageable pageable) {
+        return TextSearch.of(q).page(customers, TextSearch.equal("status", status), pageable);
     }
 
     @PreAuthorize("hasAuthority('masterdata.customer:read')")

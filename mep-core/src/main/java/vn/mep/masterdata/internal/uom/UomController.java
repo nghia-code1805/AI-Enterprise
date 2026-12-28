@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.ETags;
@@ -42,11 +43,13 @@ public class UomController {
 
     @GetMapping
     public PageResult<UomView> list(
+            @RequestParam(required = false) @Nullable String q,
+            @RequestParam(required = false) @Nullable MasterStatus status,
             @SortableBy(
                             value = {"code", "name", "createdAt"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(pageQuery.toPageable())).map(UomController::view);
+        return PageResult.of(service.page(q, status, pageQuery.toPageable())).map(UomController::view);
     }
 
     @GetMapping("/{id}")

@@ -709,6 +709,17 @@ class SalesIT {
                         .with(authentication(TestPrincipals.user(c.tenant(), c.seller(), SELLER))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(2));
+        assertThat(ordersFound(c, "q", "don QUA api")).isEqualTo(1);
+        assertThat(ordersFound(c, "q", "don khong co")).isZero();
+        assertThat(ordersFound(c, "customerId", c.customer().toString())).isEqualTo(2);
+        assertThat(ordersFound(c, "customerId", UUID.randomUUID().toString())).isZero();
+        assertThat(ordersFound(c, "orgUnitId", c.org().toString())).isEqualTo(2);
+        assertThat(ordersFound(c, "orgUnitId", UUID.randomUUID().toString())).isZero();
+        assertThat(ordersFound(c, "q", "dbh-2026"))
+                .as("đơn chưa duyệt chưa có số")
+                .isZero();
+        approveOrder(c, c.manager(), orderId);
+        assertThat(ordersFound(c, "q", "dbh-2026-000001")).as("tìm theo số đơn").isEqualTo(1);
         mvc.perform(get("/api/sales-orders/" + id + "/history")
                         .with(authentication(TestPrincipals.user(c.tenant(), c.seller(), SELLER))))
                 .andExpect(status().isOk())
@@ -717,6 +728,20 @@ class SalesIT {
     }
 
     // ---- hỗ trợ ----
+
+    /** Số đơn của ngày {@link #DAY} thỏa bộ lọc. */
+    private int ordersFound(Company c, String parameter, String value) throws Exception {
+        String body = mvc.perform(get("/api/sales-orders")
+                        .param("from", DAY.toString())
+                        .param("to", DAY.toString())
+                        .param(parameter, value)
+                        .with(authentication(TestPrincipals.user(c.tenant(), c.seller(), SELLER))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return Integer.parseInt(body.replaceAll("(?s).*\"totalItems\":(\\d+).*", "$1"));
+    }
 
     private Company company(String code) {
         UUID tenant = TenantFixtures.newTenant();

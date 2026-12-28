@@ -1,7 +1,6 @@
 package vn.mep.platform.internal.security;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -102,32 +101,33 @@ final class MepJwtAuthenticationConverter implements Converter<Jwt, MepAuthentic
         }
         Set<PermissionGrant> grants =
                 TenantContext.callAs(tenantId, userId, () -> permissionResolver.grantsOf(tenantId, userId));
+        Instant mfaValidUntil = mfa.enabled() ? mfaValidUntil(jwt) : null;
         return new MepAuthenticationToken(
-                new CurrentUser(userId, tenantId, username, displayName, grants), mfaSatisfied(jwt));
+                new CurrentUser(userId, tenantId, username, displayName, grants),
+                !mfa.enabled() || mfaValidUntil != null,
+                mfaValidUntil);
     }
 
     /**
      * Token của request đã qua đăng nhập hai lớp (ADR 0023, mục 3): {@code acr} bằng mức cấu hình và lần đăng nhập gốc
      * ({@code auth_time}; refresh token giữ nguyên nó) không quá {@code max-age}. Thiếu {@code auth_time}, hoặc ở tương lai quá
      * độ lệch đồng hồ cho phép ({@value #CLOCK_SKEW_SECONDS} giây, như bộ kiểm hạn của token), là chưa thỏa. Tắt MFA (chỉ dev) thì
-     * luôn thỏa. Tính ở mỗi request từ chính token này, không đi qua cache quyền.
+     * luôn thỏa. Trả thời điểm hết hiệu lực, null là chưa thỏa. Tính ở mỗi request từ chính token này, không đi qua cache quyền.
      */
-    private boolean mfaSatisfied(Jwt jwt) {
-        if (!mfa.enabled()) {
-            return true;
-        }
+    private @Nullable Instant mfaValidUntil(Jwt jwt) {
         if (!(jwt.getClaims().get("acr") instanceof String acr) || !mfa.acr().equals(acr)) {
-            return false;
+            return null;
         }
         Instant authTime = authTimeOf(jwt.getClaims().get("auth_time"));
         if (authTime == null) {
-            return false;
+            return null;
         }
         Instant now = clock.instant();
         if (authTime.isAfter(now.plusSeconds(CLOCK_SKEW_SECONDS))) {
-            return false;
+            return null;
         }
-        return Duration.between(authTime, now).compareTo(mfa.maxAge()) <= 0;
+        Instant validUntil = authTime.plus(mfa.maxAge());
+        return now.isAfter(validUntil) ? null : validUntil;
     }
 
     private static @Nullable Instant authTimeOf(@Nullable Object claim) {

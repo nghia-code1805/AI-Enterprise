@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
  * @param displayName tên hiển thị của người dùng; {@code null} với client dịch vụ
  * @param permissions mã quyền, sắp theo bảng chữ cái, không trùng (gộp mọi phạm vi đơn vị)
  * @param grants      từng lần cấp quyền kèm phạm vi đơn vị; rỗng với client dịch vụ
+ * @param mfa         đăng nhập hai lớp; {@code null} với client dịch vụ
  */
 public record MeResponse(
         PrincipalKind kind,
@@ -25,4 +26,5 @@ public record MeResponse(
         @Nullable String tenantName,
         @Nullable String displayName,
         List<String> permissions,
-        List<GrantResponse> grants) {}
+        List<GrantResponse> grants,
+        @Nullable MfaResponse mfa) {}

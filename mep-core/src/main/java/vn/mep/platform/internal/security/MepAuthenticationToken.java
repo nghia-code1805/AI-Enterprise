@@ -1,8 +1,10 @@
 package vn.mep.platform.internal.security;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -23,6 +25,7 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
 
     private final Object principal;
     private final boolean mfaSatisfied;
+    private final @Nullable Instant mfaValidUntil;
 
     /**
      * Người dùng dựng bằng code (test, dev): coi như đã qua đăng nhập hai lớp, vì không có token để kiểm {@code acr}.
@@ -37,9 +40,15 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
      *                     trong {@code max-age}; tính ở mỗi request, không bao giờ nằm trong cache quyền
      */
     public MepAuthenticationToken(CurrentUser user, boolean mfaSatisfied) {
+        this(user, mfaSatisfied, null);
+    }
+
+    /** @param mfaValidUntil lần xác thực hai lớp này hết hiệu lực lúc nào, chỉ để báo cho giao diện; null khi không có */
+    MepAuthenticationToken(CurrentUser user, boolean mfaSatisfied, @Nullable Instant mfaValidUntil) {
         super(authorities(user.grants().stream().map(PermissionGrant::permission)));
         this.principal = user;
         this.mfaSatisfied = mfaSatisfied;
+        this.mfaValidUntil = mfaValidUntil;
         setAuthenticated(true);
     }
 
@@ -47,6 +56,7 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
         super(authorities(client.permissions().stream()));
         this.principal = client;
         this.mfaSatisfied = false;
+        this.mfaValidUntil = null;
         setAuthenticated(true);
     }
 
@@ -54,6 +64,7 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
         super(authorities(actor.permissions().stream()));
         this.principal = actor;
         this.mfaSatisfied = false;
+        this.mfaValidUntil = null;
         setAuthenticated(true);
     }
 
@@ -64,6 +75,11 @@ public final class MepAuthenticationToken extends AbstractAuthenticationToken {
     /** Token của request này đã qua đăng nhập hai lớp (chỉ có nghĩa với người dùng; client dịch vụ và worker luôn {@code false}). */
     public boolean mfaSatisfied() {
         return mfaSatisfied;
+    }
+
+    /** Lần xác thực hai lớp của token hết hiệu lực lúc nào; null khi token chưa qua hai lớp hoặc hai lớp đang tắt. */
+    public @Nullable Instant mfaValidUntil() {
+        return mfaValidUntil;
     }
 
     @Override

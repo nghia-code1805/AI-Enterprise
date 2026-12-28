@@ -207,7 +207,10 @@ final class AuditEventListener implements PostInsertEventListener, PostUpdateEve
 
     /** Thuộc tính đáng ghi: không nằm trong danh sách bỏ và không phải collection. */
     private static boolean isRecorded(EntityPersister persister, int index) {
+        // Thuộc tính không ghi cũng không sửa được qua JPA là giá trị database tự sinh (search_text), không phải thay
+        // đổi của ai.
         return !EXCLUDED_PROPERTIES.contains(persister.getPropertyNames()[index])
+                && (persister.getPropertyInsertability()[index] || persister.getPropertyUpdateability()[index])
                 && !persister.getPropertyTypes()[index].isCollectionType();
     }
 

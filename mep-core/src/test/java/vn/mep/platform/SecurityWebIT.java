@@ -306,6 +306,21 @@ class SecurityWebIT {
                                         containsStringIgnoringCase("If-Match"))));
     }
 
+    /** Giao diện đọc được tên tệp tải xuống và các header của hợp đồng API. */
+    @Test
+    @WithMepUser
+    void responseHeadersTheWebNeedsAreExposed() throws Exception {
+        mvc.perform(get("/api/me").header(HttpHeaders.ORIGIN, WEB_ORIGIN))
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                                HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+                                allOf(
+                                        containsStringIgnoringCase("ETag"),
+                                        containsStringIgnoringCase("Location"),
+                                        containsStringIgnoringCase("Content-Disposition"),
+                                        containsStringIgnoringCase("Idempotent-Replayed"))));
+    }
+
     @Test
     void corsPreflightFromOtherOriginIsRejected() throws Exception {
         mvc.perform(options(PROBE)

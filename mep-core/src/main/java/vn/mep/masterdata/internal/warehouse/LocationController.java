@@ -44,12 +44,15 @@ public class LocationController {
     /** Danh sách vị trí; {@code warehouseId} lọc theo một kho. */
     @GetMapping
     public PageResult<LocationView> list(
+            @RequestParam(required = false) @Nullable String q,
+            @RequestParam(required = false) @Nullable MasterStatus status,
             @RequestParam(name = "warehouseId", required = false) @Nullable UUID warehouseId,
             @SortableBy(
                             value = {"code", "name", "createdAt"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(warehouseId, pageQuery.toPageable())).map(LocationController::view);
+        return PageResult.of(service.page(q, warehouseId, status, pageQuery.toPageable()))
+                .map(LocationController::view);
     }
 
     @GetMapping("/{id}")

@@ -49,12 +49,13 @@ public class SupplierController {
 
     @GetMapping
     public PageResult<SupplierView> list(
+            @RequestParam(required = false) @Nullable String q,
             @SortableBy(
                             value = {"code", "name", "createdAt"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery,
             @RequestParam(required = false) @Nullable PartnerStatus status) {
-        return PageResult.of(service.page(status, pageQuery.toPageable())).map(SupplierController::view);
+        return PageResult.of(service.page(q, status, pageQuery.toPageable())).map(SupplierController::view);
     }
 
     @GetMapping("/{id}")

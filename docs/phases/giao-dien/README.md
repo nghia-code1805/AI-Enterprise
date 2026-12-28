@@ -1,11 +1,12 @@
 # Giao diện nghiệp vụ
 
-- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Đang code phần 1a.
+- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Phần 1a đã code xong; kế tiếp 1b.
 - **Nguồn:** nhóm C của [danh sách việc tồn](../viec-ton.md)
 
 ## Việc chính
 
 - [ ] **C1. Nền và quản trị**
+  - [ ] Lát 1: phần lõi (1a tìm và tra tên, 1b hàng chờ duyệt, 1c phạm vi đơn vị), khung màn hình và khách hàng (1d), đơn bán và trang chủ (1e)
 - [ ] **C2. Mua, bán, kho**
 - [ ] **C3. Kế toán và tiền**
 - [ ] **C4. Sản xuất và chất lượng**
@@ -22,3 +23,4 @@
 |---|---|
 | 2026-12-28 | Soát API và khung giao diện, viết bản yêu cầu với 22 điểm cần chốt. Phát hiện lõi chưa lọc chứng từ theo đơn vị khi xem, lệch đặc tả mục 10.1. Người dùng chốt cả 22 điểm theo đề xuất |
 | 2026-12-28 | Viết ADR 0072–0074 và thiết kế C1 lát 1 (18 quyết định TK-206…TK-223). Thử tìm không dấu trên PostgreSQL 17: 50.000 mặt hàng khoảng 18 ms. Phát hiện năm phân hệ chưa kiểm đơn vị cả khi ghi. Người dùng duyệt cả 18 quyết định |
+| 2026-12-28 | Code phần 1a của lát 1: tìm theo chữ không phân biệt dấu ở bảy danh mục, đơn bán, báo giá; `GET /api/labels/{loại}`; `/api/me` nêu quyền cần hai lớp. 1.296 test đơn vị và 1.478 test tích hợp qua, bỏ qua 1 (`ReportSpeedIT`); chạy thử bản đóng gói và nâng cấp với 20.000 khách hàng qua |

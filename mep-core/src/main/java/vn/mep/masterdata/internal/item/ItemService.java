@@ -21,6 +21,7 @@ import vn.mep.masterdata.internal.uom.UomRepository;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Mặt hàng (ADR 0028); quyền {@code masterdata.item:*} kiểm ở đây. Tạo và sửa thẳng, không duyệt. Đơn vị tính cơ sở chọn khi tạo
@@ -55,8 +56,13 @@ public class ItemService {
 
     @PreAuthorize("hasAuthority('masterdata.item:read')")
     @Transactional(readOnly = true)
-    public Page<Item> page(@Nullable MasterStatus status, Pageable pageable) {
-        return status == null ? items.findAll(pageable) : items.findByStatus(status, pageable);
+    public Page<Item> page(
+            @Nullable String q, @Nullable MasterStatus status, @Nullable ItemType itemType, Pageable pageable) {
+        return TextSearch.of(q)
+                .page(
+                        items,
+                        TextSearch.<Item>equal("status", status).and(TextSearch.equal("itemType", itemType)),
+                        pageable);
     }
 
     @PreAuthorize("hasAuthority('masterdata.item:read')")

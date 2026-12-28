@@ -6882,6 +6882,33 @@
         ],
         "type" : "object"
       },
+      "EntityLabel" : {
+        "properties" : {
+          "code" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "inactive" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "id",
+          "inactive",
+          "name"
+        ],
+        "type" : "object"
+      },
       "Entry" : {
         "properties" : {
           "approvedAt" : {
@@ -13646,6 +13673,16 @@
           "kind" : {
             "$ref" : "#/components/schemas/PrincipalKind"
           },
+          "mfa" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/MfaResponse"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "name" : {
             "type" : "string"
           },
@@ -13680,6 +13717,7 @@
           "displayName",
           "grants",
           "kind",
+          "mfa",
           "name",
           "permissions",
           "tenantId",
@@ -13781,6 +13819,28 @@
         },
         "required" : [
           "reason"
+        ],
+        "type" : "object"
+      },
+      "MfaResponse" : {
+        "properties" : {
+          "permissions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "validUntil" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "permissions",
+          "validUntil"
         ],
         "type" : "object"
       },
@@ -44162,6 +44222,17 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "pageQuery",
             "required" : true,
             "schema" : {
@@ -51721,6 +51792,25 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "itemType",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/ItemType"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "pageQuery",
             "required" : true,
             "schema" : {
@@ -52957,6 +53047,61 @@
         ]
       }
     },
+    "/api/labels/{kind}" : {
+      "get" : {
+        "operationId" : "entityLabels",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "kind",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "ids",
+            "required" : true,
+            "schema" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "type" : "array"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/EntityLabel"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "entity-label-controller"
+        ]
+      }
+    },
     "/api/leave-entitlements" : {
       "get" : {
         "operationId" : "entitlements",
@@ -53929,6 +54074,25 @@
       "get" : {
         "operationId" : "list_46",
         "parameters" : [
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MasterStatus"
+            }
+          },
           {
             "in" : "query",
             "name" : "warehouseId",
@@ -58445,6 +58609,25 @@
       "get" : {
         "operationId" : "list_39",
         "parameters" : [
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MasterStatus"
+            }
+          },
           {
             "in" : "query",
             "name" : "pageQuery",
@@ -64854,10 +65037,45 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -70433,10 +70651,45 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -76345,6 +76598,17 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "pageQuery",
             "required" : true,
             "schema" : {
@@ -78977,6 +79241,25 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MasterStatus"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "pageQuery",
             "required" : true,
             "schema" : {
@@ -80126,6 +80409,25 @@
       "get" : {
         "operationId" : "list_1",
         "parameters" : [
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MasterStatus"
+            }
+          },
           {
             "in" : "query",
             "name" : "pageQuery",

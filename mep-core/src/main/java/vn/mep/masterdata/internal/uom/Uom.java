@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
@@ -28,6 +29,10 @@ public class Uom extends TenantEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private MasterStatus status;
+
+    /** Chữ để tìm (mã, tên đã bỏ dấu), do database sinh; chỉ dùng trong điều kiện truy vấn (ADR 0072). */
+    @Column(name = "search_text", insertable = false, updatable = false)
+    private @Nullable String searchText;
 
     /** Dành cho JPA. */
     protected Uom() {

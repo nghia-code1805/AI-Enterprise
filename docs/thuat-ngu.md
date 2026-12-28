@@ -31,6 +31,8 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Các trường chung mà sự kiện mang bút toán phải có (`documentType`, `documentId`, `docNo`, `docDate`, `orgUnitId`; ADR 0033) | `PostableEvent` | — | platform (`kernel`) |
 | Dòng lịch sử chứng từ trả cho module nghiệp vụ | `DocumentHistoryEntry` | `plt.document_event` (`DocumentLifecycle.history`) | platform |
 | Cổng đòi đăng nhập hai lớp trong code nghiệp vụ | `StepUp` | `platform.kernel.StepUp` (cài ở `internal.security`) | platform |
+| Chữ người dùng gõ để tìm trong danh sách (`q`; không phân biệt dấu; ADR 0072) | `TextSearch` | hàm `plt.fold`, cột `search_text` của các danh mục | platform (`kernel`) |
+| Mã và tên của một bản ghi để hiện thay cho id (`GET /api/labels/{loại}`; ADR 0072) | `EntityLabel`, `LabelSource` | — | platform (`kernel`), mỗi module cài loại của mình |
 | Việc gửi sang hệ thống ngoài qua integration-gateway và kết quả gateway ghi về (ADR 0049) | `IntegrationJob`, `IntegrationResult` | `plt.integration_job`, `plt.integration_result` | platform |
 | Cổng áp kết quả tích hợp của một loại việc, module nghiệp vụ cài (ADR 0049) | `IntegrationResultHandler` | — | platform (`kernel`) |
 | Cổng gọi nhà cung cấp hóa đơn điện tử ở gateway (ADR 0049) | `EInvoiceProvider` | — | integration-gateway |

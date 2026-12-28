@@ -120,10 +120,14 @@ class WarehouseIT {
         assertThat(as(
                         tenant,
                         () -> locations
-                                .page(one.requireId(), PageRequest.of(0, 50))
+                                .page(null, one.requireId(), null, PageRequest.of(0, 50))
                                 .getTotalElements()))
                 .isEqualTo(1);
-        assertThat(as(tenant, () -> locations.page(null, PageRequest.of(0, 50)).getTotalElements()))
+        assertThat(as(
+                        tenant,
+                        () -> locations
+                                .page(null, null, null, PageRequest.of(0, 50))
+                                .getTotalElements()))
                 .isEqualTo(2);
     }
 
@@ -190,7 +194,11 @@ class WarehouseIT {
         Location zone = location(a, warehouse, "A", LocationType.ZONE, null);
 
         assertCode(() -> as(b, () -> locations.get(zone.requireId())), CommonErrorCode.NOT_FOUND);
-        assertThat(as(b, () -> locations.page(null, PageRequest.of(0, 50)).getTotalElements()))
+        assertThat(as(
+                        b,
+                        () -> locations
+                                .page(null, null, null, PageRequest.of(0, 50))
+                                .getTotalElements()))
                 .isZero();
         assertThat(AsTenantUser.count(
                         MepPostgres.APP, b, "select count(*) from md.location where id = '" + zone.requireId() + "'"))
@@ -350,7 +358,7 @@ class WarehouseIT {
                         keeper,
                         plantOne.requireId(),
                         () -> locations
-                                .page(other.requireId(), org.springframework.data.domain.Pageable.unpaged())
+                                .page(null, other.requireId(), null, org.springframework.data.domain.Pageable.unpaged())
                                 .getTotalElements(),
                         keeperPermissions))
                 .isEqualTo(2L);
@@ -374,7 +382,8 @@ class WarehouseIT {
                         () -> locations.create(warehouse.requireId(), "A", "A", LocationType.ZONE, null, null),
                         "masterdata.location:read"))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> AsTenantUser.call(tenant, () -> locations.page(null, PageRequest.of(0, 5))))
+        assertThatThrownBy(() ->
+                        AsTenantUser.call(tenant, () -> locations.page(null, null, null, PageRequest.of(0, 5))))
                 .isInstanceOf(AccessDeniedException.class);
     }
 

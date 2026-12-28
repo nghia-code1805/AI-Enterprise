@@ -51,7 +51,9 @@ class OrgUnitIT {
 
         assertThat(cost.getParentId()).isEqualTo(workshop.requireId());
         assertThat(legal.getTaxCode()).isEqualTo("0101234567");
-        assertThat(as(tenant, () -> service.page(PageRequest.of(0, 50)).getTotalElements()))
+        assertThat(as(
+                        tenant,
+                        () -> service.page(null, null, PageRequest.of(0, 50)).getTotalElements()))
                 .isEqualTo(5);
     }
 
@@ -134,7 +136,7 @@ class OrgUnitIT {
                         + "', 'GIAMAO', 'Giả mạo', 'LEGAL_ENTITY', 'ACTIVE', 0, now(), gen_random_uuid(), now(), gen_random_uuid())";
 
         assertCode(() -> as(b, () -> service.get(mine.requireId())), CommonErrorCode.NOT_FOUND);
-        assertThat(as(b, () -> service.page(PageRequest.of(0, 50)).getTotalElements()))
+        assertThat(as(b, () -> service.page(null, null, PageRequest.of(0, 50)).getTotalElements()))
                 .isZero();
         assertThat(as(b, () -> directory.existsActive(mine.requireId()))).isFalse();
         assertThat(AsTenantUser.sqlState(MepPostgres.APP, b, insertForA)).isEqualTo("42501");

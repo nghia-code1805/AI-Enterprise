@@ -62,7 +62,15 @@ class NullabilityModelConverterTest {
 
         assertThat(me.getRequired())
                 .containsExactlyInAnyOrder(
-                        "kind", "name", "userId", "tenantId", "tenantName", "displayName", "permissions", "grants");
+                        "kind",
+                        "name",
+                        "userId",
+                        "tenantId",
+                        "tenantName",
+                        "displayName",
+                        "permissions",
+                        "grants",
+                        "mfa");
     }
 
     @Test

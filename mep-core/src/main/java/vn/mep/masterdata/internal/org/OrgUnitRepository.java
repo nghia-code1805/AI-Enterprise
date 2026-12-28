@@ -4,12 +4,13 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import vn.mep.masterdata.internal.MasterStatus;
 
 /** Đơn vị tổ chức của tenant hiện tại. Gọi trong transaction của service (phương thức khai báo thêm không tự mở transaction). */
-public interface OrgUnitRepository extends JpaRepository<OrgUnit, UUID> {
+public interface OrgUnitRepository extends JpaRepository<OrgUnit, UUID>, JpaSpecificationExecutor<OrgUnit> {
 
     boolean existsByCodeIgnoreCase(String code);
 

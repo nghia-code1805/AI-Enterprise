@@ -17,6 +17,7 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Nhà cung cấp (ADR 0028): tạo ở {@code DRAFT}, người khác duyệt thì {@code ACTIVE}; quyền {@code masterdata.supplier:*} kiểm ở
@@ -49,8 +50,8 @@ public class SupplierService {
 
     @PreAuthorize("hasAuthority('masterdata.supplier:read')")
     @Transactional(readOnly = true)
-    public Page<Supplier> page(@Nullable PartnerStatus status, Pageable pageable) {
-        return status == null ? suppliers.findAll(pageable) : suppliers.findByStatus(status, pageable);
+    public Page<Supplier> page(@Nullable String q, @Nullable PartnerStatus status, Pageable pageable) {
+        return TextSearch.of(q).page(suppliers, TextSearch.equal("status", status), pageable);
     }
 
     @PreAuthorize("hasAuthority('masterdata.supplier:read')")

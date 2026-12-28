@@ -202,6 +202,16 @@ class AuthorizationGateIT {
                 .andExpect(jsonPath("$.grants", empty()));
     }
 
+    /** Giao diện biết trước quyền nào sẽ hỏi hai lớp: chỉ các quyền đang giữ có cờ trong danh mục. */
+    @Test
+    @WithMepUser(permissions = {"platform.role:create", "sales.order:read"})
+    void meListsHeldPermissionsThatNeedTwoFactors() throws Exception {
+        mvc.perform(get(ME))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mfa.permissions", contains("platform.role:create")))
+                .andExpect(jsonPath("$.mfa.validUntil").doesNotExist());
+    }
+
     @Test
     void meWithoutTokenIsUnauthorized() throws Exception {
         mvc.perform(get(ME)).andExpect(status().isUnauthorized());

@@ -78,7 +78,7 @@ class UomIT {
 
         assertCode(() -> AsTenantUser.call(b, () -> service.get(mine.requireId()), ALL), CommonErrorCode.NOT_FOUND);
         assertThat(AsTenantUser.call(
-                        b, () -> service.page(PageRequest.of(0, 50)).getTotalElements(), ALL))
+                        b, () -> service.page(null, null, PageRequest.of(0, 50)).getTotalElements(), ALL))
                 .isZero();
         assertThat(AsTenantUser.sqlState(
                         MepPostgres.APP, b, "update md.uom set name = 'X' where id = '" + mine.requireId() + "'"))

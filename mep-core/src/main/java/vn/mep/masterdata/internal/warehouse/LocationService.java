@@ -18,6 +18,7 @@ import vn.mep.masterdata.internal.org.OrgScope;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Vị trí trong kho: khu → kệ → ô (ADR 0028); quyền {@code masterdata.location:*} kiểm ở đây. Mã duy nhất trong từng kho;
@@ -55,8 +56,13 @@ public class LocationService {
     /** Danh sách vị trí, của một kho khi {@code warehouseId} khác null. */
     @PreAuthorize("hasAuthority('masterdata.location:read')")
     @Transactional(readOnly = true)
-    public Page<Location> page(@Nullable UUID warehouseId, Pageable pageable) {
-        return warehouseId == null ? locations.findAll(pageable) : locations.findByWarehouseId(warehouseId, pageable);
+    public Page<Location> page(
+            @Nullable String q, @Nullable UUID warehouseId, @Nullable MasterStatus status, Pageable pageable) {
+        return TextSearch.of(q)
+                .page(
+                        locations,
+                        TextSearch.<Location>equal("warehouseId", warehouseId).and(TextSearch.equal("status", status)),
+                        pageable);
     }
 
     @PreAuthorize("hasAuthority('masterdata.location:read')")

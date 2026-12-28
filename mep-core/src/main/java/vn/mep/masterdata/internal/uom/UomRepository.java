@@ -4,11 +4,12 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 /** Đơn vị tính của tenant hiện tại. Gọi trong transaction của service. */
-public interface UomRepository extends JpaRepository<Uom, UUID> {
+public interface UomRepository extends JpaRepository<Uom, UUID>, JpaSpecificationExecutor<Uom> {
 
     boolean existsByCodeIgnoreCase(String code);
 

@@ -275,7 +275,7 @@ class ItemIT {
         Uom kg = uom(a, "kg", 3);
         Item item = create(a, "RIENG", ItemType.MERCHANDISE, null, kg, ItemTracking.NONE, false, null);
 
-        assertThat(as(b, () -> items.page(null, Pageable.unpaged()).getTotalElements()))
+        assertThat(as(b, () -> items.page(null, null, null, Pageable.unpaged()).getTotalElements()))
                 .isZero();
         assertThatThrownBy(() -> as(b, () -> items.get(item.requireId()))).isInstanceOf(BusinessException.class);
         assertCode(
@@ -457,8 +457,8 @@ class ItemIT {
         Uom kg = uom(tenant, "kg", 3);
         Item item = create(tenant, "QUYEN", ItemType.MERCHANDISE, null, kg, ItemTracking.NONE, false, null);
 
-        assertThatThrownBy(() ->
-                        AsTenantUser.call(tenant, () -> items.page(null, Pageable.unpaged()), "masterdata.uom:read"))
+        assertThatThrownBy(() -> AsTenantUser.call(
+                        tenant, () -> items.page(null, null, null, Pageable.unpaged()), "masterdata.uom:read"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant,

@@ -22,6 +22,7 @@ const SALES_A: MeResponse = {
     { permission: 'sales.order:read', orgUnitId: null },
     { permission: 'sales.quote:create', orgUnitId: null },
   ],
+  mfa: { permissions: [], validUntil: null },
 };
 
 describe('SessionStore', () => {
@@ -160,6 +161,7 @@ describe('SessionStore', () => {
       tenantName: null,
       permissions: ['platform.actuator:read'],
       grants: [],
+      mfa: null,
     });
     expect(store.status()).toBe('error');
     expect(store.me()).toBeNull();

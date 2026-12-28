@@ -235,6 +235,12 @@ class SecurityConfiguration {
         return handler;
     }
 
+    /** Phần đăng nhập hai lớp của {@code GET /api/me}: giao diện biết trước chức năng nào sẽ hỏi. */
+    @Bean
+    MfaStatus mfaStatus(MepSecurityProperties properties, MfaPermissionCatalog catalog) {
+        return new MfaStatus(catalog, () -> properties.mfa().enabled());
+    }
+
     /** Đòi đăng nhập hai lớp ngay trong code nghiệp vụ ({@link StepUp}), cùng quyết định với bước kiểm của {@code @PreAuthorize}. */
     @Bean
     StepUp stepUp(MepSecurityProperties properties) {
@@ -252,15 +258,15 @@ class SecurityConfiguration {
 
     /**
      * CORS chỉ cho {@code /api/**}, chỉ origin của giao diện, không gửi kèm credentials. Trình duyệt chỉ cho script đọc
-     * header phản hồi nằm trong danh sách lộ ra: {@code ETag}, {@code Location} và header phát lại
-     * {@code Idempotent-Replayed}.
+     * header phản hồi nằm trong danh sách lộ ra: {@code ETag}, {@code Location}, {@code Content-Disposition}
+     * (tên tệp tải xuống) và header phát lại {@code Idempotent-Replayed}.
      */
     private static CorsConfigurationSource corsConfigurationSource(MepSecurityProperties properties) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.corsAllowedOrigins());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", IdempotencyFilter.KEY_HEADER, "If-Match"));
-        cors.setExposedHeaders(List.of("ETag", "Location", IdempotencyFilter.REPLAYED_HEADER));
+        cors.setExposedHeaders(List.of("ETag", "Location", "Content-Disposition", IdempotencyFilter.REPLAYED_HEADER));
         cors.setAllowCredentials(false);
         cors.setMaxAge(Duration.ofHours(1));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

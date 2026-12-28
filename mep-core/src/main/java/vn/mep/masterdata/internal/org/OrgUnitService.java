@@ -22,6 +22,7 @@ import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Cơ cấu tổ chức (mục 3, ADR 0028): tạo, sửa, chuyển cha, ngừng dùng. Quyền kiểm ở đây
@@ -49,8 +50,8 @@ public class OrgUnitService {
 
     @PreAuthorize("hasAuthority('masterdata.org-unit:read')")
     @Transactional(readOnly = true)
-    public Page<OrgUnit> page(Pageable pageable) {
-        return orgUnits.findAll(pageable);
+    public Page<OrgUnit> page(@Nullable String q, @Nullable MasterStatus status, Pageable pageable) {
+        return TextSearch.of(q).page(orgUnits, TextSearch.equal("status", status), pageable);
     }
 
     @PreAuthorize("hasAuthority('masterdata.org-unit:read')")

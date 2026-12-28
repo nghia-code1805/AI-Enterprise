@@ -221,7 +221,7 @@ class PartnerIT {
         assertThat(AsTenantUser.call(
                                 a,
                                 () -> customers
-                                        .page(PartnerStatus.DRAFT, PageRequest.of(0, 50))
+                                        .page(null, PartnerStatus.DRAFT, PageRequest.of(0, 50))
                                         .getContent(),
                                 CUSTOMER_ALL)
                         .stream()
@@ -229,10 +229,14 @@ class PartnerIT {
                         .toList())
                 .containsExactly("KH20");
         assertThat(AsTenantUser.call(
-                        a, () -> customers.page(null, PageRequest.of(0, 50)).getTotalElements(), CUSTOMER_ALL))
+                        a,
+                        () -> customers.page(null, null, PageRequest.of(0, 50)).getTotalElements(),
+                        CUSTOMER_ALL))
                 .isEqualTo(2);
         assertThat(AsTenantUser.call(
-                        b, () -> customers.page(null, PageRequest.of(0, 50)).getTotalElements(), CUSTOMER_ALL))
+                        b,
+                        () -> customers.page(null, null, PageRequest.of(0, 50)).getTotalElements(),
+                        CUSTOMER_ALL))
                 .isZero();
         assertCode(
                 () -> AsTenantUser.call(b, () -> customers.get(waiting.requireId()), CUSTOMER_ALL),
@@ -262,10 +266,14 @@ class PartnerIT {
         String id = waiting.requireId().toString();
 
         assertThat(AsTenantUser.call(
-                        a, () -> suppliers.page(null, PageRequest.of(0, 50)).getTotalElements(), SUPPLIER_ALL))
+                        a,
+                        () -> suppliers.page(null, null, PageRequest.of(0, 50)).getTotalElements(),
+                        SUPPLIER_ALL))
                 .isEqualTo(1);
         assertThat(AsTenantUser.call(
-                        b, () -> suppliers.page(null, PageRequest.of(0, 50)).getTotalElements(), SUPPLIER_ALL))
+                        b,
+                        () -> suppliers.page(null, null, PageRequest.of(0, 50)).getTotalElements(),
+                        SUPPLIER_ALL))
                 .isZero();
         assertCode(
                 () -> AsTenantUser.call(b, () -> suppliers.get(waiting.requireId()), SUPPLIER_ALL),
@@ -676,7 +684,7 @@ class PartnerIT {
                 .as("đánh giá chỉ từ 1 đến 5")
                 .isEqualTo("23514");
         assertThatThrownBy(() -> AsTenantUser.call(
-                        tenant, () -> suppliers.page(null, PageRequest.of(0, 5)), "masterdata.customer:read"))
+                        tenant, () -> suppliers.page(null, null, PageRequest.of(0, 5)), "masterdata.customer:read"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 

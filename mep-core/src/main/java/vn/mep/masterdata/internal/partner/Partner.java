@@ -43,6 +43,10 @@ public abstract class Partner extends TenantEntity {
     @Column(name = "status", nullable = false)
     private PartnerStatus status;
 
+    /** Chữ để tìm (mã, tên đã bỏ dấu), do database sinh; chỉ dùng trong điều kiện truy vấn (ADR 0072). */
+    @Column(name = "search_text", insertable = false, updatable = false)
+    private @Nullable String searchText;
+
     @Column(name = "approved_by")
     private @Nullable UUID approvedBy;
 

@@ -28,6 +28,7 @@ function meOf(permissions: string[]): MeResponse {
     tenantName: null,
     permissions,
     grants: permissions.map((permission) => ({ permission, orgUnitId: null })),
+    mfa: { permissions: [], validUntil: null },
   };
 }
 

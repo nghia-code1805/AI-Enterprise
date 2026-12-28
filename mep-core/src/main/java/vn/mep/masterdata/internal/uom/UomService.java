@@ -1,6 +1,7 @@
 package vn.mep.masterdata.internal.uom;
 
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -14,6 +15,7 @@ import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.TextSearch;
 
 /** Đơn vị tính (ADR 0028); quyền {@code masterdata.uom:*} kiểm ở đây. */
 @Service
@@ -37,8 +39,8 @@ public class UomService {
 
     @PreAuthorize("hasAuthority('masterdata.uom:read')")
     @Transactional(readOnly = true)
-    public Page<Uom> page(Pageable pageable) {
-        return uoms.findAll(pageable);
+    public Page<Uom> page(@Nullable String q, @Nullable MasterStatus status, Pageable pageable) {
+        return TextSearch.of(q).page(uoms, TextSearch.equal("status", status), pageable);
     }
 
     @PreAuthorize("hasAuthority('masterdata.uom:read')")

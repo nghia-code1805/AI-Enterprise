@@ -49,12 +49,15 @@ public class ItemController {
 
     @GetMapping
     public PageResult<ItemView> list(
+            @RequestParam(required = false) @Nullable String q,
+            @RequestParam(required = false) @Nullable ItemType itemType,
             @SortableBy(
                             value = {"code", "name", "createdAt"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery,
             @RequestParam(required = false) @Nullable MasterStatus status) {
-        return PageResult.of(service.page(status, pageQuery.toPageable())).map(ItemController::view);
+        return PageResult.of(service.page(q, status, itemType, pageQuery.toPageable()))
+                .map(ItemController::view);
     }
 
     @GetMapping("/{id}")
