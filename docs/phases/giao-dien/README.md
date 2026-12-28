@@ -1,12 +1,12 @@
 # Giao diện nghiệp vụ
 
-- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Phần 1a, 1b, 1c và 1d đã code xong; kế tiếp 1e.
+- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Lát 1 của C1 (năm phần 1a–1e) đã xong; kế tiếp là thiết kế lát sau của C1.
 - **Nguồn:** nhóm C của [danh sách việc tồn](../viec-ton.md)
 
 ## Việc chính
 
 - [ ] **C1. Nền và quản trị**
-  - [ ] Lát 1: phần lõi (1a tìm và tra tên, 1b hàng chờ duyệt, 1c phạm vi đơn vị), khung màn hình và khách hàng (1d), đơn bán và trang chủ (1e)
+  - [x] Lát 1: phần lõi (1a tìm và tra tên, 1b hàng chờ duyệt, 1c phạm vi đơn vị), khung màn hình và khách hàng (1d), đơn bán và trang chủ (1e)
 - [ ] **C2. Mua, bán, kho**
 - [ ] **C3. Kế toán và tiền**
 - [ ] **C4. Sản xuất và chất lượng**
@@ -27,3 +27,4 @@
 | 2026-12-28 | Code phần 1b của lát 1: mục lục chứng từ `plt.document_index`, hàng chờ duyệt (36 loại chứng từ, năm việc của danh mục), chứng từ của tôi, trạng thái duyệt của từng chứng từ. Hàng chờ và nút duyệt được so với kết quả bấm duyệt thật ở 11 kiểu người, sáu tình trạng. 1.302 test đơn vị và 1.500 test tích hợp, 0 hỏng, bỏ qua 1 (`ReportSpeedIT`); chạy thử bản đóng gói qua; nâng cấp từ 1a với 3.000 phiếu cũ: tất cả vào mục lục, đúng số liệu |
 | 2026-12-28 | Code phần 1c của lát 1: báo giá và đơn bán lọc theo phạm vi đơn vị khi xem và khi ghi; vai trò duyệt giao ở đơn vị cấp trên có hiệu lực ở cấp dưới; `DocumentScopeCoverageTest` giữ 34 loại chưa áp. 1.303 test đơn vị và 1.508 test tích hợp, 0 hỏng, bỏ qua 1 (`ReportSpeedIT`); chạy thử bản đóng gói qua; không có migration, không đổi API |
 | 2026-12-28 | Code phần 1d của lát 1: khung màn hình dùng chung (danh sách có bộ lọc trên địa chỉ trang, ô nhập, bảng dòng hàng, hỏi trước khi rời trang, hỏi hai lớp trước khi sửa) và màn hình khách hàng đủ bốn thẻ. Sửa một lỗi có từ trước: mỗi lần lọc danh sách tải hai lần. `npm run verify` qua (1.329 test giao diện, 155 test công cụ); 5 kịch bản trên trình duyệt với lõi và Keycloak thật qua, trong đó một kịch bản khách hàng hai người dùng; lõi 1.303 test đơn vị và 1.508 test tích hợp, 0 hỏng, bỏ qua 1 (`ReportSpeedIT`); chạy thử bản đóng gói qua. Thẻ tài khoản ngân hàng mới kiểm bằng test giao diện, chưa chạy trên lõi thật |
+| 2026-12-28 | Code phần 1e, xong lát 1: màn hình đơn bán (danh sách, lập, sửa, gửi duyệt, duyệt, trả về, đóng), trang chủ, hàng chờ duyệt, số việc chờ ở menu, menu thu gọn trên điện thoại. `DocumentDesk` và danh mục loại chứng từ dùng lại cho các màn hình sau. Luồng bảy bước ở mục 8 của thiết kế chạy tự động với lõi, core-worker, Keycloak và vai trò mẫu thật. Chạy thật tìm ra: người đã trả về đơn không duyệt được lượt sau (luật có sẵn, hộp thoại nay báo trước), nhãn đọc của nút lẫn ký tự biểu tượng, lịch sử có dòng "Sửa" thừa sau mỗi lần gửi. `npm run verify` qua (1.392 test giao diện, 156 test công cụ); 6 kịch bản trên trình duyệt qua; lõi không đổi mã, 1.303 test đơn vị qua, test tích hợp không chạy lại (lần gần nhất ở phần 1d) |

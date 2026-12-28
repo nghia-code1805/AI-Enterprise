@@ -45,7 +45,13 @@ export type MepLineColumn =
   | (LineColumnBase & { kind: 'decimal'; decimal: MepDecimalKind })
   | (LineColumnBase & { kind: 'text'; maxLength: number })
   | (LineColumnBase & { kind: 'date' })
-  | (LineColumnBase & { kind: 'select'; options: readonly MepOption[] })
+  | (LineColumnBase & {
+      kind: 'select';
+      /** Danh sách chung, hoặc theo từng dòng (đơn vị tính của mặt hàng); đọc tín hiệu bên trong hàm thì ô tự cập nhật. */
+      options: readonly MepOption[] | ((line: FormGroup) => readonly MepOption[]);
+      /** Giá trị là id: khi chỉ xem thì tên tra ở `/api/labels`. */
+      refKind?: LabelKind;
+    })
   | (LineColumnBase & { kind: 'display'; numeric?: boolean; text: (line: Record<string, unknown>) => string });
 
 /** Ô đang có focus, và giá trị trước khi sửa để `Esc` trả lại. */
@@ -128,8 +134,12 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                   @if (column.kind === 'display') {
                     {{ column.text(line.getRawValue()) }}
                   } @else if (readonly()) {
-                    @if (column.kind === 'lookup') {
-                      <mep-ref [kind]="column.refKind" [id]="textOf(line, column.field)" />
+                    @if ((column.kind === 'lookup' || column.kind === 'select') && column.refKind; as refKind) {
+                      <mep-ref
+                        [kind]="refKind"
+                        [id]="textOf(line, column.field)"
+                        [show]="column.kind === 'select' ? 'name' : 'full'"
+                      />
                     } @else {
                       {{ shown(line, column) }}
                     }
@@ -157,7 +167,10 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                           <mep-date-input [formControl]="controlOf(line, column.field)" />
                         }
                         @case ('select') {
-                          <mep-select [formControl]="controlOf(line, column.field)" [options]="column.options" />
+                          <mep-select
+                            [formControl]="controlOf(line, column.field)"
+                            [options]="optionsOf(line, column.options)"
+                          />
                         }
                         @case ('text') {
                           <mep-text-input
@@ -286,6 +299,13 @@ export class MepLineGrid {
     return control;
   }
 
+  protected optionsOf(
+    line: FormGroup,
+    options: readonly MepOption[] | ((line: FormGroup) => readonly MepOption[]),
+  ): readonly MepOption[] {
+    return typeof options === 'function' ? options(line) : options;
+  }
+
   protected textOf(line: FormGroup, field: string): string | null {
     const value: unknown = this.controlOf(line, field).value;
     return typeof value === 'string' && value !== '' ? value : null;
@@ -299,7 +319,7 @@ export class MepLineGrid {
       case 'date':
         return renderFormatted(text, formatViDate).text;
       case 'select':
-        return column.options.find((option) => option.value === text)?.label ?? text ?? '';
+        return this.optionsOf(line, column.options).find((option) => option.value === text)?.label ?? text ?? '';
       default:
         return text ?? '';
     }

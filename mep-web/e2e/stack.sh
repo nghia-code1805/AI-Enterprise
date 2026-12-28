@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dựng stack thật cho e2e của giao diện (M7, ADR 0018): PostgreSQL + Keycloak + core-api (ảnh Docker dựng từ JAR) ở project compose riêng
+# Dựng stack thật cho e2e của giao diện (M7, ADR 0018): PostgreSQL + Keycloak + core-api + core-worker (ảnh Docker dựng từ JAR) ở project compose riêng
 # `mep-m7check`, rồi chạy Playwright trên bản build production.
 #
 # Chạy từ mep-web/:   bash e2e/stack.sh test     dựng, chạy `npx playwright test`, luôn dọn dẹp khi thoát
@@ -12,7 +12,7 @@
 # Chỉ đụng project `mep-m7check`: KHÔNG BAO GIỜ chạm project `mep` (dữ liệu dev). `down -v` chỉ xóa volume của project này.
 #
 # Biến môi trường (tùy chọn):
-#   MEP_E2E_PORT_BASE=19000   cổng gốc: PostgreSQL +432, Keycloak +280, api +180, cổng quản lý +182 (máy chủ tĩnh luôn 4300)
+#   MEP_E2E_PORT_BASE=19000   cổng gốc: PostgreSQL +432, Keycloak +280, api +180, worker +181, cổng quản lý +182 và +183 (máy chủ tĩnh luôn 4300)
 #   MEP_E2E_KEEP_IMAGE=1      giữ ảnh mep-core:m7check sau khi dọn
 #   MEP_E2E_WAIT_SECONDS=240  thời gian chờ Keycloak và core-api sẵn sàng
 #   MEP_E2E_PRIME_LICENSE_KEY khóa PrimeUI (không bao giờ có mặc định; truyền qua môi trường, không log)
@@ -40,7 +40,9 @@ export MEP_E2E_PORT_BASE="$BASE"
 export POSTGRES_PORT=$((BASE + 432))
 export KEYCLOAK_PORT=$((BASE + 280))
 export MEP_API_PORT=$((BASE + 180))
+export MEP_WORKER_PORT=$((BASE + 181))
 export MEP_API_MANAGEMENT_PORT=$((BASE + 182))
+export MEP_WORKER_MANAGEMENT_PORT=$((BASE + 183))
 export MEP_CORE_IMAGE="mep-core:m7check"
 export MEP_E2E_API_URL="http://localhost:${MEP_API_PORT}"
 export MEP_E2E_OIDC_AUTHORITY="http://localhost:${KEYCLOAK_PORT}/realms/mep"
@@ -75,10 +77,10 @@ remove_stack() {
 collect_diagnostics() {
   mkdir -p "$OUT_DIR"
   compose ps -a >"$OUT_DIR/compose-ps.txt" 2>&1 || true
-  for svc in postgres keycloak core-api; do
+  for svc in postgres keycloak core-api core-worker; do
     compose logs --no-color --tail 500 "$svc" >"$OUT_DIR/$svc.log" 2>&1 || true
   done
-  echo "Log chẩn đoán ở $OUT_DIR (compose-ps.txt, postgres.log, keycloak.log, core-api.log)" >&2
+  echo "Log chẩn đoán ở $OUT_DIR (compose-ps.txt, postgres.log, keycloak.log, core-api.log, core-worker.log)" >&2
 }
 
 # Chờ readiness UP của core-api ở cổng quản lý (qua cổng loopback đã publish), tối đa $WAIT giây.
@@ -126,7 +128,8 @@ check_tools() {
 }
 
 check_ports() {
-  for p in "$POSTGRES_PORT" "$KEYCLOAK_PORT" "$MEP_API_PORT" "$MEP_API_MANAGEMENT_PORT" "$WEB_PORT"; do
+  for p in "$POSTGRES_PORT" "$KEYCLOAK_PORT" "$MEP_API_PORT" "$MEP_WORKER_PORT" "$MEP_API_MANAGEMENT_PORT" \
+    "$MEP_WORKER_MANAGEMENT_PORT" "$WEB_PORT"; do
     if port_busy "$p"; then
       fail "cổng $p đang có chương trình khác dùng; đổi MEP_E2E_PORT_BASE (riêng cổng $WEB_PORT cố định: đóng chương trình đang giữ nó)"
     fi
@@ -137,11 +140,12 @@ start_stack() {
   step "Dựng ảnh $MEP_CORE_IMAGE từ JAR"
   (cd "$ROOT" && docker build -f mep-core/Dockerfile -t "$MEP_CORE_IMAGE" .)
 
-  step "Chạy PostgreSQL + Keycloak + core-api (project $PROJECT, volume mới)"
-  compose up -d postgres keycloak core-api
+  step "Chạy PostgreSQL + Keycloak + core-api + core-worker (project $PROJECT, volume mới)"
+  # core-worker tạo vai trò mẫu của doanh nghiệp (job mỗi phút); compose chỉ bật nó khi core-api đã migrate xong và healthy.
+  compose up -d postgres keycloak core-api core-worker
 
   # Mọi cổng publish phải bind loopback (Keycloak dev có admin/admin, cổng quản lý không có token).
-  for pair in "postgres 5432" "keycloak 8080" "core-api 8180" "core-api 8182"; do
+  for pair in "postgres 5432" "keycloak 8080" "core-api 8180" "core-api 8182" "core-worker 8181" "core-worker 8183"; do
     set -- $pair
     mapped=$(compose port "$1" "$2" | head -n1)
     case "$mapped" in

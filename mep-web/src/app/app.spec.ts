@@ -3,9 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideMepUi } from '@ui';
+import { NEVER } from 'rxjs';
+import { ApiClient } from './api/api-client';
 import { App } from './app';
 import { MODULE_CATALOG } from './app.modules';
 import { routes } from './app.routes';
+import { InboxCount } from './core/approvals/inbox-count';
 import { AuthService } from './core/auth/auth.service';
 import { AppBootstrap } from './core/bootstrap/app-bootstrap';
 import { APP_MODULES } from './core/layout/app-module';
@@ -45,7 +48,9 @@ describe('App', () => {
             login: vi.fn(),
           },
         },
-        { provide: UpdatesService, useValue: { connectionLost: signal(false) } },
+        { provide: UpdatesService, useValue: { connectionLost: signal(false), watchAny: () => () => undefined } },
+        { provide: InboxCount, useValue: { isApprover: () => false, text: () => null } },
+        { provide: ApiClient, useValue: { get: () => NEVER } },
         { provide: AppBootstrap, useValue: { reloadSession: vi.fn() } },
       ],
     }).compileComponents();

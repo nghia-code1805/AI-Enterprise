@@ -9,7 +9,10 @@ import { APP_MODULES } from './core/layout/app-module';
 import { SessionStore } from './core/session/session.store';
 import { UpdatesService } from './core/updates/updates.service';
 import { MODULE_CATALOG } from './app.modules';
+import { ApiClient } from './api/api-client';
 import { routes } from './app.routes';
+import { InboxCount } from './core/approvals/inbox-count';
+import { NEVER } from 'rxjs';
 
 const shell = (): Route => {
   const found = routes.find((route) => route.path === '' && route.children !== undefined);
@@ -107,7 +110,9 @@ describe('routes', () => {
               retryLogin: vi.fn(),
             },
           },
-          { provide: UpdatesService, useValue: { connectionLost: signal(false) } },
+          { provide: UpdatesService, useValue: { connectionLost: signal(false), watchAny: () => () => undefined } },
+          { provide: InboxCount, useValue: { isApprover: () => false, text: () => null } },
+          { provide: ApiClient, useValue: { get: () => NEVER } },
           { provide: AppBootstrap, useValue: { reloadSession: vi.fn() } },
         ],
       });
@@ -145,6 +150,7 @@ describe('routes', () => {
     it('trang chủ hiện trong shell khi đã đăng nhập', async () => {
       await harness.navigateByUrl('/');
       expect(page().querySelector('[data-testid="user-name"]')?.textContent).toContain('Người dùng thử');
+      expect(page().querySelector('h1')?.textContent).toBe('Việc của bạn');
     });
 
     it('liên kết sâu khi chưa đăng nhập: chuyển sang đăng nhập với đúng URL đích, không phải trang không có quyền', async () => {

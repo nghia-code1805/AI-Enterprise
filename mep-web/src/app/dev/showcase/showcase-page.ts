@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiClient } from '@api/api-client';
-import type { DocumentHistoryEntry } from '@api/generated';
+import type { DocumentApproval, DocumentHistoryEntry } from '@api/generated';
 import { IdempotentCommand } from '@core/http';
 import { DOCUMENT_STATUSES, type DocumentStatus } from '@shared/document';
 import { LabelStore } from '@shared/labels';
 import { Notifier } from '@shared/notify/notifier';
 import {
   MepApprovalHistory,
+  MepApprovalNote,
   MepDataTable,
   MepDate,
   MepDateInput,
@@ -115,6 +116,7 @@ function fakeLabels({ query }: { query: { ids: string[] } }): Observable<unknown
   imports: [
     ReactiveFormsModule,
     MepApprovalHistory,
+    MepApprovalNote,
     MepDataTable,
     MepDate,
     MepDocumentStatus,
@@ -203,10 +205,7 @@ function fakeLabels({ query }: { query: { ids: string[] } }): Observable<unknown
             <mep-lifecycle-actions [status]="status" [can]="allCan" />
           </p>
         }
-        <p>
-          Người lập đang xem chứng từ chờ duyệt (không tự duyệt):
-          <mep-lifecycle-actions status="PENDING_APPROVAL" [can]="allCan" [isCreator]="true" />
-        </p>
+        <mep-approval-note [approval]="approval" />
       </section>
 
       <section data-testid="showcase-approval">
@@ -294,11 +293,27 @@ export class ShowcasePage {
     edit: true,
     submit: true,
     approve: true,
+    approveByException: true,
     returnToDraft: true,
     delete: true,
     reverse: true,
   };
   protected readonly history = HISTORY;
+  /** Người lập đang xem chứng từ của mình: lõi trả lời là không duyệt được, và vì sao. */
+  protected readonly approval: DocumentApproval = {
+    status: 'PENDING_APPROVAL',
+    createdBy: HISTORY[0]?.actorId ?? '',
+    submittedBy: HISTORY[0]?.actorId ?? null,
+    submittedAt: HISTORY[0]?.occurredAt ?? null,
+    currentLevel: 1,
+    totalLevels: 2,
+    levelRoleName: 'Trưởng phòng kinh doanh',
+    canApprove: false,
+    canReturn: false,
+    blockedReason: 'SELF',
+    exceptionAllowed: false,
+    mfaRequired: false,
+  };
 
   protected readonly orders = FAKE_ORDERS;
   protected readonly columns: MepColumn<FakeOrder>[] = [

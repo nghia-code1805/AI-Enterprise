@@ -58,6 +58,19 @@ describe('mep-approval-history', () => {
     restoreLicense();
   });
 
+  it('chỉ hiện lần sửa lúc còn nháp: dòng do chính lần gửi hay lần duyệt ghi ra thì bỏ', async () => {
+    const actions = ['EDIT', 'SUBMIT', 'EDIT', 'RETURN', 'EDIT', 'SUBMIT', 'EDIT', 'APPROVE', 'EDIT'] as const;
+    const { host } = await render(actions.map((action) => entry(1, { action })));
+    expect(Array.from(host.querySelectorAll('strong')).map((e) => e.textContent)).toEqual([
+      'Sửa',
+      'Gửi duyệt',
+      'Trả về Nháp',
+      'Sửa',
+      'Gửi duyệt',
+      'Đã duyệt',
+    ]);
+  });
+
   it.each([
     ['EDIT', 'Sửa'],
     ['SUBMIT', 'Gửi duyệt'],

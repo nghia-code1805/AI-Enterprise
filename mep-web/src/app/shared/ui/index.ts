@@ -5,6 +5,7 @@
  * `MepNotifier`, preset và bản dịch là chi tiết nội bộ, cấu hình qua `provideMepUi()`.
  */
 export { MepApprovalHistory } from './approval-history/mep-approval-history';
+export { MepApprovalNote } from './approval-note/mep-approval-note';
 export { MepDate } from './date/mep-date';
 export { MepDocumentStatus } from './document-status/mep-document-status';
 export { MepDownloadButton } from './download/mep-download-button';

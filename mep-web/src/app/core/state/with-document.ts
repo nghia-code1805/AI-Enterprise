@@ -13,17 +13,21 @@ export type DocumentResult<T> = RecordResult<T>;
 
 export type DocumentState<T> = RecordState<T>;
 
-export type DocumentConfig<T, C, N = C> = RecordConfig<T, C, DocumentTransition, N>;
+/** `X` là các thao tác riêng của loại chứng từ (`'close'`). */
+export type DocumentConfig<T, C, N = C, X extends string = never> = RecordConfig<T, C, DocumentTransition | X, N>;
 
 /**
  * `withRecord` cho chứng từ có vòng đời Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ: thêm bốn tín hiệu theo trạng thái. Cách tải, lưu,
  * chuyển trạng thái, xử lý xung đột và giữ bản đang sửa: xem `withRecord`.
  */
-export function withDocument<T extends { id: string; status: DocumentStatus }, C = Partial<T>, N = C>(
-  setup: () => DocumentConfig<T, C, N>,
-) {
+export function withDocument<
+  T extends { id: string; status: DocumentStatus },
+  C = Partial<T>,
+  N = C,
+  X extends string = never,
+>(setup: () => DocumentConfig<T, C, N, X>) {
   return signalStoreFeature(
-    withRecord<T, C, DocumentTransition, N>(setup),
+    withRecord<T, C, DocumentTransition | X, N>(setup),
     withComputed((store) => ({
       /** Chỉ chứng từ Nháp mới sửa được. */
       canEdit: computed(() => store.doc()?.status === 'DRAFT'),

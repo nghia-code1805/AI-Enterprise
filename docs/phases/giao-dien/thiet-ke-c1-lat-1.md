@@ -215,7 +215,7 @@ Lập đơn bán đòi ngày. Danh sách mở ra là từ đầu tháng trước
 2. Nhân viên tạo khách hàng; trưởng phòng duyệt.
 3. Nhân viên lập đơn bán hai dòng chỉ bằng bàn phím, trình.
 4. Trưởng phòng thấy đơn ở trang chủ, trả về kèm ý kiến.
-5. Nhân viên thấy đơn ở mục bị trả về, sửa, trình lại; trưởng phòng duyệt, đơn có số.
+5. Nhân viên thấy đơn ở mục bị trả về, sửa, trình lại; một trưởng phòng **khác** duyệt, đơn có số (người đã trả về không duyệt được lượt sau, ADR 0022).
 6. Người của chi nhánh B không thấy đơn trong danh sách; mở thẳng đường dẫn thì báo không tìm thấy.
 7. Hai người cùng sửa một đơn nháp: người lưu sau được báo.
 

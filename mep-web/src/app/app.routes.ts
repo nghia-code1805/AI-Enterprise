@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, LOGIN_ERROR_PATH } from './core/auth/auth.guard';
 import { ForbiddenPage } from './core/layout/forbidden-page';
-import { HomePage } from './core/layout/home-page';
 import { LoginErrorPage } from './core/layout/login-error-page';
 import { NotFoundPage } from './core/layout/not-found-page';
 import { Shell } from './core/layout/shell';
@@ -42,7 +41,16 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: { breadcrumb: 'Trang chủ' },
     children: [
-      { path: '', pathMatch: 'full', component: HomePage },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+      },
+      {
+        path: 'approvals',
+        data: { breadcrumb: 'Chờ duyệt' },
+        loadComponent: () => import('./features/home/approvals-page').then((m) => m.ApprovalsPage),
+      },
       { path: FORBIDDEN_PATH.slice(1), component: ForbiddenPage, data: { breadcrumb: 'Không có quyền' } },
       ...MODULE_CATALOG.map((item) => ({
         path: item.code,

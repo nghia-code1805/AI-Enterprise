@@ -22,6 +22,24 @@ interface HistoryView {
   exception: boolean;
 }
 
+/** Bỏ cột trống mà `p-timeline` chừa ở phía đối diện nội dung: nó đẩy trục ra giữa trang. */
+const TIMELINE_PARTS = { eventOpposite: { style: { display: 'none' } } };
+
+/**
+ * Bỏ các dòng "Sửa" ghi lúc chứng từ không còn là nháp: người dùng không sửa được lúc đó, đấy là số liệu do chính lần gửi hay lần duyệt
+ * ghi xuống (thuế, hạn mức, số chứng từ). Để lại thì người đọc tưởng chứng từ bị sửa sau khi gửi.
+ */
+function withoutOwnWrites(entries: readonly DocumentHistoryEntry[]): DocumentHistoryEntry[] {
+  let draft = true;
+  return entries.filter(({ action }) => {
+    if (action === 'EDIT') {
+      return draft;
+    }
+    draft = action === 'RETURN';
+    return true;
+  });
+}
+
 /**
  * Lịch sử của một chứng từ (`GET …/history`): `<mep-approval-history [entries]="history()" />`, mỗi dòng là một mốc trên trục thời
  * gian (`p-timeline`): việc đã làm, cấp duyệt, người làm, thời điểm (giờ Việt Nam) và ý kiến. Giữ nguyên thứ tự máy chủ trả về. Ý
@@ -37,7 +55,7 @@ interface HistoryView {
       @if (views().length === 0) {
         <p class="mep-history-empty">Chưa có lịch sử duyệt</p>
       } @else {
-        <p-timeline [value]="views()" align="left">
+        <p-timeline [value]="views()" align="left" [pt]="timelineParts">
           <ng-template #content let-item>
             <div class="mep-history-item">
               <div class="mep-history-title">
@@ -84,8 +102,10 @@ interface HistoryView {
 export class MepApprovalHistory {
   readonly entries = input<readonly DocumentHistoryEntry[] | null | undefined>();
 
+  protected readonly timelineParts = TIMELINE_PARTS;
+
   protected readonly views = computed<HistoryView[]>(() =>
-    (this.entries() ?? []).map((entry) => ({
+    withoutOwnWrites(this.entries() ?? []).map((entry) => ({
       action: Object.hasOwn(ACTION_LABELS, entry.action) ? ACTION_LABELS[entry.action] : UNKNOWN_ACTION,
       level: entry.levelNo,
       actorId: entry.actorId,

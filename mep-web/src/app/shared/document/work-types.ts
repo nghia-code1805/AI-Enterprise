@@ -1,0 +1,95 @@
+import type { DocumentParty } from '@api/generated';
+
+/** Địa chỉ trang của một việc: đường dẫn, và tham số khi việc nằm ở một thẻ của trang. */
+export interface WorkLink {
+  path: string;
+  query?: Record<string, string>;
+}
+
+/** Một việc trong hàng chờ duyệt hay danh sách chứng từ của tôi. */
+export interface WorkRef {
+  type: string;
+  id: string;
+  party: DocumentParty | null;
+}
+
+interface WorkType {
+  label: string;
+  /** Có khi loại này đã có màn hình. */
+  link?: (work: WorkRef) => WorkLink | null;
+}
+
+const customerTab =
+  (tab: string) =>
+  ({ party }: WorkRef): WorkLink | null =>
+    party?.kind === 'CUSTOMER' ? { path: `/masterdata/customers/${party.id}`, query: { tab } } : null;
+
+/**
+ * Tên gọi của mọi loại chứng từ và loại việc chờ duyệt mà lõi trả về, và trang mở được nó. Làm xong màn hình của một loại thì thêm
+ * `link` ở đây. `scripts/work-types.test.mjs` đối chiếu với các lớp chứng từ của lõi: thêm loại mới mà quên dòng ở đây thì đỏ.
+ */
+const WORK_TYPES: Readonly<Record<string, WorkType>> = {
+  // Danh mục
+  CUSTOMER: { label: 'Khách hàng mới', link: ({ id }) => ({ path: `/masterdata/customers/${id}` }) },
+  SUPPLIER: { label: 'Nhà cung cấp mới' },
+  CUSTOMER_SUPPLIER_LINK: { label: 'Liên kết bù trừ' },
+  CUSTOMER_CREDIT_LIMIT_CHANGE: { label: 'Tăng hạn mức công nợ', link: customerTab('credit') },
+  PARTNER_IDENTITY_CHANGE: { label: 'Đổi tên, mã số thuế', link: customerTab('identity') },
+  // Bán hàng
+  QUOTATION: { label: 'Báo giá' },
+  SALES_ORDER: { label: 'Đơn bán', link: ({ id }) => ({ path: `/sales/orders/${id}` }) },
+  SALES_INVOICE: { label: 'Hóa đơn bán' },
+  SALES_RETURN: { label: 'Hàng bán trả lại, giảm giá' },
+  // Mua hàng
+  REQUISITION: { label: 'Đề nghị mua' },
+  PURCHASE_ORDER: { label: 'Đơn mua' },
+  SUPPLIER_INVOICE: { label: 'Hóa đơn mua' },
+  SUPPLIER_CREDIT_NOTE: { label: 'Giảm công nợ nhà cung cấp' },
+  // Kho
+  STOCK_RECEIPT: { label: 'Phiếu nhập kho' },
+  STOCK_ISSUE: { label: 'Phiếu xuất kho' },
+  STOCK_TRANSFER: { label: 'Phiếu chuyển kho' },
+  STOCK_COUNT: { label: 'Kiểm kê kho' },
+  // Tài chính
+  RECEIPT: { label: 'Phiếu thu' },
+  PAYMENT: { label: 'Phiếu chi' },
+  // Kế toán
+  JOURNAL_VOUCHER: { label: 'Phiếu kế toán' },
+  NETTING_VOUCHER: { label: 'Bù trừ công nợ' },
+  ASSET_ACQUISITION: { label: 'Ghi tăng tài sản cố định' },
+  DEPRECIATION_RUN: { label: 'Khấu hao tháng' },
+  ASSET_DISPOSAL: { label: 'Ghi giảm tài sản' },
+  DEFERRED_EXPENSE_RECOGNITION: { label: 'Ghi nhận chi phí chờ phân bổ' },
+  ALLOCATION_RUN: { label: 'Phân bổ chi phí tháng' },
+  VAT_DEDUCTION_RUN: { label: 'Khấu trừ thuế GTGT' },
+  FX_REVALUATION_RUN: { label: 'Đánh giá lại ngoại tệ' },
+  CLOSING_RUN: { label: 'Kết chuyển cuối tháng' },
+  PROFIT_TRANSFER: { label: 'Chuyển lợi nhuận đầu năm' },
+  INCOME_TAX_RUN: { label: 'Thuế thu nhập doanh nghiệp' },
+  COSTING_RUN: { label: 'Giá thành tháng' },
+  OPENING_BALANCE: { label: 'Số dư đầu kỳ' },
+  // Sản xuất, chất lượng
+  PRODUCTION_ORDER: { label: 'Lệnh sản xuất' },
+  OPERATION_REPORT: { label: 'Phiếu báo công đoạn' },
+  NCR: { label: 'Xử lý hàng không phù hợp' },
+  // Nhân sự
+  EMPLOYMENT_CONTRACT: { label: 'Hợp đồng lao động' },
+  LEAVE_REQUEST: { label: 'Đơn nghỉ' },
+  TIMESHEET: { label: 'Bảng công' },
+  PAYROLL: { label: 'Bảng lương' },
+  SALARY_ADVANCE: { label: 'Tạm ứng lương' },
+};
+
+function find(type: string): WorkType | undefined {
+  return Object.hasOwn(WORK_TYPES, type) ? WORK_TYPES[type] : undefined;
+}
+
+/** Tên gọi của loại; loại lạ (lõi mới hơn giao diện) hiện nguyên mã. */
+export function workTypeLabel(type: string): string {
+  return find(type)?.label ?? type;
+}
+
+/** Trang mở được việc này, hoặc `null` khi loại đó chưa có màn hình. */
+export function workLink(work: WorkRef): WorkLink | null {
+  return find(work.type)?.link?.(work) ?? null;
+}

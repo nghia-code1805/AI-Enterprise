@@ -16,6 +16,7 @@ describe('@ui (index.ts): API công khai của mep-ui', () => {
     expect(Object.keys(ui).sort()).toEqual(
       [
         'MepApprovalHistory',
+        'MepApprovalNote',
         'MepBreadcrumb',
         'MepDataTable',
         'MepDate',

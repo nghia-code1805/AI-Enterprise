@@ -12,6 +12,7 @@ const newLine = (itemId: string | null = null, quantity: string | null = null) =
     itemId: new FormControl<string | null>(itemId),
     quantity: new FormControl<string | null>(quantity, Validators.required),
     note: new FormControl<string | null>(null),
+    uomId: new FormControl<string | null>('u1'),
   });
 
 @Component({
@@ -28,11 +29,19 @@ class Host {
   readonly lines = new FormArray<FormGroup>([newLine('i1', '1'), newLine('i2', '2')]);
   readonly create = () => newLine();
   readonly readonly = signal(false);
+  readonly units = signal([{ value: 'u1', label: 'Cái' }]);
   readonly columns: readonly MepLineColumn[] = [
     { kind: 'lookup', field: 'itemId', header: 'Mặt hàng', required: true, refKind: 'ITEM', search: () => of([]) },
     { kind: 'decimal', field: 'quantity', header: 'Số lượng', decimal: 'quantity', required: true },
     { kind: 'display', field: 'double', header: 'Gấp đôi', numeric: true, text: (l) => `2×${String(l['quantity'])}` },
     { kind: 'text', field: 'note', header: 'Ghi chú', maxLength: 100 },
+    {
+      kind: 'select',
+      field: 'uomId',
+      header: 'ĐVT',
+      refKind: 'UOM',
+      options: (line) => ((line.value as { itemId: string | null }).itemId === 'i1' ? this.units() : []),
+    },
   ];
 }
 
@@ -73,6 +82,24 @@ describe('mep-line-grid', () => {
     await fixture.whenStable();
   };
 
+  it('cột chọn có danh sách theo từng dòng, đổi tín hiệu thì ô tự cập nhật; chỉ xem thì hiện tên tra được', async () => {
+    const options = (row: number) =>
+      Array.from(root.querySelectorAll(`td[data-row="${String(row)}"][data-field="uomId"] option`)).map((o) =>
+        o.textContent?.trim(),
+      );
+    expect(options(0)).toEqual(['Cái']);
+    expect(options(1)).not.toContain('Cái');
+    host.units.set([
+      { value: 'u1', label: 'Cái' },
+      { value: 'u2', label: 'Thùng' },
+    ]);
+    await fixture.whenStable();
+    expect(options(0)).toEqual(['Cái', 'Thùng']);
+    host.readonly.set(true);
+    await fixture.whenStable();
+    expect(root.querySelector('td[data-row="0"][data-field="uomId"] mep-ref')).not.toBeNull();
+  });
+
   it('Enter xuống ô cùng cột ở dòng dưới và không gửi form', async () => {
     cell(0, 'quantity').focus();
     const event = await press(cell(0, 'quantity'), 'Enter');
@@ -94,7 +121,7 @@ describe('mep-line-grid', () => {
     await press(cell(0, 'quantity'), 'Delete');
     expect(host.lines).toHaveLength(2);
     await press(cell(0, 'quantity'), 'Delete', { ctrlKey: true });
-    expect(host.lines.getRawValue()).toEqual([{ itemId: 'i2', quantity: '2', note: null }]);
+    expect(host.lines.getRawValue()).toEqual([{ itemId: 'i2', quantity: '2', note: null, uomId: 'u1' }]);
     expect(document.activeElement).toBe(cell(0, 'quantity'));
     expect(host.lines.dirty).toBe(true);
   });

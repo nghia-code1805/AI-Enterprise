@@ -1,18 +1,8 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { signIn } from './sign-in';
 
 /** Mã riêng cho mỗi lần chạy: `stack.sh up` cho chạy bộ này nhiều lần trên cùng database. */
 const CODE = `KH-${Date.now().toString(36).toUpperCase()}`;
-
-/** Mỗi người một phiên trình duyệt riêng, như hai người ngồi hai máy. */
-async function signIn(browser: Browser, user: string, path: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto(path);
-  await page.locator('#username').fill(user);
-  await page.locator('#password').fill(user);
-  await page.locator('#kc-login').click();
-  await expect(page.getByTestId('user-name')).toBeVisible();
-  return page;
-}
 
 /** Màn hình khách hàng trên lõi thật: người này lập, người khác duyệt, và hai người cùng sửa. */
 test('khách hàng: lập, duyệt bởi người khác, đặt hạn mức, sửa đồng thời', async ({ browser }) => {

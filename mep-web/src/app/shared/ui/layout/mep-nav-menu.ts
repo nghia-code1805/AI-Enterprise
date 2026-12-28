@@ -15,6 +15,8 @@ export interface MepMenuItem {
   icon?: string;
   /** Chỉ sáng khi đúng route (dùng cho "Trang chủ"); mặc định sáng cả khi đang ở route con. */
   exact?: boolean;
+  /** Số nhỏ ở cuối dòng (việc đang chờ), và chữ đọc kèm cho trình đọc màn hình. Chỉ cho mục không có mục con. */
+  badge?: { text: string; label: string };
   children?: MepMenuItem[];
 }
 
@@ -24,6 +26,7 @@ interface MenuNode {
   icon: string | undefined;
   link: string | string[];
   exact: boolean;
+  badge: { text: string; label: string } | undefined;
   children: MenuNode[];
 }
 
@@ -44,6 +47,7 @@ function prune(items: readonly MepMenuItem[] | undefined, parent: string): MenuN
         icon: item.icon,
         link: hasLink(item.routerLink) ? item.routerLink : '',
         exact: item.exact === true,
+        badge: item.badge,
         children,
       });
     }
@@ -101,6 +105,11 @@ function prune(items: readonly MepMenuItem[] | undefined, parent: string): MenuN
                   <i [class]="node.icon" aria-hidden="true"></i>
                 }
                 <span>{{ node.label }}</span>
+                @if (node.badge) {
+                  <span class="mep-nav-badge" data-testid="nav-badge">
+                    {{ node.badge.text }}<span class="mep-visually-hidden"> {{ node.badge.label }}</span>
+                  </span>
+                }
               </a>
             }
           </li>
@@ -131,6 +140,15 @@ function prune(items: readonly MepMenuItem[] | undefined, parent: string): MenuN
       text-align: left;
       text-decoration: none;
       cursor: pointer;
+    }
+    .mep-nav-badge {
+      margin-left: auto;
+      padding: 0 0.5rem;
+      border-radius: 999px;
+      background: var(--p-orange-100, #ffedd5);
+      color: var(--p-orange-900, #7c2d12);
+      font-size: 0.8125rem;
+      font-weight: 600;
     }
     .mep-nav-item:hover {
       background: var(--p-content-hover-background, #f1f5f9);

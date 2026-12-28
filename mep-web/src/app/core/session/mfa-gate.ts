@@ -32,7 +32,13 @@ export class MfaGate {
    */
   async ensure(permission: string): Promise<boolean> {
     const mfa = this.session.me()?.mfa ?? null;
-    if (mfa === null || !mfa.permissions.includes(permission)) {
+    return mfa === null || !mfa.permissions.includes(permission) ? true : this.require();
+  }
+
+  /** Như `ensure`, khi đã biết chắc việc sắp làm cần hai lớp dù mã quyền không nói (duyệt phiếu đảo, duyệt bằng ngoại lệ). */
+  async require(): Promise<boolean> {
+    const mfa = this.session.me()?.mfa ?? null;
+    if (mfa === null) {
       return true;
     }
     const remaining = mfa.validUntil === null ? 0 : Date.parse(mfa.validUntil) - this.now();

@@ -8,6 +8,7 @@ const ALL: Required<MepLifecycleCan> = {
   edit: true,
   submit: true,
   approve: true,
+  approveByException: true,
   returnToDraft: true,
   delete: true,
   reverse: true,
@@ -16,6 +17,7 @@ const NONE: Required<MepLifecycleCan> = {
   edit: false,
   submit: false,
   approve: false,
+  approveByException: false,
   returnToDraft: false,
   delete: false,
   reverse: false,
@@ -25,6 +27,7 @@ const LABELS: Record<MepLifecycleAction, string> = {
   edit: 'Sửa',
   submit: 'Gửi duyệt',
   approve: 'Duyệt',
+  approveByException: 'Duyệt bằng ngoại lệ',
   returnToDraft: 'Trả về Nháp',
   delete: 'Xóa',
   reverse: 'Lập chứng từ đảo',
@@ -33,17 +36,14 @@ const LABELS: Record<MepLifecycleAction, string> = {
 /** Hành động hợp lệ theo trạng thái (vòng đời Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ, CLAUDE.md gốc). */
 const BY_STATUS: Record<string, MepLifecycleAction[]> = {
   DRAFT: ['edit', 'submit', 'delete'],
-  PENDING_APPROVAL: ['approve', 'returnToDraft'],
+  PENDING_APPROVAL: ['approve', 'approveByException', 'returnToDraft'],
   APPROVED: ['reverse'],
   POSTED: ['reverse'],
 };
 
-const HINT = 'Người lập không được tự duyệt';
-
 interface Inputs {
   status: string | null | undefined;
   can: MepLifecycleCan;
-  isCreator: boolean;
   busy: boolean;
 }
 
@@ -61,10 +61,11 @@ function render(inputs: Partial<Inputs>): {
   c.edit.subscribe(() => emitted.push('edit'));
   c.submitForApproval.subscribe(() => emitted.push('submit'));
   c.approve.subscribe(() => emitted.push('approve'));
+  c.approveByException.subscribe(() => emitted.push('approveByException'));
   c.returnToDraft.subscribe(() => emitted.push('returnToDraft'));
   c.delete.subscribe(() => emitted.push('delete'));
   c.reverse.subscribe(() => emitted.push('reverse'));
-  const all: Inputs = { status: 'DRAFT', can: ALL, isCreator: false, busy: false, ...inputs };
+  const all: Inputs = { status: 'DRAFT', can: ALL, busy: false, ...inputs };
   for (const [k, v] of Object.entries(all)) {
     fixture.componentRef.setInput(k, v);
   }
@@ -97,22 +98,17 @@ describe('mep-lifecycle-actions', () => {
     restoreLicense();
   });
 
-  describe('ma trận trạng thái × người lập × quyền', () => {
-    const cases: [string, boolean, 'đủ quyền' | 'không quyền'][] = [];
-    for (const status of DOCUMENT_STATUSES) {
-      for (const isCreator of [false, true]) {
-        for (const grant of ['đủ quyền', 'không quyền'] as const) {
-          cases.push([status, isCreator, grant]);
-        }
-      }
-    }
+  describe('ma trận trạng thái × quyền', () => {
+    const cases = DOCUMENT_STATUSES.flatMap((status) => [
+      [status, 'đủ quyền'] as const,
+      [status, 'không quyền'] as const,
+    ]);
 
-    it.each(cases)('%s, isCreator=%s, %s: chỉ hiện đúng các nút được phép', async (status, isCreator, grant) => {
-      const { fixture, labels } = render({ status, isCreator, can: grant === 'đủ quyền' ? ALL : NONE });
+    it.each(cases)('%s, %s: chỉ hiện đúng các nút được phép', async (status, grant) => {
+      const { fixture, labels } = render({ status, can: grant === 'đủ quyền' ? ALL : NONE });
       await fixture.whenStable();
       const expected = grant === 'đủ quyền' ? (BY_STATUS[status] ?? []) : [];
-      const visible = expected.filter((a) => !(a === 'approve' && isCreator));
-      expect(labels()).toEqual(visible.map((a) => LABELS[a]));
+      expect(labels()).toEqual(expected.map((a) => LABELS[a]));
     });
 
     it.each(Object.entries(BY_STATUS))('%s: từng quyền riêng lẻ chỉ bật đúng nút của nó', async (status, actions) => {
@@ -155,56 +151,13 @@ describe('mep-lifecycle-actions', () => {
     );
   });
 
-  describe('người lập không được tự duyệt', () => {
-    it('isCreator: nút Duyệt không có, nút Trả về Nháp vẫn có; hiện chữ giải thích cho mọi người đọc được', async () => {
-      const { fixture, labels, host } = render({ status: 'PENDING_APPROVAL', isCreator: true });
-      await fixture.whenStable();
-      expect(labels()).toEqual(['Trả về Nháp']);
-      const hint = host.querySelector('[role="note"]');
-      expect(hint?.textContent?.trim()).toBe(HINT);
-    });
-
-    it('không phải người lập: có nút Duyệt và không có chữ giải thích', async () => {
-      const { fixture, labels, host } = render({ status: 'PENDING_APPROVAL', isCreator: false });
-      await fixture.whenStable();
-      expect(labels()).toEqual(['Duyệt', 'Trả về Nháp']);
-      expect(host.textContent).not.toContain(HINT);
-    });
-
-    it('người lập mà vốn không có quyền duyệt: không cần giải thích (không có gì để ẩn)', async () => {
-      const { fixture, host } = render({
-        status: 'PENDING_APPROVAL',
-        isCreator: true,
-        can: { ...ALL, approve: false },
-      });
-      await fixture.whenStable();
-      expect(host.textContent).not.toContain(HINT);
-    });
-
-    it('chữ giải thích chỉ hiện ở trạng thái Chờ duyệt', async () => {
-      for (const status of ['DRAFT', 'APPROVED', 'POSTED']) {
-        const { fixture, host } = render({ status, isCreator: true });
-        await fixture.whenStable();
-        expect(host.textContent).not.toContain(HINT);
-        fixture.destroy();
-      }
-    });
-
-    it('đổi isCreator thì nút Duyệt hiện/ẩn theo', async () => {
-      const { fixture, labels, set } = render({ status: 'PENDING_APPROVAL', isCreator: true });
-      await fixture.whenStable();
-      expect(labels()).toEqual(['Trả về Nháp']);
-      await set('isCreator', false);
-      expect(labels()).toEqual(['Duyệt', 'Trả về Nháp']);
-    });
-  });
-
   describe('sự kiện', () => {
     const actionsByEvent: [string, MepLifecycleAction, string][] = [
       ['DRAFT', 'edit', 'Sửa'],
       ['DRAFT', 'submit', 'Gửi duyệt'],
       ['DRAFT', 'delete', 'Xóa'],
       ['PENDING_APPROVAL', 'approve', 'Duyệt'],
+      ['PENDING_APPROVAL', 'approveByException', 'Duyệt bằng ngoại lệ'],
       ['PENDING_APPROVAL', 'returnToDraft', 'Trả về Nháp'],
       ['APPROVED', 'reverse', 'Lập chứng từ đảo'],
       ['POSTED', 'reverse', 'Lập chứng từ đảo'],
@@ -242,6 +195,12 @@ describe('mep-lifecycle-actions', () => {
       button('Sửa')?.click();
       await fixture.whenStable();
       expect(emitted).toEqual(['edit']);
+    });
+
+    it('nhãn đọc của nút là đúng chữ trên nút, không lẫn ký tự của biểu tượng', async () => {
+      const { fixture, button } = render({ status: 'PENDING_APPROVAL' });
+      await fixture.whenStable();
+      expect(button('Duyệt')?.getAttribute('aria-label')).toBe('Duyệt');
     });
 
     it('busy hiện trên vùng nút bằng aria-busy', async () => {

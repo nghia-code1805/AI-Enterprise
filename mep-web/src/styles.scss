@@ -158,6 +158,20 @@ body {
   margin-top: 1.25rem;
 }
 
+/* Tiêu đề của một phần trong trang. */
+.mep-shell-main h1 {
+  font-size: 1.5rem;
+}
+
+.mep-shell-main h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.mep-muted {
+  color: var(--p-text-muted-color, #64748b);
+}
+
 /* Lời nhắc trong trang: vì sao chưa làm được việc này. */
 .mep-note {
   max-width: 60rem;

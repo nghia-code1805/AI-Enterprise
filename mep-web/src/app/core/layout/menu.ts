@@ -12,6 +12,16 @@ export function visiblePages(item: MepModuleInfo, session: Pick<MenuPermissions,
   return (item.pages ?? []).filter((page) => session.can(page.permission));
 }
 
+/** Hai mục đầu của menu, không thuộc phân hệ nào. `waiting` là số việc chờ duyệt; `undefined` khi người dùng không duyệt gì. */
+export function workMenu(waiting: string | null | undefined): MepMenuItem[] {
+  const home: MepMenuItem = { label: 'Trang chủ', routerLink: '/', icon: 'pi pi-home', exact: true };
+  if (waiting === undefined) {
+    return [home];
+  }
+  const approvals: MepMenuItem = { label: 'Chờ duyệt', routerLink: '/approvals', icon: 'pi pi-inbox' };
+  return [home, waiting === null ? approvals : { ...approvals, badge: { text: waiting, label: 'việc đang chờ' } }];
+}
+
 /**
  * Menu của shell: chỉ các phân hệ mà người dùng có ít nhất một quyền (`<code>.*`), theo thứ tự của danh mục. Hàm thuần;
  * phân hệ có trang mở được thì là một nhóm với các trang đó. Chỉ ẩn lối vào: lõi và guard route

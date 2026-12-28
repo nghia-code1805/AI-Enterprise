@@ -134,6 +134,16 @@ describe('mep-nav-menu', () => {
     expect(host.querySelectorAll('ul li')).toHaveLength(1);
   });
 
+  it('mục có số việc đang chờ thì hiện số kèm chữ cho trình đọc màn hình; hết việc thì số mất', async () => {
+    const item = { label: 'Hàng chờ duyệt', routerLink: '/sales' };
+    const { host, set } = await render([{ ...item, badge: { text: '3', label: 'việc đang chờ' } }]);
+    const badge = host.querySelector('a [data-testid="nav-badge"]');
+    expect(badge?.textContent?.trim()).toBe('3 việc đang chờ');
+    expect(badge?.querySelector('.mep-visually-hidden')?.textContent?.trim()).toBe('việc đang chờ');
+    await set([item]);
+    expect(host.querySelector('[data-testid="nav-badge"]')).toBeNull();
+  });
+
   it('nhãn là văn bản thuần', async () => {
     const { host } = await render([{ label: '<img src=x onerror=alert(1)>', routerLink: '/sales' }]);
     expect(host.querySelector('img')).toBeNull();

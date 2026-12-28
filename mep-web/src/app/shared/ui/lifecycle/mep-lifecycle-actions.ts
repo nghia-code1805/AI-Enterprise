@@ -4,7 +4,8 @@ import { Button } from 'primeng/button';
 import type { ButtonSeverity } from 'primeng/types/button';
 
 /** Hành động trên vòng đời chứng từ. `submit` là "gửi duyệt" (sự kiện tương ứng tên `submitForApproval`). */
-export type MepLifecycleAction = 'edit' | 'submit' | 'approve' | 'returnToDraft' | 'delete' | 'reverse';
+export type MepLifecycleAction =
+  'edit' | 'submit' | 'approve' | 'approveByException' | 'returnToDraft' | 'delete' | 'reverse';
 
 /** Quyền của người dùng với từng hành động (theo `can` mà màn hình tính từ quyền và chứng từ). Thiếu khóa là không có quyền. */
 export type MepLifecycleCan = Partial<Record<MepLifecycleAction, boolean>>;
@@ -15,7 +16,7 @@ export type MepLifecycleCan = Partial<Record<MepLifecycleAction, boolean>>;
  */
 const ACTIONS_BY_STATUS: Readonly<Record<DocumentStatus, readonly MepLifecycleAction[]>> = {
   DRAFT: ['edit', 'submit', 'delete'],
-  PENDING_APPROVAL: ['approve', 'returnToDraft'],
+  PENDING_APPROVAL: ['approve', 'approveByException', 'returnToDraft'],
   APPROVED: ['reverse'],
   POSTED: ['reverse'],
 };
@@ -31,20 +32,23 @@ const VIEWS: Readonly<Record<MepLifecycleAction, ActionView>> = {
   edit: { label: 'Sửa', icon: 'pi pi-pencil', severity: 'secondary', outlined: true },
   submit: { label: 'Gửi duyệt', icon: 'pi pi-send', severity: null, outlined: false },
   approve: { label: 'Duyệt', icon: 'pi pi-check', severity: 'success', outlined: false },
+  approveByException: {
+    label: 'Duyệt bằng ngoại lệ',
+    icon: 'pi pi-exclamation-triangle',
+    severity: 'warn',
+    outlined: true,
+  },
   returnToDraft: { label: 'Trả về Nháp', icon: 'pi pi-undo', severity: 'secondary', outlined: true },
   delete: { label: 'Xóa', icon: 'pi pi-trash', severity: 'danger', outlined: true },
   reverse: { label: 'Lập chứng từ đảo', icon: 'pi pi-replay', severity: 'warn', outlined: false },
 };
 
 /**
- * Thanh thao tác của một chứng từ theo trạng thái: `<mep-lifecycle-actions [status] [can] [isCreator] [busy] />`.
+ * Thanh thao tác của một chứng từ theo trạng thái: `<mep-lifecycle-actions [status] [can] [busy] />`.
  * Chỉ hiện nút khi trạng thái cho phép **và** `can[hành động]` là `true`; chỉ giao diện, lõi vẫn là chốt cuối (quyền
  * và `MEP-PLT-SELF-APPROVAL`).
  *
- * - Người lập không được tự duyệt: khi `isCreator`, nút "Duyệt" **không có**, và nếu người dùng vốn có quyền duyệt thì
- *   hiện dòng chữ "Người lập không được tự duyệt" ngay cạnh các nút còn lại. Chọn dòng chữ hiện sẵn thay cho tooltip
- *   trên nút vô hiệu: nút bị `disabled` không nhận focus hay hover nên tooltip không tới được bàn phím và màn hình cảm
- *   ứng.
+ * - Ai duyệt được là do lõi trả lời (`DocumentApproval.canApprove`); vì sao không duyệt được thì `mep-approval-note` nói.
  * - `busy` khóa mọi nút (đang gửi lệnh); bấm không phát sự kiện.
  * - Trạng thái lạ, `null`, `undefined` không hiện nút nào.
  *
@@ -56,20 +60,18 @@ const VIEWS: Readonly<Record<MepLifecycleAction, ActionView>> = {
   imports: [Button],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (visible().length > 0 || selfApprovalHint()) {
+    @if (visible().length > 0) {
       <div class="mep-lifecycle" role="group" aria-label="Thao tác với chứng từ" [attr.aria-busy]="busy()">
         @for (item of visible(); track item.action) {
           <p-button
             [label]="item.view.label"
+            [ariaLabel]="item.view.label"
             [icon]="item.view.icon"
             [severity]="item.view.severity"
             [outlined]="item.view.outlined"
             [disabled]="busy()"
             (onClick)="fire(item.action)"
           />
-        }
-        @if (selfApprovalHint()) {
-          <span class="mep-lifecycle-hint" role="note">Người lập không được tự duyệt</span>
         }
       </div>
     }
@@ -81,24 +83,19 @@ const VIEWS: Readonly<Record<MepLifecycleAction, ActionView>> = {
       align-items: center;
       gap: 0.5rem;
     }
-    .mep-lifecycle-hint {
-      color: var(--p-text-muted-color, #64748b);
-      font-size: 0.875rem;
-    }
   `,
 })
 export class MepLifecycleActions {
   /** Trạng thái chứng từ (`DocumentStatus`); giá trị lạ không hiện nút nào. */
   readonly status = input<string | null | undefined>();
   readonly can = input<MepLifecycleCan>({});
-  /** Người dùng hiện tại là người lập chứng từ. */
-  readonly isCreator = input(false);
   /** Đang gửi lệnh: khóa mọi nút. */
   readonly busy = input(false);
 
   readonly edit = output();
   readonly submitForApproval = output();
   readonly approve = output();
+  readonly approveByException = output();
   readonly returnToDraft = output();
   readonly delete = output();
   readonly reverse = output();
@@ -110,16 +107,10 @@ export class MepLifecycleActions {
 
   protected readonly visible = computed(() => {
     const can = this.can();
-    const creator = this.isCreator();
     return this.allowed()
-      .filter((action) => can[action] === true && !(action === 'approve' && creator))
+      .filter((action) => can[action] === true)
       .map((action) => ({ action, view: VIEWS[action] }));
   });
-
-  /** Người dùng có quyền duyệt chứng từ đang chờ nhưng là người lập: nói rõ vì sao không có nút Duyệt. */
-  protected readonly selfApprovalHint = computed(
-    () => this.allowed().includes('approve') && this.can().approve === true && this.isCreator(),
-  );
 
   protected fire(action: MepLifecycleAction): void {
     if (this.busy() || !this.visible().some((item) => item.action === action)) {
@@ -134,6 +125,9 @@ export class MepLifecycleActions {
         break;
       case 'approve':
         this.approve.emit();
+        break;
+      case 'approveByException':
+        this.approveByException.emit();
         break;
       case 'returnToDraft':
         this.returnToDraft.emit();

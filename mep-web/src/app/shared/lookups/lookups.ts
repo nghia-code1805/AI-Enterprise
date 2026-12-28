@@ -1,0 +1,143 @@
+import { inject, Injectable, signal } from '@angular/core';
+import { ApiClient, OperationData } from '@api/api-client';
+import type {
+  EntityLabel,
+  ItemView,
+  PageResultCustomerView,
+  PageResultItemView,
+  PageResultOrgUnitView,
+  PageResultUomConversionView,
+  PageResultWarehouseView,
+} from '@api/generated';
+import type { LabelKind } from '@shared/labels';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+
+/** Một dòng gợi ý; trùng dạng với `LookupOption` của `mep-lookup`. */
+export interface LookupChoice {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+/** Số gợi ý mỗi lần tìm. Lõi đã đưa dòng có mã bắt đầu bằng chữ đang gõ lên đầu. */
+const SUGGESTIONS = 20;
+
+const named = ({ id, code, name }: { id: string; code: string; name: string }): LookupChoice => ({
+  id,
+  label: `${code} · ${name}`,
+});
+
+/** Nguồn gợi ý cho `mep-lookup` ở mọi phân hệ. Chỉ gợi ý bản ghi đang dùng: chứng từ mới không chọn được bản ghi đã ngừng. */
+@Injectable({ providedIn: 'root' })
+export class Lookups {
+  private readonly api = inject(ApiClient);
+
+  readonly customers = (q: string): Observable<LookupChoice[]> =>
+    this.api.get<OperationData, { 200: PageResultCustomerView }>({ url: '/api/customers', query: active(q) }).pipe(
+      map(({ items }) =>
+        items.map((row) => ({
+          ...named(row),
+          ...(row.taxCode === null ? {} : { description: `MST ${row.taxCode}` }),
+        })),
+      ),
+    );
+
+  readonly warehouses = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultWarehouseView }>({ url: '/api/warehouses', query: active(q) })
+      .pipe(map(({ items }) => items.map(named)));
+
+  readonly orgUnits = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultOrgUnitView }>({ url: '/api/org-units', query: active(q) })
+      .pipe(map(({ items }) => items.map(named)));
+
+  /** Mặt hàng có tồn kho; dịch vụ không bán, không nhập kho qua các chứng từ này. */
+  readonly stockedItems = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultItemView }>({ url: '/api/items', query: active(q) })
+      .pipe(map(({ items }) => items.filter((row) => row.itemType !== 'SERVICE').map(named)));
+
+  /** Tra tên của giá trị đã có trong form. */
+  readonly resolve =
+    (kind: LabelKind) =>
+    (id: string): Observable<LookupChoice | null> =>
+      this.labels(kind, [id]).pipe(map(([label]) => (label === undefined ? null : choiceOf(label))));
+
+  labels(kind: LabelKind, ids: readonly string[]): Observable<EntityLabel[]> {
+    return ids.length === 0
+      ? of([])
+      : this.api.get<OperationData, { 200: EntityLabel[] }>({
+          url: '/api/labels/{kind}',
+          path: { kind },
+          query: { ids },
+        });
+  }
+}
+
+const active = (q: string): object => ({ q, status: 'ACTIVE', page: 0, size: SUGGESTIONS });
+
+function choiceOf({ id, code, name }: EntityLabel): LookupChoice {
+  return { id, label: code === null ? name : `${code} · ${name}` };
+}
+
+/** Đơn vị tính dùng được cho một mặt hàng. */
+export interface ItemUnits {
+  baseUomId: string;
+  options: readonly { value: string; label: string }[];
+}
+
+/**
+ * Đơn vị tính của các mặt hàng đang có trên một form: đơn vị cơ sở và các đơn vị quy đổi được. Cấp ở component của form, để lần mở form
+ * sau đọc lại.
+ */
+@Injectable()
+export class ItemUnitsStore {
+  private readonly api = inject(ApiClient);
+  private readonly lookups = inject(Lookups);
+  private readonly known = signal<ReadonlyMap<string, ItemUnits>>(new Map());
+
+  /** Các lựa chọn đã tải; mặt hàng chưa tải xong thì là danh sách rỗng. Đọc tín hiệu nên chỗ dùng tự cập nhật. */
+  options(itemId: string | null): ItemUnits['options'] {
+    return (itemId === null ? undefined : this.known().get(itemId)?.options) ?? [];
+  }
+
+  /** Tải (một lần cho mỗi mặt hàng). Lỗi thì phát `null`: người dùng chọn lại mặt hàng để thử lại. */
+  load(itemId: string): Observable<ItemUnits | null> {
+    const known = this.known().get(itemId);
+    if (known !== undefined) {
+      return of(known);
+    }
+    return forkJoin([
+      this.api.get<OperationData, { 200: ItemView }>({ url: '/api/items/{id}', path: { id: itemId } }),
+      this.api
+        .get<OperationData, { 200: PageResultUomConversionView }>({
+          url: '/api/items/{itemId}/uom-conversions',
+          path: { itemId },
+          query: { page: 0, size: 200 },
+        })
+        .pipe(
+          map(({ items }) => items.filter((row) => row.status === 'ACTIVE').map((row) => row.uomId)),
+          // Không xem được quy đổi thì vẫn bán được theo đơn vị cơ sở.
+          catchError(() => of<string[]>([])),
+        ),
+    ]).pipe(
+      switchMap(([item, converted]) =>
+        this.lookups.labels('UOM', [...new Set([item.baseUomId, ...converted])]).pipe(
+          map((labels) => {
+            const units: ItemUnits = {
+              baseUomId: item.baseUomId,
+              // Đơn vị cơ sở đứng đầu, bất kể lõi trả tên theo thứ tự nào.
+              options: labels
+                .map((label) => ({ value: label.id, label: label.name }))
+                .sort((a, b) => (a.value === item.baseUomId ? -1 : b.value === item.baseUomId ? 1 : 0)),
+            };
+            this.known.update((all) => new Map(all).set(itemId, units));
+            return units;
+          }),
+        ),
+      ),
+      catchError(() => of(null)),
+    );
+  }
+}

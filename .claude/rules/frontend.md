@@ -29,7 +29,7 @@ Quyết định và lý do: [ADR 0018](../../docs/adr/0018-frontend-angular-mep-
 
 ## Màn hình
 
-Mẫu: `features/masterdata/customers/`.
+Mẫu dữ liệu chủ: `features/masterdata/customers/`. Mẫu chứng từ: `features/sales/orders/`.
 
 - **Trang mới:** một mục ở `pages` của phân hệ (`app.modules.ts`) và route con có `requirePermission` cùng mã quyền. Nút và thẻ ẩn theo quyền; việc không làm được vì luật (người lập tự duyệt) thì thay nút bằng một câu nói lý do.
 - **Danh sách:** `mep-filter-bar` + `mep-data-table` với `rowLink`, `filtered`, `error`; khai `url` ở `withPagedList` để bộ lọc, trang, thứ tự nằm trên địa chỉ trang. `readFilter` bỏ giá trị lạ.
@@ -39,7 +39,11 @@ Mẫu: `features/masterdata/customers/`.
 - **Hỏi trước khi làm** bằng `Notifier.ask` (kèm ô ý kiến khi cần), không dùng `window.confirm`.
 - **Màn hình sửa cần hai lớp:** `await MfaGate.ensure(quyền)` trước khi mở form; `false` thì thôi. Không tự gửi lại việc sau khi xác thực.
 - **Tên từ id:** `mep-ref` (hoặc cột `ref` của bảng), không tự gọi `/api/labels`.
-- **Dòng hàng:** `mep-line-grid` trên `FormArray`. Điền sẵn ô khác (đơn giá) thì chỉ điền ô `pristine`.
+- **Dòng hàng:** `mep-line-grid` trên `FormArray`. Điền sẵn ô khác (đơn giá) thì chỉ điền ô `pristine`. Đổ chứng từ đã lưu vào form thì `reset` phần đầu trước, thêm dòng sau; làm ngược lại thì ô mặt hàng phát thay đổi và giá đã lưu bị tra lại.
+- **Trang chứng từ:** cấp `DocumentDesk` (`core/approvals`) ở component của trang và gọi `open` một lần. Nó tải trạng thái duyệt (`GET /api/documents/{loại}/{id}/approval`) và lịch sử, hỏi rồi trình, duyệt, trả về, xóa nháp, và không gửi khi chứng từ đã đổi giữa lúc hỏi và lúc bấm. Nút theo `approval` của lõi: trang không tự suy ra ai duyệt được. `mep-lifecycle-actions` hiện nút, `mep-approval-note` hiện một câu "đang chờ ai" hoặc "vì sao chưa duyệt được" (chữ ở `shared/document/approval-text.ts`).
+- **Loại chứng từ:** tên gọi và đường dẫn của mỗi loại ở `shared/document/work-types.ts`; `scripts/work-types.test.mjs` đỏ khi lõi có loại mới mà bảng này chưa có. Làm xong màn hình của một loại thì thêm đường dẫn ở đây, trang chủ và hàng chờ tự mở được.
+- **Số việc chờ duyệt** lấy từ `InboxCount`, danh sách ở trang chủ và hàng chờ tải lại qua `UpdatesService.watchAny`; không tự hỏi vòng.
+- **Ô chọn danh mục** (khách hàng, mặt hàng, kho…) dùng nguồn có sẵn ở `Lookups` (`shared/lookups`). Ngày hôm nay lấy `vietnamToday()` (`shared/dates`), không dùng múi giờ của máy.
 - **Ghi `POST` ngoài kho dữ liệu** (đề nghị, việc phụ): mẫu `ChangeDecider`, khóa giữ nguyên khi "Thử lại".
 
 ## Polling và lỗi
@@ -58,5 +62,7 @@ Mẫu: `features/masterdata/customers/`.
 
 - Vitest: `npx ng test --watch=false` (spec cạnh file); một nhóm: `--include=src/app/<đường>/**/*.spec.ts`. Công cụ (luật ESLint, `scripts/check-*.mjs`): `npm run test:tools` (`node --test`).
 - Luật ESLint mới hay sửa: thêm ca hợp lệ và không hợp lệ ở `eslint/*.test.mjs`.
-- Test màn hình chạy route, kho, form và `mep-ui` thật trên `HttpTestingController`, chỉ giả phiên và `Notifier` (mẫu `customers.spec.ts`).
+- Nút PrimeNG có `icon` phải kèm `ariaLabel`: PrimeNG không ẩn ký tự biểu tượng với trình đọc màn hình.
+- Test màn hình chạy route, kho, form và `mep-ui` thật trên `HttpTestingController`, chỉ giả phiên và `Notifier`: dùng khung `Screen` (`core/testing/screen.ts`, mẫu `orders.spec.ts`).
+- e2e của một màn hình dùng người và vai trò thật do `e2e/company.ts` dựng, không dùng người có quyền cấu hình sẵn của profile `dev`: nhờ vậy thiếu quyền ở vai trò mẫu là đỏ.
 - e2e: `bash e2e/stack.sh test` (project compose `mep-m7check`; không bao giờ chạm project `mep`). Mỗi lúc một tiến trình nặng.

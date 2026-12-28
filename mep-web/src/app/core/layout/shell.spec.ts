@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { InboxCount } from '../approvals/inbox-count';
 import { AuthService } from '../auth/auth.service';
 import { AppBootstrap } from '../bootstrap/app-bootstrap';
 import { SessionStore } from '../session/session.store';
@@ -25,6 +26,7 @@ describe('Shell', () => {
   const tenantId = signal<string | null>(TENANT);
   const tenantName = signal<string | null>(null);
   const allowed = signal<readonly string[]>(['sales']);
+  const waiting = signal<string | null>(null);
   const connectionLost = signal(false);
   const authenticated = signal(true);
   const loggingOut = signal(false);
@@ -41,6 +43,7 @@ describe('Shell', () => {
     tenantId.set(TENANT);
     tenantName.set(null);
     allowed.set(['sales']);
+    waiting.set(null);
     connectionLost.set(false);
     authenticated.set(true);
     loggingOut.set(false);
@@ -81,6 +84,7 @@ describe('Shell', () => {
           useValue: { logout, retryLogin, isAuthenticated: authenticated, loggingOut, logoutFailed },
         },
         { provide: UpdatesService, useValue: { connectionLost } },
+        { provide: InboxCount, useValue: { isApprover: () => allowed().includes('sales'), text: waiting } },
         { provide: AppBootstrap, useValue: { reloadSession } },
       ],
     });
@@ -128,14 +132,34 @@ describe('Shell', () => {
 
   it('menu chỉ có phân hệ được phép, trỏ tới /sales', () => {
     const links = Array.from(root().querySelectorAll('nav[aria-label="Menu chính"] a'));
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['Bán hàng']);
-    expect(links[0]?.getAttribute('href')).toBe('/sales');
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Trang chủ', 'Chờ duyệt', 'Bán hàng']);
+    expect(links[2]?.getAttribute('href')).toBe('/sales');
   });
 
-  it('không có quyền nào: không dựng menu', () => {
+  it('có việc chờ duyệt thì menu hiện số, kèm chữ cho trình đọc màn hình', () => {
+    waiting.set('3');
+    harness.detectChanges();
+    expect(text('nav-badge')?.textContent?.trim()).toBe('3 việc đang chờ');
+  });
+
+  it('màn hình hẹp: nút "Menu" mở và đóng menu, chuyển trang xong thì menu tự đóng', async () => {
+    const toggle = root().querySelector<HTMLButtonElement>('button[aria-controls="mep-shell-side"]');
+    const open = () => root().querySelector('#mep-shell-side')?.classList.contains('mep-shell-side-open');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    harness.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(open()).toBe(true);
+    await harness.navigateByUrl('/sales');
+    harness.detectChanges();
+    expect(open()).toBe(false);
+  });
+
+  it('không có quyền nào: chỉ có Trang chủ', () => {
     allowed.set([]);
     harness.detectChanges();
-    expect(root().querySelector('nav[aria-label="Menu chính"]')).toBeNull();
+    const links = Array.from(root().querySelectorAll('nav[aria-label="Menu chính"] a'));
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Trang chủ']);
   });
 
   it('breadcrumb theo data của route: ở /sales là Trang chủ rồi Bán hàng', async () => {

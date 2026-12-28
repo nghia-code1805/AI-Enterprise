@@ -443,6 +443,12 @@ describe('mep-data-table', () => {
 
     afterEach(() => vi.restoreAllMocks());
 
+    it('ô đầu chưa có giá trị mà cột khai emptyText thì chữ đó là liên kết', async () => {
+      const columns: MepColumn<Row>[] = [{ field: 'day', header: 'Số', emptyText: 'Chưa có số' }];
+      const { host } = await render({ ...linked, columns, rows: [row(1, { day: null })] });
+      expect(cellOf(host, 1).querySelector('a')?.textContent).toBe('Chưa có số');
+    });
+
     it('ô đầu là liên kết thật; không có rowLink thì không', async () => {
       const { host } = await render(linked);
       expect(cellOf(host, 1).querySelector('a')?.getAttribute('href')).toBe('/don/id-1');

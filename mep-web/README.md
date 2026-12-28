@@ -75,11 +75,12 @@ Cấu hình production (cache, CSP, realm thật): [docs/ops/trien-khai.md](../d
 
 ## Viết một màn hình
 
-Mẫu đầy đủ là `features/masterdata/customers/` (danh sách, thêm mới, chi tiết có thẻ, đề nghị chờ duyệt, tài khoản ngân hàng). Quy tắc ở [`.claude/rules/frontend.md`](../.claude/rules/frontend.md), mục "Màn hình".
+Có hai mẫu đầy đủ: dữ liệu chủ ở `features/masterdata/customers/` (danh sách, thêm mới, chi tiết có thẻ, đề nghị chờ duyệt, tài khoản ngân hàng) và chứng từ ở `features/sales/orders/` (danh sách theo ngày, form có dòng hàng, trình, duyệt, trả về, đóng). Quy tắc ở [`.claude/rules/frontend.md`](../.claude/rules/frontend.md), mục "Màn hình".
 
 1. Thêm trang vào `pages` của phân hệ ở `app.modules.ts` (menu tự hiện theo quyền) và route con có `requirePermission`.
 2. Kho dữ liệu: `withPagedList` cho danh sách (khai `url` để bộ lọc nằm trên địa chỉ trang), `withRecord` cho dữ liệu chủ, `withDocument` cho chứng từ. Cấp ở `providers` của component trang.
-3. Form: `mep-field` bao ngoài mỗi ô; ô nhập là `mep-text-input`, `mep-decimal-input`, `mep-date-input`, `mep-select`, `mep-lookup`; dòng hàng là `mep-line-grid`.
+3. Form: `mep-field` bao ngoài mỗi ô; ô nhập là `mep-text-input`, `mep-decimal-input`, `mep-date-input`, `mep-select`, `mep-lookup`; dòng hàng là `mep-line-grid`. Nguồn của ô chọn danh mục ở `Lookups` (`shared/lookups`).
+4. Chứng từ: cấp `DocumentDesk` (`core/approvals`) ở trang, nó lo trạng thái duyệt, lịch sử và các hộp thoại. Thêm đường dẫn của loại ở `shared/document/work-types.ts` để mở được từ trang chủ và hàng chờ duyệt.
 
 ## Tiền và số
 
@@ -98,13 +99,13 @@ Mẫu đầy đủ là `features/masterdata/customers/` (danh sách, thêm mới
 
 - `npm test`: Vitest cho code ứng dụng (spec cạnh file, `*.spec.ts`), rồi `node --test` cho luật ESLint và script `scripts/check-*.mjs`.
 - `npm run verify` là cổng của CI (job `web`). Ba kiểm tra riêng của dự án: `check:api` (kiểu sinh khớp `openapi.json` từng byte), `check:error-codes` (`ERROR_POLICY` khớp `ma-loi.md` hai chiều), `check:dist` (bản production không có showcase hay `config.local.json`).
-- Ngân sách bundle ở `angular.json` (cấu hình `production`): gói đầu cảnh báo 965 kB, lỗi 1100 kB (đo 2026-12-28: 917 kB).
+- Ngân sách bundle ở `angular.json` (cấu hình `production`): gói đầu cảnh báo 965 kB, lỗi 1100 kB (đo 2026-12-28: 921 kB).
 
 ## e2e
 
-`e2e/shell.spec.ts` kiểm đăng nhập, menu, polling; `e2e/customers.spec.ts` kiểm màn hình khách hàng với hai người dùng thật.
+`e2e/shell.spec.ts` kiểm đăng nhập, menu, polling; `e2e/customers.spec.ts` kiểm màn hình khách hàng với hai người dùng thật; `e2e/sales.spec.ts` đi từ khách hàng mới tới đơn bán có số. Bộ cuối dựng người dùng mới bằng `e2e/company.ts`: tạo tài khoản ở Keycloak, `admin.a` đăng nhập hai lớp rồi giao vai trò mẫu ở từng chi nhánh, nên không dựa vào quyền cấu hình sẵn của bản dev.
 
-`bash e2e/stack.sh test` (hay `npm run e2e:stack`) dựng project compose riêng `mep-m7check` (PostgreSQL, Keycloak, `core-api` từ ảnh Docker dựng bằng JAR; cổng gốc 19000: Keycloak 19280, api 19180), phục vụ bản build production ở `http://localhost:4300` bằng `e2e/serve-dist.mjs` với CSP thật, chạy Playwright rồi luôn dọn project đó. Không bao giờ chạm project `mep` (dữ liệu dev).
+`bash e2e/stack.sh test` (hay `npm run e2e:stack`) dựng project compose riêng `mep-m7check` (PostgreSQL, Keycloak, `core-api` và `core-worker` từ ảnh Docker dựng bằng JAR; cổng gốc 19000: Keycloak 19280, api 19180, worker 19181). `core-worker` tạo vai trò mẫu của doanh nghiệp, mất tới một phút sau khi lên. Script phục vụ bản build production ở `http://localhost:4300` bằng `e2e/serve-dist.mjs` với CSP thật, chạy Playwright rồi luôn dọn project đó. Không bao giờ chạm project `mep` (dữ liệu dev).
 
 - Điều kiện: JAR của lõi (ở gốc repo `./mvnw -B -pl mep-core -am package -DskipTests`, JDK 21), `npm run build`, Docker đang chạy, `npx playwright install chromium`.
 - `bash e2e/stack.sh up` chỉ dựng để chạy `npx playwright test` nhiều lần; xong thì `bash e2e/stack.sh down`.

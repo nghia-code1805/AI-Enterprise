@@ -5,7 +5,7 @@ import { API_BASE_URL } from '@api/api-base-url';
 import type { MeResponse } from '@api/generated';
 import { SessionStore } from '../session/session.store';
 import type { MepModuleInfo } from './app-module';
-import { buildMenu } from './menu';
+import { buildMenu, workMenu } from './menu';
 
 const BASE = 'http://localhost:8180';
 const TENANT = '0193a000-0000-7000-8000-00000000000a';
@@ -34,6 +34,18 @@ function meOf(permissions: string[]): MeResponse {
     mfa: { permissions: [], validUntil: null, acrValues: 'mep-mfa' },
   };
 }
+
+describe('workMenu', () => {
+  it('ai cũng có Trang chủ; chỉ người có quyền duyệt mới có Chờ duyệt', () => {
+    expect(workMenu(undefined).map((item) => item.label)).toEqual(['Trang chủ']);
+    expect(workMenu(null).map((item) => item.label)).toEqual(['Trang chủ', 'Chờ duyệt']);
+  });
+
+  it('có việc chờ thì mục Chờ duyệt mang số, không có thì không', () => {
+    expect(workMenu(null)[1]?.badge).toBeUndefined();
+    expect(workMenu('12+')[1]?.badge).toEqual({ text: '12+', label: 'việc đang chờ' });
+  });
+});
 
 describe('buildMenu', () => {
   it('không có quyền nào: menu rỗng', () => {

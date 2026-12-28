@@ -58,6 +58,7 @@ export class UpdatesService {
   readonly connectionLost = this.connectionLostState.asReadonly();
 
   private readonly registrations = new Map<string, Set<Registration>>();
+  private readonly anyListeners = new Set<() => void>();
   private readonly context = new HttpContext().set(SKIP_RETRY, true).set(SILENT_ERRORS, true);
 
   /** Mốc phiên bản của lần trả lời trước, nguyên chuỗi; `null` ở lần hỏi đầu. */
@@ -117,6 +118,16 @@ export class UpdatesService {
         this.registrations.delete(topic);
       }
     };
+  }
+
+  /**
+   * Nghe mọi thay đổi, không phân biệt chủ đề: một lần gọi cho mỗi phản hồi có gì đổi. Dành cho số liệu tổng hợp từ nhiều loại
+   * (hàng chờ duyệt); màn hình của một loại thì dùng `watch`. Trả hàm hủy.
+   */
+  watchAny(listener: () => void): () => void {
+    const own = (): void => listener();
+    this.anyListeners.add(own);
+    return () => this.anyListeners.delete(own);
   }
 
   private isVisible(): boolean {
@@ -213,6 +224,9 @@ export class UpdatesService {
     } else {
       this.dispatchChanges(response.changes);
     }
+    if (response.reset || response.changes.length > 0) {
+      this.dispatchAny();
+    }
     // Một listener có thể đã gọi `stop()` (hoặc `stop()` rồi `start()`, khi đó đã có request mới đang bay).
     if (!this.runningState() || this.inFlight !== null) {
       return;
@@ -254,6 +268,19 @@ export class UpdatesService {
     for (const [topic, ids] of byTopic) {
       for (const registration of this.snapshot(topic)) {
         this.invoke(topic, registration, () => registration.listener.changed(ids));
+      }
+    }
+  }
+
+  private dispatchAny(): void {
+    for (const listener of [...this.anyListeners]) {
+      if (!this.anyListeners.has(listener)) {
+        continue;
+      }
+      try {
+        listener();
+      } catch (error) {
+        console.error('Bên nghe mọi thay đổi ném lỗi khi nhận cập nhật.', error);
       }
     }
   }

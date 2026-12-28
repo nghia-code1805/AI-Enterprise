@@ -48,6 +48,13 @@ describe('MfaGate', () => {
     expect(stepUp).toHaveBeenCalledWith('/', 'mep-mfa', 60);
   });
 
+  it('require hỏi dù mã quyền không nói cần hai lớp (duyệt phiếu đảo, duyệt bằng ngoại lệ)', async () => {
+    expect(await gate(null, null, []).require()).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+    TestBed.resetTestingModule();
+    expect(await gate('2026-12-28T03:06:00Z', null, []).require()).toBe(true);
+  });
+
   it('sắp hết hạn: vẫn chọn làm tiếp được', async () => {
     expect(await gate('2026-12-28T03:02:00Z').ensure(CODE)).toBe(true);
     expect(ask.mock.calls[0]?.[0].rejectLabel).toContain('Làm tiếp');

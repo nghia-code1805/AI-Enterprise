@@ -1,0 +1,216 @@
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { type Browser } from '@playwright/test';
+import { API_URL, OIDC_AUTHORITY, WEB_ORIGIN } from './stack-env.mjs';
+
+/**
+ * Dựng một doanh nghiệp nhỏ trên stack thử, đi đúng các đường của người thật: tài khoản tạo ở Keycloak, hồ sơ và vai trò do quản trị
+ * doanh nghiệp (`admin.a`, đăng nhập hai lớp) giao qua API, vai trò mẫu do core-worker tạo. Không người nào ở đây có quyền cấu hình
+ * sẵn của profile `dev`, nên test chứng minh được vai trò mẫu đủ quyền cho màn hình.
+ */
+
+const TENANT = '0193a000-0000-7000-8000-00000000000a';
+const KEYCLOAK = new URL(OIDC_AUTHORITY).origin;
+const TOKEN_ENDPOINT = `${OIDC_AUTHORITY}/protocol/openid-connect/token`;
+/** Bí mật OTP của `admin.a` ở realm dev (infra/keycloak/realm-mep.json), chỉ dùng cho dev và test. */
+const ADMIN_OTP_SECRET = 'mep-dev-otp-secret-admin-a';
+/** Worker khởi tạo doanh nghiệp mỗi phút một lần. */
+const ROLES_WITHIN_MS = 150_000;
+
+export interface Company {
+  /** Đuôi riêng của lần chạy: bộ này chạy được nhiều lần trên cùng database. */
+  run: string;
+  /** Tên đăng nhập của từng người. */
+  seller: string;
+  colleague: string;
+  manager: string;
+  deputy: string;
+  director: string;
+  outsider: string;
+  chair: string;
+  table: string;
+  warehouse: string;
+}
+
+/** Tên hiển thị, để kiểm chỗ nào hiện tên người. */
+export const NAMES = {
+  seller: 'Nguyễn Thị Bán Hàng',
+  colleague: 'Lê Văn Đồng Nghiệp',
+  manager: 'Trần Văn Trưởng Phòng',
+  deputy: 'Hoàng Văn Phó Phòng',
+  director: 'Vũ Thị Giám Đốc',
+  outsider: 'Phạm Thị Chi Nhánh B',
+} as const;
+
+function totp(secret: string): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac('sha1', secret).update(counter).digest();
+  const offset = hash[hash.length - 1]! & 0x0f;
+  return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+async function json<T>(response: Response, what: string): Promise<T> {
+  if (!response.ok) {
+    throw new Error(`${what}: ${response.status} ${await response.text()}`);
+  }
+  return (await response.json()) as T;
+}
+
+/** Token của `admin.a` sau hai lớp, qua đúng luồng trình duyệt của giao diện (code + PKCE). */
+async function adminToken(browser: Browser): Promise<string> {
+  const verifier = randomBytes(32).toString('base64url');
+  // Tệp tĩnh, không phải trang của ứng dụng: chỉ cần đọc `code` trên địa chỉ.
+  const redirect = `${WEB_ORIGIN}/config.json`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    const query = new URLSearchParams({
+      client_id: 'mep-web',
+      redirect_uri: redirect,
+      response_type: 'code',
+      scope: 'openid',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+      acr_values: 'mep-mfa',
+    });
+    await page.goto(`${OIDC_AUTHORITY}/protocol/openid-connect/auth?${query.toString()}`);
+    await page.locator('#username').fill('admin.a');
+    await page.locator('#password').fill('admin.a');
+    await page.locator('#kc-login').click();
+    await page.locator('#otp').fill(totp(ADMIN_OTP_SECRET));
+    await page.locator('#kc-login').click();
+    await page.waitForURL(`${redirect}?**`);
+    const code = new URL(page.url()).searchParams.get('code');
+    if (code === null) {
+      throw new Error('Keycloak không trả code cho admin.a.');
+    }
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: 'mep-web',
+      redirect_uri: redirect,
+      code,
+      code_verifier: verifier,
+    });
+    const tokens = await json<{ access_token: string }>(
+      await fetch(TOKEN_ENDPOINT, { method: 'POST', body }),
+      'Đổi code lấy token',
+    );
+    return tokens.access_token;
+  } finally {
+    await context.close();
+  }
+}
+
+/** Tạo tài khoản ở Keycloak như bên vận hành làm; trả `sub`. */
+async function createAccount(master: string, username: string, displayName: string): Promise<string> {
+  const response = await fetch(`${KEYCLOAK}/admin/realms/mep/users`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${master}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username,
+      enabled: true,
+      emailVerified: true,
+      email: `${username}@mep.test`,
+      firstName: displayName,
+      lastName: 'E2E',
+      attributes: { tenant_id: [TENANT] },
+      credentials: [{ type: 'password', value: username, temporary: false }],
+    }),
+  });
+  const id = response.headers.get('Location')?.split('/').pop();
+  if (response.status !== 201 || id === undefined) {
+    throw new Error(`Tạo tài khoản ${username}: ${response.status} ${await response.text()}`);
+  }
+  return id;
+}
+
+export async function createCompany(browser: Browser): Promise<Company> {
+  const run = Date.now().toString(36);
+  const token = await adminToken(browser);
+  const core = async <T>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> =>
+    json<T>(
+      await fetch(`${API_URL}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      `${method} ${path}`,
+    );
+  const add = (path: string, body: object) => core<{ id: string }>('POST', path, body).then(({ id }) => id);
+
+  const unit = (code: string, name: string, unitType: string, parentId: string | null) =>
+    add('/api/org-units', { code: `${code}-${run}`, name, unitType, parentId, taxCode: null });
+  const legalEntity = await unit('PN', 'Pháp nhân E2E', 'LEGAL_ENTITY', null);
+  const branchA = await unit('CNA', 'Chi nhánh A', 'BRANCH', legalEntity);
+  const branchB = await unit('CNB', 'Chi nhánh B', 'BRANCH', legalEntity);
+  const piece = await add('/api/uoms', { code: `CAI-${run}`, name: 'Cái', decimals: 0 });
+  const item = (code: string, name: string) =>
+    add('/api/items', {
+      code: `${code}-${run}`,
+      name,
+      itemType: 'FINISHED_GOOD',
+      baseUomId: piece,
+      accountingGroup: null,
+      hasExpiry: null,
+      shelfLifeDays: null,
+      tracking: null,
+      vatCategory: null,
+    });
+  await item('GHE', 'Ghế gỗ');
+  await item('BAN', 'Bàn gỗ');
+  await add('/api/warehouses', {
+    code: `KHO-${run}`,
+    name: 'Kho chi nhánh A',
+    orgUnitId: branchA,
+    warehouseType: 'STANDARD',
+    address: null,
+  });
+
+  const deadline = Date.now() + ROLES_WITHIN_MS;
+  let roles = new Map<string, string>();
+  while (!roles.has('Nhân viên bán hàng')) {
+    if (Date.now() > deadline) {
+      throw new Error('core-worker chưa tạo vai trò mẫu: xem log core-worker.');
+    }
+    const { items } = await core<{ items: { id: string; name: string }[] }>('GET', '/api/roles?size=100');
+    roles = new Map(items.map(({ id, name }) => [name, id]));
+    if (!roles.has('Nhân viên bán hàng')) {
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+    }
+  }
+
+  const master = await json<{ access_token: string }>(
+    await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'password',
+        client_id: 'admin-cli',
+        username: 'admin',
+        password: 'admin',
+      }),
+    }),
+    'Token quản trị Keycloak',
+  );
+  const person = async (key: keyof typeof NAMES, role: string, orgUnitId: string): Promise<string> => {
+    const username = `${key}-${run}`;
+    const userId = await createAccount(master.access_token, username, NAMES[key]);
+    await core('POST', '/api/users', { userId, displayName: NAMES[key] });
+    await core('POST', `/api/users/${userId}/roles`, { roleId: roles.get(role), orgUnitId, exception: null });
+    return username;
+  };
+  return {
+    run,
+    seller: await person('seller', 'Nhân viên bán hàng', branchA),
+    colleague: await person('colleague', 'Nhân viên bán hàng', branchA),
+    manager: await person('manager', 'Trưởng phòng kinh doanh', legalEntity),
+    deputy: await person('deputy', 'Trưởng phòng kinh doanh', legalEntity),
+    director: await person('director', 'Giám đốc', legalEntity),
+    outsider: await person('outsider', 'Nhân viên bán hàng', branchB),
+    chair: `GHE-${run}`,
+    table: `BAN-${run}`,
+    warehouse: `KHO-${run}`,
+  };
+}

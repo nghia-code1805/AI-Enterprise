@@ -1,15 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { MepBreadcrumb, MepNavMenu } from '@ui/shell';
 import { filter, map } from 'rxjs';
+import { InboxCount } from '../approvals/inbox-count';
 import { AuthService } from '../auth/auth.service';
 import { AppBootstrap } from '../bootstrap/app-bootstrap';
 import { SessionStore } from '../session/session.store';
 import { UpdatesService } from '../updates/updates.service';
 import { APP_MODULES } from './app-module';
 import { buildBreadcrumbs } from './breadcrumb';
-import { buildMenu } from './menu';
+import { buildMenu, workMenu } from './menu';
 
 /** `0193a000-0000-7000-8000-00000000000a` thành `0193a000…000a`: đủ để nhận ra tenant; mã đầy đủ ở `title`. */
 function shortTenant(id: string): string {
@@ -56,6 +57,15 @@ function shortTenant(id: string): string {
       @switch (session.status()) {
         @case ('ready') {
           <header class="mep-shell-header">
+            <button
+              type="button"
+              class="mep-button mep-button-secondary mep-shell-toggle"
+              aria-controls="mep-shell-side"
+              [attr.aria-expanded]="menuOpen()"
+              (click)="menuOpen.set(!menuOpen())"
+            >
+              Menu
+            </button>
             <a routerLink="/" class="mep-shell-brand">MEP</a>
             <span class="mep-shell-spacer"></span>
             @if (tenantLabel(); as tenant) {
@@ -70,7 +80,7 @@ function shortTenant(id: string): string {
             </div>
           }
           <div class="mep-shell-body">
-            <aside class="mep-shell-side">
+            <aside id="mep-shell-side" class="mep-shell-side" [class.mep-shell-side-open]="menuOpen()">
               <mep-nav-menu [items]="menu()" />
             </aside>
             <main class="mep-shell-main">
@@ -138,6 +148,25 @@ function shortTenant(id: string): string {
       flex: 1;
       min-width: 0;
     }
+    .mep-shell-toggle {
+      display: none;
+    }
+    @media (max-width: 767px) {
+      .mep-shell-toggle {
+        display: inline-block;
+      }
+      .mep-shell-tenant,
+      .mep-shell-side:not(.mep-shell-side-open) {
+        display: none;
+      }
+      .mep-shell-body {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .mep-shell-side {
+        flex: none;
+      }
+    }
   `,
 })
 export class Shell {
@@ -147,6 +176,7 @@ export class Shell {
   private readonly bootstrap = inject(AppBootstrap);
   private readonly router = inject(Router);
   private readonly modules = inject(APP_MODULES);
+  private readonly inbox = inject(InboxCount);
 
   protected readonly tenantLabel = computed(() => {
     const id = this.session.tenantId();
@@ -156,7 +186,10 @@ export class Shell {
     return this.session.tenantName() ?? shortTenant(id);
   });
 
-  protected readonly menu = computed(() => buildMenu(this.modules, this.session));
+  protected readonly menu = computed(() => [
+    ...workMenu(this.inbox.isApprover() ? this.inbox.text() : undefined),
+    ...buildMenu(this.modules, this.session),
+  ]);
 
   protected readonly crumbs = toSignal(
     this.router.events.pipe(
@@ -165,6 +198,9 @@ export class Shell {
     ),
     { initialValue: buildBreadcrumbs(this.router.routerState.snapshot.root) },
   );
+
+  /** Màn hình hẹp hơn 768 điểm: menu ẩn sau nút "Menu", chuyển trang xong thì tự đóng. Màn hình rộng luôn hiện menu. */
+  protected readonly menuOpen = linkedSignal({ source: this.crumbs, computation: () => false });
 
   /** Đăng xuất không xong (lỗi hoặc trang không chuyển): hiện lỗi thay vì kẹt "Đang đăng xuất". */
   protected readonly logoutFailed = computed(() => this.auth.logoutFailed());

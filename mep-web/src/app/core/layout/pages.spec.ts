@@ -5,7 +5,6 @@ import { AuthService } from '../auth/auth.service';
 import { AppBootstrap } from '../bootstrap/app-bootstrap';
 import { SessionStore } from '../session/session.store';
 import { ForbiddenPage } from './forbidden-page';
-import { HomePage } from './home-page';
 import { LoginErrorPage } from './login-error-page';
 import { NotFoundPage } from './not-found-page';
 
@@ -44,14 +43,6 @@ describe('trang tĩnh của shell', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
-
-  describe('trang chủ', () => {
-    it('có tiêu đề h1 và hướng dẫn chọn phân hệ', () => {
-      const page = render(HomePage);
-      expect(page.querySelector('h1')?.textContent).toContain('MEP');
-      expect(page.textContent).toContain('menu');
-    });
-  });
 
   describe('không có quyền', () => {
     it('phiên bình thường: báo không có quyền, có liên kết về trang chủ, không có nút tải lại', () => {

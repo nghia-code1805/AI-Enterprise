@@ -107,6 +107,33 @@ describe('UpdatesService', () => {
       req.flush(ok('7'));
     });
 
+    it('watchAny: một lần gọi cho mỗi phản hồi có gì đổi, kể cả reset; bên nghe lỗi không ảnh hưởng bên khác', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const any = vi.fn();
+      service.watchAny(() => {
+        throw new Error('hỏng');
+      });
+      const cancel = service.watchAny(any);
+      service.start();
+      expectPoll().flush(ok('1'));
+      expect(any).not.toHaveBeenCalled();
+      await tick(15_000);
+      const changes = [
+        { topic: 'a', ids: ['1'] },
+        { topic: 'b', ids: ['2'] },
+      ] as unknown as UpdatesResponse['changes'];
+      expectPoll().flush(ok('2', { changes }));
+      expect(any).toHaveBeenCalledTimes(1);
+      await tick(15_000);
+      expectPoll().flush(ok('3', { reset: true }));
+      expect(any).toHaveBeenCalledTimes(2);
+      cancel();
+      await tick(15_000);
+      expectPoll().flush(ok('4', { changes }));
+      expect(any).toHaveBeenCalledTimes(2);
+      vi.mocked(console.error).mockRestore();
+    });
+
     it('gắn SKIP_RETRY và SILENT_ERRORS cho request polling', () => {
       service.start();
       expectPoll().flush(ok('7'));

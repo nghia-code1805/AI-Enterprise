@@ -45,6 +45,8 @@ export interface MepColumn<T> {
   tags?: Readonly<Record<string, MepTagView>>;
   /** Chỉ cho `type: 'ref'`. */
   refKind?: LabelKind;
+  /** Chữ thay cho dấu gạch khi chưa có giá trị. Cần cho cột đầu của danh sách mở được chi tiết: chữ này là liên kết. */
+  emptyText?: string;
 }
 
 /** Trang (từ 0) và số dòng mỗi trang mà người dùng vừa chọn. */
@@ -88,6 +90,7 @@ interface ColumnView {
   dateMode: 'date' | 'datetime';
   tags: Readonly<Record<string, MepTagView>>;
   refKind: LabelKind | null;
+  emptyText: string | null;
 }
 
 const UNKNOWN_TAG: MepTagView = { label: 'Không rõ', tone: 'neutral' };
@@ -109,7 +112,9 @@ const isEmpty = (value: unknown): boolean => value === null || value === undefin
 function cellOf(column: ColumnView, value: unknown): CellView {
   const base = { raw: value, numeric: column.numeric, negative: false, invalid: false };
   if (isEmpty(value)) {
-    return { ...base, kind: 'empty', text: INVALID_PLACEHOLDER };
+    return column.emptyText === null
+      ? { ...base, kind: 'empty', text: INVALID_PLACEHOLDER }
+      : { ...base, kind: 'text', text: column.emptyText };
   }
   if (column.type === 'status') {
     return { ...base, kind: 'status', text: '' };
@@ -367,6 +372,7 @@ export class MepDataTable<T extends object> {
         dateMode: column.dateMode ?? 'date',
         tags: column.tags ?? {},
         refKind: column.refKind ?? null,
+        emptyText: column.emptyText ?? null,
       };
     }),
   );
