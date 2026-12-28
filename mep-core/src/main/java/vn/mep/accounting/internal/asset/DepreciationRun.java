@@ -114,6 +114,16 @@ public class DepreciationRun extends DocumentEntity {
         return "KH";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.depreciation";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng khấu hao. */
     @Override
     public BigDecimal approvalAmount() {

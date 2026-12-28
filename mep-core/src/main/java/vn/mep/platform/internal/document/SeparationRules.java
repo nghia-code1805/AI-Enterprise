@@ -17,6 +17,11 @@ final class SeparationRules {
 
     private SeparationRules() {}
 
+    /** Người lập không bao giờ duyệt chứng từ của mình, ở mọi mức tách nhiệm và kể cả bằng ngoại lệ. */
+    static boolean isCreator(DocumentRef ref, UUID approver) {
+        return approver.equals(ref.createdBy());
+    }
+
     /** Số cấp đã duyệt trong lượt trình hiện tại. */
     static int approvedLevels(List<DocumentEvent> history) {
         int count = 0;

@@ -108,6 +108,16 @@ public class ClosingRun extends DocumentEntity {
         return "KC";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.closing";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: giá trị tuyệt đối của lãi hoặc lỗ chuyển vào lợi nhuận chưa phân phối. */
     @Override
     public BigDecimal approvalAmount() {

@@ -33,6 +33,12 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cổng đòi đăng nhập hai lớp trong code nghiệp vụ | `StepUp` | `platform.kernel.StepUp` (cài ở `internal.security`) | platform |
 | Chữ người dùng gõ để tìm trong danh sách (`q`; không phân biệt dấu; ADR 0072) | `TextSearch` | hàm `plt.fold`, cột `search_text` của các danh mục | platform (`kernel`) |
 | Mã và tên của một bản ghi để hiện thay cho id (`GET /api/labels/{loại}`; ADR 0072) | `EntityLabel`, `LabelSource` | — | platform (`kernel`), mỗi module cài loại của mình |
+| Mục lục chứng từ (một dòng mỗi chứng từ của mọi module, chỉ để tra cứu; ADR 0073) | `DocumentIndexRow`, `DocumentIndexWriter` | `plt.document_index` | platform |
+| Mã chức năng của loại chứng từ (gốc của quyền xem, quyền duyệt) | `DocumentEntity.permissionBase()` | — | platform (`kernel`) |
+| Hàng chờ duyệt của tôi (`GET /api/approvals/inbox`) | `ApprovalInboxService`, `ApprovalInboxItem` | — | platform |
+| Việc chờ duyệt không phải chứng từ, do module góp vào hàng chờ | `ApprovalSource`, `ApprovalRequest` | — | platform (`kernel`), masterdata cài |
+| Trạng thái duyệt của một chứng từ đối với người xem, và lý do không duyệt được | `DocumentApproval`, `ApprovalBlocker` | — | platform |
+| Phạm vi đơn vị của một quyền (ADR 0074) | `DataScope`, `DataScopes` | — | platform (`kernel`) |
 | Việc gửi sang hệ thống ngoài qua integration-gateway và kết quả gateway ghi về (ADR 0049) | `IntegrationJob`, `IntegrationResult` | `plt.integration_job`, `plt.integration_result` | platform |
 | Cổng áp kết quả tích hợp của một loại việc, module nghiệp vụ cài (ADR 0049) | `IntegrationResultHandler` | — | platform (`kernel`) |
 | Cổng gọi nhà cung cấp hóa đơn điện tử ở gateway (ADR 0049) | `EInvoiceProvider` | — | integration-gateway |

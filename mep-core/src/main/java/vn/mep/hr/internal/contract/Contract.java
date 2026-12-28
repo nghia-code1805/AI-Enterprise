@@ -22,6 +22,7 @@ import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditRedacted;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
@@ -177,6 +178,16 @@ public class Contract extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "HDLD";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "hr.contract";
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.EMPLOYEE, employeeId);
     }
 
     @Override

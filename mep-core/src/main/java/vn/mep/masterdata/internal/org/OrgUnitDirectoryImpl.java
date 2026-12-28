@@ -1,11 +1,15 @@
 package vn.mep.masterdata.internal.org;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.internal.MasterStatus;
+import vn.mep.masterdata.internal.StockReferences;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 
 /** Cài {@link OrgUnitDirectory} cho {@code platform} (ADR 0028, mục 5): đơn vị có trong tenant hiện tại và đang dùng. */
@@ -13,9 +17,11 @@ import vn.mep.platform.kernel.OrgUnitDirectory;
 class OrgUnitDirectoryImpl implements OrgUnitDirectory {
 
     private final JdbcClient jdbc;
+    private final StockReferences stock;
 
-    OrgUnitDirectoryImpl(JdbcClient jdbc) {
+    OrgUnitDirectoryImpl(JdbcClient jdbc, StockReferences stock) {
         this.jdbc = jdbc;
+        this.stock = stock;
     }
 
     /**
@@ -53,5 +59,11 @@ class OrgUnitDirectoryImpl implements OrgUnitDirectory {
                 .param("code", code)
                 .query(UUID.class)
                 .optional();
+    }
+
+    @Transactional
+    @Override
+    public Map<UUID, Set<UUID>> withDescendants(Collection<UUID> rootIds) {
+        return stock.orgUnitsWithin(rootIds);
     }
 }

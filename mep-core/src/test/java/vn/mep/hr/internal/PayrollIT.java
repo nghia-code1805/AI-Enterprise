@@ -211,6 +211,17 @@ class PayrollIT {
         Reply waiting = act(staff, done, "submit", STAFF);
         assertThat(waiting.text("status")).as(waiting.body().toString()).isEqualTo("PENDING_APPROVAL");
         assertThat(inputs(waiting).text("code")).isEqualTo("MEP-PLT-DOCUMENT-INVALID-STATE");
+        // Hàng chờ chung thấy bảng lương nhưng không ai thấy số tiền, kể cả người xem được lương (TK-213).
+        Reply inbox = call(head, get("/api/approvals/inbox"), "hr.payroll:approve", "hr.salary:read");
+        assertThat(inbox.body().at("/items/0/type").asString()).isEqualTo("PAYROLL");
+        assertThat(inbox.body().at("/items/0/totalLevels").asInt()).isEqualTo(2);
+        assertThat(inbox.body().at("/items/0/amount").isNull()).isTrue();
+        assertThat(call(director, get("/api/approvals/inbox/count"), APPROVER)
+                        .body()
+                        .get("count")
+                        .asInt())
+                .as("chưa tới cấp của giám đốc")
+                .isZero();
         Reply half = act(head, waiting, "approve", APPROVER);
         assertThat(half.text("status")).as(half.body().toString()).isEqualTo("PENDING_APPROVAL");
         assertThat(act(head, half, "approve", APPROVER).text("code")).startsWith("MEP-PLT-");

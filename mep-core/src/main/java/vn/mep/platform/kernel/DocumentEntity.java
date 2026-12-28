@@ -136,6 +136,46 @@ public abstract class DocumentEntity extends TenantEntity {
     public abstract String numberPrefix();
 
     /**
+     * Mã chức năng của loại chứng từ, ví dụ {@code sales.order}: quyền xem là {@code <mã>:read}, quyền duyệt và trả về là
+     * {@code <mã>:approve} (ADR 0073). Mỗi lớp trả một hằng, trùng với mã ở {@code @PreAuthorize} của service.
+     */
+    public abstract String permissionBase();
+
+    /** Diễn giải ngắn cho danh sách chung; {@code null} khi loại chứng từ không có. */
+    public @Nullable String documentSummary() {
+        return null;
+    }
+
+    /** Khách hàng, nhà cung cấp, nhân viên hay mặt hàng chính của chứng từ; {@code null} khi không có. */
+    public @Nullable DocumentParty documentParty() {
+        return null;
+    }
+
+    /**
+     * Quyền phải có thêm mới thấy {@link #approvalAmount()} ở danh sách chung, ví dụ giá mua; {@code null} là không cần. Mỗi lớp trả
+     * một hằng.
+     */
+    public @Nullable String amountPermission() {
+        return null;
+    }
+
+    /**
+     * {@code true} khi {@link #approvalAmount()} là tiền lương: không chép vào mục lục và không hiện ở danh sách chung cho bất kỳ ai
+     * (TK-213). Mỗi lớp trả một hằng.
+     */
+    public boolean confidentialAmount() {
+        return false;
+    }
+
+    /**
+     * Duyệt chứng từ này đòi đăng nhập hai lớp dù quyền duyệt không đòi: mặc định là phiếu đảo. Chỉ để giao diện báo trước; service
+     * của module vẫn tự gọi {@link StepUp#require()}.
+     */
+    public boolean approvalNeedsStepUp() {
+        return reversalOfId != null;
+    }
+
+    /**
      * Nội dung được băm lúc ghi sổ (mục 12.2): một record hoặc {@code Map} gồm các cột nghiệp vụ và các dòng, theo thứ tự
      * dòng ổn định (ví dụ theo số dòng). Tuần tự hóa bằng JSON chuẩn tắc của lõi (khóa sắp theo chữ cái, {@code BigDecimal}
      * là chuỗi, ngày ISO-8601), nên thứ tự khai báo field không ảnh hưởng mã băm. Nên gồm số chứng từ ({@link #getDocNo()})

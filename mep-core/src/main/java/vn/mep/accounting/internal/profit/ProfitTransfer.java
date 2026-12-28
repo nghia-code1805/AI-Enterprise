@@ -90,6 +90,16 @@ public class ProfitTransfer extends DocumentEntity {
         return "CLN";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.profit-transfer";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng giá trị tuyệt đối của các dòng. */
     @Override
     public BigDecimal approvalAmount() {

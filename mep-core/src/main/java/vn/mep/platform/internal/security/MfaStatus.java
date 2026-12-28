@@ -20,6 +20,16 @@ public final class MfaStatus {
         this.enabled = enabled;
     }
 
+    /** Đăng nhập hai lớp đang bật; chỉ profile {@code dev} tắt được. */
+    public boolean enabled() {
+        return enabled.getAsBoolean();
+    }
+
+    /** Quyền này đòi đăng nhập hai lớp. */
+    public boolean requiresMfa(String permission) {
+        return catalog.requiresMfa(permission);
+    }
+
     /** Tắt hai lớp (chỉ dev) thì danh sách quyền rỗng: không màn hình nào phải hỏi. */
     public MfaResponse of(CurrentUser user, MepAuthenticationToken token) {
         if (!enabled.getAsBoolean()) {

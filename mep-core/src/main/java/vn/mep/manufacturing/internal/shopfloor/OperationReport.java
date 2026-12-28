@@ -81,6 +81,16 @@ public class OperationReport extends DocumentEntity {
     }
 
     @Override
+    public String permissionBase() {
+        return "manufacturing.operation-report";
+    }
+
+    @Override
+    public @Nullable String documentSummary() {
+        return note;
+    }
+
+    @Override
     public Object contentForHash() {
         Map<String, @Nullable Object> content = new LinkedHashMap<>();
         content.put("docNo", getDocNo());

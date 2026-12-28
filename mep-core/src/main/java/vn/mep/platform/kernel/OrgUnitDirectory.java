@@ -1,6 +1,9 @@
 package vn.mep.platform.kernel;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -28,4 +31,10 @@ public interface OrgUnitDirectory {
      * Dùng cho mẫu nhập ghi mã thay cho id (số dư đầu kỳ, ADR 0045); người gọi vẫn kiểm {@link #existsActive} trước khi ghi.
      */
     Optional<UUID> idByCode(String code);
+
+    /**
+     * Mỗi đơn vị trong {@code rootIds} kèm chính nó và mọi cấp dưới, ở mọi trạng thái, không khóa dòng: phạm vi của quyền giao theo đơn
+     * vị ({@link DataScopes}). Id không có trong tenant thì không có khóa.
+     */
+    Map<UUID, Set<UUID>> withDescendants(Collection<UUID> rootIds);
 }

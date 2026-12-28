@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
@@ -159,6 +160,21 @@ public class ProductionOrder extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "LSX";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "manufacturing.order";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.ITEM, itemId);
     }
 
     /** Lệnh không có giá trị tiền: luồng duyệt chọn theo loại chứng từ. */

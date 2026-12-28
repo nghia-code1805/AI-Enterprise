@@ -86,6 +86,16 @@ public class SampleVoucher extends DocumentEntity {
     }
 
     @Override
+    public String permissionBase() {
+        return "tst.voucher";
+    }
+
+    @Override
+    public String documentSummary() {
+        return code;
+    }
+
+    @Override
     public String approvalFlowType() {
         return isException() ? EXCEPTION_FLOW_TYPE : DOCUMENT_TYPE;
     }

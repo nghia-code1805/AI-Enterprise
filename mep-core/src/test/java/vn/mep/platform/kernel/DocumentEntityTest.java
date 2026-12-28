@@ -39,6 +39,11 @@ class DocumentEntityTest {
         }
 
         @Override
+        public String permissionBase() {
+            return "tst.fixture";
+        }
+
+        @Override
         public Object contentForHash() {
             return Map.of();
         }

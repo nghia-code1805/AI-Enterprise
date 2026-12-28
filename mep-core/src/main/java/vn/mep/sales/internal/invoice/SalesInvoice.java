@@ -27,6 +27,7 @@ import vn.mep.contracts.integration.EInvoiceIssued;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.sales.events.SalesInvoiceIssued;
 
@@ -234,6 +235,27 @@ public class SalesInvoice extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "HDB";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "sales.invoice";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.CUSTOMER, customerId);
+    }
+
+    /** Hóa đơn thay thế đảo một chứng từ đã ghi sổ nên đòi hai lớp ở mọi cấp (TK-161). */
+    @Override
+    public boolean approvalNeedsStepUp() {
+        return replacesId != null;
     }
 
     /** Giá trị chọn luồng duyệt: tổng thanh toán. */

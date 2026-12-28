@@ -1,6 +1,6 @@
 # Giao diện nghiệp vụ
 
-- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Phần 1a đã code xong; kế tiếp 1b.
+- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Phần 1a và 1b đã code xong; kế tiếp 1c.
 - **Nguồn:** nhóm C của [danh sách việc tồn](../viec-ton.md)
 
 ## Việc chính
@@ -24,3 +24,4 @@
 | 2026-12-28 | Soát API và khung giao diện, viết bản yêu cầu với 22 điểm cần chốt. Phát hiện lõi chưa lọc chứng từ theo đơn vị khi xem, lệch đặc tả mục 10.1. Người dùng chốt cả 22 điểm theo đề xuất |
 | 2026-12-28 | Viết ADR 0072–0074 và thiết kế C1 lát 1 (18 quyết định TK-206…TK-223). Thử tìm không dấu trên PostgreSQL 17: 50.000 mặt hàng khoảng 18 ms. Phát hiện năm phân hệ chưa kiểm đơn vị cả khi ghi. Người dùng duyệt cả 18 quyết định |
 | 2026-12-28 | Code phần 1a của lát 1: tìm theo chữ không phân biệt dấu ở bảy danh mục, đơn bán, báo giá; `GET /api/labels/{loại}`; `/api/me` nêu quyền cần hai lớp. 1.296 test đơn vị và 1.478 test tích hợp qua, bỏ qua 1 (`ReportSpeedIT`); chạy thử bản đóng gói và nâng cấp với 20.000 khách hàng qua |
+| 2026-12-28 | Code phần 1b của lát 1: mục lục chứng từ `plt.document_index`, hàng chờ duyệt (36 loại chứng từ, năm việc của danh mục), chứng từ của tôi, trạng thái duyệt của từng chứng từ. Hàng chờ và nút duyệt được so với kết quả bấm duyệt thật ở 11 kiểu người, sáu tình trạng. 1.302 test đơn vị và 1.500 test tích hợp, 0 hỏng, bỏ qua 1 (`ReportSpeedIT`); chạy thử bản đóng gói qua; nâng cấp từ 1a với 3.000 phiếu cũ: tất cả vào mục lục, đúng số liệu |

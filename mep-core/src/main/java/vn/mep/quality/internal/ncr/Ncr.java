@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.platform.kernel.SeparationLevel;
 
@@ -104,6 +105,21 @@ public class Ncr extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "NCR";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "quality.ncr";
+    }
+
+    @Override
+    public String documentSummary() {
+        return defect;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.ITEM, itemId);
     }
 
     @Override

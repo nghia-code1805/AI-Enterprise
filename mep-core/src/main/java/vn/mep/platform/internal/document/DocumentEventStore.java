@@ -1,8 +1,14 @@
 package vn.mep.platform.internal.document;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -52,6 +58,28 @@ class DocumentEventStore {
                 .update();
     }
 
+    /** Lịch sử của nhiều chứng từ cùng loại hoặc khác loại, mỗi chứng từ theo thứ tự ghi; chứng từ chưa có dòng nào thì không có khóa. */
+    Map<UUID, List<DocumentEvent>> histories(Collection<String> documentTypes, Collection<UUID> documentIds) {
+        Map<UUID, List<DocumentEvent>> histories = new HashMap<>();
+        if (documentIds.isEmpty()) {
+            return histories;
+        }
+        jdbc.sql("""
+                        select document_id, action, level_no, actor_id, occurred_at, comment, separation_exception
+                        from plt.document_event
+                        where document_type in (:types) and document_id in (:documents)
+                        order by seq
+                        """)
+                .param("types", documentTypes)
+                .param("documents", documentIds)
+                .query(rs -> {
+                    histories
+                            .computeIfAbsent(rs.getObject("document_id", UUID.class), id -> new ArrayList<>())
+                            .add(read(rs));
+                });
+        return histories;
+    }
+
     /** Lịch sử của một chứng từ theo thứ tự ghi. */
     List<DocumentEvent> history(String documentType, UUID documentId) {
         return jdbc.sql("""
@@ -62,17 +90,19 @@ class DocumentEventStore {
                         """)
                 .param("type", documentType)
                 .param("document", documentId)
-                .query((rs, rowNum) -> {
-                    int level = rs.getInt("level_no");
-                    @Nullable Integer levelNo = rs.wasNull() ? null : level;
-                    return new DocumentEvent(
-                            DocumentAction.valueOf(rs.getString("action")),
-                            levelNo,
-                            rs.getObject("actor_id", UUID.class),
-                            rs.getTimestamp("occurred_at").toInstant(),
-                            rs.getString("comment"),
-                            rs.getBoolean("separation_exception"));
-                })
+                .query((rs, rowNum) -> read(rs))
                 .list();
+    }
+
+    private static DocumentEvent read(ResultSet rs) throws SQLException {
+        int level = rs.getInt("level_no");
+        @Nullable Integer levelNo = rs.wasNull() ? null : level;
+        return new DocumentEvent(
+                DocumentAction.valueOf(rs.getString("action")),
+                levelNo,
+                rs.getObject("actor_id", UUID.class),
+                rs.getTimestamp("occurred_at").toInstant(),
+                rs.getString("comment"),
+                rs.getBoolean("separation_exception"));
     }
 }

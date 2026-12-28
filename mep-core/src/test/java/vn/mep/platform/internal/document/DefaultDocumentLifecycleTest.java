@@ -684,6 +684,11 @@ class DefaultDocumentLifecycleTest {
             return next(approveOutcomes);
         }
 
+        @Override
+        public ApprovalFlows load(Set<String> flowTypes) {
+            return ApprovalStep::withoutFlow;
+        }
+
         private static ApprovalOutcome next(Deque<ApprovalOutcome> outcomes) {
             ApprovalOutcome outcome = outcomes.poll();
             return outcome == null ? ApprovalOutcome.PENDING : outcome;
@@ -712,6 +717,11 @@ class DefaultDocumentLifecycleTest {
         @Override
         public String numberPrefix() {
             return "FX";
+        }
+
+        @Override
+        public String permissionBase() {
+            return "tst.fixture";
         }
 
         @Override

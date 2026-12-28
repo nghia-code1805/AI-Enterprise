@@ -21,4 +21,4 @@ Lập lịch chi tiết (APS), kho nâng cao (WMS), quản lý vòng đời sả
 
 > Bảng `system_account` của `acc` là bảng dùng chung mọi tenant (không có `tenant_id`, ứng dụng chỉ đọc): danh mục tài khoản theo Thông tư 99 (Phụ lục II), mỗi số hiệu một dòng, đổi bằng migration. Bảng `account` là tài khoản chi tiết của từng tenant, mở dưới một tài khoản cấp 1 của danh mục ([ADR 0029](../adr/0029-he-thong-tai-khoan-tt99.md)).
 
-> Bảng `plt` còn có thêm (nêu ở các mục khác): `permission, role_permission, user_role, approval_flow_level, document_event` ([mục 10](10-phan-quyen.md)), `outbox_event` ([mục 9.4](09-kien-truc.md#94-luồng-sự-kiện--bút-toán-hàng-đợi-nằm-trong-postgresql)), `import_batch` ([mục 11](11-so-du-dau-ky.md)).
+> Bảng `plt` còn có thêm (nêu ở các mục khác): `permission, role_permission, user_role, approval_flow_level, document_event` ([mục 10](10-phan-quyen.md)), `document_index` ([ADR 0073](../adr/0073-muc-luc-chung-tu-va-hang-cho-duyet.md)), `outbox_event` ([mục 9.4](09-kien-truc.md#94-luồng-sự-kiện--bút-toán-hàng-đợi-nằm-trong-postgresql)), `import_batch` ([mục 11](11-so-du-dau-ky.md)).

@@ -70,6 +70,7 @@ import vn.mep.testsupport.sample.SampleVoucherApprovedHandler;
             "mep.jobs.integration-dispatch.lock-at-least-for=PT0S",
             "mep.jobs.integration-results.lock-at-least-for=PT0S",
             "mep.jobs.document-integrity.lock-at-least-for=PT0S",
+            "mep.jobs.document-index-check.lock-at-least-for=PT0S",
             "mep.jobs.outbox-purge.lock-at-least-for=PT0S",
             "mep.jobs.change-feed-purge.lock-at-least-for=PT0S"
         })

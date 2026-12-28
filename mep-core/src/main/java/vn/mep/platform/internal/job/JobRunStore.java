@@ -48,6 +48,15 @@ public class JobRunStore {
         return id;
     }
 
+    /** Job này đã có lần chạy thành công còn lưu vết. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public boolean hasSucceeded(String jobName) {
+        return jdbc.sql("select exists (select 1 from plt.job_run where job_name = :job and status = 'SUCCEEDED')")
+                .param("job", jobName)
+                .query(Boolean.class)
+                .single();
+    }
+
     /** Đánh dấu lần chạy {@code SUCCEEDED} kèm số dòng hay việc đã xử lý. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void succeed(UUID id, Instant finishedAt, long processedCount) {

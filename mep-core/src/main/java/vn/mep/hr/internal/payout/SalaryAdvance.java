@@ -113,6 +113,22 @@ public class SalaryAdvance extends DocumentEntity {
     }
 
     @Override
+    public String permissionBase() {
+        return "hr.salary-advance";
+    }
+
+    @Override
+    public @Nullable String documentSummary() {
+        return note;
+    }
+
+    /** Tiền lương: không lên danh sách chung (TK-213). */
+    @Override
+    public boolean confidentialAmount() {
+        return true;
+    }
+
+    @Override
     public BigDecimal approvalAmount() {
         return total();
     }

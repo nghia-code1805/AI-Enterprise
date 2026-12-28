@@ -643,6 +643,143 @@
         ],
         "type" : "string"
       },
+      "ApprovalBlocker" : {
+        "enum" : [
+          "PERMISSION",
+          "SCOPE",
+          "SELF",
+          "OTHER_LEVEL",
+          "EDITED",
+          "SUBMITTED",
+          "RETURNED",
+          "FLOW_MISSING",
+          "ROLE"
+        ],
+        "type" : "string"
+      },
+      "ApprovalInbox" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ApprovalInboxItem"
+            },
+            "type" : "array"
+          },
+          "more" : {
+            "type" : "boolean"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "more",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "ApprovalInboxCount" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "more" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "count",
+          "more"
+        ],
+        "type" : "object"
+      },
+      "ApprovalInboxItem" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "currentLevel" : {
+            "format" : "int32",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "party" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/DocumentParty"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "requestedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "requestedBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "totalLevels" : {
+            "format" : "int32",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "currentLevel",
+          "docDate",
+          "id",
+          "orgUnitId",
+          "party",
+          "requestedAt",
+          "requestedBy",
+          "summary",
+          "totalLevels",
+          "type"
+        ],
+        "type" : "object"
+      },
       "AssetAcquisitionApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -6118,6 +6255,88 @@
         ],
         "type" : "string"
       },
+      "DocumentApproval" : {
+        "properties" : {
+          "blockedReason" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/ApprovalBlocker"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "canApprove" : {
+            "type" : "boolean"
+          },
+          "canReturn" : {
+            "type" : "boolean"
+          },
+          "createdBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "currentLevel" : {
+            "format" : "int32",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "exceptionAllowed" : {
+            "type" : "boolean"
+          },
+          "levelRoleName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "mfaRequired" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "submittedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "submittedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "totalLevels" : {
+            "format" : "int32",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "blockedReason",
+          "canApprove",
+          "canReturn",
+          "createdBy",
+          "currentLevel",
+          "exceptionAllowed",
+          "levelRoleName",
+          "mfaRequired",
+          "status",
+          "submittedAt",
+          "submittedBy",
+          "totalLevels"
+        ],
+        "type" : "object"
+      },
       "DocumentHistoryEntry" : {
         "properties" : {
           "action" : {
@@ -6196,6 +6415,22 @@
           "documentType",
           "id",
           "storedHash"
+        ],
+        "type" : "object"
+      },
+      "DocumentParty" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "kind"
         ],
         "type" : "object"
       },
@@ -14188,6 +14423,102 @@
         ],
         "type" : "object"
       },
+      "MyDocument" : {
+        "properties" : {
+          "amount" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "party" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/DocumentParty"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "returnComment" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "returnedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "returnedBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "submittedAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "summary" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "docDate",
+          "id",
+          "orgUnitId",
+          "party",
+          "returnComment",
+          "returnedAt",
+          "returnedBy",
+          "submittedAt",
+          "summary",
+          "type",
+          "updatedAt"
+        ],
+        "type" : "object"
+      },
+      "MyDocumentState" : {
+        "enum" : [
+          "DRAFT",
+          "RETURNED",
+          "PENDING"
+        ],
+        "type" : "string"
+      },
       "NcrApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -18058,6 +18389,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/MrpSuggestionView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultMyDocument" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MyDocument"
             },
             "type" : "array"
           },
@@ -38342,6 +38707,78 @@
         ]
       }
     },
+    "/api/approvals/inbox" : {
+      "get" : {
+        "operationId" : "approvalInbox",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "limit",
+            "required" : false,
+            "schema" : {
+              "default" : 50,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalInbox"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "approval-inbox-controller"
+        ]
+      }
+    },
+    "/api/approvals/inbox/count" : {
+      "get" : {
+        "operationId" : "approvalInboxCount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalInboxCount"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "approval-inbox-controller"
+        ]
+      }
+    },
     "/api/asset-acquisitions" : {
       "get" : {
         "operationId" : "list_79",
@@ -46462,6 +46899,103 @@
         },
         "tags" : [
           "document-integrity-controller"
+        ]
+      }
+    },
+    "/api/documents/mine" : {
+      "get" : {
+        "operationId" : "myDocuments",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "state",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/MyDocumentState"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultMyDocument"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "document-directory-controller"
+        ]
+      }
+    },
+    "/api/documents/{type}/{id}/approval" : {
+      "get" : {
+        "operationId" : "documentApproval",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "type",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentApproval"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "document-directory-controller"
         ]
       }
     },

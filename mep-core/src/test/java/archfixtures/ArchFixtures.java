@@ -1126,6 +1126,11 @@ public final class ArchFixtures {
         }
 
         @Override
+        public String permissionBase() {
+            return "tst.fixture";
+        }
+
+        @Override
         public Object contentForHash() {
             return Map.of();
         }
@@ -1191,6 +1196,11 @@ public final class ArchFixtures {
         }
 
         @Override
+        public String permissionBase() {
+            return "tst.fixture";
+        }
+
+        @Override
         public Object contentForHash() {
             return Map.of();
         }
@@ -1214,6 +1224,11 @@ public final class ArchFixtures {
         @Override
         public String numberPrefix() {
             return "FX";
+        }
+
+        @Override
+        public String permissionBase() {
+            return "tst.fixture";
         }
 
         @Override

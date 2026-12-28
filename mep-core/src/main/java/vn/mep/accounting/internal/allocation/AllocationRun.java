@@ -114,6 +114,16 @@ public class AllocationRun extends DocumentEntity {
         return "PBCP";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.allocation";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng phân bổ. */
     @Override
     public BigDecimal approvalAmount() {

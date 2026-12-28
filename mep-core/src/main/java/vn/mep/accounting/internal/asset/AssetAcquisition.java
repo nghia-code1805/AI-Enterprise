@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
@@ -163,6 +164,21 @@ public class AssetAcquisition extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "TSCD";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "accounting.asset-acquisition";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.SUPPLIER, supplierId);
     }
 
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng thanh toán cho nhà cung cấp (nguyên giá cộng thuế). */

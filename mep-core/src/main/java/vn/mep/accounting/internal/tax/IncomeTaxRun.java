@@ -143,6 +143,16 @@ public class IncomeTaxRun extends DocumentEntity {
         return "TNDN";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.income-tax";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: giá trị tuyệt đối của số ghi kỳ này. */
     @Override
     public BigDecimal approvalAmount() {

@@ -112,6 +112,21 @@ public class CostingRun extends DocumentEntity {
         return "GT";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.costing";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public String amountPermission() {
+        return "accounting.costing:read";
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng giá thành cộng phần vượt mức vào giá vốn. */
     @Override
     public BigDecimal approvalAmount() {

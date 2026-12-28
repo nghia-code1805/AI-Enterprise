@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.document;
 
+import java.util.Set;
 import java.util.UUID;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.DocumentErrorCode;
@@ -19,8 +20,12 @@ final class SingleStepApprovalFlowResolver implements ApprovalFlowResolver {
     @Override
     public ApprovalOutcome onApprove(DocumentRef ref, UUID approverId) {
         requireNoConfiguredFlowNeeded(ref);
-        // Một cấp mặc định cộng các cấp thêm của chứng từ (ADR 0036): cấp đang chờ là currentLevel().
-        return ref.currentLevel() > ref.extraLevels() ? ApprovalOutcome.APPROVED : ApprovalOutcome.PENDING;
+        return ApprovalStep.withoutFlow(ref).isLast() ? ApprovalOutcome.APPROVED : ApprovalOutcome.PENDING;
+    }
+
+    @Override
+    public ApprovalFlows load(Set<String> flowTypes) {
+        return ApprovalStep::withoutFlow;
     }
 
     /** Không có bộ chọn luồng cấu hình được nên chứng từ đòi luồng đã cấu hình không đi tiếp được. */

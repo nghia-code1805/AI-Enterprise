@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.platform.kernel.SeparationLevel;
 
@@ -110,6 +111,27 @@ public class LeaveRequest extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "DNP";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "hr.leave";
+    }
+
+    @Override
+    public @Nullable String documentSummary() {
+        return reason;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.EMPLOYEE, employeeId);
+    }
+
+    /** Đơn hủy nghỉ phép duyệt như đơn thường, không đòi hai lớp. */
+    @Override
+    public boolean approvalNeedsStepUp() {
+        return false;
     }
 
     /** Đơn nghỉ không mang tiền, kho hay sổ sách: chỉ người lập không được duyệt (ADR 0022). */

@@ -164,7 +164,7 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
         // Mục 10.3: người lập không tự duyệt, kể cả khi dùng ngoại lệ. Chặn trước khi hỏi luồng duyệt để không ghi bước
         // duyệt
         // của người không có quyền.
-        if (approver.userId().equals(base.createdBy())) {
+        if (SeparationRules.isCreator(base, approver.userId())) {
             throw new BusinessException(
                     DocumentErrorCode.SELF_APPROVAL,
                     "Người lập chứng từ không được tự duyệt chứng từ của mình. Hãy nhờ người khác duyệt.");
@@ -363,7 +363,7 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
      *
      * @throws IllegalStateException khi chứng từ chưa lưu, hoặc thuộc tenant khác tenant của phiên
      */
-    private static DocumentRef refOf(DocumentEntity document) {
+    static DocumentRef refOf(DocumentEntity document) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID owner = document.getTenantId();
         if (owner != null && !owner.equals(tenantId)) {

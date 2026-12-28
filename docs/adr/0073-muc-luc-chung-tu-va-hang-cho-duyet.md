@@ -33,3 +33,10 @@ Phương án đã loại:
 - Mất: mỗi lần lưu chứng từ thêm một lần ghi.
 - Câu SQL sửa thẳng bảng chứng từ không cập nhật mục lục cho tới lượt so ban đêm. Quy tắc hiện nay đã cấm cách sửa đó.
 - Số tiền của tạm ứng lương và bảng lương không chép vào mục lục.
+
+## Cập nhật 2026-12-28 (khi code)
+
+- Khóa chính của `plt.document_index` là id của chứng từ, theo quy ước mỗi bảng một cột `id uuid`.
+- Lần nạp chứng từ cũ tự chạy khi core-worker mới khởi động lần đầu, không chờ tới đêm.
+- Số tiền lương (bảng lương, tạm ứng) không được chép vào mục lục.
+- Hàng chờ và nút duyệt đã lọc theo phạm vi đơn vị của quyền duyệt. Việc lõi từ chối khi bấm duyệt ngoài phạm vi làm theo ADR 0074.

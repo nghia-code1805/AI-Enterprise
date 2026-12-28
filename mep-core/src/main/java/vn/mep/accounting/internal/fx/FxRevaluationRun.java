@@ -119,6 +119,16 @@ public class FxRevaluationRun extends DocumentEntity {
         return "DGNT";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.fx-revaluation";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng chênh lệch tuyệt đối (lãi cộng lỗ). */
     @Override
     public BigDecimal approvalAmount() {

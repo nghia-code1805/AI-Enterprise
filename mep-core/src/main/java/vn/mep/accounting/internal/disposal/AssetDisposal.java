@@ -130,6 +130,16 @@ public class AssetDisposal extends DocumentEntity {
         return "GGTS";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.asset-disposal";
+    }
+
+    @Override
+    public String documentSummary() {
+        return reason;
+    }
+
     /** Giá trị chọn luồng duyệt: tổng giá trị ban đầu, vì máy đã khấu hao hết vẫn có thể bán được nhiều tiền. */
     @Override
     public BigDecimal approvalAmount() {

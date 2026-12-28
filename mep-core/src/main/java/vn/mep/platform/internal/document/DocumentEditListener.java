@@ -25,6 +25,9 @@ import vn.mep.platform.kernel.TenantEntity;
  *       cột do vòng đời giữ ({@code status}, số chứng từ, hạn lưu, mã băm) cũng không ghi, nếu không người nạp chứng từ bằng
  *       khóa tăng phiên bản hoặc người duyệt sẽ bị tính là người đã sửa.</li>
  * </ul>
+ * Cùng listener này báo mục lục chứng từ ({@link DocumentIndexWriter}, ADR 0073) mỗi khi chứng từ được thêm, sửa, xóa hoặc dòng của nó
+ * đổi, kể cả thay đổi do vòng đời.
+ * <p>
  * Là listener "post" như {@code AuditEventListener}: chạy trong lúc flush, chỉ gom; {@link DocumentEditWriter} ghi.
  */
 final class DocumentEditListener implements PostInsertEventListener, PostUpdateEventListener, PostDeleteEventListener {
@@ -34,10 +37,12 @@ final class DocumentEditListener implements PostInsertEventListener, PostUpdateE
             Set.of("version", "updatedAt", "updatedBy", "status", "docNo", "retentionUntil", "contentHash");
 
     private final DocumentEditWriter writer;
+    private final DocumentIndexWriter index;
     private final Clock clock;
 
-    DocumentEditListener(DocumentEditWriter writer, Clock clock) {
+    DocumentEditListener(DocumentEditWriter writer, DocumentIndexWriter index, Clock clock) {
         this.writer = writer;
+        this.index = index;
         this.clock = clock;
     }
 
@@ -45,6 +50,8 @@ final class DocumentEditListener implements PostInsertEventListener, PostUpdateE
     public void onPostInsert(PostInsertEvent event) {
         if (event.getEntity() instanceof DocumentLine line) {
             record(event.getSession(), event.getEntity(), line);
+        } else if (event.getEntity() instanceof DocumentEntity document) {
+            index.saved(event.getSession(), document);
         }
     }
 
@@ -53,15 +60,18 @@ final class DocumentEditListener implements PostInsertEventListener, PostUpdateE
         Object entity = event.getEntity();
         if (entity instanceof DocumentLine line) {
             record(event.getSession(), entity, line);
-        } else if (entity instanceof DocumentEntity document && changesContent(event)) {
-            writer.enqueue(
-                    event.getSession(),
-                    new DocumentEditWriter.Edit(
-                            tenantOf(document),
-                            document.documentType(),
-                            document.requireId(),
-                            actorId(),
-                            clock.instant()));
+        } else if (entity instanceof DocumentEntity document) {
+            index.saved(event.getSession(), document);
+            if (changesContent(event)) {
+                writer.enqueue(
+                        event.getSession(),
+                        new DocumentEditWriter.Edit(
+                                tenantOf(document),
+                                document.documentType(),
+                                document.requireId(),
+                                actorId(),
+                                clock.instant()));
+            }
         }
     }
 
@@ -69,6 +79,8 @@ final class DocumentEditListener implements PostInsertEventListener, PostUpdateE
     public void onPostDelete(PostDeleteEvent event) {
         if (event.getEntity() instanceof DocumentLine line) {
             record(event.getSession(), event.getEntity(), line);
+        } else if (event.getEntity() instanceof DocumentEntity document) {
+            index.deleted(event.getSession(), document);
         }
     }
 
@@ -79,6 +91,7 @@ final class DocumentEditListener implements PostInsertEventListener, PostUpdateE
 
     private void record(
             org.hibernate.engine.spi.SharedSessionContractImplementor session, Object entity, DocumentLine line) {
+        index.lineChanged(session, line);
         writer.enqueue(
                 session,
                 new DocumentEditWriter.Edit(

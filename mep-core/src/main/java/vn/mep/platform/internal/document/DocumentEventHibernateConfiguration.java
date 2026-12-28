@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.document;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class DocumentEventHibernateConfiguration {
 
+    /** Danh sách loại chứng từ cho hàng chờ, trạng thái duyệt và việc so mục lục. */
+    @Bean
+    DocumentTypeCatalog documentTypeCatalog(EntityManagerFactory entityManagerFactory) {
+        return new DocumentTypeCatalog(entityManagerFactory.getMetamodel());
+    }
+
     @Bean
     HibernatePropertiesCustomizer documentEditHibernatePropertiesCustomizer(Clock clock) {
         Integrator integrator = new Integrator() {
@@ -30,7 +37,8 @@ class DocumentEventHibernateConfiguration {
             public void integrate(
                     Metadata metadata, BootstrapContext bootstrapContext, SessionFactoryImplementor sessionFactory) {
                 EventListenerRegistry registry = sessionFactory.getEventListenerRegistry();
-                DocumentEditListener listener = new DocumentEditListener(new DocumentEditWriter(), clock);
+                DocumentEditListener listener =
+                        new DocumentEditListener(new DocumentEditWriter(), new DocumentIndexWriter(), clock);
                 registry.appendListeners(EventType.POST_INSERT, listener);
                 registry.appendListeners(EventType.POST_UPDATE, listener);
                 registry.appendListeners(EventType.POST_DELETE, listener);

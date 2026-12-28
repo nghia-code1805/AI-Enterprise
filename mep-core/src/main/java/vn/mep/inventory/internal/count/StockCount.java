@@ -78,6 +78,16 @@ public class StockCount extends DocumentEntity {
     }
 
     @Override
+    public String permissionBase() {
+        return "inventory.stock-count";
+    }
+
+    @Override
+    public @Nullable String documentSummary() {
+        return note;
+    }
+
+    @Override
     public boolean requiresConfiguredFlow() {
         return true;
     }

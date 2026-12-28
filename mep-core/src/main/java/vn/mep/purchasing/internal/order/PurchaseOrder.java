@@ -19,6 +19,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
@@ -124,6 +125,26 @@ public class PurchaseOrder extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "DMH";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "purchasing.order";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.SUPPLIER, supplierId);
+    }
+
+    @Override
+    public String amountPermission() {
+        return "purchasing.price:read";
     }
 
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng sau thuế (M-3). */

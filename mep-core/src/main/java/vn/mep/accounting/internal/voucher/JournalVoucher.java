@@ -80,6 +80,16 @@ public class JournalVoucher extends DocumentEntity {
         return "PKT";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.journal";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng Nợ của phiếu. */
     @Override
     public BigDecimal approvalAmount() {

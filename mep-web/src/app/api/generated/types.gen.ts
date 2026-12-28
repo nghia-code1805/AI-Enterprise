@@ -142,6 +142,33 @@ export type AnnualTaxView = {
 
 export type AppUserStatus = 'ACTIVE' | 'DISABLED';
 
+export type ApprovalBlocker = 'PERMISSION' | 'SCOPE' | 'SELF' | 'OTHER_LEVEL' | 'EDITED' | 'SUBMITTED' | 'RETURNED' | 'FLOW_MISSING' | 'ROLE';
+
+export type ApprovalInbox = {
+    items: Array<ApprovalInboxItem>;
+    more: boolean;
+    total: number;
+};
+
+export type ApprovalInboxCount = {
+    count: number;
+    more: boolean;
+};
+
+export type ApprovalInboxItem = {
+    amount: string | null;
+    currentLevel: number | null;
+    docDate: string | null;
+    id: string;
+    orgUnitId: string | null;
+    party: DocumentParty | null;
+    requestedAt: string;
+    requestedBy: string;
+    summary: string | null;
+    totalLevels: number | null;
+    type: string;
+};
+
 export type AssetAcquisitionApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -1349,6 +1376,21 @@ export type DisposalInvoiceType = 'SALES_INVOICE' | 'SUPPLIER_INVOICE';
 
 export type Disposition = 'RETURN_TO_SUPPLIER' | 'REWORK' | 'SCRAP' | 'ACCEPT_AS_IS';
 
+export type DocumentApproval = {
+    blockedReason: ApprovalBlocker | null;
+    canApprove: boolean;
+    canReturn: boolean;
+    createdBy: string;
+    currentLevel: number | null;
+    exceptionAllowed: boolean;
+    levelRoleName: string | null;
+    mfaRequired: boolean;
+    status: DocumentStatus;
+    submittedAt: string | null;
+    submittedBy: string | null;
+    totalLevels: number | null;
+};
+
 export type DocumentHistoryEntry = {
     action: Action;
     actorId: string;
@@ -1366,6 +1408,11 @@ export type DocumentIntegrityIssue = {
     documentType: string;
     id: string;
     storedHash: string;
+};
+
+export type DocumentParty = {
+    id: string;
+    kind: string;
 };
 
 export type DocumentStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'POSTED';
@@ -3066,6 +3113,23 @@ export type MrpSuggestionView = {
     status: SuggestionStatus;
 };
 
+export type MyDocument = {
+    amount: string | null;
+    docDate: string;
+    id: string;
+    orgUnitId: string;
+    party: DocumentParty | null;
+    returnComment: string | null;
+    returnedAt: string | null;
+    returnedBy: string | null;
+    submittedAt: string | null;
+    summary: string | null;
+    type: string;
+    updatedAt: string;
+};
+
+export type MyDocumentState = 'DRAFT' | 'RETURNED' | 'PENDING';
+
 export type NcrApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -3956,6 +4020,14 @@ export type PageResultMrpRunSummaryView = {
 
 export type PageResultMrpSuggestionView = {
     items: Array<MrpSuggestionView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultMyDocument = {
+    items: Array<MyDocument>;
     page: number;
     size: number;
     totalItems: number;
@@ -8729,6 +8801,58 @@ export type Update75Responses = {
 
 export type Update75Response = Update75Responses[keyof Update75Responses];
 
+export type ApprovalInboxData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+    };
+    url: '/api/approvals/inbox';
+};
+
+export type ApprovalInboxErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ApprovalInboxError = ApprovalInboxErrors[keyof ApprovalInboxErrors];
+
+export type ApprovalInboxResponses = {
+    /**
+     * OK
+     */
+    200: ApprovalInbox;
+};
+
+export type ApprovalInboxResponse = ApprovalInboxResponses[keyof ApprovalInboxResponses];
+
+export type ApprovalInboxCountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/approvals/inbox/count';
+};
+
+export type ApprovalInboxCountErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ApprovalInboxCountError = ApprovalInboxCountErrors[keyof ApprovalInboxCountErrors];
+
+export type ApprovalInboxCountResponses = {
+    /**
+     * OK
+     */
+    200: ApprovalInboxCount;
+};
+
+export type ApprovalInboxCountResponse = ApprovalInboxCountResponses[keyof ApprovalInboxCountResponses];
+
 export type List79Data = {
     body?: never;
     path?: never;
@@ -13206,6 +13330,62 @@ export type Issues1Responses = {
 };
 
 export type Issues1Response = Issues1Responses[keyof Issues1Responses];
+
+export type MyDocumentsData = {
+    body?: never;
+    path?: never;
+    query: {
+        state: MyDocumentState;
+        pageQuery: PageQuery;
+    };
+    url: '/api/documents/mine';
+};
+
+export type MyDocumentsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type MyDocumentsError = MyDocumentsErrors[keyof MyDocumentsErrors];
+
+export type MyDocumentsResponses = {
+    /**
+     * OK
+     */
+    200: PageResultMyDocument;
+};
+
+export type MyDocumentsResponse = MyDocumentsResponses[keyof MyDocumentsResponses];
+
+export type DocumentApprovalData = {
+    body?: never;
+    path: {
+        type: string;
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{type}/{id}/approval';
+};
+
+export type DocumentApprovalErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type DocumentApprovalError = DocumentApprovalErrors[keyof DocumentApprovalErrors];
+
+export type DocumentApprovalResponses = {
+    /**
+     * OK
+     */
+    200: DocumentApproval;
+};
+
+export type DocumentApprovalResponse = DocumentApprovalResponses[keyof DocumentApprovalResponses];
 
 export type List62Data = {
     body?: never;

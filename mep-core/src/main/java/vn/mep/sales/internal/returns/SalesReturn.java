@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.sales.events.SalesReturned;
 import vn.mep.sales.internal.invoice.EInvoiceStatus;
@@ -142,6 +143,21 @@ public class SalesReturn extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "TL";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "sales.return";
+    }
+
+    @Override
+    public String documentSummary() {
+        return reason;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.CUSTOMER, customerId);
     }
 
     /** Giá trị chọn luồng duyệt: tổng giảm. */

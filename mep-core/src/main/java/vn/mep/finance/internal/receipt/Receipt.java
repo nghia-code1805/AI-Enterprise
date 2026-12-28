@@ -23,6 +23,7 @@ import vn.mep.finance.events.CustomerPaymentReceived;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
@@ -156,6 +157,24 @@ public class Receipt extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "PT";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "finance.receipt";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public @Nullable DocumentParty documentParty() {
+        if (customerId != null) {
+            return new DocumentParty(DocumentParty.CUSTOMER, customerId);
+        }
+        return supplierId == null ? null : new DocumentParty(DocumentParty.SUPPLIER, supplierId);
     }
 
     /** Giá trị chọn luồng duyệt theo hạn mức: số tiền thu. */

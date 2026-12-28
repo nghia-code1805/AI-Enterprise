@@ -25,6 +25,7 @@ import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
@@ -199,6 +200,24 @@ public class Payment extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "PC";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "finance.payment";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public @Nullable DocumentParty documentParty() {
+        if (supplierId != null) {
+            return new DocumentParty(DocumentParty.SUPPLIER, supplierId);
+        }
+        return customerId == null ? null : new DocumentParty(DocumentParty.CUSTOMER, customerId);
     }
 
     /** Giá trị chọn luồng duyệt theo hạn mức: số tiền chi. */

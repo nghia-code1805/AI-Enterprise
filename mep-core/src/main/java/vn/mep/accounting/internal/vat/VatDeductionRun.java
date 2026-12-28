@@ -108,6 +108,16 @@ public class VatDeductionRun extends DocumentEntity {
         return "KTVAT";
     }
 
+    @Override
+    public String permissionBase() {
+        return "accounting.vat-deduction";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
     /** Giá trị chọn luồng duyệt theo hạn mức: tổng số khấu trừ. */
     @Override
     public BigDecimal approvalAmount() {

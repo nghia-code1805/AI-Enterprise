@@ -89,13 +89,15 @@ Mỗi dòng có: loại, diễn giải, đối tác, đơn vị, ngày, số ti�
 
 Lúc bấm duyệt, lõi vẫn kiểm lại từ đầu bằng cùng một lớp luật.
 
+`SCOPE` báo trước theo ADR 0074: loại chứng từ chưa tới đợt áp phạm vi thì lõi chưa từ chối, nhưng nút đã ẩn.
+
 ### 4.3 Chứng từ của tôi
 
 `GET /api/documents/mine?state=` với `DRAFT` (nháp dở), `RETURNED` (bị trả về, kèm ý kiến), `PENDING` (đang chờ người khác).
 
 ### 4.4 Mục lục
 
-- Khóa chính là doanh nghiệp, loại, id. Có RLS như mọi bảng nghiệp vụ. `mep_readonly` không đọc được.
+- Khóa chính là id của chứng từ (quy ước mỗi bảng một cột `id uuid`; id không trùng giữa các loại). Có RLS như mọi bảng nghiệp vụ. `mep_readonly` không đọc được.
 - Ghi khi lưu, trình, trả về, duyệt, ghi sổ, xóa nháp; cùng transaction, hoàn tác thì mất theo.
 - Chứng từ khai thêm: `permissionBase()` (bắt buộc), diễn giải ngắn, đối tác (tùy chọn).
 - Việc theo lịch `document-index-check` so theo từng loại, từng lô 200 dòng.
@@ -241,6 +243,6 @@ Lập đơn bán đòi ngày. Danh sách mở ra là từ đầu tháng trước
 ## 10. Ảnh hưởng khi nâng cấp
 
 - **Phạm vi thu hẹp:** người giữ vai trò theo đơn vị sẽ không còn thấy báo giá, đơn bán của đơn vị khác.
-- **Mục lục trống** cho tới lần chạy đầu của `document-index-check`. Chạy việc này ngay sau khi nâng cấp, trước khi mở lại cho người dùng.
+- **Mục lục trống** cho tới lần chạy đầu của `document-index-check`. Việc này tự chạy khoảng 20 giây sau khi core-worker mới khởi động lần đầu; chờ nó xong rồi mới mở lại cho người dùng.
 - Không có quyền mới, không có loại sự kiện mới.
 - `docs/ops/trien-khai.md`, `docs/db/quy-uoc.md`, `docs/thuat-ngu.md` sửa cùng code.

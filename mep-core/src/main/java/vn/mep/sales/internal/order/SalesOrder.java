@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.sales.internal.pricelist.SalesLinePricing;
 
@@ -146,6 +147,21 @@ public class SalesOrder extends DocumentEntity {
     @Override
     public String numberPrefix() {
         return "DBH";
+    }
+
+    @Override
+    public String permissionBase() {
+        return "sales.order";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
+    public DocumentParty documentParty() {
+        return new DocumentParty(DocumentParty.CUSTOMER, customerId);
     }
 
     @Override

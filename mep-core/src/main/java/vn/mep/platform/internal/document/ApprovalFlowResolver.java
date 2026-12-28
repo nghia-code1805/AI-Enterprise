@@ -1,5 +1,6 @@
 package vn.mep.platform.internal.document;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -22,4 +23,12 @@ public interface ApprovalFlowResolver {
      * {@link ApprovalOutcome#APPROVED} nếu đó là cấp cuối.
      */
     ApprovalOutcome onApprove(DocumentRef ref, UUID approverId);
+
+    /**
+     * Đọc một lần các luồng đang dùng của những loại này, để hàng chờ và nút duyệt biết cấp đang chờ (ADR 0073). {@link #onApprove} phải
+     * quyết định bằng chính kết quả này, để hai nơi không lệch nhau.
+     *
+     * @param flowTypes các loại luồng sẽ hỏi ({@link DocumentRef#approvalFlowType()})
+     */
+    ApprovalFlows load(Set<String> flowTypes);
 }

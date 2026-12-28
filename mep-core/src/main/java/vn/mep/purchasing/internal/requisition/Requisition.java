@@ -58,6 +58,16 @@ public class Requisition extends DocumentEntity {
     }
 
     @Override
+    public String permissionBase() {
+        return "purchasing.requisition";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
     public Object contentForHash() {
         Map<String, @Nullable Object> content = new LinkedHashMap<>();
         content.put("docNo", getDocNo());

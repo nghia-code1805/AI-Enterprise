@@ -183,6 +183,16 @@ public class OpeningBalance extends DocumentEntity {
     }
 
     @Override
+    public String permissionBase() {
+        return "accounting.opening-balance";
+    }
+
+    @Override
+    public String documentSummary() {
+        return description;
+    }
+
+    @Override
     public BigDecimal approvalAmount() {
         return accounts().stream().map(AccountBalance::debit).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
