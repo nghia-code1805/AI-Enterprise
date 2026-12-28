@@ -168,4 +168,4 @@ Vì khung này chung, nhân viên kế toán, nhân sự, kho dùng được nga
 - Doanh nghiệp đã có phải **giao tay** quyền `platform.import-batch:*` cho các vai trò ở TK-224.
 - Người đang giữ quyền xem lần nhập sẽ không còn thấy lần nhập của loại ngoài quyền mình.
 - Không có loại sự kiện mới.
-- `docs/ops/trien-khai.md`, `docs/thuat-ngu.md`, đặc tả mục 5 (md và docx), ADR 0028 và 0030 (mục "Cập nhật") sửa cùng code.
+- `docs/ops/trien-khai.md`, `docs/thuat-ngu.md`, ADR 0028 và 0030 (mục "Cập nhật") sửa cùng code. Đặc tả không phải sửa: mục 3 và 5 không nêu tới mức cột.

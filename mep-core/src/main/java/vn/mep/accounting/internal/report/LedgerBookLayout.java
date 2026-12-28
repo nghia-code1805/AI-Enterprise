@@ -63,9 +63,10 @@ record LedgerBookLayout(
         return "Đơn vị: " + (book.companyName() == null ? "" : book.companyName());
     }
 
-    /** Hệ thống chưa lưu địa chỉ của doanh nghiệp: để chỗ trống như mẫu. */
+    /** Chưa có địa chỉ thì để chỗ trống như mẫu, người dùng điền tay. */
     String address() {
-        return "Địa chỉ: ........................";
+        String address = book.companyAddress();
+        return "Địa chỉ: " + (address == null ? "........................" : address);
     }
 
     String formCode() {

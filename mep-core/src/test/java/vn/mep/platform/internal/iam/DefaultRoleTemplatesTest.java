@@ -87,6 +87,30 @@ class DefaultRoleTemplatesTest {
                 .noneMatch(code -> code.endsWith(":create") || code.endsWith(":update"));
     }
 
+    @Test
+    void everyRoleHasAllOrNoneOfTheImportPermissions() {
+        List<String> imports = List.of(
+                "platform.import-batch:read",
+                "platform.import-batch:create",
+                "platform.import-batch:post",
+                "platform.import-batch:cancel");
+        assertThat(DefaultRoleTemplates.ALL.stream()
+                        .filter(t -> t.permissions().containsAll(imports))
+                        .map(Template::name))
+                .containsExactly(
+                        "Quản trị doanh nghiệp",
+                        "Nhân viên bán hàng",
+                        "Nhân viên mua hàng",
+                        "Thủ kho",
+                        "Quản đốc, kế hoạch",
+                        "Nhân viên bảo trì",
+                        "Nhân sự",
+                        "Kế toán viên");
+        assertThat(DefaultRoleTemplates.ALL)
+                .allMatch(t ->
+                        t.permissions().containsAll(imports) || imports.stream().noneMatch(t.permissions()::contains));
+    }
+
     private static Template template(String name) {
         return DefaultRoleTemplates.ALL.stream()
                 .filter(t -> t.name().equals(name))

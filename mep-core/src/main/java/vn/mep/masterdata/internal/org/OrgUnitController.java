@@ -67,7 +67,9 @@ public class OrgUnitController {
                 request.name().strip(),
                 request.unitType(),
                 request.parentId(),
-                blankToNull(request.taxCode()));
+                blankToNull(request.taxCode()),
+                blankToNull(request.address()),
+                blankToNull(request.phone()));
         return ResponseEntity.created(URI.create("/api/org-units/" + unit.requireId()))
                 .eTag(ETags.of(unit))
                 .body(view(unit));
@@ -84,6 +86,8 @@ public class OrgUnitController {
                 request.name().strip(),
                 request.parentId(),
                 blankToNull(request.taxCode()),
+                blankToNull(request.address()),
+                blankToNull(request.phone()),
                 request.status());
         return ResponseEntity.ok().eTag(ETags.of(unit)).body(view(unit));
     }
@@ -96,6 +100,8 @@ public class OrgUnitController {
                 unit.getUnitType(),
                 unit.getParentId(),
                 unit.getTaxCode(),
+                unit.getAddress(),
+                unit.getPhone(),
                 unit.getStatus());
     }
 
@@ -103,7 +109,7 @@ public class OrgUnitController {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    /** Thân tạo đơn vị; {@code parentId} trống chỉ hợp lệ với pháp nhân. */
+    /** Thân tạo đơn vị; {@code parentId} trống chỉ hợp lệ với pháp nhân, địa chỉ và điện thoại chỉ nhận ở pháp nhân và chi nhánh. */
     public record OrgUnitCreateRequest(
             @NotBlank @Size(max = 50) @Pattern(regexp = CODE_PATTERN)
             String code,
@@ -115,9 +121,12 @@ public class OrgUnitController {
             @Nullable
             @Size(max = 20)
             @Pattern(regexp = TAX_CODE_PATTERN, message = "phải gồm 10 chữ số, hoặc 10 chữ số, gạch ngang, 3 chữ số")
-            String taxCode) {}
+            String taxCode,
 
-    /** Thân sửa đơn vị: thay nguyên tên, cha, mã số thuế và trạng thái (mã và loại không đổi). */
+            @Nullable @Size(max = 500) String address,
+            @Nullable @Size(max = 50) String phone) {}
+
+    /** Thân sửa đơn vị: thay nguyên tên, cha, mã số thuế, địa chỉ, điện thoại và trạng thái (mã và loại không đổi). */
     public record OrgUnitUpdateRequest(
             @NotBlank @Size(max = 200) String name,
             @Nullable UUID parentId,
@@ -127,6 +136,8 @@ public class OrgUnitController {
             @Pattern(regexp = TAX_CODE_PATTERN, message = "phải gồm 10 chữ số, hoặc 10 chữ số, gạch ngang, 3 chữ số")
             String taxCode,
 
+            @Nullable @Size(max = 500) String address,
+            @Nullable @Size(max = 50) String phone,
             @NotNull MasterStatus status) {}
 
     public record OrgUnitView(
@@ -136,5 +147,7 @@ public class OrgUnitController {
             OrgUnitType unitType,
             @Nullable UUID parentId,
             @Nullable String taxCode,
+            @Nullable String address,
+            @Nullable String phone,
             MasterStatus status) {}
 }

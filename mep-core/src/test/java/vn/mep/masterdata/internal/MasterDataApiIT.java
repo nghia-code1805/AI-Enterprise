@@ -48,12 +48,14 @@ class MasterDataApiIT {
 
         MvcResult created = mvc.perform(postJson(
                                 "/api/org-units",
-                                "{\"code\":\"PN1\",\"name\":\" Công ty A \",\"unitType\":\"LEGAL_ENTITY\",\"taxCode\":\"0101234567\"}")
+                                "{\"code\":\"PN1\",\"name\":\" Công ty A \",\"unitType\":\"LEGAL_ENTITY\",\"taxCode\":\"0101234567\",\"address\":\" Hà Nội \",\"phone\":\"\"}")
                         .with(admin(tenant)))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andExpect(header().string("ETag", "\"0\""))
                 .andExpect(jsonPath("$.name").value("Công ty A"))
+                .andExpect(jsonPath("$.address").value("Hà Nội"))
+                .andExpect(jsonPath("$.phone").doesNotExist())
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andReturn();
         String id = idOf(created);

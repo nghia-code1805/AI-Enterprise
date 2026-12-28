@@ -13,7 +13,8 @@ import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.TenantEntity;
 
 /**
- * Đơn vị tổ chức, ánh xạ {@code md.org_unit}. Mã và loại không đổi sau khi tạo; tên, cha, mã số thuế và trạng thái sửa được.
+ * Đơn vị tổ chức, ánh xạ {@code md.org_unit}. Mã và loại không đổi sau khi tạo; tên, cha, mã số thuế, địa chỉ, điện thoại và trạng
+ * thái sửa được.
  * Loại cha–con và chu trình do {@link OrgUnitService} kiểm.
  */
 @Entity
@@ -37,6 +38,12 @@ public class OrgUnit extends TenantEntity {
     @Column(name = "tax_code", length = 20)
     private @Nullable String taxCode;
 
+    @Column(name = "address", length = 500)
+    private @Nullable String address;
+
+    @Column(name = "phone", length = 50)
+    private @Nullable String phone;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private MasterStatus status;
@@ -53,12 +60,21 @@ public class OrgUnit extends TenantEntity {
         this.status = MasterStatus.ACTIVE;
     }
 
-    public OrgUnit(String code, String name, OrgUnitType unitType, @Nullable UUID parentId, @Nullable String taxCode) {
+    public OrgUnit(
+            String code,
+            String name,
+            OrgUnitType unitType,
+            @Nullable UUID parentId,
+            @Nullable String taxCode,
+            @Nullable String address,
+            @Nullable String phone) {
         this.code = Objects.requireNonNull(code, "code");
         this.name = Objects.requireNonNull(name, "name");
         this.unitType = Objects.requireNonNull(unitType, "unitType");
         this.parentId = parentId;
         this.taxCode = taxCode;
+        this.address = address;
+        this.phone = phone;
         this.status = MasterStatus.ACTIVE;
     }
 
@@ -82,15 +98,30 @@ public class OrgUnit extends TenantEntity {
         return taxCode;
     }
 
+    public @Nullable String getAddress() {
+        return address;
+    }
+
+    public @Nullable String getPhone() {
+        return phone;
+    }
+
     public MasterStatus getStatus() {
         return status;
     }
 
     public void update(
-            String newName, @Nullable UUID newParentId, @Nullable String newTaxCode, MasterStatus newStatus) {
+            String newName,
+            @Nullable UUID newParentId,
+            @Nullable String newTaxCode,
+            @Nullable String newAddress,
+            @Nullable String newPhone,
+            MasterStatus newStatus) {
         this.name = Objects.requireNonNull(newName, "newName");
         this.parentId = newParentId;
         this.taxCode = newTaxCode;
+        this.address = newAddress;
+        this.phone = newPhone;
         this.status = Objects.requireNonNull(newStatus, "newStatus");
     }
 }

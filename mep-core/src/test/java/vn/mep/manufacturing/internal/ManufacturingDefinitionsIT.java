@@ -516,9 +516,9 @@ class ManufacturingDefinitionsIT {
                 tenant,
                 UUID.randomUUID(),
                 () -> {
-                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null)
+                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null, null, null)
                             .requireId();
-                    UUID workshop = orgUnits.create("PX", "Phân xưởng", OrgUnitType.WORKSHOP, factory, null)
+                    UUID workshop = orgUnits.create("PX", "Phân xưởng", OrgUnitType.WORKSHOP, factory, null, null, null)
                             .requireId();
                     UUID kg = uoms.create("KG", "Kilogam", 4).requireId();
                     UUID bag = uoms.create("BAO", "Bao", 0).requireId();

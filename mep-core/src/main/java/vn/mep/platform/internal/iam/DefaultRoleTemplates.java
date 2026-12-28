@@ -10,6 +10,9 @@ import java.util.List;
  * <p>
  * Cột "Không được làm" của mục 10.2 được giữ bằng cách <b>không</b> liệt kê quyền tương ứng ở đây (ví dụ Quản trị doanh
  * nghiệp không có {@code *:approve} của chứng từ nghiệp vụ) và bằng cảnh báo tách nhiệm lúc giao vai trò ({@link DutyPairs}).
+ * <p>
+ * Vai trò tạo được ít nhất một loại dữ liệu có mẫu nhập tệp thì có đủ bốn quyền {@code platform.import-batch:*}; từng loại tệp vẫn đòi
+ * quyền tạo riêng của nó (ADR 0030).
  */
 public final class DefaultRoleTemplates {
 
@@ -98,6 +101,10 @@ public final class DefaultRoleTemplates {
                     "Nhân viên bán hàng",
                     "Báo giá, đơn bán; không xem giá vốn, không duyệt đơn vượt hạn mức",
                     List.of(
+                            "platform.import-batch:read",
+                            "platform.import-batch:create",
+                            "platform.import-batch:post",
+                            "platform.import-batch:cancel",
                             "sales.price-list:read",
                             "sales.quote:read",
                             "sales.quote:create",
@@ -148,6 +155,10 @@ public final class DefaultRoleTemplates {
                     "Nhân viên mua hàng",
                     "Đề nghị mua, đơn mua; không xác nhận nhập kho, không duyệt thanh toán",
                     List.of(
+                            "platform.import-batch:read",
+                            "platform.import-batch:create",
+                            "platform.import-batch:post",
+                            "platform.import-batch:cancel",
                             "purchasing.price:read",
                             "purchasing.requisition:read",
                             "purchasing.requisition:create",
@@ -176,6 +187,10 @@ public final class DefaultRoleTemplates {
                     STOREKEEPER,
                     "Phiếu nhập, xuất, chuyển, kiểm kê ở kho được giao; không sửa đơn giá, không sửa tồn không qua phiếu",
                     List.of(
+                            "platform.import-batch:read",
+                            "platform.import-batch:create",
+                            "platform.import-batch:post",
+                            "platform.import-batch:cancel",
                             "reporting.inventory:read",
                             "purchasing.order:read",
                             "manufacturing.order:read",
@@ -203,6 +218,10 @@ public final class DefaultRoleTemplates {
                     "Quản đốc, kế hoạch",
                     "Lệnh sản xuất, báo công đoạn, yêu cầu cấp nguyên vật liệu; không xuất kho trực tiếp",
                     List.of(
+                            "platform.import-batch:read",
+                            "platform.import-batch:create",
+                            "platform.import-batch:post",
+                            "platform.import-batch:cancel",
                             "reporting.inventory:read",
                             "reporting.production:read",
                             "reporting.production:export",
@@ -278,6 +297,10 @@ public final class DefaultRoleTemplates {
                     "Nhân viên bảo trì",
                     "Thiết bị, chỉ số giờ máy, kế hoạch và phiếu bảo trì; không xuất kho phụ tùng",
                     List.of(
+                            "platform.import-batch:read",
+                            "platform.import-batch:create",
+                            "platform.import-batch:post",
+                            "platform.import-batch:cancel",
                             "maintenance.equipment:read",
                             "maintenance.equipment:create",
                             "maintenance.equipment:update",
@@ -306,6 +329,10 @@ public final class DefaultRoleTemplates {
                     "Nhân sự",
                     "Hồ sơ, chấm công, tính lương; không duyệt chi lương",
                     List.of(
+                            "platform.import-batch:read",
+                            "platform.import-batch:create",
+                            "platform.import-batch:post",
+                            "platform.import-batch:cancel",
                             "hr.time-clock:read",
                             "hr.time-card:read",
                             "hr.time-card:create",
@@ -377,6 +404,10 @@ public final class DefaultRoleTemplates {
                     "Kế toán viên",
                     "Phiếu kế toán, đối chiếu, xử lý sự kiện hạch toán lỗi; không khóa hoặc mở kỳ",
                     List.of(
+                            "platform.import-batch:read",
+                            "platform.import-batch:create",
+                            "platform.import-batch:post",
+                            "platform.import-batch:cancel",
                             "purchasing.price:read",
                             "purchasing.order:read",
                             "purchasing.supplier-invoice:read",

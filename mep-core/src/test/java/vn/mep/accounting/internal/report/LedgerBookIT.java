@@ -34,6 +34,7 @@ import vn.mep.accounting.internal.gl.LedgerLine;
 import vn.mep.accounting.internal.gl.LedgerPosting;
 import vn.mep.accounting.internal.gl.LedgerSource;
 import vn.mep.accounting.internal.report.LedgerBookService.LedgerBookQuery;
+import vn.mep.testsupport.MepPostgres;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
@@ -240,6 +241,25 @@ class LedgerBookIT {
                         .isEqualTo(form.title());
             }
         }
+    }
+
+    @Test
+    void theOnlyLegalEntityGivesItsAddressAndTwoLeaveItBlank() throws Exception {
+        Company company = company();
+        JsonNode unknown = read(company, "S06", "from=2027-01-01&to=2027-01-31").get("companyAddress");
+        assertThat(unknown == null || unknown.isNull()).isTrue();
+
+        MepPostgres.jdbcAsSuperuser()
+                .update("update md.org_unit set address = 'Số 1 đường Sản Xuất' where id = ?", company.orgUnit());
+        TenantFixtures.newBranch(company.tenant(), company.orgUnit());
+        assertThat(read(company, "S06", "from=2027-01-01&to=2027-01-31")
+                        .get("companyAddress")
+                        .asString())
+                .isEqualTo("Số 1 đường Sản Xuất");
+
+        TenantFixtures.ensureOrgUnit(company.tenant(), UUID.randomUUID());
+        JsonNode two = read(company, "S06", "from=2027-01-01&to=2027-01-31").get("companyAddress");
+        assertThat(two == null || two.isNull()).isTrue();
     }
 
     @Test

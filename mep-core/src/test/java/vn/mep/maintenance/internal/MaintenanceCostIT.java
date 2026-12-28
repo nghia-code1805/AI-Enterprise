@@ -878,9 +878,10 @@ class MaintenanceCostIT {
                 UUID.randomUUID(),
                 () -> {
                     periods.openYear(2027);
-                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null)
+                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null, null, null)
                             .requireId();
-                    UUID workshop = orgUnits.create("PX1", "Phân xưởng 1", OrgUnitType.WORKSHOP, factory, null)
+                    UUID workshop = orgUnits.create(
+                                    "PX1", "Phân xưởng 1", OrgUnitType.WORKSHOP, factory, null, null, null)
                             .requireId();
                     UUID piece = uoms.create("CAI", "Cái", 0).requireId();
                     UUID litre = uoms.create("LIT", "Lít", 1).requireId();

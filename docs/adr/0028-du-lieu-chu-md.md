@@ -110,3 +110,11 @@ Việc chuyển từ GĐ 0 sang việc 3 của GĐ 1 (công nợ mở và bù tr
 ## Cập nhật 2026-12-26 (sửa thông tin đối tác đã duyệt)
 
 Tên và mã số thuế của khách hàng, nhà cung cấp đã duyệt đổi được bằng đề nghị có người khác duyệt và đăng nhập hai lớp ([ADR 0069](0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md)). Sửa thẳng vẫn bị chặn. Còn liên kết bù trừ mở thì không đổi được 10 số đầu của mã số thuế.
+
+## Cập nhật 2026-12-28 (địa chỉ, điện thoại của pháp nhân và chi nhánh)
+
+Migration `V202701281000` (md); thiết kế [C1 lát 2](../phases/giao-dien/thiet-ke-c1-lat-2.md), TK-231 và TK-232.
+
+- `md.org_unit` thêm `address` (tối đa 500 ký tự) và `phone` (tối đa 50), không bắt buộc. Chỉ pháp nhân và chi nhánh khai được (`400 MEP-API-VALIDATION`, và `check` của database); đơn vị khác không in trên sổ hay chứng từ.
+- Hóa đơn điện tử gửi địa chỉ của **pháp nhân**, kể cả khi chi nhánh lập hóa đơn, vì mã số thuế gửi đi là của pháp nhân **[CM]**: đối chiếu khi chi nhánh có mã số thuế riêng.
+- Sổ kế toán lập cho cả doanh nghiệp nên in địa chỉ khi có **đúng một** pháp nhân đang hoạt động (`MasterDataApi.onlyLegalEntity`). Chưa khai, hoặc có nhiều pháp nhân, thì giữ dòng chấm để điền tay.

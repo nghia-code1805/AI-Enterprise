@@ -504,9 +504,9 @@ class PlanningAndMrpIT {
                 tenant,
                 UUID.randomUUID(),
                 () -> {
-                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null)
+                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null, null, null)
                             .requireId();
-                    UUID workshop = orgUnits.create("PX", "Phân xưởng", OrgUnitType.WORKSHOP, factory, null)
+                    UUID workshop = orgUnits.create("PX", "Phân xưởng", OrgUnitType.WORKSHOP, factory, null, null, null)
                             .requireId();
                     UUID piece = uoms.create("CAI", "Cái", 0).requireId();
                     UUID chair = item("G", ItemType.FINISHED_GOOD, piece);

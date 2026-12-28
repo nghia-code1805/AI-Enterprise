@@ -664,11 +664,12 @@ class OperationReportIT {
                 tenant,
                 UUID.randomUUID(),
                 () -> {
-                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null)
+                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null, null, null)
                             .requireId();
-                    UUID workshop = orgUnits.create("PX1", "Phân xưởng 1", OrgUnitType.WORKSHOP, factory, null)
+                    UUID workshop = orgUnits.create(
+                                    "PX1", "Phân xưởng 1", OrgUnitType.WORKSHOP, factory, null, null, null)
                             .requireId();
-                    UUID other = orgUnits.create("PX2", "Phân xưởng 2", OrgUnitType.WORKSHOP, factory, null)
+                    UUID other = orgUnits.create("PX2", "Phân xưởng 2", OrgUnitType.WORKSHOP, factory, null, null, null)
                             .requireId();
                     UUID piece = uoms.create("CAI", "Cái", 0).requireId();
                     UUID wood = item("GO", ItemType.RAW_MATERIAL, piece);

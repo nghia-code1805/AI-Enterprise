@@ -106,9 +106,15 @@ final class LedgerBookPdfWriter {
         text.draw(stream, MARGIN, y - LINE_HEIGHT, layout.company(), SIZE + 1);
         centered(half, pageWidth - half - MARGIN, y - LINE_HEIGHT, layout.formCode(), SIZE + 1);
         y -= LINE_HEIGHT + 2;
-        text.draw(stream, MARGIN, y - LINE_HEIGHT, layout.address(), SIZE + 1);
-        for (String line : text.wrap(LedgerBookLayout.BASIS, SIZE, pageWidth - half - MARGIN)) {
-            centered(half, pageWidth - half - MARGIN, y - LINE_HEIGHT, line, SIZE);
+        List<String> address = text.wrap(layout.address(), SIZE + 1, half - 2 * MARGIN);
+        List<String> basis = text.wrap(LedgerBookLayout.BASIS, SIZE, pageWidth - half - MARGIN);
+        for (int i = 0; i < Math.max(address.size(), basis.size()); i++) {
+            if (i < address.size()) {
+                text.draw(stream, MARGIN, y - LINE_HEIGHT, address.get(i), SIZE + 1);
+            }
+            if (i < basis.size()) {
+                centered(half, pageWidth - half - MARGIN, y - LINE_HEIGHT, basis.get(i), SIZE);
+            }
             y -= LINE_HEIGHT;
         }
         y -= LINE_HEIGHT;

@@ -63,19 +63,26 @@ public class OrgUnitService {
     @PreAuthorize("hasAuthority('masterdata.org-unit:create')")
     @Transactional
     public OrgUnit create(
-            String code, String name, OrgUnitType type, @Nullable UUID parentId, @Nullable String taxCode) {
+            String code,
+            String name,
+            OrgUnitType type,
+            @Nullable UUID parentId,
+            @Nullable String taxCode,
+            @Nullable String address,
+            @Nullable String phone) {
         locks.lock(LOCK);
         requireTaxCodeOnlyForLegalEntity(type, taxCode);
+        requireContactFits(type, address, phone);
         if (orgUnits.existsByCodeIgnoreCase(code)) {
             throw codeTaken(code);
         }
         requireParentFits(type, parentId);
-        OrgUnit saved = orgUnits.saveAndFlush(new OrgUnit(code, name, type, parentId, taxCode));
+        OrgUnit saved = orgUnits.saveAndFlush(new OrgUnit(code, name, type, parentId, taxCode, address, phone));
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
     }
 
-    /** Sửa tên, cha, mã số thuế, trạng thái nếu bản ghi vẫn ở phiên bản {@code expectedVersion} (ADR 0014). */
+    /** Sửa tên, cha, mã số thuế, địa chỉ, điện thoại, trạng thái nếu bản ghi vẫn ở phiên bản {@code expectedVersion} (ADR 0014). */
     @PreAuthorize("hasAuthority('masterdata.org-unit:update')")
     @Transactional
     public OrgUnit update(
@@ -84,11 +91,14 @@ public class OrgUnitService {
             String name,
             @Nullable UUID parentId,
             @Nullable String taxCode,
+            @Nullable String address,
+            @Nullable String phone,
             MasterStatus status) {
         locks.lock(LOCK);
         OrgUnit unit = orgUnits.findForUpdate(id).orElseThrow(() -> MasterDataNotFound.of("đơn vị tổ chức", id));
         ETags.requireVersion(unit, expectedVersion);
         requireTaxCodeOnlyForLegalEntity(unit.getUnitType(), taxCode);
+        requireContactFits(unit.getUnitType(), address, phone);
         if (!java.util.Objects.equals(unit.getParentId(), parentId)) {
             requireParentFits(unit.getUnitType(), parentId);
             requireNoCycle(id, parentId);
@@ -99,7 +109,7 @@ public class OrgUnitService {
         if (status == MasterStatus.ACTIVE && unit.getStatus() == MasterStatus.INACTIVE && parentId != null) {
             requireActive(parentId);
         }
-        unit.update(name, parentId, taxCode, status);
+        unit.update(name, parentId, taxCode, address, phone, status);
         OrgUnit saved = orgUnits.saveAndFlush(unit);
         platform.notifyChange(TOPIC, saved.requireId());
         return saved;
@@ -170,6 +180,22 @@ public class OrgUnitService {
         if (taxCode != null && type != OrgUnitType.LEGAL_ENTITY) {
             List<FieldViolation> problems = new ArrayList<>();
             problems.add(new FieldViolation("taxCode", "Chỉ pháp nhân mới có mã số thuế."));
+            throw new BusinessException(CommonErrorCode.VALIDATION, "Đơn vị tổ chức không hợp lệ.", problems);
+        }
+    }
+
+    private static void requireContactFits(OrgUnitType type, @Nullable String address, @Nullable String phone) {
+        if (type.hasContact()) {
+            return;
+        }
+        List<FieldViolation> problems = new ArrayList<>();
+        if (address != null) {
+            problems.add(new FieldViolation("address", "Chỉ pháp nhân và chi nhánh mới khai địa chỉ."));
+        }
+        if (phone != null) {
+            problems.add(new FieldViolation("phone", "Chỉ pháp nhân và chi nhánh mới khai điện thoại."));
+        }
+        if (!problems.isEmpty()) {
             throw new BusinessException(CommonErrorCode.VALIDATION, "Đơn vị tổ chức không hợp lệ.", problems);
         }
     }

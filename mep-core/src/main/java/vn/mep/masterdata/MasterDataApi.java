@@ -78,6 +78,9 @@ public interface MasterDataApi {
      */
     Optional<LegalEntityInfo> legalEntityOf(UUID orgUnitId);
 
+    /** Pháp nhân duy nhất đang hoạt động của doanh nghiệp; chưa có, hoặc có từ hai trở lên, thì rỗng. */
+    Optional<LegalEntityInfo> onlyLegalEntity();
+
     /** Tên đơn vị tính ở mọi trạng thái (in trên hóa đơn). Không có đơn vị tính thì rỗng. */
     Optional<String> uomName(UUID uomId);
 

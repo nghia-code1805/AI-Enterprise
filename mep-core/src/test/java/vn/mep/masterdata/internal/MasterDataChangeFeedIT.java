@@ -55,12 +55,20 @@ class MasterDataChangeFeedIT {
     void orgUnitsUomsWarehousesAndLocationsAreAnnouncedOnCreateAndUpdate() {
         UUID tenant = TenantFixtures.newTenant();
 
-        OrgUnit legal = as(tenant, () -> orgUnits.create("PN-CF", "Pháp nhân", OrgUnitType.LEGAL_ENTITY, null, null));
+        OrgUnit legal = as(
+                tenant, () -> orgUnits.create("PN-CF", "Pháp nhân", OrgUnitType.LEGAL_ENTITY, null, null, null, null));
         assertThat(announced(tenant, "md.org_unit", legal.requireId())).isEqualTo(1);
         as(
                 tenant,
                 () -> orgUnits.update(
-                        legal.requireId(), legal.getVersion(), "Pháp nhân đổi tên", null, null, MasterStatus.ACTIVE));
+                        legal.requireId(),
+                        legal.getVersion(),
+                        "Pháp nhân đổi tên",
+                        null,
+                        null,
+                        null,
+                        null,
+                        MasterStatus.ACTIVE));
         assertThat(announced(tenant, "md.org_unit", legal.requireId())).isEqualTo(2);
 
         Uom uom = as(tenant, () -> uoms.create("cai", "Cái", 0));

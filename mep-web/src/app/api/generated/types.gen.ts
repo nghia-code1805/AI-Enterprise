@@ -1934,6 +1934,7 @@ export type ImportBatchStatus = 'STAGED' | 'COMMITTED' | 'CANCELLED';
 export type ImportBatchView = {
     committedAt: string | null;
     createdAt: string | null;
+    createdBy: string | null;
     errorRows: number;
     fileFormat: ImportFormat;
     fileName: string;
@@ -1952,10 +1953,18 @@ export type ImportColumnView = {
 
 export type ImportFormat = 'CSV' | 'XLSX';
 
+export type ImportIssueView = {
+    column: string;
+    message: string;
+    rowNo: number;
+    value: string | null;
+};
+
 export type ImportKindView = {
     columns: Array<ImportColumnView>;
     displayName: string;
     kind: string;
+    maxRows: number;
 };
 
 export type ImportSummary = {
@@ -2637,6 +2646,7 @@ export type LedgerBook = {
     accounts: Array<TrialBalanceRow>;
     carriedForward: LedgerBookAmounts | null;
     closing: LedgerBookAmounts | null;
+    companyAddress: string | null;
     companyName: string | null;
     form: LedgerBookForm;
     formCode: string;
@@ -3491,9 +3501,11 @@ export type OperationReportWriteRequest = {
 };
 
 export type OrgUnitCreateRequest = {
+    address: string | null;
     code: string;
     name: string;
     parentId: string | null;
+    phone: string | null;
     taxCode: string | null;
     unitType: OrgUnitType;
 };
@@ -3501,17 +3513,21 @@ export type OrgUnitCreateRequest = {
 export type OrgUnitType = 'LEGAL_ENTITY' | 'BRANCH' | 'FACTORY' | 'WORKSHOP' | 'DEPARTMENT' | 'COST_CENTER';
 
 export type OrgUnitUpdateRequest = {
+    address: string | null;
     name: string;
     parentId: string | null;
+    phone: string | null;
     status: MasterStatus;
     taxCode: string | null;
 };
 
 export type OrgUnitView = {
+    address: string | null;
     code: string;
     id: string;
     name: string;
     parentId: string | null;
+    phone: string | null;
     status: MasterStatus;
     taxCode: string | null;
     unitType: OrgUnitType;
@@ -3837,6 +3853,14 @@ export type PageResultGoodsReceiptLineView = {
 
 export type PageResultImportBatchView = {
     items: Array<ImportBatchView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PageResultImportIssueView = {
+    items: Array<ImportIssueView>;
     page: number;
     size: number;
     totalItems: number;
@@ -13304,7 +13328,7 @@ export type Submit26Responses = {
 
 export type Submit26Response = Submit26Responses[keyof Submit26Responses];
 
-export type Issues1Data = {
+export type Issues2Data = {
     body?: never;
     path?: never;
     query: {
@@ -13314,23 +13338,23 @@ export type Issues1Data = {
     url: '/api/document-integrity-issues';
 };
 
-export type Issues1Errors = {
+export type Issues2Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Issues1Error = Issues1Errors[keyof Issues1Errors];
+export type Issues2Error = Issues2Errors[keyof Issues2Errors];
 
-export type Issues1Responses = {
+export type Issues2Responses = {
     /**
      * OK
      */
     200: PageResultDocumentIntegrityIssue;
 };
 
-export type Issues1Response = Issues1Responses[keyof Issues1Responses];
+export type Issues2Response = Issues2Responses[keyof Issues2Responses];
 
 export type MyDocumentsData = {
     body?: never;
@@ -15048,6 +15072,8 @@ export type List55Data = {
     body?: never;
     path?: never;
     query: {
+        kind?: string | null;
+        status?: ImportBatchStatus;
         pageQuery: PageQuery;
     };
     url: '/api/import-batches';
@@ -15212,6 +15238,35 @@ export type ErrorsResponses = {
 };
 
 export type ErrorsResponse = ErrorsResponses[keyof ErrorsResponses];
+
+export type Issues1Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        pageQuery: PageQuery;
+    };
+    url: '/api/import-batches/{id}/issues';
+};
+
+export type Issues1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Issues1Error = Issues1Errors[keyof Issues1Errors];
+
+export type Issues1Responses = {
+    /**
+     * OK
+     */
+    200: PageResultImportIssueView;
+};
+
+export type Issues1Response = Issues1Responses[keyof Issues1Responses];
 
 export type KindsData = {
     body?: never;

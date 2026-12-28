@@ -482,9 +482,10 @@ class MaintenanceIT {
         Company bare = AsTenantUser.call(
                 tenant,
                 () -> {
-                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null)
+                    UUID factory = orgUnits.create("NM", "Nhà máy", OrgUnitType.FACTORY, root, null, null, null)
                             .requireId();
-                    UUID workshop = orgUnits.create("PX1", "Phân xưởng 1", OrgUnitType.WORKSHOP, factory, null)
+                    UUID workshop = orgUnits.create(
+                                    "PX1", "Phân xưởng 1", OrgUnitType.WORKSHOP, factory, null, null, null)
                             .requireId();
                     UUID tt1 = workCenters.create("TT1", "Tiện", workshop).requireId();
                     UUID tt2 = workCenters.create("TT2", "Phay", workshop).requireId();

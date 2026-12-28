@@ -221,7 +221,7 @@ Cột lấy từ bản quét Phụ lục III Thông tư 99/2025/TT-BTC, đã đ�
 
 Mỗi sổ in đủ phần đầu (đơn vị, địa chỉ, mẫu số, căn cứ), dòng số dư đầu, cộng phát sinh, số dư cuối, và phần cuối theo mẫu: số trang, ngày mở sổ, chữ ký người ghi sổ, kế toán trưởng, người đại diện theo pháp luật. S03b có thêm "Cộng lũy kế từ đầu quý".
 
-**Chưa làm:** sổ kho (S10, S11, S12), sổ tài sản cố định (S21–S23), sổ ngoại tệ (S32, S33) và các sổ chuyên đề còn lại. Cột "Thời hạn được chiết khấu" để trống vì hệ thống chưa quản lý chiết khấu thanh toán. Cũng để chỗ trống: địa chỉ doanh nghiệp (chưa lưu ở đâu), nơi mở và số tài khoản ngân hàng trên S08 (dữ liệu của `finance`, `accounting` không đọc). Sổ cái không giữ ngày chứng từ riêng nên cột ngày chứng từ lấy ngày hạch toán. "Ngày mở sổ" in ngày 01/01 của năm.
+**Chưa làm:** sổ kho (S10, S11, S12), sổ tài sản cố định (S21–S23), sổ ngoại tệ (S32, S33) và các sổ chuyên đề còn lại. Cột "Thời hạn được chiết khấu" để trống vì hệ thống chưa quản lý chiết khấu thanh toán. Địa chỉ doanh nghiệp in được từ C1 lát 2 của đợt giao diện (ADR 0028, cập nhật 2026-12-28). Cũng để chỗ trống: nơi mở và số tài khoản ngân hàng trên S08 (dữ liệu của `finance`, `accounting` không đọc). Sổ cái không giữ ngày chứng từ riêng nên cột ngày chứng từ lấy ngày hạch toán. "Ngày mở sổ" in ngày 01/01 của năm.
 
 Trang tổng hợp của MISA cho biết Điều 12 cho phép sửa mẫu nếu đủ nội dung của Điều 24 Luật Kế toán. Tôi chưa đọc được toàn văn Điều 12, 13 nên giữ nguyên cột của mẫu, và yêu cầu về ký, lưu sổ điện tử còn phải đối chiếu **[CM]**.
 

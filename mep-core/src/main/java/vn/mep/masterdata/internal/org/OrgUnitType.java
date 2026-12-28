@@ -15,6 +15,11 @@ public enum OrgUnitType {
     DEPARTMENT,
     COST_CENTER;
 
+    /** Có địa chỉ, điện thoại riêng để in trên sổ và chứng từ. */
+    public boolean hasContact() {
+        return this == LEGAL_ENTITY || this == BRANCH;
+    }
+
     /** Loại cha được phép; rỗng với pháp nhân (không có cha). */
     public Set<OrgUnitType> allowedParents() {
         return switch (this) {

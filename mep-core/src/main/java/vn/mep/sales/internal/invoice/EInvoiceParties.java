@@ -44,7 +44,7 @@ public class EInvoiceParties {
                             "Pháp nhân " + seller.name()
                                     + " chưa có mã số thuế; khai mã số thuế ở cây tổ chức trước.")));
         }
-        return new EInvoiceIssueRequest.Party(seller.name(), seller.taxCode(), null);
+        return new EInvoiceIssueRequest.Party(seller.name(), seller.taxCode(), seller.address());
     }
 
     /**

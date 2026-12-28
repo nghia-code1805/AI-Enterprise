@@ -185,7 +185,10 @@ public abstract class SalesInvoicingTestSupport {
                 MASTER);
         as(c, UUID.randomUUID(), () -> customers.approve(c.customer(), 0), "masterdata.customer:approve");
         update(c, "update md.customer set credit_limit = 100000000 where id = :id", c.customer());
-        update(c, "update md.org_unit set tax_code = '0101234567' where id = :id", c.org());
+        update(
+                c,
+                "update md.org_unit set tax_code = '0101234567', address = 'Số 1 đường Sản Xuất' where id = :id",
+                c.org());
         StockMove opening = as(
                 c,
                 c.maker(),

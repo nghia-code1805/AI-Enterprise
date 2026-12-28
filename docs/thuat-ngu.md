@@ -55,9 +55,11 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Khóa chống gửi trùng (phản hồi đã lưu theo header Idempotency-Key) | `IdempotencyRecord` (cột `idempotency_key`) | `plt.idempotency_record` | platform |
 | Lần chạy job (nhật ký mỗi lần job của worker chạy) | `JobRun` | `plt.job_run` | platform |
 | Lô nhập dữ liệu (nhập danh mục hàng loạt, ADR 0030; trạng thái `STAGED`/`COMMITTED`/`CANCELLED`) | `ImportBatch` | `plt.import_batch` | platform |
+| Lỗi từng dòng của tệp nhập (dòng, cột, giá trị trong tệp, câu giải thích) | `ImportIssue`, `ImportIssueView` | cột `plt.import_row.errors` | platform |
 | Dòng của lô nhập đang ở vùng tạm (chỉ có khi lô còn `STAGED`) | — (ghi bằng JDBC) | `plt.import_row` | platform |
 | Loại danh mục nhập hàng loạt (cổng cắm do module làm chủ cài: `CUSTOMER`, `SUPPLIER`, `ITEM`, `WAREHOUSE`) | `ImportTarget` | — | platform (`kernel`), cài ở masterdata |
 | Đơn vị tổ chức (pháp nhân, chi nhánh, nhà máy, phân xưởng, phòng ban, trung tâm chi phí) | `OrgUnit` | `md.org_unit` | masterdata |
+| Địa chỉ, điện thoại của pháp nhân, chi nhánh (in trên sổ, chứng từ, hóa đơn) | `OrgUnit.address`, `OrgUnit.phone`, `LegalEntityInfo` | cột `md.org_unit.address`, `phone` | masterdata |
 | Khách hàng / nhà cung cấp | `Customer` / `Supplier` | `md.customer`, `md.supplier` | masterdata |
 | Đề nghị tăng hạn mức công nợ chờ duyệt (ADR 0050) | `CustomerCreditLimitChange` | `md.customer_credit_limit_change` | masterdata |
 | Đề nghị sửa tên, mã số thuế của đối tác đã duyệt (ADR 0069) | `PartnerIdentityChange`, `PartnerKind` | `md.partner_identity_change` | masterdata |

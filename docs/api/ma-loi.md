@@ -126,10 +126,10 @@ Do `vn.mep.platform.internal.importing.ImportErrorCode` khai ([ADR 0030](../adr/
 |---|---|---|---|---|
 | `MEP-PLT-IMPORT-UNKNOWN-KIND` | 400 | Loại danh mục không nhập hàng loạt được | `kind` của `GET /api/import-templates/{kind}` hoặc `POST /api/import-batches` không phải một trong `CUSTOMER`, `SUPPLIER`, `ITEM`, `WAREHOUSE` (xem `GET /api/import-kinds`). | Hiện `detail` (`show-detail`). |
 | `MEP-PLT-IMPORT-FILE-INVALID` | 400 | Tệp nhập không hợp lệ | Tệp rỗng, không đọc được (không phải UTF-8 với CSV; hỏng hoặc không phải bảng tính với .xlsx; zip giải nén quá lớn), thiếu cột bắt buộc hay có cột lạ ở dòng tiêu đề, quá số dòng tối đa (`mep.imports.max-rows`, mặc định 2000). Lỗi của riêng từng dòng không ra mã này: lô vẫn được tạo kèm tệp lỗi. | Hiện `detail` (`show-detail`). |
-| `MEP-PLT-IMPORT-DUPLICATE-FILE` | 409 | Tệp này đã được nạp trước đó | Cùng nội dung tệp (SHA-256), cùng loại danh mục với một lô còn `STAGED` hoặc đã `COMMITTED` của doanh nghiệp (mục 11.3: nạp lại không tạo bản ghi trùng). Hủy lô cũ nếu muốn nạp lại. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-IMPORT-DUPLICATE-FILE` | 409 | Tệp này đã được nạp trước đó | Cùng nội dung tệp (SHA-256), cùng loại danh mục với một lô còn `STAGED` hoặc đã `COMMITTED` của doanh nghiệp (mục 11.3: nạp lại không tạo bản ghi trùng). Hủy lô cũ nếu muốn nạp lại. `errors[]` có một dòng `existingBatchId`, `message` là mã lô cũ. | Hiện `detail` (`show-detail`). |
 | `MEP-PLT-IMPORT-HAS-ERRORS` | 409 | Lô nhập còn dòng lỗi | Ghi chính thức (`POST /api/import-batches/{id}/commit`) khi lô còn dòng lỗi từ lúc nạp, hoặc dữ liệu đã đổi từ lúc nạp nên kiểm lại ra lỗi (ví dụ mã vừa bị dùng). `errors[]` nêu tối đa 20 lỗi đầu; các lỗi phát hiện lúc ghi chỉ có trong `errors[]` này (không lưu): sửa tệp, hủy lô và nạp lại. Không đổi gì ở dữ liệu thật. | Hiện `detail` (`show-detail`). |
 | `MEP-PLT-IMPORT-NOT-STAGED` | 409 | Lô nhập không còn ở vùng tạm | Ghi, hủy hoặc tải tệp lỗi của lô đã `COMMITTED` hay `CANCELLED`. | Hiện `detail` (`show-detail`). |
-| `MEP-PLT-IMPORT-TOO-MANY-OPEN` | 422 | Quá nhiều lô nhập đang chờ ghi | Doanh nghiệp đã có `mep.imports.max-open-batches` (mặc định 20) lô `STAGED`; ghi hoặc hủy bớt. | Hiện `detail` (`show-detail`). |
+| `MEP-PLT-IMPORT-TOO-MANY-OPEN` | 422 | Quá nhiều lô nhập đang chờ ghi | Doanh nghiệp đã có `mep.imports.max-open-batches` (mặc định 20) lô `STAGED`; ghi hoặc hủy bớt. Tính cả lô của bộ phận khác mà người gọi không thấy. | Hiện `detail` (`show-detail`). |
 
 ## Mã lỗi của luồng duyệt (nhóm `PLT`)
 

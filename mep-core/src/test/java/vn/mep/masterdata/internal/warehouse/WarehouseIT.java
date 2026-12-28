@@ -273,14 +273,18 @@ class WarehouseIT {
     void aWarehouseKeeperWritesLocationsOnlyInWarehousesOfTheirOwnOrgUnit() {
         UUID tenant = TenantFixtures.newTenant();
         UUID keeper = UUID.randomUUID();
-        OrgUnit legal = as(tenant, () -> orgUnits.create("PN-S", "Pháp nhân", OrgUnitType.LEGAL_ENTITY, null, null));
-        OrgUnit plantOne =
-                as(tenant, () -> orgUnits.create("NM-S1", "Nhà máy 1", OrgUnitType.FACTORY, legal.requireId(), null));
-        OrgUnit plantTwo =
-                as(tenant, () -> orgUnits.create("NM-S2", "Nhà máy 2", OrgUnitType.FACTORY, legal.requireId(), null));
+        OrgUnit legal = as(
+                tenant, () -> orgUnits.create("PN-S", "Pháp nhân", OrgUnitType.LEGAL_ENTITY, null, null, null, null));
+        OrgUnit plantOne = as(
+                tenant,
+                () -> orgUnits.create("NM-S1", "Nhà máy 1", OrgUnitType.FACTORY, legal.requireId(), null, null, null));
+        OrgUnit plantTwo = as(
+                tenant,
+                () -> orgUnits.create("NM-S2", "Nhà máy 2", OrgUnitType.FACTORY, legal.requireId(), null, null, null));
         OrgUnit workshop = as(
                 tenant,
-                () -> orgUnits.create("PX-S1", "Phân xưởng 1", OrgUnitType.WORKSHOP, plantOne.requireId(), null));
+                () -> orgUnits.create(
+                        "PX-S1", "Phân xưởng 1", OrgUnitType.WORKSHOP, plantOne.requireId(), null, null, null));
         Warehouse own = warehouse(tenant, "KHO-S1", plantOne.requireId());
         Warehouse underOwn = warehouse(tenant, "KHO-SPX", workshop.requireId());
         Warehouse other = warehouse(tenant, "KHO-S2", plantTwo.requireId());
@@ -407,9 +411,13 @@ class WarehouseIT {
     // ---------------------------------------------------------------- công cụ
 
     private OrgUnit factory(UUID tenant, String code) {
-        OrgUnit legal =
-                as(tenant, () -> orgUnits.create("PN-" + code, "Pháp nhân", OrgUnitType.LEGAL_ENTITY, null, null));
-        return as(tenant, () -> orgUnits.create(code, "Nhà máy " + code, OrgUnitType.FACTORY, legal.requireId(), null));
+        OrgUnit legal = as(
+                tenant,
+                () -> orgUnits.create("PN-" + code, "Pháp nhân", OrgUnitType.LEGAL_ENTITY, null, null, null, null));
+        return as(
+                tenant,
+                () -> orgUnits.create(
+                        code, "Nhà máy " + code, OrgUnitType.FACTORY, legal.requireId(), null, null, null));
     }
 
     private OrgUnit deactivateOrgUnit(UUID tenant, OrgUnit unit) {
@@ -421,6 +429,8 @@ class WarehouseIT {
                     current.getName(),
                     current.getParentId(),
                     current.getTaxCode(),
+                    null,
+                    null,
                     MasterStatus.INACTIVE);
         });
     }

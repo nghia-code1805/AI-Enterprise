@@ -1,6 +1,8 @@
 package vn.mep.masterdata.internal.partner;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -206,16 +208,36 @@ class PartnerDirectory implements MasterDataApi {
     public Optional<LegalEntityInfo> legalEntityOf(UUID orgUnitId) {
         return jdbc.sql("""
                         with recursive up as (
-                            select id, parent_id, name, tax_code from md.org_unit where id = :id
+                            select id, parent_id, name, tax_code, address, phone from md.org_unit where id = :id
                             union
-                            select p.id, p.parent_id, p.name, p.tax_code from md.org_unit p join up on p.id = up.parent_id
+                            select p.id, p.parent_id, p.name, p.tax_code, p.address, p.phone
+                            from md.org_unit p join up on p.id = up.parent_id
                         )
-                        select id, name, tax_code from up where parent_id is null
+                        select id, name, tax_code, address, phone from up where parent_id is null
                         """)
                 .param("id", orgUnitId)
-                .query((rs, row) -> new LegalEntityInfo(
-                        rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("tax_code")))
+                .query(PartnerDirectory::legalEntity)
                 .optional();
+    }
+
+    @Transactional
+    @Override
+    public Optional<LegalEntityInfo> onlyLegalEntity() {
+        List<LegalEntityInfo> active =
+                jdbc.sql("""
+                        select id, name, tax_code, address, phone from md.org_unit
+                        where unit_type = 'LEGAL_ENTITY' and status = 'ACTIVE' limit 2
+                        """).query(PartnerDirectory::legalEntity).list();
+        return active.size() == 1 ? Optional.of(active.getFirst()) : Optional.empty();
+    }
+
+    private static LegalEntityInfo legalEntity(ResultSet rs, int row) throws SQLException {
+        return new LegalEntityInfo(
+                rs.getObject("id", UUID.class),
+                rs.getString("name"),
+                rs.getString("tax_code"),
+                rs.getString("address"),
+                rs.getString("phone"));
     }
 
     @Transactional

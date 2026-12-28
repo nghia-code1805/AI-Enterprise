@@ -8799,6 +8799,13 @@
               "null"
             ]
           },
+          "createdBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "errorRows" : {
             "format" : "int32",
             "type" : "integer"
@@ -8827,6 +8834,7 @@
         "required" : [
           "committedAt",
           "createdAt",
+          "createdBy",
           "errorRows",
           "fileFormat",
           "fileName",
@@ -8867,6 +8875,33 @@
         ],
         "type" : "string"
       },
+      "ImportIssueView" : {
+        "properties" : {
+          "column" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "rowNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "column",
+          "message",
+          "rowNo",
+          "value"
+        ],
+        "type" : "object"
+      },
       "ImportKindView" : {
         "properties" : {
           "columns" : {
@@ -8880,12 +8915,17 @@
           },
           "kind" : {
             "type" : "string"
+          },
+          "maxRows" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "required" : [
           "columns",
           "displayName",
-          "kind"
+          "kind",
+          "maxRows"
         ],
         "type" : "object"
       },
@@ -12163,6 +12203,12 @@
               }
             ]
           },
+          "companyAddress" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "companyName" : {
             "type" : [
               "string",
@@ -12231,6 +12277,7 @@
           "accounts",
           "carriedForward",
           "closing",
+          "companyAddress",
           "companyName",
           "form",
           "formCode",
@@ -16125,6 +16172,14 @@
       },
       "OrgUnitCreateRequest" : {
         "properties" : {
+          "address" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "code" : {
             "maxLength" : 50,
             "minLength" : 0,
@@ -16143,6 +16198,14 @@
               "null"
             ]
           },
+          "phone" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "taxCode" : {
             "maxLength" : 20,
             "minLength" : 0,
@@ -16157,9 +16220,11 @@
           }
         },
         "required" : [
+          "address",
           "code",
           "name",
           "parentId",
+          "phone",
           "taxCode",
           "unitType"
         ],
@@ -16178,6 +16243,14 @@
       },
       "OrgUnitUpdateRequest" : {
         "properties" : {
+          "address" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "name" : {
             "maxLength" : 200,
             "minLength" : 0,
@@ -16185,6 +16258,14 @@
           },
           "parentId" : {
             "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "phone" : {
+            "maxLength" : 50,
+            "minLength" : 0,
             "type" : [
               "string",
               "null"
@@ -16204,8 +16285,10 @@
           }
         },
         "required" : [
+          "address",
           "name",
           "parentId",
+          "phone",
           "status",
           "taxCode"
         ],
@@ -16213,6 +16296,12 @@
       },
       "OrgUnitView" : {
         "properties" : {
+          "address" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "code" : {
             "type" : "string"
           },
@@ -16225,6 +16314,12 @@
           },
           "parentId" : {
             "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "phone" : {
             "type" : [
               "string",
               "null"
@@ -16244,10 +16339,12 @@
           }
         },
         "required" : [
+          "address",
           "code",
           "id",
           "name",
           "parentId",
+          "phone",
           "status",
           "taxCode",
           "unitType"
@@ -17611,6 +17708,40 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/ImportBatchView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PageResultImportIssueView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ImportIssueView"
             },
             "type" : "array"
           },
@@ -46857,7 +46988,7 @@
     },
     "/api/document-integrity-issues" : {
       "get" : {
-        "operationId" : "issues_1",
+        "operationId" : "issues_2",
         "parameters" : [
           {
             "in" : "query",
@@ -50025,6 +50156,25 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "kind",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/ImportBatchStatus"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "pageQuery",
             "required" : true,
             "schema" : {
@@ -50274,6 +50424,55 @@
                 "schema" : {
                   "format" : "byte",
                   "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "import-batch-controller"
+        ]
+      }
+    },
+    "/api/import-batches/{id}/issues" : {
+      "get" : {
+        "operationId" : "issues_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageQuery",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultImportIssueView"
                 }
               }
             },

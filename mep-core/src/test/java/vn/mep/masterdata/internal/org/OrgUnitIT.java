@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
+import vn.mep.masterdata.LegalEntityInfo;
+import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.internal.MasterDataErrorCode;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.BusinessException;
@@ -35,6 +37,9 @@ class OrgUnitIT {
 
     @Autowired
     OrgUnitService service;
+
+    @Autowired
+    MasterDataApi masterData;
 
     @Autowired
     OrgUnitDirectory directory;
@@ -76,6 +81,48 @@ class OrgUnitIT {
         assertCode(
                 () -> create(tenant, "CN4", OrgUnitType.BRANCH, legal.requireId(), "0101234567"),
                 CommonErrorCode.VALIDATION);
+    }
+
+    @Test
+    void addressAndPhoneBelongToLegalEntitiesAndBranchesOnly() {
+        UUID tenant = TenantFixtures.newTenant();
+        OrgUnit legal = as(
+                tenant,
+                () -> service.create("PN", "Công ty", OrgUnitType.LEGAL_ENTITY, null, "0101234567", "Hà Nội", "024 1"));
+        OrgUnit branch = as(
+                tenant,
+                () -> service.create(
+                        "CN", "Chi nhánh", OrgUnitType.BRANCH, legal.requireId(), null, "Hải Phòng", "0225 2"));
+        assertThat(branch.getAddress()).isEqualTo("Hải Phòng");
+        assertThat(branch.getPhone()).isEqualTo("0225 2");
+        // Hóa đơn của chi nhánh mang mã số thuế và địa chỉ của pháp nhân.
+        assertThat(as(tenant, () -> masterData.legalEntityOf(branch.requireId())))
+                .contains(new LegalEntityInfo(legal.requireId(), "Công ty", "0101234567", "Hà Nội", "024 1"));
+        assertThat(as(tenant, () -> masterData.onlyLegalEntity())).isPresent();
+
+        assertCode(
+                () -> as(
+                        tenant,
+                        () -> service.create(
+                                "PB", "Phòng", OrgUnitType.DEPARTMENT, legal.requireId(), null, "Hà Nội", null)),
+                CommonErrorCode.VALIDATION);
+        OrgUnit department = create(tenant, "PB", OrgUnitType.DEPARTMENT, legal.requireId(), null);
+        assertCode(
+                () -> as(
+                        tenant,
+                        () -> service.update(
+                                department.requireId(),
+                                0,
+                                "Phòng",
+                                legal.requireId(),
+                                null,
+                                null,
+                                "024 3",
+                                MasterStatus.ACTIVE)),
+                CommonErrorCode.VALIDATION);
+
+        create(tenant, "PN2", OrgUnitType.LEGAL_ENTITY, null, null);
+        assertThat(as(tenant, () -> masterData.onlyLegalEntity())).isEmpty();
     }
 
     @Test
@@ -177,14 +224,14 @@ class OrgUnitIT {
 
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant,
-                        () -> service.create("X", "X", OrgUnitType.LEGAL_ENTITY, null, null),
+                        () -> service.create("X", "X", OrgUnitType.LEGAL_ENTITY, null, null, null, null),
                         "masterdata.org-unit:read"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(tenant, () -> service.get(legal.requireId())))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> AsTenantUser.call(
                         tenant,
-                        () -> service.update(legal.requireId(), 0, "Tên", null, null, MasterStatus.ACTIVE),
+                        () -> service.update(legal.requireId(), 0, "Tên", null, null, null, null, MasterStatus.ACTIVE),
                         "masterdata.org-unit:read",
                         "masterdata.org-unit:create"))
                 .isInstanceOf(AccessDeniedException.class);
@@ -196,12 +243,16 @@ class OrgUnitIT {
         OrgUnit legal = create(tenant, "PN", OrgUnitType.LEGAL_ENTITY, null, null);
         long version = legal.getVersion();
 
-        as(tenant, () -> service.update(legal.requireId(), version, "Tên mới", null, null, MasterStatus.ACTIVE));
+        as(
+                tenant,
+                () -> service.update(
+                        legal.requireId(), version, "Tên mới", null, null, null, null, MasterStatus.ACTIVE));
 
         assertCode(
                 () -> as(
                         tenant,
-                        () -> service.update(legal.requireId(), version, "Tên khác", null, null, MasterStatus.ACTIVE)),
+                        () -> service.update(
+                                legal.requireId(), version, "Tên khác", null, null, null, null, MasterStatus.ACTIVE)),
                 CommonErrorCode.CONFLICT);
     }
 
@@ -249,7 +300,7 @@ class OrgUnitIT {
     // ---------------------------------------------------------------- công cụ
 
     private OrgUnit create(UUID tenant, String code, OrgUnitType type, UUID parent, String taxCode) {
-        return as(tenant, () -> service.create(code, "Tên " + code, type, parent, taxCode));
+        return as(tenant, () -> service.create(code, "Tên " + code, type, parent, taxCode, null, null));
     }
 
     private OrgUnit move(UUID tenant, OrgUnit unit, UUID newParent) {
@@ -261,6 +312,8 @@ class OrgUnitIT {
                     current.getName(),
                     newParent,
                     current.getTaxCode(),
+                    current.getAddress(),
+                    current.getPhone(),
                     current.getStatus());
         });
     }
@@ -274,6 +327,8 @@ class OrgUnitIT {
                     current.getName(),
                     current.getParentId(),
                     current.getTaxCode(),
+                    current.getAddress(),
+                    current.getPhone(),
                     status);
         });
     }

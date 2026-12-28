@@ -46,7 +46,7 @@ public class ImportBatchController {
         this.service = service;
     }
 
-    /** Các loại danh mục nhập được và cột của mẫu từng loại. */
+    /** Các loại danh mục mà người đang đăng nhập nhập được, và cột của mẫu từng loại. */
     @GetMapping("/api/import-kinds")
     public List<ImportKindView> kinds() {
         return service.kinds().stream().map(ImportBatchController::view).toList();
@@ -65,13 +65,16 @@ public class ImportBatchController {
                 "mau-" + kind.toLowerCase(Locale.ROOT) + "." + parsed.name().toLowerCase(Locale.ROOT));
     }
 
+    /** Các lần nhập thuộc loại mà người xem có quyền tạo. */
     @GetMapping("/api/import-batches")
     public PageResult<ImportBatchView> list(
+            @RequestParam(required = false) @Nullable String kind,
+            @RequestParam(required = false) @Nullable ImportBatchStatus status,
             @SortableBy(
                             value = {"createdAt", "status"},
                             defaultSort = "createdAt,desc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(pageQuery.toPageable())).map(ImportBatchController::view);
+        return PageResult.of(service.page(kind, status, pageQuery.toPageable())).map(ImportBatchController::view);
     }
 
     @GetMapping("/api/import-batches/{id}")
@@ -84,6 +87,13 @@ public class ImportBatchController {
     @GetMapping("/api/import-batches/{id}/errors")
     public ResponseEntity<byte[]> errors(@PathVariable UUID id) {
         return download(service.errorFile(id), ImportTemplates.CSV_TYPE, "loi-" + id + ".csv");
+    }
+
+    /** Các lỗi từng dòng của lô còn ở vùng tạm, theo thứ tự trong tệp. */
+    @GetMapping("/api/import-batches/{id}/issues")
+    public PageResult<ImportIssueView> issues(@PathVariable UUID id, PageQuery pageQuery) {
+        return PageResult.of(service.issues(id, pageQuery.toPageable()))
+                .map(i -> new ImportIssueView(i.rowNo(), i.column(), i.value(), i.message()));
     }
 
     /**
@@ -179,13 +189,15 @@ public class ImportBatchController {
                 b.getTotalRows(),
                 b.getErrorRows(),
                 b.getCommittedAt(),
-                b.getCreatedAt());
+                b.getCreatedAt(),
+                b.getCreatedBy());
     }
 
     private static ImportKindView view(KindInfo kind) {
         return new ImportKindView(
                 kind.kind(),
                 kind.displayName(),
+                kind.maxRows(),
                 kind.columns().stream().map(ImportBatchController::view).toList());
     }
 
@@ -193,7 +205,7 @@ public class ImportBatchController {
         return new ImportColumnView(column.name(), column.required(), column.description(), column.example());
     }
 
-    /** Lô nhập: {@code errorRows} &gt; 0 thì chưa ghi được, tải tệp lỗi ở {@code /errors}. */
+    /** Lô nhập: {@code errorRows} &gt; 0 thì chưa ghi được, xem lỗi ở {@code /issues} hoặc tải tệp lỗi ở {@code /errors}. */
     public record ImportBatchView(
             UUID id,
             String kind,
@@ -203,10 +215,21 @@ public class ImportBatchController {
             int totalRows,
             int errorRows,
             @Nullable Instant committedAt,
-            @Nullable Instant createdAt) {}
+            @Nullable Instant createdAt,
+            @Nullable UUID createdBy) {}
 
-    /** Một loại danh mục nhập được. */
-    public record ImportKindView(String kind, String displayName, List<ImportColumnView> columns) {}
+    /**
+     * Một lỗi của tệp nhập.
+     *
+     * @param rowNo  số dòng trong tệp, dòng tiêu đề là 1
+     * @param column tên cột của mẫu; rỗng khi lỗi của cả dòng
+     * @param value  giá trị của ô trong tệp; trống khi ô bỏ trống hoặc lỗi của cả dòng
+     */
+    public record ImportIssueView(
+            int rowNo, String column, @Nullable String value, String message) {}
+
+    /** Một loại danh mục nhập được; {@code maxRows} là số dòng tối đa của một tệp. */
+    public record ImportKindView(String kind, String displayName, int maxRows, List<ImportColumnView> columns) {}
 
     /** Một cột của mẫu. */
     public record ImportColumnView(String name, boolean required, String description, String example) {}

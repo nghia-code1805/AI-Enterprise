@@ -68,7 +68,8 @@ class SalesInvoiceIT extends SalesInvoicingTestSupport {
                             .contains(
                                     "\"jobId\":\"" + job + "\"",
                                     "\"jobType\":\"EINVOICE_ISSUE\"",
-                                    "\"taxCode\":\"0101234567\"")
+                                    "\"taxCode\":\"0101234567\"",
+                                    "\"address\":\"Số 1 đường Sản Xuất\"")
                             .contains(
                                     "\"docNo\":\"HDB-2026-000001\"", "\"totalAmount\":\"440000\"", "\"unit\":\"Cái\"");
                 });

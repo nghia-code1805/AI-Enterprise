@@ -37,3 +37,13 @@ Mục 11 đặc tả mô tả quy trình nhập 5 bước cho dữ liệu đầu
 - Lô `COMMITTED` giữ lại mãi (hàng đã ghi, mã băm chặn nạp trùng); lô `CANCELLED` không còn dòng. Chưa có job dọn lô cũ: số lượng nhỏ (một dòng mỗi lần nhập).
 - Lô `STAGED` bị bỏ dở giữ dữ liệu ở vùng tạm vô hạn: cần job dọn sau N ngày (làm khi có giao diện nhập). Ghi 2000 dòng giữ khóa advisory của `md.<bảng>` suốt transaction nên người khác tạo tay cùng loại trong lúc đó chờ (503 `MEP-API-BUSY` sau 5 giây): chưa đo.
 - Nhập vào là tạo mới: tệp không sửa được bản ghi đã có (mã trùng là lỗi dòng). Cập nhật hàng loạt nếu cần là chức năng khác.
+
+## Cập nhật 2026-12-28 (ai nhập được gì, xem được gì)
+
+Thiết kế [C1 lát 2](../phases/giao-dien/thiet-ke-c1-lat-2.md), TK-224 đến TK-227. Không có migration.
+
+- **Vai trò mẫu:** vai trò nào tạo được ít nhất một loại dữ liệu có mẫu nhập thì có đủ bốn quyền `platform.import-batch:*` (quản trị doanh nghiệp, bán hàng, mua hàng, thủ kho, quản đốc, bảo trì, nhân sự, kế toán viên). Trước đó chỉ quản trị doanh nghiệp có, mà vai trò này không tạo được khách hàng, nhà cung cấp hay số dư đầu kỳ. Từng loại tệp vẫn đòi quyền tạo riêng.
+- **Chỉ thấy loại mình tạo được:** `GET /api/import-kinds`, danh sách, chi tiết, lỗi và việc hủy đều lọc theo `ImportTarget.authorize()`; lô của loại khác là 404, để tên tệp lương, nhân sự không lộ sang bộ phận khác. Loại cần đăng nhập hai lớp vẫn hiện trong danh sách, còn nội dung dòng thì đòi hai lớp.
+- **Hủy hộ:** người khác cùng quyền tạo hủy được lô bỏ dở; ghi chính thức vẫn chỉ người đã tải tệp lên.
+- `GET /api/import-batches/{id}/issues` trả từng lỗi (dòng, cột, giá trị trong tệp, câu giải thích) có phân trang, cùng nội dung với tệp CSV. `MEP-PLT-IMPORT-DUPLICATE-FILE` mang mã lô cũ ở `errors[]` (`existingBatchId`) để giao diện mở đúng lô đó.
+- Trần lô chưa ghi vẫn tính chung cả doanh nghiệp, nên người gặp `MEP-PLT-IMPORT-TOO-MANY-OPEN` có thể không thấy lô của bộ phận khác; câu lỗi nói rõ điều này.

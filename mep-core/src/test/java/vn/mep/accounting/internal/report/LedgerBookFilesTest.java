@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import vn.mep.accounting.internal.report.LedgerBook.LedgerBookAccount;
 import vn.mep.accounting.internal.report.LedgerBook.LedgerBookAmounts;
@@ -57,6 +58,38 @@ class LedgerBookFilesTest {
                         "Cộng lũy kế từ đầu năm",
                         "65.000",
                         "Sổ này có 3 trang, đánh số từ trang 01 đến trang 03");
+    }
+
+    @Test
+    void theAddressWrapsBesideTheLegalBasisAndIsLeftBlankWhenUnknown() throws IOException {
+        LedgerBook book = journal(1, 1);
+        assertThat(pages(book).getFirst()).contains("Địa chỉ: Số 1 đường Sản Xuất, Hà Nội");
+        assertThat(pages(withAddress(book, null)).getFirst()).contains("Địa chỉ: ....");
+
+        String longAddress = "Lô A2, Khu công nghiệp Bắc Thăng Long, xã Kim Chung, ".repeat(9) + "Hà Nội";
+        String page = String.join("", pages(withAddress(book, longAddress))).replaceAll("\\s", "");
+        assertThat(page).contains("99/2025/TT-BTC", "HàNội");
+    }
+
+    private static LedgerBook withAddress(LedgerBook b, @Nullable String address) {
+        return new LedgerBook(
+                b.form(),
+                b.formCode(),
+                b.title(),
+                b.companyName(),
+                address,
+                b.from(),
+                b.to(),
+                b.official(),
+                b.account(),
+                b.partner(),
+                b.opening(),
+                b.turnover(),
+                b.closing(),
+                b.carriedForward(),
+                b.quarterToDate(),
+                b.lines(),
+                b.accounts());
     }
 
     @Test
@@ -128,6 +161,7 @@ class LedgerBookFilesTest {
                 form.formCode(),
                 form.title(),
                 "Công ty Cổ phần Ghế Việt",
+                "Số 1 đường Sản Xuất, Hà Nội",
                 LocalDate.parse("2027-01-01"),
                 LocalDate.parse("2027-03-31"),
                 true,

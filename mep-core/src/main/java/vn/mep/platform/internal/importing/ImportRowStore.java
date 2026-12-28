@@ -8,6 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -34,6 +38,9 @@ class ImportRowStore {
 
     /** Một dòng đã lưu: bản ghi và các lỗi của nó (rỗng khi hợp lệ). */
     record StoredRow(ImportRecord record, List<ImportIssue> issues) {}
+
+    /** Một lỗi kèm giá trị của ô trong tệp; {@code column} rỗng và {@code value} trống khi lỗi của cả dòng. */
+    record CellIssue(int rowNo, String column, @Nullable String value, String message) {}
 
     /** Số dòng mỗi lần gửi database: tệp lượt quẹt thẻ có tới 20.000 dòng. */
     private static final int INSERT_BATCH = 500;
@@ -102,6 +109,27 @@ class ImportRowStore {
                     return new StoredRow(record, issues);
                 })
                 .list();
+    }
+
+    /** Một trang lỗi của lô, theo số dòng rồi thứ tự lỗi trong dòng, như tệp lỗi. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Page<CellIssue> issues(UUID batchId, Pageable page) {
+        String from = " from plt.import_row r, jsonb_array_elements(r.errors) with ordinality as e(issue, no)"
+                + " where r.import_batch_id = :batch and r.errors is not null";
+        List<CellIssue> items = jdbc.sql("select r.row_no, e.issue ->> 'column' as name,"
+                        + " r.cells ->> (e.issue ->> 'column') as value, e.issue ->> 'message' as message" + from
+                        + " order by r.row_no, e.no limit :size offset :offset")
+                .param("batch", batchId)
+                .param("size", page.getPageSize())
+                .param("offset", page.getOffset())
+                .query((rs, n) -> new CellIssue(
+                        rs.getInt("row_no"), rs.getString("name"), rs.getString("value"), rs.getString("message")))
+                .list();
+        long total = jdbc.sql("select count(*)" + from)
+                .param("batch", batchId)
+                .query(Long.class)
+                .single();
+        return new PageImpl<>(items, page, total);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

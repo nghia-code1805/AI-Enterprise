@@ -16,6 +16,7 @@ import vn.mep.accounting.internal.report.LedgerBook.LedgerBookAccount;
 import vn.mep.accounting.internal.report.LedgerBook.LedgerBookAmounts;
 import vn.mep.accounting.internal.report.LedgerBook.LedgerBookLine;
 import vn.mep.accounting.internal.report.LedgerBook.LedgerBookPartner;
+import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
@@ -113,6 +114,7 @@ public class LedgerBookService {
                 form.formCode(),
                 form.title(),
                 platform.tenantName(),
+                masterData.onlyLegalEntity().map(LegalEntityInfo::address).orElse(null),
                 from,
                 to,
                 statements.allPeriodsClosed(from.getYear(), from.getMonthValue(), to.getMonthValue()),

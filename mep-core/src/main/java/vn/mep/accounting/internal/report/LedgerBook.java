@@ -12,6 +12,7 @@ import vn.mep.platform.kernel.CursorPage;
  * Một sổ kế toán lập từ sổ cái lúc xem (thiết kế GĐ 5 mục 10).
  *
  * @param formCode       mẫu số in trên sổ, như {@code S03b-DN}
+ * @param companyAddress địa chỉ của pháp nhân; trống khi chưa khai hoặc doanh nghiệp có nhiều pháp nhân (sổ lập cho cả doanh nghiệp)
  * @param official       mọi kỳ trong khoảng đã khóa; chưa khóa đủ thì là số liệu tạm
  * @param account        tài khoản của sổ; trống ở S03a, S06
  * @param partner        đối tượng của S31, và của S38 khi có chọn
@@ -28,6 +29,7 @@ public record LedgerBook(
         String formCode,
         String title,
         @Nullable String companyName,
+        @Nullable String companyAddress,
         LocalDate from,
         LocalDate to,
         boolean official,

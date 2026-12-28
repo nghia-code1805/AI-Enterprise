@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
+import vn.mep.platform.internal.iam.DefaultRoleTemplates;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
@@ -91,7 +92,9 @@ class ImportApiIT {
 
         upload(tenant, "CUSTOMER", bad)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("MEP-PLT-IMPORT-DUPLICATE-FILE"));
+                .andExpect(jsonPath("$.code").value("MEP-PLT-IMPORT-DUPLICATE-FILE"))
+                .andExpect(jsonPath("$.errors[0].field").value("existingBatchId"))
+                .andExpect(jsonPath("$.errors[0].message").value(first.id()));
         mvc.perform(post("/api/import-batches/" + first.id() + "/cancel")
                         .header("If-Match", first.etag())
                         .header("Idempotency-Key", "cancel-" + first.id())
@@ -247,12 +250,18 @@ class ImportApiIT {
 
         mvc.perform(get("/api/import-kinds").with(user(tenant)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].kind")
+                        .value(org.hamcrest.Matchers.containsInAnyOrder("CUSTOMER", "SUPPLIER", "ITEM", "WAREHOUSE")));
+        mvc.perform(get("/api/import-kinds").with(everything(tenant)))
+                .andExpect(status().isOk())
                 // Năm loại danh mục của masterdata (có vị trí trong kho), năm phần số dư đầu kỳ của accounting (ADR
                 // 0045),
                 // tồn đầu kỳ và cấu hình theo kho của inventory, đơn đang dở của sales và purchasing, mười một mẫu của
                 // hr, BOM, quy trình và lệnh đang làm của manufacturing, thiết bị và kế hoạch bảo trì của maintenance.
                 .andExpect(jsonPath("$.length()").value(31))
-                .andExpect(jsonPath("$[?(@.kind=='ITEM')].columns[0].name").value("code"));
+                .andExpect(jsonPath("$[?(@.kind=='ITEM')].columns[0].name").value("code"))
+                .andExpect(jsonPath("$[?(@.kind=='ITEM')].maxRows").value(5))
+                .andExpect(jsonPath("$[?(@.kind=='TIME_PUNCH')].maxRows").value(20000));
         mvc.perform(get("/api/import-templates/CUSTOMER?format=csv").with(user(tenant)))
                 .andExpect(status().isOk())
                 .andExpect(header().string(
@@ -406,7 +415,177 @@ class ImportApiIT {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void batchesOfAKindTheViewerCannotCreateDoNotExistForThem() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        JsonView customers = upload(tenant, "CUSTOMER", "code,name,tax_code\nKH1,Tên,12\n")
+                .andReturn()
+                .view();
+        JsonView suppliers =
+                upload(tenant, "SUPPLIER", "code,name\nN1,Tên\n").andReturn().view();
+        RequestPostProcessor buyer = authentication(
+                TestPrincipals.newUser(tenant, IMPORT[0], IMPORT[1], IMPORT[3], "masterdata.supplier:create"));
+
+        mvc.perform(get("/api/import-batches").with(buyer))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(suppliers.id()))
+                .andExpect(jsonPath("$.items[0].createdBy")
+                        .value(uploaderOf(tenant).toString()));
+        mvc.perform(get("/api/import-batches?kind=CUSTOMER").with(buyer))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(get("/api/import-batches?kind=CUSTOMER&status=STAGED").with(user(tenant)))
+                .andExpect(jsonPath("$.totalItems").value(1));
+        mvc.perform(get("/api/import-batches?status=COMMITTED").with(user(tenant)))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        for (String path : java.util.List.of("", "/errors", "/issues")) {
+            mvc.perform(get("/api/import-batches/" + customers.id() + path).with(buyer))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(cancel(customers).with(buyer)).andExpect(status().isNotFound());
+        // Lô của đồng nghiệp cùng quyền thì hủy được (người tải nghỉ việc).
+        mvc.perform(cancel(suppliers).with(buyer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void issuesMatchTheErrorFileAndArePaged() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        JsonView batch = upload(tenant, "CUSTOMER", "code,name,tax_code\nKH0,Không,12\nKH2,,\nKH1,Một,\nKH1,Hai,\n")
+                .andReturn()
+                .view();
+        String file = mvc.perform(
+                        get("/api/import-batches/" + batch.id() + "/errors").with(user(tenant)))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        tools.jackson.databind.JsonNode all = json.readTree(
+                mvc.perform(get("/api/import-batches/" + batch.id() + "/issues").with(user(tenant)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.items[0].rowNo").value(2))
+                        .andExpect(jsonPath("$.items[0].column").value("tax_code"))
+                        .andExpect(jsonPath("$.items[0].value").value("12"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8));
+        assertThat(all.get("items")).hasSize(3);
+        assertThat(file.strip().lines().count()).isEqualTo(4);
+        for (tools.jackson.databind.JsonNode issue : all.get("items")) {
+            assertThat(file)
+                    .contains(issue.get("rowNo").asInt() + ","
+                            + issue.get("column").asString() + ",")
+                    .contains(issue.get("message").asString().replace("\"", "\"\""));
+        }
+        mvc.perform(get("/api/import-batches/" + batch.id() + "/issues?page=1&size=2")
+                        .with(user(tenant)))
+                .andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].rowNo").value(5));
+        mvc.perform(cancel(batch).with(user(tenant))).andExpect(status().isOk());
+        mvc.perform(get("/api/import-batches/" + batch.id() + "/issues").with(user(tenant)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEP-PLT-IMPORT-NOT-STAGED"));
+    }
+
+    @Test
+    void theContentOfAContractFileNeedsTheSecondFactorButTheBatchIsStillListed() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        JsonView customers =
+                upload(tenant, "CUSTOMER", "code,name\nKH1,Tên\n").andReturn().view();
+        // Dựng một lô hợp đồng bằng cách đổi loại: nội dung không quan trọng, chỉ xét ai đọc được.
+        vn.mep.testsupport.MepPostgres.jdbcAsSuperuser()
+                .update("update plt.import_batch set kind = 'CONTRACT' where id = ?", UUID.fromString(customers.id()));
+        RequestPostProcessor staff = authentication(TestPrincipals.userWithoutMfa(
+                tenant, UUID.randomUUID(), "platform.import-batch:read", "hr.contract:create"));
+
+        mvc.perform(get("/api/import-kinds").with(staff))
+                .andExpect(jsonPath("$[*].kind").value(org.hamcrest.Matchers.contains("CONTRACT")));
+        mvc.perform(get("/api/import-batches/" + customers.id()).with(staff)).andExpect(status().isOk());
+        for (String path : java.util.List.of("/errors", "/issues")) {
+            mvc.perform(get("/api/import-batches/" + customers.id() + path).with(staff))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("MEP-PLT-MFA-REQUIRED"));
+        }
+    }
+
+    @Test
+    void everySampleRoleImportsExactlyTheKindsItMayCreate() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        java.util.Map<String, java.util.Set<String>> expected = java.util.Map.of(
+                "Quản trị doanh nghiệp",
+                java.util.Set.of("ITEM", "ITEM_BARCODE", "WAREHOUSE", "LOCATION"),
+                "Nhân viên bán hàng",
+                java.util.Set.of("CUSTOMER", "OPENING_SALES_ORDER", "OPENING_STOCK"),
+                "Nhân viên mua hàng",
+                java.util.Set.of("SUPPLIER", "OPENING_PURCHASE_ORDER", "OPENING_STOCK"),
+                "Thủ kho",
+                java.util.Set.of("LOCATION", "ITEM_WAREHOUSE_SETTING", "OPENING_STOCK"),
+                "Quản đốc, kế hoạch",
+                java.util.Set.of(
+                        "BOM",
+                        "ROUTING",
+                        "OPENING_PRODUCTION_ORDER",
+                        "OPENING_STOCK",
+                        "TIMESHEET",
+                        "SHIFT_ASSIGNMENT",
+                        "LEAVE_ENTITLEMENT"),
+                "Nhân viên bảo trì",
+                java.util.Set.of("EQUIPMENT", "MAINTENANCE_PLAN"),
+                "Nhân sự",
+                java.util.Set.of(
+                        "EMPLOYEE",
+                        "EMPLOYEE_PROFILE",
+                        "DEPENDENT",
+                        "CONTRACT",
+                        "TIMESHEET",
+                        "LEAVE_ENTITLEMENT",
+                        "SHIFT_ASSIGNMENT",
+                        "TIME_CARD",
+                        "TIME_PUNCH",
+                        "PAY_INPUT",
+                        "TAX_OPENING"),
+                "Kế toán viên",
+                java.util.Set.of(
+                        "OPENING_ACCOUNT",
+                        "OPENING_OPEN_ITEM",
+                        "OPENING_FIXED_ASSET",
+                        "OPENING_DEFERRED_EXPENSE",
+                        "OPENING_WIP"));
+        for (DefaultRoleTemplates.Template role : DefaultRoleTemplates.ALL) {
+            var response = mvc.perform(get("/api/import-kinds")
+                            .with(authentication(TestPrincipals.newUser(
+                                    tenant, role.permissions().toArray(String[]::new)))))
+                    .andReturn()
+                    .getResponse();
+            java.util.Set<String> wanted = expected.get(role.name());
+            if (wanted == null) {
+                assertThat(response.getStatus()).as(role.name()).isEqualTo(403);
+                continue;
+            }
+            java.util.Set<String> kinds = new java.util.HashSet<>();
+            json.readTree(response.getContentAsString(StandardCharsets.UTF_8))
+                    .forEach(k -> kinds.add(k.get("kind").asString()));
+            assertThat(kinds).as(role.name()).isEqualTo(wanted);
+        }
+    }
+
     // ---------------------------------------------------------------- công cụ
+
+    /** Người giữ quyền của mọi vai trò mẫu: thấy đủ các loại tệp. */
+    private static RequestPostProcessor everything(UUID tenant) {
+        String[] codes = DefaultRoleTemplates.ALL.stream()
+                .flatMap(role -> role.permissions().stream())
+                .distinct()
+                .toArray(String[]::new);
+        return authentication(TestPrincipals.newUser(tenant, codes));
+    }
+
+    private static MockHttpServletRequestBuilder cancel(JsonView batch) {
+        return post("/api/import-batches/" + batch.id() + "/cancel")
+                .header("If-Match", batch.etag())
+                .header("Idempotency-Key", UUID.randomUUID().toString());
+    }
 
     private int storedRowCount(UUID asTenant, UUID batchId) {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
