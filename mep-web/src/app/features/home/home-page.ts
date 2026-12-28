@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { InboxCount } from '@core/approvals';
+import { SessionStore } from '@core/session';
 import { MyDocuments } from './my-documents';
+import { PeopleWaiting } from './people-waiting';
 import { WorkFeed } from './work-feed';
 import { inboxRow, WorkList } from './work-list';
 
@@ -10,11 +12,14 @@ const FIRST = 5;
 /** Trang chủ: việc của người đang đăng nhập. Mục "Chờ bạn duyệt" chỉ có khi họ giữ một quyền duyệt. */
 @Component({
   selector: 'mep-home-page',
-  imports: [RouterLink, MyDocuments, WorkList],
+  imports: [RouterLink, MyDocuments, PeopleWaiting, WorkList],
   providers: [WorkFeed],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>Việc của bạn</h1>
+    @if (assignsRoles) {
+      <mep-people-waiting />
+    }
     @if (inbox; as inbox) {
       <section data-testid="home-inbox">
         <h2>
@@ -58,6 +63,10 @@ const FIRST = 5;
 })
 export class HomePage {
   protected readonly count = inject(InboxCount);
+  private readonly session = inject(SessionStore);
+  protected readonly assignsRoles = ['user:read', 'user-role:read', 'user-role:create'].every((code) =>
+    this.session.can(`platform.${code}`),
+  );
   /** Khung chỉ dựng trang khi phiên đã sẵn sàng nên quyền đã biết từ đầu. */
   protected readonly inbox = this.count.isApprover() ? inject(WorkFeed).inbox(FIRST) : null;
   protected readonly rows = computed(() => this.inbox?.data()?.items.map(inboxRow) ?? null);

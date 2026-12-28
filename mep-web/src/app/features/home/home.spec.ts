@@ -216,4 +216,34 @@ describe('trang chủ và hàng chờ duyệt', () => {
       expect(screen.pending(COUNT)).toHaveLength(0);
     });
   });
+
+  describe('nhắc giao vai trò', () => {
+    const ASSIGNER = ['platform.user:read', 'platform.user-role:read', 'platform.user-role:create'];
+
+    it('quản trị thấy số người chưa có vai trò, liên kết mở đúng bộ lọc', async () => {
+      start(ASSIGNER);
+      await screen.open('/');
+      const target = screen.request('GET', '/api/users');
+      expect(target.request.params.get('withoutRole')).toBe('true');
+      await screen.reply(target, pageOf([], 3));
+      expect(screen.text('[data-testid="people-waiting"]')).toContain('Có 3 người chưa có vai trò');
+      expect(screen.root().querySelector('[data-testid="people-waiting"] a')?.getAttribute('href')).toBe(
+        '/platform/users?status=ACTIVE&withoutRole=true',
+      );
+    });
+
+    it('không còn ai, hoặc không đếm được, thì không hiện gì', async () => {
+      start(ASSIGNER);
+      await screen.open('/');
+      await screen.problem(screen.request('GET', '/api/users'), 503, 'MEP-API-BUSY');
+      expect(screen.root().querySelector('[data-testid="people-waiting"]')).toBeNull();
+      expect(screen.text('h1')).toBe('Việc của bạn');
+    });
+
+    it('người không giao vai trò thì không hỏi lõi', async () => {
+      start(['platform.user:read']);
+      await screen.open('/');
+      expect(screen.pending('/api/users')).toHaveLength(0);
+    });
+  });
 });

@@ -106,8 +106,9 @@ export class ApiClient {
     data: Omit<TData, 'body'>,
     content: ArrayBuffer,
     contentType: string,
+    options?: Pick<ApiOptions, 'context'>,
   ): Observable<SuccessBody<TResponses>> {
-    return this.request<SuccessBody<TResponses>>('POST', data, content, { contentType });
+    return this.request<SuccessBody<TResponses>>('POST', data, content, { ...options, contentType });
   }
 
   /** Như `post` nhưng trả thêm `ETag` và mã HTTP; thiếu `ETag` là lỗi. */

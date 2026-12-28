@@ -14,12 +14,12 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import type { ItemBarcodeView, ItemView } from '@api/generated';
 import { focusFirstError, showFormErrors, UnsavedChanges } from '@core/forms';
 import { SessionStore } from '@core/session';
+import { RowCommands } from '@core/state';
 import { trimmedLength } from '@shared/forms';
 import { ItemUnitsStore } from '@shared/lookups/lookups';
 import { Notifier } from '@shared/notify/notifier';
 import { MepField, MepRef, MepSelect, MepTag, MepTextInput } from '@ui';
 import { MASTER_STATUS } from '../common/master-status';
-import { RowCommands } from '../common/row-commands';
 import { ItemBarcodes } from './item-rows';
 
 /** Như `ItemBarcodeService.CODE_PATTERN` của lõi: chữ ASCII; `I|`, `L|`, `V|` dành cho tem của hệ thống. */

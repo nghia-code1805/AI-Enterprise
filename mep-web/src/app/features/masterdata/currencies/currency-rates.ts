@@ -17,12 +17,12 @@ import type { CurrencyView, ExchangeRateView } from '@api/generated';
 import { focusFirstError, showFormErrors, UnsavedChanges } from '@core/forms';
 import { withIdempotencyKey } from '@core/http';
 import { SessionStore } from '@core/session';
+import { RowCommands } from '@core/state';
 import { vietnamToday } from '@shared/dates';
 import { compare } from '@shared/decimal/decimal';
 import { decimalRange } from '@shared/forms';
 import { Notifier } from '@shared/notify/notifier';
 import { MepColumn, MepDataTable, MepDateInput, MepDecimalInput, MepField, MepTagView } from '@ui';
-import { RowCommands } from '../common/row-commands';
 import { RateListStore, RateOwner, RateRow, RateState } from './currency.store';
 
 const RATE_STATE: Readonly<Record<RateState, MepTagView>> = {

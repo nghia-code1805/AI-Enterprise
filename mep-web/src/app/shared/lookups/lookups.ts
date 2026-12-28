@@ -6,6 +6,7 @@ import type {
   PageResultCustomerView,
   PageResultItemView,
   PageResultOrgUnitView,
+  PageResultRoleSummary,
   PageResultUomConversionView,
   PageResultUomView,
   PageResultWarehouseView,
@@ -52,6 +53,14 @@ export class Lookups {
     this.api
       .get<OperationData, { 200: PageResultOrgUnitView }>({ url: '/api/org-units', query: active(q) })
       .pipe(map(({ items }) => items.map(named)));
+
+  readonly roles = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultRoleSummary }>({
+        url: '/api/roles',
+        query: { q, page: 0, size: SUGGESTIONS },
+      })
+      .pipe(map(({ items }) => items.map(({ id, name }) => ({ id, label: name }))));
 
   readonly uoms = (q: string): Observable<LookupChoice[]> =>
     this.api

@@ -1,10 +1,10 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { ApiError } from '@core/errors';
-import { ErrorPresenter } from '@core/errors';
-import { IdempotentCommand } from '@core/http';
-import { toStoreError } from '@core/state';
 import { Observable } from 'rxjs';
+import type { ApiError } from '../errors/api-error';
+import { ErrorPresenter } from '../errors/error-presenter';
+import { IdempotentCommand } from '../http/idempotency';
+import { toStoreError } from './store-error';
 
 /**
  * Lệnh ghi của một thẻ có danh sách con (quy đổi, mã vạch, tỷ giá): thêm dòng, ngừng dùng dòng. Cấp ở component của thẻ.
@@ -21,14 +21,18 @@ export class RowCommands {
   /** Lỗi của lần thêm gần nhất, để đưa vào ô của form. Lỗi của lần sửa chỉ hiện thông báo. */
   readonly error = signal<ApiError | null>(null);
 
-  /** Thêm: một `Idempotency-Key` cho mỗi lần bấm, bấm "Thử lại" thì giữ khóa cũ. */
-  add<T>(send: (key: string) => Observable<T>, done: (added: T) => void): void {
+  /**
+   * Thêm: một `Idempotency-Key` cho mỗi lần bấm, bấm "Thử lại" thì giữ khóa cũ. `shownHere` là các mã lỗi mà màn hình tự giải thích
+   * bên cạnh form, nên không hiện thêm thông báo.
+   */
+  add<T>(send: (key: string) => Observable<T>, done: (added: T) => void, shownHere: readonly string[] = []): void {
     const command = new IdempotentCommand(send);
     this.run(
       command.execute(),
       () => command.retry(),
       done,
       (error) => this.error.set(error),
+      shownHere,
     );
   }
 
@@ -42,6 +46,7 @@ export class RowCommands {
     again: () => Observable<T>,
     done: (result: T) => void,
     failed: (error: ApiError) => void = () => undefined,
+    shownHere: readonly string[] = [],
   ): void {
     this.busy.set(true);
     this.error.set(null);
@@ -54,10 +59,13 @@ export class RowCommands {
         this.busy.set(false);
         const error = toStoreError(failure);
         failed(error);
+        if (shownHere.includes(error.code)) {
+          return;
+        }
         this.presenter.present(error, {
           retry: () => {
             if (!this.busy()) {
-              this.run(again(), again, done, failed);
+              this.run(again(), again, done, failed, shownHere);
             }
           },
         });

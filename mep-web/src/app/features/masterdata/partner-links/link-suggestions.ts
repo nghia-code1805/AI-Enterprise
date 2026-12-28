@@ -12,11 +12,11 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { CustomerSupplierLinkSuggestionView } from '@api/generated';
 import { focusFirstError, showFormErrors, UnsavedChanges } from '@core/forms';
+import { RowCommands } from '@core/state';
 import { vietnamToday } from '@shared/dates';
 import { textOrNull, trimmedLength } from '@shared/forms';
 import { Notifier } from '@shared/notify/notifier';
 import { MepDateInput, MepField, MepTextInput } from '@ui';
-import { RowCommands } from '../common/row-commands';
 import { LinkSuggestionStore, PartnerLinkRequests } from './partner-link.store';
 
 /**

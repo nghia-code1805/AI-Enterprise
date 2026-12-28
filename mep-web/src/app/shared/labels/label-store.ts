@@ -4,7 +4,17 @@ import type { EntityLabel, EntityLabelsData, EntityLabelsResponses } from '@api/
 
 /** Các loại tra được ở `GET /api/labels/{loại}` (ADR 0072). */
 export type LabelKind =
-  'USER' | 'ORG_UNIT' | 'UOM' | 'WAREHOUSE' | 'LOCATION' | 'ITEM' | 'CUSTOMER' | 'SUPPLIER' | 'EMPLOYEE' | 'DOCUMENT';
+  | 'USER'
+  | 'ROLE'
+  | 'ORG_UNIT'
+  | 'UOM'
+  | 'WAREHOUSE'
+  | 'LOCATION'
+  | 'ITEM'
+  | 'CUSTOMER'
+  | 'SUPPLIER'
+  | 'EMPLOYEE'
+  | 'DOCUMENT';
 
 /** `undefined`: đang tra; `null`: không có, hoặc tra lỗi. */
 export type LabelLookup = EntityLabel | null | undefined;

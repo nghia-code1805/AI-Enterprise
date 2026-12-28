@@ -15,6 +15,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import type { ItemView, UomConversionView } from '@api/generated';
 import { focusFirstError, showFormErrors, UnsavedChanges } from '@core/forms';
 import { SessionStore } from '@core/session';
+import { RowCommands } from '@core/state';
 import { compare } from '@shared/decimal/decimal';
 import { formatFactor } from '@shared/format';
 import { decimalRange } from '@shared/forms';
@@ -22,7 +23,6 @@ import { Lookups } from '@shared/lookups/lookups';
 import { Notifier } from '@shared/notify/notifier';
 import { MepDecimalInput, MepField, MepLookup, MepRef, MepTag } from '@ui';
 import { MASTER_STATUS } from '../common/master-status';
-import { RowCommands } from '../common/row-commands';
 import { ItemConversions } from './item-rows';
 
 /**

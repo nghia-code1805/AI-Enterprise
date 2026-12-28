@@ -5,7 +5,16 @@ import type { MepModuleInfo } from './core/layout/app-module';
  * đoạn làm chức năng. Mỗi mục phải có một route lazy ở `app.routes.ts` và một thư mục `features/<code>` (có test).
  */
 export const MODULE_CATALOG = [
-  { code: 'platform', label: 'Quản trị hệ thống', icon: 'pi pi-cog', phase: 0 },
+  {
+    code: 'platform',
+    label: 'Quản trị hệ thống',
+    icon: 'pi pi-cog',
+    phase: 0,
+    pages: [
+      { path: 'users', label: 'Người dùng', permission: 'platform.user:read' },
+      { path: 'account-requests', label: 'Yêu cầu tài khoản', permission: 'platform.account-request:read' },
+    ],
+  },
   {
     code: 'masterdata',
     label: 'Danh mục',
