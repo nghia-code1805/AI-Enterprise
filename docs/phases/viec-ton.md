@@ -2,7 +2,7 @@
 
 Lập 2026-12-26, khi phần code của GĐ 5 xong. Gom từ checklist các giai đoạn, mục "Chưa làm" của `CLAUDE.md`, mục "Điểm chưa chốt" của `.claude/CLAUDE.md`, ADR và các bản thiết kế. Làm xong việc nào thì đánh dấu ở đây và ghi nhật ký ở giai đoạn tương ứng.
 
-**Hiện trạng:** lõi có 563 đường API cho đủ 12 phân hệ. `mep-web` có khung, đăng nhập và bộ thành phần dùng chung, nhưng cả 12 phân hệ mới có trang chủ trống. Chưa có kết nối ngoài nào thật.
+**Hiện trạng:** lõi có 617 đường API cho đủ 12 phân hệ. `mep-web` có khung, đăng nhập và bộ thành phần dùng chung, nhưng cả 12 phân hệ mới có trang chủ trống. Chưa có kết nối ngoài nào thật.
 
 ## Thứ tự
 
@@ -55,6 +55,8 @@ Bản yêu cầu và các điểm cần chốt: [bo-sung/yeu-cau.md](bo-sung/yeu
 - [ ] **Báo cáo:** tối ưu hai báo cáo đang sát hạn 2 giây với 100.000 dòng
 
 ## C. Giao diện nghiệp vụ
+
+Bản yêu cầu và các điểm cần chốt: [giao-dien/yeu-cau.md](giao-dien/yeu-cau.md).
 
 Mỗi đợt là một luồng dùng được từ đầu tới cuối. Đợt sau dùng lại màn hình danh sách, phiếu, duyệt của đợt trước.
 
