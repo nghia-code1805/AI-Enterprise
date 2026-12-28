@@ -99,6 +99,35 @@ public final class TenantFixtures {
         return id;
     }
 
+    /** Một chi nhánh mới nằm ngay dưới {@code parent}, cho test phạm vi đơn vị (ADR 0074); {@code parent} tạo nếu chưa có. */
+    public static UUID newBranch(UUID tenant, UUID parent) {
+        ensureOrgUnit(tenant, parent);
+        UUID id = ensureOrgUnit(tenant, UUID.randomUUID());
+        MepPostgres.jdbcAs(MepPostgres.OWNER).execute((java.sql.Connection connection) -> {
+            connection.setAutoCommit(false);
+            try (PreparedStatement setTenant =
+                            connection.prepareStatement("select set_config('app.tenant_id', ?, true)");
+                    PreparedStatement update = connection.prepareStatement(
+                            "update md.org_unit set parent_id = ?, unit_type = 'BRANCH' where id = ?")) {
+                setTenant.setString(1, tenant.toString());
+                setTenant.execute();
+                update.setObject(1, parent);
+                update.setObject(2, id);
+                if (update.executeUpdate() != 1) {
+                    throw new IllegalStateException("Đơn vị " + id + " không thuộc tenant " + tenant);
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+            return null;
+        });
+        return id;
+    }
+
     /** Chạy {@code action} dưới tenant đã cho; người dùng là {@link #USER_A}/{@link #USER_B} theo tenant, còn lại là hệ thống. */
     public static <T> T asTenant(UUID tenantId, Supplier<T> action) {
         return TenantContext.callAs(tenantId, userOf(tenantId), action);

@@ -199,7 +199,7 @@ public class SalesOrderController {
     }
 
     private SalesOrderView view(SalesOrder order) {
-        Map<UUID, SalesOrderService.LineCounters> counters = service.counters(order.requireId());
+        Map<UUID, SalesOrderService.LineCounters> counters = service.counters(order);
         return new SalesOrderView(
                 order.requireId(),
                 order.getDocNo(),

@@ -1,7 +1,7 @@
 package vn.mep.reporting.internal.support;
 
-import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -11,11 +11,12 @@ import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.FieldViolation;
-import vn.mep.platform.kernel.PermissionGrant;
 
 /**
- * Suy phạm vi được xem từ các lần giao quyền của người dùng hiện tại (thiết kế GĐ 5 mục 2.4). Người gọi đã kiểm bằng
+ * Suy phạm vi được xem của một báo cáo từ {@link DataScopes} (thiết kế GĐ 5 mục 2.4, ADR 0074). Người gọi đã kiểm bằng
  * {@code @PreAuthorize} là người dùng <b>có</b> quyền; ở đây xét quyền đó có hiệu lực ở đâu.
  */
 @Component
@@ -25,9 +26,11 @@ public class ReportScopes {
     static final String COST_PERMISSION = "inventory.cost:read";
 
     private final MasterDataApi masterData;
+    private final DataScopes scopes;
 
-    ReportScopes(MasterDataApi masterData) {
+    ReportScopes(MasterDataApi masterData, DataScopes scopes) {
         this.masterData = masterData;
+        this.scopes = scopes;
     }
 
     /**
@@ -37,10 +40,11 @@ public class ReportScopes {
      *                           {@code MEP-API-VALIDATION} khi đơn vị không có trong doanh nghiệp
      */
     public ReportScope resolve(String permission, @Nullable UUID orgUnitId) {
-        Set<PermissionGrant> grants = CurrentUser.require().grants();
-        Set<UUID> allowed = unitsOf(grants, permission);
+        CurrentUser.require();
+        Map<String, DataScope> held = scopes.of(Set.of(permission, COST_PERMISSION));
+        Set<UUID> allowed = Objects.requireNonNull(held.get(permission)).units();
         Set<UUID> viewed = orgUnitId == null ? allowed : requested(orgUnitId, allowed);
-        Set<UUID> costUnits = unitsOf(grants, COST_PERMISSION);
+        Set<UUID> costUnits = Objects.requireNonNull(held.get(COST_PERMISSION)).units();
         boolean costVisible = costUnits == null || (viewed != null && costUnits.containsAll(viewed));
         return new ReportScope(viewed, costVisible);
     }
@@ -57,21 +61,6 @@ public class ReportScopes {
             throw new BusinessException(
                     CommonErrorCode.FORBIDDEN, "Bạn không được giao quyền xem báo cáo ở đơn vị này.");
         }
-        return units;
-    }
-
-    /** Các đơn vị quyền này có hiệu lực, gồm cấp dưới; {@code null} là cả doanh nghiệp, rỗng là không có ở đâu. */
-    private @Nullable Set<UUID> unitsOf(Set<PermissionGrant> grants, String permission) {
-        List<PermissionGrant> held = grants.stream()
-                .filter(grant -> grant.permission().equals(permission))
-                .toList();
-        if (held.stream().anyMatch(grant -> grant.orgUnitId() == null)) {
-            return null;
-        }
-        Set<UUID> roots = new HashSet<>();
-        held.stream().map(PermissionGrant::orgUnitId).filter(Objects::nonNull).forEach(roots::add);
-        Set<UUID> units = new HashSet<>();
-        masterData.orgUnitsWithin(roots).values().forEach(units::addAll);
         return units;
     }
 }

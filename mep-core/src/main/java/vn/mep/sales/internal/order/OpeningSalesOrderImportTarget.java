@@ -15,6 +15,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.WarehouseInfo;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.ImportColumn;
 import vn.mep.platform.kernel.ImportIssue;
@@ -65,18 +67,21 @@ class OpeningSalesOrderImportTarget implements ImportTarget {
     private final SalesLinePricing pricing;
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
+    private final DataScopes scopes;
 
     OpeningSalesOrderImportTarget(
             SalesOrderService service,
             SalesOrderRepository orders,
             SalesLinePricing pricing,
             MasterDataApi masterData,
-            OrgUnitDirectory orgUnits) {
+            OrgUnitDirectory orgUnits,
+            DataScopes scopes) {
         this.service = service;
         this.orders = orders;
         this.pricing = pricing;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
+        this.scopes = scopes;
     }
 
     /** Phần đầu của đơn: mọi dòng cùng số đơn phải giống nhau. */
@@ -168,6 +173,7 @@ class OpeningSalesOrderImportTarget implements ImportTarget {
         private final Map<String, Head> heads = new HashMap<>();
         private final Map<String, Integer> lineCounts = new HashMap<>();
         private final SeenKeys seen = new SeenKeys();
+        private final DataScope writable = scopes.of(SalesOrderService.CREATE);
         private @Nullable LocalDate date;
 
         @Nullable
@@ -207,6 +213,8 @@ class OpeningSalesOrderImportTarget implements ImportTarget {
                     : units.find(unitCode, row, "org_unit_code");
             if (unit != null && !orgUnits.existsActive(unit)) {
                 row.issue("org_unit_code", "đơn vị đã ngừng dùng");
+            } else if (unit != null && !writable.contains(unit)) {
+                row.issue("org_unit_code", "đơn vị của đơn ngoài phạm vi quyền lập đơn bán của bạn");
             }
             UUID item = itemCode == null ? null : items.find(itemCode, row, "item_code");
             UUID uom = uomCode == null ? null : uoms.find(uomCode, row, "uom_code");

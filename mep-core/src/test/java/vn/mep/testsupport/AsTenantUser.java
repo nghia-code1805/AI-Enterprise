@@ -50,6 +50,12 @@ public final class AsTenantUser {
         return withPrincipal(principal, () -> TenantContext.callAs(tenant, user, action::get));
     }
 
+    /** Như {@link #callAsUser} với một người dùng dựng sẵn: test cần nhiều quyền ở nhiều phạm vi khác nhau. */
+    public static <T> T callAs(MepAuthenticationToken principal, Supplier<T> action) {
+        CurrentUser user = (CurrentUser) principal.getPrincipal();
+        return withPrincipal(principal, () -> TenantContext.callAs(user.tenantId(), user.userId(), action::get));
+    }
+
     public static void run(UUID tenant, Runnable action, String... permissions) {
         call(
                 tenant,

@@ -1,6 +1,7 @@
 package vn.mep.platform.internal.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,6 +35,7 @@ import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.platform.internal.setting.TenantSettingKey;
 import vn.mep.platform.internal.setting.TenantSettingService;
 import vn.mep.platform.kernel.BusinessException;
+import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.ErrorCode;
 import vn.mep.platform.kernel.PermissionGrant;
@@ -90,7 +92,10 @@ class ApprovalInboxIT {
 
     private UUID tenant = UUID.randomUUID();
     /** Riêng cho mỗi lần chạy: id đơn vị là khóa chính chung của mọi doanh nghiệp. */
-    private final UUID unit = UUID.randomUUID();
+    private UUID unit = UUID.randomUUID();
+
+    /** Cấp trên của {@link #unit}. */
+    private UUID company = UUID.randomUUID();
 
     private final UUID admin = UUID.randomUUID();
     private final UUID creator = UUID.randomUUID();
@@ -99,6 +104,8 @@ class ApprovalInboxIT {
     @BeforeEach
     void newTenant() {
         tenant = TenantFixtures.newTenant();
+        company = UUID.randomUUID();
+        unit = TenantFixtures.newBranch(tenant, company);
     }
 
     @Test
@@ -113,6 +120,7 @@ class ApprovalInboxIT {
         people.put("người trả về", holder(first, null));
         people.put("cấp 1 cả doanh nghiệp", holder(first, null));
         people.put("cấp 1 đúng đơn vị", holder(first, unit));
+        people.put("cấp 1 đơn vị cấp trên", holder(first, company));
         people.put("cấp 1 đơn vị khác", holder(first, elsewhere));
         people.put("cấp 2", holder(second, null));
         UUID both = holder(first, null);
@@ -232,12 +240,8 @@ class ApprovalInboxIT {
     @Test
     void theInboxFollowsTheScopeOfThePermission() {
         UUID parent = UUID.randomUUID();
-        UUID child = UUID.randomUUID();
-        UUID stranger = UUID.randomUUID();
-        TenantFixtures.ensureOrgUnit(tenant, parent);
-        TenantFixtures.ensureOrgUnit(tenant, child);
-        TenantFixtures.ensureOrgUnit(tenant, stranger);
-        sql("update md.org_unit set parent_id = '" + parent + "', unit_type = 'BRANCH' where id = :id", child);
+        UUID child = TenantFixtures.newBranch(tenant, parent);
+        UUID stranger = TenantFixtures.newBranch(tenant, parent);
         UUID voucher = as(
                         creator,
                         () -> vouchers.create(child, LocalDate.of(2026, 3, 15), "SV-C", new BigDecimal("1000")))
@@ -247,8 +251,12 @@ class ApprovalInboxIT {
         assertThat(idsFor(scoped(parent))).containsExactly(voucher);
         assertThat(idsFor(scoped(child))).containsExactly(voucher);
         assertThat(idsFor(scoped(stranger))).isEmpty();
-        MepAuthenticationToken outsider = scoped(stranger);
-        DocumentApproval state = as(outsider, () -> approvals.of(TYPE, voucher));
+        assertThatThrownBy(() -> as(scoped(stranger), () -> approvals.of(TYPE, voucher)))
+                .as("không xem được, không duyệt được: như không có")
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(CommonErrorCode.NOT_FOUND));
+        MepAuthenticationToken reader = scoped(new PermissionGrant(APPROVE, stranger), new PermissionGrant(READ, null));
+        DocumentApproval state = as(reader, () -> approvals.of(TYPE, voucher));
         assertThat(state.blockedReason()).isEqualTo(ApprovalBlocker.SCOPE);
         assertThat(state.canReturn()).isFalse();
         assertThat(idsFor(TestPrincipals.newUser(tenant, READ))).isEmpty();
@@ -364,9 +372,12 @@ class ApprovalInboxIT {
     // ---- trợ giúp ----
 
     private MepAuthenticationToken scoped(UUID orgUnit) {
+        return scoped(new PermissionGrant(APPROVE, orgUnit));
+    }
+
+    private MepAuthenticationToken scoped(PermissionGrant... grants) {
         UUID user = UUID.randomUUID();
-        return new MepAuthenticationToken(
-                new CurrentUser(user, tenant, "user-" + user, "user", Set.of(new PermissionGrant(APPROVE, orgUnit))));
+        return new MepAuthenticationToken(new CurrentUser(user, tenant, "user-" + user, "user", Set.of(grants)));
     }
 
     private List<UUID> idsFor(MepAuthenticationToken token) {

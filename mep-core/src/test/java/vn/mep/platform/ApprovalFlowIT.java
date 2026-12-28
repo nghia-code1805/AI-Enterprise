@@ -401,6 +401,31 @@ class ApprovalFlowIT {
         assertThat(as(tenant, sameUnit, () -> vouchers.approve(id))).isEqualTo(DocumentStatus.APPROVED);
     }
 
+    /** Vai trò giao ở đơn vị cấp trên có hiệu lực ở cấp dưới; giao ở cấp dưới thì không lên cấp trên (ADR 0074, TK-214). */
+    @Test
+    void roleAtAParentUnitQualifiesForTheUnitsBelowButNotTheOtherWayRound() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID company = UUID.randomUUID();
+        UUID branch = TenantFixtures.newBranch(tenant, company);
+        UUID shop = TenantFixtures.newBranch(tenant, branch);
+        UUID roleOne = role(tenant);
+        UUID above = userWithRole(tenant, roleOne, company);
+        UUID below = userWithRole(tenant, roleOne, shop);
+        createFlow(tenant, "Một cấp", null, null, 1, roleOne);
+        UUID id = as(tenant, UUID.randomUUID(), () -> {
+            UUID created = vouchers.create(branch, LocalDate.of(2026, 3, 15), "SV-TREN", new BigDecimal("5000"))
+                    .requireId();
+            vouchers.submit(created);
+            return created;
+        });
+
+        BusinessException refused =
+                thrown(() -> as(tenant, below, () -> vouchers.approve(id)), BusinessException.class);
+
+        assertThat(refused.errorCode()).isEqualTo(DocumentErrorCode.APPROVER_NOT_ELIGIBLE);
+        assertThat(as(tenant, above, () -> vouchers.approve(id))).isEqualTo(DocumentStatus.APPROVED);
+    }
+
     @Test
     void disabledUserCannotApproveEvenWithTheRole() {
         UUID tenant = TenantFixtures.newTenant();

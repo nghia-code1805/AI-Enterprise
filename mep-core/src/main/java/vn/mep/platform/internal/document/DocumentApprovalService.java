@@ -3,6 +3,7 @@ package vn.mep.platform.internal.document;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -80,7 +81,7 @@ public class DocumentApprovalService {
             boolean exceptionAllowed,
             boolean mfaRequired) {}
 
-    /** @throws BusinessException {@code NOT_FOUND} khi không có loại hoặc chứng từ này */
+    /** @throws BusinessException {@code NOT_FOUND} khi không có loại hoặc chứng từ này, hoặc chứng từ nằm ngoài phạm vi (ADR 0074) */
     @Transactional(readOnly = true)
     public DocumentApproval of(String documentType, UUID documentId) {
         CurrentUser user = CurrentUser.require();
@@ -94,6 +95,10 @@ public class DocumentApprovalService {
             throw notFound();
         }
         DocumentRef ref = DefaultDocumentLifecycle.refOf(document);
+        Map<String, DataScope> held = scopes.of(Set.of(type.readPermission(), type.approvePermission()));
+        if (held.values().stream().noneMatch(scope -> scope.contains(ref.orgUnitId()))) {
+            throw notFound();
+        }
         List<DocumentEvent> history = events.history(documentType, documentId);
         DocumentEvent submission = history.stream()
                 .filter(event -> event.action() == DocumentAction.SUBMIT)
@@ -116,7 +121,7 @@ public class DocumentApprovalService {
                     false,
                     false);
         }
-        DataScope scope = approver ? scopes.of(type.approvePermission()) : null;
+        DataScope scope = approver ? held.get(type.approvePermission()) : null;
         ApproverRoles.Held roles = approverRoles.heldBy(user.userId());
         ApprovalFlows approvalFlows =
                 flows.getIfAvailable(SingleStepApprovalFlowResolver::new).load(Set.of(ref.approvalFlowType()));

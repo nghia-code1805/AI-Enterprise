@@ -8,9 +8,11 @@ import static org.mockito.Mockito.when;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,8 @@ import vn.mep.masterdata.MasterDataApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.PermissionGrant;
 
 /** Phạm vi đơn vị và quyền xem giá vốn của báo cáo (thiết kế GĐ 5 mục 2.4, TK-3). */
@@ -41,7 +45,7 @@ class ReportScopesTest {
             FACTORY, Set.of(FACTORY));
 
     private final MasterDataApi masterData = mock(MasterDataApi.class);
-    private final ReportScopes scopes = new ReportScopes(masterData);
+    private final ReportScopes scopes = new ReportScopes(masterData, new TreeScopes());
 
     @BeforeEach
     void setUp() {
@@ -120,5 +124,28 @@ class ReportScopesTest {
     private static void signIn(PermissionGrant... grants) {
         CurrentUser user = new CurrentUser(UUID.randomUUID(), UUID.randomUUID(), "bao.cao", "Báo Cáo", Set.of(grants));
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(user, null));
+    }
+
+    /** Phạm vi của quyền theo {@link #TREE}; bản thật ở {@code platform} có test riêng ({@code GrantDataScopesTest}). */
+    private static final class TreeScopes implements DataScopes {
+
+        @Override
+        public DataScope of(String permission) {
+            Set<UUID> units = new HashSet<>();
+            for (PermissionGrant grant : CurrentUser.require().grants()) {
+                if (grant.permission().equals(permission)) {
+                    if (grant.orgUnitId() == null) {
+                        return DataScope.ALL;
+                    }
+                    units.addAll(TREE.getOrDefault(grant.orgUnitId(), Set.of()));
+                }
+            }
+            return new DataScope(units);
+        }
+
+        @Override
+        public Map<String, DataScope> of(Collection<String> permissions) {
+            return permissions.stream().collect(Collectors.toMap(permission -> permission, this::of));
+        }
     }
 }

@@ -106,6 +106,8 @@ Lúc bấm duyệt, lõi vẫn kiểm lại từ đầu bằng cùng một lớp
 
 - Áp cho **báo giá và đơn bán**: danh sách, mở, sửa, trình, duyệt, trả về, đóng, xóa, lịch sử.
 - Hàng chờ và mục lục lọc theo phạm vi cho **mọi** loại ngay từ lát này.
+- Mở thì 404, ghi thì 403. Sửa thì xét cả đơn vị đang có lẫn đơn vị mới. Lập đơn từ báo giá cần quyền lập đơn ở đơn vị của báo giá. Mẫu nhập đơn đang dở đầu kỳ báo lỗi ở từng dòng ngoài phạm vi.
+- `GET /api/documents/{loại}/{id}/approval` trả 404 khi chứng từ nằm ngoài cả phạm vi xem lẫn phạm vi duyệt; xem được mà không duyệt được thì trả lý do `SCOPE`.
 - Test `DocumentScopeCoverageTest` giữ danh sách loại chưa áp. Bỏ một loại khỏi danh sách mà chưa có test hai chi nhánh thì build đỏ.
 
 | Đợt | Loại được áp |

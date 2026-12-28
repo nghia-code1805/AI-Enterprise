@@ -26,6 +26,7 @@ import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -54,11 +55,19 @@ import vn.mep.sales.internal.setting.SalesSettingService;
  *       {@code 409 MEP-SAL-CREDIT-LIMIT-EXCEEDED}. Rồi giữ hàng ({@code InventoryApi.reserve}, giữ phần có) và ghi số đang giữ.</li>
  *   <li><b>Đóng</b>: nhả giữ hàng, đơn không nhận phiếu xuất mới (D-15).</li>
  * </ul>
+ * Xem và ghi theo phạm vi đơn vị của quyền (ADR 0074); hạn mức công nợ và tồn vẫn tính trên cả doanh nghiệp.
  */
 @Service
 public class SalesOrderService {
 
     static final String TOPIC = "sal.sales_order";
+
+    /** Quyền lập đơn; mẫu nhập đơn đang dở đầu kỳ xét phạm vi của nó cho từng dòng. */
+    static final String CREATE = "sales.order:create";
+
+    private static final String READ = "sales.order:read";
+    private static final String APPROVE = "sales.order:approve";
+    private static final String CANCEL = "sales.order:cancel";
 
     private final SalesOrderRepository orders;
     private final QuotationRepository quotations;
@@ -72,6 +81,7 @@ public class SalesOrderService {
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
+    private final DataScopes scopes;
     private final Clock clock;
 
     SalesOrderService(
@@ -87,6 +97,7 @@ public class SalesOrderService {
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
             PlatformApi platform,
+            DataScopes scopes,
             Clock clock) {
         this.orders = orders;
         this.quotations = quotations;
@@ -100,6 +111,7 @@ public class SalesOrderService {
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.platform = platform;
+        this.scopes = scopes;
         this.clock = clock;
     }
 
@@ -165,7 +177,8 @@ public class SalesOrderService {
         }
         Specification<SalesOrder> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
         return orders.findAll(
-                inRange.and(TextSearch.equal("status", status))
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", status))
                         .and(TextSearch.equal("customerId", customerId))
                         .and(TextSearch.equal("orgUnitId", orgUnitId))
                         .and(TextSearch.of(q).in("docNo", "description", "openingRef")),
@@ -175,19 +188,19 @@ public class SalesOrderService {
     @PreAuthorize("hasAuthority('sales.order:read')")
     @Transactional(readOnly = true)
     public SalesOrder get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
     }
 
     /**
      * Số đang giữ, đã giao, đã lập hóa đơn của từng dòng, đọc mới (thực thể có thể giữ số cũ vì các cột này ghi bằng JDBC). Ai
-     * xem hoặc thao tác được trên đơn thì đọc được, để phản hồi của trình, duyệt, đóng mang số đúng.
+     * xem hoặc thao tác được trên đơn thì đọc được (người gọi đã lấy đơn qua một hàm có xét phạm vi), để phản hồi của trình, duyệt, đóng mang số đúng.
      */
     @PreAuthorize(
             "hasAnyAuthority('sales.order:read', 'sales.order:create', 'sales.order:approve', 'sales.order:cancel')")
     @Transactional(readOnly = true)
-    public Map<UUID, LineCounters> counters(UUID id) {
+    public Map<UUID, LineCounters> counters(SalesOrder order) {
         Map<UUID, LineCounters> byLine = new LinkedHashMap<>();
-        for (OrderLineCounters.Counters line : counters.of(id)) {
+        for (OrderLineCounters.Counters line : counters.of(order.requireId())) {
             byLine.put(
                     line.lineId(),
                     new LineCounters(line.reservedQuantity(), line.deliveredQuantity(), line.invoicedQuantity()));
@@ -199,6 +212,7 @@ public class SalesOrderService {
     @PreAuthorize("hasAuthority('sales.order:create')")
     @Transactional
     public SalesOrder create(OrderContent content) {
+        requireScope(CREATE, content.orgUnitId());
         List<SalesLinePricing.Computed> lines = checked(content);
         SalesOrder saved = orders.saveAndFlush(new SalesOrder(header(content), null, lines));
         platform.notifyChange(TOPIC, saved.requireId());
@@ -214,6 +228,7 @@ public class SalesOrderService {
     @PreAuthorize("hasAuthority('sales.order:create')")
     @Transactional
     public SalesOrder createOpening(OrderContent content, String openingRef) {
+        requireScope(CREATE, content.orgUnitId());
         if (orders.existsByOpeningRef(openingRef)) {
             throw new BusinessException(
                     SalesErrorCode.ORDER_INVALID,
@@ -240,6 +255,7 @@ public class SalesOrderService {
                 .findForUpdate(input.quotationId())
                 .orElseThrow(() -> new BusinessException(
                         CommonErrorCode.NOT_FOUND, "Không tìm thấy báo giá " + input.quotationId()));
+        requireScope(CREATE, quotation.getOrgUnitId());
         if (quotation.getStatus() != DocumentStatus.APPROVED) {
             throw new BusinessException(
                     DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ báo giá đã duyệt mới lập được đơn bán.");
@@ -289,8 +305,10 @@ public class SalesOrderService {
     @Transactional
     public SalesOrder update(UUID id, long expectedVersion, OrderContent content) {
         SalesOrder order = orders.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, order.getOrgUnitId());
         ETags.requireVersion(order, expectedVersion + 1);
         requireDraft(order);
+        requireScope(CREATE, content.orgUnitId());
         if (order.isOpening()) {
             // Đơn đầu kỳ được miễn kiểm hạn mức: cho sửa thì ai lập được đơn cũng bán vượt hạn mức qua nó.
             throw new BusinessException(
@@ -314,7 +332,7 @@ public class SalesOrderService {
     @PreAuthorize("hasAuthority('sales.order:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        SalesOrder order = find(id);
+        SalesOrder order = writable(id, CREATE);
         ETags.requireVersion(order, expectedVersion);
         requireDraft(order);
         orders.delete(order);
@@ -331,7 +349,7 @@ public class SalesOrderService {
     @PreAuthorize("hasAuthority('sales.order:create')")
     @Transactional
     public Submitted submit(UUID id, @Nullable String comment) {
-        SalesOrder order = loaded(find(id));
+        SalesOrder order = loaded(writable(id, CREATE));
         locks.customer(order.getCustomerId());
         requireUsable(order.getOrgUnitId(), order.getCustomerId(), order.getWarehouseId());
         CreditCheck.Result result =
@@ -359,7 +377,7 @@ public class SalesOrderService {
     @Transactional
     public SalesOrder approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        SalesOrder order = find(id);
+        SalesOrder order = writable(id, APPROVE);
         ETags.requireVersion(order, expectedVersion);
         locks.customer(order.getCustomerId());
         loaded(order);
@@ -379,7 +397,7 @@ public class SalesOrderService {
     @PreAuthorize("hasAuthority('sales.order:approve')")
     @Transactional
     public SalesOrder returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        SalesOrder order = find(id);
+        SalesOrder order = writable(id, APPROVE);
         ETags.requireVersion(order, expectedVersion);
         lifecycle.returnToDraft(order, comment);
         SalesOrder saved = orders.saveAndFlush(order);
@@ -404,6 +422,7 @@ public class SalesOrderService {
                     List.of(new FieldViolation("reason", "Lý do từ 10 đến 500 ký tự.")));
         }
         SalesOrder order = orders.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CANCEL, order.getOrgUnitId());
         ETags.requireVersion(order, expectedVersion);
         if (order.getStatus() != DocumentStatus.APPROVED || order.isClosed()) {
             throw new BusinessException(SalesErrorCode.ORDER_NOT_OPEN, "Chỉ đóng được đơn bán đã duyệt và chưa đóng.");
@@ -419,7 +438,7 @@ public class SalesOrderService {
     @PreAuthorize("hasAuthority('sales.order:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     private void requireWithinLimit(SalesOrder order) {
@@ -514,8 +533,22 @@ public class SalesOrderService {
         }
     }
 
-    private SalesOrder find(UUID id) {
-        return orders.findById(id).orElseThrow(() -> notFound(id));
+    /** Để xem: ngoài phạm vi của quyền xem thì như không có (ADR 0074). */
+    private SalesOrder readable(UUID id) {
+        return orders.findById(id)
+                .filter(order -> scopes.of(READ).contains(order.getOrgUnitId()))
+                .orElseThrow(() -> notFound(id));
+    }
+
+    /** Để ghi: ngoài phạm vi của {@code permission} thì 403. */
+    private SalesOrder writable(UUID id, String permission) {
+        SalesOrder order = orders.findById(id).orElseThrow(() -> notFound(id));
+        requireScope(permission, order.getOrgUnitId());
+        return order;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "đơn bán");
     }
 
     private static SalesOrder loaded(SalesOrder order) {

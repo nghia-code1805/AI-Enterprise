@@ -18,6 +18,7 @@ import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -32,12 +33,17 @@ import vn.mep.sales.internal.pricelist.SalesLinePricing;
  * ({@code sales.quote:approve}, luồng của loại {@code QUOTATION} theo tổng sau thuế; không có luồng nào khớp thì một cấp), xem
  * ({@code sales.quote:read}). Khách hàng đang dùng, đơn vị đang dùng; dòng tính bằng {@link SalesLinePricing} (giá trống thì lấy
  * bảng giá). Báo giá dừng ở {@code APPROVED}, không bút toán; lập đơn bán từ báo giá ở service đơn bán. Báo giá không kiểm mức
- * chiết khấu tối đa: đơn bán lập từ nó mới kiểm, và vượt thì đơn đi luồng ngoại lệ.
+ * chiết khấu tối đa: đơn bán lập từ nó mới kiểm, và vượt thì đơn đi luồng ngoại lệ. Xem và ghi theo phạm vi đơn vị của quyền
+ * (ADR 0074).
  */
 @Service
 public class QuotationService {
 
     static final String TOPIC = "sal.quotation";
+
+    private static final String READ = "sales.quote:read";
+    private static final String CREATE = "sales.quote:create";
+    private static final String APPROVE = "sales.quote:approve";
 
     private final QuotationRepository quotations;
     private final DocumentLifecycle lifecycle;
@@ -45,6 +51,7 @@ public class QuotationService {
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
+    private final DataScopes scopes;
 
     QuotationService(
             QuotationRepository quotations,
@@ -52,13 +59,15 @@ public class QuotationService {
             SalesLinePricing pricing,
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
-            PlatformApi platform) {
+            PlatformApi platform,
+            DataScopes scopes) {
         this.quotations = quotations;
         this.lifecycle = lifecycle;
         this.pricing = pricing;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.platform = platform;
+        this.scopes = scopes;
     }
 
     /** Nội dung báo giá khi lập hoặc sửa. */
@@ -97,7 +106,8 @@ public class QuotationService {
         }
         Specification<Quotation> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
         return quotations.findAll(
-                inRange.and(TextSearch.equal("status", status))
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", status))
                         .and(TextSearch.equal("customerId", customerId))
                         .and(TextSearch.equal("orgUnitId", orgUnitId))
                         .and(TextSearch.of(q).in("docNo", "description")),
@@ -107,13 +117,14 @@ public class QuotationService {
     @PreAuthorize("hasAuthority('sales.quote:read')")
     @Transactional(readOnly = true)
     public Quotation get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
     }
 
     /** @throws BusinessException {@code QUOTATION_INVALID}, {@code REFERENCE_INVALID} */
     @PreAuthorize("hasAuthority('sales.quote:create')")
     @Transactional
     public Quotation create(QuotationContent content) {
+        requireScope(CREATE, content.orgUnitId());
         List<SalesLinePricing.Computed> lines = checked(content);
         Quotation saved = quotations.saveAndFlush(new Quotation(header(content), lines));
         platform.notifyChange(TOPIC, saved.requireId());
@@ -125,8 +136,10 @@ public class QuotationService {
     @Transactional
     public Quotation update(UUID id, long expectedVersion, QuotationContent content) {
         Quotation quotation = quotations.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, quotation.getOrgUnitId());
         ETags.requireVersion(quotation, expectedVersion + 1);
         requireDraft(quotation);
+        requireScope(CREATE, content.orgUnitId());
         List<SalesLinePricing.Computed> lines = checked(content);
         quotation.changeHeader(header(content));
         quotation.replaceLines(lines);
@@ -138,7 +151,7 @@ public class QuotationService {
     @PreAuthorize("hasAuthority('sales.quote:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        Quotation quotation = find(id);
+        Quotation quotation = writable(id, CREATE);
         ETags.requireVersion(quotation, expectedVersion);
         requireDraft(quotation);
         quotations.delete(quotation);
@@ -150,7 +163,7 @@ public class QuotationService {
     @PreAuthorize("hasAuthority('sales.quote:create')")
     @Transactional
     public Quotation submit(UUID id, @Nullable String comment) {
-        Quotation quotation = loaded(find(id));
+        Quotation quotation = loaded(writable(id, CREATE));
         requireUsable(quotation.getOrgUnitId(), quotation.getCustomerId());
         lifecycle.submit(quotation, comment);
         Quotation saved = quotations.saveAndFlush(quotation);
@@ -162,7 +175,7 @@ public class QuotationService {
     @Transactional
     public Quotation approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        Quotation quotation = find(id);
+        Quotation quotation = writable(id, APPROVE);
         ETags.requireVersion(quotation, expectedVersion);
         loaded(quotation);
         requireUsable(quotation.getOrgUnitId(), quotation.getCustomerId());
@@ -175,7 +188,7 @@ public class QuotationService {
     @PreAuthorize("hasAuthority('sales.quote:approve')")
     @Transactional
     public Quotation returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        Quotation quotation = find(id);
+        Quotation quotation = writable(id, APPROVE);
         ETags.requireVersion(quotation, expectedVersion);
         lifecycle.returnToDraft(quotation, comment);
         Quotation saved = quotations.saveAndFlush(quotation);
@@ -186,7 +199,7 @@ public class QuotationService {
     @PreAuthorize("hasAuthority('sales.quote:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     private List<SalesLinePricing.Computed> checked(QuotationContent content) {
@@ -237,8 +250,23 @@ public class QuotationService {
         }
     }
 
-    private Quotation find(UUID id) {
-        return quotations.findById(id).orElseThrow(() -> notFound(id));
+    /** Để xem: ngoài phạm vi của quyền xem thì như không có (ADR 0074). */
+    private Quotation readable(UUID id) {
+        return quotations
+                .findById(id)
+                .filter(quotation -> scopes.of(READ).contains(quotation.getOrgUnitId()))
+                .orElseThrow(() -> notFound(id));
+    }
+
+    /** Để ghi: ngoài phạm vi của {@code permission} thì 403. */
+    private Quotation writable(UUID id, String permission) {
+        Quotation quotation = quotations.findById(id).orElseThrow(() -> notFound(id));
+        requireScope(permission, quotation.getOrgUnitId());
+        return quotation;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "báo giá");
     }
 
     private static Quotation loaded(Quotation quotation) {
