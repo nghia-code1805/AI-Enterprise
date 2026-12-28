@@ -12,6 +12,7 @@ export const MODULE_CATALOG = [
     phase: 0,
     pages: [
       { path: 'users', label: 'Người dùng', permission: 'platform.user:read' },
+      { path: 'roles', label: 'Vai trò', permission: 'platform.role:read' },
       { path: 'account-requests', label: 'Yêu cầu tài khoản', permission: 'platform.account-request:read' },
     ],
   },

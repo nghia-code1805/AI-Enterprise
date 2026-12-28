@@ -138,7 +138,7 @@ describe('người dùng và yêu cầu tài khoản', () => {
       await pick(screen, 'Vai trò', '/api/roles', [{ id: 'r1', name: 'Thủ kho' }]);
     }
     const conflict = () =>
-      screen.problem(screen.request('POST', ROLES), 409, 'MEP-PLT-DUTY-CONFLICT', [
+      screen.problem(screen.request('POST', ROLES), 422, 'MEP-PLT-DUTY-CONFLICT', [
         { field: 'SOD-STOCK-LEDGER', message: 'Nguyễn Văn An: Giữ kho và ghi sổ kế toán' },
       ]);
 

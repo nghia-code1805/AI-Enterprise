@@ -13,8 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Location } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { AssignmentView, UserView } from '@api/generated';
 import { focusFirstError, UnsavedChanges } from '@core/forms';
 import { MfaGate, SessionStore } from '@core/session';
@@ -25,6 +24,7 @@ import { Notifier } from '@shared/notify/notifier';
 import { flattenTree } from '@shared/tree';
 import { MepDate, MepField, MepLookup, MepProblemNote, MepRef, MepSelect, MepTextInput } from '@ui';
 import { merge } from 'rxjs';
+import { DirectorLink } from '../common/director-link';
 import { EFFECT_NOTE } from '../common/names';
 import { OrgUnitTree, UserAccess } from './user.store';
 
@@ -38,7 +38,18 @@ const WHOLE = 'all';
  */
 @Component({
   selector: 'mep-user-roles-tab',
-  imports: [ReactiveFormsModule, MepDate, MepField, MepLookup, MepProblemNote, MepRef, MepSelect, MepTextInput],
+  imports: [
+    ReactiveFormsModule,
+    DirectorLink,
+    RouterLink,
+    MepDate,
+    MepField,
+    MepLookup,
+    MepProblemNote,
+    MepRef,
+    MepSelect,
+    MepTextInput,
+  ],
   providers: [OrgUnitTree, RowCommands, UserAccess],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -53,7 +64,12 @@ const WHOLE = 'all';
         @for (row of rows; track row.id) {
           <li>
             <span>
-              <strong>{{ row.roleName }}</strong> ·
+              @if (canOpenRole()) {
+                <a class="mep-link-button" [routerLink]="'/platform/roles/' + row.roleId">{{ row.roleName }}</a>
+              } @else {
+                <strong>{{ row.roleName }}</strong>
+              }
+              ·
               @if (row.orgUnitId === null) {
                 Toàn doanh nghiệp
               } @else {
@@ -136,12 +152,7 @@ const WHOLE = 'all';
               Muốn vẫn giao thì nhập lý do rồi bấm “Giao và cho phép ngoại lệ”.
             } @else {
               Chỉ Giám đốc cho phép ngoại lệ được. Gửi liên kết này cho Giám đốc, mở ra là đúng người và đúng vai trò:
-              <span class="mep-share">
-                <input class="mep-input" readonly aria-label="Liên kết cho Giám đốc" [value]="shareLink()" />
-                <button type="button" class="mep-button mep-button-secondary" (click)="copyLink()">
-                  Sao chép liên kết cho Giám đốc
-                </button>
-              </span>
+              <mep-director-link [link]="shareLink()" />
             }
           </div>
         } @else {
@@ -186,15 +197,6 @@ const WHOLE = 'all';
       margin: 0.25rem 0 0;
       color: var(--p-red-600, #dc2626);
     }
-    .mep-share {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.5rem;
-    }
-    .mep-share input {
-      flex: 1 1 20rem;
-    }
   `,
 })
 export class UserRolesTab {
@@ -212,11 +214,11 @@ export class UserRolesTab {
   private readonly unsaved = inject(UnsavedChanges);
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
 
   protected readonly resolveRole = this.lookups.resolve('ROLE');
+  protected readonly canOpenRole = computed(() => this.session.can('platform.role:read'));
   protected readonly canAssign = computed(() => this.session.can('platform.user-role:create'));
   protected readonly canConfirm = computed(() => this.session.can('platform.user-role:approve'));
   protected readonly canRevoke = computed(() => this.session.can('platform.user-role:cancel'));
@@ -245,7 +247,14 @@ export class UserRolesTab {
       label: `${'\u2003'.repeat(depth)}${item.code} · ${item.name}`,
     })),
   );
-  protected readonly shareLink = signal('');
+  /** Tính lại khi có xung đột mới; form không phải tín hiệu nên đọc `conflicts` để biết lúc nào. */
+  protected readonly shareLink = computed(() => {
+    this.conflicts();
+    const { roleId, scope, unitId } = this.form.getRawValue();
+    return this.router.createUrlTree(['/platform/users', this.user().id], {
+      queryParams: { role: roleId, unit: scope === 'unit' ? unitId : WHOLE },
+    });
+  });
 
   constructor() {
     this.unsaved.track(() => this.formOpen() && this.form.dirty, inject(DestroyRef));
@@ -271,11 +280,6 @@ export class UserRolesTab {
         this.commands.error.set(null);
         this.scopeMissing.set(false);
       });
-    effect(() => {
-      if (this.conflicts() !== null) {
-        this.shareLink.set(untracked(() => this.linkForDirector()));
-      }
-    });
   }
 
   protected async openForm(): Promise<void> {
@@ -356,24 +360,6 @@ export class UserRolesTab {
           );
         }
       });
-  }
-
-  protected async copyLink(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.shareLink());
-      this.notifier.info({ title: 'Đã sao chép liên kết' });
-    } catch {
-      // Trình duyệt không cho ghi bộ nhớ tạm: chọn sẵn chữ để người dùng tự chép.
-      this.host.querySelector<HTMLInputElement>('.mep-share input')?.select();
-    }
-  }
-
-  private linkForDirector(): string {
-    const { roleId, scope, unitId } = this.form.getRawValue();
-    const tree = this.router.createUrlTree(['/platform/users', this.user().id], {
-      queryParams: { role: roleId, unit: scope === 'unit' ? unitId : WHOLE },
-    });
-    return globalThis.location.origin + this.location.prepareExternalUrl(this.router.serializeUrl(tree));
   }
 
   private close(): void {
