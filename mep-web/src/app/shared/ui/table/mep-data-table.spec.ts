@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
+import { ApiClient } from '@api/api-client';
+import { of } from 'rxjs';
 import { Table } from 'primeng/table';
 import type { TableLazyLoadEvent } from 'primeng/types/table';
 import { provideMepUi } from '../provide-mep-ui';
@@ -89,7 +92,7 @@ describe('mep-data-table', () => {
 
   beforeEach(() => {
     restoreLicense = quietPrimeLicense();
-    TestBed.configureTestingModule({ providers: [provideMepUi()] });
+    TestBed.configureTestingModule({ providers: [provideMepUi(), provideRouter([])] });
   });
 
   afterEach(() => {
@@ -424,5 +427,99 @@ describe('mep-data-table', () => {
       const { host } = await render({ totalItems: 100 });
       expect(host.querySelector('thead th')?.getAttribute('tabindex')).toBe('0');
     });
+  });
+
+  describe('mở chi tiết', () => {
+    const linked = { rowLink: (r: Row) => `/don/${r.id}` };
+    const cellOf = (host: HTMLElement, column: number) =>
+      host.querySelector(`tbody tr:first-child td:nth-child(${String(column)})`) as HTMLElement;
+
+    async function open() {
+      const harness = await render(linked);
+      const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const tab = vi.spyOn(window, 'open').mockReturnValue(null);
+      return { ...harness, go, tab };
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('ô đầu là liên kết thật; không có rowLink thì không', async () => {
+      const { host } = await render(linked);
+      expect(cellOf(host, 1).querySelector('a')?.getAttribute('href')).toBe('/don/id-1');
+      const plain = await render();
+      expect(plain.host.querySelector('a')).toBeNull();
+    });
+
+    it('bấm chỗ khác của dòng thì mở cùng tab; giữ Ctrl hoặc bấm giữa thì mở tab mới', async () => {
+      const { host, go, tab } = await open();
+      const cell = cellOf(host, 2);
+      cell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(go).toHaveBeenCalledExactlyOnceWith('/don/id-1');
+      cell.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      cell.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+      expect(tab).toHaveBeenCalledTimes(2);
+      expect(tab).toHaveBeenCalledWith('/don/id-1', '_blank', 'noopener');
+      expect(go).toHaveBeenCalledOnce();
+    });
+
+    it('bấm phải, hoặc đang bôi đen chữ, thì không mở', async () => {
+      const { host, go, tab } = await open();
+      const cell = cellOf(host, 2);
+      cell.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 }));
+      vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'SO-001' } as Selection);
+      cell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(go).not.toHaveBeenCalled();
+      expect(tab).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('không có dòng nào', () => {
+    const empty = { rows: [], totalItems: 0, emptyText: 'Chưa có đơn nào.' };
+
+    it('ba lý do khác nhau, mỗi lý do một câu và đúng nút', async () => {
+      const { host, set, fixture } = await render(empty);
+      const cleared = vi.fn();
+      const retried = vi.fn();
+      fixture.componentInstance.clearFilter.subscribe(cleared);
+      fixture.componentInstance.retry.subscribe(retried);
+      const body = () => host.querySelector('tbody') as HTMLElement;
+      expect(text(body())).toBe('Chưa có đơn nào.');
+
+      await set('filtered', true);
+      expect(text(body())).toContain('Không có kết quả với bộ lọc này');
+      body().querySelector('button')?.click();
+      expect(cleared).toHaveBeenCalledOnce();
+
+      await set('error', 'Hệ thống đang bận.');
+      expect(text(body())).toContain('Không tải được danh sách. Hệ thống đang bận.');
+      expect(body().querySelector('[role=alert]')).not.toBeNull();
+      body().querySelector('button')?.click();
+      expect(retried).toHaveBeenCalledOnce();
+    });
+
+    it('tải lại lỗi mà còn dòng cũ: giữ dòng và báo ở trên', async () => {
+      const { host } = await render({ error: 'Mất mạng.' });
+      expect(host.querySelectorAll('tbody tr')).toHaveLength(2);
+      expect(text(host.querySelector('[role=alert]'))).toContain('có thể đã cũ. Mất mạng.');
+    });
+  });
+
+  it('cột tag và ref: nhãn theo bảng, giá trị lạ là "Không rõ", id thành mã và tên', async () => {
+    TestBed.overrideProvider(ApiClient, {
+      useValue: { get: () => of([{ id: 'k1', code: 'KH-1', name: 'Cơ khí A', inactive: false }]) },
+    });
+    const { host, fixture } = await render({
+      columns: [
+        { field: 'code', header: 'Khách', type: 'ref', refKind: 'CUSTOMER' },
+        { field: 'status', header: 'TT', type: 'tag', tags: { ACTIVE: { label: 'Đang dùng', tone: 'good' } } },
+      ],
+      rows: [row(1, { code: 'k1', status: 'ACTIVE' }), row(2, { code: 'k1', status: 'toString' })],
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    const rows = Array.from(host.querySelectorAll('tbody tr')).map((tr) => text(tr));
+    expect(rows[0]).toContain('KH-1 · Cơ khí A');
+    expect(rows[0]).toContain('Đang dùng');
+    expect(rows[1]).toContain('Không rõ');
   });
 });

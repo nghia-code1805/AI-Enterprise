@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
-import { ErrorNotice, InfoNotice, Notifier } from '@shared/notify/notifier';
+import { ErrorNotice, InfoNotice, Notifier, QuestionAnswer } from '@shared/notify/notifier';
 import { HttpErrorResponse } from '@angular/common/http';
 import { IdempotentCommand } from '../http/idempotency';
 import { ApiError, toApiError } from './api-error';
@@ -24,6 +24,10 @@ class FakeNotifier extends Notifier {
   override confirmConflict(notice: { detail: string; traceId?: string }): Observable<'reload' | 'cancel'> {
     this.conflicts.push(notice);
     return of(this.conflictAnswer);
+  }
+
+  override ask(): Observable<QuestionAnswer | null> {
+    return of(null);
   }
 }
 

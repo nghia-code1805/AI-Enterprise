@@ -205,6 +205,47 @@ describe('ApiClient', () => {
     req.flush({});
   });
 
+  describe('ghi kèm ETag và tải tệp', () => {
+    it('postWithETag trả thân, ETag nguyên dạng và mã HTTP', () => {
+      const got = vi.fn();
+      client
+        .postWithETag<ThingData, ThingResponses>({ url: '/api/things/{id}', path: { id: '1' }, body: { name: 'a' } })
+        .subscribe(got);
+      const req = http.expectOne(`${BASE}/api/things/1`);
+      expect(req.request.method).toBe('POST');
+      req.flush({ id: '1' }, { status: 202, statusText: 'x', headers: { ETag: '"4"' } });
+      expect(got).toHaveBeenCalledExactlyOnceWith({ body: { id: '1' }, etag: '"4"', status: 202 });
+    });
+
+    it('putWithETag gửi If-Match; phản hồi thiếu ETag là lỗi chứ không im lặng', () => {
+      const failed = vi.fn();
+      client
+        .putWithETag<ThingData, ThingResponses>(
+          { url: '/api/things/{id}', path: { id: '1' }, body: { name: 'a' } },
+          { ifMatch: '"3"' },
+        )
+        .subscribe({ error: failed });
+      const req = http.expectOne(`${BASE}/api/things/1`);
+      expect(req.request.headers.get('If-Match')).toBe('"3"');
+      req.flush({ id: '1' });
+      expect(failed).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["attachment; filename*=UTF-8''B%C3%A1o%20c%C3%A1o.xlsx", 'Báo cáo.xlsx'],
+      ['attachment; filename="bao-cao.xlsx"', 'bao-cao.xlsx'],
+      [null, null],
+    ])('download: Content-Disposition %s cho tên tệp %s', (header, name) => {
+      let file: { blob: Blob; fileName: string | null } | undefined;
+      client.download({ url: '/api/file' }).subscribe((got) => (file = got));
+      http
+        .expectOne(`${BASE}/api/file`)
+        .flush(new ArrayBuffer(3), { headers: header === null ? {} : { 'Content-Disposition': header } });
+      expect(file?.fileName).toBe(name);
+      expect(file?.blob.size).toBe(3);
+    });
+  });
+
   describe('kiểu', () => {
     it('get trả Observable của thân phản hồi thành công, trường nullable là string | null', () => {
       const call = client.get<MeData, MeResponses>({ url: '/api/me' });

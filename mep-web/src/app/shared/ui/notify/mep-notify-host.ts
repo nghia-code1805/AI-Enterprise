@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ToastMessageOptions } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { Toast } from 'primeng/toast';
-import { Notifier, type NotifyAction } from '@shared/notify/notifier';
+import { Notifier, type NotifyAction, type QuestionAnswer } from '@shared/notify/notifier';
 import { ConflictConfirmation, MepNotifier, MepToastData } from './mep-notifier';
+import { MepQuestionDialog } from './mep-question-dialog';
 import { MepTraceId } from './mep-trace-id';
 
 /**
- * Nơi hiện toast và hộp thoại xác nhận của `MepNotifier`. **Đặt đúng một lần** ở gốc `App` (`app.html`):
+ * Nơi hiện toast, hộp thoại xác nhận và hộp thoại hỏi (`ask`) của `MepNotifier`. **Đặt đúng một lần** ở gốc `App` (`app.html`):
  * `<mep-notify-host />`. Đặt hai lần thì mỗi thông báo hiện hai lần; không đặt thì `Notifier` gọi mà không hiện gì.
  *
  * Mọi nội dung máy chủ đi vào đây (tiêu đề, `detail`, `traceId`) được hiện bằng nội suy `{{ }}` của Angular (văn bản
@@ -17,7 +18,7 @@ import { MepTraceId } from './mep-trace-id';
  */
 @Component({
   selector: 'mep-notify-host',
-  imports: [Toast, ConfirmDialog, Button, MepTraceId],
+  imports: [Toast, ConfirmDialog, Button, MepQuestionDialog, MepTraceId],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-toast position="top-right" (onClose)="closed($event.message)">
@@ -55,6 +56,7 @@ import { MepTraceId } from './mep-trace-id';
         </div>
       </ng-template>
     </p-confirmdialog>
+    <mep-question-dialog [question]="question()" (answered)="answer($event)" />
   `,
   styles: `
     .mep-toast {
@@ -65,17 +67,6 @@ import { MepTraceId } from './mep-trace-id';
       flex: none;
       font-size: 1.25rem;
       margin-top: 0.125rem;
-    }
-    .mep-visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
     }
     .mep-toast-actions {
       display: flex;
@@ -90,6 +81,16 @@ import { MepTraceId } from './mep-trace-id';
 })
 export class MepNotifyHost {
   private readonly notifier = inject(Notifier);
+
+  protected readonly question = computed(() =>
+    this.notifier instanceof MepNotifier ? this.notifier.question() : null,
+  );
+
+  protected answer(answer: QuestionAnswer | null): void {
+    if (this.notifier instanceof MepNotifier) {
+      this.notifier.answer(answer);
+    }
+  }
 
   /** Lớp biểu tượng `pi` theo mức độ của toast. */
   protected iconOf(severity: string | undefined): string {

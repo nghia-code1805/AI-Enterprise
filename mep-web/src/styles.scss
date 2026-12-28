@@ -35,6 +35,7 @@ body {
   background: var(--p-primary-color, #1d4ed8);
   color: var(--p-primary-contrast-color, #fff);
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -46,4 +47,122 @@ body {
 .mep-button:focus-visible {
   outline: 2px solid var(--p-primary-color, #1d4ed8);
   outline-offset: 2px;
+}
+
+.mep-button-secondary {
+  background: var(--p-content-background, #fff);
+  color: var(--p-primary-color, #1d4ed8);
+}
+
+.mep-button-danger {
+  border-color: var(--p-red-600, #dc2626);
+  background: var(--p-red-600, #dc2626);
+  color: #fff;
+}
+
+/* Chữ chỉ dành cho trình đọc màn hình. */
+.mep-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Nút trông như liên kết, cho việc phụ trong dòng chữ hoặc trong bảng. */
+.mep-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-primary-color, #1d4ed8);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Ô nhập của mep-ui (chữ, số, ngày, danh sách chọn): cùng chiều cao, cùng viền với ô của PrimeNG. */
+.mep-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--p-form-field-border-color, #cbd5e1);
+  border-radius: var(--p-content-border-radius, 6px);
+  background: var(--p-content-background, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+.mep-input:focus-visible {
+  outline: 2px solid var(--p-primary-color, #1d4ed8);
+  outline-offset: -1px;
+}
+
+.mep-input[aria-invalid='true'] {
+  border-color: var(--p-red-600, #dc2626);
+}
+
+.mep-input:disabled {
+  background: var(--p-content-hover-background, #f1f5f9);
+  color: var(--p-text-muted-color, #64748b);
+}
+
+.mep-input-numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form nhập liệu: ô xếp hai cột khi đủ rộng. */
+.mep-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 1.5rem;
+  max-width: 60rem;
+}
+
+.mep-form-wide {
+  grid-column: 1 / -1;
+}
+
+.mep-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+/* Danh sách "nhãn: giá trị" của trang xem: mỗi cặp dt, dd nằm trong một div, là một ô của lưới. */
+.mep-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 1.5rem;
+  max-width: 60rem;
+  margin: 0;
+}
+
+.mep-facts dt {
+  color: var(--p-text-muted-color, #64748b);
+  font-size: 0.875rem;
+}
+
+.mep-facts dd {
+  margin: 0.125rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.mep-facts + form {
+  margin-top: 1.25rem;
+}
+
+/* Lời nhắc trong trang: vì sao chưa làm được việc này. */
+.mep-note {
+  max-width: 60rem;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--p-orange-400, #fb923c);
+  background: var(--p-orange-50, #fff7ed);
 }

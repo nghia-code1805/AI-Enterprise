@@ -1,0 +1,419 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+} from '@angular/core';
+import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { formatQuantity, formatUnitPrice, formatViDate, formatVnd } from '@shared/format';
+import type { LabelKind } from '@shared/labels';
+import type { Observable } from 'rxjs';
+import { MepFieldError } from '../field-error/mep-field-error';
+import { MepDateInput } from '../input/mep-date-input';
+import { MepDecimalInput, MepDecimalKind } from '../input/mep-decimal-input';
+import { MepField } from '../input/mep-field';
+import { MepOption, MepSelect } from '../input/mep-select';
+import { MepTextInput } from '../input/mep-text-input';
+import { renderFormatted } from '../internal/render-formatted';
+import { LookupOption, MepLookup } from '../lookup/mep-lookup';
+import { MepRef } from '../ref/mep-ref';
+
+interface LineColumnBase {
+  /** Tên ô trong `FormGroup` của dòng, trùng tên trường của lõi để lỗi `lines[2].quantity` về đúng ô. */
+  field: string;
+  header: string;
+  /** Bề rộng CSS (`8rem`); không có thì chia phần còn lại. */
+  width?: string;
+  required?: boolean;
+}
+
+/** Một cột của `mep-line-grid`. Cột `display` không phải ô nhập: chữ tính từ giá trị của dòng (đơn vị tính, thành tiền). */
+export type MepLineColumn =
+  | (LineColumnBase & {
+      kind: 'lookup';
+      search: (term: string) => Observable<LookupOption[]>;
+      resolve?: (id: string) => Observable<LookupOption | null>;
+      /** Để hiện mã và tên khi chỉ xem. */
+      refKind: LabelKind;
+    })
+  | (LineColumnBase & { kind: 'decimal'; decimal: MepDecimalKind })
+  | (LineColumnBase & { kind: 'text'; maxLength: number })
+  | (LineColumnBase & { kind: 'date' })
+  | (LineColumnBase & { kind: 'select'; options: readonly MepOption[] })
+  | (LineColumnBase & { kind: 'display'; numeric?: boolean; text: (line: Record<string, unknown>) => string });
+
+/** Ô đang có focus, và giá trị trước khi sửa để `Esc` trả lại. */
+interface OpenCell {
+  control: AbstractControl;
+  value: unknown;
+  dirty: boolean;
+}
+
+const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>> = {
+  money: formatVnd,
+  quantity: formatQuantity,
+  unitPrice: formatUnitPrice,
+  percent: formatQuantity,
+  integer: formatVnd,
+};
+
+/**
+ * Bảng dòng hàng của chứng từ, nhập được hoàn toàn bằng bàn phím:
+ *
+ * | Phím | Tác dụng |
+ * |---|---|
+ * | `Tab`, `Shift+Tab` | Sang ô kế, về ô trước |
+ * | `Enter` | Xuống ô cùng cột ở dòng dưới; ở dòng cuối thì thêm dòng mới (dòng cuối còn trống thì thôi) |
+ * | `Ctrl+Delete` | Xóa dòng đang đứng |
+ * | `Esc` | Trả ô về giá trị trước khi sửa |
+ *
+ * Danh sách gợi ý của ô chọn đang mở thì `Enter` và `Esc` thuộc về nó (chọn, đóng).
+ *
+ * `lines` là `FormArray` các `FormGroup` do màn hình tạo bằng `createLine`. Điền sẵn ô khác khi người dùng chọn mặt hàng là việc của màn
+ * hình: nghe `valueChanges` của ô mặt hàng, và chỉ điền ô `pristine` để không đè số người dùng đã gõ. `readonly` thì hiện chữ thay ô nhập.
+ */
+@Component({
+  selector: 'mep-line-grid',
+  imports: [
+    ReactiveFormsModule,
+    MepDateInput,
+    MepDecimalInput,
+    MepField,
+    MepFieldError,
+    MepLookup,
+    MepRef,
+    MepSelect,
+    MepTextInput,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(keydown)': 'onKey($event)',
+    '(focusin)': 'onFocus($event)',
+  },
+  template: `
+    <div class="mep-lines">
+      <table [attr.aria-label]="label()">
+        <thead>
+          <tr>
+            <th class="mep-lines-no">#</th>
+            @for (column of columns(); track column.field) {
+              <th [style.width]="column.width ?? null" [class.mep-lines-numeric]="isNumeric(column)">
+                {{ column.header }}
+                @if (column.required && !readonly()) {
+                  <span class="mep-lines-required" aria-hidden="true">*</span>
+                }
+              </th>
+            }
+            @if (!readonly()) {
+              <th class="mep-lines-tool"><span class="mep-visually-hidden">Xóa dòng</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of rows(); track line; let row = $index) {
+            <tr>
+              <td class="mep-lines-no">{{ row + 1 }}</td>
+              @for (column of columns(); track column.field) {
+                <td
+                  [attr.data-row]="row"
+                  [attr.data-field]="column.field"
+                  [class.mep-lines-numeric]="isNumeric(column)"
+                >
+                  @if (column.kind === 'display') {
+                    {{ column.text(line.getRawValue()) }}
+                  } @else if (readonly()) {
+                    @if (column.kind === 'lookup') {
+                      <mep-ref [kind]="column.refKind" [id]="textOf(line, column.field)" />
+                    } @else {
+                      {{ shown(line, column) }}
+                    }
+                  } @else {
+                    <mep-field
+                      [label]="column.header + ', dòng ' + (row + 1)"
+                      [hiddenLabel]="true"
+                      [required]="column.required === true"
+                      [control]="controlOf(line, column.field)"
+                    >
+                      @switch (column.kind) {
+                        @case ('lookup') {
+                          <mep-lookup
+                            [formControl]="controlOf(line, column.field)"
+                            [search]="column.search"
+                            [resolve]="column.resolve"
+                            [appendToBody]="true"
+                            [compact]="true"
+                          />
+                        }
+                        @case ('decimal') {
+                          <mep-decimal-input [formControl]="controlOf(line, column.field)" [kind]="column.decimal" />
+                        }
+                        @case ('date') {
+                          <mep-date-input [formControl]="controlOf(line, column.field)" />
+                        }
+                        @case ('select') {
+                          <mep-select [formControl]="controlOf(line, column.field)" [options]="column.options" />
+                        }
+                        @case ('text') {
+                          <mep-text-input
+                            [formControl]="controlOf(line, column.field)"
+                            [maxLength]="column.maxLength"
+                          />
+                        }
+                      }
+                    </mep-field>
+                  }
+                </td>
+              }
+              @if (!readonly()) {
+                <td class="mep-lines-tool">
+                  <button
+                    type="button"
+                    class="mep-lines-remove"
+                    tabindex="-1"
+                    [attr.aria-label]="'Xóa dòng ' + (row + 1)"
+                    title="Xóa dòng (Ctrl+Delete)"
+                    (click)="remove(row)"
+                  >
+                    <i class="pi pi-trash" aria-hidden="true"></i>
+                  </button>
+                </td>
+              }
+            </tr>
+            @if (line.errors !== null) {
+              <tr>
+                <td></td>
+                <td [attr.colspan]="columns().length + 1"><mep-field-error [control]="line" /></td>
+              </tr>
+            }
+          } @empty {
+            <tr>
+              <td [attr.colspan]="columns().length + 2">Chưa có dòng nào</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!readonly()) {
+      <button type="button" class="mep-link-button mep-lines-add" (click)="add()">+ Thêm dòng</button>
+    }
+  `,
+  styles: `
+    .mep-lines {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      padding: 0.25rem 0.375rem;
+      border-bottom: 1px solid var(--p-content-border-color, #e2e8f0);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .mep-lines-numeric {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .mep-lines-no {
+      width: 2rem;
+      color: var(--p-text-muted-color, #64748b);
+    }
+    .mep-lines-tool {
+      width: 2rem;
+    }
+    .mep-lines-required {
+      color: var(--p-red-600, #dc2626);
+    }
+    .mep-lines-remove {
+      padding: 0.5rem;
+      border: 0;
+      background: none;
+      color: var(--p-text-muted-color, #64748b);
+      cursor: pointer;
+    }
+    .mep-lines-add {
+      margin-top: 0.5rem;
+    }
+  `,
+})
+export class MepLineGrid {
+  readonly lines = input.required<FormArray<FormGroup>>();
+  readonly columns = input.required<readonly MepLineColumn[]>();
+  /** Tạo một dòng trống với giá trị mặc định. */
+  readonly createLine = input.required<() => FormGroup>();
+  readonly label = input('Các dòng');
+  readonly readonly = input(false);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  /** Nhịp theo sự kiện của `FormArray` (thêm, xóa, đổi giá trị): form không phải tín hiệu. */
+  private readonly tick = signal(0);
+  private open: OpenCell | null = null;
+
+  protected readonly rows = computed(() => {
+    this.tick();
+    return [...this.lines().controls];
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      const subscription = this.lines().events.subscribe(() => this.tick.update((value) => value + 1));
+      onCleanup(() => subscription.unsubscribe());
+    });
+  }
+
+  protected isNumeric(column: MepLineColumn): boolean {
+    return column.kind === 'decimal' || (column.kind === 'display' && column.numeric === true);
+  }
+
+  protected controlOf(line: FormGroup, field: string): FormControl {
+    const control = line.controls[field];
+    if (!(control instanceof FormControl)) {
+      throw new Error(`Dòng của mep-line-grid thiếu ô "${field}".`);
+    }
+    return control;
+  }
+
+  protected textOf(line: FormGroup, field: string): string | null {
+    const value: unknown = this.controlOf(line, field).value;
+    return typeof value === 'string' && value !== '' ? value : null;
+  }
+
+  protected shown(line: FormGroup, column: MepLineColumn): string {
+    const text = this.textOf(line, column.field);
+    switch (column.kind) {
+      case 'decimal':
+        return renderFormatted(text, DECIMAL_FORMAT[column.decimal]).text;
+      case 'date':
+        return renderFormatted(text, formatViDate).text;
+      case 'select':
+        return column.options.find((option) => option.value === text)?.label ?? text ?? '';
+      default:
+        return text ?? '';
+    }
+  }
+
+  protected add(): void {
+    this.lines().push(this.createLine()());
+    this.lines().markAsDirty();
+    this.focusCell(this.lines().length - 1, this.firstField());
+  }
+
+  protected remove(row: number): void {
+    const field = this.fieldAt(document.activeElement) ?? this.firstField();
+    this.lines().removeAt(row);
+    this.lines().markAsDirty();
+    const last = this.lines().length - 1;
+    if (last >= 0) {
+      this.focusCell(Math.min(row, last), field);
+    }
+  }
+
+  protected onFocus(event: FocusEvent): void {
+    const cell = this.cellOf(event.target);
+    if (cell === null) {
+      return;
+    }
+    const control = this.controlOf(cell.line, cell.field);
+    if (this.open?.control !== control) {
+      this.open = { control, value: control.value as unknown, dirty: control.dirty };
+    }
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    const cell = this.readonly() ? null : this.cellOf(event.target);
+    if (cell === null || event.isComposing || isPickingOption(event.target)) {
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.goDown(cell);
+    } else if (event.key === 'Delete' && event.ctrlKey) {
+      event.preventDefault();
+      this.remove(cell.row);
+    } else if (event.key === 'Escape') {
+      this.restore(event);
+    }
+  }
+
+  private goDown(cell: { row: number; field: string; line: FormGroup }): void {
+    const last = cell.row === this.lines().length - 1;
+    if (!last) {
+      this.focusCell(cell.row + 1, cell.field);
+    } else if (!this.isBlank(cell.line)) {
+      this.add();
+    }
+  }
+
+  private restore(event: KeyboardEvent): void {
+    const open = this.open;
+    if (open === null || (open.control.value === open.value && open.control.valid)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    open.control.setValue(open.value);
+    if (!open.dirty) {
+      open.control.markAsPristine();
+    }
+  }
+
+  /** Dòng còn y nguyên như lúc mới thêm. */
+  private isBlank(line: FormGroup): boolean {
+    const fresh = this.createLine()();
+    return this.columns().every(
+      (column) =>
+        column.kind === 'display' ||
+        this.controlOf(line, column.field).value === this.controlOf(fresh, column.field).value,
+    );
+  }
+
+  private firstField(): string {
+    return this.columns().find((column) => column.kind !== 'display')?.field ?? '';
+  }
+
+  /** Ô chứa một phần tử, hoặc `null` khi phần tử không nằm trong ô nhập nào của bảng. */
+  private cellOf(target: EventTarget | null): { row: number; field: string; line: FormGroup } | null {
+    const td = target instanceof Element ? target.closest('td[data-field]') : null;
+    const field = td?.getAttribute('data-field') ?? null;
+    const row = this.lines().controls.findIndex((_line, index) => String(index) === td?.getAttribute('data-row'));
+    const line = this.lines().controls[row];
+    const editable = this.columns().some((column) => column.field === field && column.kind !== 'display');
+    return field === null || line === undefined || !editable ? null : { row, field, line };
+  }
+
+  private fieldAt(element: Element | null): string | null {
+    return this.cellOf(element)?.field ?? null;
+  }
+
+  private focusCell(row: number, field: string): void {
+    afterNextRender(
+      () => {
+        const cell = this.host.querySelector(`td[data-row="${String(row)}"][data-field="${field}"]`);
+        const target = cell?.querySelector<HTMLElement>('input, select');
+        target?.focus();
+        if (target instanceof HTMLInputElement) {
+          target.select();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+}
+
+/** Ô chọn đang mở danh sách gợi ý: `Enter`, `Esc` là của danh sách. */
+function isPickingOption(target: EventTarget | null): boolean {
+  return target instanceof Element && target.getAttribute('aria-expanded') === 'true';
+}

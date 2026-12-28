@@ -1,5 +1,7 @@
 // Kiểm lệch hợp đồng API: sinh lại client từ `docs/api/openapi.json` vào thư mục tạm rồi so từng byte với
 // `src/app/api/generated`. Thoát 1 khi có file thiếu, thừa hoặc khác. Chạy bằng `npm run check:api`.
+// Cũng thoát 1 khi code gọi một địa chỉ `url: '/api/…'` không có trong hợp đồng: tên kiểu của từng thao tác do bộ sinh đánh số lại
+// mỗi khi thêm API, nên màn hình viết địa chỉ bằng tay và script này giữ cho nó không sai.
 //
 // Dùng: node scripts/check-api.mjs [--committed <thư-mục>]   (mặc định src/app/api/generated)
 import { spawnSync } from 'node:child_process';
@@ -43,6 +45,28 @@ export function diffTrees(expected, actual) {
   return diffs;
 }
 
+/** Địa chỉ mẫu với tên tham số bỏ đi: `/api/customers/{id}` và `/api/customers/{customerId}` là một. */
+const shapeOf = (url) => url.replace(/\{[^}]*\}/g, '{}');
+
+/**
+ * Các địa chỉ `url: '/api/…'` viết tay trong `src/app` mà hợp đồng không có.
+ * @param {string} srcRoot thư mục `src/app`
+ * @param {Iterable<string>} contractPaths khóa của `paths` trong `openapi.json`
+ * @returns {{ file: string, url: string }[]}
+ */
+export function unknownUrls(srcRoot, contractPaths) {
+  const known = new Set([...contractPaths].map(shapeOf));
+  const found = [];
+  for (const file of listFiles(srcRoot)) {
+    if (!file.endsWith('.ts') || file.endsWith('.spec.ts') || file.startsWith('api/')) continue;
+    const text = fs.readFileSync(path.join(srcRoot, file), 'utf8');
+    for (const [, url] of text.matchAll(/\burl:\s*['"`](\/api\/[^'"`]*)['"`]/g)) {
+      if (!known.has(shapeOf(url))) found.push({ file, url });
+    }
+  }
+  return found;
+}
+
 const MESSAGES = {
   missing: 'thiếu (có ở bản sinh lại)',
   extra: 'thừa (không có ở bản sinh lại)',
@@ -52,6 +76,14 @@ const MESSAGES = {
 function main(argv) {
   const flag = argv.indexOf('--committed');
   const committed = flag >= 0 ? path.resolve(argv[flag + 1] ?? '') : defaultCommitted;
+
+  const contract = JSON.parse(fs.readFileSync(path.join(webRoot, '..', 'docs', 'api', 'openapi.json'), 'utf8'));
+  const strangers = unknownUrls(path.join(webRoot, 'src', 'app'), Object.keys(contract.paths));
+  if (strangers.length > 0) {
+    console.error('check:api: code gọi địa chỉ không có trong docs/api/openapi.json:');
+    for (const { file, url } of strangers) console.error(`  - ${file}: ${url}`);
+    return 1;
+  }
 
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'mep-check-api-'));
   try {

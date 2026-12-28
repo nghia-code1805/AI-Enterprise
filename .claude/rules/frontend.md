@@ -21,11 +21,26 @@ Quyết định và lý do: [ADR 0018](../../docs/adr/0018-frontend-angular-mep-
 
 ## Gọi lõi
 
-- Gọi qua `ApiClient` (`api/api-client.ts`) với kiểu sinh ở `api/generated` (không sửa tay; đổi `docs/api/openapi.json` thì `npm run gen:api` cùng commit). Không viết tay kiểu API, trừ ba bản chép có hạn: `PageResult`/`ListQuery` (`core/state/paging.ts`), `DocumentStatus` (`shared/document`), `ApprovalHistoryEntry`. **Endpoint danh sách hay chứng từ đầu tiên** phải thêm test kiểu khẳng định kiểu sinh ra gán được cho bản chép (hoặc bỏ bản chép).
+- Gọi qua `ApiClient` (`api/api-client.ts`) với kiểu sinh ở `api/generated` (không sửa tay; đổi `docs/api/openapi.json` thì `npm run gen:api` cùng commit). Không viết tay kiểu API; hai kiểu tổng quát `PageResult`/`ListQuery` (`core/state/paging.ts`) và `DocumentStatus` (`shared/document`) được `core/state/contract.spec.ts` so với kiểu sinh ra. Tên kiểu của **thao tác** (`List66Data`…) do bộ sinh đánh số lại mỗi khi thêm API: đừng dùng, viết `api.get<OperationData, { 200: CustomerView }>({ url: '/api/customers/{id}', path })`. Địa chỉ viết thành chuỗi nguyên ở `url:`, `check:api` đối chiếu với `openapi.json`.
 - **`POST` luôn qua `IdempotentCommand`** (`core/http/idempotency.ts`): một command cho mỗi thao tác, `execute()` mỗi lần bấm (khóa mới), `retry()` khi người dùng bấm "Thử lại" (cùng khóa), tắt nút khi `pending()`. Không tự đặt header `Idempotency-Key`; không thêm thử lại tự động cho thao tác ghi.
-- Sửa chứng từ qua `withDocument` (`If-Match` bằng `etag` của lần đọc, 409 → hộp thoại tải lại, không tự ghi đè). Danh sách qua `withPagedList` (`size` 1–200, không tự kẹp). Store cấp ở route hay component, không `providedIn: 'root'`.
+- Dữ liệu chủ qua `withRecord`, chứng từ qua `withDocument` (bọc `withRecord`) (`If-Match` bằng `etag` của lần đọc, 409 → hộp thoại tải lại, không tự ghi đè). Danh sách qua `withPagedList` (`size` 1–200, không tự kẹp). Store cấp ở route hay component, không `providedIn: 'root'`.
 - Không thêm header tự đặt vào request tới lõi: CORS chỉ cho `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`.
 - Không đọc, ghi, log token; không thêm `Authorization` bằng tay (`authTokenInterceptor` chỉ gắn cho `<apiBaseUrl>/api/…`). Không đổi thứ tự `MEP_HTTP_INTERCEPTORS` (`problem → retry → idempotency → auth`) khi chưa sửa ADR.
+
+## Màn hình
+
+Mẫu: `features/masterdata/customers/`.
+
+- **Trang mới:** một mục ở `pages` của phân hệ (`app.modules.ts`) và route con có `requirePermission` cùng mã quyền. Nút và thẻ ẩn theo quyền; việc không làm được vì luật (người lập tự duyệt) thì thay nút bằng một câu nói lý do.
+- **Danh sách:** `mep-filter-bar` + `mep-data-table` với `rowLink`, `filtered`, `error`; khai `url` ở `withPagedList` để bộ lọc, trang, thứ tự nằm trên địa chỉ trang. `readFilter` bỏ giá trị lạ.
+- **Form:** mỗi ô nằm trong `mep-field` (nhãn, lời nhắc, lỗi, `aria-*` tự gắn). Ô số và ô ngày gõ sai thì form có lỗi và giá trị là `null`, không giữ số cũ. Lỗi của lõi vào ô bằng `applyFieldErrors`. `FormGroup.controls` đặt tên trùng trường của lõi.
+- **Mở form sửa thì gọi `store.beginEdit()`, đóng thì `endEdit()`.** Giữa hai lần đó change feed không đổi `etag`; quên gọi thì bản mới của người khác tới giữa chừng và lần lưu ghi đè họ mà không có 409.
+- **Thay đổi chưa lưu:** trang cấp `UnsavedChanges`, để ở thuộc tính `unsaved`, route có `canDeactivate: [unsavedChangesGuard]`; mỗi form gọi `track`. Đổi thẻ thì tự hỏi `confirmDiscard()`. Lưu xong gọi `markAsPristine()` trước khi chuyển trang.
+- **Hỏi trước khi làm** bằng `Notifier.ask` (kèm ô ý kiến khi cần), không dùng `window.confirm`.
+- **Màn hình sửa cần hai lớp:** `await MfaGate.ensure(quyền)` trước khi mở form; `false` thì thôi. Không tự gửi lại việc sau khi xác thực.
+- **Tên từ id:** `mep-ref` (hoặc cột `ref` của bảng), không tự gọi `/api/labels`.
+- **Dòng hàng:** `mep-line-grid` trên `FormArray`. Điền sẵn ô khác (đơn giá) thì chỉ điền ô `pristine`.
+- **Ghi `POST` ngoài kho dữ liệu** (đề nghị, việc phụ): mẫu `ChangeDecider`, khóa giữ nguyên khi "Thử lại".
 
 ## Polling và lỗi
 
@@ -43,4 +58,5 @@ Quyết định và lý do: [ADR 0018](../../docs/adr/0018-frontend-angular-mep-
 
 - Vitest: `npx ng test --watch=false` (spec cạnh file); một nhóm: `--include=src/app/<đường>/**/*.spec.ts`. Công cụ (luật ESLint, `scripts/check-*.mjs`): `npm run test:tools` (`node --test`).
 - Luật ESLint mới hay sửa: thêm ca hợp lệ và không hợp lệ ở `eslint/*.test.mjs`.
+- Test màn hình chạy route, kho, form và `mep-ui` thật trên `HttpTestingController`, chỉ giả phiên và `Notifier` (mẫu `customers.spec.ts`).
 - e2e: `bash e2e/stack.sh test` (project compose `mep-m7check`; không bao giờ chạm project `mep`). Mỗi lúc một tiến trình nặng.

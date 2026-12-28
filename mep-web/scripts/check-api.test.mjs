@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { diffTrees } from './check-api.mjs';
+import { diffTrees, unknownUrls } from './check-api.mjs';
 
 const webRoot = path.resolve(import.meta.dirname, '..');
 const script = path.join(webRoot, 'scripts', 'check-api.mjs');
@@ -28,6 +28,18 @@ const run = (...args) => runScript(script, ...args);
 
 after(() => {
   for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe('unknownUrls', () => {
+  it('bắt địa chỉ viết tay không có trong hợp đồng; tên tham số khác nhau không sao', () => {
+    const root = tempDir();
+    write(root, 'features/a.ts', "get({ url: '/api/customers/{id}' }); get({ url: '/api/khach-hang' });");
+    write(root, 'features/a.spec.ts', "get({ url: '/api/chi-co-trong-test' });");
+    write(root, 'api/generated/types.gen.ts', "url: '/api/ban-sinh'");
+    assert.deepEqual(unknownUrls(root, ['/api/customers/{customerId}']), [
+      { file: 'features/a.ts', url: '/api/khach-hang' },
+    ]);
+  });
 });
 
 describe('diffTrees', () => {

@@ -3033,6 +3033,7 @@ export type MeterReadingVoidRequest = {
 };
 
 export type MfaResponse = {
+    acrValues: string;
     permissions: Array<string>;
     validUntil: string | null;
 };

@@ -39,6 +39,19 @@ export function readETag(headers: HttpHeaders, status: number, url: string): str
   return etag;
 }
 
+/** Phản hồi của một lần ghi: thân, `ETag` nguyên dạng và mã HTTP (lõi phân biệt `200` có hiệu lực ngay với `202` chờ duyệt). */
+export interface WriteResult<T> {
+  body: T;
+  etag: string;
+  status: number;
+}
+
+/** Tệp tải về: nội dung và tên lõi đặt ở `Content-Disposition` (`null` khi không có). */
+export interface DownloadedFile {
+  blob: Blob;
+  fileName: string | null;
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
@@ -83,6 +96,43 @@ export class ApiClient {
     return this.request<SuccessBody<TResponses>>('PUT', data, data.body, options);
   }
 
+  /** Như `post` nhưng trả thêm `ETag` và mã HTTP; thiếu `ETag` là lỗi. */
+  postWithETag<TData extends OperationData, TResponses>(
+    data: TData,
+    options?: ApiOptions,
+  ): Observable<WriteResult<SuccessBody<TResponses>>> {
+    return this.write<SuccessBody<TResponses>>('POST', data, options);
+  }
+
+  /** Như `put` nhưng trả thêm `ETag` và mã HTTP; thiếu `ETag` là lỗi. */
+  putWithETag<TData extends OperationData, TResponses>(
+    data: TData,
+    options?: ApiOptions,
+  ): Observable<WriteResult<SuccessBody<TResponses>>> {
+    return this.write<SuccessBody<TResponses>>('PUT', data, options);
+  }
+
+  /**
+   * Tải một tệp (`GET`). Nhận `ArrayBuffer` chứ không `Blob`: thân của phản hồi lỗi là `problem+json`, và chỉ `ArrayBuffer` đọc lại
+   * được ngay để ra đúng mã lỗi (`toApiError`).
+   */
+  download<TData extends OperationData>(data: Omit<TData, 'body'>): Observable<DownloadedFile> {
+    let url: string;
+    try {
+      url = this.baseUrl + expandPath(data.url, data.path);
+    } catch (error) {
+      return throwError(() => error);
+    }
+    return this.http.get(url, { params: toParams(data.query), observe: 'response', responseType: 'arraybuffer' }).pipe(
+      map((response) => ({
+        blob: new Blob([response.body ?? new ArrayBuffer(0)], {
+          type: response.headers.get('Content-Type') ?? 'application/octet-stream',
+        }),
+        fileName: fileNameOf(response.headers.get('Content-Disposition')),
+      })),
+    );
+  }
+
   patch<TData extends OperationData, TResponses>(
     data: TData,
     options?: ApiOptions,
@@ -95,6 +145,16 @@ export class ApiClient {
     options?: ApiOptions,
   ): Observable<SuccessBody<TResponses>> {
     return this.request<SuccessBody<TResponses>>('DELETE', data, undefined, options);
+  }
+
+  private write<T>(method: Method, data: OperationData, options?: ApiOptions): Observable<WriteResult<T>> {
+    return this.requestResponse<T>(method, data, data.body, options).pipe(
+      map((response) => ({
+        body: response.body as T,
+        etag: readETag(response.headers, response.status, data.url),
+        status: response.status,
+      })),
+    );
   }
 
   private request<T>(
@@ -128,6 +188,25 @@ export class ApiClient {
       responseType: 'json',
     });
   }
+}
+
+/** Tên tệp trong `Content-Disposition`: ưu tiên `filename*` (RFC 5987), bỏ mọi phần đường dẫn; sai dạng thì `null`. */
+export function fileNameOf(disposition: string | null): string | null {
+  if (disposition === null) {
+    return null;
+  }
+  const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(disposition);
+  let name = plain?.[1] ?? plain?.[2];
+  if (encoded !== undefined) {
+    try {
+      name = decodeURIComponent(encoded.trim());
+    } catch {
+      // Mã hóa hỏng: dùng `filename` thường.
+    }
+  }
+  const base = name?.trim().split(/[\\/]/).pop() ?? '';
+  return base === '' ? null : base;
 }
 
 /** Thay `{tên}` bằng giá trị đã `encodeURIComponent`; thiếu, rỗng, `.` hoặc `..` là lỗi (không gửi request). */

@@ -238,7 +238,7 @@ class SecurityConfiguration {
     /** Phần đăng nhập hai lớp của {@code GET /api/me}: giao diện biết trước chức năng nào sẽ hỏi. */
     @Bean
     MfaStatus mfaStatus(MepSecurityProperties properties, MfaPermissionCatalog catalog) {
-        return new MfaStatus(catalog, () -> properties.mfa().enabled());
+        return new MfaStatus(catalog, properties.mfa());
     }
 
     /** Đòi đăng nhập hai lớp ngay trong code nghiệp vụ ({@link StepUp}), cùng quyết định với bước kiểm của {@code @PreAuthorize}. */

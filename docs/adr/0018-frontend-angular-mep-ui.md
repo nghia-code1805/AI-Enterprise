@@ -166,5 +166,6 @@ PrimeNG 22 **không phải mã nguồn mở**: `node_modules/primeng/LICENSE.md`
 - TypeScript 7 (trình biên dịch mới): kiểm lại typed lint, `expectTypeOf` của spec và bộ sinh kiểu.
 - Cần chống XSS mạnh hơn hay token không được nằm trong trình duyệt: chuyển sang BFF (cookie `HttpOnly`), bỏ `sessionStorage`.
 - ~~GĐ 0 đưa tên tenant vào `/api/me` (`plt.tenant`): header hiện tên thay mã rút gọn.~~ Đã làm (2026-12-08, ADR 0021): header hiện `tenantName`, thiếu tên thì rơi về mã rút gọn.
-- Endpoint danh sách hay chứng từ đầu tiên vào `openapi.json`: thêm test kiểu cho `PageResult`/`ListQuery`/`DocumentStatus` hoặc bỏ bản chép; thêm `putWithETag`/`postWithETag` vào `ApiClient`; DTO tiền đầu tiên thì kiểm `StringSchema` không bị sửa lây.
+- ~~Endpoint danh sách hay chứng từ đầu tiên vào `openapi.json`: thêm test kiểu cho `PageResult`/`ListQuery`/`DocumentStatus` hoặc bỏ bản chép; thêm `putWithETag`/`postWithETag` vào `ApiClient`.~~ Đã làm (2026-12-28, phần 1d của đợt giao diện): `contract.spec.ts` so các kiểu này với kiểu sinh ra, `ApprovalHistoryEntry` bỏ và dùng `DocumentHistoryEntry`. Ngưỡng cảnh báo của gói đầu lên 965 kB (đo được 917 kB).
+- DTO tiền đầu tiên thì kiểm `StringSchema` không bị sửa lây.
 - PrimeNG lên major mới hoặc đổi điều khoản giấy phép, hoặc MEP không còn đủ điều kiện Community: quyết định mua Commercial hay rút lui sang Angular Material/CDK (mục "Giấy phép PrimeNG"); kiểm lại các phụ thuộc nội bộ đã ghi ở Javadoc của `mep-lookup` và `mep-data-table`.

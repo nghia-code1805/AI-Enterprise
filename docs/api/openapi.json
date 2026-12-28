@@ -14059,6 +14059,9 @@
       },
       "MfaResponse" : {
         "properties" : {
+          "acrValues" : {
+            "type" : "string"
+          },
           "permissions" : {
             "items" : {
               "type" : "string"
@@ -14074,6 +14077,7 @@
           }
         },
         "required" : [
+          "acrValues",
           "permissions",
           "validUntil"
         ],

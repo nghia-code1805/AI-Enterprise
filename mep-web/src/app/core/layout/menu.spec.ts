@@ -16,7 +16,10 @@ const MODULES: readonly MepModuleInfo[] = [
   { code: 'hr', label: 'Nhân sự', icon: 'pi pi-users', phase: 4 },
 ];
 
-const allowing = (...modules: string[]) => ({ canAnyInModule: (module: string) => modules.includes(module) });
+const allowing = (...modules: string[]) => ({
+  canAnyInModule: (module: string) => modules.includes(module),
+  can: () => false,
+});
 
 function meOf(permissions: string[]): MeResponse {
   return {
@@ -28,7 +31,7 @@ function meOf(permissions: string[]): MeResponse {
     tenantName: null,
     permissions,
     grants: permissions.map((permission) => ({ permission, orgUnitId: null })),
-    mfa: { permissions: [], validUntil: null },
+    mfa: { permissions: [], validUntil: null, acrValues: 'mep-mfa' },
   };
 }
 
@@ -45,6 +48,25 @@ describe('buildMenu', () => {
   it('mỗi mục trỏ tới /<code> và mang biểu tượng của phân hệ', () => {
     const [item] = buildMenu(MODULES, allowing('sales'));
     expect(item).toEqual({ label: 'Bán hàng', routerLink: '/sales', icon: 'pi pi-shopping-cart' });
+  });
+
+  it('phân hệ có trang mở được thành nhóm; trang thiếu quyền không hiện', () => {
+    const modules: MepModuleInfo[] = [
+      {
+        code: 'sales',
+        label: 'Bán hàng',
+        icon: 'pi pi-shopping-cart',
+        phase: 2,
+        pages: [
+          { path: 'orders', label: 'Đơn bán', permission: 'sales.order:read' },
+          { path: 'invoices', label: 'Hóa đơn', permission: 'sales.invoice:read' },
+        ],
+      },
+    ];
+    const session = { canAnyInModule: () => true, can: (code: string) => code === 'sales.order:read' };
+    expect(buildMenu(modules, session)[0]?.children).toEqual([{ label: 'Đơn bán', routerLink: '/sales/orders' }]);
+    // Có quyền trong phân hệ nhưng chưa trang nào của quyền đó được làm: vẫn vào được trang giữ chỗ.
+    expect(buildMenu(modules, allowing('sales'))[0]).not.toHaveProperty('children');
   });
 
   it('danh mục rỗng cho menu rỗng; không đổi danh mục đầu vào', () => {

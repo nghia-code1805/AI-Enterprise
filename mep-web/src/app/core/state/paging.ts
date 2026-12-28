@@ -1,7 +1,7 @@
 /**
- * Kết quả phân trang offset của lõi. Bản chép tay của `vn.mep.platform.kernel.PageResult` (quyết định 8 của ADR 0018):
- * `openapi.json` chưa có endpoint danh sách nào nên chưa có kiểu sinh ra. Endpoint danh sách đầu tiên (GĐ 0) phải thêm
- * test khẳng định kiểu sinh ra gán được cho kiểu này.
+ * Kết quả phân trang offset của lõi. Bản có kiểu tổng quát của `vn.mep.platform.kernel.PageResult`: `openapi.json` tách
+ * thành một kiểu cho mỗi loại dòng (`PageResultCustomerView`…) nên không dùng chung được. `contract.spec.ts` kiểm các kiểu đó gán
+ * được cho kiểu này.
  *
  * Các số ở đây là đếm dòng/trang (không phải tiền hay số lượng) nên là `number`; tiền và số lượng trong `items` vẫn
  * là chuỗi decimal như mọi nơi khác.

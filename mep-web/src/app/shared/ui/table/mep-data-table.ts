@@ -3,19 +3,25 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   untracked,
   viewChild,
 } from '@angular/core';
-import { formatQuantity, formatViDate, formatVnd } from '@shared/format';
+import { Location } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { formatQuantity, formatUnitPrice, formatViDate, formatVnd } from '@shared/format';
+import type { LabelKind } from '@shared/labels';
 import { Table, TableModule } from 'primeng/table';
 import type { TableLazyLoadEvent } from 'primeng/types/table';
 import { MepDocumentStatus } from '../document-status/mep-document-status';
 import { INVALID_PLACEHOLDER, renderFormatted } from '../internal/render-formatted';
+import { MepRef } from '../ref/mep-ref';
+import { MepTag, MepTagView } from '../tag/mep-tag';
 
 /** Kiểu hiển thị của một cột: chọn bộ định dạng và căn lề. */
-export type MepColumnType = 'text' | 'money' | 'quantity' | 'date' | 'status';
+export type MepColumnType = 'text' | 'money' | 'quantity' | 'unitPrice' | 'date' | 'status' | 'tag' | 'ref';
 
 /**
  * Một cột của `mep-data-table`. `field` là tên thuộc tính của dòng (cho phép lồng bằng dấu chấm: `customer.name`) và
@@ -26,12 +32,19 @@ export interface MepColumn<T> {
   field: Extract<keyof T, string> | (string & Record<never, never>);
   /** Tiêu đề cột. */
   header: string;
-  /** Mặc định `text`. `money`, `quantity`, `date` đọc chuỗi decimal/ISO của API; `status` là `DocumentStatus`. */
+  /**
+   * Mặc định `text`. `money`, `quantity`, `unitPrice`, `date` đọc chuỗi decimal/ISO của API; `status` là `DocumentStatus`; `tag` là trạng
+   * thái khác, chữ và màu tra ở `tags`; `ref` là id, tên tra ở `/api/labels` theo `refKind`.
+   */
   type?: MepColumnType;
   /** Cho phép bấm tiêu đề để sắp xếp (phía lõi). */
   sortable?: boolean;
   /** Chỉ cho `type: 'date'`: `date` (mặc định) hoặc `datetime`. */
   dateMode?: 'date' | 'datetime';
+  /** Chỉ cho `type: 'tag'`: chữ và sắc thái theo giá trị; giá trị không có ở đây hiện "Không rõ". */
+  tags?: Readonly<Record<string, MepTagView>>;
+  /** Chỉ cho `type: 'ref'`. */
+  refKind?: LabelKind;
 }
 
 /** Trang (từ 0) và số dòng mỗi trang mà người dùng vừa chọn. */
@@ -48,17 +61,21 @@ const PAGE_SIZE_OPTIONS: number[] = [20, 50, 100, 200];
 
 interface CellView {
   /** `empty`: chưa có giá trị; `status`: nhãn trạng thái chứng từ; `text`: chữ (kể cả ô sai định dạng). */
-  kind: 'empty' | 'status' | 'text';
+  kind: 'empty' | 'status' | 'tag' | 'ref' | 'text';
   text: string;
   /** Giá trị gốc cho cột `status` (thành phần nhãn tự xử lý giá trị lạ). */
   raw: unknown;
   numeric: boolean;
   negative: boolean;
   invalid: boolean;
+  tag?: MepTagView;
+  ref?: { kind: LabelKind; id: string };
 }
 
 interface ViewRow {
   key: string;
+  /** Địa chỉ trang chi tiết của dòng, hoặc `null`. */
+  link: string | null;
   cells: CellView[];
 }
 
@@ -69,7 +86,11 @@ interface ColumnView {
   sortable: boolean;
   numeric: boolean;
   dateMode: 'date' | 'datetime';
+  tags: Readonly<Record<string, MepTagView>>;
+  refKind: LabelKind | null;
 }
+
+const UNKNOWN_TAG: MepTagView = { label: 'Không rõ', tone: 'neutral' };
 
 /** Đọc thuộc tính (có thể lồng) của chính đối tượng, không đi qua prototype (`__proto__`, `constructor`…). */
 function resolveField(row: unknown, path: string): unknown {
@@ -93,6 +114,13 @@ function cellOf(column: ColumnView, value: unknown): CellView {
   if (column.type === 'status') {
     return { ...base, kind: 'status', text: '' };
   }
+  if (column.type === 'tag') {
+    const known = typeof value === 'string' && Object.hasOwn(column.tags, value) ? column.tags[value] : undefined;
+    return { ...base, kind: 'tag', text: '', tag: known ?? UNKNOWN_TAG };
+  }
+  if (column.type === 'ref' && column.refKind !== null && typeof value === 'string') {
+    return { ...base, kind: 'ref', text: '', ref: { kind: column.refKind, id: value } };
+  }
   const invalid: CellView = { ...base, kind: 'text', text: INVALID_PLACEHOLDER, invalid: true };
   if (column.type === 'text') {
     return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
@@ -108,7 +136,9 @@ function cellOf(column: ColumnView, value: unknown): CellView {
       ? formatVnd
       : column.type === 'quantity'
         ? formatQuantity
-        : (text: string) => formatViDate(text, column.dateMode);
+        : column.type === 'unitPrice'
+          ? formatUnitPrice
+          : (text: string) => formatViDate(text, column.dateMode);
   const rendered = renderFormatted(value, format);
   return { ...base, kind: 'text', text: rendered.text, negative: rendered.negative, invalid: rendered.invalid };
 }
@@ -145,15 +175,33 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
  * người dùng không tạo được trạng thái này, và `MepSortChange` không có giá trị "không sắp xếp". Cột không `sortable`
  * hoặc trường lạ cũng không bao giờ thành `sortChange`.
  *
+ * **Mở chi tiết.** Có `rowLink` thì ô đầu của mỗi dòng là một liên kết thật (bàn phím, trình đọc màn hình, menu chuột phải đều dùng
+ * được), và bấm vào bất kỳ chỗ nào của dòng cũng mở. Bấm giữa chuột, hoặc giữ `Ctrl` khi bấm, thì mở tab mới. Đang bôi đen chữ để
+ * chép thì không mở.
+ *
+ * **Không có dòng nào** thì nói rõ vì sao: tải lỗi (`error`, có nút thử lại), không có gì khớp bộ lọc (`filtered`, có nút bỏ lọc),
+ * hay danh sách còn trống (`emptyText`). Tải lỗi mà còn dòng của lần trước thì các dòng ở lại, lỗi hiện phía trên.
+ *
  * Ô tiền, số lượng, ngày dùng cùng bộ định dạng với `mep-money`, `mep-quantity`, `mep-date`: giá trị rỗng hiện `—`, chuỗi
  * sai hiện `—` (`mep-invalid`) và chỉ ảnh hưởng đúng ô đó. Mọi văn bản hiện bằng nội suy (HTML không được diễn giải).
  */
 @Component({
   selector: 'mep-data-table',
-  imports: [TableModule, MepDocumentStatus],
+  imports: [TableModule, RouterLink, MepDocumentStatus, MepRef, MepTag],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(click)': 'onClick($event)',
+    '(auxclick)': 'onAuxClick($event)',
+    '(mousedown)': 'onMouseDown($event)',
+  },
   template: `
     <section class="mep-table" [attr.aria-label]="label() ?? null" [attr.aria-busy]="loading()">
+      @if (error() !== null && rows().length > 0) {
+        <p class="mep-note" role="alert">
+          Chưa tải lại được, danh sách dưới đây có thể đã cũ. {{ error() }}
+          <button type="button" class="mep-link-button" (click)="retry.emit()">Thử lại</button>
+        </p>
+      }
       <p-table
         [value]="viewRows()"
         dataKey="key"
@@ -188,24 +236,34 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
           </tr>
         </ng-template>
         <ng-template #body let-item>
-          <tr>
+          <tr [class.mep-row-link]="item.link !== null" [attr.data-row-link]="item.link">
             @for (cell of item.cells; track $index) {
               <td [class.mep-cell-numeric]="cell.numeric">
-                @switch (cell.kind) {
-                  @case ('empty') {
-                    <span class="mep-empty" title="Chưa có giá trị">{{ cell.text }}</span>
-                  }
-                  @case ('status') {
-                    <mep-document-status [status]="cell.raw" />
-                  }
-                  @default {
-                    <span
-                      class="mep-value"
-                      [class.mep-negative]="cell.negative"
-                      [class.mep-invalid]="cell.invalid"
-                      [attr.title]="cell.invalid ? 'Giá trị không hợp lệ' : null"
-                      >{{ cell.text }}</span
-                    >
+                @if ($first && item.link !== null && cell.kind === 'text') {
+                  <a class="mep-row-anchor" [routerLink]="item.link">{{ cell.text }}</a>
+                } @else {
+                  @switch (cell.kind) {
+                    @case ('empty') {
+                      <span class="mep-empty" title="Chưa có giá trị">{{ cell.text }}</span>
+                    }
+                    @case ('status') {
+                      <mep-document-status [status]="cell.raw" />
+                    }
+                    @case ('tag') {
+                      <mep-tag [label]="cell.tag.label" [tone]="cell.tag.tone" />
+                    }
+                    @case ('ref') {
+                      <mep-ref [kind]="cell.ref.kind" [id]="cell.ref.id" />
+                    }
+                    @default {
+                      <span
+                        class="mep-value"
+                        [class.mep-negative]="cell.negative"
+                        [class.mep-invalid]="cell.invalid"
+                        [attr.title]="cell.invalid ? 'Giá trị không hợp lệ' : null"
+                        >{{ cell.text }}</span
+                      >
+                    }
                   }
                 }
               </td>
@@ -214,7 +272,17 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="columnViews().length">Không có dữ liệu</td>
+            <td [attr.colspan]="columnViews().length">
+              @if (error(); as text) {
+                <span role="alert">Không tải được danh sách. {{ text }}</span>
+                <button type="button" class="mep-link-button" (click)="retry.emit()">Thử lại</button>
+              } @else if (filtered()) {
+                Không có kết quả với bộ lọc này.
+                <button type="button" class="mep-link-button" (click)="clearFilter.emit()">Bỏ lọc</button>
+              } @else {
+                {{ emptyText() }}
+              }
+            </td>
           </tr>
         </ng-template>
       </p-table>
@@ -227,6 +295,19 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
     .mep-cell-numeric {
       text-align: right;
       font-variant-numeric: tabular-nums;
+    }
+    .mep-row-link {
+      cursor: pointer;
+    }
+    .mep-row-link:hover > td {
+      background: var(--p-content-hover-background, #f1f5f9);
+    }
+    .mep-row-anchor {
+      color: var(--p-primary-color, #1d4ed8);
+      text-decoration: none;
+    }
+    .mep-row-anchor:hover {
+      text-decoration: underline;
     }
     .mep-negative {
       color: var(--p-red-600, #dc2626);
@@ -251,7 +332,17 @@ export class MepDataTable<T extends object> {
   readonly loading = input(false);
   /** Nhãn cho trình đọc màn hình (tên của danh sách). */
   readonly label = input<string>();
+  /** Địa chỉ trang chi tiết của một dòng (`/masterdata/customers/…`); không có thì dòng không bấm được. Cột đầu phải là cột chữ. */
+  readonly rowLink = input<(row: T) => string>();
+  /** Câu hiện khi danh sách còn trống và không lọc gì. */
+  readonly emptyText = input('Không có dữ liệu');
+  /** Đang có điều kiện lọc: không có dòng nào thì đó là do bộ lọc. */
+  readonly filtered = input(false);
+  /** Câu nói vì sao lần tải gần nhất lỗi (`ApiError.detail`), hoặc `null`. */
+  readonly error = input<string | null>(null);
 
+  readonly retry = output();
+  readonly clearFilter = output();
   readonly pageChange = output<MepPageChange>();
   readonly sortChange = output<MepSortChange>();
 
@@ -272,17 +363,21 @@ export class MepDataTable<T extends object> {
         header: column.header,
         type,
         sortable: column.sortable === true,
-        numeric: type === 'money' || type === 'quantity',
+        numeric: type === 'money' || type === 'quantity' || type === 'unitPrice',
         dateMode: column.dateMode ?? 'date',
+        tags: column.tags ?? {},
+        refKind: column.refKind ?? null,
       };
     }),
   );
 
   protected readonly viewRows = computed<ViewRow[]>(() => {
     const columns = this.columnViews();
+    const linkOf = this.rowLink();
     return this.rows().map((row, index) => {
       const id = resolveField(row, 'id');
       return {
+        link: linkOf === undefined ? null : linkOf(row),
         key: typeof id === 'string' || typeof id === 'number' ? String(id) : `#${String(index)}`,
         cells: columns.map((column) => cellOf(column, resolveField(row, column.field))),
       };
@@ -304,6 +399,8 @@ export class MepDataTable<T extends object> {
   });
 
   private readonly table = viewChild(Table);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
   protected readonly trackByKey = (_index: number, item: ViewRow): string => item.key;
 
@@ -327,6 +424,46 @@ export class MepDataTable<T extends object> {
         console.error(`mep-data-table: ô sai định dạng ở cột ${fields}, hiện "—" thay thế.`);
       }
     });
+  }
+
+  protected onClick(event: MouseEvent): void {
+    const link = this.linkAt(event);
+    if (link === null || (window.getSelection()?.toString() ?? '') !== '') {
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) {
+      this.openTab(link);
+    } else {
+      void this.router.navigateByUrl(link);
+    }
+  }
+
+  protected onAuxClick(event: MouseEvent): void {
+    const link = event.button === 1 ? this.linkAt(event) : null;
+    if (link !== null) {
+      event.preventDefault();
+      this.openTab(link);
+    }
+  }
+
+  /** Bấm giữa trên Windows mặc định bật chế độ cuộn: chặn trên dòng mở được. */
+  protected onMouseDown(event: MouseEvent): void {
+    if (event.button === 1 && this.linkAt(event) !== null) {
+      event.preventDefault();
+    }
+  }
+
+  /** Địa chỉ của dòng chứa chỗ vừa bấm; bấm vào liên kết hay nút trong dòng thì để chính nó xử lý. */
+  private linkAt(event: MouseEvent): string | null {
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('a, button, input, select, label') !== null) {
+      return null;
+    }
+    return target.closest('tr[data-row-link]')?.getAttribute('data-row-link') ?? null;
+  }
+
+  private openTab(link: string): void {
+    window.open(this.location.prepareExternalUrl(link), '_blank', 'noopener');
   }
 
   protected onLazyLoad(event: TableLazyLoadEvent): void {

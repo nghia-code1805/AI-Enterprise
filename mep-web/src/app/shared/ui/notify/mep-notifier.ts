@@ -1,7 +1,7 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { Observable, ReplaySubject } from 'rxjs';
 import { Confirmation, ConfirmationService, MessageService, ToastMessageOptions } from 'primeng/api';
-import { ErrorNotice, InfoNotice, Notifier, NotifyAction } from '@shared/notify/notifier';
+import { ErrorNotice, InfoNotice, Notifier, NotifyAction, Question, QuestionAnswer } from '@shared/notify/notifier';
 
 /** Dữ liệu đi kèm một toast lỗi (qua `ToastMessageOptions.data`), mẫu của `mep-notify-host` đọc để hiện mã và nút. */
 export interface MepToastData {
@@ -44,6 +44,11 @@ export class MepNotifier extends Notifier {
 
   /** Hộp thoại xung đột đang mở (nếu có); một hộp thoại chỉ được đóng một lần. */
   private pending: { settle: (answer: ConflictAnswer) => void } | null = null;
+
+  private readonly questionState = signal<Question | null>(null);
+  /** Câu hỏi đang mở, `mep-notify-host` đọc để dựng hộp thoại. */
+  readonly question = this.questionState.asReadonly();
+  private questionAnswer: ReplaySubject<QuestionAnswer | null> | null = null;
 
   constructor() {
     super();
@@ -140,5 +145,22 @@ ${notice.detail}`
     };
     this.confirmations.confirm(confirmation);
     return result.asObservable();
+  }
+
+  ask(question: Question): Observable<QuestionAnswer | null> {
+    this.answer(null);
+    const result = new ReplaySubject<QuestionAnswer | null>(1);
+    this.questionAnswer = result;
+    this.questionState.set(question);
+    return result.asObservable();
+  }
+
+  /** Người dùng đã trả lời (`mep-notify-host` gọi). Đóng hộp thoại **trước** khi báo: người nghe có thể hỏi tiếp câu khác. */
+  answer(answer: QuestionAnswer | null): void {
+    const result = this.questionAnswer;
+    this.questionAnswer = null;
+    this.questionState.set(null);
+    result?.next(answer);
+    result?.complete();
   }
 }

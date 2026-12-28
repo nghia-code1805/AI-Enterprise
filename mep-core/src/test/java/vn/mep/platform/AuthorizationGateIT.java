@@ -209,6 +209,7 @@ class AuthorizationGateIT {
         mvc.perform(get(ME))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mfa.permissions", contains("platform.role:create")))
+                .andExpect(jsonPath("$.mfa.acrValues").value("mep-mfa"))
                 .andExpect(jsonPath("$.mfa.validUntil").doesNotExist());
     }
 

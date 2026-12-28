@@ -1,37 +1,36 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import type { ApprovalDecision, ApprovalHistoryEntry } from '@shared/document';
+import type { DocumentHistoryEntry } from '@api/generated';
 import { Timeline } from 'primeng/timeline';
 import { MepDate } from '../date/mep-date';
+import { MepRef } from '../ref/mep-ref';
 
-const DECISION_LABELS: Readonly<Record<ApprovalDecision, string>> = {
-  SUBMITTED: 'Gửi duyệt',
-  APPROVED: 'Đã duyệt',
-  RETURNED: 'Trả về Nháp',
+const ACTION_LABELS: Readonly<Record<DocumentHistoryEntry['action'], string>> = {
+  EDIT: 'Sửa',
+  SUBMIT: 'Gửi duyệt',
+  APPROVE: 'Đã duyệt',
+  RETURN: 'Trả về Nháp',
 };
 
-const UNKNOWN_DECISION = 'Không rõ';
-const UNKNOWN_ACTOR = 'Người dùng không xác định';
+const UNKNOWN_ACTION = 'Không rõ';
 
 interface HistoryView {
-  id: string;
-  decision: string;
-  step: number;
-  actor: string;
-  decidedAt: string;
+  action: string;
+  level: number | null;
+  actorId: string;
+  occurredAt: string;
   comment: string | null;
+  exception: boolean;
 }
 
 /**
- * Lịch sử duyệt của một chứng từ: `<mep-approval-history [entries]="history()" />`, mỗi dòng là một mốc trên trục thời
- * gian (`p-timeline`): quyết định, cấp duyệt, người thực hiện, thời điểm (giờ Việt Nam) và ý kiến. Giữ nguyên thứ tự
- * máy chủ trả về. Tên người và ý kiến hiện bằng nội suy (văn bản thuần, xuống dòng được giữ). Quyết định lạ (lõi mới
- * hơn giao diện) hiện "Không rõ"; không tra được tên người hiện "Người dùng không xác định" chứ không lộ UUID.
- *
- * `ApprovalHistoryEntry` là kiểu tạm thời (quyết định 8 của ADR 0018) đến khi GĐ 0 có bảng luồng duyệt.
+ * Lịch sử của một chứng từ (`GET …/history`): `<mep-approval-history [entries]="history()" />`, mỗi dòng là một mốc trên trục thời
+ * gian (`p-timeline`): việc đã làm, cấp duyệt, người làm, thời điểm (giờ Việt Nam) và ý kiến. Giữ nguyên thứ tự máy chủ trả về. Ý
+ * kiến hiện bằng nội suy (văn bản thuần, xuống dòng được giữ). Việc lạ (lõi mới hơn giao diện) hiện "Không rõ". Lần duyệt dùng ngoại
+ * lệ tách nhiệm có ghi rõ.
  */
 @Component({
   selector: 'mep-approval-history',
-  imports: [Timeline, MepDate],
+  imports: [Timeline, MepDate, MepRef],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mep-history" aria-label="Lịch sử duyệt">
@@ -42,11 +41,17 @@ interface HistoryView {
           <ng-template #content let-item>
             <div class="mep-history-item">
               <div class="mep-history-title">
-                <strong>{{ item.decision }}</strong>
-                <span class="mep-history-step">Cấp {{ item.step }}</span>
+                <strong>{{ item.action }}</strong>
+                @if (item.level !== null) {
+                  <span class="mep-history-step">Cấp {{ item.level }}</span>
+                }
+                @if (item.exception) {
+                  <span class="mep-history-step">Ngoại lệ tách nhiệm</span>
+                }
               </div>
               <div class="mep-history-meta">
-                {{ item.actor }} · <mep-date [value]="item.decidedAt" mode="datetime" />
+                <mep-ref kind="USER" [id]="item.actorId" /> ·
+                <mep-date [value]="item.occurredAt" mode="datetime" />
               </div>
               @if (item.comment) {
                 <p class="mep-history-comment">{{ item.comment }}</p>
@@ -77,16 +82,16 @@ interface HistoryView {
   `,
 })
 export class MepApprovalHistory {
-  readonly entries = input<readonly ApprovalHistoryEntry[] | null | undefined>();
+  readonly entries = input<readonly DocumentHistoryEntry[] | null | undefined>();
 
   protected readonly views = computed<HistoryView[]>(() =>
     (this.entries() ?? []).map((entry) => ({
-      id: entry.id,
-      decision: Object.hasOwn(DECISION_LABELS, entry.decision) ? DECISION_LABELS[entry.decision] : UNKNOWN_DECISION,
-      step: entry.step,
-      actor: entry.actorName ?? UNKNOWN_ACTOR,
-      decidedAt: entry.decidedAt,
+      action: Object.hasOwn(ACTION_LABELS, entry.action) ? ACTION_LABELS[entry.action] : UNKNOWN_ACTION,
+      level: entry.levelNo,
+      actorId: entry.actorId,
+      occurredAt: entry.occurredAt,
       comment: entry.comment,
+      exception: entry.separationException,
     })),
   );
 }

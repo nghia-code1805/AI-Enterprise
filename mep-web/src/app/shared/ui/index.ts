@@ -7,10 +7,20 @@
 export { MepApprovalHistory } from './approval-history/mep-approval-history';
 export { MepDate } from './date/mep-date';
 export { MepDocumentStatus } from './document-status/mep-document-status';
+export { MepDownloadButton } from './download/mep-download-button';
 export { MepFieldError } from './field-error/mep-field-error';
+export { MepFilterBar } from './filter/mep-filter-bar';
+export { MepDateInput } from './input/mep-date-input';
+export { MepDecimalInput, type MepDecimalKind } from './input/mep-decimal-input';
+export { MepField } from './input/mep-field';
+export { MepSelect, type MepOption } from './input/mep-select';
+export { MepTextInput } from './input/mep-text-input';
 export { MepBreadcrumb, type MepBreadcrumbItem } from './layout/mep-breadcrumb';
 export { MepNavMenu, type MepMenuItem } from './layout/mep-nav-menu';
+export { MepPageHeader } from './layout/mep-page-header';
+export { MepTabs, type MepTab } from './layout/mep-tabs';
 export { MepLifecycleActions, type MepLifecycleAction, type MepLifecycleCan } from './lifecycle/mep-lifecycle-actions';
+export { MepLineGrid, type MepLineColumn } from './lines/mep-line-grid';
 export { MepLookup, type LookupOption } from './lookup/mep-lookup';
 export { MepMoney } from './money/mep-money';
 export { MepNotifyHost } from './notify/mep-notify-host';
@@ -23,3 +33,5 @@ export {
   type MepPageChange,
   type MepSortChange,
 } from './table/mep-data-table';
+export { MepRef } from './ref/mep-ref';
+export { MepTag, type MepTagView, type MepTone } from './tag/mep-tag';

@@ -11,8 +11,8 @@ Angular 22.3 (standalone, zoneless, strict, SCSS), TypeScript 6.0, NgRx SignalSt
 ```text
 src/app/
 ├── api/          kiểu sinh từ docs/api/openapi.json (generated/, không sửa tay) + ApiClient viết tay
-├── core/         cấu hình chạy, auth, chuỗi HTTP, lỗi, polling, phiên và quyền, state (withPagedList, withDocument), shell
-├── shared/       decimal (chỗ duy nhất tính tiền), định dạng vi-VN, *mepCan, kiểu chứng từ, hợp đồng Notifier
+├── core/         cấu hình chạy, auth, chuỗi HTTP, lỗi, polling, phiên và quyền, state (withPagedList, withRecord, withDocument), forms (thay đổi chưa lưu), shell
+├── shared/       decimal (chỗ duy nhất tính tiền), định dạng vi-VN, *mepCan, kiểu chứng từ, forms (validator), labels (tên từ id), hợp đồng Notifier
 │   └── ui/       mep-ui: lớp duy nhất import PrimeNG; cổng @ui (index.ts) và @ui/shell (shell.ts)
 ├── features/     12 phân hệ, nạp lazy (features/<module>/)
 └── dev/          /dev/showcase, chỉ có ở bản dev
@@ -73,6 +73,14 @@ Cấu hình production (cache, CSP, realm thật): [docs/ops/trien-khai.md](../d
 - Đăng nhập lỗi, hoặc tự chuyển sang Keycloak hai lần trong 30 giây mà chưa đăng nhập được, thì về trang `/dang-nhap-loi` (nút "Thử đăng nhập lại"), không lặp vòng Keycloak.
 - Route của ứng dụng không dùng query `code`, `state`, `session_state`, `iss`, `error`, `error_description` (tham số callback của Keycloak).
 
+## Viết một màn hình
+
+Mẫu đầy đủ là `features/masterdata/customers/` (danh sách, thêm mới, chi tiết có thẻ, đề nghị chờ duyệt, tài khoản ngân hàng). Quy tắc ở [`.claude/rules/frontend.md`](../.claude/rules/frontend.md), mục "Màn hình".
+
+1. Thêm trang vào `pages` của phân hệ ở `app.modules.ts` (menu tự hiện theo quyền) và route con có `requirePermission`.
+2. Kho dữ liệu: `withPagedList` cho danh sách (khai `url` để bộ lọc nằm trên địa chỉ trang), `withRecord` cho dữ liệu chủ, `withDocument` cho chứng từ. Cấp ở `providers` của component trang.
+3. Form: `mep-field` bao ngoài mỗi ô; ô nhập là `mep-text-input`, `mep-decimal-input`, `mep-date-input`, `mep-select`, `mep-lookup`; dòng hàng là `mep-line-grid`.
+
 ## Tiền và số
 
 - Tiền, số lượng, đơn giá là **chuỗi** trong JSON và trong code (`DecimalString`). Không `Number(…)`, `parseFloat`, `+x`: luật `mep/no-number-coercion` chặn những dạng tường minh (là dây báo, không phải bằng chứng; ADR 0018).
@@ -90,9 +98,11 @@ Cấu hình production (cache, CSP, realm thật): [docs/ops/trien-khai.md](../d
 
 - `npm test`: Vitest cho code ứng dụng (spec cạnh file, `*.spec.ts`), rồi `node --test` cho luật ESLint và script `scripts/check-*.mjs`.
 - `npm run verify` là cổng của CI (job `web`). Ba kiểm tra riêng của dự án: `check:api` (kiểu sinh khớp `openapi.json` từng byte), `check:error-codes` (`ERROR_POLICY` khớp `ma-loi.md` hai chiều), `check:dist` (bản production không có showcase hay `config.local.json`).
-- Ngân sách bundle ở `angular.json` (cấu hình `production`): gói đầu cảnh báo 910 kB, lỗi 1100 kB.
+- Ngân sách bundle ở `angular.json` (cấu hình `production`): gói đầu cảnh báo 965 kB, lỗi 1100 kB (đo 2026-12-28: 917 kB).
 
 ## e2e
+
+`e2e/shell.spec.ts` kiểm đăng nhập, menu, polling; `e2e/customers.spec.ts` kiểm màn hình khách hàng với hai người dùng thật.
 
 `bash e2e/stack.sh test` (hay `npm run e2e:stack`) dựng project compose riêng `mep-m7check` (PostgreSQL, Keycloak, `core-api` từ ảnh Docker dựng bằng JAR; cổng gốc 19000: Keycloak 19280, api 19180), phục vụ bản build production ở `http://localhost:4300` bằng `e2e/serve-dist.mjs` với CSP thật, chạy Playwright rồi luôn dọn project đó. Không bao giờ chạm project `mep` (dữ liệu dev).
 
@@ -129,7 +139,7 @@ PrimeNG 22 theo giấy phép PrimeUI và cần khóa (Community hoặc Commercia
 | Về `/dang-nhap-loi` | Callback đăng nhập lỗi hoặc bị chặn vì nghi vòng lặp (trang chỉ có thông báo tĩnh). Kiểm Keycloak đang chạy, đồng hồ máy, `oidc` của `config.json`, realm `mep` đúng bản trong repo (xóa realm rồi `docker compose restart keycloak`); chi tiết ở tab Network của trình duyệt |
 | Biểu ngữ đỏ "Invalid PrimeUI License" | Chưa có khóa: tạo `public/config.local.json` |
 | `POST` lỗi trước khi gửi ở host khác `localhost` qua HTTP | `crypto.randomUUID` cần HTTPS hoặc `localhost` |
-| `check:api` đỏ | `openapi.json` đổi mà chưa sinh lại: `npm run gen:api` rồi commit thư mục `src/app/api/generated` |
+| `check:api` đỏ | `openapi.json` đổi mà chưa sinh lại: `npm run gen:api` rồi commit thư mục `src/app/api/generated`; hoặc code gọi một `url: '/api/…'` không có trong hợp đồng |
 | `check:error-codes` đỏ | `ma-loi.md` và `ERROR_POLICY` lệch nhau: thêm hay bỏ mã ở cả hai nơi |
 | `check:dist` đỏ | Bản production có showcase (thiếu `fileReplacements` của `dev-routes.ts`) hoặc `config.local.json` |
 | Build báo vượt ngân sách | Thường do `core` hay gốc ứng dụng import giá trị từ barrel `@ui` (kéo cả PrimeNG vào gói đầu): dùng `@ui/shell` |

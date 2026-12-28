@@ -1,9 +1,8 @@
 /**
  * Trạng thái của một chứng từ: Nháp → Chờ duyệt → Đã duyệt → Đã ghi sổ (mục 12.2 của đặc tả, ADR 0017).
  *
- * Bản chép tay của `vn.mep.platform.kernel.DocumentStatus` (quyết định 8 của ADR 0018): `openapi.json` chưa có
- * endpoint chứng từ nào nên chưa có kiểu sinh ra để dùng. Giá trị là chuỗi lưu ở cột `status` và đi qua JSON nguyên
- * văn. Endpoint chứng từ đầu tiên (GĐ 0) phải thêm test khẳng định kiểu sinh ra gán được cho kiểu này.
+ * Danh sách giá trị cần có lúc chạy (nhãn, kiểm giá trị lạ) nên viết ở đây chứ không chỉ dùng kiểu sinh ra; `contract.spec.ts` kiểm
+ * hai bên khớp nhau.
  */
 export const DOCUMENT_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'POSTED'] as const;
 

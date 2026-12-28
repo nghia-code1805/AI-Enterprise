@@ -47,6 +47,18 @@ function violations(value: unknown): FieldViolation[] {
   return result;
 }
 
+/** Tải tệp nhận thân dạng `ArrayBuffer` nên lỗi `problem+json` cũng về dạng đó: đọc lại thành JSON, không đọc được thì để nguyên. */
+function readableBody(body: unknown): unknown {
+  if (!(body instanceof ArrayBuffer)) {
+    return body;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(body)) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Đổi `HttpErrorResponse` thành `ApiError`. `status` lấy từ phản hồi HTTP (không tin thân). Thân phải là đối tượng có
  * `code` đúng dạng `MEP-…` mới được coi là `problem+json` của lõi; còn lại (HTML của proxy, thân rỗng…) là
@@ -64,7 +76,7 @@ export function toApiError(response: HttpErrorResponse, options: { silent?: bool
       silent,
     });
   }
-  const body: unknown = response.error;
+  const body: unknown = readableBody(response.error);
   if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
     const record = body as Record<string, unknown>;
     const code = record['code'];

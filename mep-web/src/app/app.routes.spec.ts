@@ -91,6 +91,7 @@ describe('routes', () => {
               tenantName: signal<string | null>(null),
               ensureLoaded: () => Promise.resolve(),
               canAnyInModule: (module: string) => allowed().includes(module),
+              can: () => false,
             },
           },
           {

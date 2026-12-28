@@ -157,6 +157,18 @@ describe('toApiError', () => {
     expect(fallback.message).not.toBe('');
   });
 
+  it('thân ArrayBuffer (tải tệp) vẫn ra đúng mã lỗi của lõi; không đọc được thì là lỗi bất ngờ', () => {
+    const encode = (text: string) => {
+      const buffer = new ArrayBuffer(new Blob([text]).size);
+      new Uint8Array(buffer).set(new TextEncoder().encode(text));
+      return buffer;
+    };
+    expect(toApiError(response(422, encode('{"code":"MEP-BI-TOO-LARGE","detail":"Quá nhiều dòng"}'))).code).toBe(
+      'MEP-BI-TOO-LARGE',
+    );
+    expect(toApiError(response(502, encode('<html>'))).code).toBe('MEP-WEB-UNEXPECTED');
+  });
+
   it('silent theo tùy chọn', () => {
     expect(toApiError(response(500, null), { silent: true }).silent).toBe(true);
   });

@@ -6,7 +6,13 @@ import type { MepModuleInfo } from './core/layout/app-module';
  */
 export const MODULE_CATALOG = [
   { code: 'platform', label: 'Quản trị hệ thống', icon: 'pi pi-cog', phase: 0 },
-  { code: 'masterdata', label: 'Danh mục', icon: 'pi pi-database', phase: 0 },
+  {
+    code: 'masterdata',
+    label: 'Danh mục',
+    icon: 'pi pi-database',
+    phase: 0,
+    pages: [{ path: 'customers', label: 'Khách hàng', permission: 'masterdata.customer:read' }],
+  },
   { code: 'accounting', label: 'Kế toán', icon: 'pi pi-calculator', phase: 1 },
   { code: 'finance', label: 'Tài chính', icon: 'pi pi-wallet', phase: 1 },
   { code: 'sales', label: 'Bán hàng', icon: 'pi pi-shopping-cart', phase: 2 },

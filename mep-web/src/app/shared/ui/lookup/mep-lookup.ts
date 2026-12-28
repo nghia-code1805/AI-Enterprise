@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   effect,
   forwardRef,
@@ -13,6 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { AutoComplete } from 'primeng/autocomplete';
+import { FIELD_CONTEXT } from '../input/field-context';
 import {
   EMPTY,
   Observable,
@@ -100,9 +102,11 @@ function isOption(value: unknown): value is LookupOption {
         [minQueryLength]="minLength()"
         [disabled]="disabled()"
         [placeholder]="placeholder()"
-        [inputId]="inputId()"
+        [inputId]="id()"
+        [ariaLabel]="ariaLabel()"
         [emptyMessage]="emptyMessage()"
         [fluid]="true"
+        [appendTo]="appendToBody() ? 'body' : undefined"
         (completeMethod)="onComplete($event.query)"
         (onBlur)="touch()"
       >
@@ -115,7 +119,9 @@ function isOption(value: unknown): value is LookupOption {
           </span>
         </ng-template>
       </p-autocomplete>
-      <span class="mep-lookup-status" role="status" aria-live="polite">{{ searching() ? 'Đang tìm…' : '' }}</span>
+      <span class="mep-lookup-status" [class.mep-lookup-compact]="compact()" role="status" aria-live="polite">{{
+        searching() ? 'Đang tìm…' : ''
+      }}</span>
     </div>
   `,
   styles: `
@@ -129,6 +135,9 @@ function isOption(value: unknown): value is LookupOption {
     .mep-lookup-description,
     .mep-lookup-status {
       color: var(--p-text-muted-color, #64748b);
+    }
+    .mep-lookup-status.mep-lookup-compact {
+      min-height: 0;
     }
     .mep-lookup-status {
       display: block;
@@ -145,8 +154,17 @@ export class MepLookup implements ControlValueAccessor {
   /** Số ký tự tối thiểu (sau khi cắt khoảng trắng) mới tìm. */
   readonly minLength = input(2);
   readonly placeholder = input<string>();
-  /** `id` của ô nhập, để `<label for>` trỏ vào được. */
+  /** `id` của ô nhập, để `<label for>` trỏ vào được; nằm trong `mep-field` thì tự có. */
   readonly inputId = input<string>();
+  /** Danh sách gợi ý vẽ ở cuối trang thay vì trong ô: cần khi ô nằm trong khung cuộn (bảng dòng hàng), nếu không sẽ bị cắt. */
+  readonly appendToBody = input(false);
+  /** Không chừa sẵn chỗ cho dòng "Đang tìm…" (ô trong bảng). */
+  readonly compact = input(false);
+  /** Nhãn cho trình đọc màn hình khi không có `<label>` (ô trong bảng). */
+  readonly ariaLabel = input<string>();
+
+  private readonly field = inject(FIELD_CONTEXT, { optional: true });
+  protected readonly id = computed(() => this.inputId() ?? this.field?.inputId);
 
   protected readonly selected = signal<LookupOption | null>(null);
   protected readonly suggestions = signal<LookupOption[]>([]);

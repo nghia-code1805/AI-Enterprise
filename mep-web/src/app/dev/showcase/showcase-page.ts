@@ -1,21 +1,36 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ApiClient } from '@api/api-client';
+import type { DocumentHistoryEntry } from '@api/generated';
 import { IdempotentCommand } from '@core/http';
-import { DOCUMENT_STATUSES, type ApprovalHistoryEntry, type DocumentStatus } from '@shared/document';
+import { DOCUMENT_STATUSES, type DocumentStatus } from '@shared/document';
+import { LabelStore } from '@shared/labels';
 import { Notifier } from '@shared/notify/notifier';
 import {
   MepApprovalHistory,
   MepDataTable,
   MepDate,
+  MepDateInput,
+  MepDecimalInput,
   MepDocumentStatus,
+  MepField,
   MepFieldError,
+  MepFilterBar,
   MepLifecycleActions,
+  MepLineGrid,
   MepLookup,
   MepMoney,
   MepQuantity,
+  MepRef,
+  MepSelect,
+  MepTabs,
+  MepTag,
+  MepTextInput,
   type LookupOption,
   type MepColumn,
   type MepLifecycleCan,
+  type MepLineColumn,
+  type MepOption,
   type MepPageChange,
 } from '@ui';
 import { delay, Observable, of } from 'rxjs';
@@ -53,35 +68,42 @@ const CUSTOMERS: readonly LookupOption[] = [
   { id: 'c-4', label: 'Doanh nghiệp Dũng Lạc', description: 'MST 0100000004' },
 ];
 
-const HISTORY: readonly ApprovalHistoryEntry[] = [
+const HISTORY: readonly DocumentHistoryEntry[] = [
   {
-    id: '0193a000-0000-7000-8000-0000000000e1',
-    step: 1,
+    levelNo: 1,
+    separationException: false,
     actorId: '0193a000-0000-7000-8000-0000000000a1',
-    actorName: 'Nhân viên bán hàng A',
-    decidedAt: '2026-11-30T02:15:00Z',
-    decision: 'SUBMITTED',
+    occurredAt: '2026-11-30T02:15:00Z',
+    action: 'SUBMIT',
     comment: null,
   },
   {
-    id: '0193a000-0000-7000-8000-0000000000e2',
-    step: 1,
+    levelNo: 1,
+    separationException: false,
     actorId: '0193a000-0000-7000-8000-0000000000a2',
-    actorName: 'Trưởng bộ phận bán hàng',
-    decidedAt: '2026-11-30T03:40:00Z',
-    decision: 'RETURNED',
+    occurredAt: '2026-11-30T03:40:00Z',
+    action: 'RETURN',
     comment: 'Thiếu điều khoản thanh toán.',
   },
   {
-    id: '0193a000-0000-7000-8000-0000000000e3',
-    step: 1,
+    levelNo: 1,
+    separationException: false,
     actorId: '0193a000-0000-7000-8000-0000000000a2',
-    actorName: 'Trưởng bộ phận bán hàng',
-    decidedAt: '2026-12-01T01:05:00Z',
-    decision: 'APPROVED',
+    occurredAt: '2026-12-01T01:05:00Z',
+    action: 'APPROVE',
     comment: 'Đã bổ sung, đồng ý.',
   },
 ];
+
+const NAMES: Readonly<Record<string, string>> = {
+  '0193a000-0000-7000-8000-0000000000a1': 'Nhân viên bán hàng A',
+  '0193a000-0000-7000-8000-0000000000a2': 'Trưởng bộ phận bán hàng',
+};
+
+/** Thay cho `GET /api/labels/{loại}`. */
+function fakeLabels({ query }: { query: { ids: string[] } }): Observable<unknown> {
+  return of(query.ids.map((id) => ({ id, code: id.slice(-4), name: NAMES[id] ?? `Mẫu ${id}`, inactive: false })));
+}
 
 /**
  * Trang trình bày mọi thành phần `mep-ui` với dữ liệu giả, để xem và thử bằng mắt (`/dev/showcase`). **Chỉ có ở bản
@@ -101,7 +123,19 @@ const HISTORY: readonly ApprovalHistoryEntry[] = [
     MepLookup,
     MepMoney,
     MepQuantity,
+    MepDateInput,
+    MepDecimalInput,
+    MepField,
+    MepFilterBar,
+    MepLineGrid,
+    MepRef,
+    MepSelect,
+    MepTabs,
+    MepTag,
+    MepTextInput,
   ],
+  // Tên người và tên hàng cũng là dữ liệu giả: trang này không gọi lõi.
+  providers: [LabelStore, { provide: ApiClient, useValue: { get: fakeLabels } }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mep-standalone showcase" data-mep-showcase>
@@ -200,10 +234,46 @@ const HISTORY: readonly ApprovalHistoryEntry[] = [
         </p>
       </section>
 
+      <section data-testid="showcase-form">
+        <h2>Form</h2>
+        <form class="mep-form-grid" [formGroup]="form">
+          <mep-field label="Tên" required hint="Tên trên hóa đơn" [control]="form.controls.name">
+            <mep-text-input formControlName="name" [maxLength]="200" />
+          </mep-field>
+          <mep-field label="Hạn mức (VND)" [control]="form.controls.limit">
+            <mep-decimal-input formControlName="limit" kind="money" />
+          </mep-field>
+          <mep-field label="Ngày" [control]="form.controls.day">
+            <mep-date-input formControlName="day" />
+          </mep-field>
+          <mep-field label="Loại" [control]="form.controls.kind">
+            <mep-select formControlName="kind" emptyLabel="Chưa chọn" [options]="kinds" />
+          </mep-field>
+        </form>
+      </section>
+
+      <section data-testid="showcase-lines">
+        <h2>Bảng dòng hàng</h2>
+        <p>Enter xuống dòng (dòng cuối thì thêm dòng), Ctrl+Delete xóa dòng, Esc trả lại giá trị cũ.</p>
+        <mep-line-grid label="Dòng hàng mẫu" [lines]="lines" [columns]="lineColumns" [createLine]="createLine" />
+      </section>
+
+      <section data-testid="showcase-parts">
+        <h2>Thanh lọc, thẻ, nhãn, tên từ id</h2>
+        <mep-filter-bar placeholder="Tìm mã, tên" />
+        <mep-tabs label="Thẻ mẫu" [tabs]="tabs" [active]="tab()" (activeChange)="tab.set($event)" />
+        <section role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
+          <mep-tag label="Đang dùng" tone="good" /> <mep-tag label="Chờ duyệt" tone="waiting" />
+          <mep-tag label="Từ chối" tone="bad" /> <mep-tag label="Ngừng dùng" />
+          <mep-ref kind="USER" id="0193a000-0000-7000-8000-0000000000a1" />
+        </section>
+      </section>
+
       <section data-testid="showcase-notify">
         <h2>Thông báo</h2>
         <button type="button" class="mep-button" (click)="showError()">Hiện lỗi mẫu</button>
         <button type="button" class="mep-button" (click)="showInfo()">Hiện thông tin mẫu</button>
+        <button type="button" class="mep-button" (click)="showQuestion()">Hỏi kèm ý kiến</button>
       </section>
     </div>
   `,
@@ -258,6 +328,42 @@ export class ShowcasePage {
   protected readonly resolveCustomer = (id: string): Observable<LookupOption | null> =>
     of(CUSTOMERS.find((item) => item.id === id) ?? null);
 
+  protected readonly form = new FormGroup({
+    name: new FormControl<string | null>(null, Validators.required),
+    limit: new FormControl<string | null>('1250000'),
+    day: new FormControl<string | null>('2026-12-28'),
+    kind: new FormControl<string | null>(null),
+  });
+  protected readonly kinds: readonly MepOption[] = [
+    { value: 'A', label: 'Loại A' },
+    { value: 'B', label: 'Loại B' },
+  ];
+  protected readonly createLine = (): FormGroup =>
+    new FormGroup({
+      customerId: new FormControl<string | null>(null, Validators.required),
+      quantity: new FormControl<string | null>(null, Validators.required),
+      note: new FormControl<string | null>(null),
+    });
+  protected readonly lines = new FormArray<FormGroup>([this.createLine(), this.createLine()]);
+  protected readonly lineColumns: readonly MepLineColumn[] = [
+    {
+      kind: 'lookup',
+      field: 'customerId',
+      header: 'Khách hàng',
+      required: true,
+      refKind: 'CUSTOMER',
+      search: (term) => this.searchCustomers(term),
+      resolve: (id) => this.resolveCustomer(id),
+    },
+    { kind: 'decimal', field: 'quantity', header: 'Số lượng', decimal: 'quantity', width: '9rem', required: true },
+    { kind: 'text', field: 'note', header: 'Ghi chú', maxLength: 200 },
+  ];
+  protected readonly tabs = [
+    { key: 'one', label: 'Thẻ một' },
+    { key: 'two', label: 'Thẻ hai' },
+  ];
+  protected readonly tab = signal('one');
+
   protected readonly sent = signal(0);
   protected readonly lastKey = signal<string | null>(null);
   protected readonly command = new IdempotentCommand<string>((key) => {
@@ -283,6 +389,19 @@ export class ShowcasePage {
       detail: 'Đây là thông báo lỗi giả để xem giao diện.',
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
     });
+  }
+
+  protected showQuestion(): void {
+    this.notifier
+      .ask({
+        title: 'Từ chối đề nghị mẫu?',
+        acceptLabel: 'Từ chối',
+        danger: true,
+        comment: { label: 'Lý do', required: true, minLength: 10 },
+      })
+      .subscribe((answer) =>
+        this.notifier.info({ title: answer === null ? 'Đã quay lại' : 'Đã từ chối', detail: answer?.comment ?? '' }),
+      );
   }
 
   protected showInfo(): void {

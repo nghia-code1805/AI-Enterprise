@@ -22,7 +22,7 @@ const SALES_A: MeResponse = {
     { permission: 'sales.order:read', orgUnitId: null },
     { permission: 'sales.quote:create', orgUnitId: null },
   ],
-  mfa: { permissions: [], validUntil: null },
+  mfa: { permissions: [], validUntil: null, acrValues: 'mep-mfa' },
 };
 
 describe('SessionStore', () => {

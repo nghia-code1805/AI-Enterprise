@@ -53,6 +53,14 @@ describe('ShowcasePage', () => {
     expect(section('showcase-lookup')?.querySelector('mep-lookup')).not.toBeNull();
   });
 
+  it.each([
+    ['showcase-form', 'mep-date-input input, mep-decimal-input input, mep-select select, mep-text-input input', 5],
+    ['showcase-lines', 'mep-line-grid tbody tr', 2],
+    ['showcase-parts', '[role=tab]', 2],
+  ])('%s dựng đủ thành phần', (name, selector, count) => {
+    expect(section(name)?.querySelectorAll(selector)).toHaveLength(count);
+  });
+
   it('ma trận thanh thao tác: một thanh cho mỗi trạng thái', () => {
     expect(section('showcase-lifecycle')?.querySelectorAll('mep-lifecycle-actions').length).toBeGreaterThanOrEqual(4);
   });

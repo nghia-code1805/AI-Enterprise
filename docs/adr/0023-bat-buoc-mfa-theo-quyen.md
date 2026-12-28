@@ -90,3 +90,9 @@ Làm nốt các điểm GĐ 1 còn treo ở trên, sau khi đã có chứng từ
 - **Phiếu đảo của phiếu thu và phiếu chi chưa có** (ADR 0035, 0036): khi thêm, duyệt phiếu đảo phải gọi `StepUp.require()` như phiếu kế toán.
 - **Vận hành:** người đang giữ `masterdata.customer-bank-account:update` (vai trò mẫu Kế toán viên) từ nay bị hỏi OTP khi sửa tài khoản khách hàng, nên phải được đăng ký OTP trước (mục "Đăng ký OTP lần đầu").
 - **Thứ tự:** `require()` chạy sau tìm chứng từ và kiểm `If-Match`, trước `lifecycle.approve`; phiếu đảo không ở trạng thái chờ duyệt hoặc do chính người duyệt lập vẫn bị hỏi OTP trước rồi mới nhận lỗi trạng thái. Chấp nhận: người đó đã có quyền `:approve` và xem được phiếu, nên không lộ gì, và không có dữ liệu nào đổi trước lúc ném.
+
+## Cập nhật 2026-12-28: giao diện hỏi trước khi mở màn hình
+
+- `GET /api/me` trả `mfa.acrValues` (= `mep.security.mfa.acr`), để giao diện xin đúng mức khi **chủ động** đăng nhập lại, không phải đợi một lần 401 mới biết.
+- `MfaGate` (`mep-web/src/app/core/session`) hỏi trước khi mở màn hình sửa cần hai lớp: lần xác thực còn từ 5 phút thì vào thẳng, còn ít hơn thì mời xác thực lại (vẫn được làm tiếp), hết hạn thì phải xác thực. Lúc chủ động xin thì gửi `max_age` 60 giây, để Keycloak hỏi lại thật chứ không nhận lần đăng nhập cũ.
+- Xác thực xong, người dùng tự bấm lại. Lõi vẫn kiểm ở mỗi lần gọi.
