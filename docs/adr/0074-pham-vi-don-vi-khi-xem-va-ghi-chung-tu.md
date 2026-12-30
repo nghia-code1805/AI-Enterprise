@@ -46,3 +46,9 @@ Phương án đã loại:
 - **Chứng từ có hai đơn vị** khai `DocumentEntity.relatedOrgUnitId()`: xem được từ cả hai, duyệt và trả về chỉ theo `orgUnitId`. Nay chỉ có phiếu kho ([ADR 0046](0046-phieu-kho-va-gia-xuat-kho.md), mục "Cập nhật 2026-12-30").
 - **Lần nhận hàng** (`GET /api/receipt-lines`) hiện theo đơn vị của kho nhận; hỏi theo một đơn mua thì người xem được đơn mua đó cũng thấy.
 - Tra số chứng từ ở `GET /api/labels/DOCUMENT` vẫn trả số cho mọi người. Diễn giải chỉ trả cho người xem được theo đơn vị của chứng từ, chưa xét đơn vị liên quan.
+
+## Cập nhật 2026-12-30: hóa đơn bán và hàng trả lại (giao diện C2 phần 2a)
+
+- Áp cho hóa đơn bán (kể cả thay thế, hủy, gửi lại, tệp XML) và hàng trả lại, giảm giá. Còn 24 loại chứng từ chưa áp.
+- **Lần giao hàng** (`GET /api/delivery-lines`) hiện theo đơn vị của **đơn bán**, không theo đơn vị của kho, vì hóa đơn thuộc đơn vị của đơn bán.
+- Hỏi phần còn trả lại được của một hóa đơn ngoài phạm vi thì trả lời như hóa đơn không tồn tại.

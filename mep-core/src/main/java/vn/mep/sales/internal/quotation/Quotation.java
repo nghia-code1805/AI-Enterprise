@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -51,6 +52,10 @@ public class Quotation extends DocumentEntity {
 
     @Column(name = "total_amount", nullable = false, precision = 19, scale = 0)
     private BigDecimal totalAmount;
+
+    /** Đơn bán lập từ báo giá này, nếu có; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID salesOrderId;
 
     @OneToMany(mappedBy = "quotation", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<QuotationLine> lines = new ArrayList<>();
@@ -148,6 +153,14 @@ public class Quotation extends DocumentEntity {
 
     public String getDescription() {
         return description;
+    }
+
+    public @Nullable UUID getSalesOrderId() {
+        return salesOrderId;
+    }
+
+    void showSalesOrder(@Nullable UUID orderId) {
+        this.salesOrderId = orderId;
     }
 
     public BigDecimal getAmount() {

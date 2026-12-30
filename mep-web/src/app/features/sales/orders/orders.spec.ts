@@ -53,6 +53,7 @@ const order = (extra: Partial<SalesOrderView> = {}): SalesOrderView => ({
   closedAt: null,
   closedBy: null,
   closeReason: null,
+  deliveryProgress: 'NONE',
   lines: [line()],
   version: 1,
   ...extra,
@@ -71,6 +72,7 @@ const summary = (extra: Partial<SalesOrderSummaryView> = {}): SalesOrderSummaryV
   totalAmount: '1100000',
   exceptionReason: null,
   closed: false,
+  deliveryProgress: 'NONE',
   version: 1,
   ...extra,
 });

@@ -1,6 +1,8 @@
 package vn.mep.sales.internal.returns;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -14,6 +16,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,20 +30,27 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.IntegrationJobs;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.sales.events.SalesReturned;
 import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.SalesFilters;
 import vn.mep.sales.internal.SalesReasons;
+import vn.mep.sales.internal.delivery.DeliveryLine;
+import vn.mep.sales.internal.invoice.EInvoiceFailure;
+import vn.mep.sales.internal.invoice.EInvoiceFailures;
 import vn.mep.sales.internal.invoice.EInvoiceParties;
 import vn.mep.sales.internal.invoice.EInvoiceState;
 import vn.mep.sales.internal.invoice.EInvoiceStatus;
 import vn.mep.sales.internal.invoice.InvoiceKind;
 import vn.mep.sales.internal.invoice.IssuedInvoices;
 import vn.mep.sales.internal.invoice.SalesInvoice;
+import vn.mep.sales.internal.invoice.SalesInvoiceLine;
 import vn.mep.sales.internal.returns.ReturnBalances.InvoiceLine;
 
 /**
@@ -60,14 +70,22 @@ public class SalesReturnService {
 
     static final String TOPIC = "sal.sales_return";
 
+    private static final String NO_INVOICE = "Không có hóa đơn này, hoặc hóa đơn chưa phát hành.";
+
+    private static final String READ = "sales.return:read";
+    private static final String CREATE = "sales.return:create";
+    private static final String APPROVE = "sales.return:approve";
+
     private final SalesReturnRepository returns;
     private final ReturnBalances balances;
     private final IssuedInvoices invoices;
     private final EInvoiceState einvoices;
+    private final EInvoiceFailures failures;
     private final EInvoiceParties parties;
     private final IntegrationJobs jobs;
     private final DocumentLifecycle lifecycle;
     private final MasterDataApi masterData;
+    private final DataScopes scopes;
     private final PlatformApi platform;
     private final EntityManager entityManager;
 
@@ -76,20 +94,24 @@ public class SalesReturnService {
             ReturnBalances balances,
             IssuedInvoices invoices,
             EInvoiceState einvoices,
+            EInvoiceFailures failures,
             EInvoiceParties parties,
             IntegrationJobs jobs,
             DocumentLifecycle lifecycle,
             MasterDataApi masterData,
+            DataScopes scopes,
             PlatformApi platform,
             EntityManager entityManager) {
         this.returns = returns;
         this.balances = balances;
         this.invoices = invoices;
         this.einvoices = einvoices;
+        this.failures = failures;
         this.parties = parties;
         this.jobs = jobs;
         this.lifecycle = lifecycle;
         this.masterData = masterData;
+        this.scopes = scopes;
         this.platform = platform;
         this.entityManager = entityManager;
     }
@@ -124,34 +146,67 @@ public class SalesReturnService {
             BigDecimal remainingAmount,
             BigDecimal remainingVat) {}
 
+    /** Điều kiện của danh sách; trống là không lọc. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable SalesReturnKind kind,
+            @Nullable EInvoiceStatus einvoiceStatus,
+            @Nullable UUID customerId,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID invoiceId,
+            @Nullable UUID salesOrderId) {}
+
     @PreAuthorize("hasAuthority('sales.return:read')")
     @Transactional(readOnly = true)
-    public Page<SalesReturn> page(
-            LocalDate from,
-            LocalDate to,
-            @Nullable DocumentStatus status,
-            @Nullable UUID invoiceId,
-            Pageable pageable) {
-        if (from.isAfter(to)) {
-            throw new BusinessException(
-                    CommonErrorCode.INVALID_PARAMETER,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
-        }
-        return returns.search(from, to, status, invoiceId, pageable);
+    public Page<SalesReturn> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
+        Specification<SalesReturn> inRange = SalesFilters.dated(from, to);
+        UUID salesOrderId = filter.salesOrderId();
+        Page<SalesReturn> page = returns.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("kind", filter.kind()))
+                        .and(TextSearch.equal("einvoiceStatus", filter.einvoiceStatus()))
+                        .and(TextSearch.equal("customerId", filter.customerId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("invoiceId", filter.invoiceId()))
+                        .and(salesOrderId == null ? Specification.unrestricted() : ofOrder(salesOrderId))
+                        .and(TextSearch.of(filter.q()).in("docNo", "einvoiceNo", "reason")),
+                pageable);
+        showFailures(page.getContent());
+        return page;
+    }
+
+    /** Chứng từ có dòng trả lại, giảm giá cho hàng của đơn bán. */
+    private static Specification<SalesReturn> ofOrder(UUID salesOrderId) {
+        return (root, query, cb) -> {
+            Subquery<Integer> lines = Objects.requireNonNull(query).subquery(Integer.class);
+            Root<SalesReturnLine> line = lines.from(SalesReturnLine.class);
+            Root<SalesInvoiceLine> invoiceLine = lines.from(SalesInvoiceLine.class);
+            Root<DeliveryLine> delivery = lines.from(DeliveryLine.class);
+            lines.select(cb.literal(1))
+                    .where(
+                            cb.equal(line.get("salesReturn"), root),
+                            cb.equal(line.get("invoiceLineId"), invoiceLine.get("id")),
+                            cb.equal(invoiceLine.get("deliveryLineId"), delivery.get("id")),
+                            cb.equal(delivery.get("salesOrderId"), salesOrderId));
+            return cb.exists(lines);
+        };
     }
 
     @PreAuthorize("hasAuthority('sales.return:read')")
     @Transactional(readOnly = true)
     public SalesReturn get(UUID id) {
-        return loaded(find(id));
+        return shown(readable(id));
     }
 
     /** Phần còn trả lại hoặc giảm giá được của từng dòng hóa đơn đã phát hành. */
     @PreAuthorize("hasAuthority('sales.return:read')")
     @Transactional(readOnly = true)
     public List<ReturnableLine> returnableLines(UUID invoiceId) {
-        invoice(invoiceId);
+        if (!scopes.of(READ).contains(invoice(invoiceId).getOrgUnitId())) {
+            throw invalidInvoice(NO_INVOICE);
+        }
         requireNotReplaced(invoiceId);
         return balances.invoiceLines(invoiceId, null).stream()
                 .map(line -> new ReturnableLine(
@@ -168,7 +223,7 @@ public class SalesReturnService {
     @PreAuthorize("hasAuthority('sales.return:read')")
     @Transactional(readOnly = true)
     public byte[] einvoiceXml(UUID id) {
-        find(id);
+        readable(id);
         return einvoices
                 .document(EInvoiceState.Owner.SALES_RETURN, id)
                 .orElseThrow(() -> new BusinessException(
@@ -180,6 +235,7 @@ public class SalesReturnService {
     @Transactional
     public SalesReturn create(SalesReturnKind kind, UUID invoiceId, ReturnContent content) {
         SalesInvoice invoice = invoice(invoiceId);
+        requireScope(CREATE, invoice.getOrgUnitId());
         invoices.lock(invoiceId);
         requireNotReplaced(invoiceId);
         List<SalesReturnLine.Content> lines = lines(kind, invoiceId, null, content);
@@ -190,7 +246,7 @@ public class SalesReturnService {
                 content.reason(),
                 lines));
         platform.notifyChange(TOPIC, saved.requireId());
-        return loaded(saved);
+        return shown(saved);
     }
 
     /** @throws BusinessException {@code RETURN_INVALID}, {@code RETURN_EXCEEDS_INVOICE}, {@code CONFLICT} */
@@ -198,6 +254,7 @@ public class SalesReturnService {
     @Transactional
     public SalesReturn update(UUID id, long expectedVersion, ReturnContent content) {
         SalesReturn salesReturn = returns.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, salesReturn.getOrgUnitId());
         ETags.requireVersion(salesReturn, expectedVersion + 1);
         requireDraft(salesReturn);
         List<SalesReturnLine.Content> lines = lines(salesReturn.getKind(), salesReturn.getInvoiceId(), id, content);
@@ -205,13 +262,13 @@ public class SalesReturnService {
         salesReturn.replaceLines(lines);
         SalesReturn saved = returns.saveAndFlush(salesReturn);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     @PreAuthorize("hasAuthority('sales.return:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        SalesReturn salesReturn = find(id);
+        SalesReturn salesReturn = writable(id, CREATE);
         ETags.requireVersion(salesReturn, expectedVersion);
         requireDraft(salesReturn);
         returns.delete(salesReturn);
@@ -224,6 +281,7 @@ public class SalesReturnService {
     @Transactional
     public SalesReturn submit(UUID id, @Nullable String comment) {
         SalesReturn salesReturn = returns.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, salesReturn.getOrgUnitId());
         loaded(salesReturn);
         requireDraft(salesReturn);
         salesReturn.replaceLines(lines(salesReturn.getKind(), salesReturn.getInvoiceId(), id, contentOf(salesReturn)));
@@ -231,7 +289,7 @@ public class SalesReturnService {
         lifecycle.submit(salesReturn, comment);
         SalesReturn saved = returns.saveAndFlush(salesReturn);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     /**
@@ -244,7 +302,7 @@ public class SalesReturnService {
     @Transactional
     public SalesReturn approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        SalesReturn salesReturn = find(id);
+        SalesReturn salesReturn = writable(id, APPROVE);
         ETags.requireVersion(salesReturn, expectedVersion);
         loaded(salesReturn);
         invoices.lock(salesReturn.getInvoiceId());
@@ -259,18 +317,18 @@ public class SalesReturnService {
             entityManager.refresh(saved);
         }
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     @PreAuthorize("hasAuthority('sales.return:approve')")
     @Transactional
     public SalesReturn returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        SalesReturn salesReturn = find(id);
+        SalesReturn salesReturn = writable(id, APPROVE);
         ETags.requireVersion(salesReturn, expectedVersion);
         lifecycle.returnToDraft(salesReturn, comment);
         SalesReturn saved = returns.saveAndFlush(salesReturn);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     /**
@@ -281,7 +339,7 @@ public class SalesReturnService {
     @PreAuthorize("hasAuthority('sales.return:approve')")
     @Transactional
     public SalesReturn reissue(UUID id, long expectedVersion) {
-        SalesReturn salesReturn = find(id);
+        SalesReturn salesReturn = writable(id, APPROVE);
         ETags.requireVersion(salesReturn, expectedVersion);
         requireFailed(salesReturn);
         EInvoiceAdjustRequest request = payload(salesReturn);
@@ -294,7 +352,7 @@ public class SalesReturnService {
         einvoices.pending(EInvoiceState.Owner.SALES_RETURN, id, job, job.equals(previous) ? null : request.buyer());
         entityManager.refresh(locked);
         platform.notifyChange(TOPIC, id);
-        return loaded(locked);
+        return shown(locked);
     }
 
     /**
@@ -307,7 +365,7 @@ public class SalesReturnService {
     @Transactional
     public SalesReturn cancel(UUID id, long expectedVersion, @Nullable String reason) {
         String text = SalesReasons.require(reason);
-        SalesReturn salesReturn = find(id);
+        SalesReturn salesReturn = writable(id, APPROVE);
         ETags.requireVersion(salesReturn, expectedVersion);
         EInvoiceState.requireCancellable(salesReturn.getEinvoiceStatus(), salesReturn.getCancelledAt());
         EInvoiceState.requireRejected(
@@ -322,13 +380,13 @@ public class SalesReturnService {
         einvoices.cancelled(EInvoiceState.Owner.SALES_RETURN, id, text);
         entityManager.refresh(locked);
         platform.notifyChange(TOPIC, id);
-        return loaded(locked);
+        return shown(locked);
     }
 
     @PreAuthorize("hasAuthority('sales.return:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Kiểm nội dung và tính số tiền từng dòng theo phần còn lại của hóa đơn gốc. */
@@ -495,8 +553,7 @@ public class SalesReturnService {
     }
 
     private SalesInvoice invoice(UUID invoiceId) {
-        SalesInvoice invoice = invoices.find(invoiceId)
-                .orElseThrow(() -> invalidInvoice("Không có hóa đơn này, hoặc hóa đơn chưa phát hành."));
+        SalesInvoice invoice = invoices.find(invoiceId).orElseThrow(() -> invalidInvoice(NO_INVOICE));
         if (invoice.getKind() != InvoiceKind.GOODS) {
             throw invalidInvoice(
                     "Hóa đơn thu nhập khác không trả lại hay giảm giá được; sai thì lập hóa đơn thay thế.");
@@ -548,6 +605,47 @@ public class SalesReturnService {
 
     private SalesReturn find(UUID id) {
         return returns.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    /** Để xem: ngoài phạm vi của quyền xem thì như không có (ADR 0074). */
+    private SalesReturn readable(UUID id) {
+        return returns.findById(id)
+                .filter(salesReturn -> scopes.of(READ).contains(salesReturn.getOrgUnitId()))
+                .orElseThrow(() -> notFound(id));
+    }
+
+    /** Để ghi: ngoài phạm vi của {@code permission} thì 403. */
+    private SalesReturn writable(UUID id, String permission) {
+        SalesReturn salesReturn = find(id);
+        requireScope(permission, salesReturn.getOrgUnitId());
+        return salesReturn;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "chứng từ trả lại");
+    }
+
+    /** Nạp đủ phần màn hình cần ngoài các cột của chứng từ: số đã về kho của từng dòng, và vì sao phát hành lỗi. */
+    private SalesReturn shown(SalesReturn salesReturn) {
+        loaded(salesReturn);
+        if (salesReturn.getKind() == SalesReturnKind.RETURN) {
+            Map<UUID, BigDecimal> received = new HashMap<>();
+            balances.receivableLines(salesReturn.requireId()).forEach(line -> received.put(line.id(), line.received()));
+            salesReturn.showReceived(received);
+        }
+        showFailures(List.of(salesReturn));
+        return salesReturn;
+    }
+
+    private void showFailures(List<SalesReturn> shown) {
+        Map<UUID, EInvoiceFailure> found = failures.of(shown.stream()
+                .filter(salesReturn -> salesReturn.getEinvoiceStatus() == EInvoiceStatus.FAILED)
+                .map(salesReturn -> Objects.requireNonNull(salesReturn.getEinvoiceJobId(), "einvoiceJobId"))
+                .toList());
+        shown.forEach(salesReturn -> {
+            UUID job = salesReturn.getEinvoiceJobId();
+            salesReturn.showFailure(job == null ? null : found.get(job));
+        });
     }
 
     private static SalesReturn loaded(SalesReturn salesReturn) {

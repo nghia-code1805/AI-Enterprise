@@ -36,6 +36,7 @@ import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
 import vn.mep.sales.internal.invoice.EInvoiceBuyerView;
 import vn.mep.sales.internal.invoice.EInvoiceCancellationView;
+import vn.mep.sales.internal.invoice.EInvoiceFailure;
 import vn.mep.sales.internal.invoice.EInvoiceStatus;
 
 /** Hàng bán bị trả lại và giảm giá ({@code /api/sales-returns}); quyền kiểm ở {@link SalesReturnService}. */
@@ -56,13 +57,24 @@ public class SalesReturnController {
     public PageResult<SalesReturnSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable SalesReturnKind kind,
+            @RequestParam(required = false) @Nullable EInvoiceStatus einvoiceStatus,
+            @RequestParam(required = false) @Nullable UUID customerId,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
             @RequestParam(required = false) @Nullable UUID invoiceId,
+            @RequestParam(required = false) @Nullable UUID salesOrderId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, invoiceId, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new SalesReturnService.Filter(
+                                q, status, kind, einvoiceStatus, customerId, orgUnitId, invoiceId, salesOrderId),
+                        pageQuery.toPageable()))
                 .map(SalesReturnController::summary);
     }
 
@@ -201,8 +213,10 @@ public class SalesReturnController {
                 salesReturn.getKind(),
                 salesReturn.getInvoiceId(),
                 salesReturn.getCustomerId(),
+                salesReturn.getReason(),
                 salesReturn.getTotalAmount(),
                 salesReturn.getEinvoiceStatus(),
+                salesReturn.getEinvoiceFailure(),
                 salesReturn.getEinvoiceSeries(),
                 salesReturn.getEinvoiceNo(),
                 salesReturn.getEinvoiceDate(),
@@ -226,6 +240,7 @@ public class SalesReturnController {
                 salesReturn.getVatAmount(),
                 salesReturn.getTotalAmount(),
                 salesReturn.getEinvoiceStatus(),
+                salesReturn.getEinvoiceFailure(),
                 salesReturn.getEinvoiceSeries(),
                 salesReturn.getEinvoiceNo(),
                 salesReturn.getEinvoiceDate(),
@@ -242,6 +257,7 @@ public class SalesReturnController {
                                 line.getInvoiceLineId(),
                                 line.getItemId(),
                                 line.getQuantity(),
+                                salesReturn.received(line.requireId()),
                                 line.getAmount(),
                                 line.getVatRate(),
                                 line.getVatAmount()))
@@ -288,20 +304,24 @@ public class SalesReturnController {
             SalesReturnKind kind,
             UUID invoiceId,
             UUID customerId,
+            String reason,
             BigDecimal totalAmount,
             @Nullable EInvoiceStatus einvoiceStatus,
+            @Nullable EInvoiceFailure einvoiceFailure,
             @Nullable String einvoiceSeries,
             @Nullable String einvoiceNo,
             @Nullable LocalDate einvoiceDate,
             @Nullable Instant cancelledAt,
             long version) {}
 
+    /** {@code receivedQuantity}: số đã về kho; trống với giảm giá. */
     public record SalesReturnLineView(
             UUID id,
             int lineNo,
             UUID invoiceLineId,
             UUID itemId,
             @Nullable BigDecimal quantity,
+            @Nullable BigDecimal receivedQuantity,
             BigDecimal amount,
             BigDecimal vatRate,
             BigDecimal vatAmount) {}
@@ -321,6 +341,7 @@ public class SalesReturnController {
             BigDecimal vatAmount,
             BigDecimal totalAmount,
             @Nullable EInvoiceStatus einvoiceStatus,
+            @Nullable EInvoiceFailure einvoiceFailure,
             @Nullable String einvoiceSeries,
             @Nullable String einvoiceNo,
             @Nullable LocalDate einvoiceDate,

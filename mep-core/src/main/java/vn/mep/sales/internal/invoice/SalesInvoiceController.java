@@ -54,13 +54,23 @@ public class SalesInvoiceController {
     public PageResult<SalesInvoiceSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable InvoiceKind kind,
             @RequestParam(required = false) @Nullable EInvoiceStatus einvoiceStatus,
+            @RequestParam(required = false) @Nullable UUID customerId,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID salesOrderId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, einvoiceStatus, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new SalesInvoiceService.Filter(
+                                q, status, kind, einvoiceStatus, customerId, orgUnitId, salesOrderId),
+                        pageQuery.toPageable()))
                 .map(SalesInvoiceController::summary);
     }
 
@@ -263,8 +273,10 @@ public class SalesInvoiceController {
                 invoice.getKind(),
                 invoice.getStatus(),
                 invoice.getCustomerId(),
+                invoice.getDescription(),
                 invoice.getTotalAmount(),
                 invoice.getEinvoiceStatus(),
+                invoice.getEinvoiceFailure(),
                 invoice.getEinvoiceSeries(),
                 invoice.getEinvoiceNo(),
                 invoice.getEinvoiceDate(),
@@ -290,6 +302,7 @@ public class SalesInvoiceController {
                 invoice.getVatAmount(),
                 invoice.getTotalAmount(),
                 invoice.getEinvoiceStatus(),
+                invoice.getEinvoiceFailure(),
                 invoice.getEinvoiceSeries(),
                 invoice.getEinvoiceNo(),
                 invoice.getEinvoiceDate(),
@@ -307,6 +320,9 @@ public class SalesInvoiceController {
                                 line.getLineNo(),
                                 line.getDeliveryLineId(),
                                 line.getSalesOrderLineId(),
+                                invoice.delivery(line.getDeliveryLineId()).getSalesOrderId(),
+                                invoice.delivery(line.getDeliveryLineId()).getStockMoveId(),
+                                invoice.delivery(line.getDeliveryLineId()).getDeliveredOn(),
                                 line.getItemId(),
                                 line.getQuantity(),
                                 line.getUnitPrice(),
@@ -401,8 +417,10 @@ public class SalesInvoiceController {
             InvoiceKind kind,
             DocumentStatus status,
             UUID customerId,
+            String description,
             BigDecimal totalAmount,
             @Nullable EInvoiceStatus einvoiceStatus,
+            @Nullable EInvoiceFailure einvoiceFailure,
             @Nullable String einvoiceSeries,
             @Nullable String einvoiceNo,
             @Nullable LocalDate einvoiceDate,
@@ -417,6 +435,9 @@ public class SalesInvoiceController {
             int lineNo,
             UUID deliveryLineId,
             UUID salesOrderLineId,
+            UUID salesOrderId,
+            UUID stockMoveId,
+            LocalDate deliveredOn,
             UUID itemId,
             BigDecimal quantity,
             BigDecimal unitPrice,
@@ -452,6 +473,7 @@ public class SalesInvoiceController {
             BigDecimal vatAmount,
             BigDecimal totalAmount,
             @Nullable EInvoiceStatus einvoiceStatus,
+            @Nullable EInvoiceFailure einvoiceFailure,
             @Nullable String einvoiceSeries,
             @Nullable String einvoiceNo,
             @Nullable LocalDate einvoiceDate,

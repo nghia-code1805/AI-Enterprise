@@ -57,11 +57,19 @@ public class SalesOrderController {
             @RequestParam(required = false) @Nullable DocumentStatus status,
             @RequestParam(required = false) @Nullable UUID customerId,
             @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID warehouseId,
+            @RequestParam(required = false) @Nullable UUID quotationId,
+            @RequestParam(defaultValue = "false") boolean awaitingDelivery,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, q, status, customerId, orgUnitId, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new SalesOrderService.Filter(
+                                q, status, customerId, orgUnitId, warehouseId, quotationId, awaitingDelivery),
+                        pageQuery.toPageable()))
                 .map(SalesOrderController::summary);
     }
 
@@ -195,6 +203,7 @@ public class SalesOrderController {
                 order.getTotalAmount(),
                 order.getExceptionReason(),
                 order.isClosed(),
+                order.getDeliveryProgress(),
                 Objects.requireNonNull(order.getVersion(), "version"));
     }
 
@@ -221,6 +230,13 @@ public class SalesOrderController {
                 order.getClosedAt(),
                 order.getClosedBy(),
                 order.getCloseReason(),
+                DeliveryProgress.of(
+                        counters.values().stream()
+                                .anyMatch(line -> line.delivered().signum() > 0),
+                        order.sortedLines().stream().anyMatch(line -> {
+                            SalesOrderService.LineCounters counted = counters.get(line.requireId());
+                            return counted == null || counted.delivered().compareTo(line.getBaseQuantity()) < 0;
+                        })),
                 order.sortedLines().stream()
                         .map(line -> {
                             SalesOrderService.LineCounters counted = counters.get(line.requireId());
@@ -290,6 +306,7 @@ public class SalesOrderController {
             BigDecimal totalAmount,
             @Nullable ExceptionReason exceptionReason,
             boolean closed,
+            DeliveryProgress deliveryProgress,
             long version) {}
 
     public record SalesOrderLineView(
@@ -330,6 +347,7 @@ public class SalesOrderController {
             @Nullable Instant closedAt,
             @Nullable UUID closedBy,
             @Nullable String closeReason,
+            DeliveryProgress deliveryProgress,
             List<SalesOrderLineView> lines,
             long version) {}
 

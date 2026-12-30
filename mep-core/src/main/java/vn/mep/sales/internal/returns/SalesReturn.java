@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -24,6 +25,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.sales.events.SalesReturned;
+import vn.mep.sales.internal.invoice.EInvoiceFailure;
 import vn.mep.sales.internal.invoice.EInvoiceStatus;
 
 /**
@@ -100,6 +102,14 @@ public class SalesReturn extends DocumentEntity {
 
     @Column(name = "cancel_reason", insertable = false, updatable = false, length = 500)
     private @Nullable String cancelReason;
+
+    /** Số đã về kho theo dòng; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private Map<UUID, BigDecimal> received = Map.of();
+
+    /** Vì sao phát hành lỗi; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable EInvoiceFailure einvoiceFailure;
 
     @OneToMany(mappedBy = "salesReturn", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SalesReturnLine> lines = new ArrayList<>();
@@ -197,6 +207,24 @@ public class SalesReturn extends DocumentEntity {
 
     public UUID getCustomerId() {
         return customerId;
+    }
+
+    /** Số đã về kho của một dòng (đơn vị cơ sở); trống với giảm giá. Chỉ có trên chứng từ service trả ra. */
+    @Nullable
+    BigDecimal received(UUID lineId) {
+        return received.get(lineId);
+    }
+
+    void showReceived(Map<UUID, BigDecimal> byLine) {
+        this.received = Map.copyOf(byLine);
+    }
+
+    public @Nullable EInvoiceFailure getEinvoiceFailure() {
+        return einvoiceFailure;
+    }
+
+    void showFailure(@Nullable EInvoiceFailure failure) {
+        this.einvoiceFailure = failure;
     }
 
     public SalesReturnKind getKind() {

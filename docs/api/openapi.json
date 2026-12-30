@@ -1712,6 +1712,56 @@
         ],
         "type" : "object"
       },
+      "AwaitingSalesInvoiceView" : {
+        "properties" : {
+          "customerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "deliveries" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lines" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "oldest" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "customerId",
+          "deliveries",
+          "lines",
+          "oldest",
+          "orgUnitId"
+        ],
+        "type" : "object"
+      },
+      "AwaitingSalesInvoicesView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AwaitingSalesInvoiceView"
+            },
+            "type" : "array"
+          },
+          "more" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "items",
+          "more"
+        ],
+        "type" : "object"
+      },
       "BankAutoMatchRemaining" : {
         "properties" : {
           "lineId" : {
@@ -5820,6 +5870,10 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "remainingQuantity" : {
             "format" : "decimal",
             "type" : "string"
@@ -5836,6 +5890,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "unitPrice" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "vatCategory" : {
+            "$ref" : "#/components/schemas/VatCategory"
+          },
           "warehouseId" : {
             "format" : "uuid",
             "type" : "string"
@@ -5847,13 +5908,24 @@
           "id",
           "invoicedQuantity",
           "itemId",
+          "orgUnitId",
           "remainingQuantity",
           "salesOrderId",
           "salesOrderLineId",
           "stockMoveId",
+          "unitPrice",
+          "vatCategory",
           "warehouseId"
         ],
         "type" : "object"
+      },
+      "DeliveryProgress" : {
+        "enum" : [
+          "NONE",
+          "PARTIAL",
+          "FULL"
+        ],
+        "type" : "string"
       },
       "DemandForecastCreateRequest" : {
         "properties" : {
@@ -6819,6 +6891,13 @@
           "reason"
         ],
         "type" : "object"
+      },
+      "EInvoiceFailure" : {
+        "enum" : [
+          "REJECTED",
+          "UNDELIVERED"
+        ],
+        "type" : "string"
       },
       "EInvoiceIssued" : {
         "properties" : {
@@ -26175,6 +26254,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "salesOrderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -26201,6 +26287,7 @@
           "docNo",
           "id",
           "orgUnitId",
+          "salesOrderId",
           "status",
           "totalAmount",
           "validUntil",
@@ -26245,6 +26332,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "salesOrderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -26277,6 +26371,7 @@
           "id",
           "lines",
           "orgUnitId",
+          "salesOrderId",
           "status",
           "totalAmount",
           "validUntil",
@@ -28882,6 +28977,10 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "deliveredOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
           "deliveryLineId" : {
             "format" : "uuid",
             "type" : "string"
@@ -28902,7 +29001,15 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "salesOrderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "salesOrderLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "stockMoveId" : {
             "format" : "uuid",
             "type" : "string"
           },
@@ -28924,12 +29031,15 @@
         },
         "required" : [
           "amount",
+          "deliveredOn",
           "deliveryLineId",
           "id",
           "itemId",
           "lineNo",
           "quantity",
+          "salesOrderId",
           "salesOrderLineId",
+          "stockMoveId",
           "unitPrice",
           "vatAmount",
           "vatCategory",
@@ -29076,6 +29186,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "description" : {
+            "type" : "string"
+          },
           "docDate" : {
             "format" : "date",
             "type" : "string"
@@ -29098,6 +29211,16 @@
             "type" : [
               "string",
               "null"
+            ]
+          },
+          "einvoiceFailure" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceFailure"
+              },
+              {
+                "type" : "null"
+              }
             ]
           },
           "einvoiceNo" : {
@@ -29162,10 +29285,12 @@
         "required" : [
           "cancelledAt",
           "customerId",
+          "description",
           "docDate",
           "docNo",
           "dueDate",
           "einvoiceDate",
+          "einvoiceFailure",
           "einvoiceNo",
           "einvoiceSeries",
           "einvoiceStatus",
@@ -29241,6 +29366,16 @@
             "type" : [
               "string",
               "null"
+            ]
+          },
+          "einvoiceFailure" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceFailure"
+              },
+              {
+                "type" : "null"
+              }
             ]
           },
           "einvoiceLookupCode" : {
@@ -29342,6 +29477,7 @@
           "dueDate",
           "einvoiceDate",
           "einvoiceError",
+          "einvoiceFailure",
           "einvoiceLookupCode",
           "einvoiceNo",
           "einvoiceSeries",
@@ -29682,6 +29818,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "deliveryProgress" : {
+            "$ref" : "#/components/schemas/DeliveryProgress"
+          },
           "description" : {
             "type" : "string"
           },
@@ -29738,6 +29877,7 @@
         "required" : [
           "closed",
           "customerId",
+          "deliveryProgress",
           "description",
           "docDate",
           "docNo",
@@ -29802,6 +29942,9 @@
               "string",
               "null"
             ]
+          },
+          "deliveryProgress" : {
+            "$ref" : "#/components/schemas/DeliveryProgress"
           },
           "description" : {
             "type" : "string"
@@ -29882,6 +30025,7 @@
           "creditLimit",
           "customerId",
           "deliveryDate",
+          "deliveryProgress",
           "description",
           "docDate",
           "docNo",
@@ -30307,6 +30451,13 @@
               "null"
             ]
           },
+          "receivedQuantity" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "vatAmount" : {
             "format" : "decimal",
             "type" : "string"
@@ -30323,6 +30474,7 @@
           "itemId",
           "lineNo",
           "quantity",
+          "receivedQuantity",
           "vatAmount",
           "vatRate"
         ],
@@ -30356,6 +30508,16 @@
             "type" : [
               "string",
               "null"
+            ]
+          },
+          "einvoiceFailure" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceFailure"
+              },
+              {
+                "type" : "null"
+              }
             ]
           },
           "einvoiceNo" : {
@@ -30395,6 +30557,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "reason" : {
+            "type" : "string"
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -30413,6 +30578,7 @@
           "docDate",
           "docNo",
           "einvoiceDate",
+          "einvoiceFailure",
           "einvoiceNo",
           "einvoiceSeries",
           "einvoiceStatus",
@@ -30420,6 +30586,7 @@
           "invoiceId",
           "kind",
           "orgUnitId",
+          "reason",
           "status",
           "totalAmount",
           "version"
@@ -30514,6 +30681,16 @@
               "null"
             ]
           },
+          "einvoiceFailure" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/EInvoiceFailure"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "einvoiceLookupCode" : {
             "type" : [
               "string",
@@ -30598,6 +30775,7 @@
           "docNo",
           "einvoiceDate",
           "einvoiceError",
+          "einvoiceFailure",
           "einvoiceLookupCode",
           "einvoiceNo",
           "einvoiceSeries",
@@ -47117,10 +47295,37 @@
           {
             "in" : "query",
             "name" : "customerId",
-            "required" : true,
+            "required" : false,
             "schema" : {
               "format" : "uuid",
-              "type" : "string"
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "salesOrderId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -47138,6 +47343,36 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResultDeliveryLineView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "delivery-line-controller"
+        ]
+      }
+    },
+    "/api/delivery-lines/awaiting-invoice" : {
+      "get" : {
+        "operationId" : "awaitingInvoices_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AwaitingSalesInvoicesView"
                 }
               }
             },
@@ -64495,6 +64730,17 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
@@ -66943,6 +67189,15 @@
                 "string",
                 "null"
               ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "awaitingOrder",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
             }
           },
           {
@@ -71885,6 +72140,17 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
@@ -71893,10 +72159,54 @@
           },
           {
             "in" : "query",
+            "name" : "kind",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/InvoiceKind"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "einvoiceStatus",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/EInvoiceStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "salesOrderId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -72669,6 +72979,39 @@
           },
           {
             "in" : "query",
+            "name" : "warehouseId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "quotationId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "awaitingDelivery",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "pageQuery",
             "required" : true,
             "schema" : {
@@ -73227,6 +73570,17 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
@@ -73235,7 +73589,59 @@
           },
           {
             "in" : "query",
+            "name" : "kind",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/SalesReturnKind"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "einvoiceStatus",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/EInvoiceStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "invoiceId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "salesOrderId",
             "required" : false,
             "schema" : {
               "format" : "uuid",

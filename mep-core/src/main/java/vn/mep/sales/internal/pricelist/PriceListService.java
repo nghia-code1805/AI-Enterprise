@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,7 @@ import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.sales.internal.SalesErrorCode;
 import vn.mep.sales.internal.SalesLocks;
 
@@ -83,11 +85,13 @@ public class PriceListService {
 
     @PreAuthorize("hasAuthority('sales.price-list:read')")
     @Transactional(readOnly = true)
-    public Page<PriceList> page(@Nullable PriceListStatus status, @Nullable UUID customerId, Pageable pageable) {
-        if (customerId != null) {
-            return priceLists.findByCustomerId(customerId, pageable);
-        }
-        return status == null ? priceLists.findAll(pageable) : priceLists.findByStatus(status, pageable);
+    public Page<PriceList> page(
+            @Nullable String q, @Nullable PriceListStatus status, @Nullable UUID customerId, Pageable pageable) {
+        Specification<PriceList> filter = TextSearch.equal("status", status);
+        return priceLists.findAll(
+                filter.and(TextSearch.equal("customerId", customerId))
+                        .and(TextSearch.of(q).in("code", "name")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('sales.price-list:read')")

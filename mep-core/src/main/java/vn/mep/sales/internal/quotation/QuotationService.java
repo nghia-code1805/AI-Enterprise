@@ -1,8 +1,12 @@
 package vn.mep.sales.internal.quotation;
 
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +30,8 @@ import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.TextSearch;
 import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.SalesFilters;
+import vn.mep.sales.internal.order.SalesOrder;
 import vn.mep.sales.internal.pricelist.SalesLinePricing;
 
 /**
@@ -88,36 +94,56 @@ public class QuotationService {
         }
     }
 
-    @PreAuthorize("hasAuthority('sales.quote:read')")
-    @Transactional(readOnly = true)
-    public Page<Quotation> page(
-            LocalDate from,
-            LocalDate to,
+    /**
+     * Điều kiện của danh sách; trống là không lọc.
+     *
+     * @param awaitingOrder chỉ báo giá đã duyệt mà chưa thành đơn bán, kể cả báo giá đã hết hiệu lực
+     */
+    public record Filter(
             @Nullable String q,
             @Nullable DocumentStatus status,
             @Nullable UUID customerId,
             @Nullable UUID orgUnitId,
-            Pageable pageable) {
-        if (from.isAfter(to)) {
-            throw new BusinessException(
-                    CommonErrorCode.INVALID_PARAMETER,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
-        }
-        Specification<Quotation> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
-        return quotations.findAll(
+            boolean awaitingOrder) {}
+
+    @PreAuthorize("hasAuthority('sales.quote:read')")
+    @Transactional(readOnly = true)
+    public Page<Quotation> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
+        Specification<Quotation> inRange = SalesFilters.dated(from, to);
+        Page<Quotation> page = quotations.findAll(
                 inRange.and(scopes.of(READ).in("orgUnitId"))
-                        .and(TextSearch.equal("status", status))
-                        .and(TextSearch.equal("customerId", customerId))
-                        .and(TextSearch.equal("orgUnitId", orgUnitId))
-                        .and(TextSearch.of(q).in("docNo", "description")),
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("customerId", filter.customerId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(filter.awaitingOrder() ? awaitingOrder() : Specification.unrestricted())
+                        .and(TextSearch.of(filter.q()).in("docNo", "description")),
                 pageable);
+        showOrders(page.getContent());
+        return page;
+    }
+
+    /** Báo giá đã duyệt mà chưa có đơn bán nào. */
+    private static Specification<Quotation> awaitingOrder() {
+        return (root, query, cb) -> {
+            Subquery<Integer> order = Objects.requireNonNull(query).subquery(Integer.class);
+            Root<SalesOrder> from = order.from(SalesOrder.class);
+            order.select(cb.literal(1)).where(cb.equal(from.get("quotationId"), root.get("id")));
+            return cb.and(cb.equal(root.get("status"), DocumentStatus.APPROVED), cb.not(cb.exists(order)));
+        };
+    }
+
+    private void showOrders(List<Quotation> shown) {
+        Map<UUID, UUID> orderIds = new HashMap<>();
+        quotations
+                .findOrders(shown.stream().map(Quotation::requireId).toList())
+                .forEach(link -> orderIds.put(link.getQuotationId(), link.getOrderId()));
+        shown.forEach(quotation -> quotation.showSalesOrder(orderIds.get(quotation.requireId())));
     }
 
     @PreAuthorize("hasAuthority('sales.quote:read')")
     @Transactional(readOnly = true)
     public Quotation get(UUID id) {
-        return loaded(readable(id));
+        return shown(readable(id));
     }
 
     /** @throws BusinessException {@code QUOTATION_INVALID}, {@code REFERENCE_INVALID} */
@@ -128,7 +154,7 @@ public class QuotationService {
         List<SalesLinePricing.Computed> lines = checked(content);
         Quotation saved = quotations.saveAndFlush(new Quotation(header(content), lines));
         platform.notifyChange(TOPIC, saved.requireId());
-        return loaded(saved);
+        return shown(saved);
     }
 
     /** @throws BusinessException {@code QUOTATION_INVALID}, {@code REFERENCE_INVALID}, {@code CONFLICT}, {@code DOCUMENT_INVALID_STATE} */
@@ -145,7 +171,7 @@ public class QuotationService {
         quotation.replaceLines(lines);
         Quotation saved = quotations.saveAndFlush(quotation);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     @PreAuthorize("hasAuthority('sales.quote:create')")
@@ -168,7 +194,7 @@ public class QuotationService {
         lifecycle.submit(quotation, comment);
         Quotation saved = quotations.saveAndFlush(quotation);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     @PreAuthorize("hasAuthority('sales.quote:approve')")
@@ -182,7 +208,7 @@ public class QuotationService {
         lifecycle.approve(quotation, comment, exceptionReason);
         Quotation saved = quotations.saveAndFlush(quotation);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     @PreAuthorize("hasAuthority('sales.quote:approve')")
@@ -193,7 +219,7 @@ public class QuotationService {
         lifecycle.returnToDraft(quotation, comment);
         Quotation saved = quotations.saveAndFlush(quotation);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     @PreAuthorize("hasAuthority('sales.quote:read')")
@@ -267,6 +293,12 @@ public class QuotationService {
 
     private void requireScope(String permission, UUID orgUnitId) {
         scopes.requireWriteScope(permission, orgUnitId, "báo giá");
+    }
+
+    /** Nạp đủ phần màn hình cần: các dòng và đơn bán lập từ báo giá. */
+    private Quotation shown(Quotation quotation) {
+        showOrders(List.of(quotation));
+        return loaded(quotation);
     }
 
     private static Quotation loaded(Quotation quotation) {

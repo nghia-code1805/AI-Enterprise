@@ -1,9 +1,12 @@
 package vn.mep.sales.internal.order;
 
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +37,7 @@ import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.TextSearch;
 import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.SalesFilters;
 import vn.mep.sales.internal.SalesLocks;
 import vn.mep.sales.internal.pricelist.SalesLinePricing;
 import vn.mep.sales.internal.quotation.Quotation;
@@ -159,30 +163,61 @@ public class SalesOrderService {
     /** Kết quả trình: đơn và các mặt hàng thiếu (cảnh báo, không chặn). */
     public record Submitted(SalesOrder order, List<Shortage> shortages) {}
 
-    @PreAuthorize("hasAuthority('sales.order:read')")
-    @Transactional(readOnly = true)
-    public Page<SalesOrder> page(
-            LocalDate from,
-            LocalDate to,
+    /**
+     * Điều kiện của danh sách; trống là không lọc.
+     *
+     * @param awaitingDelivery chỉ đơn đã duyệt, chưa đóng, còn dòng chưa giao đủ
+     */
+    public record Filter(
             @Nullable String q,
             @Nullable DocumentStatus status,
             @Nullable UUID customerId,
             @Nullable UUID orgUnitId,
-            Pageable pageable) {
-        if (from.isAfter(to)) {
-            throw new BusinessException(
-                    CommonErrorCode.INVALID_PARAMETER,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
-        }
-        Specification<SalesOrder> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
-        return orders.findAll(
+            @Nullable UUID warehouseId,
+            @Nullable UUID quotationId,
+            boolean awaitingDelivery) {}
+
+    @PreAuthorize("hasAuthority('sales.order:read')")
+    @Transactional(readOnly = true)
+    public Page<SalesOrder> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
+        Specification<SalesOrder> inRange = SalesFilters.dated(from, to);
+        Page<SalesOrder> page = orders.findAll(
                 inRange.and(scopes.of(READ).in("orgUnitId"))
-                        .and(TextSearch.equal("status", status))
-                        .and(TextSearch.equal("customerId", customerId))
-                        .and(TextSearch.equal("orgUnitId", orgUnitId))
-                        .and(TextSearch.of(q).in("docNo", "description", "openingRef")),
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("customerId", filter.customerId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("warehouseId", filter.warehouseId()))
+                        .and(TextSearch.equal("quotationId", filter.quotationId()))
+                        .and(filter.awaitingDelivery() ? awaitingDelivery() : Specification.unrestricted())
+                        .and(TextSearch.of(filter.q()).in("docNo", "description", "openingRef")),
                 pageable);
+        showProgress(page.getContent());
+        return page;
+    }
+
+    /** Đơn đã duyệt, chưa đóng, còn dòng chưa giao đủ. */
+    private static Specification<SalesOrder> awaitingDelivery() {
+        return (root, query, cb) -> {
+            Subquery<Integer> line = Objects.requireNonNull(query).subquery(Integer.class);
+            Root<SalesOrderLine> from = line.from(SalesOrderLine.class);
+            line.select(cb.literal(1))
+                    .where(
+                            cb.equal(from.get("salesOrder"), root),
+                            cb.lt(from.<BigDecimal>get("deliveredQuantity"), from.<BigDecimal>get("baseQuantity")));
+            return cb.and(
+                    cb.equal(root.get("status"), DocumentStatus.APPROVED),
+                    cb.isNull(root.get("closedAt")),
+                    cb.exists(line));
+        };
+    }
+
+    private void showProgress(List<SalesOrder> shown) {
+        Map<UUID, DeliveryProgress> byOrder = new HashMap<>();
+        orders.delivering(shown.stream().map(SalesOrder::requireId).toList())
+                .forEach(row -> byOrder.put(
+                        row.getOrderId(),
+                        DeliveryProgress.of(row.getDelivered().signum() > 0, row.getOpenLines() > 0)));
+        shown.forEach(order -> order.showProgress(byOrder.getOrDefault(order.requireId(), DeliveryProgress.NONE)));
     }
 
     @PreAuthorize("hasAuthority('sales.order:read')")

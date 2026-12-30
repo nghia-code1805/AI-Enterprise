@@ -1,6 +1,8 @@
 package vn.mep.sales.internal.invoice;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -12,9 +14,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +33,8 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -35,8 +42,10 @@ import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.IntegrationJobs;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.sales.events.SalesInvoiceIssued;
 import vn.mep.sales.internal.SalesErrorCode;
+import vn.mep.sales.internal.SalesFilters;
 import vn.mep.sales.internal.SalesReasons;
 import vn.mep.sales.internal.delivery.DeliveryLine;
 import vn.mep.sales.internal.delivery.DeliveryLineRepository;
@@ -63,10 +72,18 @@ public class SalesInvoiceService {
 
     static final String TOPIC = "sal.invoice";
 
+    /** Số dòng tối đa của danh sách chờ hóa đơn. */
+    static final int MAX_AWAITING = 200;
+
+    private static final String READ = "sales.invoice:read";
+    private static final String CREATE = "sales.invoice:create";
+    private static final String APPROVE = "sales.invoice:approve";
+
     private final SalesInvoiceRepository invoices;
     private final DeliveryLineRepository deliveryLines;
     private final InvoiceableOrders orders;
     private final EInvoiceState einvoices;
+    private final EInvoiceFailures failures;
     private final EInvoiceParties parties;
     private final IntegrationJobs jobs;
     private final DocumentLifecycle lifecycle;
@@ -77,6 +94,7 @@ public class SalesInvoiceService {
     private final InvoiceReplacements replacements;
     private final IncomeLines incomeLines;
     private final StepUp stepUp;
+    private final DataScopes scopes;
     private final Clock clock;
 
     SalesInvoiceService(
@@ -84,6 +102,7 @@ public class SalesInvoiceService {
             DeliveryLineRepository deliveryLines,
             InvoiceableOrders orders,
             EInvoiceState einvoices,
+            EInvoiceFailures failures,
             EInvoiceParties parties,
             IntegrationJobs jobs,
             DocumentLifecycle lifecycle,
@@ -94,11 +113,13 @@ public class SalesInvoiceService {
             InvoiceReplacements replacements,
             IncomeLines incomeLines,
             StepUp stepUp,
+            DataScopes scopes,
             Clock clock) {
         this.invoices = invoices;
         this.deliveryLines = deliveryLines;
         this.orders = orders;
         this.einvoices = einvoices;
+        this.failures = failures;
         this.parties = parties;
         this.jobs = jobs;
         this.lifecycle = lifecycle;
@@ -109,6 +130,7 @@ public class SalesInvoiceService {
         this.replacements = replacements;
         this.incomeLines = incomeLines;
         this.stepUp = stepUp;
+        this.scopes = scopes;
         this.clock = clock;
     }
 
@@ -148,41 +170,110 @@ public class SalesInvoiceService {
         }
     }
 
+    /** Điều kiện của danh sách; trống là không lọc. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable InvoiceKind kind,
+            @Nullable EInvoiceStatus einvoiceStatus,
+            @Nullable UUID customerId,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID salesOrderId) {}
+
     @PreAuthorize("hasAuthority('sales.invoice:read')")
     @Transactional(readOnly = true)
-    public Page<SalesInvoice> page(
-            LocalDate from,
-            LocalDate to,
-            @Nullable DocumentStatus status,
-            @Nullable EInvoiceStatus einvoiceStatus,
-            Pageable pageable) {
-        if (from.isAfter(to)) {
-            throw new BusinessException(
-                    CommonErrorCode.INVALID_PARAMETER,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
-        }
-        return invoices.search(from, to, status, einvoiceStatus, pageable);
+    public Page<SalesInvoice> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
+        Specification<SalesInvoice> inRange = SalesFilters.dated(from, to);
+        UUID salesOrderId = filter.salesOrderId();
+        Page<SalesInvoice> page = invoices.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("kind", filter.kind()))
+                        .and(TextSearch.equal("einvoiceStatus", filter.einvoiceStatus()))
+                        .and(TextSearch.equal("customerId", filter.customerId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(salesOrderId == null ? Specification.unrestricted() : ofOrder(salesOrderId))
+                        .and(TextSearch.of(filter.q()).in("docNo", "einvoiceNo", "description")),
+                pageable);
+        showFailures(page.getContent());
+        return page;
+    }
+
+    /** Hóa đơn có dòng của đơn bán, kể cả hóa đơn thay thế. */
+    private static Specification<SalesInvoice> ofOrder(UUID salesOrderId) {
+        return (root, query, cb) -> {
+            Subquery<Integer> lines = Objects.requireNonNull(query).subquery(Integer.class);
+            Root<SalesInvoiceLine> line = lines.from(SalesInvoiceLine.class);
+            Root<DeliveryLine> delivery = lines.from(DeliveryLine.class);
+            lines.select(cb.literal(1))
+                    .where(
+                            cb.equal(line.get("invoice"), root),
+                            cb.equal(line.get("deliveryLineId"), delivery.get("id")),
+                            cb.equal(delivery.get("salesOrderId"), salesOrderId));
+            return cb.exists(lines);
+        };
     }
 
     @PreAuthorize("hasAuthority('sales.invoice:read')")
     @Transactional(readOnly = true)
     public SalesInvoice get(UUID id) {
-        return loaded(find(id));
+        return shown(readable(id));
     }
 
-    /** Dòng giao hàng của khách hàng còn chưa lập hóa đơn hết (để chọn khi lập hóa đơn). */
+    /** Dòng giao hàng và dòng đơn bán của nó (đơn vị, đơn giá, loại thuế). */
+    public record DeliveryRow(DeliveryLine line, InvoiceableOrders.OrderLine orderLine) {}
+
+    /**
+     * Dòng giao hàng chưa đảo: của một khách hàng thì chỉ dòng chưa lập hóa đơn hết (để chọn khi lập hóa đơn), của một đơn bán thì mọi
+     * dòng. Nêu đúng một trong hai; {@code orgUnitId} chỉ đi cùng khách hàng. Phạm vi xét theo đơn vị của đơn bán, cũng là đơn vị của hóa
+     * đơn.
+     *
+     * @throws BusinessException {@code INVALID_PARAMETER}
+     */
     @PreAuthorize("hasAuthority('sales.invoice:read')")
     @Transactional(readOnly = true)
-    public Page<DeliveryLine> openDeliveryLines(UUID customerId, Pageable pageable) {
-        return deliveryLines.findOpenByCustomer(customerId, pageable);
+    public Page<DeliveryRow> deliveryLines(
+            @Nullable UUID customerId, @Nullable UUID salesOrderId, @Nullable UUID orgUnitId, Pageable pageable) {
+        DataScope scope = scopes.of(READ);
+        Page<DeliveryLine> page;
+        if (customerId != null && salesOrderId == null) {
+            page = deliveryLines.findOpenByCustomer(
+                    customerId, orgUnitId, scope.isAll(), SalesFilters.unitsOf(scope), pageable);
+        } else if (customerId == null && salesOrderId != null && orgUnitId == null) {
+            page = deliveryLines.findByOrder(salesOrderId, scope.isAll(), SalesFilters.unitsOf(scope), pageable);
+        } else {
+            throw new BusinessException(
+                    CommonErrorCode.INVALID_PARAMETER,
+                    "Tham số không hợp lệ.",
+                    List.of(new FieldViolation(
+                            "customerId", "Nêu khách hàng (kèm đơn vị, nếu cần) hoặc chỉ nêu đơn bán.")));
+        }
+        Map<UUID, InvoiceableOrders.OrderLine> orderLines = orders.lines(page.getContent().stream()
+                .map(DeliveryLine::getSalesOrderLineId)
+                .distinct()
+                .toList());
+        return page.map(line ->
+                new DeliveryRow(line, Objects.requireNonNull(orderLines.get(line.getSalesOrderLineId()), "orderLine")));
+    }
+
+    /** Hàng đã giao chờ hóa đơn, gom theo khách hàng và đơn vị, chờ lâu nhất trước; lấy tối đa {@value #MAX_AWAITING} dòng. */
+    public record AwaitingInvoices(List<DeliveryLineRepository.AwaitingInvoice> items, boolean more) {}
+
+    @PreAuthorize("hasAuthority('sales.invoice:read')")
+    @Transactional(readOnly = true)
+    public AwaitingInvoices awaitingInvoices() {
+        DataScope scope = scopes.of(READ);
+        List<DeliveryLineRepository.AwaitingInvoice> found =
+                deliveryLines.awaitingInvoices(scope.isAll(), SalesFilters.unitsOf(scope), Limit.of(MAX_AWAITING + 1));
+        boolean more = found.size() > MAX_AWAITING;
+        return new AwaitingInvoices(more ? found.subList(0, MAX_AWAITING) : found, more);
     }
 
     /** Tệp XML của hóa đơn điện tử đã phát hành, đúng từng byte. */
     @PreAuthorize("hasAuthority('sales.invoice:read')")
     @Transactional(readOnly = true)
     public byte[] einvoiceXml(UUID id) {
-        find(id);
+        readable(id);
         return einvoices
                 .document(EInvoiceState.Owner.INVOICE, id)
                 .orElseThrow(() ->
@@ -193,10 +284,11 @@ public class SalesInvoiceService {
     @PreAuthorize("hasAuthority('sales.invoice:create')")
     @Transactional
     public SalesInvoice create(InvoiceContent content) {
+        requireScope(CREATE, content.orgUnitId());
         SalesInvoice.Header header = header(content);
         SalesInvoice saved = invoices.saveAndFlush(new SalesInvoice(content.kind(), header, body(content)));
         platform.notifyChange(TOPIC, saved.requireId());
-        return loaded(saved);
+        return shown(saved);
     }
 
     /** @throws BusinessException {@code INVOICE_INVALID}, {@code INVOICE_QUANTITY_EXCEEDED}, {@code CONFLICT} */
@@ -204,8 +296,10 @@ public class SalesInvoiceService {
     @Transactional
     public SalesInvoice update(UUID id, long expectedVersion, InvoiceContent content) {
         SalesInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, invoice.getOrgUnitId());
         ETags.requireVersion(invoice, expectedVersion + 1);
         requireDraft(invoice);
+        requireScope(CREATE, content.orgUnitId());
         requireKind(invoice, false);
         if (invoice.getKind() != content.kind()) {
             throw invalid(List.of(new FieldViolation("kind", "Loại hóa đơn không đổi được sau khi lập.")));
@@ -214,13 +308,13 @@ public class SalesInvoiceService {
         invoice.replaceLines(body(content));
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     @PreAuthorize("hasAuthority('sales.invoice:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        SalesInvoice invoice = find(id);
+        SalesInvoice invoice = writable(id, CREATE);
         ETags.requireVersion(invoice, expectedVersion);
         requireDraft(invoice);
         invoices.delete(invoice);
@@ -238,6 +332,7 @@ public class SalesInvoiceService {
     @Transactional
     public SalesInvoice submit(UUID id, @Nullable String comment) {
         SalesInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, invoice.getOrgUnitId());
         loaded(invoice);
         requireDraft(invoice);
         UUID replaced = invoice.getReplacesId();
@@ -255,7 +350,7 @@ public class SalesInvoiceService {
         lifecycle.submit(invoice, comment);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     /**
@@ -268,7 +363,7 @@ public class SalesInvoiceService {
     @Transactional
     public SalesInvoice approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        SalesInvoice invoice = find(id);
+        SalesInvoice invoice = writable(id, APPROVE);
         ETags.requireVersion(invoice, expectedVersion);
         loaded(invoice);
         UUID replaced = invoice.getReplacesId();
@@ -293,7 +388,7 @@ public class SalesInvoiceService {
             sendToIssue(saved);
         }
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     /** Duyệt một cấp của hóa đơn thay thế: đảo một chứng từ đã ghi sổ nên đòi đăng nhập hai lớp ở mọi cấp (TK-161). */
@@ -309,7 +404,7 @@ public class SalesInvoiceService {
             sendToIssue(saved);
         }
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     /** Tạo việc phát hành trong transaction duyệt cấp cuối và giữ bản chụp người mua. */
@@ -334,6 +429,7 @@ public class SalesInvoiceService {
     @Transactional
     public SalesInvoice replace(UUID id, ReplacementInput input) {
         SalesInvoice old = loaded(invoices.findForUpdate(id).orElseThrow(() -> notFound(id)));
+        requireScope(CREATE, old.getOrgUnitId());
         replacements.requireReplaceable(old, null);
         InvoiceReplacements.Content content = content(input);
         SalesInvoice saved = invoices.saveAndFlush(SalesInvoice.replacementOf(
@@ -343,7 +439,7 @@ public class SalesInvoiceService {
                 replacements.body(old, content)));
         platform.notifyChange(TOPIC, id);
         platform.notifyChange(TOPIC, saved.requireId());
-        return loaded(saved);
+        return shown(saved);
     }
 
     /** Sửa bản nháp của hóa đơn thay thế; dòng không nêu trở về như hóa đơn cũ. */
@@ -351,6 +447,7 @@ public class SalesInvoiceService {
     @Transactional
     public SalesInvoice updateReplacement(UUID id, long expectedVersion, ReplacementInput input) {
         SalesInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, invoice.getOrgUnitId());
         ETags.requireVersion(invoice, expectedVersion + 1);
         requireDraft(invoice);
         requireKind(invoice, true);
@@ -361,7 +458,7 @@ public class SalesInvoiceService {
         invoice.replaceLines(body);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     /**
@@ -374,7 +471,7 @@ public class SalesInvoiceService {
     @Transactional
     public SalesInvoice cancel(UUID id, long expectedVersion, @Nullable String reason) {
         String text = SalesReasons.require(reason);
-        SalesInvoice invoice = loaded(find(id));
+        SalesInvoice invoice = loaded(writable(id, APPROVE));
         ETags.requireVersion(invoice, expectedVersion);
         EInvoiceState.requireCancellable(invoice.getEinvoiceStatus(), invoice.getCancelledAt());
         EInvoiceState.requireRejected(
@@ -397,18 +494,18 @@ public class SalesInvoiceService {
         einvoices.cancelled(EInvoiceState.Owner.INVOICE, id, text);
         entityManager.refresh(invoice);
         platform.notifyChange(TOPIC, id);
-        return loaded(invoice);
+        return shown(invoice);
     }
 
     @PreAuthorize("hasAuthority('sales.invoice:approve')")
     @Transactional
     public SalesInvoice returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        SalesInvoice invoice = find(id);
+        SalesInvoice invoice = writable(id, APPROVE);
         ETags.requireVersion(invoice, expectedVersion);
         lifecycle.returnToDraft(invoice, comment);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
         platform.notifyChange(TOPIC, id);
-        return loaded(saved);
+        return shown(saved);
     }
 
     /**
@@ -420,7 +517,7 @@ public class SalesInvoiceService {
     @PreAuthorize("hasAuthority('sales.invoice:approve')")
     @Transactional
     public SalesInvoice reissue(UUID id, long expectedVersion) {
-        SalesInvoice invoice = find(id);
+        SalesInvoice invoice = writable(id, APPROVE);
         ETags.requireVersion(invoice, expectedVersion);
         requireFailed(invoice);
         EInvoiceIssueRequest content = issueRequest(invoice);
@@ -442,13 +539,13 @@ public class SalesInvoiceService {
         einvoices.pending(EInvoiceState.Owner.INVOICE, id, job, job.equals(previous) ? null : content.buyer());
         entityManager.refresh(invoice);
         platform.notifyChange(TOPIC, id);
-        return loaded(invoice);
+        return shown(invoice);
     }
 
     @PreAuthorize("hasAuthority('sales.invoice:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Khóa các đơn bán của hóa đơn (theo id) rồi các dòng giao hàng (theo id): cùng thứ tự với giao hàng và đảo phiếu xuất. */
@@ -558,7 +655,7 @@ public class SalesInvoiceService {
                     delivery.getSalesOrderLineId(),
                     delivery.getItemId(),
                     input.quantity(),
-                    Amounts.divide(order.amount(), order.baseQuantity(), Amounts.UNIT_PRICE_SCALE),
+                    order.unitPrice(),
                     amount,
                     order.vatCategory(),
                     rate,
@@ -755,6 +852,50 @@ public class SalesInvoiceService {
 
     private SalesInvoice find(UUID id) {
         return invoices.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    /** Để xem: ngoài phạm vi của quyền xem thì như không có (ADR 0074). */
+    private SalesInvoice readable(UUID id) {
+        return invoices.findById(id)
+                .filter(invoice -> scopes.of(READ).contains(invoice.getOrgUnitId()))
+                .orElseThrow(() -> notFound(id));
+    }
+
+    /** Để ghi: ngoài phạm vi của {@code permission} thì 403. */
+    private SalesInvoice writable(UUID id, String permission) {
+        SalesInvoice invoice = find(id);
+        requireScope(permission, invoice.getOrgUnitId());
+        return invoice;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "hóa đơn bán");
+    }
+
+    /** Nạp đủ phần màn hình cần ngoài các cột của hóa đơn: lần giao của từng dòng, và vì sao phát hành lỗi. */
+    private SalesInvoice shown(SalesInvoice invoice) {
+        loaded(invoice);
+        Set<UUID> ids = invoice.sortedLines().stream()
+                .map(SalesInvoiceLine::getDeliveryLineId)
+                .collect(Collectors.toSet());
+        if (!ids.isEmpty()) {
+            Map<UUID, DeliveryLineRepository.Origin> origins = new HashMap<>();
+            deliveryLines.origins(ids).forEach(origin -> origins.put(origin.getId(), origin));
+            invoice.showDeliveries(origins);
+        }
+        showFailures(List.of(invoice));
+        return invoice;
+    }
+
+    private void showFailures(List<SalesInvoice> shown) {
+        Map<UUID, EInvoiceFailure> found = failures.of(shown.stream()
+                .filter(invoice -> invoice.getEinvoiceStatus() == EInvoiceStatus.FAILED)
+                .map(invoice -> Objects.requireNonNull(invoice.getEinvoiceJobId(), "einvoiceJobId"))
+                .toList());
+        shown.forEach(invoice -> {
+            UUID job = invoice.getEinvoiceJobId();
+            invoice.showFailure(job == null ? null : found.get(job));
+        });
     }
 
     private static SalesInvoice loaded(SalesInvoice invoice) {

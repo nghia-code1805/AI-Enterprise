@@ -44,13 +44,14 @@ public class PriceListController {
 
     @GetMapping
     public PageResult<PriceListSummaryView> list(
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable PriceListStatus status,
             @RequestParam(required = false) @Nullable UUID customerId,
             @SortableBy(
                             value = {"code", "validFrom", "createdAt"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(status, customerId, pageQuery.toPageable()))
+        return PageResult.of(service.page(q, status, customerId, pageQuery.toPageable()))
                 .map(PriceListController::summary);
     }
 

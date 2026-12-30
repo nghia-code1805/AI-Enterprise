@@ -55,11 +55,16 @@ public class QuotationController {
             @RequestParam(required = false) @Nullable DocumentStatus status,
             @RequestParam(required = false) @Nullable UUID customerId,
             @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(defaultValue = "false") boolean awaitingOrder,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, q, status, customerId, orgUnitId, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new QuotationService.Filter(q, status, customerId, orgUnitId, awaitingOrder),
+                        pageQuery.toPageable()))
                 .map(QuotationController::summary);
     }
 
@@ -156,6 +161,7 @@ public class QuotationController {
                 quotation.getValidUntil(),
                 quotation.getDescription(),
                 quotation.getTotalAmount(),
+                quotation.getSalesOrderId(),
                 Objects.requireNonNull(quotation.getVersion(), "version"));
     }
 
@@ -172,6 +178,7 @@ public class QuotationController {
                 quotation.getAmount(),
                 quotation.getVatAmount(),
                 quotation.getTotalAmount(),
+                quotation.getSalesOrderId(),
                 quotation.sortedLines().stream()
                         .map(line -> new QuotationLineView(
                                 line.requireId(),
@@ -222,6 +229,7 @@ public class QuotationController {
             @Nullable LocalDate validUntil,
             String description,
             BigDecimal totalAmount,
+            @Nullable UUID salesOrderId,
             long version) {}
 
     public record QuotationLineView(
@@ -250,6 +258,7 @@ public class QuotationController {
             BigDecimal amount,
             BigDecimal vatAmount,
             BigDecimal totalAmount,
+            @Nullable UUID salesOrderId,
             List<QuotationLineView> lines,
             long version) {}
 }

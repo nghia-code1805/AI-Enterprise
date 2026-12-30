@@ -1,5 +1,7 @@
 package vn.mep.platform.kernel;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -35,4 +37,10 @@ public interface IntegrationJobs {
      * (ADR 0069): {@code false} gồm cả "chưa gửi tới nơi", khi đó hệ thống ngoài có thể đã làm xong mà lõi chưa biết.
      */
     boolean lockRejected(UUID jobId);
+
+    /**
+     * Trong các việc này, việc nào đã bị hệ thống ngoài <b>từ chối dứt khoát</b>, cùng luật với {@link #lockRejected} nhưng chỉ đọc: để màn
+     * hình phân biệt "bị từ chối" với "chưa gửi tới nơi". Quyết định vẫn phải qua {@link #lockRejected}.
+     */
+    Set<UUID> rejected(Collection<UUID> jobIds);
 }

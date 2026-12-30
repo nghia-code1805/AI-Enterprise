@@ -1,5 +1,7 @@
 package vn.mep.platform.internal.integration;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -52,5 +54,11 @@ class DefaultIntegrationJobs implements IntegrationJobs {
         IntegrationJobStore.JobRef job =
                 store.lock(jobId).orElseThrow(() -> new IllegalStateException("Không có việc tích hợp " + jobId));
         return job.status() == IntegrationJobStatus.FAILED && store.hasAppliedRejection(jobId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Set<UUID> rejected(Collection<UUID> jobIds) {
+        return jobIds.isEmpty() ? Set.of() : store.rejected(jobIds);
     }
 }

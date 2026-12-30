@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -88,6 +89,10 @@ public class SalesOrder extends DocumentEntity {
 
     @Column(name = "close_reason")
     private @Nullable String closeReason;
+
+    /** Đã giao tới đâu; service điền khi trả danh sách, không phải cột. */
+    @Transient
+    private DeliveryProgress deliveryProgress = DeliveryProgress.NONE;
 
     @OneToMany(mappedBy = "salesOrder", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SalesOrderLine> lines = new ArrayList<>();
@@ -237,6 +242,14 @@ public class SalesOrder extends DocumentEntity {
 
     public String getDescription() {
         return description;
+    }
+
+    public DeliveryProgress getDeliveryProgress() {
+        return deliveryProgress;
+    }
+
+    void showProgress(DeliveryProgress progress) {
+        this.deliveryProgress = progress;
     }
 
     public BigDecimal getAmount() {

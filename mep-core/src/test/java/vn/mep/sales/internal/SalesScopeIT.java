@@ -78,6 +78,11 @@ class SalesScopeIT {
         "sales.quote:approve"
     };
 
+    private static final SalesOrderService.Filter ANY_ORDER =
+            new SalesOrderService.Filter(null, null, null, null, null, null, false);
+    private static final QuotationService.Filter ANY_QUOTATION =
+            new QuotationService.Filter(null, null, null, null, false);
+
     @Autowired
     QuotationService quotations;
 
@@ -174,10 +179,16 @@ class SalesScopeIT {
         assertThat(quotationIds(branchA)).containsExactly(quotationA);
         assertThat(quotationIds(branchB)).containsExactly(quotationB);
         // Số dòng của cả danh sách cũng đã lọc, không chỉ trang đang xem.
-        assertThat(at(branchA, () -> orders.page(DAY, DAY, null, null, null, null, PageRequest.of(0, 1)))
+        assertThat(at(branchA, () -> orders.page(DAY, DAY, ANY_ORDER, PageRequest.of(0, 1)))
                         .getTotalElements())
                 .isEqualTo(2);
-        assertThat(at(branchA, () -> orders.page(DAY, DAY, null, null, null, branchB, PAGE))
+        assertThat(at(
+                                branchA,
+                                () -> orders.page(
+                                        DAY,
+                                        DAY,
+                                        new SalesOrderService.Filter(null, null, null, branchB, null, null, false),
+                                        PAGE))
                         .getTotalElements())
                 .as("lọc sang đơn vị ngoài phạm vi thì trống, không lộ ra")
                 .isZero();
@@ -241,9 +252,21 @@ class SalesScopeIT {
 
         SalesOrderService.FromQuotationInput input =
                 new SalesOrderService.FromQuotationInput(draft, DAY, warehouse, null, null);
+        QuotationService.Filter waiting = new QuotationService.Filter(null, null, null, null, true);
+        assertThat(quotationIds(company, waiting)).as("bản nháp chưa chờ").containsExactly(draft);
         forbidden(() -> at(branchA, () -> orders.createFromQuotation(input)));
-        assertThat(at(branchB, () -> orders.createFromQuotation(input)).getOrgUnitId())
-                .isEqualTo(branchB);
+        SalesOrder made = at(branchB, () -> orders.createFromQuotation(input));
+        assertThat(made.getOrgUnitId()).isEqualTo(branchB);
+        assertThat(quotationIds(company, waiting)).isEmpty();
+        assertThat(at(branchB, () -> quotations.get(draft)).getSalesOrderId()).isEqualTo(made.requireId());
+        assertThat(at(company, () -> quotations.page(DAY, DAY, ANY_QUOTATION, PAGE)).stream()
+                        .filter(row -> row.requireId().equals(draft))
+                        .map(Quotation::getSalesOrderId))
+                .containsExactly(made.requireId());
+        order(branchB);
+        SalesOrderService.Filter ofQuotation = new SalesOrderService.Filter(null, null, null, null, null, draft, false);
+        assertThat(at(company, () -> orders.page(DAY, DAY, ofQuotation, PAGE)).map(SalesOrder::requireId))
+                .containsExactly(made.requireId());
     }
 
     /** Quyền xem rộng hơn quyền lập: thấy đơn của chi nhánh khác nhưng không sửa được. */
@@ -338,13 +361,17 @@ class SalesScopeIT {
     }
 
     private Set<UUID> orderIds(@Nullable UUID unit) {
-        return new HashSet<>(at(unit, () -> orders.page(DAY, DAY, null, null, null, null, PAGE))
+        return new HashSet<>(at(unit, () -> orders.page(DAY, DAY, ANY_ORDER, PAGE))
                 .map(SalesOrder::requireId)
                 .getContent());
     }
 
     private Set<UUID> quotationIds(UUID unit) {
-        return new HashSet<>(at(unit, () -> quotations.page(DAY, DAY, null, null, null, null, PAGE))
+        return quotationIds(unit, ANY_QUOTATION);
+    }
+
+    private Set<UUID> quotationIds(UUID unit, QuotationService.Filter filter) {
+        return new HashSet<>(at(unit, () -> quotations.page(DAY, DAY, filter, PAGE))
                 .map(Quotation::requireId)
                 .getContent());
     }

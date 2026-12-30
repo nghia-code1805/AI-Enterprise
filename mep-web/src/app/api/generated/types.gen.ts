@@ -372,6 +372,19 @@ export type AwaitingInvoicesView = {
     more: boolean;
 };
 
+export type AwaitingSalesInvoiceView = {
+    customerId: string;
+    deliveries: number;
+    lines: number;
+    oldest: string;
+    orgUnitId: string;
+};
+
+export type AwaitingSalesInvoicesView = {
+    items: Array<AwaitingSalesInvoiceView>;
+    more: boolean;
+};
+
 export type BankAutoMatchRemaining = {
     lineId: string;
     lineNo: number;
@@ -1278,12 +1291,17 @@ export type DeliveryLineView = {
     id: string;
     invoicedQuantity: string;
     itemId: string;
+    orgUnitId: string;
     remainingQuantity: string;
     salesOrderId: string;
     salesOrderLineId: string;
     stockMoveId: string;
+    unitPrice: string;
+    vatCategory: VatCategory;
     warehouseId: string;
 };
+
+export type DeliveryProgress = 'NONE' | 'PARTIAL' | 'FULL';
 
 export type DemandForecastCreateRequest = {
     itemId: string;
@@ -1503,6 +1521,8 @@ export type EInvoiceCancellationView = {
     cancelledBy: string;
     reason: string;
 };
+
+export type EInvoiceFailure = 'REJECTED' | 'UNDELIVERED';
 
 export type EInvoiceIssued = {
     issuedOn: string;
@@ -5766,6 +5786,7 @@ export type QuotationSummaryView = {
     docNo: string | null;
     id: string;
     orgUnitId: string;
+    salesOrderId: string | null;
     status: DocumentStatus;
     totalAmount: string;
     validUntil: string | null;
@@ -5781,6 +5802,7 @@ export type QuotationView = {
     id: string;
     lines: Array<QuotationLineView>;
     orgUnitId: string;
+    salesOrderId: string | null;
     status: DocumentStatus;
     totalAmount: string;
     validUntil: string | null;
@@ -6344,12 +6366,15 @@ export type SalesInvoiceLineRequest = {
 
 export type SalesInvoiceLineView = {
     amount: string;
+    deliveredOn: string;
     deliveryLineId: string;
     id: string;
     itemId: string;
     lineNo: number;
     quantity: string;
+    salesOrderId: string;
     salesOrderLineId: string;
+    stockMoveId: string;
     unitPrice: string;
     vatAmount: string;
     vatCategory: VatCategory;
@@ -6383,10 +6408,12 @@ export type SalesInvoiceReplacementView = {
 export type SalesInvoiceSummaryView = {
     cancelledAt: string | null;
     customerId: string;
+    description: string;
     docDate: string;
     docNo: string | null;
     dueDate: string | null;
     einvoiceDate: string | null;
+    einvoiceFailure: EInvoiceFailure | null;
     einvoiceNo: string | null;
     einvoiceSeries: string | null;
     einvoiceStatus: EInvoiceStatus | null;
@@ -6411,6 +6438,7 @@ export type SalesInvoiceView = {
     dueDate: string | null;
     einvoiceDate: string | null;
     einvoiceError: string | null;
+    einvoiceFailure: EInvoiceFailure | null;
     einvoiceLookupCode: string | null;
     einvoiceNo: string | null;
     einvoiceSeries: string | null;
@@ -6500,6 +6528,7 @@ export type SalesOrderSubmitView = {
 export type SalesOrderSummaryView = {
     closed: boolean;
     customerId: string;
+    deliveryProgress: DeliveryProgress;
     description: string;
     docDate: string;
     docNo: string | null;
@@ -6522,6 +6551,7 @@ export type SalesOrderView = {
     creditLimit: string | null;
     customerId: string;
     deliveryDate: string | null;
+    deliveryProgress: DeliveryProgress;
     description: string;
     docDate: string;
     docNo: string | null;
@@ -6629,6 +6659,7 @@ export type SalesReturnLineView = {
     itemId: string;
     lineNo: number;
     quantity: string | null;
+    receivedQuantity: string | null;
     vatAmount: string;
     vatRate: string;
 };
@@ -6639,6 +6670,7 @@ export type SalesReturnSummaryView = {
     docDate: string;
     docNo: string | null;
     einvoiceDate: string | null;
+    einvoiceFailure: EInvoiceFailure | null;
     einvoiceNo: string | null;
     einvoiceSeries: string | null;
     einvoiceStatus: EInvoiceStatus | null;
@@ -6646,6 +6678,7 @@ export type SalesReturnSummaryView = {
     invoiceId: string;
     kind: SalesReturnKind;
     orgUnitId: string;
+    reason: string;
     status: DocumentStatus;
     totalAmount: string;
     version: number;
@@ -6667,6 +6700,7 @@ export type SalesReturnView = {
     docNo: string | null;
     einvoiceDate: string | null;
     einvoiceError: string | null;
+    einvoiceFailure: EInvoiceFailure | null;
     einvoiceLookupCode: string | null;
     einvoiceNo: string | null;
     einvoiceSeries: string | null;
@@ -13134,7 +13168,9 @@ export type List96Data = {
     body?: never;
     path?: never;
     query: {
-        customerId: string;
+        customerId?: string | null;
+        salesOrderId?: string | null;
+        orgUnitId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/delivery-lines';
@@ -13157,6 +13193,31 @@ export type List96Responses = {
 };
 
 export type List96Response = List96Responses[keyof List96Responses];
+
+export type AwaitingInvoices1Data = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/delivery-lines/awaiting-invoice';
+};
+
+export type AwaitingInvoices1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type AwaitingInvoices1Error = AwaitingInvoices1Errors[keyof AwaitingInvoices1Errors];
+
+export type AwaitingInvoices1Responses = {
+    /**
+     * OK
+     */
+    200: AwaitingSalesInvoicesView;
+};
+
+export type AwaitingInvoices1Response = AwaitingInvoices1Responses[keyof AwaitingInvoices1Responses];
 
 export type List64Data = {
     body?: never;
@@ -22723,6 +22784,7 @@ export type List33Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         status?: PriceListStatus;
         customerId?: string | null;
         pageQuery: PageQuery;
@@ -24025,6 +24087,7 @@ export type List29Data = {
         status?: DocumentStatus;
         customerId?: string | null;
         orgUnitId?: string | null;
+        awaitingOrder?: boolean;
         pageQuery: PageQuery;
     };
     url: '/api/quotations';
@@ -26565,8 +26628,13 @@ export type List22Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        kind?: InvoiceKind;
         einvoiceStatus?: EInvoiceStatus;
+        customerId?: string | null;
+        orgUnitId?: string | null;
+        salesOrderId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/sales-invoices';
@@ -26968,6 +27036,9 @@ export type List21Data = {
         status?: DocumentStatus;
         customerId?: string | null;
         orgUnitId?: string | null;
+        warehouseId?: string | null;
+        quotationId?: string | null;
+        awaitingDelivery?: boolean;
         pageQuery: PageQuery;
     };
     url: '/api/sales-orders';
@@ -27276,8 +27347,14 @@ export type List20Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        kind?: SalesReturnKind;
+        einvoiceStatus?: EInvoiceStatus;
+        customerId?: string | null;
+        orgUnitId?: string | null;
         invoiceId?: string | null;
+        salesOrderId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/sales-returns';

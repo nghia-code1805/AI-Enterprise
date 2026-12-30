@@ -99,6 +99,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Bên nhận một loại việc ở gateway | `JobReceiver` | — | integration-gateway |
 | Việc lấy sao kê ở database của gateway (không lưu giao dịch) | `BankStatementJobStore`, `BankStatementWorker` | `gw.bank_statement_job` | integration-gateway |
 | Trạng thái hóa đơn điện tử: chờ phát hành, đã phát hành, lỗi (ADR 0049) | `EInvoiceStatus` (`PENDING_ISSUE`, `ISSUED`, `FAILED`) | `sal.invoice.einvoice_status` | sales |
+| Vì sao hóa đơn điện tử phát hành lỗi: bị từ chối dứt khoát, hoặc chưa gửi tới nơi | `EInvoiceFailure` (`REJECTED`, `UNDELIVERED`) | — | sales |
 | Hóa đơn thay thế cho hóa đơn đã phát hành có sai sót; hóa đơn bị từ chối thì hủy (ADR 0069) | `InvoiceReplacements`, `SalesInvoice.replacesId`, `cancelledAt` | `sal.invoice.replaces_id`, `cancelled_at` | sales |
 | Hóa đơn thu nhập khác, dòng ghi tay vào 711 (ADR 0069) | `InvoiceKind.OTHER_INCOME`, `InvoiceIncomeLine`, `IncomeLines` | `sal.invoice.kind`, `sal.invoice_income_line` | sales |
 | Hỏi hóa đơn đã thay thế được chưa (ADR 0069) | `SalesInvoiceReplacementCheck` | — | sales (khai), accounting (cài) |
@@ -149,6 +150,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Phần còn lại của chứng từ nguồn, để dựng phiếu kho | `MoveDraftService` | — | inventory |
 | Đơn vị liên quan của phiếu kho (của chứng từ nguồn, hoặc của kho đến) | `relatedOrgUnitId` | `inv.stock_move.related_org_unit_id` | inventory |
 | Đơn mua đã nhận hàng tới đâu | `ReceiptProgress` | — | purchasing |
+| Đơn bán đã giao hàng tới đâu | `DeliveryProgress` | — | sales |
 | Tài khoản hạch toán được | `PostableAccount` | — | accounting |
 | Tồn kho | `StockBalance` | `inv.stock_balance` | inventory |
 | Lô hàng | `Lot` | `inv.lot` | inventory |

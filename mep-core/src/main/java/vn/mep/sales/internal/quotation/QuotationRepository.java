@@ -1,6 +1,8 @@
 package vn.mep.sales.internal.quotation;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,4 +22,14 @@ public interface QuotationRepository extends JpaRepository<Quotation, UUID>, Jpa
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select q from Quotation q where q.id = :id")
     Optional<Quotation> findForUpdate(@Param("id") UUID id);
+
+    /** Đơn bán lập từ báo giá. */
+    interface OrderLink {
+        UUID getQuotationId();
+
+        UUID getOrderId();
+    }
+
+    @Query("select o.quotationId as quotationId, o.id as orderId from SalesOrder o where o.quotationId in :ids")
+    List<OrderLink> findOrders(@Param("ids") Collection<UUID> ids);
 }

@@ -3,8 +3,11 @@ package vn.mep.platform.internal.integration;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -177,6 +180,17 @@ class IntegrationJobStore {
                         select exists (select 1 from plt.integration_result
                                         where job_id = :id and outcome <> 'SUCCEEDED' and applied_at is not null)
                         """).param("id", jobId).query(Boolean.class).single();
+    }
+
+    /** Trong các việc này, việc đã {@code FAILED} vì kết quả "từ chối" đã áp. */
+    Set<UUID> rejected(Collection<UUID> jobIds) {
+        return new HashSet<>(
+                jdbc.sql("""
+                        select j.id from plt.integration_job j
+                        where j.id in (:ids) and j.status = 'FAILED'
+                          and exists (select 1 from plt.integration_result r
+                                       where r.job_id = j.id and r.outcome <> 'SUCCEEDED' and r.applied_at is not null)
+                        """).param("ids", jobIds).query(UUID.class).list());
     }
 
     boolean hasUnappliedResult(UUID jobId) {

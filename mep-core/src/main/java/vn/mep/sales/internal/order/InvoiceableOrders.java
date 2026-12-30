@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.masterdata.VatCategory;
+import vn.mep.platform.kernel.Amounts;
 
 /** Phần của đơn bán mà hóa đơn bán cần: khách hàng, đơn vị, giá của dòng, khóa đơn và số đã lập hóa đơn. */
 @Component
@@ -40,7 +41,13 @@ public class InvoiceableOrders {
             UUID orgUnitId,
             BigDecimal baseQuantity,
             BigDecimal amount,
-            VatCategory vatCategory) {}
+            VatCategory vatCategory) {
+
+        /** Đơn giá sau chiết khấu, trước thuế, theo đơn vị cơ sở. */
+        public BigDecimal unitPrice() {
+            return Amounts.divide(amount, baseQuantity, Amounts.UNIT_PRICE_SCALE);
+        }
+    }
 
     /** Các dòng đơn bán theo id dòng. */
     public Map<UUID, OrderLine> lines(Collection<UUID> orderLineIds) {

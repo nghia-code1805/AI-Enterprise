@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,6 +31,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.sales.events.SalesInvoiceIssued;
+import vn.mep.sales.internal.delivery.DeliveryLineRepository;
 
 /**
  * Hóa đơn bán, ánh xạ {@code sal.invoice}: chứng từ loại {@value SalesInvoiceIssued#DOCUMENT_TYPE}, số {@code HDB-…} cấp khi duyệt,
@@ -127,6 +129,14 @@ public class SalesInvoice extends DocumentEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "kind", nullable = false, updatable = false)
     private InvoiceKind kind = InvoiceKind.GOODS;
+
+    /** Đơn bán, phiếu xuất, ngày giao theo dòng giao hàng; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private Map<UUID, DeliveryLineRepository.Origin> deliveries = Map.of();
+
+    /** Vì sao phát hành lỗi; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable EInvoiceFailure einvoiceFailure;
 
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SalesInvoiceLine> lines = new ArrayList<>();
@@ -399,6 +409,23 @@ public class SalesInvoice extends DocumentEntity {
     }
 
     /** Hóa đơn thay thế đang có của hóa đơn này, kể cả bản nháp. */
+    /** Lần giao của một dòng hóa đơn; chỉ có trên hóa đơn service trả ra. */
+    DeliveryLineRepository.Origin delivery(UUID deliveryLineId) {
+        return Objects.requireNonNull(deliveries.get(deliveryLineId), "delivery");
+    }
+
+    void showDeliveries(Map<UUID, DeliveryLineRepository.Origin> found) {
+        this.deliveries = Map.copyOf(found);
+    }
+
+    public @Nullable EInvoiceFailure getEinvoiceFailure() {
+        return einvoiceFailure;
+    }
+
+    void showFailure(@Nullable EInvoiceFailure failure) {
+        this.einvoiceFailure = failure;
+    }
+
     public @Nullable UUID getReplacementId() {
         return replacementId;
     }

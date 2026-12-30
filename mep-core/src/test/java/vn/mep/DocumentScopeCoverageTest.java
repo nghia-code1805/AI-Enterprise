@@ -44,8 +44,6 @@ class DocumentScopeCoverageTest {
             "PROFIT_TRANSFER",
             "RECEIPT",
             "SALARY_ADVANCE",
-            "SALES_INVOICE",
-            "SALES_RETURN",
             "TIMESHEET",
             "VAT_DEDUCTION_RUN");
 
