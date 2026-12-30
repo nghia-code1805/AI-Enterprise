@@ -2478,6 +2478,10 @@
       },
       "BinTransferView" : {
         "properties" : {
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "batchId" : {
             "format" : "uuid",
             "type" : "string"
@@ -2512,6 +2516,12 @@
               "null"
             ]
           },
+          "lotNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "note" : {
             "type" : [
               "string",
@@ -2535,6 +2545,7 @@
           }
         },
         "required" : [
+          "baseUomId",
           "batchId",
           "createdAt",
           "createdBy",
@@ -2542,6 +2553,7 @@
           "id",
           "itemId",
           "lotId",
+          "lotNo",
           "note",
           "quantity",
           "toLocationId",
@@ -4784,11 +4796,11 @@
         ],
         "type" : "object"
       },
-      "CursorPageLotDeviation" : {
+      "CursorPageLotDeviationView" : {
         "properties" : {
           "items" : {
             "items" : {
-              "$ref" : "#/components/schemas/LotDeviation"
+              "$ref" : "#/components/schemas/LotDeviationView"
             },
             "type" : "array"
           },
@@ -11045,6 +11057,24 @@
         ],
         "type" : "object"
       },
+      "ItemByCodeView" : {
+        "properties" : {
+          "item" : {
+            "$ref" : "#/components/schemas/ItemView"
+          },
+          "uoms" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EntityLabel"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "item",
+          "uoms"
+        ],
+        "type" : "object"
+      },
       "ItemCreateRequest" : {
         "properties" : {
           "accountingGroup" : {
@@ -13144,8 +13174,12 @@
         ],
         "type" : "object"
       },
-      "LotDeviation" : {
+      "LotDeviationView" : {
         "properties" : {
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "createdBy" : {
             "format" : "uuid",
             "type" : "string"
@@ -13209,6 +13243,7 @@
           }
         },
         "required" : [
+          "baseUomId",
           "createdBy",
           "docDate",
           "docNo",
@@ -33144,6 +33179,10 @@
               "null"
             ]
           },
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "countedQuantity" : {
             "format" : "decimal",
             "type" : [
@@ -33203,6 +33242,7 @@
         },
         "required" : [
           "amount",
+          "baseUomId",
           "countedQuantity",
           "id",
           "itemId",
@@ -33231,6 +33271,12 @@
           "id" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "note" : {
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "orgUnitId" : {
             "format" : "uuid",
@@ -33266,6 +33312,7 @@
           "docDate",
           "docNo",
           "id",
+          "note",
           "orgUnitId",
           "shortageTotal",
           "status",
@@ -33653,6 +33700,13 @@
           "warehouseId"
         ],
         "type" : "object"
+      },
+      "StockMoveForm" : {
+        "enum" : [
+          "VOUCHER",
+          "DELIVERY_NOTE"
+        ],
+        "type" : "string"
       },
       "StockMoveFromSourceRequest" : {
         "properties" : {
@@ -53576,6 +53630,17 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "warehouseId",
             "required" : false,
             "schema" : {
@@ -53837,6 +53902,56 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ItemView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "item-controller"
+        ]
+      }
+    },
+    "/api/items/by-codes" : {
+      "get" : {
+        "operationId" : "byCodes",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "codes",
+            "required" : true,
+            "schema" : {
+              "items" : {
+                "maxLength" : 50,
+                "minLength" : 0,
+                "type" : "string"
+              },
+              "maxItems" : 50,
+              "minItems" : 1,
+              "type" : "array"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ItemByCodeView"
+                  },
+                  "type" : "array"
                 }
               }
             },
@@ -56295,7 +56410,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CursorPageLotDeviation"
+                  "$ref" : "#/components/schemas/CursorPageLotDeviationView"
                 }
               }
             },
@@ -66870,6 +66985,48 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/pdf" : {
+      "get" : {
+        "operationId" : "pdf_2",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "purchase-order-controller"
+        ]
+      }
+    },
     "/api/purchase-orders/{id}/return" : {
       "post" : {
         "operationId" : "returnToDraft_13",
@@ -67502,6 +67659,48 @@
                     "$ref" : "#/components/schemas/DocumentHistoryEntry"
                   },
                   "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "quotation-controller"
+        ]
+      }
+    },
+    "/api/quotations/{id}/pdf" : {
+      "get" : {
+        "operationId" : "pdf_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },
@@ -77882,6 +78081,57 @@
                     "$ref" : "#/components/schemas/StockMoveLotCheckView"
                   },
                   "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "stock-move-controller"
+        ]
+      }
+    },
+    "/api/stock-moves/{id}/pdf" : {
+      "get" : {
+        "operationId" : "pdf",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "form",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/StockMoveForm",
+              "default" : "VOUCHER"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },

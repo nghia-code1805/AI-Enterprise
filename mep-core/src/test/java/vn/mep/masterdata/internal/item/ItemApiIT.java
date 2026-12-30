@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static vn.mep.testsupport.web.ApiRequests.postJson;
 
+import java.util.Collections;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -106,6 +107,53 @@ class ItemApiIT {
                 .andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get("/api/items?status=ACTIVE").with(user(tenant)))
                 .andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    @Test
+    void pastedCodesAreLookedUpInOneRequest() throws Exception {
+        UUID tenant = TenantFixtures.newTenant();
+        String cai = idOf(mvc.perform(postJson("/api/uoms", "{\"code\":\"cai\",\"name\":\"Cái\",\"decimals\":0}")
+                        .with(user(tenant)))
+                .andReturn());
+        String thung = idOf(mvc.perform(postJson("/api/uoms", "{\"code\":\"thung\",\"name\":\"Thùng\",\"decimals\":0}")
+                        .with(user(tenant)))
+                .andReturn());
+        String bia = idOf(mvc.perform(postJson(
+                                "/api/items",
+                                "{\"code\":\"BIA-01\",\"name\":\"Bia\",\"itemType\":\"MERCHANDISE\",\"baseUomId\":\""
+                                        + cai + "\"}")
+                        .with(user(tenant)))
+                .andReturn());
+        mvc.perform(postJson(
+                                "/api/items",
+                                "{\"code\":\"AO\",\"name\":\"Áo\",\"itemType\":\"MERCHANDISE\",\"baseUomId\":\"" + cai
+                                        + "\"}")
+                        .with(user(tenant)))
+                .andExpect(status().isCreated());
+        mvc.perform(postJson(
+                                "/api/items/" + bia + "/uom-conversions",
+                                "{\"uomId\":\"" + thung + "\",\"factor\":\"24\"}")
+                        .with(user(tenant)))
+                .andExpect(status().isCreated());
+
+        var reader = user(tenant, "masterdata.item:read");
+        mvc.perform(get("/api/items/by-codes?codes=bia-01,AO,KHONG-CO,Bia-01").with(reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].item.code").value("AO"))
+                .andExpect(jsonPath("$[1].item.id").value(bia))
+                .andExpect(jsonPath("$[1].uoms.length()").value(2))
+                .andExpect(jsonPath("$[1].uoms[0].id").value(cai))
+                .andExpect(jsonPath("$[1].uoms[1].name").value("Thùng"));
+        mvc.perform(get("/api/items/by-codes?codes=" + String.join(",", Collections.nCopies(51, "AO")))
+                        .with(reader))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/items/by-codes?codes=").with(reader)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/items/by-codes").with(reader)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/items/by-codes?codes=AO").with(user(tenant, "masterdata.uom:read")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/items/by-codes?codes=AO").with(user(TenantFixtures.newTenant())))
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

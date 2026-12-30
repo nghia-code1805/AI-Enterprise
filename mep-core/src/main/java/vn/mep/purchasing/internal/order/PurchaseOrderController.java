@@ -46,9 +46,11 @@ public class PurchaseOrderController {
     static final String BASE_PATH = "/api/purchase-orders";
 
     private final PurchaseOrderService service;
+    private final PurchaseOrderPrint print;
 
-    PurchaseOrderController(PurchaseOrderService service) {
+    PurchaseOrderController(PurchaseOrderService service, PurchaseOrderPrint print) {
         this.service = service;
+        this.print = print;
     }
 
     @GetMapping
@@ -150,6 +152,12 @@ public class PurchaseOrderController {
             @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
             @Valid @RequestBody PurchaseOrderCloseRequest request) {
         return withETag(service.close(id, ETags.parseIfMatch(ifMatch), request.reason()));
+    }
+
+    /** Bản in PDF, dựng lúc hỏi; chưa duyệt thì có dòng báo bản nháp (ADR 0075). */
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable UUID id) {
+        return print.pdf(id).toResponse();
     }
 
     @GetMapping("/{id}/history")

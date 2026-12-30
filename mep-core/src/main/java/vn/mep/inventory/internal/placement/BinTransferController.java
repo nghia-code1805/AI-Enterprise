@@ -7,9 +7,13 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.inventory.internal.stock.BaseUnits;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
@@ -29,9 +34,11 @@ import vn.mep.platform.kernel.SortableBy;
 public class BinTransferController {
 
     private final BinTransferService service;
+    private final BaseUnits units;
 
-    BinTransferController(BinTransferService service) {
+    BinTransferController(BinTransferService service, BaseUnits units) {
         this.service = service;
+        this.units = units;
     }
 
     /** Các lần chuyển; {@code locationId} là ô đi hoặc ô đến. */
@@ -44,8 +51,8 @@ public class BinTransferController {
                             value = {"createdAt"},
                             defaultSort = "createdAt,desc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(warehouseId, itemId, locationId, pageQuery.toPageable()))
-                .map(BinTransferController::view);
+        Page<BinTransfer> page = service.page(warehouseId, itemId, locationId, pageQuery.toPageable());
+        return PageResult.of(page).map(view(page.getContent()));
     }
 
     /** Chuyển mọi dòng hoặc không dòng nào; ô trống là "chưa xếp ô". */
@@ -61,18 +68,30 @@ public class BinTransferController {
                         line.quantity(),
                         line.uomId()))
                 .toList();
-        return service.transfer(request.warehouseId(), request.note(), lines).stream()
-                .map(BinTransferController::view)
-                .toList();
+        List<BinTransfer> done = service.transfer(request.warehouseId(), request.note(), lines);
+        return done.stream().map(view(done)).toList();
     }
 
-    private static BinTransferView view(BinTransfer transfer) {
+    /** Phép đổi sang dạng trả về, đã tra sẵn số lô và đơn vị cơ sở của mọi dòng. */
+    private Function<BinTransfer, BinTransferView> view(List<BinTransfer> shown) {
+        Map<UUID, UUID> uoms =
+                units.of(shown.stream().map(BinTransfer::getItemId).toList());
+        Map<UUID, String> lotNumbers = service.lotNumbers(shown);
+        return transfer -> view(
+                transfer,
+                Objects.requireNonNull(uoms.get(transfer.getItemId()), "baseUomId"),
+                transfer.getLotId() == null ? null : lotNumbers.get(transfer.getLotId()));
+    }
+
+    private static BinTransferView view(BinTransfer transfer, UUID baseUomId, @Nullable String lotNo) {
         return new BinTransferView(
                 transfer.getId(),
                 transfer.getBatchId(),
                 transfer.getWarehouseId(),
                 transfer.getItemId(),
+                baseUomId,
                 transfer.getLotId(),
+                lotNo,
                 transfer.getFromLocationId(),
                 transfer.getToLocationId(),
                 transfer.getQuantity(),
@@ -97,13 +116,15 @@ public class BinTransferController {
             @NotNull @Positive BigDecimal quantity,
             @Nullable UUID uomId) {}
 
-    /** {@code quantity} theo đơn vị cơ sở; {@code batchId} chung cho các dòng của một lần gửi. */
+    /** {@code quantity} theo {@code baseUomId}; {@code batchId} chung cho các dòng của một lần gửi. */
     public record BinTransferView(
             UUID id,
             UUID batchId,
             UUID warehouseId,
             UUID itemId,
+            UUID baseUomId,
             @Nullable UUID lotId,
+            @Nullable String lotNo,
             @Nullable UUID fromLocationId,
             @Nullable UUID toLocationId,
             BigDecimal quantity,

@@ -36,13 +36,14 @@ public class ItemWarehouseSettingController {
 
     @GetMapping
     public PageResult<ItemWarehouseSettingView> list(
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable UUID warehouseId,
             @RequestParam(required = false) @Nullable UUID itemId,
             @SortableBy(
                             value = {"updatedAt"},
                             defaultSort = "updatedAt,desc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(warehouseId, itemId, pageQuery.toPageable()))
+        return PageResult.of(service.page(q, warehouseId, itemId, pageQuery.toPageable()))
                 .map(ItemWarehouseSettingController::view);
     }
 

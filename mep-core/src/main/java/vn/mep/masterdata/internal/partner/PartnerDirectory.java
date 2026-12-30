@@ -27,6 +27,7 @@ import vn.mep.masterdata.ItemInfo;
 import vn.mep.masterdata.LegalEntityInfo;
 import vn.mep.masterdata.LocationInfo;
 import vn.mep.masterdata.MasterDataApi;
+import vn.mep.masterdata.PartnerContact;
 import vn.mep.masterdata.PartnerInfo;
 import vn.mep.masterdata.StorageLocation;
 import vn.mep.masterdata.SupplierBankAccountInfo;
@@ -39,6 +40,7 @@ import vn.mep.masterdata.internal.item.ItemSearch;
 import vn.mep.masterdata.internal.item.VatRates;
 import vn.mep.masterdata.internal.org.OrgScope;
 import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.PrintedDocument;
 
 /**
  * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng; ngoại tệ và tỷ giá
@@ -236,6 +238,59 @@ class PartnerDirectory implements MasterDataApi {
                         where unit_type = 'LEGAL_ENTITY' and status = 'ACTIVE' limit 2
                         """).query(PartnerDirectory::legalEntity).list();
         return active.size() == 1 ? Optional.of(active.getFirst()) : Optional.empty();
+    }
+
+    @Transactional
+    @Override
+    public Optional<PartnerContact> customerContact(UUID customerId) {
+        return contact("md.customer", customerId);
+    }
+
+    @Transactional
+    @Override
+    public Optional<PartnerContact> supplierContact(UUID supplierId) {
+        return contact("md.supplier", supplierId);
+    }
+
+    private Optional<PartnerContact> contact(String table, UUID id) {
+        return jdbc.sql("select name, tax_code, address from " + table + " where id = :id")
+                .param("id", id)
+                .query((rs, row) ->
+                        new PartnerContact(rs.getString("name"), rs.getString("tax_code"), rs.getString("address")))
+                .optional();
+    }
+
+    @Transactional
+    @Override
+    public PrintedDocument.Issuer issuerOf(UUID orgUnitId) {
+        String unit = jdbc.sql("select name from md.org_unit where id = :id")
+                .param("id", orgUnitId)
+                .query(String.class)
+                .optional()
+                .orElse("");
+        return legalEntityOf(orgUnitId)
+                .or(this::onlyLegalEntity)
+                .map(entity -> new PrintedDocument.Issuer(
+                        entity.name(),
+                        entity.taxCode(),
+                        entity.address(),
+                        entity.phone(),
+                        entity.orgUnitId().equals(orgUnitId) ? null : unit))
+                .orElseGet(() -> new PrintedDocument.Issuer(unit, null, null, null, null));
+    }
+
+    @Transactional
+    @Override
+    public Optional<String> addressOf(UUID orgUnitId) {
+        return jdbc.sql("""
+                        with recursive up as (
+                            select id, parent_id, address, 1 as distance from md.org_unit where id = :id
+                            union
+                            select p.id, p.parent_id, p.address, up.distance + 1
+                            from md.org_unit p join up on p.id = up.parent_id
+                        )
+                        select address from up where address is not null order by distance limit 1
+                        """).param("id", orgUnitId).query(String.class).optional();
     }
 
     private static LegalEntityInfo legalEntity(ResultSet rs, int row) throws SQLException {

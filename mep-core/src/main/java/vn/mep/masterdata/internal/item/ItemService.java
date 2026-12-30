@@ -1,6 +1,15 @@
 package vn.mep.masterdata.internal.item;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +30,8 @@ import vn.mep.masterdata.internal.uom.UomRepository;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.EntityLabel;
+import vn.mep.platform.kernel.LabelDirectory;
 import vn.mep.platform.kernel.TextSearch;
 
 /**
@@ -40,14 +51,20 @@ public class ItemService {
     private final PlatformApi platform;
 
     private final MasterDataUsageGuard usage;
+    private final UomConversionRepository conversions;
+    private final LabelDirectory labels;
 
     ItemService(
             ItemRepository items,
             UomRepository uoms,
             MasterDataLocks locks,
             PlatformApi platform,
-            MasterDataUsageGuard usage) {
+            MasterDataUsageGuard usage,
+            UomConversionRepository conversions,
+            LabelDirectory labels) {
         this.usage = usage;
+        this.conversions = conversions;
+        this.labels = labels;
         this.items = items;
         this.uoms = uoms;
         this.locks = locks;
@@ -63,6 +80,39 @@ public class ItemService {
                         items,
                         TextSearch.<Item>equal("status", status).and(TextSearch.equal("itemType", itemType)),
                         pageable);
+    }
+
+    /** Mặt hàng kèm các đơn vị tính dùng được, đơn vị cơ sở đứng đầu. */
+    public record ItemWithUoms(Item item, List<EntityLabel> uoms) {}
+
+    /**
+     * Tra nhiều mặt hàng theo mã một lần, không phân biệt hoa thường, ở mọi trạng thái; mã không có thì vắng trong kết quả. Cho việc dán dòng
+     * hàng từ bảng tính. Tên đơn vị tính không cần quyền xem quy đổi: ai cũng tra được (ADR 0072), và hệ số không nằm trong kết quả.
+     */
+    @PreAuthorize("hasAuthority('masterdata.item:read')")
+    @Transactional(readOnly = true)
+    public List<ItemWithUoms> byCodes(Collection<String> codes) {
+        List<Item> found = items.findByLowerCodeIn(codes.stream()
+                .map(code -> code.strip().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet()));
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Set<UUID>> uomsOf = new HashMap<>();
+        found.forEach(item -> uomsOf.put(item.requireId(), new LinkedHashSet<>(List.of(item.getBaseUomId()))));
+        conversions
+                .findByItemIdInAndStatus(uomsOf.keySet(), MasterStatus.ACTIVE)
+                .forEach(conversion -> uomsOf.computeIfAbsent(conversion.getItemId(), id -> new LinkedHashSet<>())
+                        .add(conversion.getUomId()));
+        Map<UUID, EntityLabel> names = labels.labels(
+                "UOM", uomsOf.values().stream().flatMap(Set::stream).toList());
+        return found.stream()
+                .map(item -> new ItemWithUoms(
+                        item,
+                        uomsOf.getOrDefault(item.requireId(), Set.of()).stream()
+                                .flatMap(id -> Optional.ofNullable(names.get(id)).stream())
+                                .toList()))
+                .toList();
     }
 
     @PreAuthorize("hasAuthority('masterdata.item:read')")

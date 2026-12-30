@@ -36,6 +36,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Cổng đòi đăng nhập hai lớp trong code nghiệp vụ | `StepUp` | `platform.kernel.StepUp` (cài ở `internal.security`) | platform |
 | Chữ người dùng gõ để tìm trong danh sách (`q`; không phân biệt dấu; ADR 0072) | `TextSearch` | hàm `plt.fold`, cột `search_text` của các danh mục | platform (`kernel`) |
 | Mã và tên của một bản ghi để hiện thay cho id (`GET /api/labels/{loại}`; ADR 0072) | `EntityLabel`, `LabelSource` | — | platform (`kernel`), mỗi module cài loại của mình |
+| Bản in của chứng từ, nội dung do module mô tả (ADR 0075) | `PrintedDocument`, `DocumentPrinter`, `PrintedFile` | — | platform |
 | Mục lục chứng từ (một dòng mỗi chứng từ của mọi module, chỉ để tra cứu; ADR 0073) | `DocumentIndexRow`, `DocumentIndexWriter` | `plt.document_index` | platform |
 | Mã chức năng của loại chứng từ (gốc của quyền xem, quyền duyệt) | `DocumentEntity.permissionBase()` | — | platform (`kernel`) |
 | Hàng chờ duyệt của tôi (`GET /api/approvals/inbox`) | `ApprovalInboxService`, `ApprovalInboxItem` | — | platform |

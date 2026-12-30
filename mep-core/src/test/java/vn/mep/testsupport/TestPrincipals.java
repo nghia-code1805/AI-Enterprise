@@ -44,6 +44,14 @@ public final class TestPrincipals {
         return user(tenantId, UUID.randomUUID(), permissions);
     }
 
+    /** Như {@link #user(UUID, UUID, String...)} nhưng mọi quyền giao ở đơn vị {@code orgUnitId} (ADR 0074). */
+    public static MepAuthenticationToken scopedUser(UUID tenantId, UUID userId, UUID orgUnitId, String... permissions) {
+        Set<PermissionGrant> grants = Set.of(permissions).stream()
+                .map(permission -> new PermissionGrant(permission, orgUnitId))
+                .collect(Collectors.toUnmodifiableSet());
+        return new MepAuthenticationToken(new CurrentUser(userId, tenantId, "user-" + userId, "user", grants));
+    }
+
     /** {@code sub} của người dùng mà {@code token} đại diện. */
     public static UUID userIdOf(MepAuthenticationToken token) {
         return ((CurrentUser) token.getPrincipal()).userId();

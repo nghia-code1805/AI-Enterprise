@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
@@ -26,6 +27,7 @@ import vn.mep.masterdata.ItemTracking;
 import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.platform.kernel.ETags;
+import vn.mep.platform.kernel.EntityLabel;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
@@ -58,6 +60,18 @@ public class ItemController {
             @RequestParam(required = false) @Nullable MasterStatus status) {
         return PageResult.of(service.page(q, status, itemType, pageQuery.toPageable()))
                 .map(ItemController::view);
+    }
+
+    /**
+     * Tra tối đa 50 mã một lần (dán dòng hàng từ bảng tính). Không phân biệt hoa thường; mã không có thì vắng trong kết quả, mặt hàng đã ngừng
+     * dùng thì vẫn trả kèm trạng thái.
+     */
+    @GetMapping("/by-codes")
+    public List<ItemByCodeView> byCodes(
+            @RequestParam @Size(min = 1, max = 50) List<@NotBlank @Size(max = 50) String> codes) {
+        return service.byCodes(codes).stream()
+                .map(found -> new ItemByCodeView(view(found.item()), found.uoms()))
+                .toList();
     }
 
     @GetMapping("/{id}")
@@ -133,6 +147,9 @@ public class ItemController {
             @Nullable @Min(1) @Max(36500) Integer shelfLifeDays,
             @NotNull MasterStatus status,
             @Nullable VatCategory vatCategory) {}
+
+    /** @param uoms các đơn vị tính dùng được, đơn vị cơ sở đứng đầu */
+    public record ItemByCodeView(ItemView item, List<EntityLabel> uoms) {}
 
     public record ItemView(
             UUID id,

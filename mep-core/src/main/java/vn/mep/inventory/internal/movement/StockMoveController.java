@@ -56,9 +56,11 @@ public class StockMoveController {
     static final String BASE_PATH = "/api/stock-moves";
 
     private final StockMoveService service;
+    private final StockMovePrint print;
 
-    StockMoveController(StockMoveService service) {
+    StockMoveController(StockMoveService service, StockMovePrint print) {
         this.service = service;
+        this.print = print;
     }
 
     /** Phiếu có ngày trong {@code [from, to]}, lọc theo hướng, trạng thái, kho (đi hoặc đến); không kèm dòng. */
@@ -180,6 +182,16 @@ public class StockMoveController {
         StockMove reversal = service.reverse(
                 id, request == null ? null : request.docDate(), request == null ? null : request.note());
         return created(reversal);
+    }
+
+    /**
+     * Bản in PDF, dựng lúc hỏi (ADR 0075). {@code DELIVERY_NOTE} chỉ cho phiếu xuất bán và không bao giờ có giá; phiếu kho có đơn giá, thành
+     * tiền khi người in được xem giá vốn.
+     */
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(
+            @PathVariable UUID id, @RequestParam(defaultValue = "VOUCHER") StockMovePrint.StockMoveForm form) {
+        return print.pdf(id, form).toResponse();
     }
 
     @GetMapping("/{id}/history")

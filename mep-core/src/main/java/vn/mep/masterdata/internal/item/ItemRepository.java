@@ -1,6 +1,8 @@
 package vn.mep.masterdata.internal.item;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,6 +16,10 @@ public interface ItemRepository extends JpaRepository<Item, UUID>, JpaSpecificat
     boolean existsByCodeIgnoreCase(String code);
 
     Optional<Item> findByCodeIgnoreCase(String code);
+
+    /** Các mặt hàng có mã, viết thường, nằm trong {@code codes}. */
+    @Query("select i from Item i where lower(i.code) in :codes order by i.code")
+    List<Item> findByLowerCodeIn(Collection<String> codes);
 
     /** Nạp và giữ khóa chia sẻ (FOR SHARE): mặt hàng không bị ngừng dùng khi quy đổi đang được thêm vào. */
     @Lock(LockModeType.PESSIMISTIC_READ)

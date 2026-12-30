@@ -42,9 +42,11 @@ public class QuotationController {
     static final String BASE_PATH = "/api/quotations";
 
     private final QuotationService service;
+    private final QuotationPrint print;
 
-    QuotationController(QuotationService service) {
+    QuotationController(QuotationService service, QuotationPrint print) {
         this.service = service;
+        this.print = print;
     }
 
     @GetMapping
@@ -122,6 +124,12 @@ public class QuotationController {
             @Valid @RequestBody(required = false) @Nullable QuotationCommentRequest request) {
         return withETag(
                 service.returnToDraft(id, ETags.parseIfMatch(ifMatch), request == null ? null : request.comment()));
+    }
+
+    /** Bản in PDF, dựng lúc hỏi; chưa duyệt thì có dòng báo bản nháp (ADR 0075). */
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable UUID id) {
+        return print.pdf(id).toResponse();
     }
 
     @GetMapping("/{id}/history")

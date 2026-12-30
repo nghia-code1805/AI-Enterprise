@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.PrintedDocument;
 
 /**
  * API công khai của module <b>Dữ liệu chủ</b>: module khác chỉ được dùng interface này
@@ -75,6 +76,12 @@ public interface MasterDataApi {
     /** Như {@link #customer} cho nhà cung cấp. */
     Optional<PartnerInfo> supplier(UUID supplierId);
 
+    /** Tên, mã số thuế, địa chỉ khách hàng để in, ở mọi trạng thái, không khóa dòng. Không có khách hàng thì rỗng. */
+    Optional<PartnerContact> customerContact(UUID customerId);
+
+    /** Như {@link #customerContact} cho nhà cung cấp. */
+    Optional<PartnerContact> supplierContact(UUID supplierId);
+
     /**
      * Pháp nhân đứng đầu nhánh cây tổ chức chứa {@code orgUnitId}: người bán trên hóa đơn điện tử. Không có đơn vị thì rỗng.
      */
@@ -82,6 +89,15 @@ public interface MasterDataApi {
 
     /** Pháp nhân duy nhất đang hoạt động của doanh nghiệp; chưa có, hoặc có từ hai trở lên, thì rỗng. */
     Optional<LegalEntityInfo> onlyLegalEntity();
+
+    /**
+     * Doanh nghiệp in ở đầu chứng từ của đơn vị {@code orgUnitId} (ADR 0075): pháp nhân đứng đầu nhánh của nó, bộ phận là chính nó. Đơn vị
+     * không thuộc pháp nhân nào thì lấy pháp nhân duy nhất đang hoạt động, không có nữa thì chỉ in tên đơn vị.
+     */
+    PrintedDocument.Issuer issuerOf(UUID orgUnitId);
+
+    /** Địa chỉ của đơn vị, hoặc của cấp trên gần nhất có khai địa chỉ; chưa cấp nào khai thì rỗng. */
+    Optional<String> addressOf(UUID orgUnitId);
 
     /** Tên đơn vị tính ở mọi trạng thái (in trên hóa đơn). Không có đơn vị tính thì rỗng. */
     Optional<String> uomName(UUID uomId);

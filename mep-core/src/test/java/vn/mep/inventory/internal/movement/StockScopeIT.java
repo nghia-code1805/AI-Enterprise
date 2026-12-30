@@ -2,6 +2,7 @@ package vn.mep.inventory.internal.movement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -559,12 +560,34 @@ class StockScopeIT {
         mvc.perform(get("/api/stock-counts/" + a).with(counter))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lines[0].unitCost").value("15000.0000"))
+                .andExpect(jsonPath("$.lines[0].baseUomId").value(uom.toString()))
                 .andExpect(jsonPath("$.lines[0].amount").isEmpty());
         mvc.perform(get("/api/stock-counts/" + a)
                         .with(authentication(
                                 TestPrincipals.user(tenant, UUID.randomUUID(), "inventory.stock-count:read"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lines[0].unitCost").isEmpty());
+    }
+
+    @Test
+    void aNewCountFollowsTheWalkThroughTheWarehouse() {
+        UUID zone = zone(central, "A");
+        UUID second = bin(central, zone, "A-02", 2);
+        UUID first = bin(central, zone, "B-01", 1);
+        // Bàn (TP-02) nhập trước ghế (TP-01); hàng chưa xếp ô đứng cuối dù mã nhỏ hơn.
+        opening(central, chair, "5");
+        openingAt(central, table, "3", second);
+        openingAt(central, chair, "2", second);
+        openingAt(central, table, "1", first);
+
+        StockCount count = at(depot, () -> counts.create(central, DAY, null, List.of()));
+        assertThat(count.sortedLines())
+                .extracting(StockCountLine::getLineNo, StockCountLine::getLocationId, StockCountLine::getItemId)
+                .containsExactly(
+                        tuple(1, first, table),
+                        tuple(2, second, chair),
+                        tuple(3, second, table),
+                        tuple(4, null, chair));
     }
 
     @Test
@@ -664,6 +687,49 @@ class StockScopeIT {
                 .requireId();
         StockMove pending = at(company, () -> moves.submit(id, null));
         return at(company, () -> moves.approve(id, version(pending), null, null));
+    }
+
+    private void openingAt(UUID warehouse, UUID item, String quantity, UUID location) {
+        UUID id = at(
+                        company,
+                        () -> moves.create(new StockMoveService.ManualInput(
+                                MoveType.OPENING,
+                                DAY,
+                                warehouse,
+                                null,
+                                null,
+                                List.of(new StockMoveService.LineInput(
+                                        null,
+                                        item,
+                                        uom,
+                                        new BigDecimal(quantity),
+                                        new BigDecimal("10000"),
+                                        location,
+                                        null,
+                                        null,
+                                        null,
+                                        null)))))
+                .requireId();
+        StockMove pending = at(company, () -> moves.submit(id, null));
+        at(company, () -> moves.approve(id, version(pending), null, null));
+    }
+
+    private UUID zone(UUID warehouse, String code) {
+        return AsTenantUser.call(
+                tenant,
+                () -> locations
+                        .create(warehouse, code, "Khu " + code, LocationType.ZONE, null, null)
+                        .requireId(),
+                "masterdata.location:create");
+    }
+
+    private UUID bin(UUID warehouse, UUID zone, String code, int pickOrder) {
+        return AsTenantUser.call(
+                tenant,
+                () -> locations
+                        .create(warehouse, code, "Ô " + code, LocationType.BIN, zone, pickOrder)
+                        .requireId(),
+                "masterdata.location:create");
     }
 
     private StockMoveService.ManualInput transfer(UUID from, UUID to) {

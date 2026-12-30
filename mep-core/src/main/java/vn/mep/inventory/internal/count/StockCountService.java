@@ -3,6 +3,7 @@ package vn.mep.inventory.internal.count;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -173,7 +174,7 @@ public class StockCountService {
     }
 
     /**
-     * Lập biên bản: chép mọi chỗ còn tồn của kho, hoặc chỉ của {@code itemIds}.
+     * Lập biên bản: chép mọi chỗ còn tồn của kho, hoặc chỉ của {@code itemIds}; dòng xếp theo đường đi trong kho.
      *
      * @throws BusinessException {@code STOCK_COUNT_INVALID}, {@code FORBIDDEN} (kho ngoài phạm vi)
      */
@@ -194,6 +195,7 @@ public class StockCountService {
             throw invalid(List.of(new FieldViolation(
                     "itemIds", "Kho có " + lines.size() + " chỗ để hàng, quá " + MAX_LINES + ": chia theo mặt hàng.")));
         }
+        sortByPlace(warehouseId, lines);
         StockCount saved =
                 counts.saveAndFlush(new StockCount(warehouse.orgUnitId(), docDate, warehouseId, note, lines));
         platform.notifyChange(TOPIC, saved.requireId());
@@ -510,6 +512,22 @@ public class StockCountService {
                     "Tồn đã đổi sau khi lập biên bản. Trả biên bản về nháp, chép lại số hệ thống và đếm lại các dòng này.",
                     changed);
         }
+    }
+
+    /** Theo thứ tự đi trong kho rồi mã hàng, để người đếm đi một vòng là xong; hàng chưa xếp ô đứng cuối. */
+    private void sortByPlace(UUID warehouseId, List<StockCountLine.Content> lines) {
+        Map<UUID, Integer> walk = new HashMap<>();
+        masterData.storageLocations(warehouseId).forEach(place -> walk.put(place.id(), walk.size()));
+        Map<UUID, ItemInfo> items = masterData.items(
+                lines.stream().map(StockCountLine.Content::itemId).distinct().toList());
+        lines.sort(Comparator.<StockCountLine.Content>comparingInt(line -> {
+                    UUID place = line.locationId();
+                    return place == null ? Integer.MAX_VALUE : walk.getOrDefault(place, Integer.MAX_VALUE - 1);
+                })
+                .thenComparing(line -> {
+                    ItemInfo item = items.get(line.itemId());
+                    return item == null ? "" : item.code();
+                }));
     }
 
     /** Tồn theo chỗ để hàng của kho, thứ tự mặt hàng, vị trí, lô. */

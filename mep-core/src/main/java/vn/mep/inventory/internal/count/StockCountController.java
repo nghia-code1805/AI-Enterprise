@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.inventory.internal.CostVisibility;
+import vn.mep.inventory.internal.stock.BaseUnits;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentStatus;
@@ -45,9 +46,11 @@ public class StockCountController {
     static final String BASE_PATH = "/api/stock-counts";
 
     private final StockCountService service;
+    private final BaseUnits units;
 
-    StockCountController(StockCountService service) {
+    StockCountController(StockCountService service, BaseUnits units) {
         this.service = service;
+        this.units = units;
     }
 
     @GetMapping
@@ -172,6 +175,7 @@ public class StockCountController {
                 count.getStatus(),
                 count.getOrgUnitId(),
                 count.getWarehouseId(),
+                count.getNote(),
                 cost ? count.getShortageTotal() : null,
                 cost ? count.getSurplusTotal() : null,
                 Objects.requireNonNull(count.getVersion(), "version"));
@@ -186,6 +190,8 @@ public class StockCountController {
                         .map(user -> user.hasPermission("inventory.stock-count:create"))
                         .orElse(true);
         Map<UUID, String> lotNumbers = service.lotNumbers(count);
+        Map<UUID, UUID> uoms = units.of(
+                count.sortedLines().stream().map(StockCountLine::getItemId).toList());
         return new StockCountView(
                 count.requireId(),
                 count.getDocNo(),
@@ -201,6 +207,7 @@ public class StockCountController {
                                 line.requireId(),
                                 line.getLineNo(),
                                 line.getItemId(),
+                                Objects.requireNonNull(uoms.get(line.getItemId()), "baseUomId"),
                                 line.getLocationId(),
                                 line.getLotId(),
                                 line.getLotId() == null ? null : lotNumbers.get(line.getLotId()),
@@ -247,14 +254,17 @@ public class StockCountController {
             DocumentStatus status,
             UUID orgUnitId,
             UUID warehouseId,
+            @Nullable String note,
             @Nullable BigDecimal shortageTotal,
             @Nullable BigDecimal surplusTotal,
             long version) {}
 
+    /** Số lượng theo {@code baseUomId}. */
     public record StockCountLineView(
             UUID id,
             int lineNo,
             UUID itemId,
+            UUID baseUomId,
             @Nullable UUID locationId,
             @Nullable UUID lotId,
             @Nullable String lotNo,

@@ -544,6 +544,7 @@ export type BinTransferLineRequest = {
 };
 
 export type BinTransferView = {
+    baseUomId: string;
     batchId: string;
     createdAt: string;
     createdBy: string;
@@ -551,6 +552,7 @@ export type BinTransferView = {
     id: string;
     itemId: string;
     lotId: string | null;
+    lotNo: string | null;
     note: string | null;
     quantity: string;
     toLocationId: string | null;
@@ -1061,8 +1063,8 @@ export type CursorPageLedgerBookLine = {
     nextCursor: string | null;
 };
 
-export type CursorPageLotDeviation = {
-    items: Array<LotDeviation>;
+export type CursorPageLotDeviationView = {
+    items: Array<LotDeviationView>;
     nextCursor: string | null;
 };
 
@@ -2425,6 +2427,11 @@ export type ItemBarcodeView = {
     uomId: string;
 };
 
+export type ItemByCodeView = {
+    item: ItemView;
+    uoms: Array<EntityLabel>;
+};
+
 export type ItemCreateRequest = {
     accountingGroup: AccountingGroup | null;
     baseUomId: string;
@@ -2854,7 +2861,8 @@ export type LostHoursSuggestion = {
     hours: string | null;
 };
 
-export type LotDeviation = {
+export type LotDeviationView = {
+    baseUomId: string;
     createdBy: string;
     docDate: string;
     docNo: string | null;
@@ -7242,6 +7250,7 @@ export type StockCountLineRequest = {
 
 export type StockCountLineView = {
     amount: string | null;
+    baseUomId: string;
     countedQuantity: string | null;
     id: string;
     itemId: string;
@@ -7258,6 +7267,7 @@ export type StockCountSummaryView = {
     docDate: string;
     docNo: string | null;
     id: string;
+    note: string | null;
     orgUnitId: string;
     shortageTotal: string | null;
     status: DocumentStatus;
@@ -7337,6 +7347,8 @@ export type StockMoveDetailView = {
     toWarehouseId: string | null;
     warehouseId: string;
 };
+
+export type StockMoveForm = 'VOUCHER' | 'DELIVERY_NOTE';
 
 export type StockMoveFromSourceRequest = {
     docDate: string;
@@ -16670,6 +16682,7 @@ export type List90Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         warehouseId?: string | null;
         itemId?: string | null;
         pageQuery: PageQuery;
@@ -16808,6 +16821,33 @@ export type Create47Responses = {
 };
 
 export type Create47Response = Create47Responses[keyof Create47Responses];
+
+export type ByCodesData = {
+    body?: never;
+    path?: never;
+    query: {
+        codes: Array<string>;
+    };
+    url: '/api/items/by-codes';
+};
+
+export type ByCodesErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type ByCodesError = ByCodesErrors[keyof ByCodesErrors];
+
+export type ByCodesResponses = {
+    /**
+     * OK
+     */
+    200: Array<ItemByCodeView>;
+};
+
+export type ByCodesResponse = ByCodesResponses[keyof ByCodesResponses];
 
 export type Get48Data = {
     body?: never;
@@ -18087,7 +18127,7 @@ export type List88Responses = {
     /**
      * OK
      */
-    200: CursorPageLotDeviation;
+    200: CursorPageLotDeviationView;
 };
 
 export type List88Response = List88Responses[keyof List88Responses];
@@ -23938,6 +23978,33 @@ export type History13Responses = {
 
 export type History13Response = History13Responses[keyof History13Responses];
 
+export type Pdf2Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/purchase-orders/{id}/pdf';
+};
+
+export type Pdf2Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Pdf2Error = Pdf2Errors[keyof Pdf2Errors];
+
+export type Pdf2Responses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type Pdf2Response = Pdf2Responses[keyof Pdf2Responses];
+
 export type ReturnToDraft13Data = {
     body?: PurchaseOrderCommentRequest;
     headers?: {
@@ -24277,6 +24344,33 @@ export type History12Responses = {
 };
 
 export type History12Response = History12Responses[keyof History12Responses];
+
+export type Pdf1Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/quotations/{id}/pdf';
+};
+
+export type Pdf1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Pdf1Error = Pdf1Errors[keyof Pdf1Errors];
+
+export type Pdf1Responses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type Pdf1Response = Pdf1Responses[keyof Pdf1Responses];
 
 export type ReturnToDraft12Data = {
     body?: QuotationCommentRequest;
@@ -29626,6 +29720,35 @@ export type LotChecksResponses = {
 };
 
 export type LotChecksResponse = LotChecksResponses[keyof LotChecksResponses];
+
+export type PdfData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        form?: StockMoveForm;
+    };
+    url: '/api/stock-moves/{id}/pdf';
+};
+
+export type PdfErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type PdfError = PdfErrors[keyof PdfErrors];
+
+export type PdfResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type PdfResponse = PdfResponses[keyof PdfResponses];
 
 export type ReturnToDraft4Data = {
     body?: StockMoveCommentRequest;

@@ -718,7 +718,25 @@ class PlacementIT {
                                         + "\",\"toLocationId\":\"" + c.bin("A-06") + "\",\"quantity\":\"10\"}]}")
                         .with(keeper))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$[0].quantity").value("10.0000"));
+                .andExpect(jsonPath("$[0].quantity").value("10.0000"))
+                .andExpect(jsonPath("$[0].baseUomId").isNotEmpty())
+                .andExpect(jsonPath("$[0].lotNo").isEmpty());
+        mvc.perform(ApiRequests.postJson(
+                                "/api/bin-transfers",
+                                "{\"warehouseId\":\"" + c.main() + "\",\"lines\":[{\"itemId\":\"" + c.milk()
+                                        + "\",\"lotNo\":\"L2\",\"fromLocationId\":\"" + c.bin("A-02")
+                                        + "\",\"toLocationId\":\"" + c.bin("A-05") + "\",\"quantity\":\"1\"}]}")
+                        .with(keeper))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].lotNo").value("L2"));
+        String settings = "/api/item-warehouse-settings?warehouseId=" + c.main() + "&q=";
+        mvc.perform(get(settings + "sua").with(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].itemId").value(c.milk().toString()));
+        mvc.perform(get(settings + "khong co mat hang nay").with(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get("/api/bin-transfers?locationId=" + c.bin("A-06")).with(keeper))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1));

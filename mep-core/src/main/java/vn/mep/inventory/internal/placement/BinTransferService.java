@@ -132,6 +132,20 @@ public class BinTransferService {
         return transfers.page(warehouseId, itemId, locationId, scope.isAll(), warehouses, pageable);
     }
 
+    /** Số lô theo id của các lần chuyển, để hiển thị. */
+    @PreAuthorize("hasAuthority('inventory.bin-transfer:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, String> lotNumbers(List<BinTransfer> shown) {
+        Map<UUID, String> numbers = new HashMap<>();
+        lots.byIds(shown.stream()
+                        .map(BinTransfer::getLotId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList())
+                .forEach((id, lot) -> numbers.put(id, lot.getLotNo()));
+        return numbers;
+    }
+
     /**
      * Chuyển mọi dòng hoặc không dòng nào, theo thứ tự gửi (dòng sau lấy được hàng dòng trước vừa đưa tới).
      *

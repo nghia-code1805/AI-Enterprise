@@ -59,10 +59,18 @@ public class ItemWarehouseSettingService {
     /** Một dòng của tệp nhập: giá trị trống thì giữ điều đã khai. */
     record Merge(UUID warehouseId, UUID itemId, Values values) {}
 
+    /** @param q chữ tìm trong mã, tên mặt hàng (ADR 0072); trống là mọi mặt hàng */
     @PreAuthorize("hasAuthority('inventory.item-setting:read')")
     @Transactional(readOnly = true)
-    public Page<ItemWarehouseSetting> page(@Nullable UUID warehouseId, @Nullable UUID itemId, Pageable pageable) {
-        return settings.page(warehouseId, itemId, pageable);
+    public Page<ItemWarehouseSetting> page(
+            @Nullable String q, @Nullable UUID warehouseId, @Nullable UUID itemId, Pageable pageable) {
+        if (q == null || q.isBlank()) {
+            return settings.page(warehouseId, itemId, true, List.of(), pageable);
+        }
+        List<UUID> matching = masterData.searchItems(q, settings.configuredItems(warehouseId)).stream()
+                .map(ItemInfo::id)
+                .toList();
+        return settings.page(warehouseId, itemId, false, matching, pageable);
     }
 
     @PreAuthorize("hasAuthority('inventory.item-setting:read')")

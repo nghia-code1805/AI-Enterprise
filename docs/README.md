@@ -101,6 +101,7 @@ Hình gốc trong docx: [`spec/images/`](spec/images/) (bản đồ phân hệ, 
 | [0072](adr/0072-tim-theo-chu-va-tra-ten-dung-chung.md) | Tìm theo chữ và tra tên dùng chung (giao diện C1): tham số `q` không phân biệt dấu, một API tra mã và tên theo id, không cài extension |
 | [0073](adr/0073-muc-luc-chung-tu-va-hang-cho-duyet.md) | Mục lục chứng từ và hàng chờ duyệt (giao diện C1): `plt.document_index` do khung chứng từ tự ghi, luật duyệt nằm một chỗ cho cả nút bấm lẫn hàng chờ |
 | [0074](adr/0074-pham-vi-don-vi-khi-xem-va-ghi-chung-tu.md) | Phạm vi đơn vị khi xem và ghi chứng từ (giao diện C1): một luật gồm cả cấp dưới, ngoài phạm vi thì 404, áp dần theo từng đợt màn hình |
+| [0075](adr/0075-in-chung-tu-dung-luc-in-khong-luu.md) | In chứng từ (giao diện C2): PDF dựng lúc in, không lưu; bản nháp có dòng báo trên mỗi trang; không có quyền xem giá thì không có cột giá |
 
 Quyết định mới: chép [0000-template.md](adr/0000-template.md), đánh số tiếp.
 
