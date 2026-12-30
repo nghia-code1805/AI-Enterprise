@@ -32,6 +32,13 @@ public class StockMoveSources {
         }
     }
 
+    /** Mọi nguồn, thứ tự không quan trọng. */
+    public List<StockMoveSource> all() {
+        return byType.values().stream()
+                .flatMap(candidates -> candidates.values().stream())
+                .toList();
+    }
+
     /**
      * Nguồn của loại chứng từ {@code sourceDocType} cho loại phiếu {@code moveType}; {@code moveType} trống được khi nguồn chỉ có một
      * loại phiếu hoặc có loại mặc định ({@link StockMoveSource#isDefault}).

@@ -1,17 +1,21 @@
 package vn.mep.sales.internal.order;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import vn.mep.inventory.CheckPhase;
 import vn.mep.inventory.MoveType;
+import vn.mep.inventory.PendingSource;
 import vn.mep.inventory.PostedLine;
 import vn.mep.inventory.SourceDraft;
 import vn.mep.inventory.StockMoveSource;
@@ -91,7 +95,34 @@ class SalesOrderStockSource implements StockMoveSource {
             lines.add(SourceDraft.Line.ofIssue(
                     line.id(), line.itemId(), line.uomId(), remaining, remainingBase.max(BigDecimal.ZERO)));
         }
-        return new SourceDraft(order.warehouseId(), StockPartnerType.CUSTOMER, order.customerId(), lines);
+        return new SourceDraft(
+                order.warehouseId(),
+                StockPartnerType.CUSTOMER,
+                order.customerId(),
+                lines,
+                new SourceDraft.Origin(Objects.requireNonNull(order.docNo(), "docNo"), order.orgUnitId()));
+    }
+
+    @Override
+    public List<PendingSource> pending(Collection<UUID> warehouseIds, int limit) {
+        return jdbc.sql("""
+                        select o.id, o.doc_no, o.warehouse_id, o.customer_id, o.delivery_date, count(*) as open_lines
+                        from sal.sales_order o join sal.sales_order_line l on l.sales_order_id = o.id
+                        where o.status = 'APPROVED' and o.closed_at is null and o.warehouse_id in (:warehouses)
+                          and l.delivered_quantity < l.base_quantity
+                        group by o.id order by o.delivery_date nulls last, o.doc_no limit :limit
+                        """)
+                .param("warehouses", warehouseIds)
+                .param("limit", limit)
+                .query((rs, row) -> new PendingSource(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("doc_no"),
+                        rs.getObject("warehouse_id", UUID.class),
+                        StockPartnerType.CUSTOMER,
+                        rs.getObject("customer_id", UUID.class),
+                        rs.getObject("delivery_date", LocalDate.class),
+                        rs.getInt("open_lines")))
+                .list();
     }
 
     @Override
@@ -282,12 +313,15 @@ class SalesOrderStockSource implements StockMoveSource {
 
     /** Đầu đơn đọc bằng JDBC; {@code lock} thì {@code FOR UPDATE}. */
     private OrderRow order(UUID orderId, boolean lock) {
-        return jdbc.sql("select id, status, closed_at is not null as closed, customer_id, warehouse_id"
-                        + " from sal.sales_order where id = :id"
-                        + (lock ? " for update" : ""))
+        return jdbc.sql(
+                        "select id, doc_no, org_unit_id, status, closed_at is not null as closed, customer_id, warehouse_id"
+                                + " from sal.sales_order where id = :id"
+                                + (lock ? " for update" : ""))
                 .param("id", orderId)
                 .query((rs, row) -> new OrderRow(
                         rs.getObject("id", UUID.class),
+                        rs.getString("doc_no"),
+                        rs.getObject("org_unit_id", UUID.class),
                         rs.getString("status"),
                         rs.getBoolean("closed"),
                         rs.getObject("customer_id", UUID.class),
@@ -315,7 +349,14 @@ class SalesOrderStockSource implements StockMoveSource {
                 .list();
     }
 
-    private record OrderRow(UUID id, String status, boolean closed, UUID customerId, UUID warehouseId) {}
+    private record OrderRow(
+            UUID id,
+            @Nullable String docNo,
+            UUID orgUnitId,
+            String status,
+            boolean closed,
+            UUID customerId,
+            UUID warehouseId) {}
 
     private record LineRow(
             UUID id,

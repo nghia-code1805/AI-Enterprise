@@ -49,6 +49,7 @@ class MaterialIssueSource extends OrderStockSource {
     public SourceDraft draft(UUID sourceDocId) {
         OrderCounters.OrderRow order = openOrder(sourceDocId);
         return draftOf(
+                order,
                 order.materialWarehouseId(),
                 materials(sourceDocId, BomLineKind.MATERIAL).stream()
                         .map(line -> draftLine(

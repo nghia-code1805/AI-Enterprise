@@ -49,12 +49,19 @@ public class RequisitionController {
     public PageResult<RequisitionSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(defaultValue = "false") boolean awaitingOrder,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new RequisitionService.Filter(q, status, orgUnitId, awaitingOrder),
+                        pageQuery.toPageable()))
                 .map(RequisitionController::summary);
     }
 
@@ -146,6 +153,7 @@ public class RequisitionController {
                 requisition.getOrgUnitId(),
                 requisition.getStatus(),
                 requisition.getDescription(),
+                requisition.getPurchaseOrderId(),
                 Objects.requireNonNull(requisition.getVersion(), "version"));
     }
 
@@ -167,6 +175,7 @@ public class RequisitionController {
                                 line.getNeedDate(),
                                 line.getNote()))
                         .toList(),
+                requisition.getPurchaseOrderId(),
                 Objects.requireNonNull(requisition.getVersion(), "version"));
     }
 
@@ -196,6 +205,7 @@ public class RequisitionController {
             UUID orgUnitId,
             DocumentStatus status,
             String description,
+            @Nullable UUID purchaseOrderId,
             long version) {}
 
     public record RequisitionLineView(
@@ -215,5 +225,6 @@ public class RequisitionController {
             DocumentStatus status,
             String description,
             List<RequisitionLineView> lines,
+            @Nullable UUID purchaseOrderId,
             long version) {}
 }

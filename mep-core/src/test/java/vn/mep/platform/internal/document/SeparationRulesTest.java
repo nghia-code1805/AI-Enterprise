@@ -35,7 +35,7 @@ class SeparationRulesTest {
     }
 
     @Test
-    void workflowLevelBlocksSubmitterAndReturnerButNotEditor() {
+    void workflowLevelBlocksTheSubmitterButNeitherTheEditorNorTheReturner() {
         List<DocumentEvent> history = List.of(
                 event(DocumentAction.EDIT, null, BOB),
                 event(DocumentAction.SUBMIT, null, ALICE),
@@ -45,7 +45,8 @@ class SeparationRulesTest {
         assertThat(SeparationRules.conflicts(SeparationLevel.WORKFLOW, ALICE, history))
                 .containsExactly(DocumentAction.SUBMIT);
         assertThat(SeparationRules.conflicts(SeparationLevel.WORKFLOW, CREATOR, history))
-                .containsExactly(DocumentAction.RETURN);
+                .as("trả về không phải tham gia soạn")
+                .isEmpty();
         assertThat(SeparationRules.conflicts(SeparationLevel.WORKFLOW, BOB, history))
                 .isEmpty();
     }
@@ -67,7 +68,7 @@ class SeparationRulesTest {
                 event(DocumentAction.RETURN, null, ALICE));
 
         assertThat(SeparationRules.conflicts(SeparationLevel.FULL, ALICE, history))
-                .containsExactlyInAnyOrder(DocumentAction.EDIT, DocumentAction.SUBMIT, DocumentAction.RETURN);
+                .containsExactlyInAnyOrder(DocumentAction.EDIT, DocumentAction.SUBMIT);
     }
 
     @Test
@@ -92,9 +93,9 @@ class SeparationRulesTest {
 
         assertThat(SeparationRules.conflicts(SeparationLevel.FULL, ALICE, history))
                 .isEmpty();
-        // Nhưng người đã trả về thì vẫn bị chặn: RETURN tính trên toàn bộ lịch sử.
+        // Người trả về cũng duyệt lại được ở lượt mới.
         assertThat(SeparationRules.conflicts(SeparationLevel.FULL, BOB, history))
-                .containsExactly(DocumentAction.RETURN);
+                .isEmpty();
     }
 
     @Test

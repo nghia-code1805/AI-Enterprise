@@ -64,7 +64,7 @@ record ApprovalVerdict(@Nullable ApprovalBlocker blocker, Set<DocumentAction> co
         if (conflicts.contains(DocumentAction.SUBMIT)) {
             return ApprovalBlocker.SUBMITTED;
         }
-        return conflicts.contains(DocumentAction.RETURN) ? ApprovalBlocker.RETURNED : null;
+        return null;
     }
 
     private static @Nullable ApprovalBlocker flowBlocker(DocumentRef ref, ApproverRoles.Held roles, ApprovalStep step) {
@@ -80,12 +80,10 @@ record ApprovalVerdict(@Nullable ApprovalBlocker blocker, Set<DocumentAction> co
     }
 
     /**
-     * Chỉ vướng việc "đã sửa, trình hoặc trả về", là thứ ngoại lệ của Giám đốc bỏ qua được (ADR 0022), và mọi điều kiện khác đều đạt.
+     * Chỉ vướng việc "đã sửa hoặc trình", là thứ ngoại lệ của Giám đốc bỏ qua được (ADR 0022), và mọi điều kiện khác đều đạt.
      */
     boolean onlyWaivableConflict(DocumentRef ref, ApproverRoles.Held roles) {
-        return (blocker == ApprovalBlocker.EDITED
-                        || blocker == ApprovalBlocker.SUBMITTED
-                        || blocker == ApprovalBlocker.RETURNED)
+        return (blocker == ApprovalBlocker.EDITED || blocker == ApprovalBlocker.SUBMITTED)
                 && flowBlocker(ref, roles, step) == null;
     }
 }

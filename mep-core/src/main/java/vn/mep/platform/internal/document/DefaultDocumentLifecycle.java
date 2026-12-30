@@ -239,7 +239,7 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
         return switch (action) {
             case EDIT -> "Người duyệt đã sửa chứng từ hoặc dòng của nó";
             case SUBMIT -> "Người duyệt đã trình chứng từ này";
-            case RETURN -> "Người duyệt đã trả chứng từ này về nháp";
+            case RETURN -> throw neverConflicts();
             case APPROVE -> "Người duyệt đã duyệt một cấp khác của chứng từ này";
         };
     }
@@ -249,10 +249,14 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
                 .map(action -> switch (action) {
                     case EDIT -> "đã sửa chứng từ";
                     case SUBMIT -> "đã trình chứng từ";
-                    case RETURN -> "đã trả chứng từ về nháp";
+                    case RETURN -> throw neverConflicts();
                     case APPROVE -> "đã duyệt một cấp khác";
                 })
                 .collect(Collectors.joining(", "));
+    }
+
+    private static IllegalStateException neverConflicts() {
+        return new IllegalStateException("Trả về nháp không phải xung đột tách nhiệm (ADR 0022)");
     }
 
     @Override

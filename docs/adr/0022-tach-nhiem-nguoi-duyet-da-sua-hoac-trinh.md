@@ -79,3 +79,11 @@ Các quyết định lúc cài đặt, không đổi quyết định ở trên:
 - Tạo luồng cho loại không có trong danh sách, hoặc đặt ngưỡng tiền ở loại không có giá trị, là `400 MEP-API-VALIDATION`: hai luồng đó không bao giờ chạy.
 - **Cảnh báo** ở `GET /api/approval-flows/coverage` (`FlowCoverage`), chỉ báo, không chặn: khoảng giá trị không luồng nào phủ (`AMOUNT_GAP`), loại bắt buộc mà thiếu luồng (`FLOW_REQUIRED`), luồng không bao giờ được chọn (`FLOW_NEVER_USED`), vai trò của một cấp không có quyền duyệt (`ROLE_CANNOT_APPROVE`), không ai đang hoạt động giữ vai trò đó (`ROLE_WITHOUT_HOLDER`). Luật chọn luồng dùng chung với lúc trình và duyệt (`FlowSelection`).
 - Khoảng giá trị bị hở vẫn duyệt một cấp như trước.
+
+## Cập nhật 2026-12-30: người đã trả về được duyệt lại (giao diện C2, TK-258)
+
+- **Trả về Nháp không còn là xung đột**, ở mọi mức tách nhiệm và mọi loại chứng từ. Trả về là việc của người duyệt và không đổi nội dung, nên người trả về duyệt được ở lượt trình sau.
+- Người trả về mà sau đó **tự sửa** hoặc **tự trình** chứng từ thì vẫn bị chặn, vì đã sửa hoặc đã trình. Người lập, người đã duyệt một cấp khác của lượt hiện tại vẫn bị chặn như cũ.
+- Lý do đổi: luật cũ làm kẹt mọi bộ phận chỉ có một người duyệt. Kho có một thủ kho trả phiếu về để sửa số lượng xong là không ai xác nhận được nữa, trừ khi Giám đốc dùng ngoại lệ.
+- `ApprovalBlocker` bỏ giá trị `RETURNED`. Lịch sử `plt.document_event` vẫn ghi đủ lần trả về và ý kiến kèm theo.
+- Các câu nói "trả về" ở mục Quyết định (bảng mức, mục 4 và 5) và Hệ quả đọc theo mục này.

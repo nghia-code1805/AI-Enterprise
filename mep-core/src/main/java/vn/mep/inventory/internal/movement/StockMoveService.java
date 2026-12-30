@@ -10,11 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,12 +47,15 @@ import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CursorPage;
 import vn.mep.platform.kernel.CursorQuery;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Phiếu kho (ADR 0046, thiết kế GĐ 2 mục 4): lập, sửa, trình, duyệt (duyệt đủ cấp là ghi sổ tồn, {@link StockMovePosting}),
@@ -63,6 +68,11 @@ public class StockMoveService {
 
     /** Chủ đề change feed và loại aggregate của outbox. */
     static final String TOPIC = "inv.stock_move";
+
+    private static final String READ = "inventory.stock-move:read";
+    private static final String CREATE = "inventory.stock-move:create";
+    private static final String UPDATE = "inventory.stock-move:update";
+    private static final String APPROVE = "inventory.stock-move:approve";
 
     private static final int MAX_LINES = 500;
 
@@ -77,6 +87,7 @@ public class StockMoveService {
     private final PlatformApi platform;
     private final StepUp stepUp;
     private final OrgUnitDirectory orgUnits;
+    private final DataScopes scopes;
     private final Clock clock;
 
     StockMoveService(
@@ -91,6 +102,7 @@ public class StockMoveService {
             PlatformApi platform,
             StepUp stepUp,
             OrgUnitDirectory orgUnits,
+            DataScopes scopes,
             Clock clock) {
         this.moves = moves;
         this.posting = posting;
@@ -103,6 +115,7 @@ public class StockMoveService {
         this.platform = platform;
         this.stepUp = stepUp;
         this.orgUnits = orgUnits;
+        this.scopes = scopes;
         this.clock = clock;
     }
 
@@ -197,6 +210,22 @@ public class StockMoveService {
         }
     }
 
+    /**
+     * Điều kiện của danh sách; trống là không lọc.
+     *
+     * @param moveType    nêu thì bỏ qua {@code direction}
+     * @param warehouseId kho đi hoặc kho đến
+     * @param sourceDocId phiếu lập từ chứng từ nguồn này
+     */
+    public record Filter(
+            @Nullable String q,
+            @Nullable MoveDirection direction,
+            @Nullable MoveType moveType,
+            @Nullable DocumentStatus status,
+            @Nullable UUID warehouseId,
+            @Nullable UUID partnerId,
+            @Nullable UUID sourceDocId) {}
+
     /** Phiếu lập tay. */
     public record ManualInput(
             MoveType moveType,
@@ -239,21 +268,38 @@ public class StockMoveService {
 
     @PreAuthorize("hasAuthority('inventory.stock-move:read')")
     @Transactional(readOnly = true)
-    public Page<StockMove> page(
-            LocalDate from,
-            LocalDate to,
-            @Nullable MoveDirection direction,
-            @Nullable DocumentStatus status,
-            @Nullable UUID warehouseId,
-            Pageable pageable) {
+    public Page<StockMove> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
         requireRange(from, to);
-        return moves.page(from, to, direction == null ? null : direction.name(), status, warehouseId, pageable);
+        Specification<StockMove> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        MoveType moveType = filter.moveType();
+        MoveDirection direction = moveType == null ? filter.direction() : moveType.direction();
+        return moves.findAll(
+                inRange.and(visible(scopes.of(READ)))
+                        .and(TextSearch.equal("directionColumn", direction == null ? null : direction.name()))
+                        .and(TextSearch.equal("moveType", moveType == null ? null : moveType.column()))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(atWarehouse(filter.warehouseId()))
+                        .and(TextSearch.equal("partnerId", filter.partnerId()))
+                        .and(TextSearch.equal("sourceDocId", filter.sourceDocId()))
+                        .and(TextSearch.of(filter.q()).in("docNo", "note")),
+                pageable);
+    }
+
+    /** Phiếu của đơn vị trong phạm vi, hoặc có chứng từ nguồn hay kho đến thuộc đơn vị trong phạm vi (ADR 0074). */
+    private static Specification<StockMove> visible(DataScope scope) {
+        Specification<StockMove> own = scope.in("orgUnitId");
+        return own.or(scope.in("relatedOrgUnitId"));
+    }
+
+    private static Specification<StockMove> atWarehouse(@Nullable UUID warehouseId) {
+        Specification<StockMove> from = TextSearch.equal("warehouseId", warehouseId);
+        return from.or(TextSearch.equal("toWarehouseId", warehouseId));
     }
 
     @PreAuthorize("hasAuthority('inventory.stock-move:read')")
     @Transactional(readOnly = true)
     public StockMove get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
     }
 
     /**
@@ -292,7 +338,8 @@ public class StockMoveService {
                         null,
                         null,
                         null,
-                        blankToNull(input.note())),
+                        blankToNull(input.note()),
+                        warehouses.to() == null ? null : warehouses.to().orgUnitId()),
                 lines);
         StockMove saved = moves.saveAndFlush(move);
         platform.notifyChange(TOPIC, saved.requireId());
@@ -317,10 +364,7 @@ public class StockMoveService {
         List<FieldViolation> violations = new ArrayList<>();
         Warehouses warehouses = warehouses(moveType.direction(), draft.warehouseId(), null, violations);
         throwIfAny(violations);
-        masterData.requireWriteScope(
-                "inventory.stock-move:create",
-                warehouses.from().orgUnitId(),
-                "kho " + warehouses.from().code());
+        requireAuthorScope(CREATE, warehouses.from().orgUnitId(), originUnit(draft), warehouses.from());
         List<LineInput> requested = input.lines() == null || input.lines().isEmpty()
                 ? draft.lines().stream()
                         .filter(line -> line.quantity().signum() > 0)
@@ -342,7 +386,8 @@ public class StockMoveService {
                         input.sourceDocId(),
                         draft.partnerType(),
                         draft.partnerId(),
-                        blankToNull(input.note())),
+                        noteOf(input.note(), moveType, draft),
+                        originUnit(draft)),
                 lines);
         StockMove saved = moves.saveAndFlush(move);
         platform.notifyChange(TOPIC, saved.requireId());
@@ -366,7 +411,7 @@ public class StockMoveService {
         if (move.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ sửa được phiếu kho nháp.");
         }
-        requireScope("inventory.stock-move:update", move);
+        requireAuthorScope(UPDATE, move);
         List<FieldViolation> violations = new ArrayList<>();
         String sourceDocType = move.getSourceDocType();
         SourceDraft draft = null;
@@ -381,10 +426,11 @@ public class StockMoveService {
         }
         Warehouses warehouses = warehouses(move.direction(), warehouseId, toWarehouseId, violations);
         throwIfAny(violations);
-        masterData.requireWriteScope(
-                "inventory.stock-move:update",
-                warehouses.from().orgUnitId(),
-                "kho " + warehouses.from().code());
+        UUID relatedUnit = draft == null
+                ? (warehouses.to() == null ? null : warehouses.to().orgUnitId())
+                : originUnit(draft);
+        requireAuthorScope(
+                UPDATE, warehouses.from().orgUnitId(), draft == null ? null : relatedUnit, warehouses.from());
         List<StockMoveLine.Content> lines =
                 resolveLines(move.getMoveType(), input.docDate(), warehouses, draft, input.lines(), violations);
         throwIfAny(violations);
@@ -393,7 +439,8 @@ public class StockMoveService {
                 input.docDate(),
                 warehouses.from().id(),
                 warehouses.to() == null ? null : warehouses.to().id(),
-                blankToNull(input.note()));
+                draft == null ? blankToNull(input.note()) : noteOf(input.note(), move.getMoveType(), draft),
+                relatedUnit);
         move.replaceLines(lines);
         StockMove saved = moves.saveAndFlush(move);
         platform.notifyChange(TOPIC, id);
@@ -413,7 +460,7 @@ public class StockMoveService {
         if (move.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ xóa được phiếu kho nháp.");
         }
-        requireScope("inventory.stock-move:create", move);
+        requireAuthorScope(CREATE, move);
         moves.delete(move);
         moves.flush();
         platform.notifyChange(TOPIC, id);
@@ -428,7 +475,7 @@ public class StockMoveService {
     @Transactional
     public StockMove submit(UUID id, @Nullable String comment) {
         StockMove move = find(id);
-        requireScope("inventory.stock-move:create", move);
+        requireAuthorScope(CREATE, move);
         if (!move.isReversal()) {
             requireUsable(move);
             source(move).ifPresent(source -> {
@@ -459,7 +506,7 @@ public class StockMoveService {
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
         StockMove move = find(id);
         ETags.requireVersion(move, expectedVersion);
-        requireScope("inventory.stock-move:approve", move);
+        requireKeeperScope(move);
         if (move.isReversal()) {
             stepUp.require();
             source(move).ifPresent(source -> source.check(view(move), CheckPhase.REVERSE));
@@ -504,7 +551,7 @@ public class StockMoveService {
     public StockMove returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
         StockMove move = find(id);
         ETags.requireVersion(move, expectedVersion);
-        requireScope("inventory.stock-move:approve", move);
+        requireKeeperScope(move);
         lifecycle.returnToDraft(move, comment);
         StockMove saved = moves.saveAndFlush(move);
         platform.notifyChange(TOPIC, id);
@@ -521,7 +568,7 @@ public class StockMoveService {
     @Transactional
     public StockMove reverse(UUID id, @Nullable LocalDate docDate, @Nullable String note) {
         StockMove original = moves.findForUpdate(id).orElseThrow(() -> notFound(id));
-        requireScope("inventory.stock-move:create", original);
+        requireAuthorScope(CREATE, original);
         if (original.getStatus() != DocumentStatus.POSTED) {
             throw new BusinessException(InventoryErrorCode.NOT_REVERSIBLE, "Chỉ đảo được phiếu kho đã ghi sổ.");
         }
@@ -554,7 +601,7 @@ public class StockMoveService {
     @PreAuthorize("hasAuthority('inventory.stock-move:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Một dòng xuất lấy lô khác lô phải lấy trước. */
@@ -572,7 +619,7 @@ public class StockMoveService {
     @PreAuthorize("hasAuthority('inventory.stock-move:read')")
     @Transactional(readOnly = true)
     public List<LotCheck> lotChecks(UUID id) {
-        StockMove move = find(id);
+        StockMove move = readable(id);
         if (move.getStatus() == DocumentStatus.POSTED) {
             List<LotCheck> recorded = new ArrayList<>();
             for (StockMoveLine line : move.sortedLines()) {
@@ -607,8 +654,17 @@ public class StockMoveService {
     public CursorPage<LotDeviation> lotDeviations(
             LocalDate from, LocalDate to, @Nullable UUID warehouseId, CursorQuery cursor) {
         requireRange(from, to);
+        DataScope scope = scopes.of(READ);
+        Set<UUID> units = scope.units();
         return CursorPage.of(
-                moves.lotDeviations(from, to, warehouseId, cursor.after(), cursor.limitPlusOne()),
+                moves.lotDeviations(
+                        from,
+                        to,
+                        warehouseId,
+                        scope.isAll(),
+                        units == null ? Set.of() : units,
+                        cursor.after(),
+                        cursor.limitPlusOne()),
                 cursor.size(),
                 LotDeviation::lineId);
     }
@@ -1075,10 +1131,69 @@ public class StockMoveService {
         throwIfAny(violations);
     }
 
-    private void requireScope(String permission, StockMove move) {
-        WarehouseInfo warehouse = masterData.warehouse(move.getWarehouseId()).orElse(null);
-        String what = warehouse == null ? "kho của phiếu" : "kho " + warehouse.code();
-        masterData.requireWriteScope(permission, move.getOrgUnitId(), what);
+    /** Để xem: ngoài phạm vi thì như không có (ADR 0074). */
+    private StockMove readable(UUID id) {
+        StockMove move = find(id);
+        DataScope scope = scopes.of(READ);
+        UUID related = move.relatedOrgUnitId();
+        if (!scope.contains(move.getOrgUnitId()) && (related == null || !scope.contains(related))) {
+            throw notFound(id);
+        }
+        return move;
+    }
+
+    /** Xác nhận, trả về: chỉ người của đơn vị giữ kho. */
+    private void requireKeeperScope(StockMove move) {
+        scopes.requireWriteScope(APPROVE, move.getOrgUnitId(), warehouseName(move));
+    }
+
+    /** Lập, sửa, trình, xóa, đảo: người của đơn vị giữ kho, hoặc của đơn vị có chứng từ nguồn (TK-259). */
+    private void requireAuthorScope(String permission, StockMove move) {
+        UUID origin = move.getSourceDocId() == null ? null : move.relatedOrgUnitId();
+        if (origin == null || !scopes.of(permission).contains(origin)) {
+            scopes.requireWriteScope(permission, move.getOrgUnitId(), warehouseName(move));
+        }
+    }
+
+    private void requireAuthorScope(
+            String permission, UUID orgUnitId, @Nullable UUID originUnitId, WarehouseInfo warehouse) {
+        if (originUnitId == null || !scopes.of(permission).contains(originUnitId)) {
+            scopes.requireWriteScope(permission, orgUnitId, "kho " + warehouse.code());
+        }
+    }
+
+    private String warehouseName(StockMove move) {
+        return masterData
+                .warehouse(move.getWarehouseId())
+                .map(warehouse -> "kho " + warehouse.code())
+                .orElse("kho của phiếu");
+    }
+
+    private static @Nullable UUID originUnit(SourceDraft draft) {
+        SourceDraft.Origin origin = draft.origin();
+        return origin == null ? null : origin.orgUnitId();
+    }
+
+    /** Ghi chú để trống thì nói phiếu này là gì, theo chứng từ nào: người xác nhận đọc nó ở danh sách chờ duyệt. */
+    private static @Nullable String noteOf(@Nullable String note, MoveType moveType, SourceDraft draft) {
+        String given = blankToNull(note);
+        SourceDraft.Origin origin = draft.origin();
+        return given != null || origin == null ? given : purpose(moveType) + origin.docNo();
+    }
+
+    private static String purpose(MoveType moveType) {
+        return switch (moveType) {
+            case PURCHASE -> "Nhập mua theo ";
+            case SALES_RETURN -> "Nhập hàng khách trả theo ";
+            case PRODUCTION_RECEIPT -> "Nhập sản phẩm của ";
+            case MATERIAL_RETURN -> "Trả nguyên vật liệu thừa của ";
+            case PRODUCTION_SCRAP -> "Nhập phế liệu của ";
+            case SALES -> "Xuất bán theo ";
+            case OVERHEAD -> "Xuất dùng cho ";
+            case PRODUCTION_ISSUE -> "Xuất nguyên vật liệu cho ";
+            case PURCHASE_RETURN -> "Trả nhà cung cấp theo ";
+            case OPENING, TRANSFER -> "Theo ";
+        };
     }
 
     private Optional<StockMoveSource> source(StockMove move) {

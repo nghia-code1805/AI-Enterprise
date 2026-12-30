@@ -7,11 +7,13 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,8 +35,10 @@ import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.internal.MasterStatus;
 import vn.mep.masterdata.internal.StockReferences;
 import vn.mep.masterdata.internal.currency.CurrencyReader;
+import vn.mep.masterdata.internal.item.ItemSearch;
 import vn.mep.masterdata.internal.item.VatRates;
 import vn.mep.masterdata.internal.org.OrgScope;
+import vn.mep.platform.kernel.DataScope;
 
 /**
  * Cài {@link MasterDataApi} cho module khác: khách hàng, nhà cung cấp có trong tenant hiện tại và đang dùng; ngoại tệ và tỷ giá
@@ -51,6 +55,7 @@ class PartnerDirectory implements MasterDataApi {
 
     private final VatRates vatRates;
     private final StockReferences stock;
+    private final ItemSearch itemSearch;
     private final OrgScope scope;
     private final Clock clock;
 
@@ -59,11 +64,13 @@ class PartnerDirectory implements MasterDataApi {
             CurrencyReader currencies,
             VatRates vatRates,
             StockReferences stock,
+            ItemSearch itemSearch,
             OrgScope scope,
             Clock clock) {
         this.clock = clock;
         this.vatRates = vatRates;
         this.stock = stock;
+        this.itemSearch = itemSearch;
         this.scope = scope;
         this.jdbc = jdbc;
         this.currencies = currencies;
@@ -363,6 +370,24 @@ class PartnerDirectory implements MasterDataApi {
     @Override
     public Optional<LocationInfo> location(UUID locationId) {
         return stock.location(locationId);
+    }
+
+    @Override
+    public Map<UUID, WarehouseInfo> warehouses(Collection<UUID> warehouseIds) {
+        return stock.warehouses(warehouseIds);
+    }
+
+    @Override
+    public List<WarehouseInfo> warehousesWithin(DataScope unitScope) {
+        return stock.warehousesWithin(unitScope);
+    }
+
+    @Override
+    public List<ItemInfo> searchItems(@Nullable String q, Collection<UUID> among) {
+        Map<UUID, ItemInfo> found = stock.items(q == null || q.isBlank() ? among : itemSearch.matching(q, among));
+        return found.values().stream()
+                .sorted(Comparator.comparing(ItemInfo::code))
+                .toList();
     }
 
     @Override

@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -28,18 +29,21 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.ReversalRequest;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.purchasing.SupplierCreditNoteReversalCheck;
 import vn.mep.purchasing.events.PurchaseRevalued;
 import vn.mep.purchasing.events.SupplierCreditNoteRecorded;
 import vn.mep.purchasing.events.SupplierCreditNoteReversed;
 import vn.mep.purchasing.internal.ItemLines;
 import vn.mep.purchasing.internal.PriceAdjustments;
+import vn.mep.purchasing.internal.PurchaseFilters;
 import vn.mep.purchasing.internal.PurchaseReversals;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
 import vn.mep.purchasing.internal.PurchasingLocks;
@@ -68,6 +72,10 @@ public class SupplierCreditNoteService {
 
     static final String TOPIC = "pur.supplier_credit_note";
 
+    private static final String READ = "purchasing.supplier-credit-note:read";
+    private static final String CREATE = "purchasing.supplier-credit-note:create";
+    private static final String APPROVE = "purchasing.supplier-credit-note:approve";
+
     private final SupplierCreditNoteRepository notes;
     private final SupplierInvoiceRepository invoices;
     private final GoodsReceiptLineRepository receiptLines;
@@ -78,6 +86,7 @@ public class SupplierCreditNoteService {
     private final DocumentLifecycle lifecycle;
     private final StepUp stepUp;
     private final Clock clock;
+    private final DataScopes scopes;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
     private final EntityManager entityManager;
@@ -93,6 +102,7 @@ public class SupplierCreditNoteService {
             DocumentLifecycle lifecycle,
             StepUp stepUp,
             Clock clock,
+            DataScopes scopes,
             PlatformApi platform,
             JdbcClient jdbc,
             EntityManager entityManager) {
@@ -106,6 +116,7 @@ public class SupplierCreditNoteService {
         this.lifecycle = lifecycle;
         this.stepUp = stepUp;
         this.clock = clock;
+        this.scopes = scopes;
         this.platform = platform;
         this.jdbc = jdbc;
         this.entityManager = entityManager;
@@ -149,6 +160,14 @@ public class SupplierCreditNoteService {
         }
     }
 
+    /** Điều kiện của danh sách; trống là không lọc. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable UUID supplierId,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID supplierInvoiceId) {}
+
     /** Phần đã giảm của một dòng hóa đơn, tính các chứng từ còn hiệu lực. */
     private record Credited(BigDecimal quantity, BigDecimal amount, BigDecimal vatAmount) {
 
@@ -157,19 +176,16 @@ public class SupplierCreditNoteService {
 
     @PreAuthorize("hasAuthority('purchasing.supplier-credit-note:read')")
     @Transactional(readOnly = true)
-    public Page<SupplierCreditNote> page(
-            LocalDate from,
-            LocalDate to,
-            @Nullable DocumentStatus status,
-            @Nullable UUID supplierInvoiceId,
-            Pageable pageable) {
-        if (from.isAfter(to)) {
-            throw new BusinessException(
-                    CommonErrorCode.INVALID_PARAMETER,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
-        }
-        Page<SupplierCreditNote> page = notes.search(from, to, status, supplierInvoiceId, pageable);
+    public Page<SupplierCreditNote> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
+        Specification<SupplierCreditNote> inRange = PurchaseFilters.dated(from, to);
+        Page<SupplierCreditNote> page = notes.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("supplierId", filter.supplierId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("supplierInvoiceId", filter.supplierInvoiceId()))
+                        .and(TextSearch.of(filter.q()).in("docNo", "invoiceNo", "description")),
+                pageable);
         Map<UUID, UUID> reversed = new HashMap<>();
         notes.findByReversalOfIdIn(page.map(SupplierCreditNote::requireId).getContent())
                 .forEach(reversal ->
@@ -181,7 +197,7 @@ public class SupplierCreditNoteService {
     @PreAuthorize("hasAuthority('purchasing.supplier-credit-note:read')")
     @Transactional(readOnly = true)
     public SupplierCreditNote get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
     }
 
     /** @throws BusinessException {@code CREDIT_NOTE_INVALID}, {@code CREDIT_EXCEEDS_INVOICE} */
@@ -190,6 +206,7 @@ public class SupplierCreditNoteService {
     public SupplierCreditNote create(NoteContent content) {
         SupplierInvoice invoice =
                 usableInvoice(invoices.findById(content.supplierInvoiceId()).orElse(null));
+        requireScope(CREATE, invoice.getOrgUnitId());
         SupplierCreditNote.Header header = header(content, invoice, null);
         SupplierCreditNote saved = notes.saveAndFlush(new SupplierCreditNote(
                 content.kind(),
@@ -207,6 +224,7 @@ public class SupplierCreditNoteService {
     @Transactional
     public SupplierCreditNote update(UUID id, long expectedVersion, NoteContent content) {
         SupplierCreditNote note = notes.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, note.getOrgUnitId());
         ETags.requireVersion(note, expectedVersion + 1);
         requireDraft(note);
         if (note.getReversalOfId() != null) {
@@ -234,7 +252,7 @@ public class SupplierCreditNoteService {
     @PreAuthorize("hasAuthority('purchasing.supplier-credit-note:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        SupplierCreditNote note = find(id);
+        SupplierCreditNote note = writable(id, CREATE);
         ETags.requireVersion(note, expectedVersion);
         requireDraft(note);
         notes.delete(note);
@@ -247,6 +265,7 @@ public class SupplierCreditNoteService {
     @Transactional
     public SupplierCreditNote submit(UUID id, @Nullable String comment) {
         SupplierCreditNote note = notes.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, note.getOrgUnitId());
         requireDraft(note);
         UUID original = note.getReversalOfId();
         if (original != null) {
@@ -273,7 +292,7 @@ public class SupplierCreditNoteService {
     @Transactional
     public SupplierCreditNote approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        SupplierCreditNote note = find(id);
+        SupplierCreditNote note = writable(id, APPROVE);
         ETags.requireVersion(note, expectedVersion);
         UUID original = note.getReversalOfId();
         if (original != null) {
@@ -309,7 +328,7 @@ public class SupplierCreditNoteService {
     @PreAuthorize("hasAuthority('purchasing.supplier-credit-note:approve')")
     @Transactional
     public SupplierCreditNote returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        SupplierCreditNote note = find(id);
+        SupplierCreditNote note = writable(id, APPROVE);
         ETags.requireVersion(note, expectedVersion);
         lifecycle.returnToDraft(note, comment);
         SupplierCreditNote saved = notes.saveAndFlush(note);
@@ -326,6 +345,7 @@ public class SupplierCreditNoteService {
     @Transactional
     public SupplierCreditNote reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         SupplierCreditNote original = notes.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, original.getOrgUnitId());
         ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
         requireReversible(original);
         notes.findByReversalOfId(id).ifPresent(existing -> {
@@ -343,7 +363,7 @@ public class SupplierCreditNoteService {
     @PreAuthorize("hasAuthority('purchasing.supplier-credit-note:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Duyệt một cấp của phiếu đảo, đòi đăng nhập hai lớp ở mọi cấp. */
@@ -725,6 +745,26 @@ public class SupplierCreditNoteService {
 
     private SupplierCreditNote find(UUID id) {
         return notes.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    /** Để xem: ngoài phạm vi của quyền xem thì như không có (ADR 0074). */
+    private SupplierCreditNote readable(UUID id) {
+        SupplierCreditNote note = find(id);
+        if (!scopes.of(READ).contains(note.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return note;
+    }
+
+    /** Để ghi: ngoài phạm vi của {@code permission} thì 403. */
+    private SupplierCreditNote writable(UUID id, String permission) {
+        SupplierCreditNote note = find(id);
+        requireScope(permission, note.getOrgUnitId());
+        return note;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "chứng từ giảm công nợ");
     }
 
     private SupplierCreditNote loaded(SupplierCreditNote note) {

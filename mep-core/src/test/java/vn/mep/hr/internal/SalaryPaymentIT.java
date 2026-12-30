@@ -439,15 +439,9 @@ class SalaryPaymentIT {
                         paying),
                 APPROVER);
         Reply again = submit(returned);
-        assertThat(approve(again).text("code"))
-                .as("người đã trả về không duyệt chính phiếu đó")
-                .isEqualTo("MEP-PLT-SEPARATION-VIOLATION");
-        Reply paid = call(
-                UUID.randomUUID(),
-                withMatch(postJson(PAYMENTS + "/" + again.text("id") + "/approve", "{}"), again),
-                APPROVER);
+        Reply paid = approve(again);
         assertThat(paid.text("status"))
-                .as("trình lại thì chụp tài khoản mới: " + paid.body())
+                .as("trình lại thì chụp tài khoản mới, người đã trả về duyệt được: " + paid.body())
                 .isEqualTo("APPROVED");
     }
 

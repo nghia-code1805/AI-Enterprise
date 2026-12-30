@@ -18,7 +18,7 @@ public enum DocumentErrorCode implements ErrorCode {
     SELF_APPROVAL("MEP-PLT-SELF-APPROVAL", 403, "Người lập không được tự duyệt chứng từ"),
 
     /**
-     * Người duyệt đã sửa, trình hoặc trả về chứng từ này, hoặc đã duyệt một cấp khác của nó (ADR 0022); cũng dùng khi gửi
+     * Người duyệt đã sửa hoặc trình chứng từ này, hoặc đã duyệt một cấp khác của nó (ADR 0022); cũng dùng khi gửi
      * kèm ngoại lệ tách nhiệm mà không đủ điều kiện (tính năng đang tắt, thiếu quyền, thiếu lý do).
      */
     SEPARATION_VIOLATION(

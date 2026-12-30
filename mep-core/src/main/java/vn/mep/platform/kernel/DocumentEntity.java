@@ -142,6 +142,14 @@ public abstract class DocumentEntity extends TenantEntity {
      */
     public abstract String permissionBase();
 
+    /**
+     * Đơn vị khác cũng xem được chứng từ (ADR 0074), như đơn vị của đơn bán với phiếu xuất ở kho tổng; {@code null} khi không có. Duyệt và
+     * trả về vẫn chỉ theo {@link #getOrgUnitId()}.
+     */
+    public @Nullable UUID relatedOrgUnitId() {
+        return null;
+    }
+
     /** Diễn giải ngắn cho danh sách chung; {@code null} khi loại chứng từ không có. */
     public @Nullable String documentSummary() {
         return null;
@@ -191,7 +199,7 @@ public abstract class DocumentEntity extends TenantEntity {
     public abstract Object contentForHash();
 
     /**
-     * Mức tách nhiệm khi duyệt chứng từ này (ADR 0022). Mặc định {@link SeparationLevel#FULL}: người đã trình, trả về, sửa
+     * Mức tách nhiệm khi duyệt chứng từ này (ADR 0022). Mặc định {@link SeparationLevel#FULL}: người đã trình, sửa
      * hay duyệt một cấp khác của chứng từ không được duyệt. Loại chứng từ không liên quan tiền, kho, sổ sách ghi đè bằng
      * mức thấp hơn.
      */

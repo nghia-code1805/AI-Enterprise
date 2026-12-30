@@ -652,7 +652,6 @@
           "OTHER_LEVEL",
           "EDITED",
           "SUBMITTED",
-          "RETURNED",
           "FLOW_MISSING",
           "ROLE"
         ],
@@ -1662,6 +1661,56 @@
           "NO_PERMISSION"
         ],
         "type" : "string"
+      },
+      "AwaitingInvoiceView" : {
+        "properties" : {
+          "lines" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "oldest" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "receipts" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "supplierId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "lines",
+          "oldest",
+          "orgUnitId",
+          "receipts",
+          "supplierId"
+        ],
+        "type" : "object"
+      },
+      "AwaitingInvoicesView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AwaitingInvoiceView"
+            },
+            "type" : "array"
+          },
+          "more" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "items",
+          "more"
+        ],
+        "type" : "object"
       },
       "BankAutoMatchRemaining" : {
         "properties" : {
@@ -8866,6 +8915,23 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "unitPrice" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "vatCategory" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/VatCategory"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "warehouseId" : {
             "format" : "uuid",
             "type" : "string"
@@ -8889,6 +8955,8 @@
           "state",
           "stockMoveId",
           "stockMoveLineId",
+          "unitPrice",
+          "vatCategory",
           "warehouseId"
         ],
         "type" : "object"
@@ -23461,6 +23529,43 @@
         ],
         "type" : "object"
       },
+      "PostableAccountListView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PostableAccountView"
+            },
+            "type" : "array"
+          },
+          "more" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "items",
+          "more"
+        ],
+        "type" : "object"
+      },
+      "PostableAccountView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "detail",
+          "name"
+        ],
+        "type" : "object"
+      },
       "PostingEventIgnoreRequest" : {
         "properties" : {
           "reason" : {
@@ -25616,6 +25721,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "receiptProgress" : {
+            "$ref" : "#/components/schemas/ReceiptProgress"
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -25647,6 +25755,7 @@
           "id",
           "openingRef",
           "orgUnitId",
+          "receiptProgress",
           "status",
           "supplierId",
           "totalAmount",
@@ -25717,6 +25826,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "receiptProgress" : {
+            "$ref" : "#/components/schemas/ReceiptProgress"
+          },
           "requisitionId" : {
             "format" : "uuid",
             "type" : [
@@ -25773,6 +25885,7 @@
           "lines",
           "openingRef",
           "orgUnitId",
+          "receiptProgress",
           "requisitionId",
           "rfqId",
           "status",
@@ -26306,6 +26419,14 @@
           "settleDocType"
         ],
         "type" : "object"
+      },
+      "ReceiptProgress" : {
+        "enum" : [
+          "NONE",
+          "PARTIAL",
+          "FULL"
+        ],
+        "type" : "string"
       },
       "ReceiptReverseRequest" : {
         "properties" : {
@@ -26969,6 +27090,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "purchaseOrderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -26983,6 +27111,7 @@
           "docNo",
           "id",
           "orgUnitId",
+          "purchaseOrderId",
           "status",
           "version"
         ],
@@ -27017,6 +27146,13 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "purchaseOrderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -27032,6 +27168,7 @@
           "id",
           "lines",
           "orgUnitId",
+          "purchaseOrderId",
           "status",
           "version"
         ],
@@ -33725,6 +33862,27 @@
           "moveType" : {
             "$ref" : "#/components/schemas/MoveType"
           },
+          "orgUnitId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "partnerId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerType" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/StockPartnerType"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "reversalOfId" : {
             "format" : "uuid",
             "type" : [
@@ -33748,6 +33906,12 @@
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
+          "summary" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "toWarehouseId" : {
             "format" : "uuid",
             "type" : [
@@ -33766,10 +33930,14 @@
           "docNo",
           "id",
           "moveType",
+          "orgUnitId",
+          "partnerId",
+          "partnerType",
           "reversalOfId",
           "sourceDocId",
           "sourceDocType",
           "status",
+          "summary",
           "toWarehouseId",
           "warehouseId"
         ],
@@ -33827,6 +33995,120 @@
           "SUPPLIER"
         ],
         "type" : "string"
+      },
+      "StockWorkItemView" : {
+        "properties" : {
+          "direction" : {
+            "$ref" : "#/components/schemas/MoveDirection"
+          },
+          "dueOn" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "moveType" : {
+            "$ref" : "#/components/schemas/MoveType"
+          },
+          "moves" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StockWorkMoveView"
+            },
+            "type" : "array"
+          },
+          "openLines" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "partnerId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerType" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/StockPartnerType"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "sourceDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sourceDocNo" : {
+            "type" : "string"
+          },
+          "sourceDocType" : {
+            "type" : "string"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "direction",
+          "dueOn",
+          "moveType",
+          "moves",
+          "openLines",
+          "partnerId",
+          "partnerType",
+          "sourceDocId",
+          "sourceDocNo",
+          "sourceDocType",
+          "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "StockWorkMoveView" : {
+        "properties" : {
+          "createdBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          }
+        },
+        "required" : [
+          "createdBy",
+          "id",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "StockWorkView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StockWorkItemView"
+            },
+            "type" : "array"
+          },
+          "more" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "items",
+          "more"
+        ],
+        "type" : "object"
       },
       "SuggestedPriceView" : {
         "properties" : {
@@ -46437,7 +46719,7 @@
     },
     "/api/deferred-expenses" : {
       "get" : {
-        "operationId" : "list_96",
+        "operationId" : "list_97",
         "parameters" : [
           {
             "in" : "query",
@@ -46590,7 +46872,7 @@
     },
     "/api/delivery-lines" : {
       "get" : {
-        "operationId" : "list_95",
+        "operationId" : "list_96",
         "parameters" : [
           {
             "in" : "query",
@@ -49595,7 +49877,7 @@
     },
     "/api/fiscal-periods" : {
       "get" : {
-        "operationId" : "list_94",
+        "operationId" : "list_95",
         "parameters" : [
           {
             "in" : "query",
@@ -49837,7 +50119,7 @@
     },
     "/api/fixed-assets" : {
       "get" : {
-        "operationId" : "list_93",
+        "operationId" : "list_94",
         "parameters" : [
           {
             "in" : "query",
@@ -51650,7 +51932,7 @@
     },
     "/api/income-tax-summaries" : {
       "get" : {
-        "operationId" : "list_92",
+        "operationId" : "list_93",
         "parameters" : [
           {
             "in" : "query",
@@ -52095,7 +52377,7 @@
     },
     "/api/inspections" : {
       "get" : {
-        "operationId" : "list_91",
+        "operationId" : "list_92",
         "parameters" : [
           {
             "in" : "query",
@@ -52451,7 +52733,7 @@
     },
     "/api/integration-jobs" : {
       "get" : {
-        "operationId" : "list_90",
+        "operationId" : "list_91",
         "parameters" : [
           {
             "in" : "query",
@@ -52815,7 +53097,7 @@
     },
     "/api/item-warehouse-settings" : {
       "get" : {
-        "operationId" : "list_89",
+        "operationId" : "list_90",
         "parameters" : [
           {
             "in" : "query",
@@ -53638,7 +53920,7 @@
     },
     "/api/journal-entries" : {
       "get" : {
-        "operationId" : "list_88",
+        "operationId" : "list_89",
         "parameters" : [
           {
             "in" : "query",
@@ -55492,7 +55774,7 @@
     },
     "/api/lot-deviations" : {
       "get" : {
-        "operationId" : "list_87",
+        "operationId" : "list_88",
         "parameters" : [
           {
             "in" : "query",
@@ -56780,7 +57062,7 @@
     },
     "/api/mrp-suggestions" : {
       "get" : {
-        "operationId" : "list_86",
+        "operationId" : "list_87",
         "parameters" : [
           {
             "in" : "query",
@@ -59403,7 +59685,7 @@
     },
     "/api/operator/account-requests" : {
       "get" : {
-        "operationId" : "list_85",
+        "operationId" : "list_86",
         "parameters" : [
           {
             "in" : "query",
@@ -63391,6 +63673,73 @@
         ]
       }
     },
+    "/api/postable-accounts" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "prefixes",
+            "required" : false,
+            "schema" : {
+              "default" : [ ],
+              "items" : {
+                "type" : "string"
+              },
+              "type" : "array"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "on",
+            "required" : false,
+            "schema" : {
+              "format" : "date",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostableAccountListView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "postable-account-controller"
+        ]
+      }
+    },
     "/api/posting-events" : {
       "get" : {
         "operationId" : "listPostingEvents",
@@ -65536,10 +65885,78 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "warehouseId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "requisitionId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "awaitingReceipt",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
             }
           },
           {
@@ -66724,7 +67141,7 @@
     },
     "/api/receipt-lines" : {
       "get" : {
-        "operationId" : "list_84",
+        "operationId" : "list_85",
         "parameters" : [
           {
             "in" : "query",
@@ -66773,6 +67190,36 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResultGoodsReceiptLineView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "goods-receipt-line-controller"
+        ]
+      }
+    },
+    "/api/receipt-lines/awaiting-invoice" : {
+      "get" : {
+        "operationId" : "awaitingInvoices",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AwaitingInvoicesView"
                 }
               }
             },
@@ -68709,10 +69156,42 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "awaitingOrder",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
             }
           },
           {
@@ -69155,10 +69634,45 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/RfqStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "requisitionId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -75333,6 +75847,17 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "itemId",
             "required" : false,
             "schema" : {
@@ -75420,6 +75945,17 @@
             "schema" : {
               "format" : "date",
               "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -76074,6 +76610,17 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "itemId",
             "required" : false,
             "schema" : {
@@ -76177,10 +76724,29 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "direction",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/MoveDirection"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "moveType",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MoveType"
             }
           },
           {
@@ -76194,6 +76760,30 @@
           {
             "in" : "query",
             "name" : "warehouseId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "sourceDocId",
             "required" : false,
             "schema" : {
               "format" : "uuid",
@@ -76771,6 +77361,58 @@
         ]
       }
     },
+    "/api/stock-work" : {
+      "get" : {
+        "operationId" : "list_84",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "direction",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MoveDirection"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "warehouseId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockWorkView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "stock-work-controller"
+        ]
+      }
+    },
     "/api/supplier-credit-notes" : {
       "get" : {
         "operationId" : "list_12",
@@ -76795,10 +77437,45 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -77322,10 +77999,65 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "kind",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/SupplierInvoiceKind"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "purchaseOrderId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {

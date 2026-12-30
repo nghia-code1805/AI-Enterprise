@@ -96,7 +96,11 @@ public class DocumentApprovalService {
         }
         DocumentRef ref = DefaultDocumentLifecycle.refOf(document);
         Map<String, DataScope> held = scopes.of(Set.of(type.readPermission(), type.approvePermission()));
-        if (held.values().stream().noneMatch(scope -> scope.contains(ref.orgUnitId()))) {
+        UUID related = document.relatedOrgUnitId();
+        DataScope readable = held.get(type.readPermission());
+        boolean visible = held.values().stream().anyMatch(scope -> scope.contains(ref.orgUnitId()))
+                || (related != null && readable != null && readable.contains(related));
+        if (!visible) {
             throw notFound();
         }
         List<DocumentEvent> history = events.history(documentType, documentId);

@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,6 +37,9 @@ public class Requisition extends DocumentEntity {
 
     @OneToMany(mappedBy = "requisition", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RequisitionLine> lines = new ArrayList<>();
+
+    @Transient
+    private @Nullable UUID purchaseOrderId;
 
     protected Requisition() {
         this.description = "";
@@ -78,6 +82,15 @@ public class Requisition extends DocumentEntity {
                 "lines",
                 sortedLines().stream().map(RequisitionLine::contentForHash).toList());
         return content;
+    }
+
+    /** Đơn mua lập từ đề nghị này; service điền khi trả ra ngoài, không phải cột. */
+    public @Nullable UUID getPurchaseOrderId() {
+        return purchaseOrderId;
+    }
+
+    void showPurchaseOrder(@Nullable UUID orderId) {
+        this.purchaseOrderId = orderId;
     }
 
     public String getDescription() {

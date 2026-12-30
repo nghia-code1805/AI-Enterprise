@@ -38,7 +38,7 @@ Nguồn: mục 1 (nguyên tắc 5), 9.4 (quy tắc kỹ thuật), 10 (phân quy�
 
 - **Ai đặt `POSTED` cho chứng từ nghiệp vụ:** accounting không được gọi ngược sửa dữ liệu nghiệp vụ, còn module nghiệp vụ không được phụ thuộc accounting. Cần chọn cơ chế (ví dụ đảo phụ thuộc: module nghiệp vụ khai báo interface "đánh dấu đã ghi sổ" ở API của mình, accounting gọi qua đó; hoặc trạng thái ghi sổ chỉ nằm ở phía kế toán) và ghi ADR.
 - Định dạng số chứng từ đã chốt (ADR 0025): `<mã>-<năm>-<6 chữ số>`, liên tục không hở, năm theo ngày chứng từ. Test dùng bộ cấp số thật; chứng từ mẫu khai mã `SV`.
-- Tách nhiệm người duyệt (người đã sửa, trình, trả về hoặc duyệt cấp khác không được duyệt; ngoại lệ Giám đốc) và duyệt nhiều cấp theo hạn mức đã làm ở khung (ADR 0022): module nghiệp vụ chỉ khai `separationLevel()`, `approvalAmount()` và `DocumentLine` cho dòng con. Bước duyệt trung gian không đổi `version` của gốc nên `ETag` chỉ đổi khi duyệt xong cấp cuối (giới hạn đã biết, ghi ở ADR 0022).
+- Tách nhiệm người duyệt (người đã sửa, trình hoặc duyệt cấp khác không được duyệt; người chỉ trả về thì được; ngoại lệ Giám đốc) và duyệt nhiều cấp theo hạn mức đã làm ở khung (ADR 0022): module nghiệp vụ chỉ khai `separationLevel()`, `approvalAmount()` và `DocumentLine` cho dòng con. Bước duyệt trung gian không đổi `version` của gốc nên `ETag` chỉ đổi khi duyệt xong cấp cuối (giới hạn đã biết, ghi ở ADR 0022).
 
 ## Test bắt buộc
 

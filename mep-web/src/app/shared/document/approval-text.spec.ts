@@ -38,7 +38,6 @@ describe('câu trạng thái duyệt', () => {
     ['SELF', 'Bạn lập'],
     ['EDITED', 'Bạn đã sửa'],
     ['SUBMITTED', 'Bạn đã gửi duyệt'],
-    ['RETURNED', 'Bạn từng trả'],
     ['OTHER_LEVEL', 'Bạn đã duyệt một cấp khác'],
     ['SCOPE', 'ngoài phạm vi duyệt'],
     ['FLOW_MISSING', 'Chưa có luồng duyệt'],

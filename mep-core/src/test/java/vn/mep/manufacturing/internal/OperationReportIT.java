@@ -360,7 +360,7 @@ class OperationReportIT {
         ProductionOrder order = openOrder(p, "100");
         OperationReport report =
                 submit(p, DAY, "1", line(cut(order), p.an(), "50"), line(assemble(order), p.an(), "50"));
-        // Người trả về không duyệt lại được chính phiếu đó (ADR 0022): một người duyệt khác trả về.
+        // Một người duyệt khác trả về để sửa lại dòng.
         OperationReport draft = as(
                 p,
                 UUID.randomUUID(),

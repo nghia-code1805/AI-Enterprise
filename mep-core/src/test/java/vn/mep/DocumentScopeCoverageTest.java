@@ -42,18 +42,10 @@ class DocumentScopeCoverageTest {
             "PAYROLL",
             "PRODUCTION_ORDER",
             "PROFIT_TRANSFER",
-            "PURCHASE_ORDER",
             "RECEIPT",
-            "REQUISITION",
             "SALARY_ADVANCE",
             "SALES_INVOICE",
             "SALES_RETURN",
-            "STOCK_COUNT",
-            "STOCK_ISSUE",
-            "STOCK_RECEIPT",
-            "STOCK_TRANSFER",
-            "SUPPLIER_CREDIT_NOTE",
-            "SUPPLIER_INVOICE",
             "TIMESHEET",
             "VAT_DEDUCTION_RUN");
 

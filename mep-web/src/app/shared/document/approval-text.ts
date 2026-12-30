@@ -4,7 +4,6 @@ const BLOCKED: Readonly<Partial<Record<ApprovalBlocker, string>>> = {
   SELF: 'Bạn lập chứng từ này nên cần một người khác duyệt.',
   EDITED: 'Bạn đã sửa chứng từ này nên cần một người khác duyệt.',
   SUBMITTED: 'Bạn đã gửi duyệt chứng từ này nên cần một người khác duyệt.',
-  RETURNED: 'Bạn từng trả chứng từ này về nháp nên cần một người khác duyệt.',
   OTHER_LEVEL: 'Bạn đã duyệt một cấp khác của chứng từ này nên cấp này cần một người khác.',
   SCOPE: 'Chứng từ thuộc đơn vị nằm ngoài phạm vi duyệt của bạn.',
   FLOW_MISSING: 'Chưa có luồng duyệt nào khớp chứng từ này. Hãy báo quản trị doanh nghiệp.',

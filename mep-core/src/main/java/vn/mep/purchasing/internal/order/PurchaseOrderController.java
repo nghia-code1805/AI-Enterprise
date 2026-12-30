@@ -55,13 +55,24 @@ public class PurchaseOrderController {
     public PageResult<PurchaseOrderSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable UUID supplierId,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID warehouseId,
+            @RequestParam(required = false) @Nullable UUID requisitionId,
+            @RequestParam(defaultValue = "false") boolean awaitingReceipt,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
         boolean price = PriceVisibility.visible();
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new PurchaseOrderService.Filter(
+                                q, status, supplierId, orgUnitId, warehouseId, requisitionId, awaitingReceipt),
+                        pageQuery.toPageable()))
                 .map(order -> summary(order, price));
     }
 
@@ -191,6 +202,7 @@ public class PurchaseOrderController {
                 order.getDescription(),
                 shown(order.getTotalAmount(), price),
                 order.isClosed(),
+                order.getReceiptProgress(),
                 Objects.requireNonNull(order.getVersion(), "version"));
     }
 
@@ -213,6 +225,7 @@ public class PurchaseOrderController {
                 order.getClosedAt(),
                 order.getClosedBy(),
                 order.getCloseReason(),
+                order.getReceiptProgress(),
                 order.sortedLines().stream()
                         .map(line -> new PurchaseOrderLineView(
                                 line.requireId(),
@@ -278,6 +291,7 @@ public class PurchaseOrderController {
             String description,
             @Nullable BigDecimal totalAmount,
             boolean closed,
+            ReceiptProgress receiptProgress,
             long version) {}
 
     public record PurchaseOrderLineView(
@@ -315,6 +329,7 @@ public class PurchaseOrderController {
             @Nullable Instant closedAt,
             @Nullable UUID closedBy,
             @Nullable String closeReason,
+            ReceiptProgress receiptProgress,
             List<PurchaseOrderLineView> lines,
             long version) {}
 }

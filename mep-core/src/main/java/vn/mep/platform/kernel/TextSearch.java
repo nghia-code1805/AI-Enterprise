@@ -76,6 +76,14 @@ public final class TextSearch {
         };
     }
 
+    /**
+     * Mẫu {@code like} của từng từ, chưa bỏ dấu, cho truy vấn viết tay: {@code plt.fold(cột) like all (array(select plt.fold(p) from
+     * unnest(:mẫu) p))}. Rỗng là không tìm, và điều kiện đó đúng với mọi dòng.
+     */
+    public String[] patterns() {
+        return words.stream().map(word -> "%" + escaped(word) + "%").toArray(String[]::new);
+    }
+
     /** Điều kiện {@code attribute = value}; {@code value} null là không lọc. */
     public static <T> Specification<T> equal(String attribute, @Nullable Object value) {
         return (root, query, cb) -> value == null ? cb.conjunction() : cb.equal(root.get(attribute), value);

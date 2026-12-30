@@ -161,8 +161,7 @@ class ApprovalInboxIT {
         seen.addAll(compare("luồng riêng đã ngừng", exceptional, people));
 
         // Đủ mọi lý do mới chứng tỏ phép so ở trên không rỗng.
-        assertThat(seen)
-                .contains("null", "SELF", "EDITED", "SUBMITTED", "RETURNED", "OTHER_LEVEL", "ROLE", "FLOW_MISSING");
+        assertThat(seen).contains("null", "SELF", "EDITED", "SUBMITTED", "OTHER_LEVEL", "ROLE", "FLOW_MISSING");
     }
 
     /** So ba nơi cho từng người; trả các lý do đã gặp. */
@@ -182,7 +181,7 @@ class ApprovalInboxIT {
             if (refusal != null) {
                 String expected = switch (String.valueOf(state.blockedReason())) {
                     case "SELF" -> "MEP-PLT-SELF-APPROVAL";
-                    case "EDITED", "SUBMITTED", "RETURNED", "OTHER_LEVEL" -> "MEP-PLT-SEPARATION-VIOLATION";
+                    case "EDITED", "SUBMITTED", "OTHER_LEVEL" -> "MEP-PLT-SEPARATION-VIOLATION";
                     case "ROLE" -> "MEP-PLT-APPROVER-NOT-ELIGIBLE";
                     default -> "MEP-PLT-APPROVAL-FLOW-MISSING";
                 };

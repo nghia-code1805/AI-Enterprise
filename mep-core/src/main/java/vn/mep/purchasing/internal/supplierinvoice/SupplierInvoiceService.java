@@ -1,10 +1,16 @@
 package vn.mep.purchasing.internal.supplierinvoice;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -12,10 +18,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -28,6 +37,8 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -35,6 +46,7 @@ import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.ReversalRequest;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.purchasing.SupplierInvoiceReversalCheck;
 import vn.mep.purchasing.events.FixedAssetPurchased;
 import vn.mep.purchasing.events.PurchaseRevalued;
@@ -43,6 +55,7 @@ import vn.mep.purchasing.events.SupplierInvoiceRecorded;
 import vn.mep.purchasing.events.SupplierInvoiceReversed;
 import vn.mep.purchasing.internal.ItemLines;
 import vn.mep.purchasing.internal.PriceAdjustments;
+import vn.mep.purchasing.internal.PurchaseFilters;
 import vn.mep.purchasing.internal.PurchaseReversals;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
 import vn.mep.purchasing.internal.PurchasingLocks;
@@ -81,6 +94,11 @@ public class SupplierInvoiceService {
 
     static final String TOPIC = "pur.supplier_invoice";
 
+    private static final int MAX_AWAITING = 200;
+    private static final String READ = "purchasing.supplier-invoice:read";
+    private static final String CREATE = "purchasing.supplier-invoice:create";
+    private static final String APPROVE = "purchasing.supplier-invoice:approve";
+
     private final SupplierInvoiceRepository invoices;
     private final GoodsReceiptLineRepository receiptLines;
     private final PurchaseOrderRepository orders;
@@ -95,6 +113,7 @@ public class SupplierInvoiceService {
     private final Clock clock;
     private final DirectInvoiceLines directLines;
     private final OrgUnitDirectory orgUnits;
+    private final DataScopes scopes;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
     private final EntityManager entityManager;
@@ -114,6 +133,7 @@ public class SupplierInvoiceService {
             Clock clock,
             DirectInvoiceLines directLines,
             OrgUnitDirectory orgUnits,
+            DataScopes scopes,
             PlatformApi platform,
             JdbcClient jdbc,
             EntityManager entityManager) {
@@ -131,10 +151,20 @@ public class SupplierInvoiceService {
         this.clock = clock;
         this.directLines = directLines;
         this.orgUnits = orgUnits;
+        this.scopes = scopes;
         this.platform = platform;
         this.jdbc = jdbc;
         this.entityManager = entityManager;
     }
+
+    /** Điều kiện của danh sách; trống là không lọc. {@code purchaseOrderId}: hóa đơn có hàng hoặc chi phí của đơn mua đó. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable SupplierInvoiceKind kind,
+            @Nullable UUID supplierId,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID purchaseOrderId) {}
 
     /** Một dòng hóa đơn: dòng nhận hàng, số lượng theo đơn vị cơ sở và đơn giá trước thuế theo đơn vị cơ sở. */
     public record LineInput(UUID receiptLineId, BigDecimal quantity, BigDecimal unitPrice) {
@@ -259,17 +289,18 @@ public class SupplierInvoiceService {
 
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:read')")
     @Transactional(readOnly = true)
-    public Page<SupplierInvoice> page(
-            LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
-        if (from.isAfter(to)) {
-            throw new BusinessException(
-                    CommonErrorCode.INVALID_PARAMETER,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
-        }
-        Page<SupplierInvoice> page = status == null
-                ? invoices.findByDocDateBetween(from, to, pageable)
-                : invoices.findByDocDateBetweenAndStatus(from, to, status, pageable);
+    public Page<SupplierInvoice> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
+        Specification<SupplierInvoice> inRange = PurchaseFilters.dated(from, to);
+        UUID purchaseOrderId = filter.purchaseOrderId();
+        Page<SupplierInvoice> page = invoices.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("kind", filter.kind()))
+                        .and(TextSearch.equal("supplierId", filter.supplierId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(purchaseOrderId == null ? Specification.unrestricted() : ofOrder(purchaseOrderId))
+                        .and(TextSearch.of(filter.q()).in("docNo", "invoiceNo", "description")),
+                pageable);
         Map<UUID, UUID> reversed = new HashMap<>();
         invoices.findByReversalOfIdIn(page.map(SupplierInvoice::requireId).getContent())
                 .forEach(reversal ->
@@ -281,7 +312,32 @@ public class SupplierInvoiceService {
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:read')")
     @Transactional(readOnly = true)
     public SupplierInvoice get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
+    }
+
+    /** Hóa đơn có dòng hàng hóa của đơn mua, hoặc chia chi phí mua hàng vào lần nhận của đơn mua. */
+    private static Specification<SupplierInvoice> ofOrder(UUID purchaseOrderId) {
+        return (root, query, cb) -> cb.or(
+                holds(SupplierInvoiceLine.class, purchaseOrderId, root, Objects.requireNonNull(query), cb),
+                holds(LandedCostAllocation.class, purchaseOrderId, root, query, cb));
+    }
+
+    private static <L> Predicate holds(
+            Class<L> line,
+            UUID purchaseOrderId,
+            Root<SupplierInvoice> root,
+            CriteriaQuery<?> query,
+            CriteriaBuilder cb) {
+        Subquery<UUID> receipts = query.subquery(UUID.class);
+        Root<GoodsReceiptLine> receipt = receipts.from(GoodsReceiptLine.class);
+        receipts.select(receipt.get("id")).where(cb.equal(receipt.get("purchaseOrderId"), purchaseOrderId));
+        Subquery<Integer> lines = query.subquery(Integer.class);
+        Root<L> from = lines.from(line);
+        lines.select(cb.literal(1))
+                .where(
+                        cb.equal(from.get("invoice"), root),
+                        from.<UUID>get("receiptLineId").in(receipts));
+        return cb.exists(lines);
     }
 
     /**
@@ -295,8 +351,9 @@ public class SupplierInvoiceService {
             @Nullable UUID purchaseOrderId,
             @Nullable ReceiptLineState state,
             Pageable pageable) {
+        DataScope scope = scopes.of(READ);
         if (purchaseOrderId != null && supplierId == null && state == null) {
-            return receiptLines.findByPurchaseOrderId(purchaseOrderId, pageable);
+            return receiptLines.findByOrder(purchaseOrderId, scope.isAll(), unitsOf(scope), pageable);
         }
         if (supplierId == null || purchaseOrderId != null) {
             throw new BusinessException(
@@ -306,14 +363,49 @@ public class SupplierInvoiceService {
                             "supplierId", "Nêu nhà cung cấp (kèm bước, nếu cần) hoặc chỉ nêu đơn mua.")));
         }
         return state == null
-                ? receiptLines.findOpenBySupplier(supplierId, pageable)
-                : receiptLines.findBySupplierInState(supplierId, state.name(), pageable);
+                ? receiptLines.findOpenBySupplier(supplierId, scope.isAll(), unitsOf(scope), pageable)
+                : receiptLines.findBySupplierInState(supplierId, state.name(), scope.isAll(), unitsOf(scope), pageable);
+    }
+
+    /** Đơn vị trong phạm vi, không bao giờ rỗng để vế {@code in} của truy vấn luôn hợp lệ. */
+    private static Set<UUID> unitsOf(DataScope scope) {
+        Set<UUID> units = new HashSet<>(Set.of(new UUID(0, 0)));
+        if (!scope.isAll()) {
+            units.addAll(Objects.requireNonNull(scope.units()));
+        }
+        return units;
+    }
+
+    /** Hàng đã nhận chờ hóa đơn, gom theo nhà cung cấp và đơn vị, chờ lâu nhất trước; lấy tối đa {@value #MAX_AWAITING} dòng. */
+    public record AwaitingInvoices(List<GoodsReceiptLineRepository.AwaitingInvoice> items, boolean more) {}
+
+    @PreAuthorize("hasAuthority('purchasing.supplier-invoice:read')")
+    @Transactional(readOnly = true)
+    public AwaitingInvoices awaitingInvoices() {
+        DataScope scope = scopes.of(READ);
+        List<GoodsReceiptLineRepository.AwaitingInvoice> found =
+                receiptLines.awaitingInvoices(scope.isAll(), unitsOf(scope), Limit.of(MAX_AWAITING + 1));
+        boolean more = found.size() > MAX_AWAITING;
+        return new AwaitingInvoices(more ? found.subList(0, MAX_AWAITING) : found, more);
+    }
+
+    /** Loại thuế GTGT theo dòng đơn mua của các dòng nhận hàng, để màn hình lập hóa đơn hiện sẵn. */
+    @PreAuthorize("hasAuthority('purchasing.supplier-invoice:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, VatCategory> vatCategories(Collection<GoodsReceiptLine> lines) {
+        Map<UUID, VatCategory> categories = new HashMap<>();
+        orders.lineTaxes(lines.stream()
+                        .map(GoodsReceiptLine::getPurchaseOrderLineId)
+                        .collect(Collectors.toSet()))
+                .forEach(tax -> categories.put(tax.getLineId(), tax.getVatCategory()));
+        return categories;
     }
 
     /** @throws BusinessException {@code INVOICE_INVALID}, {@code INVOICE_QUANTITY_EXCEEDED} */
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:create')")
     @Transactional
     public SupplierInvoice create(InvoiceContent content) {
+        requireScope(CREATE, content.orgUnitId());
         SupplierInvoice.Header header = header(content, null);
         SupplierInvoice.Details details = details(content, Map.of());
         SupplierInvoice saved = invoices.saveAndFlush(new SupplierInvoice(content.kind(), header, details));
@@ -326,6 +418,7 @@ public class SupplierInvoiceService {
     @Transactional
     public SupplierInvoice update(UUID id, long expectedVersion, InvoiceContent content) {
         SupplierInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, invoice.getOrgUnitId());
         ETags.requireVersion(invoice, expectedVersion + 1);
         requireDraft(invoice);
         if (invoice.getReversalOfId() != null) {
@@ -339,6 +432,7 @@ public class SupplierInvoiceService {
                     "Hóa đơn mua không hợp lệ.",
                     List.of(new FieldViolation("kind", "Không đổi được loại hóa đơn; xóa bản nháp rồi lập lại.")));
         }
+        requireScope(CREATE, content.orgUnitId());
         SupplierInvoice.Header header = header(content, id);
         SupplierInvoice.Details details = details(content, Map.of());
         invoice.changeHeader(header);
@@ -351,7 +445,7 @@ public class SupplierInvoiceService {
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        SupplierInvoice invoice = find(id);
+        SupplierInvoice invoice = writable(id, CREATE);
         ETags.requireVersion(invoice, expectedVersion);
         requireDraft(invoice);
         invoices.delete(invoice);
@@ -368,6 +462,7 @@ public class SupplierInvoiceService {
     @Transactional
     public SupplierInvoice submit(UUID id, @Nullable String comment) {
         SupplierInvoice invoice = invoices.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, invoice.getOrgUnitId());
         loaded(invoice);
         requireDraft(invoice);
         UUID original = invoice.getReversalOfId();
@@ -397,7 +492,7 @@ public class SupplierInvoiceService {
     @Transactional
     public SupplierInvoice approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        SupplierInvoice invoice = find(id);
+        SupplierInvoice invoice = writable(id, APPROVE);
         ETags.requireVersion(invoice, expectedVersion);
         loaded(invoice);
         UUID original = invoice.getReversalOfId();
@@ -455,6 +550,7 @@ public class SupplierInvoiceService {
     @Transactional
     public SupplierInvoice reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         SupplierInvoice original = invoices.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, original.getOrgUnitId());
         ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
         requireReversible(original);
         invoices.findByReversalOfId(id).ifPresent(existing -> {
@@ -533,7 +629,7 @@ public class SupplierInvoiceService {
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:approve')")
     @Transactional
     public SupplierInvoice returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        SupplierInvoice invoice = find(id);
+        SupplierInvoice invoice = writable(id, APPROVE);
         ETags.requireVersion(invoice, expectedVersion);
         lifecycle.returnToDraft(invoice, comment);
         SupplierInvoice saved = invoices.saveAndFlush(invoice);
@@ -544,7 +640,7 @@ public class SupplierInvoiceService {
     @PreAuthorize("hasAuthority('purchasing.supplier-invoice:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /**
@@ -946,6 +1042,26 @@ public class SupplierInvoiceService {
 
     private SupplierInvoice find(UUID id) {
         return invoices.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    /** Để xem: ngoài phạm vi của quyền xem thì như không có (ADR 0074). */
+    private SupplierInvoice readable(UUID id) {
+        SupplierInvoice invoice = find(id);
+        if (!scopes.of(READ).contains(invoice.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return invoice;
+    }
+
+    /** Để ghi: ngoài phạm vi của {@code permission} thì 403. */
+    private SupplierInvoice writable(UUID id, String permission) {
+        SupplierInvoice invoice = find(id);
+        requireScope(permission, invoice.getOrgUnitId());
+        return invoice;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "hóa đơn mua");
     }
 
     /** Cảnh báo của bản chưa duyệt: hóa đơn tính cả hàng đã trả nhà cung cấp, sẽ cần hóa đơn điều chỉnh. */

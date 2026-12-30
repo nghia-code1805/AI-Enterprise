@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.inventory.internal.CostVisibility;
 import vn.mep.platform.DocumentHistoryEntry;
+import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.PageQuery;
@@ -53,6 +54,7 @@ public class StockCountController {
     public PageResult<StockCountSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
             @RequestParam(required = false) @Nullable UUID warehouseId,
             @SortableBy(
@@ -60,7 +62,7 @@ public class StockCountController {
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
         boolean cost = CostVisibility.canSeeCost();
-        return PageResult.of(service.page(from, to, status, warehouseId, pageQuery.toPageable()))
+        return PageResult.of(service.page(from, to, q, status, warehouseId, pageQuery.toPageable()))
                 .map(count -> summary(count, cost));
     }
 
@@ -177,6 +179,12 @@ public class StockCountController {
 
     private StockCountView view(StockCount count) {
         boolean cost = CostVisibility.canSeeCost();
+        // Đơn giá do người kiểm kê nhập cho hàng thừa, không phải giá vốn của kho: ẩn đi thì lần lưu sau gửi lên ô
+        // trống và mất nó.
+        boolean counter = cost
+                || CurrentUser.current()
+                        .map(user -> user.hasPermission("inventory.stock-count:create"))
+                        .orElse(true);
         Map<UUID, String> lotNumbers = service.lotNumbers(count);
         return new StockCountView(
                 count.requireId(),
@@ -198,7 +206,7 @@ public class StockCountController {
                                 line.getLotId() == null ? null : lotNumbers.get(line.getLotId()),
                                 line.getSystemQuantity(),
                                 line.getCountedQuantity(),
-                                cost ? line.getUnitCost() : null,
+                                counter ? line.getUnitCost() : null,
                                 cost ? line.getAmount() : null,
                                 line.getNote()))
                         .toList(),

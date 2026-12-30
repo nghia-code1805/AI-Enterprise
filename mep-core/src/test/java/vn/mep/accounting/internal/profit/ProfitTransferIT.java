@@ -262,7 +262,7 @@ class ProfitTransferIT {
                 .andExpect(jsonPath("$.code").value(STALE));
         assertThat(entry(company, transfer)).isEmpty();
         String uri = TRANSFERS + "/" + transfer;
-        // Người trả về không duyệt được nữa (tách nhiệm), nên là một người khác người duyệt.
+        // Trả về để tính lại theo sổ cái mới.
         mvc.perform(postJson(uri + "/return", "{\"comment\":\"Tính lại\"}")
                         .header("If-Match", etag(uri, company))
                         .with(authentication(TestPrincipals.user(company.tenant(), UUID.randomUUID(), APPROVER))))

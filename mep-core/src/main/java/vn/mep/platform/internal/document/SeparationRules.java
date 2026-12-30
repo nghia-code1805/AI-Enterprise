@@ -10,8 +10,9 @@ import vn.mep.platform.kernel.SeparationLevel;
  * Quy tắc tách nhiệm của người duyệt (mục 10.3, ADR 0022), thuần hàm trên lịch sử chứng từ.
  * <p>
  * Lịch sử tính theo <b>lượt trình</b>: lượt mới bắt đầu ở lần {@link DocumentAction#SUBMIT} gần nhất. Chỉ lần duyệt trong
- * lượt hiện tại mới tính vào "đã duyệt một cấp khác" (chứng từ bị trả về rồi trình lại thì mọi cấp duyệt lại từ đầu); trình,
- * trả về và sửa tính trên <b>toàn bộ</b> lịch sử, vì người đã sửa số tiền ở lượt trước vẫn là người đã sửa chứng từ này.
+ * lượt hiện tại mới tính vào "đã duyệt một cấp khác" (chứng từ bị trả về rồi trình lại thì mọi cấp duyệt lại từ đầu); trình và
+ * sửa tính trên <b>toàn bộ</b> lịch sử, vì người đã sửa số tiền ở lượt trước vẫn là người đã sửa chứng từ này. Người chỉ trả về
+ * thì không vướng: trả về không đổi nội dung.
  */
 final class SeparationRules {
 
@@ -52,10 +53,13 @@ final class SeparationRules {
                 continue;
             }
             switch (event.action()) {
-                case SUBMIT, RETURN -> {
+                case SUBMIT -> {
                     if (level.blocksWorkflowActors()) {
-                        conflicts.add(event.action());
+                        conflicts.add(DocumentAction.SUBMIT);
                     }
+                }
+                case RETURN -> {
+                    // Trả về là việc của người duyệt, không phải tham gia soạn: lượt sau vẫn duyệt được (ADR 0022).
                 }
                 case APPROVE -> {
                     if (level.blocksWorkflowActors() && i > lastSubmit) {

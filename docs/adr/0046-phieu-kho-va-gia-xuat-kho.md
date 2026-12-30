@@ -84,3 +84,13 @@ Chi tiết ở [bản thiết kế lát 5](../phases/gd5/thiet-ke-lat-5.md); ng�
 4. **Dòng xuất lập từ chứng từ nguồn được dùng đơn vị cơ sở** thay cho đơn vị của nguồn. Nguồn vốn đã so và cộng số lượng theo đơn vị cơ sở.
 
 Phương án đã loại: dùng phiếu chuyển kho với kho đi trùng kho đến. Phiếu đó cần hai người và đòi hai kho khác nhau; cất hàng mỗi ngày hàng chục lần thì không ai làm.
+
+## Cập nhật 2026-12-30: phạm vi đơn vị và việc của kho (giao diện C2, TK-259 đến TK-263)
+
+1. **Phiếu kho thuộc đơn vị của kho đi, và có thêm đơn vị liên quan** `inv.stock_move.related_org_unit_id`: đơn vị của chứng từ nguồn, hoặc của kho đến với phiếu chuyển. Người có quyền ở một trong hai đơn vị xem được phiếu.
+2. **Phiếu lập từ chứng từ nguồn:** người của đơn vị giữ kho hoặc của đơn vị có chứng từ nguồn đều lập, sửa, trình, xóa, đảo được. **Xác nhận và trả về chỉ thuộc đơn vị giữ kho.** Phiếu lập tay (nhập tồn, xuất dùng chung, chuyển kho) chỉ đơn vị của kho đi làm được. Nguồn nêu số và đơn vị của mình ở `SourceDraft.Origin`.
+3. **Ghi chú để trống** của phiếu lập từ nguồn được điền sẵn, ví dụ "Nhập mua theo DMH-2026-000012", để người xác nhận biết phiếu nào ở hàng chờ duyệt.
+4. **Việc của kho** `GET /api/stock-work`: mỗi nguồn tự khai chứng từ đang chờ ở cổng `StockMoveSource.pending`. Chỉ gồm kho mà người xem lập được phiếu, không có giá, không đòi quyền xem chứng từ nguồn.
+5. **Số lượng tồn xem được ở mọi kho**, để người bán biết kho tổng còn hàng không. Giá trị tồn vẫn cần `inventory.cost:read`.
+6. **Kiểm kê:** người giữ `inventory.stock-count:create` thấy đơn giá do phiếu kiểm kê tự nhập cho hàng thừa. Trước đây ô này bị ẩn nên lần lưu sau xóa mất nó. Giá trị chênh lệch vẫn ẩn.
+7. **Phiếu cũ** được migration điền đơn vị liên quan một lần, cho mọi doanh nghiệp. Migration tạm tắt RLS bắt buộc và trigger khóa phiếu đã ghi sổ trong chính transaction của nó. Cột mới không nằm trong mã băm nên việc kiểm toàn vẹn chứng từ không bị ảnh hưởng.

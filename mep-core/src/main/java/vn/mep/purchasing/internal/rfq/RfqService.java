@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,11 +22,13 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.purchasing.internal.ItemLines;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
 import vn.mep.purchasing.internal.PurchasingLocks;
@@ -49,6 +52,10 @@ public class RfqService {
 
     static final String TOPIC = "pur.rfq";
 
+    private static final String READ = "purchasing.rfq:read";
+    private static final String CREATE = "purchasing.rfq:create";
+    private static final String UPDATE = "purchasing.rfq:update";
+
     private final RfqRepository rfqs;
     private final RequisitionRepository requisitions;
     private final PurchaseOrderRepository orders;
@@ -56,6 +63,7 @@ public class RfqService {
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
     private final PurchasingLocks locks;
+    private final DataScopes scopes;
     private final PlatformApi platform;
 
     RfqService(
@@ -66,6 +74,7 @@ public class RfqService {
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
             PurchasingLocks locks,
+            DataScopes scopes,
             PlatformApi platform) {
         this.rfqs = rfqs;
         this.requisitions = requisitions;
@@ -74,6 +83,7 @@ public class RfqService {
         this.masterData = masterData;
         this.orgUnits = orgUnits;
         this.locks = locks;
+        this.scopes = scopes;
         this.platform = platform;
     }
 
@@ -130,14 +140,27 @@ public class RfqService {
 
     @PreAuthorize("hasAuthority('purchasing.rfq:read')")
     @Transactional(readOnly = true)
-    public Page<Rfq> page(@Nullable RfqStatus status, Pageable pageable) {
-        return status == null ? rfqs.findAll(pageable) : rfqs.findByStatus(status, pageable);
+    public Page<Rfq> page(
+            @Nullable String q,
+            @Nullable RfqStatus status,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID requisitionId,
+            Pageable pageable) {
+        Specification<Rfq> inScope = scopes.of(READ).in("orgUnitId");
+        return rfqs.findAll(
+                inScope.and(TextSearch.equal("status", status))
+                        .and(TextSearch.equal("orgUnitId", orgUnitId))
+                        .and(TextSearch.equal("requisitionId", requisitionId))
+                        .and(TextSearch.of(q).in("code", "description")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('purchasing.rfq:read')")
     @Transactional(readOnly = true)
     public RfqDetail get(UUID id) {
-        return detail(rfqs.findById(id).orElseThrow(() -> notFound(id)));
+        return detail(rfqs.findById(id)
+                .filter(rfq -> scopes.of(READ).contains(rfq.getOrgUnitId()))
+                .orElseThrow(() -> notFound(id)));
     }
 
     /**
@@ -147,6 +170,7 @@ public class RfqService {
     @PreAuthorize("hasAuthority('purchasing.rfq:create')")
     @Transactional
     public RfqDetail create(CreateInput input) {
+        scopes.requireWriteScope(CREATE, input.orgUnitId(), "yêu cầu báo giá");
         List<FieldViolation> violations = new ArrayList<>();
         String code = input.code().strip();
         if (code.isEmpty() || code.length() > 30) {
@@ -322,6 +346,7 @@ public class RfqService {
                 .findById(requisitionId)
                 .orElseThrow(() -> new BusinessException(
                         CommonErrorCode.NOT_FOUND, "Không tìm thấy đề nghị mua " + requisitionId));
+        scopes.requireWriteScope(CREATE, requisition.getOrgUnitId(), "đề nghị mua");
         if (requisition.getStatus() != DocumentStatus.APPROVED) {
             throw new BusinessException(
                     DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ đề nghị mua đã duyệt mới hỏi giá được.");
@@ -354,6 +379,7 @@ public class RfqService {
 
     private Rfq loadForChange(UUID id, long expectedVersion) {
         Rfq rfq = rfqs.findForChange(id).orElseThrow(() -> notFound(id));
+        scopes.requireWriteScope(UPDATE, rfq.getOrgUnitId(), "yêu cầu báo giá");
         // Khóa tăng phiên bản đã cộng một.
         ETags.requireVersion(rfq, expectedVersion + 1);
         return rfq;

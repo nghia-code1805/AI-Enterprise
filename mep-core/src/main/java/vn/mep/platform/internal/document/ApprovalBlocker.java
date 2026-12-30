@@ -14,8 +14,6 @@ public enum ApprovalBlocker {
     EDITED,
     /** Đã trình chứng từ. */
     SUBMITTED,
-    /** Đã trả chứng từ về nháp. */
-    RETURNED,
     /** Doanh nghiệp chưa có luồng duyệt khớp mà chứng từ bắt buộc phải có. */
     FLOW_MISSING,
     /** Không giữ vai trò của cấp đang chờ. */

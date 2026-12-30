@@ -2,20 +2,19 @@ package vn.mep.inventory.internal.movement;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import vn.mep.platform.kernel.DocumentStatus;
 
-interface StockMoveRepository extends JpaRepository<StockMove, UUID> {
+interface StockMoveRepository extends JpaRepository<StockMove, UUID>, JpaSpecificationExecutor<StockMove> {
 
     /** Nạp để sửa dòng: tăng {@code version} của phiếu ngay (ETag theo gốc; mẫu {@code SampleVoucherService.editLine}). */
     @Lock(LockModeType.PESSIMISTIC_FORCE_INCREMENT)
@@ -60,6 +59,7 @@ interface StockMoveRepository extends JpaRepository<StockMove, UUID> {
                 left join Lot skipped on skipped.id = l.skippedLotId
             where l.lotIssue is not null and m.docDate between :from and :to
               and (:warehouseId is null or m.warehouseId = :warehouseId)
+              and (:everywhere = true or m.orgUnitId in :units or m.relatedOrgUnitId in :units)
               and (:after is null or l.id > :after)
             order by l.id
             """)
@@ -67,21 +67,18 @@ interface StockMoveRepository extends JpaRepository<StockMove, UUID> {
             @Param("from") LocalDate from,
             @Param("to") LocalDate to,
             @Param("warehouseId") @Nullable UUID warehouseId,
+            @Param("everywhere") boolean everywhere,
+            @Param("units") Collection<UUID> units,
             @Param("after") @Nullable UUID after,
             Limit limit);
 
+    /** Phiếu đang làm dở (nháp, chờ xác nhận) lập từ các chứng từ nguồn; không gồm phiếu đảo. */
     @Query("""
             select m from StockMove m
-            where m.docDate between :from and :to
-              and (:direction is null or m.directionColumn = :direction)
-              and (:status is null or m.status = :status)
-              and (:warehouseId is null or m.warehouseId = :warehouseId or m.toWarehouseId = :warehouseId)
+            where m.sourceDocId in :sources and m.reversalOfId is null
+              and m.status in (vn.mep.platform.kernel.DocumentStatus.DRAFT,
+                vn.mep.platform.kernel.DocumentStatus.PENDING_APPROVAL)
+            order by m.id
             """)
-    Page<StockMove> page(
-            @Param("from") LocalDate from,
-            @Param("to") LocalDate to,
-            @Param("direction") @Nullable String direction,
-            @Param("status") @Nullable DocumentStatus status,
-            @Param("warehouseId") @Nullable UUID warehouseId,
-            Pageable pageable);
+    List<StockMove> findUnfinished(@Param("sources") Collection<UUID> sources);
 }

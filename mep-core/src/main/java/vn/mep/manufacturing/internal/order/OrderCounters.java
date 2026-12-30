@@ -38,6 +38,7 @@ class OrderCounters {
     /** Đầu lệnh đọc mới. */
     record OrderRow(
             UUID id,
+            @Nullable String docNo,
             String status,
             boolean closed,
             UUID orgUnitId,
@@ -274,13 +275,14 @@ class OrderCounters {
 
     private OrderRow order(UUID orderId, String lockClause) {
         return jdbc.sql("""
-                        select id, status, closed_on is not null as closed, org_unit_id, item_id, quantity,
+                        select id, doc_no, status, closed_on is not null as closed, org_unit_id, item_id, quantity,
                             routing_id is not null as routed, material_warehouse_id, receipt_warehouse_id, received_quantity,
                             rejected_quantity, opening_ref is not null as opening
                         from mfg.production_order where id = :id""" + lockClause)
                 .param("id", orderId)
                 .query((rs, row) -> new OrderRow(
                         rs.getObject("id", UUID.class),
+                        rs.getString("doc_no"),
                         rs.getString("status"),
                         rs.getBoolean("closed"),
                         rs.getObject("org_unit_id", UUID.class),

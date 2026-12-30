@@ -54,13 +54,22 @@ public class SupplierInvoiceController {
     public PageResult<SupplierInvoiceSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable SupplierInvoiceKind kind,
+            @RequestParam(required = false) @Nullable UUID supplierId,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID purchaseOrderId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
         boolean price = PriceVisibility.visible();
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new SupplierInvoiceService.Filter(q, status, kind, supplierId, orgUnitId, purchaseOrderId),
+                        pageQuery.toPageable()))
                 .map(invoice -> summary(invoice, price));
     }
 

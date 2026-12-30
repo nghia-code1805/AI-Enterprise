@@ -1,19 +1,18 @@
 package vn.mep.purchasing.internal.requisition;
 
 import jakarta.persistence.LockModeType;
-import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import vn.mep.platform.kernel.DocumentStatus;
 
 /** Đề nghị mua của tenant hiện tại. Gọi trong transaction của service. */
-public interface RequisitionRepository extends JpaRepository<Requisition, UUID> {
+public interface RequisitionRepository extends JpaRepository<Requisition, UUID>, JpaSpecificationExecutor<Requisition> {
 
     /** Nạp để sửa dòng: {@code PESSIMISTIC_FORCE_INCREMENT}. */
     @Lock(LockModeType.PESSIMISTIC_FORCE_INCREMENT)
@@ -25,8 +24,14 @@ public interface RequisitionRepository extends JpaRepository<Requisition, UUID> 
     @Query("select r from Requisition r where r.id = :id")
     Optional<Requisition> findForUpdate(@Param("id") UUID id);
 
-    Page<Requisition> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
+    /** Đề nghị mua và đơn mua lập từ nó. */
+    interface OrderLink {
+        UUID getRequisitionId();
 
-    Page<Requisition> findByDocDateBetweenAndStatus(
-            LocalDate from, LocalDate to, DocumentStatus status, Pageable pageable);
+        UUID getOrderId();
+    }
+
+    @Query(
+            "select o.requisitionId as requisitionId, o.id as orderId from PurchaseOrder o where o.requisitionId in :ids")
+    List<OrderLink> findOrders(@Param("ids") Collection<UUID> ids);
 }

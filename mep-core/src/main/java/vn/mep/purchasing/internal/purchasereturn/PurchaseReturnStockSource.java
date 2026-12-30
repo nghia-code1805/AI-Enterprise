@@ -103,7 +103,12 @@ class PurchaseReturnStockSource implements StockMoveSource {
                     quantity,
                     lotOf(receipt)));
         }
-        return new SourceDraft(order.getWarehouseId(), StockPartnerType.SUPPLIER, order.getSupplierId(), lines);
+        return new SourceDraft(
+                order.getWarehouseId(),
+                StockPartnerType.SUPPLIER,
+                order.getSupplierId(),
+                lines,
+                new SourceDraft.Origin(Objects.requireNonNull(order.getDocNo(), "docNo"), order.getOrgUnitId()));
     }
 
     @Override

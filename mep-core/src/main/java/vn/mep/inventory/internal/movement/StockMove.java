@@ -26,6 +26,7 @@ import vn.mep.inventory.MoveType;
 import vn.mep.inventory.StockPartnerType;
 import vn.mep.platform.kernel.AuditTrail;
 import vn.mep.platform.kernel.DocumentEntity;
+import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 
 /**
@@ -76,6 +77,10 @@ public abstract class StockMove extends DocumentEntity {
     @Column(name = "note")
     private @Nullable String note;
 
+    /** Đơn vị của chứng từ nguồn, hoặc của kho đến với phiếu chuyển; không vào mã băm. */
+    @Column(name = "related_org_unit_id")
+    private @Nullable UUID relatedOrgUnitId;
+
     @Column(name = "source_exception", nullable = false)
     private boolean sourceException;
 
@@ -95,6 +100,7 @@ public abstract class StockMove extends DocumentEntity {
      * @param partnerType   loại đối tác (thông tin)
      * @param partnerId     đối tác
      * @param note          ghi chú
+     * @param relatedOrgUnitId đơn vị khác cũng xem được phiếu: của chứng từ nguồn, hoặc của kho đến
      */
     record Header(
             UUID orgUnitId,
@@ -106,7 +112,8 @@ public abstract class StockMove extends DocumentEntity {
             @Nullable UUID sourceDocId,
             @Nullable StockPartnerType partnerType,
             @Nullable UUID partnerId,
-            @Nullable String note) {
+            @Nullable String note,
+            @Nullable UUID relatedOrgUnitId) {
 
         Header {
             Objects.requireNonNull(orgUnitId, "orgUnitId");
@@ -134,6 +141,7 @@ public abstract class StockMove extends DocumentEntity {
         this.partnerType = header.partnerType();
         this.partnerId = header.partnerId();
         this.note = header.note();
+        this.relatedOrgUnitId = header.relatedOrgUnitId();
         replaceLines(lines);
     }
 
@@ -158,7 +166,8 @@ public abstract class StockMove extends DocumentEntity {
                 original.sourceDocId,
                 original.partnerType,
                 original.partnerId,
-                note);
+                note,
+                original.relatedOrgUnitId);
         List<StockMoveLine.Content> lines = original.sortedLines().stream()
                 .map(StockMoveLine::reversalContent)
                 .toList();
@@ -187,7 +196,29 @@ public abstract class StockMove extends DocumentEntity {
 
     @Override
     public @Nullable String documentSummary() {
-        return note;
+        return note != null
+                ? note
+                : switch (getMoveType()) {
+                    case OPENING -> "Nhập tồn đầu kỳ";
+                    case TRANSFER -> "Chuyển kho";
+                    case OVERHEAD -> "Xuất dùng chung";
+                    default -> null;
+                };
+    }
+
+    @Override
+    public @Nullable DocumentParty documentParty() {
+        UUID partner = partnerId;
+        if (partner == null) {
+            return null;
+        }
+        return new DocumentParty(
+                partnerType == StockPartnerType.CUSTOMER ? DocumentParty.CUSTOMER : DocumentParty.SUPPLIER, partner);
+    }
+
+    @Override
+    public @Nullable UUID relatedOrgUnitId() {
+        return relatedOrgUnitId;
     }
 
     @Override
@@ -287,13 +318,19 @@ public abstract class StockMove extends DocumentEntity {
 
     /** Đổi phần đầu sửa được của phiếu nháp: ngày, kho (phiếu không có nguồn), đơn vị theo kho, ghi chú. */
     void changeHeader(
-            UUID orgUnitId, LocalDate docDate, UUID warehouseId, @Nullable UUID toWarehouseId, @Nullable String note) {
+            UUID orgUnitId,
+            LocalDate docDate,
+            UUID warehouseId,
+            @Nullable UUID toWarehouseId,
+            @Nullable String note,
+            @Nullable UUID relatedOrgUnitId) {
         requireDraft();
         changeOrgUnit(orgUnitId);
         changeDocDate(docDate);
         this.warehouseId = warehouseId;
         this.toWarehouseId = toWarehouseId;
         this.note = note;
+        this.relatedOrgUnitId = relatedOrgUnitId;
     }
 
     /** Thay cả bộ dòng của phiếu nháp (dòng giữ id theo thứ tự). */

@@ -2,13 +2,18 @@ package vn.mep.purchasing.internal.supplierinvoice;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.masterdata.VatCategory;
+import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.PageResult;
 import vn.mep.platform.kernel.SortableBy;
@@ -41,11 +46,30 @@ public class GoodsReceiptLineController {
                             defaultSort = "receivedOn,asc")
                     PageQuery pageQuery) {
         boolean price = PriceVisibility.visible();
-        return PageResult.of(service.receiptLines(supplierId, purchaseOrderId, state, pageQuery.toPageable()))
-                .map(line -> view(line, price));
+        Page<GoodsReceiptLine> page = service.receiptLines(supplierId, purchaseOrderId, state, pageQuery.toPageable());
+        Map<UUID, VatCategory> taxes = service.vatCategories(page.getContent());
+        return PageResult.of(page).map(line -> view(line, taxes.get(line.getPurchaseOrderLineId()), price));
     }
 
-    private static GoodsReceiptLineView view(GoodsReceiptLine line, boolean price) {
+    /**
+     * Hàng đã nhận chờ hóa đơn, gom theo nhà cung cấp và đơn vị của kho nhận (một hóa đơn mua chỉ thuộc một đơn vị), chờ lâu nhất trước.
+     */
+    @GetMapping("/awaiting-invoice")
+    public AwaitingInvoicesView awaitingInvoices() {
+        SupplierInvoiceService.AwaitingInvoices found = service.awaitingInvoices();
+        return new AwaitingInvoicesView(
+                found.items().stream()
+                        .map(row -> new AwaitingInvoiceView(
+                                row.getSupplierId(),
+                                row.getOrgUnitId(),
+                                row.getReceipts(),
+                                row.getLines(),
+                                row.getOldest()))
+                        .toList(),
+                found.more());
+    }
+
+    private static GoodsReceiptLineView view(GoodsReceiptLine line, @Nullable VatCategory tax, boolean price) {
         return new GoodsReceiptLineView(
                 line.requireId(),
                 line.getPurchaseOrderId(),
@@ -62,12 +86,14 @@ public class GoodsReceiptLineController {
                 line.getReturnedQuantity(),
                 line.getCreditedQuantity(),
                 line.state(),
+                tax,
+                price ? Amounts.divide(line.getAmount(), line.getBaseQuantity(), Amounts.UNIT_PRICE_SCALE) : null,
                 price ? line.getAmount() : null,
                 price ? line.getInvoicedAmount() : null,
                 price ? line.getLandedCostAmount() : null);
     }
 
-    /** {@code remainingQuantity} là số chưa lên hóa đơn; {@code state} trống khi lần nhận đã khép. */
+    /** {@code remainingQuantity} là số chưa lên hóa đơn; {@code state} trống khi lần nhận đã khép; {@code unitPrice} là đơn giá đơn mua theo đơn vị cơ sở. */
     public record GoodsReceiptLineView(
             UUID id,
             UUID purchaseOrderId,
@@ -84,7 +110,15 @@ public class GoodsReceiptLineController {
             BigDecimal returnedQuantity,
             BigDecimal creditedQuantity,
             @Nullable ReceiptLineState state,
+            @Nullable VatCategory vatCategory,
+            @Nullable BigDecimal unitPrice,
             @Nullable BigDecimal amount,
             @Nullable BigDecimal invoicedAmount,
             @Nullable BigDecimal landedCostAmount) {}
+
+    /** {@code more}: còn nhà cung cấp nữa ngoài danh sách. */
+    public record AwaitingInvoicesView(List<AwaitingInvoiceView> items, boolean more) {}
+
+    /** {@code receipts} phiếu nhập, {@code lines} dòng còn chờ; {@code oldest} là ngày nhận sớm nhất. */
+    public record AwaitingInvoiceView(UUID supplierId, UUID orgUnitId, long receipts, long lines, LocalDate oldest) {}
 }

@@ -13,16 +13,38 @@ import org.jspecify.annotations.Nullable;
  * @param partnerType loại đối tác ghi trên phiếu (thông tin); trống nếu không có
  * @param partnerId   đối tác
  * @param lines       các dòng còn lại
+ * @param origin      số và đơn vị của chứng từ nguồn; trống thì chỉ người có quyền ở đơn vị của kho lập được phiếu
  */
 public record SourceDraft(
         UUID warehouseId,
         @Nullable StockPartnerType partnerType,
         @Nullable UUID partnerId,
-        List<Line> lines) {
+        List<Line> lines,
+        @Nullable Origin origin) {
 
     public SourceDraft {
         Objects.requireNonNull(warehouseId, "warehouseId");
         lines = List.copyOf(lines);
+    }
+
+    /** Nguồn không nêu số và đơn vị. */
+    public SourceDraft(
+            UUID warehouseId, @Nullable StockPartnerType partnerType, @Nullable UUID partnerId, List<Line> lines) {
+        this(warehouseId, partnerType, partnerId, lines, null);
+    }
+
+    /**
+     * Chứng từ nguồn của phiếu.
+     *
+     * @param docNo     số chứng từ, vào ghi chú của phiếu khi người lập để trống
+     * @param orgUnitId đơn vị của chứng từ: người có quyền ở đó lập và xem được phiếu, dù kho thuộc đơn vị khác (ADR 0074)
+     */
+    public record Origin(String docNo, UUID orgUnitId) {
+
+        public Origin {
+            Objects.requireNonNull(docNo, "docNo");
+            Objects.requireNonNull(orgUnitId, "orgUnitId");
+        }
     }
 
     /**

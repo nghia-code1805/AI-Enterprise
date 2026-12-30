@@ -49,12 +49,16 @@ public class RfqController {
 
     @GetMapping
     public PageResult<RfqSummaryView> list(
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable RfqStatus status,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID requisitionId,
             @SortableBy(
                             value = {"code", "createdAt", "responseDue"},
                             defaultSort = "createdAt,desc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(status, pageQuery.toPageable())).map(RfqController::summary);
+        return PageResult.of(service.page(q, status, orgUnitId, requisitionId, pageQuery.toPageable()))
+                .map(RfqController::summary);
     }
 
     @PostMapping

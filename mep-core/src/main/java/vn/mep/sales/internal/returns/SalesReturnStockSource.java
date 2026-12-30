@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import vn.mep.inventory.CheckPhase;
 import vn.mep.inventory.MoveType;
+import vn.mep.inventory.PendingSource;
 import vn.mep.inventory.PostedLine;
 import vn.mep.inventory.SourceDraft;
 import vn.mep.inventory.StockMoveSource;
@@ -87,7 +89,33 @@ class SalesReturnStockSource implements StockMoveSource {
                 Objects.requireNonNull(salesReturn.getWarehouseId(), "warehouseId"),
                 StockPartnerType.CUSTOMER,
                 salesReturn.getCustomerId(),
-                lines);
+                lines,
+                new SourceDraft.Origin(
+                        Objects.requireNonNull(salesReturn.getDocNo(), "docNo"), salesReturn.getOrgUnitId()));
+    }
+
+    @Override
+    public List<PendingSource> pending(Collection<UUID> warehouseIds, int limit) {
+        return jdbc.sql("""
+                        select h.id, h.doc_no, h.warehouse_id, h.customer_id, count(*) as open_lines
+                        from sal.sales_return h join sal.sales_return_line l on l.sales_return_id = h.id
+                        where h.kind = 'RETURN' and h.status in ('APPROVED', 'POSTED') and h.cancelled_at is null
+                          and h.reversal_of_id is null and h.warehouse_id in (:warehouses)
+                          and l.quantity > coalesce((select sum(g.base_quantity) from sal.return_receipt_line g
+                                                     where g.sales_return_line_id = l.id and not g.reversed), 0)
+                        group by h.id order by h.doc_date, h.doc_no limit :limit
+                        """)
+                .param("warehouses", warehouseIds)
+                .param("limit", limit)
+                .query((rs, row) -> new PendingSource(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("doc_no"),
+                        rs.getObject("warehouse_id", UUID.class),
+                        StockPartnerType.CUSTOMER,
+                        rs.getObject("customer_id", UUID.class),
+                        null,
+                        rs.getInt("open_lines")))
+                .list();
     }
 
     @Override

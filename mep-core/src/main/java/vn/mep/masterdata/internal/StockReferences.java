@@ -1,6 +1,8 @@
 package vn.mep.masterdata.internal;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,6 +24,7 @@ import vn.mep.masterdata.StorageLocation;
 import vn.mep.masterdata.VatCategory;
 import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.WarehouseType;
+import vn.mep.platform.kernel.DataScope;
 
 /**
  * Đọc mặt hàng, kho, vị trí và quy đổi đơn vị cho module nghiệp vụ (phiếu kho, đơn mua, đơn bán; GĐ 2), qua
@@ -98,6 +101,39 @@ public class StockReferences {
                         rs.getObject("org_unit_id", UUID.class),
                         MasterStatus.ACTIVE.name().equals(rs.getString("status"))))
                 .optional();
+    }
+
+    @Transactional(readOnly = true)
+    public List<WarehouseInfo> warehousesWithin(DataScope scope) {
+        Set<UUID> units = scope.units();
+        if (units != null && units.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("select id, code, warehouse_type, org_unit_id, status from md.warehouse"
+                        + (units == null ? "" : " where org_unit_id in (:units)") + " order by code")
+                .params(units == null ? Map.of() : Map.of("units", units))
+                .query(StockReferences::warehouseOf)
+                .list();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, WarehouseInfo> warehouses(Collection<UUID> warehouseIds) {
+        Map<UUID, WarehouseInfo> found = new HashMap<>();
+        jdbc.sql("select id, code, warehouse_type, org_unit_id, status from md.warehouse where id = any(:ids)")
+                .param("ids", warehouseIds.toArray(UUID[]::new))
+                .query(StockReferences::warehouseOf)
+                .list()
+                .forEach(warehouse -> found.put(warehouse.id(), warehouse));
+        return found;
+    }
+
+    private static WarehouseInfo warehouseOf(ResultSet rs, int row) throws SQLException {
+        return new WarehouseInfo(
+                rs.getObject("id", UUID.class),
+                rs.getString("code"),
+                WarehouseType.valueOf(rs.getString("warehouse_type")),
+                rs.getObject("org_unit_id", UUID.class),
+                MasterStatus.ACTIVE.name().equals(rs.getString("status")));
     }
 
     @Transactional

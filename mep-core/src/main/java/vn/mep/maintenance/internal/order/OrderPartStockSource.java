@@ -98,7 +98,7 @@ class OrderPartStockSource implements StockMoveSource {
             lines.add(new SourceDraft.Line(
                     part.partId(), item.id(), item.baseUomId(), part.quantity(), null, account, orgUnitId));
         }
-        return new SourceDraft(warehouseId, null, null, lines);
+        return new SourceDraft(warehouseId, null, null, lines, new SourceDraft.Origin(order.getCode(), orgUnitId));
     }
 
     /** Máy ở phân xưởng: vật liệu vào 6272, công cụ vào 6273 (TK-56); đơn vị khác thì người lập tự chọn. */

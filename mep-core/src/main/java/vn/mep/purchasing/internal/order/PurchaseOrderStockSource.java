@@ -1,7 +1,9 @@
 package vn.mep.purchasing.internal.order;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import vn.mep.inventory.CheckPhase;
 import vn.mep.inventory.MoveType;
+import vn.mep.inventory.PendingSource;
 import vn.mep.inventory.PostedLine;
 import vn.mep.inventory.SourceDraft;
 import vn.mep.inventory.StockMoveSource;
@@ -97,7 +100,34 @@ class PurchaseOrderStockSource implements StockMoveSource {
                     remaining,
                     Amounts.divide(line.amount(), line.quantity(), Amounts.UNIT_PRICE_SCALE)));
         }
-        return new SourceDraft(order.warehouseId(), StockPartnerType.SUPPLIER, order.supplierId(), lines);
+        return new SourceDraft(
+                order.warehouseId(),
+                StockPartnerType.SUPPLIER,
+                order.supplierId(),
+                lines,
+                new SourceDraft.Origin(Objects.requireNonNull(order.docNo(), "docNo"), order.orgUnitId()));
+    }
+
+    @Override
+    public List<PendingSource> pending(Collection<UUID> warehouseIds, int limit) {
+        return jdbc.sql("""
+                        select o.id, o.doc_no, o.warehouse_id, o.supplier_id, min(l.expected_date) as due_on, count(*) as open_lines
+                        from pur.purchase_order o join pur.purchase_order_line l on l.purchase_order_id = o.id
+                        where o.status = 'APPROVED' and o.closed_at is null and o.warehouse_id in (:warehouses)
+                          and l.received_quantity + l.rejected_quantity < l.base_quantity
+                        group by o.id order by min(l.expected_date) nulls last, o.doc_no limit :limit
+                        """)
+                .param("warehouses", warehouseIds)
+                .param("limit", limit)
+                .query((rs, row) -> new PendingSource(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("doc_no"),
+                        rs.getObject("warehouse_id", UUID.class),
+                        StockPartnerType.SUPPLIER,
+                        rs.getObject("supplier_id", UUID.class),
+                        rs.getObject("due_on", LocalDate.class),
+                        rs.getInt("open_lines")))
+                .list();
     }
 
     @Override
@@ -309,12 +339,15 @@ class PurchaseOrderStockSource implements StockMoveSource {
 
     /** Đầu đơn đọc bằng JDBC; {@code lock} thì {@code FOR UPDATE}. */
     private OrderRow order(UUID orderId, boolean lock) {
-        return jdbc.sql("select id, status, closed_at is not null as closed, supplier_id, warehouse_id, created_by"
-                        + " from pur.purchase_order where id = :id"
-                        + (lock ? " for update" : ""))
+        return jdbc.sql(
+                        "select id, doc_no, org_unit_id, status, closed_at is not null as closed, supplier_id, warehouse_id, created_by"
+                                + " from pur.purchase_order where id = :id"
+                                + (lock ? " for update" : ""))
                 .param("id", orderId)
                 .query((rs, row) -> new OrderRow(
                         rs.getObject("id", UUID.class),
+                        rs.getString("doc_no"),
+                        rs.getObject("org_unit_id", UUID.class),
                         rs.getString("status"),
                         rs.getBoolean("closed"),
                         rs.getObject("supplier_id", UUID.class),
@@ -347,6 +380,8 @@ class PurchaseOrderStockSource implements StockMoveSource {
 
     private record OrderRow(
             UUID id,
+            @Nullable String docNo,
+            UUID orgUnitId,
             String status,
             boolean closed,
             UUID supplierId,

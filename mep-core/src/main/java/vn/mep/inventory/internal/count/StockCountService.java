@@ -15,6 +15,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -41,11 +42,13 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.StockDateGuard;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Kiểm kê kho (thiết kế GĐ 2 mục 4.6, D-16, K-10): lập, nhập số đếm, trình ({@code inventory.stock-count:create}, theo phạm vi kho),
@@ -64,12 +67,15 @@ import vn.mep.platform.kernel.StockDateGuard;
 public class StockCountService {
 
     static final String TOPIC = "inv.stock_count";
+
+    private static final String READ = "inventory.stock-count:read";
     static final int MAX_LINES = 5000;
 
     private final StockCountRepository counts;
     private final StockLedger ledger;
     private final Lots lots;
     private final MasterDataApi masterData;
+    private final DataScopes scopes;
     private final DocumentLifecycle lifecycle;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
@@ -80,6 +86,7 @@ public class StockCountService {
             StockLedger ledger,
             Lots lots,
             MasterDataApi masterData,
+            DataScopes scopes,
             DocumentLifecycle lifecycle,
             PlatformApi platform,
             JdbcClient jdbc,
@@ -88,6 +95,7 @@ public class StockCountService {
         this.ledger = ledger;
         this.lots = lots;
         this.masterData = masterData;
+        this.scopes = scopes;
         this.lifecycle = lifecycle;
         this.platform = platform;
         this.jdbc = jdbc;
@@ -125,6 +133,7 @@ public class StockCountService {
     public Page<StockCount> page(
             LocalDate from,
             LocalDate to,
+            @Nullable String q,
             @Nullable DocumentStatus status,
             @Nullable UUID warehouseId,
             Pageable pageable) {
@@ -134,13 +143,19 @@ public class StockCountService {
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return counts.search(from, to, status, warehouseId, pageable);
+        Specification<StockCount> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        return counts.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", status))
+                        .and(TextSearch.equal("warehouseId", warehouseId))
+                        .and(TextSearch.of(q).in("docNo", "note")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('inventory.stock-count:read')")
     @Transactional(readOnly = true)
     public StockCount get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
     }
 
     /** Số lô theo id của các dòng, cho phản hồi. */
@@ -282,7 +297,7 @@ public class StockCountService {
     @PreAuthorize("hasAuthority('inventory.stock-count:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Điều chỉnh tồn dưới khóa, hàng thiếu trước hàng thừa sau: serial để nhầm vị trí thì rời chỗ cũ rồi mới vào chỗ mới. */
@@ -538,8 +553,17 @@ public class StockCountService {
         return warehouse;
     }
 
+    /** Để xem: ngoài phạm vi thì như không có (ADR 0074). */
+    private StockCount readable(UUID id) {
+        StockCount count = find(id);
+        if (!scopes.of(READ).contains(count.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return count;
+    }
+
     private void requireScope(String permission, WarehouseInfo warehouse) {
-        masterData.requireWriteScope(permission, warehouse.orgUnitId(), "kho " + warehouse.code());
+        scopes.requireWriteScope(permission, warehouse.orgUnitId(), "kho " + warehouse.code());
     }
 
     private WarehouseInfo warehouse(UUID warehouseId) {

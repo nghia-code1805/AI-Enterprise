@@ -22,6 +22,8 @@ import vn.mep.masterdata.LocationInfo;
 import vn.mep.masterdata.MasterDataApi;
 import vn.mep.masterdata.WarehouseInfo;
 import vn.mep.masterdata.WarehouseType;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.ImportColumn;
 import vn.mep.platform.kernel.ImportIssue;
 import vn.mep.platform.kernel.ImportRecord;
@@ -61,12 +63,19 @@ class OpeningStockImportTarget implements ImportTarget {
     private final StockMoveRepository moves;
     private final MasterDataApi masterData;
     private final Lots lots;
+    private final DataScopes scopes;
 
-    OpeningStockImportTarget(StockMoveService service, StockMoveRepository moves, MasterDataApi masterData, Lots lots) {
+    OpeningStockImportTarget(
+            StockMoveService service,
+            StockMoveRepository moves,
+            MasterDataApi masterData,
+            Lots lots,
+            DataScopes scopes) {
         this.service = service;
         this.moves = moves;
         this.masterData = masterData;
         this.lots = lots;
+        this.scopes = scopes;
     }
 
     private record Row(LocalDate date, WarehouseInfo warehouse, StockMoveService.LineInput line) {}
@@ -147,6 +156,7 @@ class OpeningStockImportTarget implements ImportTarget {
         private final CodeLookup<ItemInfo> items = new CodeLookup<>(
                 "mặt hàng", code -> masterData.itemIdByCode(code).flatMap(masterData::item));
         private final SeenKeys seen = new SeenKeys();
+        private final DataScope writable = scopes.of("inventory.stock-move:create");
         private final SeenKeys serials = new SeenKeys();
         private final Set<StockKey> loaded = new HashSet<>();
         private @Nullable LocalDate date;
@@ -179,6 +189,8 @@ class OpeningStockImportTarget implements ImportTarget {
                     row.issue("warehouse_code", "kho đã ngừng dùng");
                 } else if (warehouse.type() == WarehouseType.CONSIGNMENT) {
                     row.issue("warehouse_code", "hàng vào kho hàng gửi bán chỉ qua phiếu chuyển kho");
+                } else if (!writable.contains(warehouse.orgUnitId())) {
+                    row.issue("warehouse_code", "kho ngoài phạm vi quyền lập phiếu kho của bạn");
                 }
             }
             ItemInfo item = itemCode == null ? null : items.find(itemCode, row, "item_code");

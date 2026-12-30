@@ -39,6 +39,8 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CurrentUser;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.Ids;
 import vn.mep.platform.kernel.TenantContext;
@@ -54,6 +56,7 @@ public class BinTransferService {
 
     static final int MAX_LINES = 200;
 
+    private static final String READ = "inventory.bin-transfer:read";
     private static final String CREATE = "inventory.bin-transfer:create";
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -63,6 +66,7 @@ public class BinTransferService {
     private final StockPlaces places;
     private final Lots lots;
     private final MasterDataApi masterData;
+    private final DataScopes scopes;
     private final PlatformApi platform;
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -73,6 +77,7 @@ public class BinTransferService {
             StockPlaces places,
             Lots lots,
             MasterDataApi masterData,
+            DataScopes scopes,
             PlatformApi platform,
             JdbcClient jdbc,
             Clock clock) {
@@ -81,6 +86,7 @@ public class BinTransferService {
         this.places = places;
         this.lots = lots;
         this.masterData = masterData;
+        this.scopes = scopes;
         this.platform = platform;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -117,7 +123,13 @@ public class BinTransferService {
     @Transactional(readOnly = true)
     public Page<BinTransfer> page(
             @Nullable UUID warehouseId, @Nullable UUID itemId, @Nullable UUID locationId, Pageable pageable) {
-        return transfers.page(warehouseId, itemId, locationId, pageable);
+        DataScope scope = scopes.of(READ);
+        List<UUID> warehouses = scope.isAll()
+                ? List.of()
+                : masterData.warehousesWithin(scope).stream()
+                        .map(WarehouseInfo::id)
+                        .toList();
+        return transfers.page(warehouseId, itemId, locationId, scope.isAll(), warehouses, pageable);
     }
 
     /**

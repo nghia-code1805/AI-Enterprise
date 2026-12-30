@@ -224,6 +224,8 @@ Chỉ schema `bi` có view, và view của `bi` là nơi duy nhất được n�
 
 Mọi bảng có `tenant_id` bật `FORCE ROW LEVEL SECURITY`, nên ngay cả hàm do `mep_owner` làm chủ cũng chỉ thấy dòng của tenant đang đặt. Việc phải nhìn ngang các tenant (dọn bản ghi quá hạn, liệt kê sự kiện outbox của mọi tenant) viết thành hàm `SECURITY DEFINER` do role `mep_cross_tenant` (`NOLOGIN BYPASSRLS`) làm chủ ([ADR 0016](../adr/0016-ham-security-definer-da-tenant.md)). Hàm đa tenant đầu tiên: `plt.purge_idempotency_records(p_now timestamptz, p_batch integer)`, ở `V202611241000__plt_cross_tenant_and_idempotency_purge.sql`; mẫu để chép. Hàm liệt kê của outbox (`plt.claim_outbox_events`, `plt.outbox_stats`) ở `V202611241200__plt_outbox.sql` là mẫu cho hàm trả bảng.
 
+Migration điền một cột mới cho dữ liệu cũ của mọi doanh nghiệp (ngoại lệ, chạy một lần): `alter table … no force row level security` ở mọi bảng đọc và ghi, `disable trigger user` khi bảng có trigger khóa chứng từ đã ghi sổ, cập nhật, rồi bật lại đủ ngay trong migration đó. Chỉ làm khi cột không nằm trong nội dung băm của chứng từ. Mẫu: `V202702011000__inv_stock_move_related_org_unit.sql`.
+
 Mỗi hàm:
 
 1. **Chủ là `mep_cross_tenant`.** `mep_owner` chỉ có `SET` (không thừa hưởng) với role này, nên tạo hàm trong khối `set role`:

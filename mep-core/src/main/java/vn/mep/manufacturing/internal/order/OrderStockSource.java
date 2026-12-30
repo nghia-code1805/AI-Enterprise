@@ -231,8 +231,13 @@ abstract class OrderStockSource implements StockMoveSource {
     }
 
     /** Gợi ý phiếu kho của lệnh: không có đối tác. */
-    protected static SourceDraft draftOf(UUID warehouseId, List<SourceDraft.Line> lines) {
-        return new SourceDraft(warehouseId, null, null, lines);
+    protected static SourceDraft draftOf(OrderCounters.OrderRow order, UUID warehouseId, List<SourceDraft.Line> lines) {
+        return new SourceDraft(
+                warehouseId,
+                null,
+                null,
+                lines,
+                new SourceDraft.Origin(Objects.requireNonNull(order.docNo(), "docNo"), order.orgUnitId()));
     }
 
     /** Một dòng gợi ý; số còn lại âm (đã vượt) coi là 0. */

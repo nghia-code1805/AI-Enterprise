@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import vn.mep.platform.kernel.DataScope;
 
 /**
  * API công khai của module <b>Dữ liệu chủ</b>: module khác chỉ được dùng interface này
@@ -173,11 +175,23 @@ public interface MasterDataApi {
      */
     Map<UUID, ItemInfo> items(Collection<UUID> itemIds);
 
+    /**
+     * Trong các mặt hàng {@code among}, những mặt hàng khớp chữ tìm {@code q} (trống là mọi mặt hàng), xếp theo mã; không khóa dòng (ADR
+     * 0072).
+     */
+    List<ItemInfo> searchItems(@Nullable String q, Collection<UUID> among);
+
     /** Mặt hàng mà mã vạch đang dùng {@code code} đại diện, so đúng từng ký tự; không khóa dòng (GĐ 5 lát 5b). */
     Optional<BarcodeInfo> barcode(String code);
 
     /** Kho của tenant hiện tại ở mọi trạng thái, đọc kèm khóa chia sẻ như {@link #item}. */
     Optional<WarehouseInfo> warehouse(UUID warehouseId);
+
+    /** Các kho thuộc những đơn vị trong {@code scope}, ở mọi trạng thái, xếp theo mã; không khóa dòng (ADR 0074). */
+    List<WarehouseInfo> warehousesWithin(DataScope scope);
+
+    /** Kho theo id, ở mọi trạng thái; id không có thì vắng trong kết quả. Không khóa dòng: chỉ để hiển thị. */
+    Map<UUID, WarehouseInfo> warehouses(Collection<UUID> warehouseIds);
 
     /**
      * Đơn vị có trong tenant hiện tại, loại phân xưởng ({@code WORKSHOP}) và đang dùng; đọc kèm khóa chia sẻ như {@link #item}. Dùng cho

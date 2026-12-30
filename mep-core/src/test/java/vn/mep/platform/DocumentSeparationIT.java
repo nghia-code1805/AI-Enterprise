@@ -89,7 +89,7 @@ class DocumentSeparationIT {
     }
 
     @Test
-    void approverWhoReturnedTheVoucherCannotApproveAfterItIsResubmitted() {
+    void approverWhoReturnedTheVoucherApprovesItAfterItIsResubmitted() {
         UUID tenant = TenantFixtures.newTenant();
         UUID creator = UUID.randomUUID();
         UUID returner = UUID.randomUUID();
@@ -99,9 +99,27 @@ class DocumentSeparationIT {
         as(tenant, returner, () -> service.returnToDraft(id));
         as(tenant, creator, () -> service.submit(id));
 
+        assertThat(as(tenant, returner, () -> service.approve(id))).isEqualTo(DocumentStatus.APPROVED);
+    }
+
+    @Test
+    void approverWhoReturnedTheVoucherAndThenEditedItCannotApprove() {
+        UUID tenant = TenantFixtures.newTenant();
+        UUID creator = UUID.randomUUID();
+        UUID returner = UUID.randomUUID();
+        SampleVoucher voucher = create(tenant, creator);
+        UUID id = voucher.requireId();
+
+        as(tenant, creator, () -> service.submit(id));
+        as(tenant, returner, () -> service.returnToDraft(id));
+        as(tenant, returner, () -> service.addLine(id, currentVersion(tenant, id), 1, BigDecimal.ONE, BigDecimal.TEN));
+        as(tenant, creator, () -> service.submit(id));
+
         BusinessException refused = refusedApproval(tenant, returner, id);
         assertThat(refused.errorCode()).isEqualTo(DocumentErrorCode.SEPARATION_VIOLATION);
-        assertThat(refused.violations().get(0).message()).contains("trả");
+        assertThat(refused.violations())
+                .singleElement()
+                .satisfies(v -> assertThat(v.message()).contains("sửa"));
     }
 
     @Test
@@ -560,6 +578,15 @@ class DocumentSeparationIT {
 
     private static long version(SampleVoucher voucher) {
         return java.util.Objects.requireNonNull(voucher.getVersion(), "version");
+    }
+
+    private long currentVersion(UUID tenant, UUID id) {
+        return tx(
+                tenant,
+                () -> jdbc.sql("select version from tst.sample_voucher where id = :id")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single());
     }
 
     private String statusOf(UUID tenant, UUID id) {

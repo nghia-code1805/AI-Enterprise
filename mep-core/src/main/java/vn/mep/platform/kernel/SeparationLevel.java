@@ -10,13 +10,13 @@ public enum SeparationLevel {
     /** Chỉ người lập không được duyệt. */
     CREATOR,
 
-    /** Người lập, người đã trình hoặc trả về nháp chứng từ này, và người đã duyệt một cấp khác của nó. */
+    /** Người lập, người đã trình chứng từ này, và người đã duyệt một cấp khác của nó. */
     WORKFLOW,
 
     /** Như {@link #WORKFLOW} và người đã sửa chứng từ hay dòng của nó. Mức mặc định. */
     FULL;
 
-    /** Người từng trình hoặc trả về chứng từ có bị chặn duyệt không. */
+    /** Người từng trình chứng từ có bị chặn duyệt không. */
     public boolean blocksWorkflowActors() {
         return this != CREATOR;
     }

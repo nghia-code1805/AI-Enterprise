@@ -33,6 +33,7 @@ class ScrapReceiptSource extends OrderStockSource {
     public SourceDraft draft(UUID sourceDocId) {
         OrderCounters.OrderRow order = openOrder(sourceDocId);
         return draftOf(
+                order,
                 order.materialWarehouseId(),
                 materials(sourceDocId, BomLineKind.SCRAP).stream()
                         .map(line -> draftLine(

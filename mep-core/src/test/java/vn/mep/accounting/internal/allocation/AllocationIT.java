@@ -290,15 +290,10 @@ class AllocationIT {
                         postJson(RUNS + "/" + june + "/submit", "{}").with(company.runMaker()))
                 .andExpect(status().isOk())
                 .andReturn();
-        // Người đã trả chứng từ về nháp không được duyệt lại (tách nhiệm FULL, ADR 0022): cần người duyệt khác.
+        // Người đã trả chứng từ về nháp duyệt lại được (ADR 0022, cập nhật 2026-12-30).
         mvc.perform(postJson(RUNS + "/" + june + "/approve", "{}")
                         .header("If-Match", etag(submitted))
                         .with(company.runApprover()))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("MEP-PLT-SEPARATION-VIOLATION"));
-        mvc.perform(postJson(RUNS + "/" + june + "/approve", "{}")
-                        .header("If-Match", etag(submitted))
-                        .with(authentication(TestPrincipals.user(company.tenant(), UUID.randomUUID(), RUN_APPROVER))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("POSTED"));
         assertThat((BigDecimal) card(company, "CP-004").get("allocated_amount")).isEqualByComparingTo("6000000");

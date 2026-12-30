@@ -55,6 +55,7 @@ class ProductReceiptSource extends OrderStockSource {
         BigDecimal output = order.routed() ? finishedQuantity(order) : order.quantity();
         // Chưa biết ngày phiếu nên chưa có giá; giá tạm tính lúc ghi sổ (receiptAmounts).
         return draftOf(
+                order,
                 order.receiptWarehouseId(),
                 List.of(draftLine(order.id(), order.itemId(), output.subtract(received(order)), BigDecimal.ZERO)));
     }

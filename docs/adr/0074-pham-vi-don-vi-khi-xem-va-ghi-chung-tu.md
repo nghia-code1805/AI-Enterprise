@@ -39,3 +39,10 @@ Phương án đã loại:
 - Người đang được giao vai trò theo đơn vị sẽ thấy ít đi sau khi nâng cấp. Phải báo trước cho doanh nghiệp đã dùng.
 - Quyết định 6 cho nhiều người duyệt được hơn hiện nay: trưởng phòng ở pháp nhân duyệt được đơn của chi nhánh.
 - Các phép kiểm nội bộ (tồn, hạn mức công nợ, đối chiếu) vẫn tính trên toàn doanh nghiệp.
+
+## Cập nhật 2026-12-30: mua hàng và kho (giao diện C2 phần 1a)
+
+- Áp cho đề nghị mua, đơn mua, hóa đơn mua, chứng từ giảm công nợ, ba loại phiếu kho, kiểm kê; thêm yêu cầu báo giá và lịch sử chuyển ô, tuy không phải chứng từ.
+- **Chứng từ có hai đơn vị** khai `DocumentEntity.relatedOrgUnitId()`: xem được từ cả hai, duyệt và trả về chỉ theo `orgUnitId`. Nay chỉ có phiếu kho ([ADR 0046](0046-phieu-kho-va-gia-xuat-kho.md), mục "Cập nhật 2026-12-30").
+- **Lần nhận hàng** (`GET /api/receipt-lines`) hiện theo đơn vị của kho nhận; hỏi theo một đơn mua thì người xem được đơn mua đó cũng thấy.
+- Tra số chứng từ ở `GET /api/labels/DOCUMENT` vẫn trả số cho mọi người. Diễn giải chỉ trả cho người xem được theo đơn vị của chứng từ, chưa xét đơn vị liên quan.

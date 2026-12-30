@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -74,6 +75,9 @@ public class PurchaseOrder extends DocumentEntity {
 
     @OneToMany(mappedBy = "purchaseOrder", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PurchaseOrderLine> lines = new ArrayList<>();
+
+    @Transient
+    private ReceiptProgress receiptProgress = ReceiptProgress.NONE;
 
     /** Phần đầu của đơn khi lập hoặc sửa. */
     record Header(UUID orgUnitId, LocalDate docDate, UUID supplierId, UUID warehouseId, String description) {
@@ -201,6 +205,15 @@ public class PurchaseOrder extends DocumentEntity {
 
     public boolean isOpening() {
         return openingRef != null;
+    }
+
+    /** Đã nhận hàng tới đâu; service điền khi trả ra ngoài, không phải cột. */
+    public ReceiptProgress getReceiptProgress() {
+        return receiptProgress;
+    }
+
+    void showProgress(ReceiptProgress progress) {
+        this.receiptProgress = progress;
     }
 
     public String getDescription() {

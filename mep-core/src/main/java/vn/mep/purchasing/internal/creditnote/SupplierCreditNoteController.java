@@ -54,14 +54,21 @@ public class SupplierCreditNoteController {
     public PageResult<SupplierCreditNoteSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable UUID supplierId,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
             @RequestParam(required = false) @Nullable UUID supplierInvoiceId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
         boolean price = PriceVisibility.visible();
-        return PageResult.of(service.page(from, to, status, supplierInvoiceId, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new SupplierCreditNoteService.Filter(q, status, supplierId, orgUnitId, supplierInvoiceId),
+                        pageQuery.toPageable()))
                 .map(note -> summary(note, price));
     }
 

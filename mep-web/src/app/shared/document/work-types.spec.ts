@@ -57,7 +57,6 @@ describe('câu chữ của trạng thái duyệt', () => {
     ['SELF', true],
     ['EDITED', true],
     ['SUBMITTED', true],
-    ['RETURNED', true],
     ['OTHER_LEVEL', true],
     ['SCOPE', true],
     ['FLOW_MISSING', true],

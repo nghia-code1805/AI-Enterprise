@@ -293,15 +293,10 @@ class FixedAssetIT {
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(etag(recalculated)).isNotEqualTo(etag(submitted));
-        // Người đã trả chứng từ về nháp không được duyệt lại (tách nhiệm FULL, ADR 0022): cần người duyệt khác.
+        // Người đã trả chứng từ về nháp duyệt lại được (ADR 0022, cập nhật 2026-12-30).
         mvc.perform(postJson(RUNS + "/" + june + "/approve", "{}")
                         .header("If-Match", etag(submitted))
                         .with(company.depApprover()))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("MEP-PLT-SEPARATION-VIOLATION"));
-        mvc.perform(postJson(RUNS + "/" + june + "/approve", "{}")
-                        .header("If-Match", etag(submitted))
-                        .with(authentication(TestPrincipals.user(company.tenant(), UUID.randomUUID(), DEP_APPROVER))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("POSTED"));
         assertThat((BigDecimal) card(company, "TS-004").get("accumulated_depreciation"))

@@ -39,18 +39,16 @@ public class StockController {
         this.policies = policies;
     }
 
-    /** Tồn theo mặt hàng × kho; mặc định bỏ dòng tồn 0. */
+    /** Tồn theo mặt hàng × kho, xếp theo mã mặt hàng rồi mã kho; mặc định bỏ dòng tồn 0. */
     @GetMapping("/api/stock-balances")
     public PageResult<StockBalanceView> balances(
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable UUID itemId,
             @RequestParam(required = false) @Nullable UUID warehouseId,
             @RequestParam(defaultValue = "false") boolean includeEmpty,
-            @SortableBy(
-                            value = {"itemId", "warehouseId", "quantity", "lastMoveAt"},
-                            defaultSort = "itemId,asc")
-                    PageQuery pageQuery) {
+            PageQuery pageQuery) {
         boolean cost = CostVisibility.canSeeCost();
-        return PageResult.of(queries.balances(itemId, warehouseId, includeEmpty, pageQuery.toPageable()))
+        return PageResult.of(queries.balances(q, itemId, warehouseId, includeEmpty, pageQuery))
                 .map(row -> new StockBalanceView(
                         row.getItemId(),
                         row.getWarehouseId(),
@@ -61,18 +59,16 @@ public class StockController {
                         row.getLastMoveAt()));
     }
 
-    /** Tồn theo mặt hàng × kho × vị trí × lô; mặc định bỏ dòng tồn 0. */
+    /** Tồn theo mặt hàng × kho × vị trí × lô, xếp theo mã mặt hàng rồi mã kho; mặc định bỏ dòng tồn 0. */
     @GetMapping("/api/stock-location-balances")
     public PageResult<StockLocationBalanceView> locationBalances(
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable UUID itemId,
             @RequestParam(required = false) @Nullable UUID warehouseId,
             @RequestParam(required = false) @Nullable UUID lotId,
             @RequestParam(defaultValue = "false") boolean includeEmpty,
-            @SortableBy(
-                            value = {"itemId", "warehouseId", "quantity"},
-                            defaultSort = "itemId,asc")
-                    PageQuery pageQuery) {
-        return PageResult.of(queries.locationBalances(itemId, warehouseId, lotId, includeEmpty, pageQuery.toPageable()))
+            PageQuery pageQuery) {
+        return PageResult.of(queries.locationBalances(q, itemId, warehouseId, lotId, includeEmpty, pageQuery))
                 .map(row -> new StockLocationBalanceView(
                         row.getItemId(),
                         row.getWarehouseId(),

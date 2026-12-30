@@ -1,15 +1,20 @@
 package vn.mep.purchasing.internal.order;
 
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,12 +27,15 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.purchasing.internal.ItemLines;
+import vn.mep.purchasing.internal.PurchaseFilters;
 import vn.mep.purchasing.internal.PurchasingErrorCode;
 import vn.mep.purchasing.internal.requisition.Requisition;
 import vn.mep.purchasing.internal.requisition.RequisitionLine;
@@ -49,12 +57,18 @@ public class PurchaseOrderService {
 
     public static final String TOPIC = "pur.purchase_order";
 
+    static final String CREATE = "purchasing.order:create";
+    private static final String READ = "purchasing.order:read";
+    private static final String APPROVE = "purchasing.order:approve";
+    private static final String CANCEL = "purchasing.order:cancel";
+
     private final PurchaseOrderRepository orders;
     private final RequisitionRepository requisitions;
     private final DocumentLifecycle lifecycle;
     private final PurchaseOrderPricing pricing;
     private final MasterDataApi masterData;
     private final OrgUnitDirectory orgUnits;
+    private final DataScopes scopes;
     private final PlatformApi platform;
     private final Clock clock;
 
@@ -65,6 +79,7 @@ public class PurchaseOrderService {
             PurchaseOrderPricing pricing,
             MasterDataApi masterData,
             OrgUnitDirectory orgUnits,
+            DataScopes scopes,
             PlatformApi platform,
             Clock clock) {
         this.orders = orders;
@@ -73,9 +88,24 @@ public class PurchaseOrderService {
         this.pricing = pricing;
         this.masterData = masterData;
         this.orgUnits = orgUnits;
+        this.scopes = scopes;
         this.platform = platform;
         this.clock = clock;
     }
+
+    /**
+     * Điều kiện của danh sách; trống là không lọc.
+     *
+     * @param awaitingReceipt chỉ đơn đã duyệt, chưa đóng, còn dòng chưa nhận đủ
+     */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable UUID supplierId,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID warehouseId,
+            @Nullable UUID requisitionId,
+            boolean awaitingReceipt) {}
 
     /** Một dòng đơn khi lập hoặc sửa; {@code expectedDate} là ngày nhận hàng dự kiến. */
     public record LineInput(
@@ -133,28 +163,64 @@ public class PurchaseOrderService {
 
     @PreAuthorize("hasAuthority('purchasing.order:read')")
     @Transactional(readOnly = true)
-    public Page<PurchaseOrder> page(LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
-        if (from.isAfter(to)) {
-            throw new BusinessException(
-                    CommonErrorCode.INVALID_PARAMETER,
-                    "Khoảng ngày không hợp lệ.",
-                    List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
-        }
-        return status == null
-                ? orders.findByDocDateBetween(from, to, pageable)
-                : orders.findByDocDateBetweenAndStatus(from, to, status, pageable);
+    public Page<PurchaseOrder> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
+        Specification<PurchaseOrder> inRange = PurchaseFilters.dated(from, to);
+        Page<PurchaseOrder> page = orders.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("supplierId", filter.supplierId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("warehouseId", filter.warehouseId()))
+                        .and(TextSearch.equal("requisitionId", filter.requisitionId()))
+                        .and(filter.awaitingReceipt() ? awaitingReceipt() : Specification.unrestricted())
+                        .and(TextSearch.of(filter.q()).in("docNo", "description", "openingRef")),
+                pageable);
+        showProgress(page.getContent());
+        return page;
+    }
+
+    /** Đơn đã duyệt, chưa đóng, còn dòng chưa nhận đủ. */
+    private static Specification<PurchaseOrder> awaitingReceipt() {
+        return (root, query, cb) -> {
+            Subquery<Integer> line = Objects.requireNonNull(query).subquery(Integer.class);
+            Root<PurchaseOrderLine> from = line.from(PurchaseOrderLine.class);
+            line.select(cb.literal(1))
+                    .where(
+                            cb.equal(from.get("purchaseOrder"), root),
+                            cb.lt(
+                                    cb.sum(from.<BigDecimal>get("receivedQuantity"), from.get("rejectedQuantity")),
+                                    from.<BigDecimal>get("baseQuantity")));
+            return cb.and(
+                    cb.equal(root.get("status"), DocumentStatus.APPROVED),
+                    cb.isNull(root.get("closedAt")),
+                    cb.exists(line));
+        };
+    }
+
+    private void showProgress(List<PurchaseOrder> shown) {
+        Map<UUID, PurchaseOrderRepository.Receiving> byOrder = new HashMap<>();
+        orders.receiving(shown.stream().map(PurchaseOrder::requireId).toList())
+                .forEach(row -> byOrder.put(row.getOrderId(), row));
+        shown.forEach(order -> {
+            PurchaseOrderRepository.Receiving row = byOrder.get(order.requireId());
+            order.showProgress(
+                    row == null || row.getHandled().signum() == 0
+                            ? ReceiptProgress.NONE
+                            : row.getOpenLines() == 0 ? ReceiptProgress.FULL : ReceiptProgress.PARTIAL);
+        });
     }
 
     @PreAuthorize("hasAuthority('purchasing.order:read')")
     @Transactional(readOnly = true)
     public PurchaseOrder get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
     }
 
     /** @throws BusinessException {@code ORDER_INVALID}, {@code REFERENCE_INVALID} */
     @PreAuthorize("hasAuthority('purchasing.order:create')")
     @Transactional
     public PurchaseOrder create(OrderContent content) {
+        requireScope(CREATE, content.orgUnitId());
         List<PurchaseOrderLine.Content> lines = checked(content);
         PurchaseOrder saved = orders.saveAndFlush(new PurchaseOrder(header(content), null, null, lines));
         platform.notifyChange(TOPIC, saved.requireId());
@@ -169,6 +235,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:create')")
     @Transactional
     public PurchaseOrder createOpening(OrderContent content, String openingRef) {
+        requireScope(CREATE, content.orgUnitId());
         if (orders.existsByOpeningRef(openingRef)) {
             throw new BusinessException(
                     PurchasingErrorCode.ORDER_INVALID,
@@ -190,6 +257,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:create')")
     @Transactional
     public PurchaseOrder createFromRequisition(FromRequisitionInput input) {
+        requireScope(CREATE, input.orgUnitId());
         Requisition requisition = unusedRequisition(input.requisitionId());
         List<LineInput> lines = new ArrayList<>();
         for (RequisitionLine line : requisition.sortedLines()) {
@@ -225,6 +293,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:create')")
     @Transactional
     public PurchaseOrder createFromRfq(OrderContent content, UUID rfqId, @Nullable UUID requisitionId) {
+        requireScope(CREATE, content.orgUnitId());
         if (requisitionId != null) {
             unusedRequisition(requisitionId);
         }
@@ -240,6 +309,7 @@ public class PurchaseOrderService {
                 .findForUpdate(requisitionId)
                 .orElseThrow(() -> new BusinessException(
                         CommonErrorCode.NOT_FOUND, "Không tìm thấy đề nghị mua " + requisitionId));
+        scopes.requireWriteScope(CREATE, requisition.getOrgUnitId(), "đề nghị mua");
         if (requisition.getStatus() != DocumentStatus.APPROVED) {
             throw new BusinessException(
                     DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ đề nghị mua đã duyệt mới lập được đơn mua.");
@@ -256,8 +326,10 @@ public class PurchaseOrderService {
     @Transactional
     public PurchaseOrder update(UUID id, long expectedVersion, OrderContent content) {
         PurchaseOrder order = orders.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, order.getOrgUnitId());
         ETags.requireVersion(order, expectedVersion + 1);
         requireDraft(order);
+        requireScope(CREATE, content.orgUnitId());
         List<PurchaseOrderLine.Content> lines = checked(content);
         order.changeHeader(header(content));
         order.replaceLines(lines);
@@ -269,7 +341,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        PurchaseOrder order = find(id);
+        PurchaseOrder order = writable(id, CREATE);
         ETags.requireVersion(order, expectedVersion);
         requireDraft(order);
         orders.delete(order);
@@ -281,7 +353,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:create')")
     @Transactional
     public PurchaseOrder submit(UUID id, @Nullable String comment) {
-        PurchaseOrder order = loaded(find(id));
+        PurchaseOrder order = loaded(writable(id, CREATE));
         requireUsable(order.getOrgUnitId(), order.getSupplierId(), order.getWarehouseId());
         lifecycle.submit(order, comment);
         PurchaseOrder saved = orders.saveAndFlush(order);
@@ -294,7 +366,7 @@ public class PurchaseOrderService {
     @Transactional
     public PurchaseOrder approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        PurchaseOrder order = find(id);
+        PurchaseOrder order = writable(id, APPROVE);
         ETags.requireVersion(order, expectedVersion);
         loaded(order);
         requireUsable(order.getOrgUnitId(), order.getSupplierId(), order.getWarehouseId());
@@ -307,7 +379,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:approve')")
     @Transactional
     public PurchaseOrder returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        PurchaseOrder order = find(id);
+        PurchaseOrder order = writable(id, APPROVE);
         ETags.requireVersion(order, expectedVersion);
         lifecycle.returnToDraft(order, comment);
         PurchaseOrder saved = orders.saveAndFlush(order);
@@ -332,6 +404,7 @@ public class PurchaseOrderService {
                     List.of(new FieldViolation("reason", "Lý do từ 10 đến 500 ký tự.")));
         }
         PurchaseOrder order = orders.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CANCEL, order.getOrgUnitId());
         ETags.requireVersion(order, expectedVersion);
         if (order.getStatus() != DocumentStatus.APPROVED || order.isClosed()) {
             throw new BusinessException(
@@ -346,7 +419,7 @@ public class PurchaseOrderService {
     @PreAuthorize("hasAuthority('purchasing.order:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     private List<PurchaseOrderLine.Content> checked(OrderContent content) {
@@ -399,12 +472,27 @@ public class PurchaseOrderService {
         }
     }
 
-    private PurchaseOrder find(UUID id) {
-        return orders.findById(id).orElseThrow(() -> notFound(id));
+    /** Để xem: ngoài phạm vi của quyền xem thì như không có (ADR 0074). */
+    private PurchaseOrder readable(UUID id) {
+        return orders.findById(id)
+                .filter(order -> scopes.of(READ).contains(order.getOrgUnitId()))
+                .orElseThrow(() -> notFound(id));
     }
 
-    private static PurchaseOrder loaded(PurchaseOrder order) {
+    /** Để ghi: ngoài phạm vi của {@code permission} thì 403. */
+    private PurchaseOrder writable(UUID id, String permission) {
+        PurchaseOrder order = orders.findById(id).orElseThrow(() -> notFound(id));
+        requireScope(permission, order.getOrgUnitId());
+        return order;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "đơn mua");
+    }
+
+    private PurchaseOrder loaded(PurchaseOrder order) {
         order.sortedLines();
+        showProgress(List.of(order));
         return order;
     }
 

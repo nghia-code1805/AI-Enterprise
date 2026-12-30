@@ -65,14 +65,23 @@ public class StockMoveController {
     public PageResult<StockMoveSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable MoveDirection direction,
+            @RequestParam(required = false) @Nullable MoveType moveType,
             @RequestParam(required = false) @Nullable DocumentStatus status,
             @RequestParam(required = false) @Nullable UUID warehouseId,
+            @RequestParam(required = false) @Nullable UUID partnerId,
+            @RequestParam(required = false) @Nullable UUID sourceDocId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, direction, status, warehouseId, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new StockMoveService.Filter(
+                                q, direction, moveType, status, warehouseId, partnerId, sourceDocId),
+                        pageQuery.toPageable()))
                 .map(StockMoveController::summary);
     }
 
@@ -308,10 +317,14 @@ public class StockMoveController {
                 move.getDocNo(),
                 move.getDocDate(),
                 move.getStatus(),
+                move.getOrgUnitId(),
                 move.getWarehouseId(),
                 move.getToWarehouseId(),
                 move.getSourceDocType(),
                 move.getSourceDocId(),
+                move.getPartnerType(),
+                move.getPartnerId(),
+                move.documentSummary(),
                 move.getReversalOfId());
     }
 
@@ -436,9 +449,13 @@ public class StockMoveController {
             @Nullable String docNo,
             LocalDate docDate,
             DocumentStatus status,
+            UUID orgUnitId,
             UUID warehouseId,
             @Nullable UUID toWarehouseId,
             @Nullable String sourceDocType,
             @Nullable UUID sourceDocId,
+            @Nullable StockPartnerType partnerType,
+            @Nullable UUID partnerId,
+            @Nullable String summary,
             @Nullable UUID reversalOfId) {}
 }
