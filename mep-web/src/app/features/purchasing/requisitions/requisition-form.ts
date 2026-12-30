@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { RequisitionLineView, RequisitionView, RequisitionWriteRequest } from '@api/generated';
+import { itemColumns, MAX_NUMBER } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
 import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepTextInput } from '@ui';
-import { itemColumns } from '../common/columns';
-import { MAX_NUMBER } from '../common/lines';
 
 type LineForm = FormGroup<Record<'itemId' | 'uomId' | 'quantity' | 'needDate' | 'note', FormControl<string | null>>>;
 

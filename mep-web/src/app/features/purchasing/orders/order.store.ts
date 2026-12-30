@@ -6,7 +6,6 @@ import type {
   GoodsReceiptLineView,
   PageResultGoodsReceiptLineView,
   PageResultPurchaseOrderSummaryView,
-  PageResultStockMoveSummaryView,
   PageResultSupplierCreditNoteSummaryView,
   PageResultSupplierInvoiceSummaryView,
   PurchaseOrderFromRequisitionRequest,
@@ -15,6 +14,7 @@ import type {
   PurchaseOrderWriteRequest,
   ReceiptProgress,
 } from '@api/generated';
+import { ANY_DATE, FIRST_PAGE, isUuid, stockMovesOf } from '@core/documents';
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withDocument, withPagedList } from '@core/state';
 import { signalStore, withMethods } from '@ngrx/signals';
@@ -22,8 +22,6 @@ import { isIsoDate, recentRange } from '@shared/dates';
 import { isDocumentStatus } from '@shared/document';
 import type { MepRelatedDocument } from '@ui';
 import { map, Observable } from 'rxjs';
-import { isUuid } from '../common/lines';
-import { ANY_DATE, FIRST_PAGE } from '../common/queries';
 
 const TOPIC = 'pur.purchase_order';
 
@@ -142,22 +140,7 @@ export const OrderStore = signalStore(
         })
         .pipe(map(({ items }) => items)),
     /** Phiếu nhập, phiếu trả hàng lập từ đơn. Cần `inventory.stock-move:read`. */
-    moves: (sourceDocId: string): Observable<MepRelatedDocument[]> =>
-      api
-        .get<OperationData, { 200: PageResultStockMoveSummaryView }>({
-          url: '/api/stock-moves',
-          query: { ...ANY_DATE, sourceDocId, sort: 'docDate,asc', ...FIRST_PAGE },
-        })
-        .pipe(
-          map(({ items }) =>
-            items.map(({ id, status, direction }) => ({
-              type: direction === 'RECEIPT' ? 'STOCK_RECEIPT' : 'STOCK_ISSUE',
-              id,
-              status,
-              canOpen: true,
-            })),
-          ),
-        ),
+    moves: (sourceDocId: string): Observable<MepRelatedDocument[]> => stockMovesOf(api, sourceDocId),
     /** Hóa đơn mua có hàng của đơn. Cần `purchasing.supplier-invoice:read`. */
     invoices: (purchaseOrderId: string): Observable<MepRelatedDocument[]> =>
       api

@@ -1,0 +1,104 @@
+import { inject } from '@angular/core';
+import { ApiClient, OperationData } from '@api/api-client';
+import type {
+  DocumentHistoryEntry,
+  DocumentStatus,
+  PageResultQuotationSummaryView,
+  QuotationSummaryView,
+  QuotationView,
+  QuotationWriteRequest,
+} from '@api/generated';
+import { isUuid } from '@core/documents';
+import { withIdempotencyKey } from '@core/http';
+import { toListParams, withDocument, withPagedList } from '@core/state';
+import { signalStore, withMethods } from '@ngrx/signals';
+import { isIsoDate, recentRange } from '@shared/dates';
+import { isDocumentStatus } from '@shared/document';
+import { map, Observable } from 'rxjs';
+
+const TOPIC = 'sal.quotation';
+
+export interface QuotationFilter {
+  from: string;
+  to: string;
+  q?: string;
+  status?: DocumentStatus;
+  customerId?: string;
+  /** Đã duyệt mà chưa thành đơn bán. */
+  awaitingOrder?: 'true';
+}
+
+export const QuotationListStore = signalStore(
+  withPagedList<QuotationSummaryView, QuotationFilter>(() => {
+    const api = inject(ApiClient);
+    return {
+      topic: TOPIC,
+      defaultSort: 'docDate,desc',
+      url: {
+        filterKeys: ['from', 'to', 'q', 'status', 'customerId', 'awaitingOrder'],
+        sorts: ['docDate', 'docNo', 'createdAt'],
+        readFilter: ({ from, to, q, status, customerId, awaitingOrder }) => {
+          const range = recentRange();
+          return {
+            from: isIsoDate(from) ? from : range.from,
+            to: isIsoDate(to) ? to : range.to,
+            ...(q === undefined ? {} : { q }),
+            ...(isDocumentStatus(status) ? { status } : {}),
+            ...(isUuid(customerId) ? { customerId } : {}),
+            ...(awaitingOrder === 'true' ? { awaitingOrder } : {}),
+          };
+        },
+      },
+      load: (query) =>
+        api.get<OperationData, { 200: PageResultQuotationSummaryView }>({
+          url: '/api/quotations',
+          query: toListParams(query),
+        }),
+    };
+  }),
+);
+
+const TRANSITIONS = {
+  submit: { url: '/api/quotations/{id}/submit' },
+  approve: { url: '/api/quotations/{id}/approve' },
+  returnToDraft: { url: '/api/quotations/{id}/return' },
+} as const;
+
+/** Một báo giá đang mở. */
+export const QuotationStore = signalStore(
+  withDocument<QuotationView, QuotationWriteRequest>(() => {
+    const api = inject(ApiClient);
+    return {
+      topic: TOPIC,
+      load: (id) =>
+        api.getWithETag<OperationData, { 200: QuotationView }>({ url: '/api/quotations/{id}', path: { id } }),
+      create: (body, key) =>
+        api.postWithETag<OperationData, { 201: QuotationView }>(
+          { url: '/api/quotations', body },
+          { context: withIdempotencyKey(key) },
+        ),
+      save: (id, body, ifMatch) =>
+        api.putWithETag<OperationData, { 200: QuotationView }>(
+          { url: '/api/quotations/{id}', path: { id }, body },
+          { ifMatch },
+        ),
+      remove: (id, ifMatch) =>
+        api
+          .delete<OperationData, { 204: void }>({ url: '/api/quotations/{id}', path: { id } }, { ifMatch })
+          .pipe(map(() => true)),
+      transition: (id, action, ifMatch, key, { comment, exceptionReason }) =>
+        api.postWithETag<OperationData, { 200: QuotationView }>(
+          {
+            ...TRANSITIONS[action],
+            path: { id },
+            body: action === 'approve' ? { comment, exceptionReason } : { comment },
+          },
+          { context: withIdempotencyKey(key), ...(action === 'submit' || ifMatch === null ? {} : { ifMatch }) },
+        ),
+    };
+  }),
+  withMethods((_store, api = inject(ApiClient)) => ({
+    history: (id: string): Observable<DocumentHistoryEntry[]> =>
+      api.get<OperationData, { 200: DocumentHistoryEntry[] }>({ url: '/api/quotations/{id}/history', path: { id } }),
+  })),
+);

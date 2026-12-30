@@ -1,24 +1,31 @@
 import { inject } from '@angular/core';
 import { ApiClient, OperationData } from '@api/api-client';
 import type {
+  DeliveryLineView,
+  DeliveryProgress,
   DocumentHistoryEntry,
   DocumentStatus,
+  PageResultDeliveryLineView,
+  PageResultSalesInvoiceSummaryView,
   PageResultSalesOrderSummaryView,
+  PageResultSalesReturnSummaryView,
+  SalesOrderFromQuotationRequest,
   SalesOrderShortageView,
   SalesOrderSubmitView,
   SalesOrderSummaryView,
   SalesOrderView,
   SalesOrderWriteRequest,
 } from '@api/generated';
+import { ANY_DATE, FIRST_PAGE, isUuid, stockMovesOf } from '@core/documents';
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withDocument, withPagedList } from '@core/state';
 import { signalStore, withMethods } from '@ngrx/signals';
 import { isIsoDate, recentRange } from '@shared/dates';
 import { isDocumentStatus } from '@shared/document';
+import type { MepRelatedDocument } from '@ui';
 import { map, Observable } from 'rxjs';
 
 const TOPIC = 'sal.sales_order';
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export interface OrderFilter {
   from: string;
@@ -26,40 +33,56 @@ export interface OrderFilter {
   q?: string;
   status?: DocumentStatus;
   customerId?: string;
+  /** Đã duyệt, chưa đóng, còn hàng chưa giao. */
+  awaitingDelivery?: 'true';
 }
+
+/** Dòng của danh sách: thêm một ô gộp tình trạng giao hàng và việc đã đóng đơn. */
+export type OrderRow = SalesOrderSummaryView & { delivering: DeliveryProgress | 'CLOSED' };
 
 /** Danh sách đơn bán; bộ lọc, trang và thứ tự nằm trên địa chỉ trang. Khoảng ngày luôn có vì lõi bắt buộc. */
 export const OrderListStore = signalStore(
-  withPagedList<SalesOrderSummaryView, OrderFilter>(() => {
+  withPagedList<OrderRow, OrderFilter>(() => {
     const api = inject(ApiClient);
     return {
       topic: TOPIC,
       defaultSort: 'docDate,desc',
       url: {
-        filterKeys: ['from', 'to', 'q', 'status', 'customerId'],
+        filterKeys: ['from', 'to', 'q', 'status', 'customerId', 'awaitingDelivery'],
         sorts: ['docDate', 'docNo', 'createdAt'],
-        readFilter: ({ from, to, q, status, customerId }) => {
+        readFilter: ({ from, to, q, status, customerId, awaitingDelivery }) => {
           const range = recentRange();
           return {
             from: isIsoDate(from) ? from : range.from,
             to: isIsoDate(to) ? to : range.to,
             ...(q === undefined ? {} : { q }),
             ...(isDocumentStatus(status) ? { status } : {}),
-            ...(customerId !== undefined && UUID.test(customerId) ? { customerId } : {}),
+            ...(isUuid(customerId) ? { customerId } : {}),
+            ...(awaitingDelivery === 'true' ? { awaitingDelivery } : {}),
           };
         },
       },
       load: (query) =>
-        api.get<OperationData, { 200: PageResultSalesOrderSummaryView }>({
-          url: '/api/sales-orders',
-          query: toListParams(query),
-        }),
+        api
+          .get<OperationData, { 200: PageResultSalesOrderSummaryView }>({
+            url: '/api/sales-orders',
+            query: toListParams(query),
+          })
+          .pipe(
+            map((page) => ({
+              ...page,
+              items: page.items.map((row) => ({ ...row, delivering: row.closed ? 'CLOSED' : row.deliveryProgress })),
+            })),
+          ),
     };
   }),
 );
 
 /** Đơn đang mở. `shortages` chỉ có ở phản hồi của lần gửi duyệt: mặt hàng thiếu so với số bán được. */
 export type OpenOrder = SalesOrderView & { shortages?: readonly SalesOrderShortageView[] };
+
+/** Lập tay, hoặc chép dòng từ một báo giá đã duyệt. */
+export type NewOrder = { manual: SalesOrderWriteRequest } | { quotation: SalesOrderFromQuotationRequest };
 
 const TRANSITIONS = {
   approve: { url: '/api/sales-orders/{id}/approve' },
@@ -69,15 +92,17 @@ const TRANSITIONS = {
 
 /** Một đơn bán đang mở. */
 export const OrderStore = signalStore(
-  withDocument<OpenOrder, SalesOrderWriteRequest, SalesOrderWriteRequest, 'close'>(() => {
+  withDocument<OpenOrder, SalesOrderWriteRequest, NewOrder, 'close'>(() => {
     const api = inject(ApiClient);
     return {
       topic: TOPIC,
       load: (id) =>
         api.getWithETag<OperationData, { 200: SalesOrderView }>({ url: '/api/sales-orders/{id}', path: { id } }),
-      create: (body, key) =>
+      create: (order, key) =>
         api.postWithETag<OperationData, { 201: SalesOrderView }>(
-          { url: '/api/sales-orders', body },
+          'manual' in order
+            ? { url: '/api/sales-orders', body: order.manual }
+            : { url: '/api/sales-orders/from-quotation', body: order.quotation },
           { context: withIdempotencyKey(key) },
         ),
       save: (id, body, ifMatch) =>
@@ -114,5 +139,33 @@ export const OrderStore = signalStore(
         url: '/api/sales-orders/{id}/history',
         path: { id },
       }),
+    /** Các lần giao hàng còn hiệu lực của đơn. Cần `sales.invoice:read`. */
+    deliveries: (salesOrderId: string): Observable<DeliveryLineView[]> =>
+      api
+        .get<OperationData, { 200: PageResultDeliveryLineView }>({
+          url: '/api/delivery-lines',
+          query: { salesOrderId, ...FIRST_PAGE },
+        })
+        .pipe(map(({ items }) => items)),
+    /** Phiếu xuất lập từ đơn. Cần `inventory.stock-move:read`. */
+    moves: (sourceDocId: string): Observable<MepRelatedDocument[]> => stockMovesOf(api, sourceDocId),
+    /** Hóa đơn bán có hàng của đơn. Cần `sales.invoice:read`. */
+    invoices: (salesOrderId: string): Observable<MepRelatedDocument[]> =>
+      api
+        .get<OperationData, { 200: PageResultSalesInvoiceSummaryView }>({
+          url: '/api/sales-invoices',
+          query: { ...ANY_DATE, salesOrderId, sort: 'docDate,asc', ...FIRST_PAGE },
+        })
+        .pipe(
+          map(({ items }) => items.map(({ id, status }) => ({ type: 'SALES_INVOICE', id, status, canOpen: true }))),
+        ),
+    /** Hàng trả lại, giảm giá cho hàng của đơn. Cần `sales.return:read`. */
+    returns: (salesOrderId: string): Observable<MepRelatedDocument[]> =>
+      api
+        .get<OperationData, { 200: PageResultSalesReturnSummaryView }>({
+          url: '/api/sales-returns',
+          query: { ...ANY_DATE, salesOrderId, sort: 'docDate,asc', ...FIRST_PAGE },
+        })
+        .pipe(map(({ items }) => items.map(({ id, status }) => ({ type: 'SALES_RETURN', id, status, canOpen: true })))),
   })),
 );

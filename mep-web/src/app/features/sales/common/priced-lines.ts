@@ -2,17 +2,15 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { ApiClient, OperationData } from '@api/api-client';
-import type { SalesOrderLineRequest, SalesOrderLineView, SuggestedPriceView } from '@api/generated';
+import type { SalesOrderLineRequest, SuggestedPriceView } from '@api/generated';
+import { MAX_NUMBER } from '@core/documents';
 import { SessionStore } from '@core/session';
 import { decimalRange } from '@shared/forms';
 import { ItemUnitsStore } from '@shared/lookups';
 import { catchError, filter, map, merge, Observable, of, Subject, switchMap } from 'rxjs';
 
 type LineField = 'itemId' | 'uomId' | 'quantity' | 'unitPrice' | 'discountPercent';
-export type OrderLineForm = FormGroup<Record<LineField, FormControl<string | null>>>;
-
-/** Giới hạn của cột `numeric(19,4)`; đủ xa số thật để không ai chạm tới. */
-const MAX = '999999999999999';
+export type PricedLineForm = FormGroup<Record<LineField, FormControl<string | null>>>;
 
 /** Điều kiện chung của các dòng để tra giá. */
 export interface PriceTerms {
@@ -21,14 +19,14 @@ export interface PriceTerms {
 }
 
 /**
- * Tạo dòng hàng và điền sẵn đơn vị tính, đơn giá khi người dùng chọn mặt hàng. Cấp ở component của form.
+ * Tạo dòng hàng của báo giá, đơn bán và điền sẵn đơn vị tính, đơn giá khi người dùng chọn mặt hàng. Cấp ở component của form.
  *
- * Đơn giá người dùng đã gõ thì không bao giờ bị thay. Đổi khách hàng hay ngày đơn thì chỉ tra lại các dòng mà chính form này đã điền;
- * dòng của đơn đã lưu giữ giá cũ cho tới khi đổi mặt hàng hoặc đơn vị tính. Không tra được giá thì để trống: lõi lấy theo bảng giá lúc
+ * Đơn giá người dùng đã gõ thì không bao giờ bị thay. Đổi khách hàng hay ngày chứng từ thì chỉ tra lại các dòng mà chính form này đã điền;
+ * dòng đã lưu giữ giá cũ cho tới khi đổi mặt hàng hoặc đơn vị tính. Không tra được giá thì để trống: lõi lấy theo bảng giá lúc
  * lưu, không có thì báo ở đúng ô.
  */
 @Injectable()
-export class OrderLines {
+export class PricedLines {
   private readonly api = inject(ApiClient);
   private readonly units = inject(ItemUnitsStore);
   private readonly destroyRef = inject(DestroyRef);
@@ -36,7 +34,7 @@ export class OrderLines {
   private readonly termsChanged = new Subject<void>();
   private terms: PriceTerms = { customerId: null, docDate: null };
 
-  /** Khách hàng hoặc ngày đơn đổi. */
+  /** Khách hàng hoặc ngày chứng từ đổi. */
   setTerms(terms: PriceTerms): void {
     if (terms.customerId !== this.terms.customerId || terms.docDate !== this.terms.docDate) {
       this.terms = terms;
@@ -44,12 +42,12 @@ export class OrderLines {
     }
   }
 
-  create(line?: SalesOrderLineView): OrderLineForm {
-    const form: OrderLineForm = new FormGroup({
+  create(line?: Readonly<Record<LineField, string>>): PricedLineForm {
+    const form: PricedLineForm = new FormGroup({
       itemId: new FormControl(line?.itemId ?? null, Validators.required),
       uomId: new FormControl(line?.uomId ?? null, Validators.required),
-      quantity: new FormControl(line?.quantity ?? null, [Validators.required, decimalRange('0.0001', MAX)]),
-      unitPrice: new FormControl(line?.unitPrice ?? null, decimalRange('0', MAX)),
+      quantity: new FormControl(line?.quantity ?? null, [Validators.required, decimalRange('0.0001', MAX_NUMBER)]),
+      unitPrice: new FormControl(line?.unitPrice ?? null, decimalRange('0', MAX_NUMBER)),
       discountPercent: new FormControl(line?.discountPercent ?? null, decimalRange('0', '100')),
     });
     const { itemId, uomId, unitPrice } = form.controls;
@@ -89,11 +87,11 @@ export class OrderLines {
 }
 
 /** Dòng người dùng chưa điền gì (thường là dòng cuối, do `Enter` thêm ra). */
-export function isBlankLine({ value }: OrderLineForm): boolean {
+export function isBlankLine({ value }: PricedLineForm): boolean {
   return !value.itemId && !value.quantity && !value.unitPrice && !value.discountPercent;
 }
 
-export function lineRequest(line: OrderLineForm): SalesOrderLineRequest {
+export function lineRequest(line: PricedLineForm): SalesOrderLineRequest {
   const { itemId, uomId, quantity, unitPrice, discountPercent } = line.getRawValue();
   return { itemId: itemId ?? '', uomId: uomId ?? '', quantity: quantity ?? '', unitPrice, discountPercent };
 }

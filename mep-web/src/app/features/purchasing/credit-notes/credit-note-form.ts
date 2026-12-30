@@ -8,6 +8,7 @@ import type {
   SupplierCreditNoteWriteRequest,
   SupplierInvoiceLineView,
 } from '@api/generated';
+import { MAX_NUMBER, noLine } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { compare, isValidDecimal, sum } from '@shared/decimal/decimal';
@@ -15,7 +16,6 @@ import { formatQuantity, formatUnitPrice, formatVnd } from '@shared/format';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepMoney, MepSelect, MepTextInput } from '@ui';
 import { map } from 'rxjs';
-import { MAX_NUMBER, noLine } from '../common/lines';
 import { CREDIT_KIND } from '../common/names';
 import { lineAmount } from '../orders/order-amounts';
 import type { CreditedInvoice } from './credit-note.store';

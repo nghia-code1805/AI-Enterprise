@@ -174,7 +174,7 @@ export async function createAccount(
 /** Gọi lõi bằng token của một người. `etagOf` là đường đọc bản ghi, cho thao tác cần `If-Match`. */
 export const coreAs =
   (token: string) =>
-  async <T>(method: 'GET' | 'POST', path: string, body?: object, etagOf?: string): Promise<T> => {
+  async <T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: object, etagOf?: string): Promise<T> => {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (etagOf !== undefined) {
       headers['If-Match'] = (await fetch(`${API_URL}${etagOf}`, { headers })).headers.get('ETag') ?? '';

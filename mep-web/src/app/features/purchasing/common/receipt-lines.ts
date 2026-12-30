@@ -1,7 +1,7 @@
 import type { ApiClient, OperationData } from '@api/api-client';
 import type { GoodsReceiptLineView, PageResultGoodsReceiptLineView, ReceiptLineState } from '@api/generated';
+import { FIRST_PAGE } from '@core/documents';
 import { map, Observable } from 'rxjs';
-import { FIRST_PAGE } from './queries';
 
 /** Lấy các lần nhận theo nhà cung cấp (trống `state` là còn hàng chưa lên hóa đơn), hoặc mọi lần nhận của một đơn mua. */
 export type ReceiptLinesOf = { supplierId: string; state?: ReceiptLineState } | { purchaseOrderId: string };

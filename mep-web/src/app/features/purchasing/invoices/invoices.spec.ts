@@ -1,7 +1,8 @@
 import type { GoodsReceiptLineView, SupplierInvoiceLineView, SupplierInvoiceView } from '@api/generated';
+import { approval, linkTo } from '@core/testing/documents';
 import { pageOf, pick, select } from '@core/testing/forms';
 import { Screen } from '@core/testing/screen';
-import { approval, linkTo, purchasingScreen } from '../common/purchasing-screen';
+import { purchasingScreen } from '../common/purchasing-screen';
 
 const ID = '01900000-0000-7000-8000-0000000000a1';
 const SUPPLIER = '01900000-0000-7000-8000-0000000000b1';

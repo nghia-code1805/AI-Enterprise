@@ -1,7 +1,8 @@
 import type { RfqView } from '@api/generated';
+import { linkTo } from '@core/testing/documents';
 import { pageOf, pick } from '@core/testing/forms';
 import { Screen } from '@core/testing/screen';
-import { linkTo, purchasingScreen } from '../common/purchasing-screen';
+import { purchasingScreen } from '../common/purchasing-screen';
 import { comparePrices, lowestTotals } from './rfq-comparison';
 
 const ID = '01900000-0000-7000-8000-000000000003';

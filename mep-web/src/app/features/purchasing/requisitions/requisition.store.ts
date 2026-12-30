@@ -10,13 +10,13 @@ import type {
   RequisitionWriteRequest,
   RfqSummaryView,
 } from '@api/generated';
+import { isUuid } from '@core/documents';
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withDocument, withPagedList } from '@core/state';
 import { signalStore, withMethods } from '@ngrx/signals';
 import { isIsoDate, recentRange } from '@shared/dates';
 import { isDocumentStatus } from '@shared/document';
 import { map, Observable } from 'rxjs';
-import { isUuid } from '../common/lines';
 
 const TOPIC = 'pur.requisition';
 

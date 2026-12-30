@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, effect, numberAttribute, signal, un
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { SupplierInvoiceAssetLineView, SupplierInvoiceView, VatCategory } from '@api/generated';
+import { MAX_NUMBER } from '@core/documents';
 import { vietnamToday } from '@shared/dates';
 import { isValidDecimal, sum } from '@shared/decimal/decimal';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { MepDateInput, MepDecimalInput, MepField, MepLookup, MepMoney, MepSelect, MepTextInput } from '@ui';
-import { MAX_NUMBER } from '../common/lines';
 import { VAT_OPTIONS } from '../common/names';
 import { headerControls, InvoiceEntry, InvoiceHeader } from './invoice-entry';
 

@@ -1,7 +1,8 @@
 import type { RequisitionView } from '@api/generated';
+import { approval, itemUnits, linkTo } from '@core/testing/documents';
 import { pageOf } from '@core/testing/forms';
 import { Screen } from '@core/testing/screen';
-import { approval, itemUnits, linkTo, purchasingScreen } from '../common/purchasing-screen';
+import { purchasingScreen } from '../common/purchasing-screen';
 
 const ID = '01900000-0000-7000-8000-000000000001';
 const URL = `/api/requisitions/${ID}`;

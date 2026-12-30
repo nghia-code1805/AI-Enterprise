@@ -8,10 +8,10 @@ import type {
   SupplierInvoiceView,
   VatCategory,
 } from '@api/generated';
+import { MAX_NUMBER } from '@core/documents';
 import { isValidDecimal, sum } from '@shared/decimal/decimal';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { MepDecimalInput, MepField, MepLookup, MepMoney, MepSelect, MepTextInput } from '@ui';
-import { MAX_NUMBER } from '../common/lines';
 import { VAT_OPTIONS } from '../common/names';
 import { headerControls, InvoiceEntry, InvoiceHeader } from './invoice-entry';
 import { LandedReceipt, LandedReceipts } from './landed-receipts';

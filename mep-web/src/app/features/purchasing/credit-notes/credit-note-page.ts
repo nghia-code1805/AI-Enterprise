@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from 
 import { ApiClient } from '@api/api-client';
 import type { SupplierCreditNoteView, SupplierCreditNoteWriteRequest } from '@api/generated';
 import { askReversal, DocumentDesk, DocumentPage } from '@core/approvals';
+import { noLine, relatedDocuments, shownLines } from '@core/documents';
 import { UnsavedChanges } from '@core/forms';
 import { relatedData } from '@core/state';
 import {
@@ -16,9 +17,7 @@ import {
   MepRelatedDocuments,
 } from '@ui';
 import { of } from 'rxjs';
-import { noLine, shownLines } from '../common/lines';
 import { CREDIT_KIND, paperNumber } from '../common/names';
-import { relatedDocuments } from '../common/queries';
 import { CreditNoteForm } from './credit-note-form';
 import { CreditedInvoice, creditedInvoice, CreditNoteStore } from './credit-note.store';
 

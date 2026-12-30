@@ -6,9 +6,10 @@ import type {
   StockBalanceView,
   StockLocationBalanceView,
 } from '@api/generated';
+import { isUuid } from '@core/documents';
 import { ListUrlConfig, toListParams, withPagedList } from '@core/state';
 import { signalStore } from '@ngrx/signals';
-import { isUuid, MOVE_TOPIC } from '../moves/move.store';
+import { MOVE_TOPIC } from '../moves/move.store';
 
 export interface BalanceFilter {
   q?: string;

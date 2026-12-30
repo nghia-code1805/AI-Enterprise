@@ -12,6 +12,7 @@ import type {
   SupplierInvoiceView,
   SupplierInvoiceWriteRequest,
 } from '@api/generated';
+import { ANY_DATE, FIRST_PAGE, isUuid } from '@core/documents';
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withDocument, withPagedList } from '@core/state';
 import { signalStore, withMethods } from '@ngrx/signals';
@@ -19,9 +20,7 @@ import { isIsoDate, recentRange } from '@shared/dates';
 import { isDocumentStatus } from '@shared/document';
 import type { MepRelatedDocument } from '@ui';
 import { map, Observable } from 'rxjs';
-import { isUuid } from '../common/lines';
 import { INVOICE_KIND, paperNumber } from '../common/names';
-import { ANY_DATE, FIRST_PAGE } from '../common/queries';
 
 export const INVOICE_TOPIC = 'pur.supplier_invoice';
 

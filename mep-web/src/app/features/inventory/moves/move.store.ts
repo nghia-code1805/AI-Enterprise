@@ -13,6 +13,7 @@ import type {
   StockMoveSummaryView,
   StockMoveUpdateRequest,
 } from '@api/generated';
+import { isUuid } from '@core/documents';
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withDocument, withPagedList } from '@core/state';
 import { signalStore, withMethods } from '@ngrx/signals';
@@ -22,8 +23,6 @@ import { map, Observable } from 'rxjs';
 import { isMoveType } from './move-types';
 
 export const MOVE_TOPIC = 'inv.stock_move';
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export const isUuid = (value: string | undefined): value is string => value !== undefined && UUID.test(value);
 
 export interface MoveFilter {
   from: string;

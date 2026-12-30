@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from 
 import { RouterLink } from '@angular/router';
 import type { RequisitionView, RequisitionWriteRequest, RfqSummaryView } from '@api/generated';
 import { DocumentDesk, DocumentPage } from '@core/approvals';
+import { noLine, SHOWN_ITEM_COLUMNS, shownLines } from '@core/documents';
 import { UnsavedChanges } from '@core/forms';
 import { relatedData } from '@core/state';
 import {
@@ -15,8 +16,6 @@ import {
   MepTag,
 } from '@ui';
 import { of } from 'rxjs';
-import { SHOWN_ITEM_COLUMNS } from '../common/columns';
-import { noLine, shownLines } from '../common/lines';
 import { RFQ_STATUS } from '../common/names';
 import { RequisitionForm } from './requisition-form';
 import { RequisitionStore } from './requisition.store';

@@ -331,7 +331,10 @@ export class MoveForm {
         required: true,
         width: '8rem',
         refKind: 'UOM',
-        options: (line) => this.units.options((line as MoveLineForm).controls.itemId.value),
+        options: (line) => {
+          const { itemId, uomId } = (line as MoveLineForm).controls;
+          return this.units.options(itemId.value, uomId.value);
+        },
       },
       place,
       quantity,

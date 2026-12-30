@@ -48,7 +48,11 @@ export const MODULE_CATALOG = [
     label: 'Bán hàng',
     icon: 'pi pi-shopping-cart',
     phase: 2,
-    pages: [{ path: 'orders', label: 'Đơn bán', permission: 'sales.order:read' }],
+    pages: [
+      { path: 'price-lists', label: 'Bảng giá', permission: 'sales.price-list:read' },
+      { path: 'quotations', label: 'Báo giá', permission: 'sales.quote:read' },
+      { path: 'orders', label: 'Đơn bán', permission: 'sales.order:read' },
+    ],
   },
   {
     code: 'purchasing',

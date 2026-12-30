@@ -77,4 +77,36 @@ describe('LabelStore', () => {
     vi.runAllTimers();
     expect(get).toHaveBeenCalledTimes(3);
   });
+
+  it('chứng từ chưa có số thì lần cần kế tiếp hỏi lại; có số rồi thì thôi', () => {
+    get.mockReturnValueOnce(of([{ id: 'px1', code: null, name: '', inactive: false }]));
+    store.request('DOCUMENT', 'px1');
+    vi.runAllTimers();
+    expect(store.label('DOCUMENT', 'px1')()?.code).toBeNull();
+    store.request('DOCUMENT', 'px1');
+    vi.runAllTimers();
+    expect(store.label('DOCUMENT', 'px1')()?.code).toBe('px1');
+    store.request('DOCUMENT', 'px1');
+    vi.runAllTimers();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('find: gộp với ô khác cùng hỏi, phát đúng một lần, có sẵn thì phát ngay', () => {
+    const seen: (string | null)[] = [];
+    let completed = 0;
+    const ask = (id: string) =>
+      store
+        .find('ITEM', id)
+        .subscribe({ next: (label) => seen.push(label?.name ?? null), complete: () => (completed += 1) });
+    store.request('ITEM', 'a');
+    ask('a');
+    ask('lạ');
+    expect(seen).toEqual([]);
+    vi.runAllTimers();
+    expect(seen).toEqual(['Tên a', null]);
+    ask('a');
+    expect(seen).toEqual(['Tên a', null, 'Tên a']);
+    expect(completed).toBe(3);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
 });

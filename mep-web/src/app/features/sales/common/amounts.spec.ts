@@ -1,6 +1,6 @@
-import { lineAmount, totalAmount } from './order-amounts';
+import { lineAmount, totalAmount } from './amounts';
 
-describe('tiền hàng của dòng đơn bán', () => {
+describe('tiền hàng của dòng hàng bán', () => {
   it.each([
     ['10', '25000', null, '250000'],
     ['3', '33333.3333', null, '100000'],

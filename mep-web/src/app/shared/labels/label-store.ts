@@ -1,6 +1,7 @@
 import { inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { ApiClient } from '@api/api-client';
 import type { EntityLabel, EntityLabelsData, EntityLabelsResponses } from '@api/generated';
+import { defer, Observable, of, Subject, take } from 'rxjs';
 
 /** Các loại tra được ở `GET /api/labels/{loại}` (ADR 0072). */
 export type LabelKind =
@@ -28,6 +29,8 @@ interface Entry {
   readonly value: WritableSignal<LabelLookup>;
   /** Lúc hỏi gần nhất (ms); 0 là phải hỏi lại. */
   askedAt: number;
+  /** Phát mỗi khi có câu trả lời. */
+  readonly answered: Subject<EntityLabel | null>;
 }
 
 /**
@@ -67,11 +70,21 @@ export class LabelStore {
     }
   }
 
+  /** Tên của một id, phát một lần: tên đang có, hoặc câu trả lời của lần tra (gộp với các ô khác cùng hỏi). */
+  find(kind: LabelKind, id: string): Observable<EntityLabel | null> {
+    return defer(() => {
+      this.request(kind, id);
+      const { value, answered } = this.entry(kind, id);
+      const known = value();
+      return known === undefined ? answered.pipe(take(1)) : of(known);
+    });
+  }
+
   private entry(kind: LabelKind, id: string): Entry {
     const key = `${kind}:${id}`;
     let entry = this.entries.get(key);
     if (entry === undefined) {
-      entry = { value: signal<LabelLookup>(undefined), askedAt: 0 };
+      entry = { value: signal<LabelLookup>(undefined), askedAt: 0, answered: new Subject() };
       this.entries.set(key, entry);
     }
     return entry;
@@ -95,7 +108,13 @@ export class LabelStore {
         next: (labels) => {
           const byId = new Map(labels.map((label) => [label.id, label]));
           for (const id of ids) {
-            this.entry(kind, id).value.set(byId.get(id) ?? null);
+            const entry = this.entry(kind, id);
+            const label = byId.get(id) ?? null;
+            if (kind === 'DOCUMENT' && label?.code === null) {
+              // Chứng từ chưa có số sẽ có số lúc duyệt xong: lần cần kế tiếp hỏi lại.
+              entry.askedAt = 0;
+            }
+            this.answer(entry, label);
           }
         },
         error: () => {
@@ -103,9 +122,14 @@ export class LabelStore {
             const entry = this.entry(kind, id);
             entry.askedAt = 0;
             // Tên cũ (nếu có) vẫn hơn là không có gì.
-            entry.value.update((known) => known ?? null);
+            this.answer(entry, entry.value() ?? null);
           }
         },
       });
+  }
+
+  private answer({ value, answered }: Entry, label: EntityLabel | null): void {
+    value.set(label);
+    answered.next(label);
   }
 }

@@ -1,11 +1,10 @@
 import { inject } from '@angular/core';
 import { ApiClient, OperationData } from '@api/api-client';
 import type { DutyExceptionEntry, Entry, PageResultDutyExceptionEntry, PageResultEntry } from '@api/generated';
+import { isUuid } from '@core/documents';
 import { ListQuery, toListParams, withPagedList } from '@core/state';
 import { signalStore } from '@ngrx/signals';
 import { isIsoDate, vietnamDayStart } from '@shared/dates';
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Bộ lọc chung của hai báo cáo: khoảng ngày (tính cả hai đầu) và một người. */
 export interface ExceptionFilter {
@@ -20,7 +19,7 @@ const url = {
   readFilter: ({ from, to, person }: Readonly<Partial<Record<keyof ExceptionFilter, string>>>): ExceptionFilter => ({
     ...(isIsoDate(from) ? { from } : {}),
     ...(isIsoDate(to) ? { to } : {}),
-    ...(person !== undefined && UUID.test(person) ? { person } : {}),
+    ...(isUuid(person) ? { person } : {}),
   }),
 };
 

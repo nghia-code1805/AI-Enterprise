@@ -17,7 +17,7 @@ import type {
   PageResultWarehouseView,
   PostableAccountListView,
 } from '@api/generated';
-import type { LabelKind } from '@shared/labels';
+import { LabelKind, LabelStore } from '@shared/labels';
 import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 
 /** Một dòng gợi ý; trùng dạng với `LookupOption` của `mep-lookup`. */
@@ -44,6 +44,7 @@ const partner = (row: { id: string; code: string; name: string; taxCode: string 
 @Injectable({ providedIn: 'root' })
 export class Lookups {
   private readonly api = inject(ApiClient);
+  private readonly names = inject(LabelStore);
 
   readonly customers = (q: string): Observable<LookupChoice[]> =>
     this.api
@@ -122,11 +123,11 @@ export class Lookups {
   readonly resolveAccount = (code: string): Observable<LookupChoice | null> =>
     this.accounts(code)(code).pipe(map((found) => found.find(({ id }) => id === code) ?? { id: code, label: code }));
 
-  /** Tra tên của giá trị đã có trong form. */
+  /** Tra tên của giá trị đã có trong form; các ô mở cùng lúc gộp thành một lần hỏi. */
   readonly resolve =
     (kind: LabelKind) =>
     (id: string): Observable<LookupChoice | null> =>
-      this.labels(kind, [id]).pipe(map(([label]) => (label === undefined ? null : choiceOf(label))));
+      this.names.find(kind, id).pipe(map((label) => (label === null ? null : choiceOf(label))));
 
   labels(kind: LabelKind, ids: readonly string[]): Observable<EntityLabel[]> {
     return ids.length === 0
@@ -164,12 +165,19 @@ export interface ItemUnits {
 export class ItemUnitsStore {
   private readonly api = inject(ApiClient);
   private readonly lookups = inject(Lookups);
+  private readonly names = inject(LabelStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly known = signal<ReadonlyMap<string, ItemUnits>>(new Map());
 
-  /** Chọn mặt hàng khác thì điền đơn vị cơ sở của nó. Dòng đã lưu (đã có mặt hàng) giữ nguyên đơn vị, chỉ tải danh sách lựa chọn. */
-  follow(itemId: FormControl<string | null>, uomId: FormControl<string | null>): void {
-    if (itemId.value !== null) {
+  /**
+   * Chọn mặt hàng khác thì điền đơn vị cơ sở của nó. Dòng đã lưu (đã có mặt hàng) giữ nguyên đơn vị, chỉ tải danh sách lựa chọn; `later` là
+   * để màn hình tự gọi `load` khi người dùng tới dòng đó, cho bảng có hàng trăm dòng.
+   */
+  follow(itemId: FormControl<string | null>, uomId: FormControl<string | null>, later = false): void {
+    if (uomId.value !== null) {
+      this.names.request('UOM', uomId.value);
+    }
+    if (itemId.value !== null && !later) {
       this.load(itemId.value).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
     itemId.valueChanges
@@ -181,9 +189,13 @@ export class ItemUnitsStore {
       .subscribe((units) => uomId.reset(units?.baseUomId ?? null));
   }
 
-  /** Các lựa chọn đã tải; mặt hàng chưa tải xong thì là danh sách rỗng. Đọc tín hiệu nên chỗ dùng tự cập nhật. */
-  options(itemId: string | null): ItemUnits['options'] {
-    return (itemId === null ? undefined : this.known().get(itemId)?.options) ?? [];
+  /** Các lựa chọn đã tải; mặt hàng chưa tải xong thì chỉ có đơn vị đang chọn. Đọc tín hiệu nên chỗ dùng tự cập nhật. */
+  options(itemId: string | null, uomId: string | null = null): ItemUnits['options'] {
+    const known = itemId === null ? undefined : this.known().get(itemId)?.options;
+    if (known !== undefined) {
+      return known;
+    }
+    return uomId === null ? [] : [{ value: uomId, label: this.names.label('UOM', uomId)()?.name ?? '…' }];
   }
 
   /** Tải (một lần cho mỗi mặt hàng). Lỗi thì phát `null`: người dùng chọn lại mặt hàng để thử lại. */

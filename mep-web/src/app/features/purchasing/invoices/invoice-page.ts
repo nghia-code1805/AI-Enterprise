@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ApiClient } from '@api/api-client';
 import type { SupplierInvoiceView, SupplierInvoiceWriteRequest, VatCategory } from '@api/generated';
 import { askReversal, DocumentDesk, DocumentPage } from '@core/approvals';
+import { noLine, relatedDocuments, shownLines } from '@core/documents';
 import { UnsavedChanges } from '@core/forms';
 import { relatedData } from '@core/state';
 import { compare, subtract } from '@shared/decimal/decimal';
@@ -22,9 +23,7 @@ import {
   MepRelatedDocuments,
 } from '@ui';
 import { catchError, EMPTY, map, of } from 'rxjs';
-import { noLine, shownLines } from '../common/lines';
 import { INVOICE_KIND, paperNumber } from '../common/names';
-import { relatedDocuments } from '../common/queries';
 import { InvoiceForm } from './invoice-form';
 import { InvoiceStore, priceTolerance } from './invoice.store';
 import { needsExtraLevel } from './price-variance';

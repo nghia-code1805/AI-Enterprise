@@ -22,7 +22,7 @@ export interface MepRelatedDocument {
       <ul class="mep-row-list" data-testid="related">
         @for (item of documents(); track item.id) {
           <li>
-            <mep-document-link [type]="item.type" [id]="item.id" [canOpen]="item.canOpen" />
+            <mep-document-link [type]="item.type" [id]="item.id" [canOpen]="item.canOpen" [status]="item.status" />
             @if (item.status !== undefined) {
               <mep-document-status [status]="item.status" />
             }

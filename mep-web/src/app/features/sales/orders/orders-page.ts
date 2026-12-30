@@ -1,16 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { SalesOrderSummaryView } from '@api/generated';
 import { SessionStore } from '@core/session';
 import { Lookups } from '@shared/lookups';
-import { MepColumn, MepDocumentList, MepLookup, MepPageHeader } from '@ui';
-import { OrderListStore } from './order.store';
+import { MepColumn, MepDocumentList, MepLookup, MepPageHeader, MepSelect } from '@ui';
+import { DELIVERING } from '../common/names';
+import { OrderListStore, OrderRow } from './order.store';
 
 /** Danh sách đơn bán trong một khoảng ngày; mở ra từ đầu tháng trước tới cuối tháng này. */
 @Component({
   selector: 'mep-orders-page',
-  imports: [FormsModule, RouterLink, MepDocumentList, MepLookup, MepPageHeader],
+  imports: [FormsModule, RouterLink, MepDocumentList, MepLookup, MepPageHeader, MepSelect],
   providers: [OrderListStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -29,6 +29,13 @@ import { OrderListStore } from './order.store';
       [columns]="columns"
       [rowLink]="linkOf"
     >
+      <mep-select
+        ariaLabel="Tình trạng giao hàng"
+        emptyLabel="Đã và chưa giao hàng"
+        [options]="[{ value: 'true', label: 'Chờ giao hàng' }]"
+        [ngModel]="store.filter().awaitingDelivery ?? null"
+        (ngModelChange)="list.set('awaitingDelivery', $event)"
+      />
       <mep-lookup
         class="mep-orders-customer"
         ariaLabel="Khách hàng"
@@ -54,15 +61,16 @@ export class OrdersPage {
 
   protected readonly resolveCustomer = this.lookups.resolve('CUSTOMER');
   protected readonly canCreate = computed(() => this.session.can('sales.order:create'));
-  protected readonly columns: readonly MepColumn<SalesOrderSummaryView>[] = [
+  protected readonly columns: readonly MepColumn<OrderRow>[] = [
     { field: 'docNo', header: 'Số', sortable: true, emptyText: 'Chưa có số' },
     { field: 'docDate', header: 'Ngày', type: 'date', sortable: true },
     { field: 'customerId', header: 'Khách hàng', type: 'ref', refKind: 'CUSTOMER' },
     { field: 'description', header: 'Diễn giải' },
     { field: 'totalAmount', header: 'Tổng tiền', type: 'money' },
+    { field: 'delivering', header: 'Giao hàng', type: 'tag', tags: DELIVERING },
     { field: 'status', header: 'Trạng thái', type: 'status' },
   ];
-  protected readonly linkOf = (row: SalesOrderSummaryView): string => `/sales/orders/${row.id}`;
+  protected readonly linkOf = (row: OrderRow): string => `/sales/orders/${row.id}`;
 
   constructor() {
     this.store.load();

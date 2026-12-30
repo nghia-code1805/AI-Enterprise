@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import type { SupplierInvoiceWriteRequest } from '@api/generated';
+import { isUuid } from '@core/documents';
 import { TracksUnsavedChanges, UnsavedChanges } from '@core/forms';
 import { Notifier } from '@shared/notify/notifier';
 import { MepPageHeader, MepTabs } from '@ui';
-import { isUuid } from '../common/lines';
 import { INVOICE_KIND } from '../common/names';
 import type { InvoiceStart } from './invoice-entry';
 import { InvoiceForm } from './invoice-form';

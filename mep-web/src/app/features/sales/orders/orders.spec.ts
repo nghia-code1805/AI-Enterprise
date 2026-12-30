@@ -367,6 +367,70 @@ describe('màn hình đơn bán', () => {
     });
   });
 
+  describe('giao hàng', () => {
+    const DELIVERER = [
+      ...SELLER,
+      'inventory.stock-move:create',
+      'inventory.stock-move:read',
+      'sales.quote:read',
+      'sales.invoice:read',
+      'sales.return:read',
+    ];
+    const approved = (extra: Partial<SalesOrderView> = {}) =>
+      order({ status: 'APPROVED', docNo: 'DBH-2026-000001', quotationId: 'bg1', ...extra });
+
+    it('đơn đã duyệt: lập được phiếu xuất; các lần giao, chuỗi chứng từ và phần còn chờ hóa đơn hiện ra', async () => {
+      start(DELIVERER);
+      await openOrder(approved({ deliveryProgress: 'PARTIAL', lines: [line({ deliveredQuantity: '4' })] }));
+      const moves = screen.request('GET', '/api/stock-moves');
+      expect(moves.request.params.get('sourceDocId')).toBe('d1');
+      await screen.reply(moves, pageOf([{ id: 'px1', status: 'POSTED', direction: 'ISSUE' }]));
+      await screen.reply(screen.request('GET', '/api/sales-invoices'), pageOf([{ id: 'hd1', status: 'APPROVED' }]));
+      await screen.reply(screen.request('GET', '/api/sales-returns'), pageOf([]));
+      const deliveries = screen.request('GET', '/api/delivery-lines');
+      expect(deliveries.request.params.get('salesOrderId')).toBe('d1');
+      await screen.reply(
+        deliveries,
+        pageOf([
+          {
+            id: 'g1',
+            deliveredOn: '2026-12-22',
+            itemId: 'ghe',
+            baseQuantity: '4',
+            invoicedQuantity: '1',
+            remainingQuantity: '3',
+            stockMoveId: 'px1',
+          },
+        ]),
+      );
+      await screen.nameLabels();
+      const deliver = Array.from(screen.root().querySelectorAll('a')).find(
+        (a) => a.textContent.trim() === 'Lập phiếu xuất',
+      );
+      expect(deliver?.getAttribute('href')).toBe(
+        '/inventory/moves/new?sourceDocType=SALES_ORDER&sourceDocId=d1&moveType=SALES',
+      );
+      expect(screen.text('mep-data-table')).toContain('Chờ hóa đơn cho 3');
+      const related = Array.from(screen.root().querySelectorAll('[data-testid="related"] li'));
+      expect(related.map((item) => item.querySelector('a')?.getAttribute('href') ?? null)).toEqual([
+        '/sales/quotations/bg1',
+        '/inventory/moves/px1',
+        null,
+      ]);
+    });
+
+    it('giao đủ hoặc đã đóng thì không còn nút lập phiếu xuất; chưa giao lần nào thì không hỏi các lần giao', async () => {
+      start(DELIVERER);
+      await openOrder(approved({ deliveryProgress: 'FULL' }));
+      expect(screen.text('mep-page-header')).not.toContain('Lập phiếu xuất');
+      screen.dispose();
+      start(DELIVERER);
+      await openOrder(approved({ closedAt: '2026-12-28T02:00:00Z', closedBy: ME, closeReason: 'Khách hủy' }));
+      expect(screen.text('mep-page-header')).not.toContain('Lập phiếu xuất');
+      expect(screen.pending('/api/delivery-lines')).toHaveLength(0);
+    });
+  });
+
   describe('duyệt', () => {
     const pending = order({ status: 'PENDING_APPROVAL' });
     beforeEach(() => start(MANAGER));

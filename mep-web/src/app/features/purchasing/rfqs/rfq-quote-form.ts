@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, untracked } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import type { RfqQuoteRequest, RfqView } from '@api/generated';
+import { MAX_NUMBER, noLine } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { formatQuantity, formatVnd } from '@shared/format';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { MepField, MepLineColumn, MepLineGrid, MepRef, MepTextInput } from '@ui';
-import { MAX_NUMBER, noLine } from '../common/lines';
 import { lineAmount } from '../orders/order-amounts';
 
 const COLUMNS: readonly MepLineColumn[] = [

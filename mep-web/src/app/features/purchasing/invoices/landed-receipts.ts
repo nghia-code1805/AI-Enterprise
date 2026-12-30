@@ -3,11 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ApiClient, OperationData } from '@api/api-client';
 import type { PageResultPurchaseOrderSummaryView } from '@api/generated';
+import { ANY_DATE } from '@core/documents';
 import { compare, subtract } from '@shared/decimal/decimal';
 import type { LookupChoice } from '@shared/lookups';
 import { MepDate, MepField, MepFieldError, MepLookup, MepQuantity, MepRef, MepSelect } from '@ui';
 import { catchError, filter, map, Observable, of, switchMap } from 'rxjs';
-import { ANY_DATE } from '../common/queries';
 import { receiptLines } from '../common/receipt-lines';
 
 /** Một lần nhận gánh chi phí mua hàng. `kept` là số còn giữ (đã nhận trừ đã trả); trống khi đọc lại từ bản đã lưu. */

@@ -18,6 +18,7 @@ import type {
   PurchaseOrderWriteRequest,
   RequisitionView,
 } from '@api/generated';
+import { itemColumns, MAX_NUMBER, SHOWN_ITEM_COLUMNS } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { compare } from '@shared/decimal/decimal';
@@ -25,8 +26,6 @@ import { formatVnd } from '@shared/format';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
 import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepMoney, MepTextInput } from '@ui';
-import { itemColumns, SHOWN_ITEM_COLUMNS } from '../common/columns';
-import { MAX_NUMBER } from '../common/lines';
 import { lineAmount, totalAmount } from './order-amounts';
 
 type LineForm = FormGroup<

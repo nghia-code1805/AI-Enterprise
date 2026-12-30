@@ -48,7 +48,7 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   CUSTOMER_CREDIT_LIMIT_CHANGE: { label: 'Tăng hạn mức công nợ', link: partnerTab('credit') },
   PARTNER_IDENTITY_CHANGE: { label: 'Đổi tên, mã số thuế', link: partnerTab('identity') },
   // Bán hàng
-  QUOTATION: { label: 'Báo giá' },
+  QUOTATION: { label: 'Báo giá', link: ({ id }) => ({ path: `/sales/quotations/${id}` }) },
   SALES_ORDER: { label: 'Đơn bán', link: ({ id }) => ({ path: `/sales/orders/${id}` }) },
   SALES_ORDER_EXCEPTION: { label: 'Đơn bán vượt hạn mức hoặc chiết khấu' },
   SALES_INVOICE: { label: 'Hóa đơn bán' },

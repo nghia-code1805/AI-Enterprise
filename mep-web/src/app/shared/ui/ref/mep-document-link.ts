@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { workLink, workTypeLabel } from '@shared/document';
+import { type DocumentStatus, workLink, workTypeLabel } from '@shared/document';
 import { LabelStore } from '@shared/labels';
 
 /**
@@ -23,6 +23,8 @@ export class MepDocumentLink {
   readonly type = input.required<string>();
   readonly id = input.required<string>();
   readonly canOpen = input(true);
+  /** Trạng thái đang biết của chứng từ; đổi thì tra lại số, vì chứng từ có số lúc duyệt xong. */
+  readonly status = input<DocumentStatus>();
 
   private readonly labels = inject(LabelStore);
 
@@ -37,6 +39,9 @@ export class MepDocumentLink {
   });
 
   constructor() {
-    effect(() => this.labels.request('DOCUMENT', this.id()));
+    effect(() => {
+      this.status();
+      this.labels.request('DOCUMENT', this.id());
+    });
   }
 }

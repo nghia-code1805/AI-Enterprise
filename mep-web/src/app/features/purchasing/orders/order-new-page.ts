@@ -9,10 +9,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { isUuid } from '@core/documents';
 import { TracksUnsavedChanges, UnsavedChanges } from '@core/forms';
 import { Notifier } from '@shared/notify/notifier';
 import { MepPageHeader } from '@ui';
-import { isUuid } from '../common/lines';
 import { RequisitionStore } from '../requisitions/requisition.store';
 import { OrderForm } from './order-form';
 import { NewOrder, OrderStore } from './order.store';

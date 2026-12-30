@@ -11,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import type { GoodsReceiptLineView, PurchaseOrderView, PurchaseOrderWriteRequest } from '@api/generated';
 import { DocumentDesk, DocumentPage } from '@core/approvals';
+import { noLine, SHOWN_ITEM_COLUMNS, shownLines } from '@core/documents';
 import { UnsavedChanges } from '@core/forms';
 import { relatedData } from '@core/state';
 import { compare, sum } from '@shared/decimal/decimal';
@@ -28,8 +29,6 @@ import {
   MepRelatedDocuments,
 } from '@ui';
 import { combineLatest, map, of } from 'rxjs';
-import { SHOWN_ITEM_COLUMNS } from '../common/columns';
-import { noLine, shownLines } from '../common/lines';
 import { missingStep } from '../common/receipt-missing';
 import { OrderForm } from './order-form';
 import { OrderStore } from './order.store';

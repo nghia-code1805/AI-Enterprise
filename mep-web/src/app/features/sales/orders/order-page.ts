@@ -1,9 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, viewChild } from '@angular/core';
-import { FormArray, FormControl, FormGroup } from '@angular/forms';
-import type { ExceptionReason, SalesOrderShortageView, SalesOrderWriteRequest } from '@api/generated';
+import { RouterLink } from '@angular/router';
+import type { DeliveryLineView, ExceptionReason, SalesOrderShortageView, SalesOrderWriteRequest } from '@api/generated';
 import { DocumentDesk, DocumentPage } from '@core/approvals';
+import { noLine, shownLines } from '@core/documents';
 import { UnsavedChanges } from '@core/forms';
+import { relatedData } from '@core/state';
+import { compare } from '@shared/decimal/decimal';
+import { formatQuantity } from '@shared/format';
 import {
+  MepColumn,
+  MepDataTable,
   MepDate,
   MepDocumentFrame,
   MepLifecycleCan,
@@ -12,8 +18,12 @@ import {
   MepMoney,
   MepQuantity,
   MepRef,
+  MepRelatedDocument,
+  MepRelatedDocuments,
 } from '@ui';
-import { EMPTY } from 'rxjs';
+import { combineLatest, map, of } from 'rxjs';
+import { SHOWN_PRICED_COLUMNS } from '../common/priced-columns';
+import { SalesTotals } from '../common/totals';
 import { OrderForm } from './order-form';
 import { OpenOrder, OrderStore } from './order.store';
 
@@ -23,27 +33,47 @@ const EXCEPTIONS: Readonly<Record<ExceptionReason, string>> = {
   CREDIT_LIMIT_AND_DISCOUNT: 'Đơn vượt hạn mức công nợ và có chiết khấu vượt mức cho phép nên đi luồng duyệt ngoại lệ.',
 };
 
-const LINES: readonly MepLineColumn[] = [
-  { field: 'itemId', header: 'Mặt hàng', kind: 'lookup', refKind: 'ITEM', search: () => EMPTY },
-  { field: 'uomId', header: 'ĐVT', kind: 'select', refKind: 'UOM', options: [] },
-  { field: 'quantity', header: 'Số lượng', kind: 'decimal', decimal: 'quantity' },
-  { field: 'unitPrice', header: 'Đơn giá', kind: 'decimal', decimal: 'unitPrice' },
-  { field: 'discountPercent', header: 'CK %', kind: 'decimal', decimal: 'percent' },
-  { field: 'amount', header: 'Tiền hàng', kind: 'decimal', decimal: 'money' },
-  { field: 'vatRate', header: 'Thuế %', kind: 'decimal', decimal: 'percent' },
-  { field: 'vatAmount', header: 'Tiền thuế', kind: 'decimal', decimal: 'money' },
-];
 /** Đơn đã duyệt mới có số giữ, số giao, số lập hóa đơn (theo đơn vị cơ sở của mặt hàng). */
 const PROGRESS: readonly MepLineColumn[] = [
   { field: 'reservedQuantity', header: 'Đang giữ', kind: 'decimal', decimal: 'quantity' },
-  { field: 'deliveredQuantity', header: 'Đã giao', kind: 'decimal', decimal: 'quantity' },
+  {
+    field: 'deliveredQuantity',
+    header: 'Đã giao',
+    kind: 'progress',
+    progress: (line) => ({ done: line['deliveredQuantity'] as string, total: line['baseQuantity'] as string }),
+  },
   { field: 'invoicedQuantity', header: 'Đã lập hóa đơn', kind: 'decimal', decimal: 'quantity' },
 ];
 
-/** Trang của một đơn bán: xem, sửa bản nháp, gửi duyệt, duyệt, trả về, đóng. */
+type DeliveryRow = DeliveryLineView & { missing: string };
+
+const DELIVERY_COLUMNS: readonly MepColumn<DeliveryRow>[] = [
+  { field: 'deliveredOn', header: 'Ngày giao', type: 'date' },
+  { field: 'itemId', header: 'Mặt hàng', type: 'ref', refKind: 'ITEM' },
+  { field: 'baseQuantity', header: 'Đã giao', type: 'quantity' },
+  { field: 'invoicedQuantity', header: 'Đã lập hóa đơn', type: 'quantity' },
+  { field: 'missing', header: 'Còn thiếu' },
+];
+
+const missingStep = ({ remainingQuantity }: DeliveryLineView): string =>
+  compare(remainingQuantity, '0') > 0 ? `Chờ hóa đơn cho ${formatQuantity(remainingQuantity)}` : 'Đủ chứng từ';
+
+/** Trang của một đơn bán: xem, sửa bản nháp, duyệt, theo dõi giao hàng, lập phiếu xuất, đóng đơn. */
 @Component({
   selector: 'mep-order-page',
-  imports: [MepDate, MepDocumentFrame, MepLineGrid, MepMoney, MepQuantity, MepRef, OrderForm],
+  imports: [
+    MepDataTable,
+    MepDate,
+    MepDocumentFrame,
+    MepLineGrid,
+    MepMoney,
+    MepQuantity,
+    MepRef,
+    MepRelatedDocuments,
+    OrderForm,
+    RouterLink,
+    SalesTotals,
+  ],
   providers: [OrderStore, DocumentDesk, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -57,6 +87,9 @@ const PROGRESS: readonly MepLineColumn[] = [
       (edit)="startEditing()"
     >
       <ng-container actions>
+        @if (canDeliver()) {
+          <a class="mep-button" routerLink="/inventory/moves/new" [queryParams]="moveParams()">Lập phiếu xuất</a>
+        }
         @if (canClose()) {
           <button type="button" class="mep-button mep-button-secondary" [disabled]="!desk.ready()" (click)="close()">
             Đóng đơn
@@ -144,20 +177,27 @@ const PROGRESS: readonly MepLineColumn[] = [
             [createLine]="noLine"
             [readonly]="true"
           />
-          <dl class="mep-totals">
-            <div>
-              <dt>Tiền hàng</dt>
-              <dd><mep-money [value]="order.amount" /></dd>
-            </div>
-            <div>
-              <dt>Thuế giá trị gia tăng</dt>
-              <dd><mep-money [value]="order.vatAmount" /></dd>
-            </div>
-            <div>
-              <dt>Tổng cộng</dt>
-              <dd data-testid="order-total"><mep-money [value]="order.totalAmount" /></dd>
-            </div>
-          </dl>
+          <mep-sales-totals [of]="order" />
+          @if (deliveries.failed() || related.failed()) {
+            <p class="mep-note" role="alert">
+              Chưa tải được các lần giao hàng và chứng từ liên quan.
+              <button type="button" class="mep-link-button" (click)="reloadRelated()">Thử lại</button>
+            </p>
+          }
+          @if (deliveries.data().length > 0) {
+            <h2>Các lần giao hàng</h2>
+            <mep-data-table
+              label="Các lần giao hàng"
+              [columns]="deliveryColumns"
+              [rows]="deliveries.data()"
+              [totalItems]="deliveries.data().length"
+              [page]="0"
+              [size]="200"
+              [sort]="null"
+              [rowLink]="deliveryLink()"
+            />
+          }
+          <mep-related-documents [documents]="related.data()" />
         }
       }
     </mep-document-frame>
@@ -178,10 +218,13 @@ export class OrderPage extends DocumentPage<OpenOrder, SalesOrderWriteRequest, '
       delete: create,
     };
   });
-  protected readonly canClose = computed(() => {
-    const order = this.store.doc();
-    return order?.status === 'APPROVED' && order.closedAt === null && this.session.can('sales.order:cancel');
-  });
+  private readonly approved = computed(() => this.store.doc()?.status === 'APPROVED');
+  private readonly open = computed(() => this.approved() && this.store.doc()?.closedAt === null);
+  protected readonly canDeliver = computed(
+    () =>
+      this.open() && this.store.doc()?.deliveryProgress !== 'FULL' && this.session.can('inventory.stock-move:create'),
+  );
+  protected readonly canClose = computed(() => this.open() && this.session.can('sales.order:cancel'));
 
   /** Hàng thiếu chỉ có ở phản hồi của lần gửi duyệt; giữ lại qua các lần tải ngầm cho tới khi đơn hết chờ duyệt. */
   protected readonly shortages = linkedSignal<OpenOrder | null, readonly SalesOrderShortageView[]>({
@@ -195,22 +238,46 @@ export class OrderPage extends DocumentPage<OpenOrder, SalesOrderWriteRequest, '
     },
   });
 
-  protected readonly columns = computed(() => {
-    const status = this.store.doc()?.status;
-    return status === 'APPROVED' || status === 'POSTED' ? [...LINES, ...PROGRESS] : LINES;
-  });
-  protected readonly lines = computed(
-    () =>
-      new FormArray<FormGroup>(
-        (this.store.doc()?.lines ?? []).map(
-          (line) =>
-            new FormGroup(
-              Object.fromEntries(Object.entries(line).map(([field, value]) => [field, new FormControl(value)])),
-            ),
-        ),
-      ),
+  protected readonly columns = computed(() =>
+    this.approved() ? [...SHOWN_PRICED_COLUMNS, ...PROGRESS] : SHOWN_PRICED_COLUMNS,
   );
-  protected readonly noLine = (): FormGroup => new FormGroup({});
+  protected readonly lines = computed(() => shownLines(this.store.doc()?.lines ?? []));
+  protected readonly noLine = noLine;
+
+  protected readonly deliveryColumns = DELIVERY_COLUMNS;
+  protected readonly deliveries = relatedData<OpenOrder, readonly DeliveryRow[]>(
+    this.store.doc,
+    ['sal.invoice', 'sal.sales_return'],
+    [],
+    ({ id, deliveryProgress }) =>
+      deliveryProgress !== 'NONE' && this.session.can('sales.invoice:read')
+        ? this.store.deliveries(id).pipe(map((rows) => rows.map((row) => ({ ...row, missing: missingStep(row) }))))
+        : of([]),
+  );
+  protected readonly deliveryLink = computed(() =>
+    this.session.can('inventory.stock-move:read')
+      ? (row: DeliveryLineView): string => `/inventory/moves/${row.stockMoveId}`
+      : (): null => null,
+  );
+  /** Theo chiều đi của hàng: báo giá, phiếu xuất, hóa đơn, trả lại. */
+  protected readonly related = relatedData<OpenOrder, readonly MepRelatedDocument[]>(
+    this.store.doc,
+    ['inv.stock_move', 'sal.invoice', 'sal.sales_return'],
+    [],
+    ({ id, status, quotationId }) => {
+      const sources: MepRelatedDocument[] =
+        quotationId === null
+          ? []
+          : [{ type: 'QUOTATION', id: quotationId, canOpen: this.session.can('sales.quote:read') }];
+      return status !== 'APPROVED'
+        ? of(sources)
+        : combineLatest([
+            this.session.can('inventory.stock-move:read') ? this.store.moves(id) : of([]),
+            this.session.can('sales.invoice:read') ? this.store.invoices(id) : of([]),
+            this.session.can('sales.return:read') ? this.store.returns(id) : of([]),
+          ]).pipe(map(([moves, invoices, returns]) => [...sources, ...moves, ...invoices, ...returns]));
+    },
+  );
 
   constructor() {
     super();
@@ -220,6 +287,15 @@ export class OrderPage extends DocumentPage<OpenOrder, SalesOrderWriteRequest, '
       list: '/sales/orders',
       history: (id) => this.store.history(id),
     });
+  }
+
+  protected moveParams(): Record<string, string> {
+    return { sourceDocType: 'SALES_ORDER', sourceDocId: this.id(), moveType: 'SALES' };
+  }
+
+  protected reloadRelated(): void {
+    this.deliveries.reload();
+    this.related.reload();
   }
 
   protected close(): void {

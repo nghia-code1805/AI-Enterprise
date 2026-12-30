@@ -14,18 +14,18 @@ import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } fr
 import type { SalesOrderView, SalesOrderWriteRequest } from '@api/generated';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
-import { formatVnd } from '@shared/format';
 import { trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
-import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepMoney, MepTextInput } from '@ui';
-import { lineAmount, totalAmount } from './order-amounts';
-import { isBlankLine, lineRequest, OrderLineForm, OrderLines } from './order-lines';
+import { MepDateInput, MepField, MepLineGrid, MepLookup, MepMoney, MepTextInput } from '@ui';
+import { totalAmount } from '../common/amounts';
+import { pricedColumns } from '../common/priced-columns';
+import { isBlankLine, lineRequest, PricedLineForm, PricedLines } from '../common/priced-lines';
 
 /** Form đơn bán, dùng cho cả lập mới (`order` là `null`) và sửa bản nháp. Nhập được hoàn toàn bằng bàn phím. */
 @Component({
   selector: 'mep-order-form',
   imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepMoney, MepTextInput],
-  providers: [ItemUnitsStore, OrderLines],
+  providers: [ItemUnitsStore, PricedLines],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="form" novalidate (ngSubmit)="submit()">
@@ -95,14 +95,14 @@ export class OrderForm extends LinesForm {
 
   protected readonly lookups = inject(Lookups);
   private readonly units = inject(ItemUnitsStore);
-  private readonly orderLines = inject(OrderLines);
+  private readonly pricedLines = inject(PricedLines);
 
   protected readonly resolveCustomer = this.lookups.resolve('CUSTOMER');
   protected readonly resolveWarehouse = this.lookups.resolve('WAREHOUSE');
   protected readonly resolveOrgUnit = this.lookups.resolve('ORG_UNIT');
-  protected readonly newLine = (): OrderLineForm => this.orderLines.create();
+  protected readonly newLine = (): PricedLineForm => this.pricedLines.create();
 
-  protected readonly lines = new FormArray<OrderLineForm>([]);
+  protected readonly lines = new FormArray<PricedLineForm>([]);
   protected readonly form = new FormGroup({
     customerId: new FormControl<string | null>(null, Validators.required),
     warehouseId: new FormControl<string | null>(null, Validators.required),
@@ -116,46 +116,13 @@ export class OrderForm extends LinesForm {
   protected readonly fromQuotation = computed(() => (this.order()?.quotationId ?? null) !== null);
   protected readonly total = signal('0');
 
-  protected readonly columns: readonly MepLineColumn[] = [
-    {
-      field: 'itemId',
-      header: 'Mặt hàng',
-      kind: 'lookup',
-      required: true,
-      refKind: 'ITEM',
-      search: this.lookups.stockedItems,
-      resolve: this.lookups.resolve('ITEM'),
-    },
-    {
-      field: 'uomId',
-      header: 'ĐVT',
-      kind: 'select',
-      required: true,
-      width: '8rem',
-      refKind: 'UOM',
-      options: (line) => this.units.options((line as OrderLineForm).controls.itemId.value),
-    },
-    { field: 'quantity', header: 'Số lượng', kind: 'decimal', decimal: 'quantity', required: true, width: '8rem' },
-    { field: 'unitPrice', header: 'Đơn giá', kind: 'decimal', decimal: 'unitPrice', width: '10rem' },
-    { field: 'discountPercent', header: 'CK %', kind: 'decimal', decimal: 'percent', width: '6rem' },
-    {
-      field: 'amount',
-      header: 'Tiền hàng',
-      kind: 'display',
-      numeric: true,
-      width: '9rem',
-      text: (line) => {
-        const amount = lineAmount(line);
-        return amount === null ? '—' : formatVnd(amount);
-      },
-    },
-  ];
+  protected readonly columns = pricedColumns(this.lookups, this.units);
 
   constructor() {
     super();
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       const { customerId, docDate } = this.form.getRawValue();
-      this.orderLines.setTerms({ customerId, docDate });
+      this.pricedLines.setTerms({ customerId, docDate });
       this.total.set(totalAmount(this.lines.getRawValue()));
     });
     // Đơn chỉ đổi trong lúc sửa khi người dùng vừa lưu hoặc chọn tải lại (xem `withRecord`), nên chép lại là đúng.
@@ -166,7 +133,7 @@ export class OrderForm extends LinesForm {
   }
 
   protected isBlank(line: FormGroup): boolean {
-    return isBlankLine(line as OrderLineForm);
+    return isBlankLine(line as PricedLineForm);
   }
 
   protected submit(): void {
@@ -188,7 +155,7 @@ export class OrderForm extends LinesForm {
   private fill(order: SalesOrderView | null): void {
     // Điều kiện tra giá có trước các dòng: chép dòng đã lưu vào form không phải là lý do để tra lại giá.
     const docDate = order?.docDate ?? vietnamToday();
-    this.orderLines.setTerms({ customerId: order?.customerId ?? null, docDate });
+    this.pricedLines.setTerms({ customerId: order?.customerId ?? null, docDate });
     this.lines.clear();
     this.form.reset({
       customerId: order?.customerId ?? null,
@@ -200,10 +167,10 @@ export class OrderForm extends LinesForm {
     });
     // Thêm dòng sau `reset`: đặt lại một dòng đã có làm ô mặt hàng báo đổi, rồi đơn vị tính và giá đã lưu bị tra lại.
     for (const line of order?.lines ?? []) {
-      this.lines.push(this.orderLines.create(line));
+      this.lines.push(this.pricedLines.create(line));
     }
     if (order === null) {
-      this.lines.push(this.orderLines.create());
+      this.lines.push(this.pricedLines.create());
     }
     if (this.fromQuotation()) {
       this.form.controls.customerId.disable();

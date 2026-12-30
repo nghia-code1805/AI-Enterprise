@@ -1,7 +1,8 @@
 import type { GoodsReceiptLineView, PurchaseOrderLineView, PurchaseOrderView } from '@api/generated';
+import { approval, itemUnits, linkTo } from '@core/testing/documents';
 import { pageOf, pick } from '@core/testing/forms';
 import { Screen } from '@core/testing/screen';
-import { approval, itemUnits, linkTo, purchasingScreen } from '../common/purchasing-screen';
+import { purchasingScreen } from '../common/purchasing-screen';
 import { lineAmount, totalAmount } from './order-amounts';
 
 const ID = '01900000-0000-7000-8000-000000000002';

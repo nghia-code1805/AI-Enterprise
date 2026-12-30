@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { FormsModule } from '@angular/forms';
 import { Params, Router, RouterLink } from '@angular/router';
 import type { DocumentStatus, StockWorkItemView } from '@api/generated';
+import { isUuid } from '@core/documents';
 import { vietnamToday } from '@shared/dates';
 import { documentStatusLabel } from '@shared/document';
 import { Lookups } from '@shared/lookups';
 import { MepDate, MepLookup, MepPageHeader, MepRef, MepTag } from '@ui';
 import { isEditableType, MOVE_TYPES } from '../moves/move-types';
-import { isUuid } from '../moves/move.store';
 import { WorkStore } from './work.store';
 
 const DAY_MS = 24 * 60 * 60_000;
