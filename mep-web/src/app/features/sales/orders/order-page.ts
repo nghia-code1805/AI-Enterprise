@@ -1,33 +1,15 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  linkedSignal,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, viewChild } from '@angular/core';
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
-import { Router } from '@angular/router';
 import type { ExceptionReason, SalesOrderShortageView, SalesOrderWriteRequest } from '@api/generated';
-import { DocumentDesk } from '@core/approvals';
-import { TracksUnsavedChanges, UnsavedChanges } from '@core/forms';
-import { SessionStore } from '@core/session';
-import { Notifier } from '@shared/notify/notifier';
+import { DocumentDesk, DocumentPage } from '@core/approvals';
+import { UnsavedChanges } from '@core/forms';
 import {
-  MepApprovalHistory,
-  MepApprovalNote,
   MepDate,
-  MepDocumentStatus,
-  MepLifecycleActions,
+  MepDocumentFrame,
   MepLifecycleCan,
   MepLineColumn,
   MepLineGrid,
   MepMoney,
-  MepPageHeader,
   MepQuantity,
   MepRef,
 } from '@ui';
@@ -61,217 +43,139 @@ const PROGRESS: readonly MepLineColumn[] = [
 /** Trang của một đơn bán: xem, sửa bản nháp, gửi duyệt, duyệt, trả về, đóng. */
 @Component({
   selector: 'mep-order-page',
-  imports: [
-    MepApprovalHistory,
-    MepApprovalNote,
-    MepDate,
-    MepDocumentStatus,
-    MepLifecycleActions,
-    MepLineGrid,
-    MepMoney,
-    MepPageHeader,
-    MepQuantity,
-    MepRef,
-    OrderForm,
-  ],
+  imports: [MepDate, MepDocumentFrame, MepLineGrid, MepMoney, MepQuantity, MepRef, OrderForm],
   providers: [OrderStore, DocumentDesk, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (store.doc(); as order) {
-      <mep-page-header
-        backLink="/sales/orders"
-        backLabel="Đơn bán"
-        [title]="order.docNo === null ? 'Đơn bán chưa có số' : 'Đơn bán ' + order.docNo"
-      >
-        <mep-document-status status [status]="order.status" />
-        <ng-container actions>
-          @if (!editing()) {
-            <mep-lifecycle-actions
-              [status]="order.status"
-              [can]="can()"
-              [busy]="!desk.ready()"
-              (edit)="startEditing()"
-              (submitForApproval)="desk.submit()"
-              (approve)="desk.approve()"
-              (approveByException)="desk.approveByException()"
-              (returnToDraft)="desk.returnToDraft()"
-              (delete)="desk.remove()"
-            />
-            @if (canClose()) {
-              <button
-                type="button"
-                class="mep-button mep-button-secondary"
-                [disabled]="!desk.ready()"
-                (click)="close()"
-              >
-                Đóng đơn
-              </button>
-            }
-          }
-        </ng-container>
-        <mep-approval-note [approval]="desk.approval()" />
-      </mep-page-header>
-      @if (desk.failed()) {
-        <p class="mep-note" role="alert">
-          Chưa tải được trạng thái duyệt và lịch sử của đơn.
-          <button type="button" class="mep-link-button" (click)="desk.reload()">Thử lại</button>
-        </p>
-      }
-      @if (order.closedAt !== null) {
-        <p class="mep-note">
-          Đơn đã đóng <mep-date [value]="order.closedAt" mode="datetime" />, người đóng:
-          <mep-ref kind="USER" [id]="order.closedBy" />. Lý do: {{ order.closeReason }}
-        </p>
-      }
-      @if (order.exceptionReason; as reason) {
-        <p class="mep-note" data-testid="order-exception">
-          {{ exceptions[reason] }}
-          @if (order.creditExposure !== null && reason !== 'DISCOUNT') {
-            Hạn mức <mep-money [value]="order.creditLimit" />, mức dùng lúc gửi duyệt (gồm đơn này)
-            <mep-money [value]="order.creditExposure" />.
-          }
-        </p>
-      }
-      @if (shortages().length > 0) {
-        <div class="mep-note" data-testid="order-shortages">
-          Kho chưa đủ hàng cho đơn này. Đơn vẫn được duyệt; lúc duyệt hệ thống giữ phần đang có.
-          <ul>
-            @for (item of shortages(); track item.itemId) {
-              <li>
-                <mep-ref kind="ITEM" [id]="item.itemId" />: cần <mep-quantity [value]="item.required" />, còn bán được
-                <mep-quantity [value]="item.available" />
-              </li>
-            }
-          </ul>
-        </div>
-      }
-      @if (editing()) {
-        <mep-order-form
-          [order]="order"
-          [busy]="store.saving()"
-          [error]="store.error()"
-          (submitted)="save($event)"
-          (cancelled)="stopEditing()"
-        />
-      } @else {
-        <dl class="mep-facts">
-          <div>
-            <dt>Khách hàng</dt>
-            <dd><mep-ref kind="CUSTOMER" [id]="order.customerId" /></dd>
-          </div>
-          <div>
-            <dt>Kho xuất</dt>
-            <dd><mep-ref kind="WAREHOUSE" [id]="order.warehouseId" /></dd>
-          </div>
-          <div>
-            <dt>Đơn vị</dt>
-            <dd><mep-ref kind="ORG_UNIT" [id]="order.orgUnitId" /></dd>
-          </div>
-          <div>
-            <dt>Ngày đơn</dt>
-            <dd><mep-date [value]="order.docDate" /></dd>
-          </div>
-          <div>
-            <dt>Ngày giao dự kiến</dt>
-            <dd><mep-date [value]="order.deliveryDate" /></dd>
-          </div>
-          @if (order.openingRef !== null) {
-            <div>
-              <dt>Số đơn ở sổ cũ</dt>
-              <dd>{{ order.openingRef }}</dd>
-            </div>
-          }
-          <div>
-            <dt>Diễn giải</dt>
-            <dd>{{ order.description }}</dd>
-          </div>
-        </dl>
-        @if (order.openingRef !== null && order.status === 'DRAFT') {
-          <p class="mep-note">Đơn nhập từ sổ cũ không sửa được. Sai thì xóa bản nháp rồi nhập lại từ tệp.</p>
+    <mep-document-frame
+      noun="Đơn bán"
+      listLink="/sales/orders"
+      [store]="store"
+      [desk]="desk"
+      [can]="can()"
+      [editing]="editing()"
+      (edit)="startEditing()"
+    >
+      <ng-container actions>
+        @if (canClose()) {
+          <button type="button" class="mep-button mep-button-secondary" [disabled]="!desk.ready()" (click)="close()">
+            Đóng đơn
+          </button>
         }
-        <h2>Hàng bán</h2>
-        <mep-line-grid
-          label="Hàng bán"
-          [lines]="lines()"
-          [columns]="columns()"
-          [createLine]="noLine"
-          [readonly]="true"
-        />
-        <dl class="mep-order-totals">
-          <div>
-            <dt>Tiền hàng</dt>
-            <dd><mep-money [value]="order.amount" /></dd>
+      </ng-container>
+      @if (store.doc(); as order) {
+        @if (order.closedAt !== null) {
+          <p class="mep-note">
+            Đơn đã đóng <mep-date [value]="order.closedAt" mode="datetime" />, người đóng:
+            <mep-ref kind="USER" [id]="order.closedBy" />. Lý do: {{ order.closeReason }}
+          </p>
+        }
+        @if (order.exceptionReason; as reason) {
+          <p class="mep-note" data-testid="order-exception">
+            {{ exceptions[reason] }}
+            @if (order.creditExposure !== null && reason !== 'DISCOUNT') {
+              Hạn mức <mep-money [value]="order.creditLimit" />, mức dùng lúc gửi duyệt (gồm đơn này)
+              <mep-money [value]="order.creditExposure" />.
+            }
+          </p>
+        }
+        @if (shortages().length > 0) {
+          <div class="mep-note" data-testid="order-shortages">
+            Kho chưa đủ hàng cho đơn này. Đơn vẫn được duyệt; lúc duyệt hệ thống giữ phần đang có.
+            <ul>
+              @for (item of shortages(); track item.itemId) {
+                <li>
+                  <mep-ref kind="ITEM" [id]="item.itemId" />: cần <mep-quantity [value]="item.required" />, còn bán được
+                  <mep-quantity [value]="item.available" />
+                </li>
+              }
+            </ul>
           </div>
-          <div>
-            <dt>Thuế giá trị gia tăng</dt>
-            <dd><mep-money [value]="order.vatAmount" /></dd>
-          </div>
-          <div>
-            <dt>Tổng cộng</dt>
-            <dd data-testid="order-total"><mep-money [value]="order.totalAmount" /></dd>
-          </div>
-        </dl>
-        <h2>Lịch sử</h2>
-        <mep-approval-history [entries]="desk.history()" />
+        }
+        @if (editing()) {
+          <mep-order-form
+            [order]="order"
+            [busy]="store.saving()"
+            [error]="store.error()"
+            (submitted)="save($event)"
+            (cancelled)="stopEditing()"
+          />
+        } @else {
+          <dl class="mep-facts">
+            <div>
+              <dt>Khách hàng</dt>
+              <dd><mep-ref kind="CUSTOMER" [id]="order.customerId" /></dd>
+            </div>
+            <div>
+              <dt>Kho xuất</dt>
+              <dd><mep-ref kind="WAREHOUSE" [id]="order.warehouseId" /></dd>
+            </div>
+            <div>
+              <dt>Đơn vị</dt>
+              <dd><mep-ref kind="ORG_UNIT" [id]="order.orgUnitId" /></dd>
+            </div>
+            <div>
+              <dt>Ngày đơn</dt>
+              <dd><mep-date [value]="order.docDate" /></dd>
+            </div>
+            <div>
+              <dt>Ngày giao dự kiến</dt>
+              <dd><mep-date [value]="order.deliveryDate" /></dd>
+            </div>
+            @if (order.openingRef !== null) {
+              <div>
+                <dt>Số đơn ở sổ cũ</dt>
+                <dd>{{ order.openingRef }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Diễn giải</dt>
+              <dd>{{ order.description }}</dd>
+            </div>
+          </dl>
+          @if (order.openingRef !== null && order.status === 'DRAFT') {
+            <p class="mep-note">Đơn nhập từ sổ cũ không sửa được. Sai thì xóa bản nháp rồi nhập lại từ tệp.</p>
+          }
+          <h2>Hàng bán</h2>
+          <mep-line-grid
+            label="Hàng bán"
+            [lines]="lines()"
+            [columns]="columns()"
+            [createLine]="noLine"
+            [readonly]="true"
+          />
+          <dl class="mep-totals">
+            <div>
+              <dt>Tiền hàng</dt>
+              <dd><mep-money [value]="order.amount" /></dd>
+            </div>
+            <div>
+              <dt>Thuế giá trị gia tăng</dt>
+              <dd><mep-money [value]="order.vatAmount" /></dd>
+            </div>
+            <div>
+              <dt>Tổng cộng</dt>
+              <dd data-testid="order-total"><mep-money [value]="order.totalAmount" /></dd>
+            </div>
+          </dl>
+        }
       }
-    } @else if (store.error(); as error) {
-      <mep-page-header title="Đơn bán" backLink="/sales/orders" backLabel="Đơn bán" />
-      <p role="alert">
-        Không mở được đơn bán. {{ error.detail }}
-        <button type="button" class="mep-link-button" (click)="store.reload()">Thử lại</button>
-      </p>
-    } @else {
-      <p role="status">Đang tải…</p>
-    }
-  `,
-  styles: `
-    ul {
-      margin: 0.25rem 0 0;
-    }
-    .mep-order-totals {
-      display: grid;
-      gap: 0.25rem;
-      justify-content: end;
-      margin: 0.75rem 0 0;
-    }
-    .mep-order-totals div {
-      display: grid;
-      grid-template-columns: minmax(0, 12rem) minmax(6rem, 10rem);
-      text-align: right;
-    }
-    .mep-order-totals dd {
-      margin: 0;
-    }
-    .mep-order-totals div:last-child {
-      font-weight: 600;
-    }
+    </mep-document-frame>
   `,
 })
-export class OrderPage implements TracksUnsavedChanges {
-  /** Từ đường dẫn `:id`. */
-  readonly id = input.required<string>();
-
-  readonly unsaved = inject(UnsavedChanges);
+export class OrderPage extends DocumentPage<OpenOrder, SalesOrderWriteRequest, 'close'> {
   protected readonly store = inject(OrderStore);
-  protected readonly desk = inject<DocumentDesk<OpenOrder, 'close'>>(DocumentDesk);
-  private readonly session = inject(SessionStore);
-  private readonly notifier = inject(Notifier);
-  private readonly router = inject(Router);
-  private readonly form = viewChild(OrderForm);
+  protected readonly form = viewChild(OrderForm);
 
   protected readonly exceptions = EXCEPTIONS;
-  protected readonly editing = signal(false);
 
   protected readonly can = computed<MepLifecycleCan>(() => {
     const create = this.session.can('sales.order:create');
-    const approval = this.desk.approval();
     return {
+      ...this.approvalCan(),
       edit: create && this.store.doc()?.openingRef === null,
       submit: create,
       delete: create,
-      approve: approval?.canApprove === true,
-      approveByException: approval?.canApprove === false && approval.exceptionAllowed,
-      returnToDraft: approval?.canReturn === true,
     };
   });
   protected readonly canClose = computed(() => {
@@ -309,38 +213,12 @@ export class OrderPage implements TracksUnsavedChanges {
   protected readonly noLine = (): FormGroup => new FormGroup({});
 
   constructor() {
-    this.desk.open({
+    super();
+    this.openDesk({
       type: 'SALES_ORDER',
       noun: 'đơn bán',
-      store: this.store,
+      list: '/sales/orders',
       history: (id) => this.store.history(id),
-      removed: () => void this.router.navigate(['/sales/orders']),
-    });
-    effect(() => {
-      const id = this.id();
-      untracked(() => {
-        this.editing.set(false);
-        this.store.load(id);
-      });
-    });
-  }
-
-  protected startEditing(): void {
-    this.store.beginEdit();
-    this.editing.set(true);
-  }
-
-  protected async stopEditing(): Promise<void> {
-    if (await this.unsaved.confirmDiscard()) {
-      this.closeForm();
-    }
-  }
-
-  protected save(value: SalesOrderWriteRequest): void {
-    this.store.save(value, () => {
-      this.form()?.markSaved();
-      this.closeForm();
-      this.notifier.info({ title: 'Đã lưu nháp' });
     });
   }
 
@@ -356,10 +234,5 @@ export class OrderPage implements TracksUnsavedChanges {
       },
       'Đã đóng đơn bán',
     );
-  }
-
-  private closeForm(): void {
-    this.editing.set(false);
-    this.store.endEdit();
   }
 }

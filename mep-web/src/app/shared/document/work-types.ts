@@ -54,8 +54,10 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   SALES_INVOICE: { label: 'Hóa đơn bán' },
   SALES_RETURN: { label: 'Hàng bán trả lại, giảm giá' },
   // Mua hàng
-  REQUISITION: { label: 'Đề nghị mua' },
-  PURCHASE_ORDER: { label: 'Đơn mua' },
+  REQUISITION: { label: 'Đề nghị mua', link: ({ id }) => ({ path: `/purchasing/requisitions/${id}` }) },
+  // Không phải chứng từ duyệt, nhưng là một bước giữa đề nghị mua và đơn mua.
+  RFQ: { label: 'Yêu cầu báo giá', link: ({ id }) => ({ path: `/purchasing/rfqs/${id}` }) },
+  PURCHASE_ORDER: { label: 'Đơn mua', link: ({ id }) => ({ path: `/purchasing/orders/${id}` }) },
   SUPPLIER_INVOICE: { label: 'Hóa đơn mua' },
   SUPPLIER_CREDIT_NOTE: { label: 'Giảm công nợ nhà cung cấp' },
   // Kho

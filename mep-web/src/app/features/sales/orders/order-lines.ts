@@ -6,7 +6,7 @@ import type { SalesOrderLineRequest, SalesOrderLineView, SuggestedPriceView } fr
 import { SessionStore } from '@core/session';
 import { decimalRange } from '@shared/forms';
 import { ItemUnitsStore } from '@shared/lookups';
-import { catchError, distinctUntilChanged, filter, map, merge, Observable, of, Subject, switchMap } from 'rxjs';
+import { catchError, filter, map, merge, Observable, of, Subject, switchMap } from 'rxjs';
 
 type LineField = 'itemId' | 'uomId' | 'quantity' | 'unitPrice' | 'discountPercent';
 export type OrderLineForm = FormGroup<Record<LineField, FormControl<string | null>>>;
@@ -55,17 +55,7 @@ export class OrderLines {
     const { itemId, uomId, unitPrice } = form.controls;
     let filled = false;
 
-    // Chỉ để có danh sách đơn vị tính cho dòng đã lưu.
-    if (line !== undefined) {
-      this.units.load(line.itemId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-    }
-    itemId.valueChanges
-      .pipe(
-        distinctUntilChanged(),
-        switchMap((id) => (id === null ? of(null) : this.units.load(id))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((units) => uomId.reset(units?.baseUomId ?? null));
+    this.units.follow(itemId, uomId);
     merge(uomId.valueChanges, this.termsChanged.pipe(filter(() => filled)))
       .pipe(
         filter(() => unitPrice.pristine),

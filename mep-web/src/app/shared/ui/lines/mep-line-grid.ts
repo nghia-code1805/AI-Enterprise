@@ -23,6 +23,7 @@ import { MepOption, MepSelect } from '../input/mep-select';
 import { MepTextInput } from '../input/mep-text-input';
 import { renderFormatted } from '../internal/render-formatted';
 import { LookupOption, MepLookup } from '../lookup/mep-lookup';
+import { MepProgress } from '../progress/mep-progress';
 import { MepRef } from '../ref/mep-ref';
 
 interface LineColumnBase {
@@ -46,8 +47,8 @@ export interface MepRowAction {
 }
 
 /**
- * Một cột của `mep-line-grid`. Hai loại không phải ô nhập: `display` là chữ tính từ giá trị của dòng (thành tiền), `ref` là tên tra theo id
- * (mặt hàng lấy từ chứng từ nguồn, và mọi id khi chỉ xem).
+ * Một cột của `mep-line-grid`. Ba loại không phải ô nhập: `display` là chữ tính từ giá trị của dòng (thành tiền), `ref` là tên tra theo id
+ * (mặt hàng lấy từ chứng từ nguồn, và mọi id khi chỉ xem), `progress` là thanh tiến độ (đã nhận trên số đặt).
  */
 export type MepLineColumn =
   | (LineColumnBase & {
@@ -68,9 +69,13 @@ export type MepLineColumn =
       /** Giá trị là id: khi chỉ xem thì tên tra ở `/api/labels`. */
       refKind?: LabelKind;
     })
+  | (LineColumnBase & {
+      kind: 'progress';
+      progress: (line: Record<string, unknown>) => { done: string; total: string };
+    })
   | (LineColumnBase & { kind: 'display'; numeric?: boolean; text: (line: Record<string, unknown>) => string });
 
-const isEditable = ({ kind }: MepLineColumn): boolean => kind !== 'display' && kind !== 'ref';
+const isEditable = ({ kind }: MepLineColumn): boolean => kind !== 'display' && kind !== 'ref' && kind !== 'progress';
 
 /** Ô đang có focus, và giá trị trước khi sửa để `Esc` trả lại. */
 interface OpenCell {
@@ -112,6 +117,7 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
     MepField,
     MepFieldError,
     MepLookup,
+    MepProgress,
     MepRef,
     MepSelect,
     MepTextInput,
@@ -152,6 +158,9 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                 >
                   @if (column.kind === 'display') {
                     {{ column.text(line.getRawValue()) }}
+                  } @else if (column.kind === 'progress') {
+                    @let progress = column.progress(line.getRawValue());
+                    <mep-progress [done]="progress.done" [total]="progress.total" />
                   } @else if (column.kind === 'ref') {
                     <mep-ref [kind]="column.refKind" [id]="textOf(line, column.field)" [show]="column.show" />
                   } @else if (!readonly() && !applies(line, column)) {
@@ -223,16 +232,18 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                       <i [class]="action.icon" aria-hidden="true"></i>
                     </button>
                   }
-                  <button
-                    type="button"
-                    class="mep-lines-remove"
-                    tabindex="-1"
-                    [attr.aria-label]="'Xóa dòng ' + (row + 1)"
-                    title="Xóa dòng (Ctrl+Delete)"
-                    (click)="remove(row)"
-                  >
-                    <i class="pi pi-trash" aria-hidden="true"></i>
-                  </button>
+                  @if (canRemove()) {
+                    <button
+                      type="button"
+                      class="mep-lines-remove"
+                      tabindex="-1"
+                      [attr.aria-label]="'Xóa dòng ' + (row + 1)"
+                      title="Xóa dòng (Ctrl+Delete)"
+                      (click)="remove(row)"
+                    >
+                      <i class="pi pi-trash" aria-hidden="true"></i>
+                    </button>
+                  }
                 </td>
               }
             </tr>
@@ -319,6 +330,8 @@ export class MepLineGrid {
   readonly readonly = input(false);
   /** Tắt khi dòng chỉ lấy từ chứng từ nguồn: không có nút thêm, `Enter` ở dòng cuối không làm gì. */
   readonly canAdd = input(true);
+  /** Tắt khi mọi dòng phải giữ nguyên (ghi giá cho các dòng đã hỏi): không có nút xóa, `Ctrl+Delete` không làm gì. */
+  readonly canRemove = input(true);
   readonly rowAction = input<MepRowAction | null>(null);
   /** Bấm `rowAction` ở một dòng (thứ tự từ 0). */
   readonly acted = output<number>();
@@ -342,7 +355,9 @@ export class MepLineGrid {
   }
 
   protected isNumeric(column: MepLineColumn): boolean {
-    return column.kind === 'decimal' || (column.kind === 'display' && column.numeric === true);
+    return (
+      column.kind === 'decimal' || column.kind === 'progress' || (column.kind === 'display' && column.numeric === true)
+    );
   }
 
   protected applies(line: FormGroup, column: MepLineColumn): boolean {
@@ -419,7 +434,7 @@ export class MepLineGrid {
     if (event.key === 'Enter') {
       event.preventDefault();
       this.goDown(cell);
-    } else if (event.key === 'Delete' && event.ctrlKey) {
+    } else if (event.key === 'Delete' && event.ctrlKey && this.canRemove()) {
       event.preventDefault();
       this.remove(cell.row);
     } else if (event.key === 'Escape') {

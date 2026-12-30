@@ -50,7 +50,17 @@ export const MODULE_CATALOG = [
     phase: 2,
     pages: [{ path: 'orders', label: 'Đơn bán', permission: 'sales.order:read' }],
   },
-  { code: 'purchasing', label: 'Mua hàng', icon: 'pi pi-shopping-bag', phase: 2 },
+  {
+    code: 'purchasing',
+    label: 'Mua hàng',
+    icon: 'pi pi-shopping-bag',
+    phase: 2,
+    pages: [
+      { path: 'requisitions', label: 'Đề nghị mua', permission: 'purchasing.requisition:read' },
+      { path: 'rfqs', label: 'Yêu cầu báo giá', permission: 'purchasing.rfq:read' },
+      { path: 'orders', label: 'Đơn mua', permission: 'purchasing.order:read' },
+    ],
+  },
   {
     code: 'inventory',
     label: 'Kho',

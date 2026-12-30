@@ -1,4 +1,6 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { FormControl } from '@angular/forms';
 import { ApiClient, OperationData } from '@api/api-client';
 import type {
   EntityLabel,
@@ -8,13 +10,14 @@ import type {
   PageResultLocationView,
   PageResultOrgUnitView,
   PageResultRoleSummary,
+  PageResultSupplierView,
   PageResultUomConversionView,
   PageResultUomView,
   PageResultUserSummary,
   PageResultWarehouseView,
 } from '@api/generated';
 import type { LabelKind } from '@shared/labels';
-import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 
 /** Một dòng gợi ý; trùng dạng với `LookupOption` của `mep-lookup`. */
 export interface LookupChoice {
@@ -31,20 +34,25 @@ const named = ({ id, code, name }: { id: string; code: string; name: string }): 
   label: `${code} · ${name}`,
 });
 
+const partner = (row: { id: string; code: string; name: string; taxCode: string | null }): LookupChoice => ({
+  ...named(row),
+  ...(row.taxCode === null ? {} : { description: `MST ${row.taxCode}` }),
+});
+
 /** Nguồn gợi ý cho `mep-lookup` ở mọi phân hệ. Chỉ gợi ý bản ghi đang dùng: chứng từ mới không chọn được bản ghi đã ngừng. */
 @Injectable({ providedIn: 'root' })
 export class Lookups {
   private readonly api = inject(ApiClient);
 
   readonly customers = (q: string): Observable<LookupChoice[]> =>
-    this.api.get<OperationData, { 200: PageResultCustomerView }>({ url: '/api/customers', query: active(q) }).pipe(
-      map(({ items }) =>
-        items.map((row) => ({
-          ...named(row),
-          ...(row.taxCode === null ? {} : { description: `MST ${row.taxCode}` }),
-        })),
-      ),
-    );
+    this.api
+      .get<OperationData, { 200: PageResultCustomerView }>({ url: '/api/customers', query: active(q) })
+      .pipe(map(({ items }) => items.map(partner)));
+
+  readonly suppliers = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultSupplierView }>({ url: '/api/suppliers', query: active(q) })
+      .pipe(map(({ items }) => items.map(partner)));
 
   readonly warehouses = (q: string): Observable<LookupChoice[]> =>
     this.api
@@ -135,7 +143,22 @@ export interface ItemUnits {
 export class ItemUnitsStore {
   private readonly api = inject(ApiClient);
   private readonly lookups = inject(Lookups);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly known = signal<ReadonlyMap<string, ItemUnits>>(new Map());
+
+  /** Chọn mặt hàng khác thì điền đơn vị cơ sở của nó. Dòng đã lưu (đã có mặt hàng) giữ nguyên đơn vị, chỉ tải danh sách lựa chọn. */
+  follow(itemId: FormControl<string | null>, uomId: FormControl<string | null>): void {
+    if (itemId.value !== null) {
+      this.load(itemId.value).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    }
+    itemId.valueChanges
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((id) => (id === null ? of(null) : this.load(id))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((units) => uomId.reset(units?.baseUomId ?? null));
+  }
 
   /** Các lựa chọn đã tải; mặt hàng chưa tải xong thì là danh sách rỗng. Đọc tín hiệu nên chỗ dùng tự cập nhật. */
   options(itemId: string | null): ItemUnits['options'] {

@@ -570,7 +570,7 @@ class PurchasingIT {
     }
 
     @Test
-    void reversingAnUninvoicedReceiptRestoresTheOrderAndPostsPurGrRev() {
+    void reversingAnUninvoicedReceiptRestoresTheOrderAndPostsPurGrRev() throws Exception {
         Company c = company("DN");
         PurchaseOrder order = approvedOrder(c, orderLine(c.goods(), "10", "100"));
         UUID orderLine = order.sortedLines().get(0).requireId();
@@ -592,6 +592,11 @@ class PurchasingIT {
         assertThat(receiptLinesOpenFor(c))
                 .as("dòng nhận hàng đã đảo không còn để lập hóa đơn")
                 .isZero();
+        mvc.perform(get("/api/receipt-lines")
+                        .param("purchaseOrderId", order.requireId().toString())
+                        .with(authentication(TestPrincipals.user(c.tenant(), UUID.randomUUID(), ACCOUNTANT))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
     }
 
     // ---- hỗ trợ ----

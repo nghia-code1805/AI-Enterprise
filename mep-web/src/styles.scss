@@ -154,6 +154,47 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Tổng dưới bảng dòng hàng khi đang nhập, và khối tổng cộng khi xem. */
+.mep-form-total {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.mep-form-hint {
+  color: var(--p-text-muted-color, #64748b);
+  font-size: 0.875rem;
+}
+
+.mep-form-error {
+  color: var(--p-red-600, #dc2626);
+}
+
+.mep-totals {
+  display: grid;
+  gap: 0.25rem;
+  justify-content: end;
+  margin: 0.75rem 0 0;
+}
+
+.mep-totals div {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(6rem, 10rem);
+  text-align: right;
+}
+
+.mep-totals dd {
+  margin: 0;
+}
+
+.mep-totals div:last-child {
+  font-weight: 600;
+}
+
+.mep-note ul {
+  margin: 0.25rem 0 0;
+}
+
 .mep-facts + form {
   margin-top: 1.25rem;
 }

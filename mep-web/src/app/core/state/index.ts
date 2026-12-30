@@ -1,5 +1,7 @@
 export { allRows, everyPage } from './all-rows';
 export type { AllRows, AllRowsConfig } from './all-rows';
+export { relatedData } from './related-data';
+export type { RelatedData } from './related-data';
 export { RowCommands } from './row-commands';
 export { toStoreError } from './store-error';
 export { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, toListParams } from './paging';

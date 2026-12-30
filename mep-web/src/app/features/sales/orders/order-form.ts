@@ -1,13 +1,9 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
-  ElementRef,
   inject,
-  Injector,
   input,
   output,
   signal,
@@ -16,9 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { SalesOrderView, SalesOrderWriteRequest } from '@api/generated';
-import { ApiError, applyFieldErrors } from '@core/errors';
-import { UnsavedChanges } from '@core/forms';
-import { SessionStore } from '@core/session';
+import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { formatVnd } from '@shared/format';
 import { trimmedLength } from '@shared/forms';
@@ -26,9 +20,6 @@ import { ItemUnitsStore, Lookups } from '@shared/lookups';
 import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepMoney, MepTextInput } from '@ui';
 import { lineAmount, totalAmount } from './order-amounts';
 import { isBlankLine, lineRequest, OrderLineForm, OrderLines } from './order-lines';
-
-/** Lõi nhận tối đa chừng này dòng mỗi đơn. */
-const MAX_LINES = 200;
 
 /** Form đơn bán, dùng cho cả lập mới (`order` là `null`) và sửa bản nháp. Nhập được hoàn toàn bằng bàn phím. */
 @Component({
@@ -81,10 +72,10 @@ const MAX_LINES = 200;
       <h2>Hàng bán</h2>
       <mep-line-grid label="Hàng bán" [lines]="lines" [columns]="columns" [createLine]="newLine" />
       @if (linesError(); as text) {
-        <p class="mep-field-message" role="alert">{{ text }}</p>
+        <p class="mep-form-error" role="alert">{{ text }}</p>
       }
-      <p class="mep-order-total">Cộng tiền hàng, chưa thuế: <mep-money [value]="total()" /></p>
-      <p class="mep-order-hint">
+      <p class="mep-form-total">Cộng tiền hàng, chưa thuế: <mep-money [value]="total()" /></p>
+      <p class="mep-form-hint">
         Đơn giá để trống thì lấy theo bảng giá lúc lưu. Thuế giá trị gia tăng tính lúc lưu. <kbd>Enter</kbd> xuống dòng
         hoặc thêm dòng, <kbd>Ctrl</kbd>+<kbd>Delete</kbd> xóa dòng, <kbd>Esc</kbd> trả ô về số cũ.
       </p>
@@ -96,37 +87,15 @@ const MAX_LINES = 200;
       </div>
     </form>
   `,
-  styles: `
-    .mep-order-total {
-      margin: 0.75rem 0 0;
-      text-align: right;
-      font-weight: 600;
-    }
-    .mep-order-hint {
-      color: var(--p-text-muted-color, #64748b);
-      font-size: 0.875rem;
-    }
-    .mep-field-message {
-      color: var(--p-red-600, #dc2626);
-    }
-  `,
 })
-export class OrderForm {
+export class OrderForm extends LinesForm {
   /** Đơn nháp đang sửa; `null` là lập mới. */
   readonly order = input<SalesOrderView | null>(null);
-  readonly busy = input(false);
-  /** Lỗi của lần lưu gần nhất, để đưa vào từng ô. */
-  readonly error = input<ApiError | null>(null);
-
   readonly submitted = output<SalesOrderWriteRequest>();
-  readonly cancelled = output();
 
   protected readonly lookups = inject(Lookups);
   private readonly units = inject(ItemUnitsStore);
   private readonly orderLines = inject(OrderLines);
-  private readonly session = inject(SessionStore);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly injector = inject(Injector);
 
   protected readonly resolveCustomer = this.lookups.resolve('CUSTOMER');
   protected readonly resolveWarehouse = this.lookups.resolve('WAREHOUSE');
@@ -146,7 +115,6 @@ export class OrderForm {
 
   protected readonly fromQuotation = computed(() => (this.order()?.quotationId ?? null) !== null);
   protected readonly total = signal('0');
-  protected readonly linesError = signal<string | null>(null);
 
   protected readonly columns: readonly MepLineColumn[] = [
     {
@@ -184,7 +152,7 @@ export class OrderForm {
   ];
 
   constructor() {
-    inject(UnsavedChanges).track(() => this.form.dirty, inject(DestroyRef));
+    super();
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       const { customerId, docDate } = this.form.getRawValue();
       this.orderLines.setTerms({ customerId, docDate });
@@ -195,34 +163,14 @@ export class OrderForm {
       const order = this.order();
       untracked(() => this.fill(order));
     });
-    effect(() => {
-      const error = this.error();
-      if (error !== null) {
-        untracked(() => this.showErrors(error));
-      }
-    });
   }
 
-  /** Nội dung đã nằm ở lõi: rời trang không còn phải hỏi. */
-  markSaved(): void {
-    this.form.markAsPristine();
+  protected isBlank(line: FormGroup): boolean {
+    return isBlankLine(line as OrderLineForm);
   }
 
   protected submit(): void {
-    if (this.busy()) {
-      return;
-    }
-    this.dropBlankLines();
-    this.form.markAllAsTouched();
-    this.linesError.set(
-      this.lines.length === 0
-        ? 'Đơn cần ít nhất một dòng hàng.'
-        : this.lines.length > MAX_LINES
-          ? `Mỗi đơn tối đa ${String(MAX_LINES)} dòng hàng.`
-          : null,
-    );
-    if (this.form.invalid || this.linesError() !== null) {
-      this.focusFirstError();
+    if (!this.complete()) {
       return;
     }
     const value = this.form.getRawValue();
@@ -245,7 +193,7 @@ export class OrderForm {
     this.form.reset({
       customerId: order?.customerId ?? null,
       warehouseId: order?.warehouseId ?? null,
-      orgUnitId: order?.orgUnitId ?? this.ownUnit(),
+      orgUnitId: order?.orgUnitId ?? this.ownUnit('sales.order:create'),
       docDate,
       deliveryDate: order?.deliveryDate ?? null,
       description: order?.description ?? null,
@@ -262,33 +210,5 @@ export class OrderForm {
     } else {
       this.form.controls.customerId.enable();
     }
-  }
-
-  /** Người chỉ được lập đơn ở đúng một đơn vị thì điền sẵn đơn vị đó. */
-  private ownUnit(): string | null {
-    const grants = this.session.me()?.grants.filter((grant) => grant.permission === 'sales.order:create') ?? [];
-    const units = new Set(grants.map((grant) => grant.orgUnitId));
-    const [only = null] = units;
-    return units.size === 1 ? only : null;
-  }
-
-  private dropBlankLines(): void {
-    for (let row = this.lines.length - 1; row >= 0; row--) {
-      if (isBlankLine(this.lines.at(row))) {
-        this.lines.removeAt(row);
-      }
-    }
-  }
-
-  private showErrors(error: ApiError): void {
-    applyFieldErrors(this.form, error);
-    this.linesError.set(error.errors.find((item) => item.field === 'lines')?.message ?? null);
-    this.focusFirstError();
-  }
-
-  private focusFirstError(): void {
-    afterNextRender(() => this.host.querySelector<HTMLElement>('[aria-invalid=true]')?.focus(), {
-      injector: this.injector,
-    });
   }
 }

@@ -32,10 +32,11 @@ public interface GoodsReceiptLineRepository extends JpaRepository<GoodsReceiptLi
 
     List<GoodsReceiptLine> findByStockMoveId(UUID stockMoveId);
 
-    /** Dòng nhận hàng của một đơn mua: thấy được khi đơn vị của kho nhận hoặc của đơn mua nằm trong phạm vi. */
+    /** Dòng nhận hàng còn hiệu lực (chưa đảo) của một đơn mua: thấy được khi đơn vị của kho nhận hoặc của đơn mua nằm trong phạm vi. */
     @Query("""
             select r from GoodsReceiptLine r
             where r.purchaseOrderId = :orderId
+              and r.reversed = false
               and (:everywhere = true or r.orgUnitId in :units
                 or r.purchaseOrderId in (select o.id from PurchaseOrder o where o.orgUnitId in :units))
             """)

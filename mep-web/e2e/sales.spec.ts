@@ -113,7 +113,7 @@ test('đơn bán: lập bằng bàn phím, trả về, sửa, duyệt, phạm vi
       [company.chair, '10', '100000'],
       [company.table, '2', '1.500.000'],
     ]);
-    await expect(seller.locator('dl.mep-order-totals')).toContainText('4.000.000');
+    await expect(seller.locator('dl.mep-totals')).toContainText('4.000.000');
     await submit(seller);
     // Kho trống nên có cảnh báo thiếu hàng, không chặn.
     await expect(seller.getByTestId('order-shortages')).toContainText('Ghế gỗ');
@@ -142,7 +142,7 @@ test('đơn bán: lập bằng bàn phím, trả về, sửa, duyệt, phạm vi
     await seller.getByRole('button', { name: 'Sửa' }).click();
     await seller.getByLabel('Số lượng, dòng 1').fill('8');
     await seller.getByRole('button', { name: 'Lưu nháp' }).click();
-    await expect(seller.locator('dl.mep-order-totals')).toContainText('3.800.000');
+    await expect(seller.locator('dl.mep-totals')).toContainText('3.800.000');
     await submit(seller);
 
     // Người đã trả về vẫn duyệt được lượt sau, vì không tự sửa đơn (TK-258).

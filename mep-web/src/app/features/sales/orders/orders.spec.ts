@@ -214,7 +214,7 @@ describe('màn hình đơn bán', () => {
 
       await screen.type(cell(0, 'quantity'), '3');
       expect(screen.text('td[data-field="amount"]')).toBe('300.000');
-      expect(screen.text('.mep-order-total')).toContain('300.000');
+      expect(screen.text('.mep-form-total')).toContain('300.000');
 
       await screen.type(cell(0, 'unitPrice'), '90.000');
       cell(0, 'uomId').value = 'thung';
@@ -251,7 +251,7 @@ describe('màn hình đơn bán', () => {
     it('đơn không có dòng nào thì báo, không gửi', async () => {
       await screen.open('/sales/orders/new');
       await screen.click('Lưu nháp');
-      expect(screen.text()).toContain('Đơn cần ít nhất một dòng hàng.');
+      expect(screen.text()).toContain('Cần ít nhất một dòng hàng.');
       expect(screen.pending('/api/sales-orders')).toHaveLength(0);
     });
   });

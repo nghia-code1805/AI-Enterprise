@@ -32,6 +32,8 @@ export interface TransitionInput {
   comment: string | null;
   /** Lý do dùng ngoại lệ tách nhiệm (ADR 0022); `null` là không dùng. */
   exceptionReason: string | null;
+  /** Nội dung riêng của thao tác, khi ý kiến không đủ (nhà cung cấp được chọn, ngày của phiếu đảo). */
+  data?: unknown;
 }
 
 export interface RecordConfig<T, C, A extends string, N> {
@@ -444,6 +446,7 @@ export function withRecord<T extends { id: string }, C, A extends string, N = C>
           const said: TransitionInput = {
             comment: input.comment ?? null,
             exceptionReason: input.exceptionReason ?? null,
+            ...(input.data === undefined ? {} : { data: input.data }),
           };
           // `ifMatch` chốt lúc bấm: gửi lại cùng khóa thì cũng cùng `If-Match`, dù `etag` của kho đã đổi.
           const command = new IdempotentCommand<RecordResult<T>>(
