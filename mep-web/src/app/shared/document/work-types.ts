@@ -68,7 +68,7 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   STOCK_ISSUE: { label: 'Phiếu xuất kho', link: stockMove },
   STOCK_ISSUE_OVER_NORM: { label: 'Phiếu xuất kho vượt định mức' },
   STOCK_TRANSFER: { label: 'Phiếu chuyển kho', link: stockMove },
-  STOCK_COUNT: { label: 'Kiểm kê kho' },
+  STOCK_COUNT: { label: 'Kiểm kê kho', link: ({ id }) => ({ path: `/inventory/counts/${id}` }) },
   // Không phải chứng từ duyệt, nhưng là nguồn của phiếu xuất phụ tùng.
   MAINTENANCE_ORDER: { label: 'Phiếu bảo trì' },
   // Tài chính

@@ -5,6 +5,9 @@ import { SessionStore } from '../session';
 import { focusFirstError, showFormErrors } from './form-errors';
 import { UnsavedChanges } from './unsaved-changes';
 
+/** Phần của lỗi lõi mà form dùng. */
+export type Refusal = Pick<ApiError, 'code' | 'detail' | 'errors'>;
+
 /**
  * Nền của form nhập trong một trang chi tiết: góp vào "thay đổi chưa lưu", đưa lỗi của lõi vào đúng ô và con trỏ tới ô sai đầu tiên. Lớp con
  * khai `form` và tự phát nội dung sau khi `complete()` trả `true`. Form có bảng dòng hàng thì kế thừa `LinesForm`.
@@ -57,7 +60,7 @@ export abstract class EntryForm {
     return field;
   }
 
-  protected showErrors(error: ApiError): void {
+  protected showErrors(error: Refusal): void {
     const errors = error.errors.map((item) => ({ ...item, field: this.fieldOf(item.field) }));
     showFormErrors(this.form, { code: error.code, detail: error.detail, errors }, this.fieldOfCode);
     this.focusError();

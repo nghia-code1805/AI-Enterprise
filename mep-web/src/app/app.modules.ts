@@ -75,10 +75,21 @@ export const MODULE_CATALOG = [
     label: 'Kho',
     icon: 'pi pi-box',
     phase: 2,
+    // Người chỉ có quyền phụ như xem giá vốn thì không có trang nào ở đây.
+    complete: true,
     pages: [
       { path: 'work', label: 'Việc của kho', permission: 'inventory.stock-move:create' },
       { path: 'moves', label: 'Phiếu kho', permission: 'inventory.stock-move:read' },
       { path: 'balances', label: 'Tồn kho', permission: 'inventory.stock-balance:read' },
+      { path: 'counts', label: 'Kiểm kê', permission: 'inventory.stock-count:read' },
+      { path: 'bin-transfers', label: 'Chuyển ô', permission: 'inventory.bin-transfer:read' },
+      { path: 'alerts', label: 'Cảnh báo', permission: 'inventory.stock-balance:read' },
+      { path: 'labels', label: 'In tem', permission: 'inventory.stock-balance:read' },
+      {
+        path: 'settings',
+        label: 'Cấu hình',
+        permission: ['inventory.item-setting:read', 'inventory.costing-policy:read'],
+      },
     ],
   },
   { code: 'manufacturing', label: 'Sản xuất', icon: 'pi pi-wrench', phase: 3 },

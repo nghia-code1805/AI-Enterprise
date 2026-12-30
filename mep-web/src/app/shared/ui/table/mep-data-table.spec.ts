@@ -449,6 +449,13 @@ describe('mep-data-table', () => {
       expect(cellOf(host, 1).querySelector('a')?.textContent).toBe('Chưa có số');
     });
 
+    it('ô đầu là id tra tên (kiểu ref) thì tên đó là liên kết', async () => {
+      TestBed.overrideProvider(ApiClient, { useValue: { get: () => of([]) } });
+      const columns: MepColumn<Row>[] = [{ field: 'id', header: 'Mặt hàng', type: 'ref', refKind: 'ITEM' }];
+      const { host } = await render({ ...linked, columns });
+      expect(cellOf(host, 1).querySelector('a')?.getAttribute('href')).toBe('/don/id-1');
+    });
+
     it('ô đầu là liên kết thật; không có rowLink thì không', async () => {
       const { host } = await render(linked);
       expect(cellOf(host, 1).querySelector('a')?.getAttribute('href')).toBe('/don/id-1');

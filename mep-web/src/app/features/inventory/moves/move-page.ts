@@ -10,10 +10,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormArray, FormControl, FormGroup } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { StockMoveDetailView, StockMoveSourceDraftView } from '@api/generated';
 import { DocumentDesk } from '@core/approvals';
+import { noLine, shownLines } from '@core/documents';
 import { TracksUnsavedChanges, UnsavedChanges } from '@core/forms';
 import { SessionStore } from '@core/session';
 import { toStoreError } from '@core/state';
@@ -37,7 +37,7 @@ import {
 } from '@ui';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { MoveForm, MoveFormValue } from './move-form';
-import { isEditableType, KINDS, lotIssueText, MOVE_TYPES, PARTNERS, sourcePermission } from './move-types';
+import { isDeferred, isEditableType, KINDS, lotIssueText, MOVE_TYPES, PARTNERS, sourcePermission } from './move-types';
 import { MoveStore } from './move.store';
 
 type Line = StockMoveDetailView['lines'][number];
@@ -62,6 +62,17 @@ function columnsOf({ direction, lines }: StockMoveDetailView, values: boolean): 
     ...quantity('quantity', has('rejectedQuantity') ? 'Số đạt' : 'Số lượng'),
     ...quantity('rejectedQuantity', 'Không đạt'),
     ...column('inspectionNote', 'Ghi chú kiểm', 'text'),
+    ...(has('overhead')
+      ? ([
+          { field: 'expenseAccount', header: 'Ghi vào tài khoản', kind: 'text', maxLength: 20 },
+          { field: 'expenseOrgUnitId', header: 'Bộ phận dùng', kind: 'ref', refKind: 'ORG_UNIT' },
+        ] satisfies MepLineColumn[])
+      : []),
+    ...(lines.some(({ overhead }) => isDeferred(overhead?.expenseAccount))
+      ? ([
+          { field: 'schedule', header: 'Phân bổ', kind: 'display', text: ({ schedule }) => String(schedule) },
+        ] satisfies MepLineColumn[])
+      : []),
     ...(values
       ? ([
           { field: 'unitCost', header: 'Đơn giá', kind: 'decimal', decimal: 'unitPrice' },
@@ -69,6 +80,14 @@ function columnsOf({ direction, lines }: StockMoveDetailView, values: boolean): 
         ] satisfies MepLineColumn[])
       : []),
   ];
+}
+
+/** Lịch phân bổ của một dòng xuất qua 242: "12 tháng từ 01/2027 vào 6273". */
+function scheduleText({ overhead }: Line): string {
+  const start = overhead?.allocationStart ?? null;
+  return overhead === null || start === null
+    ? '—'
+    : `${String(overhead.allocationMonths)} tháng từ ${start.slice(5, 7)}/${start.slice(0, 4)} vào ${overhead.allocationExpenseAccount ?? ''}`;
 }
 
 /** Trang của một phiếu kho: xem, sửa bản nháp, gửi thủ kho, xác nhận, trả về, lập phiếu đảo. */
@@ -85,6 +104,7 @@ function columnsOf({ direction, lines }: StockMoveDetailView, values: boolean): 
     MepPageHeader,
     MepRef,
     MoveForm,
+    RouterLink,
   ],
   providers: [MoveStore, DocumentDesk, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -116,6 +136,15 @@ function columnsOf({ direction, lines }: StockMoveDetailView, values: boolean): 
                 Lập phiếu đảo
               </button>
             }
+            @if (hasLabels()) {
+              <a
+                class="mep-button mep-button-secondary"
+                routerLink="/inventory/labels"
+                [queryParams]="{ stockMoveId: move.id }"
+              >
+                In tem lô
+              </a>
+            }
           }
         </ng-container>
         <mep-approval-note [approval]="desk.approval()" />
@@ -130,6 +159,15 @@ function columnsOf({ direction, lines }: StockMoveDetailView, values: boolean): 
         <p class="mep-note" role="alert" data-testid="move-inspection">
           Chờ bộ phận chất lượng kiểm. Mặt hàng có tiêu chuẩn kiểm tra chỉ nhập kho được khi đã có kết luận khớp số đạt
           và số không đạt của phiếu.
+        </p>
+      }
+      @if (hasDeferred() && !editing()) {
+        <p class="mep-note" data-testid="move-deferred">
+          @if (move.status === 'POSTED') {
+            Phiếu đã sinh thẻ chi phí chờ phân bổ nên không lập phiếu đảo được. Sai thì báo kế toán điều chỉnh.
+          } @else {
+            Xác nhận xong, mỗi dòng ghi vào 242 thành một thẻ chi phí chờ phân bổ và phiếu không đảo được nữa.
+          }
         </p>
       }
       @if (lotNotes().length > 0) {
@@ -203,6 +241,7 @@ function columnsOf({ direction, lines }: StockMoveDetailView, values: boolean): 
       @if (editing()) {
         <mep-move-form
           [draft]="draft()"
+          [manualType]="move.moveType === 'OVERHEAD' ? 'OVERHEAD' : 'TRANSFER'"
           [move]="move"
           [busy]="store.saving()"
           [error]="store.error()"
@@ -289,7 +328,21 @@ export class MovePage implements TracksUnsavedChanges {
       move?.status === 'POSTED' &&
       move.reversalOfId === null &&
       move.reversedById === null &&
+      !this.hasDeferred() &&
       this.session.can('inventory.stock-move:create')
+    );
+  });
+  /** Có dòng qua 242: xác nhận xong là sinh thẻ chi phí chờ phân bổ, lõi không cho đảo. */
+  protected readonly hasDeferred = computed(
+    () => this.store.doc()?.lines.some(({ overhead }) => isDeferred(overhead?.expenseAccount)) === true,
+  );
+  /** Tem lô in được ngay khi phiếu còn chờ thủ kho, để dán lúc nhận hàng. */
+  protected readonly hasLabels = computed(() => {
+    const move = this.store.doc();
+    return (
+      move?.direction === 'RECEIPT' &&
+      move.lines.some(({ lotId }) => lotId !== null) &&
+      this.session.can('inventory.stock-balance:read')
     );
   });
   /** Lần thao tác gần nhất bị chặn vì chưa có kết luận kiểm tra. */
@@ -299,18 +352,17 @@ export class MovePage implements TracksUnsavedChanges {
     const move = this.store.doc();
     return move === null ? [] : columnsOf(move, this.session.can('inventory.cost:read'));
   });
-  protected readonly lines = computed(
-    () =>
-      new FormArray<FormGroup>(
-        (this.store.doc()?.lines ?? []).map(
-          (line) =>
-            new FormGroup(
-              Object.fromEntries(Object.entries(line).map(([field, value]) => [field, new FormControl(value)])),
-            ),
-        ),
-      ),
+  protected readonly lines = computed(() =>
+    shownLines(
+      (this.store.doc()?.lines ?? []).map((line) => ({
+        ...line,
+        expenseAccount: line.overhead?.expenseAccount ?? null,
+        expenseOrgUnitId: line.overhead?.orgUnitId ?? null,
+        schedule: scheduleText(line),
+      })),
+    ),
   );
-  protected readonly noLine = (): FormGroup => new FormGroup({});
+  protected readonly noLine = noLine;
 
   /** Cảnh báo cho người xác nhận; tải lỗi thì thôi, lõi không chặn theo cảnh báo này. */
   protected readonly lotNotes = toSignal(

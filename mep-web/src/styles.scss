@@ -216,7 +216,9 @@ body {
   margin: 0.25rem 0 0;
 }
 
-.mep-facts + form {
+.mep-facts + form,
+.mep-facts + :has(> form) {
+  display: block;
   margin-top: 1.25rem;
 }
 

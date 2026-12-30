@@ -20,6 +20,11 @@ import { MoveListStore } from './move.store';
         <ng-container ngProjectAs="[actions]">
           <a class="mep-button" routerLink="/inventory/work">Lập từ đơn đang chờ</a>
           <a class="mep-button mep-button-secondary" routerLink="new">Lập phiếu chuyển kho</a>
+          @if (canUseAccounts()) {
+            <a class="mep-button mep-button-secondary" routerLink="new" [queryParams]="{ moveType: 'OVERHEAD' }"
+              >Lập phiếu xuất dùng chung</a
+            >
+          }
         </ng-container>
       }
     </mep-page-header>
@@ -65,6 +70,8 @@ export class MovesPage {
 
   protected readonly resolveWarehouse = this.lookups.resolve('WAREHOUSE');
   protected readonly canCreate = computed(() => this.session.can('inventory.stock-move:create'));
+  /** Phiếu xuất dùng chung phải chọn tài khoản chi phí. */
+  protected readonly canUseAccounts = computed(() => this.session.can('accounting.account:read'));
   protected readonly types: readonly MepOption[] = Object.entries(MOVE_TYPES).map(([value, label]) => ({
     value,
     label,

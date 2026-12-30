@@ -255,6 +255,10 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
               <td [class.mep-cell-numeric]="cell.numeric">
                 @if ($first && item.link !== null && cell.kind === 'text') {
                   <a class="mep-row-anchor" [routerLink]="item.link">{{ cell.text }}</a>
+                } @else if ($first && item.link !== null && cell.kind === 'ref') {
+                  <a class="mep-row-anchor" [routerLink]="item.link"
+                    ><mep-ref [kind]="cell.ref.kind" [id]="cell.ref.id"
+                  /></a>
                 } @else {
                   @switch (cell.kind) {
                     @case ('empty') {
@@ -350,7 +354,7 @@ export class MepDataTable<T extends object> {
   readonly loading = input(false);
   /** Nhãn cho trình đọc màn hình (tên của danh sách). */
   readonly label = input<string>();
-  /** Địa chỉ trang chi tiết của một dòng (`/masterdata/customers/…`); không có thì dòng không bấm được. Cột đầu phải là cột chữ. */
+  /** Địa chỉ trang chi tiết của một dòng (`/masterdata/customers/…`); không có thì dòng không bấm được. Cột đầu phải là cột chữ hoặc cột `ref`. */
   readonly rowLink = input<(row: T) => string | null>();
   /** Dòng không còn hiệu lực: chữ mờ và gạch ngang. Luôn kèm một cột nói bằng chữ vì sao. */
   readonly rowStruck = input<(row: T) => boolean>(() => false);

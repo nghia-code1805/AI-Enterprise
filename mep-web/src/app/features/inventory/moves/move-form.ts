@@ -53,7 +53,8 @@ import {
   receiptRequest,
   transferRequest,
 } from './move-lines';
-import { isInspected } from './move-types';
+import { checkExpenses, DeferredLines } from './deferred-lines';
+import { isDeferred, isInspected, ManualMoveType } from './move-types';
 import { parsePlace, PickSpots, placeKey, spotOption } from './pick-spots';
 import { SerialEntry } from './serial-entry';
 
@@ -81,13 +82,14 @@ const remainingColumn: MepLineColumn = {
 };
 
 /**
- * Form của phiếu kho, dùng cho lập mới và sửa bản nháp: phiếu nhập, phiếu xuất theo chứng từ nguồn (`draft`), và phiếu chuyển kho lập tay
- * (`draft` là `null`). Phiếu theo nguồn chỉ có mặt hàng của nguồn: không thêm được hàng lạ, bỏ bớt dòng thì được.
+ * Form của phiếu kho, dùng cho lập mới và sửa bản nháp: phiếu nhập, phiếu xuất theo chứng từ nguồn (`draft`), và phiếu chuyển kho, phiếu
+ * xuất dùng chung lập tay (`draft` là `null`). Phiếu theo nguồn chỉ có mặt hàng của nguồn: không thêm được hàng lạ, bỏ bớt dòng thì được.
  */
 @Component({
   selector: 'mep-move-form',
   imports: [
     ReactiveFormsModule,
+    DeferredLines,
     MepDateInput,
     MepField,
     MepLineGrid,
@@ -102,8 +104,12 @@ const remainingColumn: MepLineColumn = {
   template: `
     <form [formGroup]="form" novalidate (ngSubmit)="submit()">
       <div class="mep-form-grid">
-        @if (direction() === 'TRANSFER') {
-          <mep-field label="Kho đi" required [control]="form.controls.warehouseId">
+        @if (draft() === null) {
+          <mep-field
+            [label]="direction() === 'TRANSFER' ? 'Kho đi' : 'Kho xuất'"
+            required
+            [control]="form.controls.warehouseId"
+          >
             <mep-lookup
               formControlName="warehouseId"
               placeholder="Gõ mã hoặc tên kho"
@@ -111,6 +117,8 @@ const remainingColumn: MepLineColumn = {
               [resolve]="resolveWarehouse"
             />
           </mep-field>
+        }
+        @if (direction() === 'TRANSFER') {
           <mep-field label="Kho đến" required [control]="form.controls.toWarehouseId">
             <mep-lookup
               formControlName="toWarehouseId"
@@ -172,6 +180,9 @@ const remainingColumn: MepLineColumn = {
         [rowAction]="splitAction"
         (acted)="split($event)"
       />
+      @if (moveType() === 'OVERHEAD') {
+        <mep-deferred-lines [lines]="deferredLines()" [docDate]="docDate()" />
+      }
       @if (linesError(); as text) {
         <p class="mep-move-error" role="alert">{{ text }}</p>
       }
@@ -188,6 +199,16 @@ const remainingColumn: MepLineColumn = {
             }
           </ul>
         </div>
+      }
+      @if (moveType() === 'OVERHEAD') {
+        <p class="mep-move-hint">
+          Chỉ xuất dùng chung được nguyên vật liệu và công cụ dụng cụ.
+          @if (draft() === null) {
+            Công cụ dùng nhiều tháng thì chọn tài khoản 242 rồi khai lịch phân bổ.
+          } @else {
+            Để trống tài khoản và bộ phận thì ghi theo chứng từ nguồn.
+          }
+        </p>
       }
       <p class="mep-move-hint">
         Một mặt hàng nằm ở nhiều lô hoặc nhiều ô thì bấm nút tách dòng ở cuối dòng. <kbd>Enter</kbd> xuống dòng,
@@ -217,8 +238,10 @@ const remainingColumn: MepLineColumn = {
   `,
 })
 export class MoveForm {
-  /** Phần còn lại của chứng từ nguồn; `null` là phiếu chuyển kho lập tay. */
+  /** Phần còn lại của chứng từ nguồn; `null` là phiếu lập tay. */
   readonly draft = input<StockMoveSourceDraftView | null>(null);
+  /** Loại của phiếu lập tay. */
+  readonly manualType = input<ManualMoveType>('TRANSFER');
   /** Phiếu nháp đang sửa; `null` là lập mới. */
   readonly move = input<StockMoveDetailView | null>(null);
   readonly busy = input(false);
@@ -241,7 +264,14 @@ export class MoveForm {
   private readonly canSeeLocations = inject(SessionStore).can('masterdata.location:read');
   private readonly resolveLocation = this.lookups.resolve('LOCATION');
   protected readonly splitAction: MepRowAction = { label: 'Tách dòng', icon: 'pi pi-clone' };
-  protected readonly newLine = (): MoveLineForm => this.moveLines.createManual();
+  /** Dòng mới của phiếu xuất dùng chung theo tài khoản, bộ phận của dòng trên: một phiếu thường xuất cho một nơi. */
+  protected readonly newLine = (): MoveLineForm => {
+    const last = this.lines.controls.at(-1)?.getRawValue();
+    return this.moveLines.createManual({
+      expenseAccountCode: last?.expenseAccountCode ?? null,
+      expenseOrgUnitId: last?.expenseOrgUnitId ?? null,
+    });
+  };
 
   protected readonly lines = this.moveLines.lines;
   protected readonly form = new FormGroup({
@@ -252,7 +282,10 @@ export class MoveForm {
     lines: this.lines,
   });
 
-  protected readonly direction = computed(() => this.draft()?.direction ?? 'TRANSFER');
+  protected readonly moveType = computed(() => this.draft()?.moveType ?? this.manualType());
+  protected readonly direction = computed(
+    () => this.draft()?.direction ?? (this.manualType() === 'OVERHEAD' ? 'ISSUE' : 'TRANSFER'),
+  );
   protected readonly picking = signal(false);
   protected readonly pickFailed = signal(false);
   protected readonly shortages = signal<readonly PickDemandView[]>([]);
@@ -263,6 +296,15 @@ export class MoveForm {
   private readonly sourceLines = computed(
     () => new Map((this.draft()?.lines ?? []).map((line) => [line.sourceLineId, line])),
   );
+
+  protected readonly deferredLines = computed(() => {
+    this.tick();
+    return this.lines.controls.filter(({ value }) => isDeferred(value.expenseAccountCode));
+  });
+  protected readonly docDate = computed(() => {
+    this.tick();
+    return this.form.controls.docDate.value;
+  });
 
   /** Dòng nguồn chưa có dòng nào trên phiếu. Mặt hàng theo serial của phiếu nhập có khung nhập riêng. */
   protected readonly missing = computed(() => {
@@ -311,17 +353,25 @@ export class MoveForm {
       warning: (line) =>
         this.draft()?.moveType === 'PURCHASE_RETURN' ? null : this.moveLines.lotWarning(line as MoveLineForm),
     };
-    if (direction === 'ISSUE') {
-      return [itemColumn, unitColumn, remainingColumn, place, quantity];
+    const overhead = this.moveType() === 'OVERHEAD';
+    if (this.draft() !== null) {
+      return [
+        itemColumn,
+        unitColumn,
+        remainingColumn,
+        place,
+        quantity,
+        ...(overhead ? this.expenseColumns(false) : []),
+      ];
     }
-    return [
+    const manual: readonly MepLineColumn[] = [
       {
         field: 'itemId',
         header: 'Mặt hàng',
         kind: 'lookup',
         required: true,
         refKind: 'ITEM',
-        search: this.lookups.stockedItems,
+        search: overhead ? this.lookups.consumables : this.lookups.stockedItems,
         resolve: this.lookups.resolve('ITEM'),
       },
       {
@@ -329,17 +379,19 @@ export class MoveForm {
         header: 'ĐVT',
         kind: 'select',
         required: true,
-        width: '8rem',
+        width: overhead ? '6rem' : '8rem',
         refKind: 'UOM',
         options: (line) => {
           const { itemId, uomId } = (line as MoveLineForm).controls;
           return this.units.options(itemId.value, uomId.value);
         },
       },
-      place,
+      { ...place, width: overhead ? '11rem' : '20rem' },
       quantity,
-      this.locationColumn('toLocationId', () => this.form.controls.toWarehouseId.value),
     ];
+    return overhead
+      ? [...manual, ...this.expenseColumns(true)]
+      : [...manual, this.locationColumn('toLocationId', () => this.form.controls.toWarehouseId.value)];
   });
 
   constructor() {
@@ -416,6 +468,10 @@ export class MoveForm {
           : null,
     );
     this.checkRemaining();
+    if (this.moveType() === 'OVERHEAD') {
+      checkExpenses(this.lines.controls, this.form.controls.docDate.value);
+      this.lines.markAllAsTouched();
+    }
     if (this.form.invalid || this.linesError() !== null) {
       focusFirstError(this.host, this.injector);
       return;
@@ -489,6 +545,31 @@ export class MoveForm {
       : { ...base, kind: 'ref', show: 'code' };
   }
 
+  /** Nơi chịu chi phí của phiếu xuất dùng chung. */
+  private expenseColumns(required: boolean): readonly MepLineColumn[] {
+    return [
+      {
+        field: 'expenseAccountCode',
+        header: 'Ghi vào tài khoản',
+        kind: 'lookup',
+        required,
+        width: '9.5rem',
+        search: this.lookups.accounts('627', '641', '642', '242'),
+        resolve: this.lookups.resolveAccount,
+      },
+      {
+        field: 'expenseOrgUnitId',
+        header: 'Bộ phận dùng',
+        kind: 'lookup',
+        required,
+        width: '9.5rem',
+        refKind: 'ORG_UNIT',
+        search: this.lookups.orgUnits,
+        resolve: this.lookups.resolve('ORG_UNIT'),
+      },
+    ];
+  }
+
   private sourceOf(line: MoveLineForm): StockMoveSourceLineView | undefined {
     const id = line.controls.sourceLineId.value;
     return id === null ? undefined : this.sourceLines().get(id);
@@ -525,7 +606,7 @@ export class MoveForm {
       note: move?.note ?? null,
     });
     this.moveLines.setWarehouse(issuing ? warehouseId.value : null, true);
-    if (draft !== null) {
+    if (this.direction() !== 'TRANSFER') {
       toWarehouseId.disable({ emitEvent: false });
     }
     if (move !== null) {
@@ -597,6 +678,11 @@ export class MoveForm {
       locationId: saved.locationId,
       place: issuing ? placeKey(saved) : null,
       toLocationId: saved.toLocationId,
+      expenseAccountCode: saved.overhead?.expenseAccount ?? null,
+      expenseOrgUnitId: saved.overhead?.orgUnitId ?? null,
+      allocationMonths: saved.overhead?.allocationMonths?.toString() ?? null,
+      allocationStart: saved.overhead?.allocationStart ?? null,
+      allocationExpenseAccountCode: saved.overhead?.allocationExpenseAccount ?? null,
     };
     if (saved.locationId !== null) {
       this.labels.request('LOCATION', saved.locationId);

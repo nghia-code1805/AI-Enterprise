@@ -136,7 +136,11 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
           <tr>
             <th class="mep-lines-no">#</th>
             @for (column of columns(); track column.field) {
-              <th [style.width]="column.width ?? null" [class.mep-lines-numeric]="isNumeric(column)">
+              <th
+                [style.width]="column.width ?? null"
+                [class.mep-lines-numeric]="isNumeric(column)"
+                [class.mep-lines-name]="!readonly() && isName(column)"
+              >
                 {{ column.header }}
                 @if (column.required && !readonly()) {
                   <span class="mep-lines-required" aria-hidden="true">*</span>
@@ -150,8 +154,9 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
         </thead>
         <tbody>
           @for (line of rows(); track line; let row = $index) {
-            <tr>
-              <td class="mep-lines-no">{{ row + 1 }}</td>
+            @let note = rowNote()(line);
+            <tr [class.mep-lines-marked]="note !== null">
+              <td class="mep-lines-no">{{ numbers()?.[row] ?? row + 1 }}</td>
               @for (column of columns(); track column.field) {
                 <td
                   [attr.data-row]="row"
@@ -256,6 +261,12 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                 </td>
               }
             </tr>
+            @if (note !== null) {
+              <tr class="mep-lines-marked">
+                <td></td>
+                <td [attr.colspan]="columns().length + 1">{{ note }}</td>
+              </tr>
+            }
             @if (line.errors !== null) {
               <tr>
                 <td></td>
@@ -293,6 +304,10 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
       font-weight: 600;
       white-space: nowrap;
     }
+    /* Cột tên nhận phần còn lại: hẹp quá thì cuộn ngang, đừng ép tên hàng còn vài chữ. */
+    .mep-lines-name {
+      min-width: 12rem;
+    }
     .mep-lines-numeric {
       text-align: right;
       font-variant-numeric: tabular-nums;
@@ -319,6 +334,9 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
       color: var(--p-orange-900, #7c2d12);
       font-size: 0.875rem;
       text-align: left;
+    }
+    .mep-lines-marked > td {
+      background: var(--p-orange-50, #fff7ed);
     }
     .mep-lines-required {
       color: var(--p-red-600, #dc2626);
@@ -347,6 +365,10 @@ export class MepLineGrid {
   /** Tắt khi mọi dòng phải giữ nguyên (ghi giá cho các dòng đã hỏi): không có nút xóa, `Ctrl+Delete` không làm gì. */
   readonly canRemove = input(true);
   readonly rowAction = input<MepRowAction | null>(null);
+  /** Số thứ tự của từng dòng khi bảng chỉ là một phần của danh sách dài; không có thì đánh từ 1. */
+  readonly numbers = input<readonly number[] | null>(null);
+  /** Câu nhắc về cả dòng, hiện ngay dưới dòng và tô nền: tồn vừa đổi, lõi từ chối dòng này. */
+  readonly rowNote = input<(line: FormGroup) => string | null>(() => null);
   /** Bấm `rowAction` ở một dòng (thứ tự từ 0). */
   readonly acted = output<number>();
 
@@ -366,6 +388,10 @@ export class MepLineGrid {
       const subscription = this.lines().events.subscribe(() => this.tick.update((value) => value + 1));
       onCleanup(() => subscription.unsubscribe());
     });
+  }
+
+  protected isName({ kind, width }: MepLineColumn): boolean {
+    return width === undefined && (kind === 'lookup' || kind === 'ref');
   }
 
   protected isNumeric(column: MepLineColumn): boolean {

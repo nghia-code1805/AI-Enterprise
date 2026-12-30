@@ -126,14 +126,14 @@ describe('routes', () => {
     const page = () => harness.routeNativeElement as HTMLElement;
     const url = () => TestBed.inject(Router).url;
 
-    it.each(MODULE_CATALOG.map((m) => [m.code, m.label, m.phase] as const))(
-      'phân hệ %s: có quyền thì hiện trang giữ chỗ (lazy)',
+    it.each(MODULE_CATALOG.map((m) => [m.code, m.label, 'pages' in m ? null : m.phase] as const))(
+      'phân hệ %s: có quyền thì mở trang đầu của phân hệ (lazy); chưa có màn hình thì nói giai đoạn làm',
       async (code, label, phase) => {
         allowed.set([code]);
         await harness.navigateByUrl(`/${code}`);
         expect(url()).toBe(`/${code}`);
         expect(page().textContent).toContain(`Phân hệ ${label}`);
-        expect(page().textContent).toContain(`GĐ ${String(phase)}`);
+        expect(page().textContent).toContain(phase === null ? '' : `GĐ ${String(phase)}`);
       },
     );
 

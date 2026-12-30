@@ -20,16 +20,18 @@ const DEBOUNCE_MS = 300;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form class="mep-filter" role="search" [attr.aria-label]="label()" (submit)="submit($event)">
-      <input
-        type="search"
-        class="mep-input mep-filter-search"
-        maxlength="100"
-        autocomplete="off"
-        [value]="text()"
-        [attr.placeholder]="placeholder()"
-        [attr.aria-label]="placeholder()"
-        (input)="onInput($event)"
-      />
+      @if (searchable()) {
+        <input
+          type="search"
+          class="mep-input mep-filter-search"
+          maxlength="100"
+          autocomplete="off"
+          [value]="text()"
+          [attr.placeholder]="placeholder()"
+          [attr.aria-label]="placeholder()"
+          (input)="onInput($event)"
+        />
+      }
       <ng-content />
       @if (active()) {
         <button type="button" class="mep-link-button" (click)="clear()">Bỏ lọc</button>
@@ -53,6 +55,8 @@ export class MepFilterBar {
   readonly label = input('Lọc danh sách');
   readonly search = input<string | null>(null);
   readonly placeholder = input('Tìm');
+  /** Tắt khi lõi không tìm theo chữ ở danh sách này: chỉ còn các bộ lọc khác và nút bỏ lọc. */
+  readonly searchable = input(true);
   /** Đang có điều kiện lọc nào không: hiện nút "Bỏ lọc". */
   readonly active = input(false);
 

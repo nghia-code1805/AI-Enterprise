@@ -40,6 +40,8 @@ export class MepDownloadButton {
           this.busy.set(false);
           this.failed.emit(error);
         },
+        // `load` trả `EMPTY` khi chưa đủ điều kiện để tải (đã báo chỗ thiếu ở form).
+        complete: () => this.busy.set(false),
       });
   }
 

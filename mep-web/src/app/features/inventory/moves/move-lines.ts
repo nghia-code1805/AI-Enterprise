@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, numberAttribute } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import type { PickLineView, StockMoveLineRequest } from '@api/generated';
@@ -7,6 +7,7 @@ import { formatQuantity } from '@shared/format';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore } from '@shared/lookups';
 import { distinctUntilChanged, of, switchMap } from 'rxjs';
+import { isDeferred } from './move-types';
 import { parsePlace, PickSpots, placeKey } from './pick-spots';
 
 const FIELDS = [
@@ -23,6 +24,11 @@ const FIELDS = [
   'locationId',
   'place',
   'toLocationId',
+  'expenseAccountCode',
+  'expenseOrgUnitId',
+  'allocationMonths',
+  'allocationStart',
+  'allocationExpenseAccountCode',
 ] as const;
 export type LineField = (typeof FIELDS)[number];
 export type LineValue = Record<LineField, string | null>;
@@ -64,7 +70,7 @@ export class MoveLines {
     return form;
   }
 
-  /** Dòng của phiếu chuyển kho: chọn mặt hàng thì điền đơn vị cơ sở và chỗ nên lấy. */
+  /** Dòng của phiếu lập tay (chuyển kho, xuất dùng chung): chọn mặt hàng thì điền đơn vị cơ sở và chỗ nên lấy. */
   createManual(value: Partial<LineValue> = {}): MoveLineForm {
     const form = this.create(value);
     const { itemId, uomId } = form.controls;
@@ -138,6 +144,11 @@ export class MoveLines {
       uomId: from.uomId,
       remaining: from.remaining,
       lotNo: requiredLot,
+      expenseAccountCode: from.expenseAccountCode,
+      expenseOrgUnitId: from.expenseOrgUnitId,
+      allocationMonths: from.allocationMonths,
+      allocationStart: from.allocationStart,
+      allocationExpenseAccountCode: from.allocationExpenseAccountCode,
     };
     const left = from.sourceLineId === null ? null : this.leftOf(from.sourceLineId, from.remaining);
     const quantity = left !== null && compare(left, '0') > 0 ? left : null;
@@ -240,15 +251,23 @@ export function receiptRequest(line: MoveLineForm): StockMoveLineRequest {
   };
 }
 
-/** Dòng phiếu xuất từ nguồn, theo đơn vị cơ sở. */
+/** Dòng phiếu xuất, theo đơn vị cơ sở khi lập từ nguồn. Mặt hàng chỉ gửi ở phiếu lập tay: ở phiếu từ nguồn thì nguồn quyết định. */
 export function issueRequest(line: MoveLineForm): StockMoveLineRequest {
   const value = line.getRawValue();
+  const deferred = isDeferred(value.expenseAccountCode);
   return {
     ...EMPTY,
     ...parsePlace(value.place),
     sourceLineId: value.sourceLineId,
+    itemId: value.sourceLineId === null ? value.itemId : null,
     uomId: value.uomId,
     quantity: value.quantity ?? '',
+    expenseAccountCode: value.expenseAccountCode,
+    expenseOrgUnitId: value.expenseOrgUnitId,
+    // Đổi từ 242 sang tài khoản chi phí thì lịch phân bổ đã nhập không còn nghĩa.
+    allocationMonths: deferred && value.allocationMonths !== null ? numberAttribute(value.allocationMonths) : null,
+    allocationStart: deferred ? value.allocationStart : null,
+    allocationExpenseAccountCode: deferred ? value.allocationExpenseAccountCode : null,
   };
 }
 

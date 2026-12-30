@@ -104,9 +104,11 @@ export class Lookups {
 
   /** Mặt hàng có tồn kho; dịch vụ không bán, không nhập kho qua các chứng từ này. */
   readonly stockedItems = (q: string): Observable<LookupChoice[]> =>
-    this.api
-      .get<OperationData, { 200: PageResultItemView }>({ url: '/api/items', query: active(q) })
-      .pipe(map(({ items }) => items.filter((row) => row.itemType !== 'SERVICE').map(named)));
+    this.items(q, ({ itemType }) => itemType !== 'SERVICE');
+
+  /** Mặt hàng xuất dùng chung được: nguyên vật liệu, công cụ dụng cụ. */
+  readonly consumables = (q: string): Observable<LookupChoice[]> =>
+    this.items(q, ({ accountingGroup }) => accountingGroup === 'RAW_MATERIAL' || accountingGroup === 'TOOLS');
 
   /** Tài khoản hạch toán được có số hiệu bắt đầu bằng một trong `prefixes`; giá trị của ô là số hiệu. */
   readonly accounts =
@@ -128,6 +130,12 @@ export class Lookups {
     (kind: LabelKind) =>
     (id: string): Observable<LookupChoice | null> =>
       this.names.find(kind, id).pipe(map((label) => (label === null ? null : choiceOf(label))));
+
+  private items(q: string, keep: (item: ItemView) => boolean): Observable<LookupChoice[]> {
+    return this.api
+      .get<OperationData, { 200: PageResultItemView }>({ url: '/api/items', query: active(q) })
+      .pipe(map(({ items }) => items.filter(keep).map(named)));
+  }
 
   labels(kind: LabelKind, ids: readonly string[]): Observable<EntityLabel[]> {
     return ids.length === 0

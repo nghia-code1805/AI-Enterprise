@@ -22,12 +22,25 @@ export const MOVE_TYPE_TAGS: Readonly<Record<string, MepTagView>> = Object.fromE
 export const isMoveType = (value: string | undefined): value is MoveType =>
   value !== undefined && Object.hasOwn(MOVE_TYPES, value);
 
-/** Các loại lập và sửa được ở màn hình này. Xuất dùng chung và phiếu của xưởng có màn hình riêng; tồn đầu kỳ nhập bằng tệp. */
-const EDITABLE: ReadonlySet<MoveType> = new Set(['PURCHASE', 'SALES_RETURN', 'SALES', 'PURCHASE_RETURN', 'TRANSFER']);
+/** Các loại lập và sửa được ở màn hình này. Phiếu của xưởng có màn hình riêng; tồn đầu kỳ nhập bằng tệp. */
+const EDITABLE: ReadonlySet<MoveType> = new Set([
+  'PURCHASE',
+  'SALES_RETURN',
+  'SALES',
+  'PURCHASE_RETURN',
+  'OVERHEAD',
+  'TRANSFER',
+]);
 export const isEditableType = (type: MoveType): boolean => EDITABLE.has(type);
 
 /** Loại có bước kiểm hàng: ghi số đạt, số không đạt. */
 export const isInspected = (type: MoveType): boolean => type === 'PURCHASE' || type === 'PRODUCTION_RECEIPT';
+
+/** Các loại lập tay, không cần chứng từ nguồn. */
+export type ManualMoveType = Extract<MoveType, 'TRANSFER' | 'OVERHEAD'>;
+
+/** Xuất qua tài khoản này thì chi phí được phân bổ nhiều tháng. */
+export const isDeferred = (account: string | null | undefined): boolean => account?.startsWith('242') === true;
 
 interface Kind {
   documentType: string;

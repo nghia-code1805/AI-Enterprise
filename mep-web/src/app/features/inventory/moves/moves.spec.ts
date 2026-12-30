@@ -550,6 +550,111 @@ describe('màn hình phiếu kho', () => {
     });
   });
 
+  describe('xuất dùng chung', () => {
+    const USER = [...KEEPER, 'accounting.account:read', 'masterdata.org-unit:read'];
+    const account = (code: string) => ({ code, name: `Tài khoản ${code}`, detail: false });
+    const pickIn = async (input: HTMLInputElement, path: string, reply: object) => {
+      input.focus();
+      await screen.type(input, 'ab');
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      await screen.reply(screen.request('GET', path), reply);
+      const own = input.closest('mep-lookup')?.querySelector<HTMLElement>('[role="option"]');
+      (own ?? Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).at(-1))?.click();
+      await screen.settle();
+    };
+    async function openForm(code: string): Promise<void> {
+      start(USER);
+      await screen.open('/inventory/moves/new?moveType=OVERHEAD');
+      expect(screen.text('h1')).toBe('Lập phiếu xuất dùng chung');
+      await pick(screen, 'Kho xuất', '/api/warehouses', [{ id: 'k1', code: 'K1', name: 'Kho chính' }]);
+      await pickIn(
+        cell(0, 'itemId'),
+        '/api/items',
+        pageOf([
+          { id: 'ban', code: 'BAN', name: 'Bàn', accountingGroup: 'MERCHANDISE' },
+          { id: 'dau', code: 'DAU', name: 'Dầu máy', accountingGroup: 'RAW_MATERIAL' },
+        ]),
+      );
+      await screen.reply(screen.request('GET', '/api/items/dau'), { id: 'dau', baseUomId: 'lit' });
+      await screen.reply(screen.request('GET', '/api/items/dau/uom-conversions'), pageOf([]));
+      await screen.nameLabels();
+      await screen.reply(screen.request('GET', PICKS), {
+        warehouseId: 'k1',
+        demands: [],
+        lines: [spot(null, '30', { itemId: 'dau', uomId: 'lit' })],
+      });
+      await screen.type(cell(0, 'quantity'), '5');
+      await pickIn(cell(0, 'expenseAccountCode'), '/api/postable-accounts', { items: [account(code)], more: false });
+      await pickIn(
+        cell(0, 'expenseOrgUnitId'),
+        '/api/org-units',
+        pageOf([{ id: 'xuong', code: 'PX1', name: 'Xưởng 1' }]),
+      );
+      await screen.nameLabels();
+    }
+
+    it('gửi tài khoản, bộ phận của từng dòng; dòng mới theo dòng trên', async () => {
+      await openForm('6272');
+      expect(screen.text()).not.toContain('Phân bổ nhiều tháng');
+      await screen.click('+ Thêm dòng');
+      await screen.nameLabels();
+      expect(cell(1, 'expenseOrgUnitId').value).toContain('tên-xuong');
+      await screen.click('Lưu nháp');
+      const { body } = screen.request('POST', '/api/stock-moves').request;
+      expect(body).toMatchObject({ moveType: 'OVERHEAD', warehouseId: 'k1', toWarehouseId: null });
+      expect((body as { lines: object[] }).lines).toEqual([
+        expect.objectContaining({
+          itemId: 'dau',
+          sourceLineId: null,
+          uomId: 'lit',
+          quantity: '5',
+          locationId: 'o1',
+          expenseAccountCode: '6272',
+          expenseOrgUnitId: 'xuong',
+          allocationMonths: null,
+          allocationStart: null,
+          allocationExpenseAccountCode: null,
+        }),
+      ]);
+    });
+
+    it('qua 242: thiếu lịch phân bổ thì chưa gửi; có đủ thì gửi số tháng dạng số', async () => {
+      await openForm('2421');
+      expect(screen.text('fieldset')).toContain('Phân bổ nhiều tháng');
+      await screen.click('Lưu nháp');
+      expect(screen.pending('/api/stock-moves')).toHaveLength(0);
+      await screen.type(screen.field('Số tháng phân bổ'), '1');
+      await screen.click('Lưu nháp');
+      expect(screen.text('fieldset')).toContain('Từ 2 đến 120 tháng.');
+      await screen.type(screen.field('Số tháng phân bổ'), '12');
+      const month = Array.from(screen.field('Bắt đầu từ').querySelectorAll('option')).at(-1)?.value ?? '';
+      await choose(screen.field('Bắt đầu từ'), month);
+      await pickIn(screen.field('Phân bổ vào tài khoản'), '/api/postable-accounts', {
+        items: [account('6273')],
+        more: false,
+      });
+      await screen.click('Lưu nháp');
+      const { body } = screen.request('POST', '/api/stock-moves').request;
+      expect((body as { lines: object[] }).lines[0]).toMatchObject({
+        expenseAccountCode: '2421',
+        allocationMonths: 12,
+        allocationStart: month,
+        allocationExpenseAccountCode: '6273',
+      });
+    });
+
+    it('nút lập chỉ có khi tra được tài khoản kế toán', async () => {
+      start(USER);
+      await screen.open('/inventory/moves');
+      const link = () => screen.root().querySelector('a[href="/inventory/moves/new?moveType=OVERHEAD"]');
+      expect(link()).not.toBeNull();
+      screen.dispose();
+      start();
+      await screen.open('/inventory/moves');
+      expect(link()).toBeNull();
+    });
+  });
+
   describe('trang của phiếu', () => {
     async function openMove(view: StockMoveDetailView, state = approval(), lots: object[] = []): Promise<void> {
       await screen.open('/inventory/moves/p1');
@@ -681,6 +786,39 @@ describe('màn hình phiếu kho', () => {
       await screen.problem(screen.request('GET', DRAFT), 409, 'MEP-PUR-ORDER-NOT-OPEN');
       expect(screen.notifier.errors).toContain('Chưa sửa được phiếu');
       expect(screen.buttons()).toContain('Sửa');
+    });
+
+    it('xuất dùng chung qua 242: hiện lịch phân bổ, báo trước là không đảo được', async () => {
+      start(KEEPS.concat('inventory.stock-move:create'));
+      const overhead = {
+        expenseAccount: '2421',
+        orgUnitId: 'xuong',
+        allocationMonths: 12,
+        allocationStart: '2027-01-01',
+        allocationExpenseAccount: '6273',
+      };
+      const issue = (extra: Partial<StockMoveDetailView>) =>
+        move({
+          documentType: 'STOCK_ISSUE',
+          direction: 'ISSUE',
+          moveType: 'OVERHEAD',
+          sourceDocType: null,
+          sourceDocId: null,
+          partnerType: null,
+          partnerId: null,
+          lines: [line({ sourceLineId: null, overhead })],
+          ...extra,
+        });
+      await openMove(issue({ status: 'POSTED', docNo: 'PXK-2026-000003' }));
+      expect(cellText(0, 'schedule')).toBe('12 tháng từ 01/2027 vào 6273');
+      expect(screen.text('[data-testid="move-deferred"]')).toContain('không lập phiếu đảo được');
+      expect(screen.buttons()).not.toContain('Lập phiếu đảo');
+    });
+
+    it('phiếu nhập có lô thì in được tem lô, kể cả khi còn chờ xác nhận', async () => {
+      start([...KEEPS, 'inventory.stock-balance:read']);
+      await openMove(move({ status: 'PENDING_APPROVAL', lines: [line({ lotId: 'l9', lotNo: 'L9' })] }));
+      expect(screen.root().querySelector('a[href="/inventory/labels?stockMoveId=p1"]')).not.toBeNull();
     });
 
     it('phiếu của xưởng và phiếu đảo không có nút sửa', async () => {

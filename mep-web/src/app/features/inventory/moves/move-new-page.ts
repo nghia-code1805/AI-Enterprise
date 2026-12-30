@@ -20,7 +20,15 @@ import { Notifier } from '@shared/notify/notifier';
 import { MepDocumentLink, MepPageHeader, MepRef } from '@ui';
 import { catchError, map, Observable, of, startWith, switchMap } from 'rxjs';
 import { MoveForm, MoveFormValue } from './move-form';
-import { isEditableType, isMoveType, KINDS, MOVE_TYPES, PARTNERS, sourcePermission } from './move-types';
+import {
+  isEditableType,
+  isMoveType,
+  KINDS,
+  ManualMoveType,
+  MOVE_TYPES,
+  PARTNERS,
+  sourcePermission,
+} from './move-types';
 import { MoveStore } from './move.store';
 
 interface Loaded {
@@ -32,7 +40,7 @@ const NOTHING: Loaded = { draft: null, problem: null };
 
 /**
  * Lập phiếu kho. Có `sourceDocType`, `sourceDocId` trên địa chỉ thì lập từ phần còn lại của chứng từ đó; không có thì là phiếu chuyển
- * kho. Lưu xong là bản nháp; gửi thủ kho xác nhận ở trang của phiếu.
+ * kho, hoặc phiếu xuất dùng chung khi `moveType=OVERHEAD`. Lưu xong là bản nháp; gửi thủ kho xác nhận ở trang của phiếu.
  */
 @Component({
   selector: 'mep-move-new-page',
@@ -42,7 +50,13 @@ const NOTHING: Loaded = { draft: null, problem: null };
   template: `
     <mep-page-header backLink="/inventory/moves" backLabel="Phiếu kho" [title]="title()" />
     @if (!fromSource()) {
-      <mep-move-form [busy]="store.saving()" [error]="store.error()" (submitted)="save($event)" (cancelled)="leave()" />
+      <mep-move-form
+        [manualType]="manualType()"
+        [busy]="store.saving()"
+        [error]="store.error()"
+        (submitted)="save($event)"
+        (cancelled)="leave()"
+      />
     } @else if (loaded().problem; as problem) {
       <p role="alert">
         Chưa lập được phiếu kho. {{ problem }}
@@ -130,6 +144,10 @@ export class MoveNewPage implements TracksUnsavedChanges {
     () => this.sourceDocType() !== undefined && this.sourceDocId() !== undefined,
   );
 
+  protected readonly manualType = computed<ManualMoveType>(() =>
+    this.moveType() === 'OVERHEAD' ? 'OVERHEAD' : 'TRANSFER',
+  );
+
   protected readonly loaded = toSignal(
     toObservable(
       computed(() => ({
@@ -144,7 +162,7 @@ export class MoveNewPage implements TracksUnsavedChanges {
   protected readonly title = computed(() => {
     const draft = this.loaded().draft;
     if (!this.fromSource()) {
-      return 'Lập phiếu chuyển kho';
+      return this.manualType() === 'OVERHEAD' ? 'Lập phiếu xuất dùng chung' : 'Lập phiếu chuyển kho';
     }
     return draft === null
       ? 'Lập phiếu kho'
@@ -180,7 +198,14 @@ export class MoveNewPage implements TracksUnsavedChanges {
     this.store.create(
       draft === null
         ? {
-            manual: { moveType: 'TRANSFER', docDate, note, warehouseId: warehouseId ?? '', toWarehouseId, lines },
+            manual: {
+              moveType: this.manualType(),
+              docDate,
+              note,
+              warehouseId: warehouseId ?? '',
+              toWarehouseId,
+              lines,
+            },
           }
         : {
             source: {

@@ -9,7 +9,6 @@ import { ModulePages } from '@core/layout';
   template: `
     <h1>Phân hệ Kho</h1>
     <mep-module-pages code="inventory" />
-    <p>Chức năng của phân hệ này ở lõi làm từ GĐ 2; màn hình đang được thêm dần.</p>
   `,
 })
 export class InventoryHome {}

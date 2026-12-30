@@ -33,6 +33,7 @@ export { MepPageHeader } from './layout/mep-page-header';
 export { MepTabs, type MepTab } from './layout/mep-tabs';
 export { MepLifecycleActions, type MepLifecycleAction, type MepLifecycleCan } from './lifecycle/mep-lifecycle-actions';
 export { MepLineGrid, type MepLineColumn, type MepRowAction } from './lines/mep-line-grid';
+export { MepLinePager } from './lines/mep-line-pager';
 export { MepLookup, type LookupOption } from './lookup/mep-lookup';
 export { MepMoney } from './money/mep-money';
 export { MepNotifyHost } from './notify/mep-notify-host';

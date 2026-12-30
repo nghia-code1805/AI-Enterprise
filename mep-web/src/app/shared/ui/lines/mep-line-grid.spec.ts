@@ -242,4 +242,26 @@ describe('mep-line-grid', () => {
     expect(lines.value).toEqual([{ picked: true }, { picked: true }]);
     expect(lines.dirty).toBe(true);
   });
+
+  it('bảng là một trang của danh sách dài: số thứ tự theo danh sách; câu nhắc của dòng hiện cả khi chỉ xem', async () => {
+    const grid = TestBed.createComponent(MepLineGrid);
+    grid.componentRef.setInput('label', 'Trang hai');
+    grid.componentRef.setInput('lines', new FormArray<FormGroup>([newLine('i1', '1'), newLine('i2', '2')]));
+    grid.componentRef.setInput('columns', [{ kind: 'decimal', field: 'quantity', header: 'Số', decimal: 'quantity' }]);
+    grid.componentRef.setInput('createLine', () => newLine());
+    grid.componentRef.setInput('readonly', true);
+    grid.componentRef.setInput('numbers', [101, 102]);
+    grid.componentRef.setInput('rowNote', (line: FormGroup) =>
+      line.controls['itemId']?.value === 'i2' ? 'Tồn vừa đổi' : null,
+    );
+    await grid.whenStable();
+    const table = grid.nativeElement as HTMLElement;
+    expect(Array.from(table.querySelectorAll('td.mep-lines-no')).map((td) => td.textContent.trim())).toEqual([
+      '101',
+      '102',
+    ]);
+    expect(table.textContent).toContain('Tồn vừa đổi');
+    // Dòng hàng và hàng chứa câu nhắc.
+    expect(table.querySelectorAll('tr.mep-lines-marked')).toHaveLength(2);
+  });
 });
