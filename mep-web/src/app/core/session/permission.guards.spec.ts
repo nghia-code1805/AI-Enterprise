@@ -69,6 +69,18 @@ describe('permission guards', () => {
     expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/khong-co-quyen');
   }
 
+  it('trang mở được bằng quyền của phân hệ khác: có một mã nào cũng đủ, cả ở trang lẫn ở phân hệ chứa nó', async () => {
+    const codes = ['platform.tenant-setting:read', 'sales.setting:read'];
+    setup('ready', []);
+    store.permissions.set(new Set(['sales.setting:read']));
+    await expect(run(requirePermission(...codes))).resolves.toBe(true);
+    await expect(run(requireModule('platform', codes))).resolves.toBe(true);
+    expectDenied(await run(requireModule('platform')));
+    store.permissions.set(new Set(['sales.order:read']));
+    expectDenied(await run(requirePermission(...codes)));
+    expectDenied(await run(requireModule('platform', codes)));
+  });
+
   it('requirePermission: có quyền thì cho qua', async () => {
     setup('ready', []);
     store.permissions.set(new Set(['sales.order:read']));

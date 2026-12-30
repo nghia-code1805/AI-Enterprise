@@ -5,8 +5,8 @@ export interface MepModulePage {
   /** Đường dẫn dưới `/<code>/`. */
   readonly path: string;
   readonly label: string;
-  /** Mã quyền để thấy mục này; route của trang khai cùng mã ở `requirePermission`. */
-  readonly permission: string;
+  /** Mã quyền để thấy mục này, nhiều mã là có một mã nào cũng được; route của trang khai cùng các mã ở `requirePermission`. */
+  readonly permission: string | readonly string[];
 }
 
 /** Một phân hệ nghiệp vụ (một trong 12 module của lõi) trong menu và route của giao diện. */
@@ -21,7 +21,12 @@ export interface MepModuleInfo {
   readonly phase: number;
   /** Các trang đã làm; phân hệ chưa có trang nào thì menu dẫn tới trang giữ chỗ. */
   readonly pages?: readonly MepModulePage[];
+  /** Mọi trang của phân hệ đã làm: không mở được trang nào thì phân hệ không hiện ở menu (chưa làm xong thì vẫn hiện trang giữ chỗ). */
+  readonly complete?: boolean;
 }
+
+/** Các mã quyền mở được ít nhất một trang của phân hệ. */
+export const pagePermissions = (item: MepModuleInfo): string[] => (item.pages ?? []).flatMap((page) => page.permission);
 
 /** Danh mục phân hệ cho shell; `app.config.ts` cấp từ `app.modules.ts` (core không import gốc ứng dụng). */
 export const APP_MODULES = new InjectionToken<readonly MepModuleInfo[]>('APP_MODULES');

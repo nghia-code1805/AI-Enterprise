@@ -32,7 +32,7 @@ const partnerTab =
   };
 
 /**
- * Tên gọi của mọi loại chứng từ và loại việc chờ duyệt mà lõi trả về, và trang mở được nó. Làm xong màn hình của một loại thì thêm
+ * Tên gọi của mọi loại chứng từ, loại luồng duyệt ngoại lệ và loại việc chờ duyệt mà lõi trả về, và trang mở được nó. Làm xong màn hình của một loại thì thêm
  * `link` ở đây. `scripts/work-types.test.mjs` đối chiếu với các lớp chứng từ của lõi: thêm loại mới mà quên dòng ở đây thì đỏ.
  */
 const WORK_TYPES: Readonly<Record<string, WorkType>> = {
@@ -48,6 +48,7 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   // Bán hàng
   QUOTATION: { label: 'Báo giá' },
   SALES_ORDER: { label: 'Đơn bán', link: ({ id }) => ({ path: `/sales/orders/${id}` }) },
+  SALES_ORDER_EXCEPTION: { label: 'Đơn bán vượt hạn mức hoặc chiết khấu' },
   SALES_INVOICE: { label: 'Hóa đơn bán' },
   SALES_RETURN: { label: 'Hàng bán trả lại, giảm giá' },
   // Mua hàng
@@ -58,6 +59,7 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   // Kho
   STOCK_RECEIPT: { label: 'Phiếu nhập kho' },
   STOCK_ISSUE: { label: 'Phiếu xuất kho' },
+  STOCK_ISSUE_OVER_NORM: { label: 'Phiếu xuất kho vượt định mức' },
   STOCK_TRANSFER: { label: 'Phiếu chuyển kho' },
   STOCK_COUNT: { label: 'Kiểm kê kho' },
   // Tài chính

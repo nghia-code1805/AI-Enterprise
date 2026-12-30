@@ -6,3 +6,8 @@ services:
     environment:
       MEP_WEB_ORIGIN: http://localhost:4300
       MEP_SECURITY_USER_CLIENTS: mep-web
+      # Bộ kiểm quản trị đóng vai đội vận hành (đăng ký doanh nghiệp, xử lý yêu cầu tài khoản). Realm chưa có client riêng cho mep-ops
+      # nên cấp thêm quyền operator.* cho client dịch vụ có sẵn, CHỈ ở stack thử này.
+      SPRING_APPLICATION_JSON: >-
+        {"mep":{"security":{"service-clients":{"mep-integration":["integration.callback:write","integration.time-punch:write",
+        "operator.tenant:create","operator.account-request:read","operator.account-request:process"]}}}}

@@ -53,6 +53,25 @@ describe('workMenu', () => {
 });
 
 describe('buildMenu', () => {
+  it('phân hệ mà người dùng chỉ mở được một trang bằng quyền của phân hệ khác vẫn hiện, với đúng trang đó', () => {
+    const platform: MepModuleInfo = {
+      code: 'platform',
+      label: 'Quản trị',
+      icon: 'pi pi-cog',
+      phase: 0,
+      pages: [
+        { path: 'users', label: 'Người dùng', permission: 'platform.user:read' },
+        { path: 'settings', label: 'Cài đặt', permission: ['platform.tenant-setting:read', 'sales.setting:read'] },
+      ],
+    };
+    const session = { canAnyInModule: () => false, can: (code: string) => code === 'sales.setting:read' };
+    expect(buildMenu([platform], session)[0]?.children?.map((item) => item.label)).toEqual(['Cài đặt']);
+    expect(buildMenu([platform], allowing())).toEqual([]);
+    // Có quyền trong phân hệ mà không mở được trang nào (ví dụ chỉ được nhập tệp).
+    expect(buildMenu([platform], allowing('platform'))).toHaveLength(1);
+    expect(buildMenu([{ ...platform, complete: true }], allowing('platform'))).toEqual([]);
+  });
+
   it('không có quyền nào: menu rỗng', () => {
     expect(buildMenu(MODULES, allowing())).toEqual([]);
   });

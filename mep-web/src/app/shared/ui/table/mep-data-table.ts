@@ -348,7 +348,7 @@ export class MepDataTable<T extends object> {
   /** Nhãn cho trình đọc màn hình (tên của danh sách). */
   readonly label = input<string>();
   /** Địa chỉ trang chi tiết của một dòng (`/masterdata/customers/…`); không có thì dòng không bấm được. Cột đầu phải là cột chữ. */
-  readonly rowLink = input<(row: T) => string>();
+  readonly rowLink = input<(row: T) => string | null>();
   /** Dòng không còn hiệu lực: chữ mờ và gạch ngang. Luôn kèm một cột nói bằng chữ vì sao. */
   readonly rowStruck = input<(row: T) => boolean>(() => false);
   /** Câu hiện khi danh sách còn trống và không lọc gì. */

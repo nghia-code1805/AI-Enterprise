@@ -28,6 +28,21 @@ export interface AllRows<T> {
   load(): void;
 }
 
+/** Mọi dòng của một danh sách, qua nhiều trang liên tiếp, tối đa `MAX_ROWS`. */
+export function everyPage<T>(load: AllRowsConfig<T>['load']): Observable<{ rows: T[]; count: number }> {
+  return load({ page: 0, size: MAX_PAGE_SIZE }).pipe(
+    expand((page, index) =>
+      page.items.length > 0 && (index + 1) * MAX_PAGE_SIZE < Math.min(page.totalItems, MAX_ROWS)
+        ? load({ page: index + 1, size: MAX_PAGE_SIZE })
+        : EMPTY,
+    ),
+    reduce<PageResult<T>, { rows: T[]; count: number }>(
+      (all, page) => ({ rows: [...all.rows, ...page.items], count: page.totalItems }),
+      { rows: [], count: 0 },
+    ),
+  );
+}
+
 /**
  * Tải **cả** danh sách bằng nhiều trang liên tiếp, cho màn hình phải có đủ dòng mới vẽ được (cây). Danh sách thường thì dùng
  * `withPagedList`. Gọi trong ngữ cảnh inject của component hoặc service của màn hình.
@@ -50,16 +65,7 @@ export function allRows<T>(config: AllRowsConfig<T>): AllRows<T> {
     .pipe(
       tap(() => loading.set(true)),
       switchMap(() =>
-        config.load({ page: 0, size: MAX_PAGE_SIZE }).pipe(
-          expand((page, index) =>
-            page.items.length > 0 && (index + 1) * MAX_PAGE_SIZE < Math.min(page.totalItems, MAX_ROWS)
-              ? config.load({ page: index + 1, size: MAX_PAGE_SIZE })
-              : EMPTY,
-          ),
-          reduce<PageResult<T>, { rows: T[]; count: number }>(
-            (all, page) => ({ rows: [...all.rows, ...page.items], count: page.totalItems }),
-            { rows: [], count: 0 },
-          ),
+        everyPage((page) => config.load(page)).pipe(
           map((all) => ({ all, failure: null })),
           catchError((failure: unknown) => of({ all: null, failure: toStoreError(failure) })),
         ),

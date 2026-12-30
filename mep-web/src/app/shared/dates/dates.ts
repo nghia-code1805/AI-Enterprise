@@ -19,6 +19,11 @@ export function isIsoDate(text: string | undefined): text is string {
   return !Number.isNaN(date.getTime()) && iso(date) === text;
 }
 
+/** Thời điểm bắt đầu một ngày ở Việt Nam, sau `date` một số ngày; để lọc cột giờ của lõi theo ngày. */
+export function vietnamDayStart(date: string, daysAfter = 0): string {
+  return new Date(utc(date).getTime() + daysAfter * 24 * 60 * 60_000 - VIETNAM_OFFSET_MS).toISOString();
+}
+
 /** Ngày đầu của tháng cách tháng chứa `date` một số tháng (`-1` là tháng trước). */
 export function monthStart(date: string, offset = 0): string {
   const base = utc(date);

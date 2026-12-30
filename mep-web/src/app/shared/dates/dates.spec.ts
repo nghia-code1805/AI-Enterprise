@@ -1,4 +1,4 @@
-import { isIsoDate, monthEnd, monthStart, vietnamToday } from './dates';
+import { isIsoDate, monthEnd, monthStart, vietnamDayStart, vietnamToday } from './dates';
 
 describe('phép tính ngày', () => {
   it('hôm nay là ngày ở Việt Nam', () => {
@@ -19,5 +19,12 @@ describe('phép tính ngày', () => {
 
   it('ngày có thật thì nhận', () => {
     expect(isIsoDate('2028-02-29')).toBe(true);
+  });
+});
+
+describe('vietnamDayStart', () => {
+  it('là 0 giờ ở Việt Nam, tức 17 giờ hôm trước theo giờ quốc tế; sang tháng sau vẫn đúng', () => {
+    expect(vietnamDayStart('2026-12-28')).toBe('2026-12-27T17:00:00.000Z');
+    expect(vietnamDayStart('2026-12-31', 1)).toBe('2026-12-31T17:00:00.000Z');
   });
 });

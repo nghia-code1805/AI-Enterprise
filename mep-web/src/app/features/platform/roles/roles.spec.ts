@@ -275,6 +275,8 @@ describe('màn hình vai trò', () => {
       start(ADMIN);
       await screen.open('/platform/roles/new?from=r1');
       await catalog();
+      // Chưa có vai trò gốc thì chưa gõ được: tải xong sẽ điền cả form.
+      expect(screen.root().querySelector('form')).toBeNull();
       await screen.reply(screen.request('GET', '/api/roles/r1'), role());
       expect(screen.field('Tên vai trò').value).toBe('Nhân viên bán hàng (bản sao)');
       expect(screen.text('.mep-role-actions')).toContain('Đang chọn 2 quyền');

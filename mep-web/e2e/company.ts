@@ -14,7 +14,7 @@ const TOKEN_ENDPOINT = `${OIDC_AUTHORITY}/protocol/openid-connect/token`;
 /** Bí mật OTP của `admin.a` ở realm dev (infra/keycloak/realm-mep.json), chỉ dùng cho dev và test. */
 const ADMIN_OTP_SECRET = 'mep-dev-otp-secret-admin-a';
 /** Worker khởi tạo doanh nghiệp mỗi phút một lần. */
-const ROLES_WITHIN_MS = 150_000;
+export const ROLES_WITHIN_MS = 150_000;
 
 export interface Company {
   /** Đuôi riêng của lần chạy: bộ này chạy được nhiều lần trên cùng database. */
@@ -57,15 +57,18 @@ function totp(secret: string): string {
   return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
-async function json<T>(response: Response, what: string): Promise<T> {
+export async function json<T>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     throw new Error(`${what}: ${response.status} ${await response.text()}`);
   }
   return (await response.json()) as T;
 }
 
-/** Token của `admin.a` sau hai lớp, qua đúng luồng trình duyệt của giao diện (code + PKCE). */
-async function adminToken(browser: Browser): Promise<string> {
+/** Token của `admin.a` sau hai lớp. */
+const adminToken = (browser: Browser) => userToken(browser, 'admin.a', ADMIN_OTP_SECRET);
+
+/** Token của một người, qua đúng luồng trình duyệt của giao diện (code + PKCE). Có `otpSecret` thì đăng nhập hai lớp. */
+export async function userToken(browser: Browser, username: string, otpSecret?: string): Promise<string> {
   const verifier = randomBytes(32).toString('base64url');
   // Tệp tĩnh, không phải trang của ứng dụng: chỉ cần đọc `code` trên địa chỉ.
   const redirect = `${WEB_ORIGIN}/config.json`;
@@ -79,18 +82,30 @@ async function adminToken(browser: Browser): Promise<string> {
       scope: 'openid',
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256',
-      acr_values: 'mep-mfa',
+      ...(otpSecret === undefined ? {} : { acr_values: 'mep-mfa' }),
     });
     await page.goto(`${OIDC_AUTHORITY}/protocol/openid-connect/auth?${query.toString()}`);
-    await page.locator('#username').fill('admin.a');
-    await page.locator('#password').fill('admin.a');
+    await page.locator('#username').fill(username);
+    await page.locator('#password').fill(username);
     await page.locator('#kc-login').click();
-    await page.locator('#otp').fill(totp(ADMIN_OTP_SECRET));
-    await page.locator('#kc-login').click();
+    if (otpSecret !== undefined) {
+      const enter = async () => {
+        await page.locator('#otp').fill(totp(otpSecret));
+        await page.locator('#kc-login').click();
+      };
+      await enter();
+      const refused = page.locator('#otp[aria-invalid="true"]');
+      await Promise.race([page.waitForURL(`${redirect}?**`), refused.waitFor({ timeout: 30_000 })]);
+      if (await refused.isVisible()) {
+        // Keycloak không nhận lại một mã đã dùng: bài kiểm chạy ngay trước đó vừa dùng mã của 30 giây này, nên chờ mã kế tiếp.
+        await page.waitForTimeout(30_500 - (Date.now() % 30_000));
+        await enter();
+      }
+    }
     await page.waitForURL(`${redirect}?**`);
     const code = new URL(page.url()).searchParams.get('code');
     if (code === null) {
-      throw new Error('Keycloak không trả code cho admin.a.');
+      throw new Error(`Keycloak không trả code cho ${username}.`);
     }
     const body = new URLSearchParams({
       grant_type: 'authorization_code',
@@ -109,8 +124,30 @@ async function adminToken(browser: Browser): Promise<string> {
   }
 }
 
+/** Token quản trị Keycloak, chỉ sống một phút nên lấy lại trước mỗi đợt dùng. */
+export async function keycloakAdminToken(): Promise<string> {
+  const { access_token } = await json<{ access_token: string }>(
+    await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'password',
+        client_id: 'admin-cli',
+        username: 'admin',
+        password: 'admin',
+      }),
+    }),
+    'Token quản trị Keycloak',
+  );
+  return access_token;
+}
+
 /** Tạo tài khoản ở Keycloak như bên vận hành làm; trả `sub`. */
-async function createAccount(master: string, username: string, displayName: string): Promise<string> {
+export async function createAccount(
+  master: string,
+  username: string,
+  displayName: string,
+  tenant = TENANT,
+): Promise<string> {
   const response = await fetch(`${KEYCLOAK}/admin/realms/mep/users`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${master}`, 'Content-Type': 'application/json' },
@@ -121,7 +158,7 @@ async function createAccount(master: string, username: string, displayName: stri
       email: `${username}@mep.test`,
       firstName: displayName,
       lastName: 'E2E',
-      attributes: { tenant_id: [TENANT] },
+      attributes: { tenant_id: [tenant] },
       credentials: [{ type: 'password', value: username, temporary: false }],
     }),
   });
@@ -190,21 +227,10 @@ export async function createCompany(browser: Browser): Promise<Company> {
     }
   }
 
-  const master = await json<{ access_token: string }>(
-    await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
-      method: 'POST',
-      body: new URLSearchParams({
-        grant_type: 'password',
-        client_id: 'admin-cli',
-        username: 'admin',
-        password: 'admin',
-      }),
-    }),
-    'Token quản trị Keycloak',
-  );
+  const master = await keycloakAdminToken();
   const person = async (key: keyof typeof NAMES, role: string, orgUnitId: string | null): Promise<string> => {
     const username = `${key}-${run}`;
-    const userId = await createAccount(master.access_token, username, NAMES[key]);
+    const userId = await createAccount(master, username, NAMES[key]);
     await core('POST', '/api/users', { userId, displayName: NAMES[key] });
     await core('POST', `/api/users/${userId}/roles`, { roleId: roles.get(role), orgUnitId, exception: null });
     return username;

@@ -1,4 +1,4 @@
-export { allRows } from './all-rows';
+export { allRows, everyPage } from './all-rows';
 export type { AllRows, AllRowsConfig } from './all-rows';
 export { RowCommands } from './row-commands';
 export { toStoreError } from './store-error';

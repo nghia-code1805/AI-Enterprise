@@ -1,1 +1,1 @@
-export { isIsoDate, monthEnd, monthStart, vietnamToday } from './dates';
+export { isIsoDate, monthEnd, monthStart, vietnamDayStart, vietnamToday } from './dates';

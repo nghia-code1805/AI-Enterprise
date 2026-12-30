@@ -1,9 +1,11 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   forwardRef,
   inject,
   input,
@@ -101,6 +103,7 @@ function isOption(value: unknown): value is LookupOption {
         [delay]="0"
         [minQueryLength]="minLength()"
         [disabled]="disabled()"
+        [invalid]="invalid()"
         [placeholder]="placeholder()"
         [inputId]="id()"
         [ariaLabel]="ariaLabel()"
@@ -165,6 +168,8 @@ export class MepLookup implements ControlValueAccessor {
 
   private readonly field = inject(FIELD_CONTEXT, { optional: true });
   protected readonly id = computed(() => this.inputId() ?? this.field?.inputId);
+  protected readonly invalid = computed(() => this.field?.invalid() ?? false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly selected = signal<LookupOption | null>(null);
   protected readonly suggestions = signal<LookupOption[]>([]);
@@ -191,6 +196,26 @@ export class MepLookup implements ControlValueAccessor {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+
+    // PrimeNG chỉ tô viền đỏ, không đặt `aria-*` lên ô gõ. Thiếu chúng thì trình đọc màn hình không báo lỗi và `focusFirstError`
+    // không tìm thấy ô. Pha `write` chạy trước các việc hẹn sau khi vẽ xong, trong đó có `focusFirstError`.
+    afterRenderEffect({
+      write: () => {
+        const states = {
+          'aria-invalid': this.invalid() ? 'true' : null,
+          'aria-required': this.field?.required() ? 'true' : null,
+          'aria-describedby': this.field?.describedBy() ?? null,
+        };
+        const input = this.host.querySelector('input');
+        for (const [name, value] of Object.entries(states)) {
+          if (value === null) {
+            input?.removeAttribute(name);
+          } else {
+            input?.setAttribute(name, value);
+          }
+        }
+      },
+    });
 
     merge(this.queries.pipe(map((query) => query.trim())), this.cancelled.pipe(map((): null => null)))
       .pipe(

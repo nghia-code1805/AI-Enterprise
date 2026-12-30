@@ -23,6 +23,8 @@ export async function pick(screen: Screen, label: string, path: string, rows: re
   await screen.type(field, 'ab');
   await new Promise((resolve) => setTimeout(resolve, 320));
   await screen.reply(screen.request('GET', path), pageOf(rows));
-  document.querySelector<HTMLElement>('[role="option"]')?.click();
+  // Danh sách gợi ý của ô vừa chọn trước đó có thể chưa đóng hẳn.
+  const own = field.closest('mep-lookup')?.querySelector<HTMLElement>('[role="option"]');
+  (own ?? document.querySelector<HTMLElement>('[role="option"]'))?.click();
   await screen.settle();
 }

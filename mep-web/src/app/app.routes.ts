@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, LOGIN_ERROR_PATH } from './core/auth/auth.guard';
+import { pagePermissions } from './core/layout/app-module';
 import { ForbiddenPage } from './core/layout/forbidden-page';
 import { LoginErrorPage } from './core/layout/login-error-page';
 import { NotFoundPage } from './core/layout/not-found-page';
@@ -60,7 +61,7 @@ export const routes: Routes = [
       { path: FORBIDDEN_PATH.slice(1), component: ForbiddenPage, data: { breadcrumb: 'Không có quyền' } },
       ...MODULE_CATALOG.map((item) => ({
         path: item.code,
-        canMatch: [requireModule(item.code)],
+        canMatch: [requireModule(item.code, pagePermissions(item))],
         loadChildren: FEATURES[item.code],
         data: { menu: item.code, breadcrumb: item.label },
       })),

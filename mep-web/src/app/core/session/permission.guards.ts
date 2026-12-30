@@ -8,7 +8,7 @@ import { SessionStore } from './session.store';
 export const FORBIDDEN_PATH = '/khong-co-quyen';
 
 /**
- * Cho route khớp khi người dùng có quyền `code`, không thì chuyển sang `/khong-co-quyen`. Chờ phiên (`/api/me`) tải
+ * Cho route khớp khi người dùng có một trong các quyền `codes`, không thì chuyển sang `/khong-co-quyen`. Chờ phiên (`/api/me`) tải
  * xong trước khi quyết định, không xét trên tập quyền rỗng; phiên lỗi coi như không có quyền.
  *
  * Chưa đăng nhập thì không gọi `/api/me` (sẽ 401 rồi ra "không có quyền" và `returnUrl` thành `/khong-co-quyen`):
@@ -16,13 +16,16 @@ export const FORBIDDEN_PATH = '/khong-co-quyen';
  * `canActivate` của route cha nên không thể trông chờ `authGuard` ở đây. Nếu `login()` từ chối thì trả `UrlTree` tới
  * `/dang-nhap-loi`.
  */
-export function requirePermission(code: string): CanMatchFn {
-  return () => decide((store) => store.can(code));
+export function requirePermission(...codes: readonly string[]): CanMatchFn {
+  return () => decide((store) => codes.some((code) => store.can(code)));
 }
 
-/** Như `requirePermission`, cho người có ít nhất một quyền của module (`sales` khớp `sales.*`). */
-export function requireModule(module: string): CanMatchFn {
-  return () => decide((store) => store.canAnyInModule(module));
+/**
+ * Như `requirePermission`, cho người có ít nhất một quyền của module (`sales` khớp `sales.*`). `alsoWith`: quyền của module khác mà
+ * cũng mở được một trang ở đây, như chiết khấu tối đa (`sales.setting`) nằm ở trang cài đặt của phân hệ Quản trị.
+ */
+export function requireModule(module: string, alsoWith: readonly string[] = []): CanMatchFn {
+  return () => decide((store) => store.canAnyInModule(module) || alsoWith.some((code) => store.can(code)));
 }
 
 async function decide(allowed: (store: InstanceType<typeof SessionStore>) => boolean): Promise<boolean | UrlTree> {

@@ -9,6 +9,7 @@ import type {
   PageResultRoleSummary,
   PageResultUomConversionView,
   PageResultUomView,
+  PageResultUserSummary,
   PageResultWarehouseView,
 } from '@api/generated';
 import type { LabelKind } from '@shared/labels';
@@ -61,6 +62,14 @@ export class Lookups {
         query: { q, page: 0, size: SUGGESTIONS },
       })
       .pipe(map(({ items }) => items.map(({ id, name }) => ({ id, label: name }))));
+
+  readonly users = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultUserSummary }>({
+        url: '/api/users',
+        query: { q, page: 0, size: SUGGESTIONS },
+      })
+      .pipe(map(({ items }) => items.map(({ id, displayName }) => ({ id, label: displayName }))));
 
   readonly uoms = (q: string): Observable<LookupChoice[]> =>
     this.api

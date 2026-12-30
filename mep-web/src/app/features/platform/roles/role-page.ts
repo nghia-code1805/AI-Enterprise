@@ -108,7 +108,9 @@ const MAX_LINK_LENGTH = 4_000;
         <button type="button" class="mep-link-button" (click)="catalog.load()">Thử lại</button>
       </p>
     }
-    @if (creating() || role !== null) {
+    @if (copying()) {
+      <p role="status">Đang tải…</p>
+    } @else if (creating() || role !== null) {
       @if (!creating()) {
         <mep-tabs label="Thông tin vai trò" [tabs]="tabs()" [active]="active()" (activeChange)="open($event)" />
       }
@@ -241,6 +243,8 @@ export class RolePage implements TracksUnsavedChanges {
 
   protected readonly creating = computed(() => this.id() === undefined);
   protected readonly editing = signal(false);
+  /** Đang tải vai trò gốc để sao chép: chưa mở form, kẻo ghi đè những gì vừa nhập. */
+  protected readonly copying = signal(false);
   protected readonly formOpen = computed(() => this.creating() || this.editing());
   protected readonly canCreate = computed(() => this.session.can('platform.role:create'));
   protected readonly canUpdate = computed(() => this.session.can('platform.role:update'));
@@ -514,6 +518,7 @@ export class RolePage implements TracksUnsavedChanges {
   }
 
   private copy(from: string): void {
+    this.copying.set(true);
     this.api
       .get<OperationData, { 200: RoleView }>({ url: '/api/roles/{id}', path: { id: from } })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -521,8 +526,10 @@ export class RolePage implements TracksUnsavedChanges {
         next: ({ name, description, permissions }) => {
           this.form.reset({ name: `${name} (bản sao)`.slice(0, 100), description, reason: null });
           this.chosen.set(new Set(permissions));
+          this.copying.set(false);
         },
         error: (error: unknown) => {
+          this.copying.set(false);
           this.presenter.present(error);
         },
       });

@@ -4,6 +4,7 @@ import { requirePermission } from '@core/session';
 import { PlatformHome } from './platform-home';
 
 const rolePage = () => import('./roles/role-page').then((m) => m.RolePage);
+const flowPage = () => import('./approval-flows/flow-page').then((m) => m.FlowPage);
 
 /** Route con của phân hệ Quản trị hệ thống (nạp lazy từ `app.routes.ts`). */
 export const PLATFORM_ROUTES: Routes = [
@@ -61,5 +62,43 @@ export const PLATFORM_ROUTES: Routes = [
         loadComponent: () => import('./account-requests/account-request-new-page').then((m) => m.AccountRequestNewPage),
       },
     ],
+  },
+  {
+    path: 'approval-flows',
+    canMatch: [requirePermission('platform.approval-flow:read')],
+    data: { breadcrumb: 'Luồng duyệt' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./approval-flows/flows-page').then((m) => m.FlowsPage),
+      },
+      {
+        path: 'new',
+        canMatch: [requirePermission('platform.approval-flow:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Thêm mới' },
+        loadComponent: flowPage,
+      },
+      {
+        path: ':id',
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: flowPage,
+      },
+    ],
+  },
+  {
+    path: 'settings',
+    canMatch: [requirePermission('platform.tenant-setting:read', 'sales.setting:read', 'purchasing.setting:read')],
+    canDeactivate: [unsavedChangesGuard],
+    data: { breadcrumb: 'Cài đặt' },
+    loadComponent: () => import('./settings/settings-page').then((m) => m.SettingsPage),
+  },
+  {
+    path: 'exceptions',
+    canMatch: [requirePermission('platform.separation-exception:read')],
+    data: { breadcrumb: 'Ngoại lệ' },
+    loadComponent: () => import('./exceptions/exceptions-page').then((m) => m.ExceptionsPage),
   },
 ];

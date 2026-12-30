@@ -9,7 +9,9 @@ export interface MenuPermissions {
 
 /** Các trang của phân hệ mà người dùng mở được. */
 export function visiblePages(item: MepModuleInfo, session: Pick<MenuPermissions, 'can'>): MepModulePage[] {
-  return (item.pages ?? []).filter((page) => session.can(page.permission));
+  return (item.pages ?? []).filter(({ permission }) =>
+    (typeof permission === 'string' ? [permission] : permission).some((code) => session.can(code)),
+  );
 }
 
 /**
@@ -31,13 +33,13 @@ export function workMenu(waiting: string | null | undefined, imports = false): M
 }
 
 /**
- * Menu của shell: chỉ các phân hệ mà người dùng có ít nhất một quyền (`<code>.*`), theo thứ tự của danh mục. Hàm thuần;
- * phân hệ có trang mở được thì là một nhóm với các trang đó. Chỉ ẩn lối vào: lõi và guard route
+ * Menu của shell: các phân hệ mà người dùng mở được một trang, và các phân hệ chưa làm xong mà người dùng có ít nhất một quyền
+ * (`<code>.*`), theo thứ tự của danh mục. Hàm thuần; phân hệ có trang mở được thì là một nhóm với các trang đó. Chỉ ẩn lối vào: lõi và guard route
  * (`requireModule`) vẫn là chốt chặn.
  */
 export function buildMenu(modules: readonly MepModuleInfo[], session: MenuPermissions): MepMenuItem[] {
   return modules
-    .filter((item) => session.canAnyInModule(item.code))
+    .filter((item) => visiblePages(item, session).length > 0 || (!item.complete && session.canAnyInModule(item.code)))
     .map((item) => {
       const pages = visiblePages(item, session);
       const entry: MepMenuItem = { label: item.label, routerLink: `/${item.code}`, icon: item.icon };

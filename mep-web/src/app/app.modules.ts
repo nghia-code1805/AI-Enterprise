@@ -10,10 +10,19 @@ export const MODULE_CATALOG = [
     label: 'Quản trị hệ thống',
     icon: 'pi pi-cog',
     phase: 0,
+    // Hầu hết vai trò có quyền nhập tệp (`platform.import-batch`), việc đó có mục riêng ở menu.
+    complete: true,
     pages: [
       { path: 'users', label: 'Người dùng', permission: 'platform.user:read' },
       { path: 'roles', label: 'Vai trò', permission: 'platform.role:read' },
       { path: 'account-requests', label: 'Yêu cầu tài khoản', permission: 'platform.account-request:read' },
+      { path: 'approval-flows', label: 'Luồng duyệt', permission: 'platform.approval-flow:read' },
+      {
+        path: 'settings',
+        label: 'Cài đặt',
+        permission: ['platform.tenant-setting:read', 'sales.setting:read', 'purchasing.setting:read'],
+      },
+      { path: 'exceptions', label: 'Ngoại lệ', permission: 'platform.separation-exception:read' },
     ],
   },
   {
