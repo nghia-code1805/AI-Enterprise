@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * @param subtitles  các dòng dưới tên (phiếu đảo của phiếu nào)
  * @param cornerLines các dòng dưới số chứng từ (Nợ, Có)
  * @param fields     thông tin chung, mỗi mục một dòng
- * @param table      bảng dòng hàng
+ * @param table      bảng dòng hàng; trống là chứng từ không có bảng (phiếu thu, phiếu chi)
  * @param totals     các dòng cộng dưới bảng, căn phải
  * @param remarks    các dòng sau bảng (số tiền bằng chữ, chứng từ kèm theo)
  * @param signatures các ô ký, từ trái sang phải
@@ -27,7 +27,7 @@ public record PrintedDocument(
         List<String> subtitles,
         List<String> cornerLines,
         List<Field> fields,
-        Table table,
+        @Nullable Table table,
         List<Field> totals,
         List<Field> remarks,
         List<Signature> signatures) {

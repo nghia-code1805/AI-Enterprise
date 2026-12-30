@@ -64,3 +64,10 @@ Khớp sai được hủy (`POST /api/open-item-clearings/{id}/cancel`, lý do 1
 ## Cập nhật 2026-12-17: duyệt phiếu đảo bù trừ cần MFA
 
 Như phiếu kế toán: `NettingVoucherService.approve` đòi đăng nhập hai lớp ở mọi cấp khi chứng từ là phiếu đảo ([ADR 0023](0023-bat-buoc-mfa-theo-quyen.md), mục "Cập nhật 2026-12-17"). Chứng từ bù trừ thường vẫn duyệt bằng `accounting.netting:approve` không MFA.
+
+## Cập nhật 2026-12-31: chỉ đích danh một khoản mở
+
+Mọi hóa đơn của số dư đầu kỳ dùng chung một id chứng từ, nên "đóng công nợ của chứng từ X" không nói được là hóa đơn nào. Dòng bút toán nay chỉ đích danh được **đúng một khoản mở**: loại `OPEN_ITEM`, id là id của `acc.open_item`. Khớp và gỡ khớp khi đảo đi cùng đường với `REFERENCE`, chỉ khác điều kiện tìm.
+
+- Loại có chứng từ riêng (phiếu kế toán, hóa đơn bán, hóa đơn mua, phiếu thu, hàng trả lại, chứng từ giảm công nợ) vẫn đóng **theo chứng từ**, vì chuỗi hóa đơn thay thế (ADR 0069) và chứng từ vào sổ sau đều dựa vào id chứng từ.
+- Mọi nguồn khác (nợ đầu kỳ, ghi tăng tài sản, ghi nhận 242, tiền trả trước) đóng bằng `OPEN_ITEM`.

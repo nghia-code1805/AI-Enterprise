@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +15,12 @@ import vn.mep.finance.internal.FinanceLocks;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Quỹ tiền mặt và tài khoản ngân hàng của doanh nghiệp (ADR 0035): mở, sửa, ngừng dùng; quyền {@code finance.cash-account:*}
@@ -31,36 +35,57 @@ public class CashAccountService {
 
     static final String TOPIC = "fin.cash_account";
 
+    private static final String READ = "finance.cash-account:read";
+
     private final CashAccountRepository accounts;
     private final List<CashAccountUsage> usages;
     private final OrgUnitDirectory orgUnits;
     private final FinanceLocks locks;
     private final PlatformApi platform;
+    private final DataScopes scopes;
 
     CashAccountService(
             CashAccountRepository accounts,
             List<CashAccountUsage> usages,
             OrgUnitDirectory orgUnits,
             FinanceLocks locks,
-            PlatformApi platform) {
+            PlatformApi platform,
+            DataScopes scopes) {
         this.accounts = accounts;
         this.usages = usages;
         this.orgUnits = orgUnits;
         this.locks = locks;
         this.platform = platform;
+        this.scopes = scopes;
     }
 
-    /** Quỹ của doanh nghiệp, lọc theo trạng thái nếu có. */
+    /** Điều kiện của danh sách; trống là không lọc. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable CashAccountStatus status,
+            @Nullable CashKind kind,
+            @Nullable UUID orgUnitId) {}
+
+    /** Quỹ ở phạm vi của người xem. */
     @PreAuthorize("hasAuthority('finance.cash-account:read')")
     @Transactional(readOnly = true)
-    public Page<CashAccount> page(@Nullable CashAccountStatus status, Pageable pageable) {
-        return status == null ? accounts.findAll(pageable) : accounts.findByStatus(status, pageable);
+    public Page<CashAccount> page(Filter filter, Pageable pageable) {
+        Specification<CashAccount> visible = scopes.of(READ).in("orgUnitId");
+        return accounts.findAll(
+                visible.and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("kind", filter.kind()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.of(filter.q()).in("code", "name", "bankName", "bankAccountNo")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('finance.cash-account:read')")
     @Transactional(readOnly = true)
     public CashAccount get(UUID id) {
-        return accounts.findById(id).orElseThrow(() -> notFound(id));
+        DataScope scope = scopes.of(READ);
+        return accounts.findById(id)
+                .filter(account -> scope.contains(account.getOrgUnitId()))
+                .orElseThrow(() -> notFound(id));
     }
 
     /**
@@ -78,6 +103,7 @@ public class CashAccountService {
             UUID orgUnitId,
             @Nullable String bankName,
             @Nullable String bankAccountNo) {
+        scopes.requireWriteScope("finance.cash-account:create", orgUnitId, "quỹ");
         locks.lock(LOCK);
         if (accounts.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(FinanceErrorCode.CODE_TAKEN, "Mã quỹ \"" + code + "\" đã được dùng");
@@ -115,6 +141,7 @@ public class CashAccountService {
             CashAccountStatus status) {
         locks.lock(LOCK);
         CashAccount account = accounts.findForUpdate(id).orElseThrow(() -> notFound(id));
+        scopes.requireWriteScope("finance.cash-account:update", account.getOrgUnitId(), "quỹ");
         ETags.requireVersion(account, expectedVersion);
         List<FieldViolation> violations = bankViolations(account.getKind(), bankName, bankAccountNo);
         if (!violations.isEmpty()) {
@@ -160,7 +187,7 @@ public class CashAccountService {
         }
     }
 
-    private static BusinessException notFound(UUID id) {
+    static BusinessException notFound(UUID id) {
         return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy quỹ " + id);
     }
 }

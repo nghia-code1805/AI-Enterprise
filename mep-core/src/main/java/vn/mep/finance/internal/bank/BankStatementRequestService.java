@@ -19,11 +19,13 @@ import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashAccountStatus;
 import vn.mep.finance.internal.cash.CashKind;
+import vn.mep.finance.internal.cash.CashScopes;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.IntegrationJobs;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Yêu cầu lấy sao kê từ ngân hàng (thiết kế GĐ 5 lát 2 mục 6): ghi yêu cầu và một việc tích hợp cùng transaction, core-worker gửi sang cổng
@@ -40,8 +42,12 @@ public class BankStatementRequestService {
     /** Số ngày tối đa của một lần lấy. */
     static final int MAX_DAYS = 31;
 
+    private static final String READ = "finance.bank-statement:read";
+    private static final String CASH_ACCOUNT = "cashAccountId";
+
     private final BankStatementRequestRepository requests;
     private final CashAccountRepository cashAccounts;
+    private final CashScopes scopes;
     private final IntegrationJobs jobs;
     private final PlatformApi platform;
     private final Clock clock;
@@ -49,11 +55,13 @@ public class BankStatementRequestService {
     BankStatementRequestService(
             BankStatementRequestRepository requests,
             CashAccountRepository cashAccounts,
+            CashScopes scopes,
             IntegrationJobs jobs,
             PlatformApi platform,
             Clock clock) {
         this.requests = requests;
         this.cashAccounts = cashAccounts;
+        this.scopes = scopes;
         this.jobs = jobs;
         this.platform = platform;
         this.clock = clock;
@@ -62,15 +70,17 @@ public class BankStatementRequestService {
     @PreAuthorize("hasAuthority('finance.bank-statement:read')")
     @Transactional(readOnly = true)
     public Page<BankStatementRequest> page(@Nullable UUID cashAccountId, Pageable pageable) {
-        return cashAccountId == null
-                ? requests.findAll(pageable)
-                : requests.findByCashAccountId(cashAccountId, pageable);
+        return requests.findAll(
+                scopes.<BankStatementRequest>in(READ, CASH_ACCOUNT).and(TextSearch.equal(CASH_ACCOUNT, cashAccountId)),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('finance.bank-statement:read')")
     @Transactional(readOnly = true)
     public BankStatementRequest get(UUID id) {
         return requests.findById(id)
+                .filter(request ->
+                        scopes.visible(READ, request.getCashAccountId()).isPresent())
                 .orElseThrow(() ->
                         new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy yêu cầu lấy sao kê " + id));
     }
@@ -83,6 +93,7 @@ public class BankStatementRequestService {
     @PreAuthorize("hasAuthority('finance.bank-statement:create')")
     @Transactional
     public BankStatementRequest request(UUID cashAccountId, LocalDate from, LocalDate to) {
+        scopes.requireWrite("finance.bank-statement:create", cashAccountId);
         requirePeriod(from, to);
         CashAccount cash = cashAccounts
                 .findForShare(cashAccountId)

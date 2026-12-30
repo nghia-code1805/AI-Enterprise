@@ -29,6 +29,9 @@ public enum FinanceErrorCode implements ErrorCode {
     /** Phiếu trả tiền khách hàng có dòng vượt số doanh nghiệp đang nợ khách ở khoản đó, sau khi trừ phiếu chi khác (ADR 0069). */
     REFUND_EXCEEDS_CREDIT("MEP-FIN-REFUND-EXCEEDS-CREDIT", 409, "Số trả lại vượt số đang nợ khách hàng"),
 
+    /** Dòng của phiếu thu, phiếu chi vượt số còn nợ của khoản được đóng, kể cả phần phiếu khác đang giữ. */
+    EXCEEDS_OPEN_AMOUNT("MEP-FIN-EXCEEDS-OPEN-AMOUNT", 409, "Số tiền đóng vượt số còn nợ"),
+
     /** Phiếu chi lương có ngày ngoài tháng trả dự kiến của bảng lương. */
     PAYROLL_DATE("MEP-FIN-PAYROLL-DATE", 422, "Ngày chi lương ngoài tháng trả dự kiến"),
 

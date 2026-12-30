@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.finance.internal.OpenDebtView;
 import vn.mep.hr.ContributionAmounts;
 import vn.mep.hr.SalaryPayable;
 import vn.mep.platform.DocumentHistoryEntry;
@@ -48,21 +49,36 @@ public class PaymentController {
 
     private final PaymentService service;
 
-    PaymentController(PaymentService service) {
+    private final PaymentPrint print;
+
+    PaymentController(PaymentService service, PaymentPrint print) {
         this.service = service;
+        this.print = print;
     }
 
-    /** Phiếu có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có (không kèm dòng). */
+    /** Phiếu có ngày trong {@code [from, to]}, không kèm dòng; {@code settleDocId} là phiếu có dòng đóng chứng từ đó. */
     @GetMapping
     public PageResult<PaymentSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable PaymentKind kind,
+            @RequestParam(required = false) @Nullable UUID customerId,
+            @RequestParam(required = false) @Nullable UUID supplierId,
+            @RequestParam(required = false) @Nullable UUID cashAccountId,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID settleDocId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new PaymentService.Filter(
+                                q, status, kind, supplierId, customerId, cashAccountId, orgUnitId, settleDocId),
+                        pageQuery.toPageable()))
                 .map(PaymentController::summary);
     }
 
@@ -149,17 +165,20 @@ public class PaymentController {
 
     /** Từng khoản doanh nghiệp đang nợ khách hàng và số còn trả lại được. */
     @GetMapping("/customer-credits")
-    public List<CustomerCreditView> customerCredits(@RequestParam UUID customerId) {
-        return service.customerCredits(customerId).stream()
-                .map(credit -> new CustomerCreditView(
-                        credit.docType(),
-                        credit.docId(),
-                        credit.docNo(),
-                        credit.docDate(),
-                        credit.openAmount(),
-                        credit.heldAmount(),
-                        credit.availableAmount()))
-                .toList();
+    public List<OpenDebtView> customerCredits(@RequestParam UUID customerId) {
+        return OpenDebtView.of(service.customerCredits(customerId));
+    }
+
+    /** Từng khoản doanh nghiệp đang nợ nhà cung cấp và số còn trả được. */
+    @GetMapping("/open-debts")
+    public List<OpenDebtView> openDebts(@RequestParam UUID supplierId) {
+        return OpenDebtView.of(service.openDebts(supplierId));
+    }
+
+    /** Bản in theo mẫu 02-TT, chỉ cho phiếu chi tiền mặt. */
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable UUID id) {
+        return print.pdf(id).toResponse();
     }
 
     /** Số thuế còn phải nộp tới hết kỳ {@code period} ({@code 2026-06}, {@code 2026-Q2} hoặc {@code 2026}), cả doanh nghiệp. */
@@ -374,16 +393,6 @@ public class PaymentController {
             @NotNull BigDecimal unemploymentInsurance,
             @NotNull BigDecimal unionFee,
             @NotNull BigDecimal incomeTax) {}
-
-    /** {@code heldAmount} là phần phiếu chi khác đang giữ; {@code availableAmount} là số còn chi được. */
-    public record CustomerCreditView(
-            String docType,
-            UUID docId,
-            @Nullable String docNo,
-            LocalDate docDate,
-            BigDecimal openAmount,
-            BigDecimal heldAmount,
-            BigDecimal availableAmount) {}
 
     public record PaymentContributionView(LocalDate month, ContributionAmounts amounts) {}
 

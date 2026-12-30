@@ -34,3 +34,9 @@ Phương án đã loại:
 - Mất: không biết ai đã in, in mấy lần. Bản in cũ và bản in lại có thể khác tên đối tác.
 - Kế toán phải đối chiếu bố cục 01-VT, 02-VT với bản gốc Thông tư 99 trước khi dùng thật; bố cục hiện dựng theo nguồn thứ cấp.
 - Xem lại khi cần chữ ký số trên bản in, hoặc khi doanh nghiệp muốn thêm biểu trưng và điều khoản riêng.
+
+## Cập nhật 2026-12-31: phiếu thu, phiếu chi
+
+- `GET /api/receipts|payments/{id}/pdf` in theo bố cục 01-TT, 02-TT, **chỉ cho quỹ tiền mặt**; tiền qua ngân hàng đã có chứng từ của ngân hàng. Phiếu chi lương chỉ in số tổng của đợt.
+- Bản in không bắt buộc có bảng (`PrintedDocument.table` để trống được).
+- **[CM]** Bố cục dựng theo nguồn thứ cấp; kế toán đối chiếu với bản gốc Thông tư 99 trước khi dùng thật.

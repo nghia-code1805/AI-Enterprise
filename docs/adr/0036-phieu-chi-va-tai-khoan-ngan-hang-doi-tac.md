@@ -44,3 +44,15 @@ Phiếu chi nhà cung cấp đã ghi sổ đảo được bằng `POST /api/paym
 ## Cập nhật 2026-12-26 (trả tiền khách hàng)
 
 Phiếu chi có thêm loại trả tiền khách hàng `CUSTOMER_REFUND` ([ADR 0069](0069-huy-thay-the-hoa-don-ban-va-tra-tien-khach.md)). Tài khoản của khách hàng vì vậy cũng là nơi tiền đi ra: có mốc `details_changed_at`, bản chụp và quy tắc 7 ngày như tài khoản nhà cung cấp, và cặp tách nhiệm `SOD-CUSTOMER-BANK-PAYMENT`.
+
+## Cập nhật 2026-12-31: không trả hai lần một hóa đơn (giao diện C3 phần 1a)
+
+Trước đây phiếu chi không so với số còn nợ. Hai phiếu cùng trả một hóa đơn đều duyệt được, phiếu thứ hai lặng lẽ thành tiền trả trước.
+
+- Mỗi dòng của phiếu chi nhà cung cấp, phiếu thu khách hàng và phiếu thu nhà cung cấp hoàn tiền không được vượt **số còn mở trừ phần phiếu khác đang giữ** (`409 MEP-FIN-EXCEEDS-OPEN-AMOUNT`, mỗi dòng một lỗi). Phiếu chờ duyệt, hoặc đã duyệt mà chưa vào sổ, là đang giữ. Xét dưới khóa theo đối tác lúc trình và ở mỗi lần duyệt.
+- Tiền thừa vẫn trả, thu được: để ở phần chưa phân bổ, thành tiền trả trước.
+- Dòng nêu chứng từ **chưa vào sổ** thì không chặn, chỉ có `warnings`: hai chứng từ có thể vào sổ theo thứ tự bất kỳ.
+- `GET /api/payments/open-debts?supplierId=` và `GET /api/receipts/open-debts?customerId=|supplierId=` liệt kê từng khoản kèm số còn đóng được. Người lập phiếu chọn từ đó, không cần quyền xem công nợ của kế toán.
+- Cổng `CustomerCredits` của ADR 0069 thành `PartnerBalances`, dùng cho cả bốn chiều nợ. Trả tiền khách hàng giữ luật chặt và mã lỗi riêng.
+- Quy tắc mặc định FIN-RCV, FIN-PAY, FIN-CUS-REF, FIN-SUP-REF có thêm dòng đọc `openItemLines`. Doanh nghiệp đã có phải sửa tay, không thì phiếu đóng nợ đầu kỳ vào hàng đợi lỗi vì Nợ khác Có.
+- Giám đốc giữ thêm `finance.payment:approve`, để có người thứ hai duyệt khi tài khoản nhận vừa đổi.

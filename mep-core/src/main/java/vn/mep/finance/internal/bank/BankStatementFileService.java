@@ -16,6 +16,7 @@ import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.bank.StatementFileReader.Balances;
 import vn.mep.finance.internal.bank.StatementFileReader.Problem;
 import vn.mep.finance.internal.bank.StatementFileReader.Result;
+import vn.mep.finance.internal.cash.CashScopes;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
@@ -28,12 +29,16 @@ import vn.mep.platform.kernel.SheetReader;
 @Service
 public class BankStatementFileService {
 
+    private static final String CREATE = "finance.bank-statement:create";
+
     private final StatementLayoutRepository layouts;
     private final BankStatementService statements;
+    private final CashScopes scopes;
 
-    BankStatementFileService(StatementLayoutRepository layouts, BankStatementService statements) {
+    BankStatementFileService(StatementLayoutRepository layouts, BankStatementService statements, CashScopes scopes) {
         this.layouts = layouts;
         this.statements = statements;
+        this.scopes = scopes;
     }
 
     /** Tệp người dùng tải lên. */
@@ -55,6 +60,7 @@ public class BankStatementFileService {
     @PreAuthorize("hasAuthority('finance.bank-statement:create')")
     @Transactional(readOnly = true)
     public Result preview(UUID cashAccountId, StatementFile file) {
+        scopes.requireWrite(CREATE, cashAccountId);
         return StatementFileReader.read(file.body(), file.format(), columnsOf(cashAccountId));
     }
 
@@ -66,6 +72,7 @@ public class BankStatementFileService {
     @PreAuthorize("hasAuthority('finance.bank-statement:create')")
     @Transactional
     public Imported importFile(FileHeader header, StatementFile file) {
+        scopes.requireWrite(CREATE, header.cashAccountId());
         Result result = StatementFileReader.read(file.body(), file.format(), columnsOf(header.cashAccountId()));
         List<Problem> problems = new ArrayList<>(result.problems());
         for (StatementFileReader.Transaction transaction : result.transactions()) {

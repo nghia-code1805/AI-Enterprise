@@ -52,3 +52,10 @@ Phương án đã loại:
 - Áp cho hóa đơn bán (kể cả thay thế, hủy, gửi lại, tệp XML) và hàng trả lại, giảm giá. Còn 24 loại chứng từ chưa áp.
 - **Lần giao hàng** (`GET /api/delivery-lines`) hiện theo đơn vị của **đơn bán**, không theo đơn vị của kho, vì hóa đơn thuộc đơn vị của đơn bán.
 - Hỏi phần còn trả lại được của một hóa đơn ngoài phạm vi thì trả lời như hóa đơn không tồn tại.
+
+## Cập nhật 2026-12-31: phân hệ tiền (giao diện C3 phần 1a)
+
+- Áp cho phiếu thu, phiếu chi, quỹ. Còn 22 loại chứng từ chưa áp.
+- **Sao kê, yêu cầu lấy sao kê, lệnh chuyển tiền, mẫu tệp** không có đơn vị riêng: xét theo đơn vị giữ quỹ (`CashScopes`).
+- Danh sách khoản còn nợ của một đối tác (`open-debts`) **không** lọc theo đơn vị: công nợ tính trên cả doanh nghiệp, lọc bớt thì hai chi nhánh cùng trả một hóa đơn.
+- Số thuế còn phải nộp (`tax-dues`) đòi quyền ở toàn doanh nghiệp; số bảo hiểm còn phải nộp đòi quyền ở pháp nhân đó.

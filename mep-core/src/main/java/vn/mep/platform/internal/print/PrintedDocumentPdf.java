@@ -19,6 +19,7 @@ import vn.mep.platform.kernel.PrintedDocument.Column;
 import vn.mep.platform.kernel.PrintedDocument.Field;
 import vn.mep.platform.kernel.PrintedDocument.Issuer;
 import vn.mep.platform.kernel.PrintedDocument.Signature;
+import vn.mep.platform.kernel.PrintedDocument.Table;
 
 /**
  * Vẽ một chứng từ lên khổ A4 đứng. Bảng dài thì sang trang và nhắc lại tên cột; phần cộng và ô ký không bị cắt đôi. Tọa độ và cỡ chữ là điểm
@@ -49,6 +50,7 @@ final class PrintedDocumentPdf {
     private final PDDocument document;
     private final PdfText text;
     private final PrintedDocument content;
+    private final List<Column> columns;
     private final int[] widths;
     private PDPageContentStream stream;
     private int y;
@@ -57,7 +59,9 @@ final class PrintedDocumentPdf {
         this.document = document;
         this.text = new PdfText(document);
         this.content = content;
-        this.widths = widths(content.table().columns());
+        Table table = content.table();
+        this.columns = table == null ? List.of() : table.columns();
+        this.widths = widths(columns);
         this.stream = page();
     }
 
@@ -111,16 +115,19 @@ final class PrintedDocumentPdf {
         for (Field field : content.fields()) {
             field(field);
         }
-        y -= GAP;
-        header();
-        for (List<String> row : content.table().rows()) {
-            row(row);
+        Table table = content.table();
+        if (table != null) {
+            y -= GAP;
+            header();
+            for (List<String> row : table.rows()) {
+                row(row);
+            }
+            List<String> totalRow = table.totalRow();
+            if (totalRow != null) {
+                row(totalRow);
+            }
+            totals();
         }
-        List<String> totalRow = content.table().totalRow();
-        if (totalRow != null) {
-            row(totalRow);
-        }
-        totals();
         for (Field remark : content.remarks()) {
             field(remark);
         }
@@ -179,7 +186,6 @@ final class PrintedDocumentPdf {
 
     /** Hàng tên chung (nếu có cột gộp), hàng tên cột và hàng ký hiệu của mẫu biểu. */
     private void header() throws IOException {
-        List<Column> columns = content.table().columns();
         boolean grouped = columns.stream().anyMatch(column -> column.group() != null);
         List<List<String>> names = new ArrayList<>();
         int most = 1;
@@ -243,7 +249,7 @@ final class PrintedDocumentPdf {
         int x = MARGIN;
         for (int c = 0; c < wrapped.size(); c++) {
             box(x, y, widths[c], height);
-            boolean right = content.table().columns().get(c).number();
+            boolean right = columns.get(c).number();
             int line = y - LINE;
             for (String part : wrapped.get(c)) {
                 int left = right ? x + widths[c] - PADDING - text.width(part, SIZE) : x + PADDING;

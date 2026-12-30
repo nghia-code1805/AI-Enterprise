@@ -27,6 +27,7 @@ import vn.mep.accounting.internal.gl.OpenItemOrigin;
 import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.accounting.internal.gl.PostedEntryListener;
 import vn.mep.accounting.internal.gl.SettledDocument;
+import vn.mep.finance.PartnerBalances;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
@@ -163,8 +164,8 @@ public class OpenItemBook implements PostedEntryListener {
                         remaining,
                         ClearingKind.REFERENCE,
                         entry.entryId(),
-                        "source_doc_type = :refType and source_doc_id = :refId",
-                        Map.of("refType", settles.docType(), "refId", latestOf(settles.docType(), settles.docId())),
+                        settledCondition(settles.docType()),
+                        settledParams(settles.docType(), settles.docId()),
                         "due_date nulls last, doc_date, id");
             }
             if (remaining.signum() > 0) {
@@ -569,8 +570,8 @@ public class OpenItemBook implements PostedEntryListener {
                     other.item().openAmount(),
                     ClearingKind.REFERENCE,
                     reversalEntry,
-                    "source_doc_type = :refType and source_doc_id = :refId",
-                    Map.of("refType", other.settlesType(), "refId", latestOf(other.settlesType(), other.settlesId())),
+                    settledCondition(other.settlesType()),
+                    settledParams(other.settlesType(), other.settlesId()),
                     "due_date nulls last, doc_date, id");
         }
     }
@@ -630,8 +631,21 @@ public class OpenItemBook implements PostedEntryListener {
         }
     }
 
+    /** Khoản mà một dòng chỉ đích danh: đúng một khoản mở ({@link PartnerBalances#OPEN_ITEM}), hoặc mọi khoản của chứng từ được nêu. */
+    private static String settledCondition(String settlesType) {
+        return settlesType.equals(PartnerBalances.OPEN_ITEM)
+                ? "id = :refId"
+                : "source_doc_type = :refType and source_doc_id = :refId";
+    }
+
+    private Map<String, Object> settledParams(String settlesType, UUID settlesId) {
+        return settlesType.equals(PartnerBalances.OPEN_ITEM)
+                ? Map.of("refId", settlesId)
+                : Map.of("refType", settlesType, "refId", latestOf(settlesType, settlesId));
+    }
+
     /** Chứng từ mới nhất trong chuỗi thay thế của {@code docId}; chưa bị thay thì là chính nó. */
-    private UUID latestOf(String docType, UUID docId) {
+    UUID latestOf(String docType, UUID docId) {
         UUID current = docId;
         for (Optional<UUID> next = replacedBy(docType, current);
                 next.isPresent();

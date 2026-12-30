@@ -653,6 +653,12 @@ export type CashAccountView = {
     status: CashAccountStatus;
 };
 
+export type CashBalanceView = {
+    balance: string | null;
+    cashAccountId: string;
+    sharedWith: Array<string>;
+};
+
 export type CashFlow = 'IN' | 'OUT';
 
 export type CashFlowAmounts = {
@@ -702,6 +708,27 @@ export type CashForecastLine = {
 };
 
 export type CashKind = 'CASH' | 'BANK';
+
+export type CashLedgerEntryView = {
+    balance: string;
+    description: string;
+    docId: string;
+    docNo: string | null;
+    docType: string;
+    entryDate: string;
+    id: string;
+    paid: string;
+    received: string;
+};
+
+export type CashLedgerView = {
+    closing: string;
+    entries: CursorPageCashLedgerEntryView;
+    opening: string;
+    paid: string;
+    received: string;
+    sharedWith: Array<string>;
+};
 
 export type CashOverview = {
     cashBalance: string;
@@ -1058,6 +1085,11 @@ export type CurrencyView = {
     status: MasterStatus;
 };
 
+export type CursorPageCashLedgerEntryView = {
+    items: Array<CashLedgerEntryView>;
+    nextCursor: string | null;
+};
+
 export type CursorPageLedgerBookLine = {
     items: Array<LedgerBookLine>;
     nextCursor: string | null;
@@ -1130,16 +1162,6 @@ export type CustomerCreditLimitChangeView = {
 export type CustomerCreditLimitRequest = {
     creditLimit: string;
     reason: string | null;
-};
-
-export type CustomerCreditView = {
-    availableAmount: string;
-    docDate: string;
-    docId: string;
-    docNo: string | null;
-    docType: string;
-    heldAmount: string;
-    openAmount: string;
 };
 
 export type CustomerSupplierLinkCreateRequest = {
@@ -3350,6 +3372,19 @@ export type OpenAccountRequest = {
     tenantId: string;
     userId: string | null;
     username: string | null;
+};
+
+export type OpenDebtView = {
+    availableAmount: string;
+    docDate: string;
+    docNo: string | null;
+    dueDate: string | null;
+    heldAmount: string;
+    openAmount: string;
+    settleDocId: string;
+    settleDocType: string;
+    sourceDocId: string;
+    sourceDocType: string;
 };
 
 export type OpenItemClearingCancelRequest = {
@@ -5906,6 +5941,7 @@ export type ReceiptView = {
     supplierId: string | null;
     unallocatedAmount: string;
     version: number;
+    warnings: Array<string>;
 };
 
 export type ReceiptWriteRequest = {
@@ -10567,7 +10603,10 @@ export type List73Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         status?: CashAccountStatus;
+        kind?: CashKind;
+        orgUnitId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/cash-accounts';
@@ -10615,6 +10654,33 @@ export type Create70Responses = {
 };
 
 export type Create70Response = Create70Responses[keyof Create70Responses];
+
+export type Balances1Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        on?: string | null;
+    };
+    url: '/api/cash-accounts/balances';
+};
+
+export type Balances1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Balances1Error = Balances1Errors[keyof Balances1Errors];
+
+export type Balances1Responses = {
+    /**
+     * OK
+     */
+    200: Array<CashBalanceView>;
+};
+
+export type Balances1Response = Balances1Responses[keyof Balances1Responses];
 
 export type Get71Data = {
     body?: never;
@@ -10786,6 +10852,37 @@ export type Update69Responses = {
 };
 
 export type Update69Response = Update69Responses[keyof Update69Responses];
+
+export type LedgerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        from: string;
+        to: string;
+        page: CursorQuery;
+    };
+    url: '/api/cash-accounts/{id}/ledger';
+};
+
+export type LedgerErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type LedgerError = LedgerErrors[keyof LedgerErrors];
+
+export type LedgerResponses = {
+    /**
+     * OK
+     */
+    200: CashLedgerView;
+};
+
+export type LedgerResponse = LedgerResponses[keyof LedgerResponses];
 
 export type List72Data = {
     body?: never;
@@ -21144,7 +21241,14 @@ export type List37Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        kind?: PaymentKind;
+        customerId?: string | null;
+        supplierId?: string | null;
+        cashAccountId?: string | null;
+        orgUnitId?: string | null;
+        settleDocId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/payments';
@@ -21243,10 +21347,37 @@ export type CustomerCreditsResponses = {
     /**
      * OK
      */
-    200: Array<CustomerCreditView>;
+    200: Array<OpenDebtView>;
 };
 
 export type CustomerCreditsResponse = CustomerCreditsResponses[keyof CustomerCreditsResponses];
+
+export type OpenDebts1Data = {
+    body?: never;
+    path?: never;
+    query: {
+        supplierId: string;
+    };
+    url: '/api/payments/open-debts';
+};
+
+export type OpenDebts1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type OpenDebts1Error = OpenDebts1Errors[keyof OpenDebts1Errors];
+
+export type OpenDebts1Responses = {
+    /**
+     * OK
+     */
+    200: Array<OpenDebtView>;
+};
+
+export type OpenDebts1Response = OpenDebts1Responses[keyof OpenDebts1Responses];
 
 export type PayablesData = {
     body?: never;
@@ -21468,6 +21599,33 @@ export type PayableResponses = {
 };
 
 export type PayableResponse = PayableResponses[keyof PayableResponses];
+
+export type Pdf4Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/payments/{id}/pdf';
+};
+
+export type Pdf4Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Pdf4Error = Pdf4Errors[keyof Pdf4Errors];
+
+export type Pdf4Responses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type Pdf4Response = Pdf4Responses[keyof Pdf4Responses];
 
 export type ReturnToDraft17Data = {
     body?: PaymentCommentRequest;
@@ -23978,7 +24136,7 @@ export type History13Responses = {
 
 export type History13Response = History13Responses[keyof History13Responses];
 
-export type Pdf2Data = {
+export type Pdf3Data = {
     body?: never;
     path: {
         id: string;
@@ -23987,23 +24145,23 @@ export type Pdf2Data = {
     url: '/api/purchase-orders/{id}/pdf';
 };
 
-export type Pdf2Errors = {
+export type Pdf3Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Pdf2Error = Pdf2Errors[keyof Pdf2Errors];
+export type Pdf3Error = Pdf3Errors[keyof Pdf3Errors];
 
-export type Pdf2Responses = {
+export type Pdf3Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Pdf2Response = Pdf2Responses[keyof Pdf2Responses];
+export type Pdf3Response = Pdf3Responses[keyof Pdf3Responses];
 
 export type ReturnToDraft13Data = {
     body?: PurchaseOrderCommentRequest;
@@ -24345,7 +24503,7 @@ export type History12Responses = {
 
 export type History12Response = History12Responses[keyof History12Responses];
 
-export type Pdf1Data = {
+export type Pdf2Data = {
     body?: never;
     path: {
         id: string;
@@ -24354,23 +24512,23 @@ export type Pdf1Data = {
     url: '/api/quotations/{id}/pdf';
 };
 
-export type Pdf1Errors = {
+export type Pdf2Errors = {
     /**
      * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
      */
     default: ProblemDetail;
 };
 
-export type Pdf1Error = Pdf1Errors[keyof Pdf1Errors];
+export type Pdf2Error = Pdf2Errors[keyof Pdf2Errors];
 
-export type Pdf1Responses = {
+export type Pdf2Responses = {
     /**
      * OK
      */
     200: string;
 };
 
-export type Pdf1Response = Pdf1Responses[keyof Pdf1Responses];
+export type Pdf2Response = Pdf2Responses[keyof Pdf2Responses];
 
 export type ReturnToDraft12Data = {
     body?: QuotationCommentRequest;
@@ -24490,7 +24648,14 @@ export type List28Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        kind?: ReceiptKind;
+        customerId?: string | null;
+        supplierId?: string | null;
+        cashAccountId?: string | null;
+        orgUnitId?: string | null;
+        settleDocId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/receipts';
@@ -24538,6 +24703,34 @@ export type Create26Responses = {
 };
 
 export type Create26Response = Create26Responses[keyof Create26Responses];
+
+export type OpenDebtsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        customerId?: string | null;
+        supplierId?: string | null;
+    };
+    url: '/api/receipts/open-debts';
+};
+
+export type OpenDebtsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type OpenDebtsError = OpenDebtsErrors[keyof OpenDebtsErrors];
+
+export type OpenDebtsResponses = {
+    /**
+     * OK
+     */
+    200: Array<OpenDebtView>;
+};
+
+export type OpenDebtsResponse = OpenDebtsResponses[keyof OpenDebtsResponses];
 
 export type SalaryReturnsData = {
     body?: never;
@@ -24705,6 +24898,33 @@ export type History11Responses = {
 };
 
 export type History11Response = History11Responses[keyof History11Responses];
+
+export type Pdf1Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/receipts/{id}/pdf';
+};
+
+export type Pdf1Errors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type Pdf1Error = Pdf1Errors[keyof Pdf1Errors];
+
+export type Pdf1Responses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type Pdf1Response = Pdf1Responses[keyof Pdf1Responses];
 
 export type ReturnToDraft11Data = {
     body?: ReceiptCommentRequest;
@@ -31677,6 +31897,7 @@ export type List4Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         cashAccountId?: string | null;
         status?: TransferStatus;
         pageQuery: PageQuery;

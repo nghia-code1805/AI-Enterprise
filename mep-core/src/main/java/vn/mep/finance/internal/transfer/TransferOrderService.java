@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashAccountStatus;
 import vn.mep.finance.internal.cash.CashKind;
+import vn.mep.finance.internal.cash.CashScopes;
 import vn.mep.finance.internal.payment.Payment;
 import vn.mep.finance.internal.payment.PaymentKind;
 import vn.mep.finance.internal.payment.PaymentRepository;
@@ -49,6 +51,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Lệnh chuyển tiền (ADR 0061): lập từ phiếu chi đã duyệt, xuất tệp, hủy, ghi phiếu ngân hàng chưa trả. Mọi thao tác xếp hàng ở
@@ -60,6 +63,9 @@ public class TransferOrderService {
     static final String TOPIC = "fin.transfer_order";
     static final Duration DOWNLOAD_WINDOW = Duration.ofMinutes(15);
 
+    private static final String READ = "finance.transfer-order:read";
+    private static final String EXPORT = "finance.transfer-order:export";
+    private static final String CASH_ACCOUNT = "cashAccountId";
     private static final String CREATE = "finance.transfer-order:create";
     private static final String CANCEL = "finance.transfer-order:cancel";
     private static final int REASON_MIN = 10;
@@ -78,6 +84,7 @@ public class TransferOrderService {
     private final PlatformApi platform;
     private final FinanceLocks locks;
     private final StepUp stepUp;
+    private final CashScopes scopes;
     private final Clock clock;
 
     TransferOrderService(
@@ -94,6 +101,7 @@ public class TransferOrderService {
             PlatformApi platform,
             FinanceLocks locks,
             StepUp stepUp,
+            CashScopes scopes,
             Clock clock) {
         this.orders = orders;
         this.lines = lines;
@@ -108,6 +116,7 @@ public class TransferOrderService {
         this.platform = platform;
         this.locks = locks;
         this.stepUp = stepUp;
+        this.scopes = scopes;
         this.clock = clock;
     }
 
@@ -128,8 +137,17 @@ public class TransferOrderService {
 
     @PreAuthorize("hasAuthority('finance.transfer-order:read')")
     @Transactional(readOnly = true)
-    public Page<Summary> page(@Nullable UUID cashAccountId, @Nullable TransferStatus status, Pageable pageable) {
-        Page<TransferOrder> page = orders.page(visibleKinds(), cashAccountId, status, pageable);
+    public Page<Summary> page(
+            @Nullable String q, @Nullable UUID cashAccountId, @Nullable TransferStatus status, Pageable pageable) {
+        List<TransferKind> kinds = visibleKinds();
+        Specification<TransferOrder> visible =
+                (root, query, cb) -> root.get("kind").in(kinds);
+        Page<TransferOrder> page = orders.findAll(
+                visible.and(scopes.in(READ, CASH_ACCOUNT))
+                        .and(TextSearch.equal(CASH_ACCOUNT, cashAccountId))
+                        .and(TextSearch.equal("status", status))
+                        .and(TextSearch.of(q).in("code")),
+                pageable);
         Map<UUID, List<TransferOrderLine>> byOrder =
                 lines
                         .findByTransferOrderIdIn(page.getContent().stream()
@@ -147,7 +165,9 @@ public class TransferOrderService {
     @PreAuthorize("hasAuthority('finance.transfer-order:read')")
     @Transactional(readOnly = true)
     public Detail get(UUID id) {
-        TransferOrder order = orders.findById(id).orElseThrow(() -> notFound(id));
+        TransferOrder order = orders.findById(id)
+                .filter(found -> scopes.visible(READ, found.getCashAccountId()).isPresent())
+                .orElseThrow(() -> notFound(id));
         requireVisible(order);
         return detail(order);
     }
@@ -156,6 +176,7 @@ public class TransferOrderService {
     @PreAuthorize("hasAuthority('finance.transfer-order:create')")
     @Transactional(readOnly = true)
     List<TransferablePayments.Candidate> candidates(UUID cashAccountId) {
+        scopes.requireWrite(CREATE, cashAccountId);
         return transferable.candidates(cashAccountId);
     }
 
@@ -167,6 +188,7 @@ public class TransferOrderService {
     @PreAuthorize("hasAuthority('finance.transfer-order:create')")
     @Transactional
     public Detail create(UUID cashAccountId, LocalDate orderDate, List<UUID> paymentIds) {
+        scopes.requireWrite(CREATE, cashAccountId);
         locks.lock(FinanceLocks.BANK_SETTLEMENT);
         requireUsableBank(cashAccountId);
         List<Payment> chosen = lockedPayments(cashAccountId, paymentIds);
@@ -201,6 +223,7 @@ public class TransferOrderService {
     @Transactional
     public Exported export(UUID id, long expectedVersion) {
         TransferOrder order = lockedOrder(id, expectedVersion);
+        scopes.requireWrite(EXPORT, order.getCashAccountId());
         requireStatus(order, "xuất tệp", TransferStatus.OPEN, TransferStatus.EXPORTED);
         List<TransferOrderLine> active = activeLines(id);
         requireUnsettled(order, active, "xuất tệp");
@@ -230,6 +253,7 @@ public class TransferOrderService {
     Download download(UUID id, UUID exportId) {
         TransferOrder order = orders.findById(id).orElseThrow(() -> notFound(id));
         requireVisible(order);
+        scopes.requireWrite(EXPORT, order.getCashAccountId());
         TransferOrderExport export = exports.findByIdAndTransferOrderId(exportId, id)
                 .orElseThrow(() -> new BusinessException(
                         CommonErrorCode.NOT_FOUND, "Không tìm thấy lần xuất " + exportId + " của lệnh chuyển tiền"));
@@ -266,8 +290,10 @@ public class TransferOrderService {
         List<TransferOrderLine> active = activeLines(id);
         if (order.getStatus() == TransferStatus.OPEN) {
             requirePermission(CREATE);
+            scopes.requireWrite(CREATE, order.getCashAccountId());
         } else {
             requirePermission(CANCEL);
+            scopes.requireWrite(CANCEL, order.getCashAccountId());
             stepUp.require();
             requireReason(reason);
             requireNotExporter(id);
@@ -290,6 +316,7 @@ public class TransferOrderService {
     @Transactional
     public Detail fail(UUID id, UUID lineId, long expectedVersion, String reason) {
         TransferOrder order = lockedOrder(id, expectedVersion);
+        scopes.requireWrite(CANCEL, order.getCashAccountId());
         requireStatus(order, "ghi phiếu chưa trả", TransferStatus.EXPORTED);
         TransferOrderLine line = lines.findByTransferOrderIdOrderByLineNo(id).stream()
                 .filter(candidate -> candidate.requireId().equals(lineId))

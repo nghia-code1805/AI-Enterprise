@@ -303,13 +303,14 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Kỳ kế toán (mỗi tháng dương lịch; năm tài chính = năm dương lịch; ADR 0032) | `FiscalPeriod` | `acc.fiscal_period` | accounting |
 | Quỹ tiền mặt hoặc tài khoản ngân hàng của doanh nghiệp (mã, loại `CASH`/`BANK`, số hiệu tài khoản sổ cái 111/112; ADR 0035) | `CashAccount` | `fin.cash_account` | finance |
 | Phiếu thu tiền khách hàng (chứng từ `RECEIPT`, số `PT-…`; dòng chỉ đích danh chứng từ công nợ được đóng, phần dư là tiền ứng trước; ADR 0035) | `Receipt` | `fin.receipt`, `fin.receipt_line` | finance |
+| Số dư và sổ của một quỹ, lấy từ sổ cái (ADR 0035) | `CashLedger`, `CashLedgerService` | (`acc.journal_line`) | finance khai, accounting cài |
 | Phiếu thu hoàn lương (cùng chứng từ, loại `SALARY_RETURN`; ADR 0067) | `ReceiptKind`, `ReceiptSalaryLine` | `fin.receipt_salary_line` | finance |
 | Phiếu chi trả tiền nhà cung cấp, đề nghị chi là phiếu còn nháp (chứng từ `PAYMENT`, số `PC-…`; ADR 0036) | `Payment` | `fin.payment`, `fin.payment_line` | finance |
 | Loại phiếu chi: nhà cung cấp, khách hàng, lương, tạm ứng, bảo hiểm, thuế thu nhập cá nhân, nộp thuế khác (ADR 0059, 0069, 0071) | `PaymentKind` | cột `kind` của `fin.payment` | finance |
 | Đối chiếu số phải trả lương, bảo hiểm, thuế với sổ cái | `PayrollReconciliation` | (tính lúc xem) | accounting |
 | Tài khoản ngân hàng của nhà cung cấp (nhạy cảm; mốc `details_changed_at`) hoặc khách hàng (ADR 0036) | `SupplierBankAccount`, `CustomerBankAccount` | `md.supplier_bank_account`, `md.customer_bank_account` | masterdata |
 | Bản chụp tài khoản nhận tiền chép vào phiếu chi và kiểm lại lúc trình, duyệt (ADR 0036) | `PayeeAccount` | cột `payee_*` của `fin.payment` | finance |
-| Số doanh nghiệp đang nợ khách hàng theo từng chứng từ, và số còn trả lại được (ADR 0069) | `CustomerCredits`, `CustomerRefunds` | (`acc.open_item`) | finance (khai), accounting (cài) |
+| Khoản công nợ mở của một đối tác và số còn đóng được, sau khi trừ phần phiếu khác đang giữ (ADR 0036, 0069) | `PartnerBalances`, `PartnerDebts` | (`acc.open_item`) | finance (khai), accounting (cài) |
 | Số thuế còn phải nộp tới cuối một kỳ, đọc từ sổ cái (ADR 0071) | `TaxBalances` | (`acc.journal_line`) | finance (khai), accounting (cài) |
 | Dòng của phiếu chi nộp thuế: loại thuế, tài khoản 333, kỳ (`2026-06`, `2026-Q2`, `2026`; ADR 0071) | `PaymentTaxLine`, `TaxType`, `TaxPeriod` | `fin.payment_tax_line` | finance |
 | Chuyển lợi nhuận đầu năm từ 4212 sang 4211 (chứng từ `PROFIT_TRANSFER`, số `CLN-…`, ngày 01/01; ADR 0071) | `ProfitTransfer`, `ProfitTransferLine` | `acc.profit_transfer`, `acc.profit_transfer_line` | accounting |

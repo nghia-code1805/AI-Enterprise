@@ -17,7 +17,8 @@ import vn.mep.platform.kernel.PostableEvent;
  * @param receiptLines        phần dư của phiếu thu
  * @param salesReturnLines    hàng trả lại, giảm giá
  * @param journalVoucherLines phiếu kế toán
- * @param openingLines        số dư đầu kỳ
+ * @param openingLines        luôn trống, giữ cho quy tắc hạch toán của doanh nghiệp còn đọc trường này; số dư đầu kỳ nằm ở {@code openItemLines}
+ * @param openItemLines       các khoản công nợ mở được chỉ đích danh
  */
 public record CustomerRefunded(
         String documentType,
@@ -32,7 +33,8 @@ public record CustomerRefunded(
         List<SupplierPaymentMade.SettledLine> receiptLines,
         List<SupplierPaymentMade.SettledLine> salesReturnLines,
         List<SupplierPaymentMade.SettledLine> journalVoucherLines,
-        List<SupplierPaymentMade.SettledLine> openingLines)
+        List<SupplierPaymentMade.SettledLine> openingLines,
+        List<SupplierPaymentMade.SettledLine> openItemLines)
         implements PostableEvent {
 
     public static final String EVENT_TYPE = "fin.CustomerRefunded";
@@ -44,5 +46,6 @@ public record CustomerRefunded(
         salesReturnLines = List.copyOf(salesReturnLines);
         journalVoucherLines = List.copyOf(journalVoucherLines);
         openingLines = List.copyOf(openingLines);
+        openItemLines = List.copyOf(openItemLines);
     }
 }

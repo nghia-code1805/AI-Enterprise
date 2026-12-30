@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vn.mep.finance.internal.OpenDebtView;
 import vn.mep.hr.SalaryReturn;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.DocumentStatus;
@@ -45,21 +46,36 @@ public class ReceiptController {
 
     private final ReceiptService service;
 
-    ReceiptController(ReceiptService service) {
+    private final ReceiptPrint print;
+
+    ReceiptController(ReceiptService service, ReceiptPrint print) {
         this.service = service;
+        this.print = print;
     }
 
-    /** Phiếu có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có (không kèm dòng). */
+    /** Phiếu có ngày trong {@code [from, to]}, không kèm dòng; {@code settleDocId} là phiếu có dòng đóng chứng từ đó. */
     @GetMapping
     public PageResult<ReceiptSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable ReceiptKind kind,
+            @RequestParam(required = false) @Nullable UUID customerId,
+            @RequestParam(required = false) @Nullable UUID supplierId,
+            @RequestParam(required = false) @Nullable UUID cashAccountId,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID settleDocId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new ReceiptService.Filter(
+                                q, status, kind, customerId, supplierId, cashAccountId, orgUnitId, settleDocId),
+                        pageQuery.toPageable()))
                 .map(ReceiptController::summary);
     }
 
@@ -137,6 +153,20 @@ public class ReceiptController {
     @GetMapping("/salary-returns")
     public List<SalaryReturn> salaryReturns() {
         return service.openSalaryReturns();
+    }
+
+    /** Từng khoản khách hàng còn nợ, hoặc nhà cung cấp đang nợ lại, và số còn đóng được; nêu đúng một đối tác. */
+    @GetMapping("/open-debts")
+    public List<OpenDebtView> openDebts(
+            @RequestParam(required = false) @Nullable UUID customerId,
+            @RequestParam(required = false) @Nullable UUID supplierId) {
+        return OpenDebtView.of(service.openDebts(customerId, supplierId));
+    }
+
+    /** Bản in theo mẫu 01-TT, chỉ cho phiếu thu tiền mặt. */
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable UUID id) {
+        return print.pdf(id).toResponse();
     }
 
     @GetMapping("/{id}/history")
@@ -218,6 +248,7 @@ public class ReceiptController {
                                 line.getAccountSuffix(),
                                 line.getAmount()))
                         .toList(),
+                receipt.getWarnings(),
                 receipt.getReversalOfId(),
                 receipt.getReversedById(),
                 Objects.requireNonNull(receipt.getVersion(), "version"));
@@ -304,6 +335,7 @@ public class ReceiptController {
             @Nullable String bankRef,
             List<ReceiptLineView> lines,
             List<ReceiptSalaryLineView> salaryLines,
+            List<String> warnings,
             @Nullable UUID reversalOfId,
             @Nullable UUID reversedById,
             long version) {}

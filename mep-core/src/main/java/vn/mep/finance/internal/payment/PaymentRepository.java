@@ -1,21 +1,19 @@
 package vn.mep.finance.internal.payment;
 
 import jakarta.persistence.LockModeType;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.mep.platform.kernel.DocumentStatus;
 
 /** Phiếu chi của tenant hiện tại. Gọi trong transaction của service. */
-public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+public interface PaymentRepository extends JpaRepository<Payment, UUID>, JpaSpecificationExecutor<Payment> {
 
     /** Nạp để <b>sửa dòng</b>: khóa {@code PESSIMISTIC_FORCE_INCREMENT} (như {@code JournalVoucherRepository}). */
     @Lock(LockModeType.PESSIMISTIC_FORCE_INCREMENT)
@@ -30,10 +28,6 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     Optional<Payment> findByReversalOfId(UUID reversalOfId);
 
     List<Payment> findByReversalOfIdIn(Collection<UUID> originals);
-
-    Page<Payment> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
-
-    Page<Payment> findByDocDateBetweenAndStatus(LocalDate from, LocalDate to, DocumentStatus status, Pageable pageable);
 
     /** Quỹ còn phiếu chưa ghi sổ (nháp, chờ duyệt, đã duyệt chưa hạch toán). */
     boolean existsByCashAccountIdAndStatusNot(UUID cashAccountId, DocumentStatus status);

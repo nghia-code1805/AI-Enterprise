@@ -229,7 +229,7 @@ class InvoiceReplacementIT extends InvoiceReplacementTestSupport {
         UUID h1 = posted(c, delivered.line(), "5", "00000001").requireId();
         UUID h2 = posted(c, delivered.line(), "5", "00000002").requireId();
         UUID advance = received(c, cash(c), PAID, h2, "5500000");
-        UUID surplus = received(c, cashOf(c), PAID, h2, "2000000");
+        UUID surplus = received(c, cashOf(c), PAID, null, "2000000");
         assertThat(List.of(open(c, h2), open(c, advance), open(c, surplus))).containsExactly("0", "0", "-2000000");
 
         SalesInvoice issued = replacementIssued(

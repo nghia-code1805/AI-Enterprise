@@ -38,11 +38,9 @@ class DocumentScopeCoverageTest {
             "NETTING_VOUCHER",
             "OPENING_BALANCE",
             "OPERATION_REPORT",
-            "PAYMENT",
             "PAYROLL",
             "PRODUCTION_ORDER",
             "PROFIT_TRANSFER",
-            "RECEIPT",
             "SALARY_ADVANCE",
             "TIMESHEET",
             "VAT_DEDUCTION_RUN");

@@ -47,3 +47,7 @@ Phương án đã loại:
 - Phải làm: gateway thêm việc `EINVOICE_REPLACE`, nâng cấp gateway trước lõi.
 - **[CM]** Thuế GTGT của kỳ cũ: Điều 10 không nêu kỳ kê khai cho hóa đơn thay thế. Hệ thống ghi vào ngày hóa đơn mới; kế toán tự khai bổ sung nếu cần.
 - Xem lại khi: nối nhà cung cấp hóa đơn thật (mỗi nơi có thể đòi dữ liệu khác cho hóa đơn thay thế), hoặc cần một hóa đơn thay cho nhiều hóa đơn.
+
+## Cập nhật 2026-12-31: chọn từng khoản của số dư đầu kỳ
+
+Trả tiền khách hàng từ số dư đầu kỳ nay nêu đúng một khoản mở (`OPEN_ITEM`) thay cho cả chứng từ `OPENING_BALANCE` ([ADR 0034](0034-cong-no-mo-va-bu-tru.md), mục "Cập nhật 2026-12-31"). Sự kiện mang chúng ở `openItemLines`; `openingLines` luôn trống. Cổng `CustomerCredits` đổi thành `PartnerBalances`.

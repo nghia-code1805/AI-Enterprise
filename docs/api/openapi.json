@@ -2976,6 +2976,33 @@
         ],
         "type" : "object"
       },
+      "CashBalanceView" : {
+        "properties" : {
+          "balance" : {
+            "format" : "decimal",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "cashAccountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sharedWith" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "balance",
+          "cashAccountId",
+          "sharedWith"
+        ],
+        "type" : "object"
+      },
       "CashFlow" : {
         "enum" : [
           "IN",
@@ -3176,6 +3203,96 @@
           "BANK"
         ],
         "type" : "string"
+      },
+      "CashLedgerEntryView" : {
+        "properties" : {
+          "balance" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "docId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "docType" : {
+            "type" : "string"
+          },
+          "entryDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "paid" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "received" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "balance",
+          "description",
+          "docId",
+          "docNo",
+          "docType",
+          "entryDate",
+          "id",
+          "paid",
+          "received"
+        ],
+        "type" : "object"
+      },
+      "CashLedgerView" : {
+        "properties" : {
+          "closing" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "entries" : {
+            "$ref" : "#/components/schemas/CursorPageCashLedgerEntryView"
+          },
+          "opening" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "paid" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "received" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "sharedWith" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "closing",
+          "entries",
+          "opening",
+          "paid",
+          "received",
+          "sharedWith"
+        ],
+        "type" : "object"
       },
       "CashOverview" : {
         "properties" : {
@@ -4775,6 +4892,27 @@
         ],
         "type" : "object"
       },
+      "CursorPageCashLedgerEntryView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CashLedgerEntryView"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "items",
+          "nextCursor"
+        ],
+        "type" : "object"
+      },
       "CursorPageLedgerBookLine" : {
         "properties" : {
           "items" : {
@@ -5105,49 +5243,6 @@
         "required" : [
           "creditLimit",
           "reason"
-        ],
-        "type" : "object"
-      },
-      "CustomerCreditView" : {
-        "properties" : {
-          "availableAmount" : {
-            "format" : "decimal",
-            "type" : "string"
-          },
-          "docDate" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "docId" : {
-            "format" : "uuid",
-            "type" : "string"
-          },
-          "docNo" : {
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
-          "docType" : {
-            "type" : "string"
-          },
-          "heldAmount" : {
-            "format" : "decimal",
-            "type" : "string"
-          },
-          "openAmount" : {
-            "format" : "decimal",
-            "type" : "string"
-          }
-        },
-        "required" : [
-          "availableAmount",
-          "docDate",
-          "docId",
-          "docNo",
-          "docType",
-          "heldAmount",
-          "openAmount"
         ],
         "type" : "object"
       },
@@ -15503,6 +15598,66 @@
           "tenantId",
           "userId",
           "username"
+        ],
+        "type" : "object"
+      },
+      "OpenDebtView" : {
+        "properties" : {
+          "availableAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "heldAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "openAmount" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "settleDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "settleDocType" : {
+            "type" : "string"
+          },
+          "sourceDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sourceDocType" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "availableAmount",
+          "docDate",
+          "docNo",
+          "dueDate",
+          "heldAmount",
+          "openAmount",
+          "settleDocId",
+          "settleDocType",
+          "sourceDocId",
+          "sourceDocType"
         ],
         "type" : "object"
       },
@@ -26812,6 +26967,12 @@
           "version" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
         "required" : [
@@ -26833,7 +26994,8 @@
           "status",
           "supplierId",
           "unallocatedAmount",
-          "version"
+          "version",
+          "warnings"
         ],
         "type" : "object"
       },
@@ -42687,10 +42849,41 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/CashAccountStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "kind",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/CashKind"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -42746,6 +42939,53 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CashAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "cash-account-controller"
+        ]
+      }
+    },
+    "/api/cash-accounts/balances" : {
+      "get" : {
+        "operationId" : "balances_1",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "on",
+            "required" : false,
+            "schema" : {
+              "format" : "date",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CashBalanceView"
+                  },
+                  "type" : "array"
                 }
               }
             },
@@ -43049,6 +43289,73 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CashAccountView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "cash-account-controller"
+        ]
+      }
+    },
+    "/api/cash-accounts/{id}/ledger" : {
+      "get" : {
+        "operationId" : "ledger",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "from",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "to",
+            "required" : true,
+            "schema" : {
+              "format" : "date",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/CursorQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashLedgerView"
                 }
               }
             },
@@ -61839,10 +62146,89 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "kind",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/PaymentKind"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "cashAccountId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "settleDocId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -61989,7 +62375,51 @@
               "application/json" : {
                 "schema" : {
                   "items" : {
-                    "$ref" : "#/components/schemas/CustomerCreditView"
+                    "$ref" : "#/components/schemas/OpenDebtView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/open-debts" : {
+      "get" : {
+        "operationId" : "openDebts_1",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/OpenDebtView"
                   },
                   "type" : "array"
                 }
@@ -62355,6 +62785,48 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/SalaryPayable"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "payment-controller"
+        ]
+      }
+    },
+    "/api/payments/{id}/pdf" : {
+      "get" : {
+        "operationId" : "pdf_4",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },
@@ -66987,7 +67459,7 @@
     },
     "/api/purchase-orders/{id}/pdf" : {
       "get" : {
-        "operationId" : "pdf_2",
+        "operationId" : "pdf_3",
         "parameters" : [
           {
             "in" : "path",
@@ -67682,7 +68154,7 @@
     },
     "/api/quotations/{id}/pdf" : {
       "get" : {
-        "operationId" : "pdf_1",
+        "operationId" : "pdf_2",
         "parameters" : [
           {
             "in" : "path",
@@ -67959,10 +68431,89 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "kind",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/ReceiptKind"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "cashAccountId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "settleDocId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -68018,6 +68569,65 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ReceiptView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "receipt-controller"
+        ]
+      }
+    },
+    "/api/receipts/open-debts" : {
+      "get" : {
+        "operationId" : "openDebts",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/OpenDebtView"
+                  },
+                  "type" : "array"
                 }
               }
             },
@@ -68300,6 +68910,48 @@
                     "$ref" : "#/components/schemas/DocumentHistoryEntry"
                   },
                   "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "receipt-controller"
+        ]
+      }
+    },
+    "/api/receipts/{id}/pdf" : {
+      "get" : {
+        "operationId" : "pdf_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },
@@ -81750,6 +82402,17 @@
       "get" : {
         "operationId" : "list_4",
         "parameters" : [
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
           {
             "in" : "query",
             "name" : "cashAccountId",

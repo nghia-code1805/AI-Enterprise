@@ -43,3 +43,10 @@ Người dùng chọn các khuyến nghị (2026-12-15): bốn lát; quỹ lưu 
 ## Cập nhật 2026-12-26: đã có phiếu đảo
 
 Phiếu thu đã ghi sổ đảo được bằng `POST /api/receipts/{id}/reverse` ([ADR 0067](0067-dao-chung-tu-hach-toan-theo-su-kien.md)). Phiếu bị kế toán bỏ qua ở hàng đợi vẫn ở `APPROVED` nên vẫn chưa đảo được: hạch toán lại trước.
+
+## Cập nhật 2026-12-31: đóng nợ đầu kỳ, phiếu thu ngân hàng, sổ quỹ (giao diện C3 phần 1a)
+
+- Phiếu thu đóng được từng khoản khách hàng còn nợ, kể cả nợ đầu kỳ, và không vượt số còn nợ. Luật chung với phiếu chi ở [ADR 0036](0036-phieu-chi-va-tai-khoan-ngan-hang-doi-tac.md), mục "Cập nhật 2026-12-31".
+- Quyền mới `finance.bank-receipt:create`: lập, sửa, trình, xóa, đảo phiếu thu **chỉ vào quỹ ngân hàng**. Vai trò mẫu "Kế toán viên" giữ quyền này, vì họ đối chiếu sao kê. Tiền mặt vẫn cần `finance.receipt:create` (Thủ quỹ), nên cặp `SOD-CASH-REQUEST` không đổi: không ai vừa giữ tiền mặt vừa lập đề nghị chi.
+- Phạm vi đơn vị của quỹ, phiếu thu, phiếu chi, sao kê, lệnh chuyển tiền đã kiểm ([ADR 0074](0074-pham-vi-don-vi-khi-xem-va-ghi-chung-tu.md)).
+- **Số dư và sổ quỹ** lấy từ sổ cái qua cổng `CashLedger` (gói gốc `finance`, `accounting` cài), cùng phép đọc với sổ S07a, S08. Sổ cái ghi theo số hiệu tài khoản: hai quỹ chung một số hiệu thì số dư là của cả hai và được ghi rõ; quỹ kia ngoài phạm vi người xem thì không cho xem số.

@@ -173,6 +173,7 @@ export const ERROR_POLICY: Readonly<Record<string, ErrorPolicyKind>> = {
   'MEP-FIN-PAYMENT-INVALID': 'show-detail',
   'MEP-FIN-PAYEE-CHANGED': 'show-detail',
   'MEP-FIN-REFUND-EXCEEDS-CREDIT': 'show-detail',
+  'MEP-FIN-EXCEEDS-OPEN-AMOUNT': 'show-detail',
   'MEP-FIN-PAYROLL-DATE': 'show-detail',
   'MEP-FIN-NOT-REVERSIBLE': 'show-detail',
   'MEP-FIN-ALREADY-REVERSED': 'show-detail',

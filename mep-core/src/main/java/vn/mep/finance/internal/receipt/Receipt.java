@@ -77,6 +77,10 @@ public class Receipt extends DocumentEntity {
     @Transient
     private @Nullable UUID reversedById;
 
+    /** Service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private List<String> warnings = List.of();
+
     /** Phần đầu của phiếu khi lập hoặc sửa. */
     record Header(
             UUID orgUnitId,
@@ -256,6 +260,15 @@ public class Receipt extends DocumentEntity {
 
     void showReversedBy(@Nullable UUID reversalId) {
         this.reversedById = reversalId;
+    }
+
+    /** Điều người lập và người duyệt nên biết nhưng không chặn. */
+    public List<String> getWarnings() {
+        return warnings;
+    }
+
+    void showWarnings(List<String> found) {
+        this.warnings = List.copyOf(found);
     }
 
     /** Dòng theo số dòng (chỉ đọc). */

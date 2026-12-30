@@ -1,5 +1,7 @@
 package vn.mep.finance.internal.payment;
 
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -18,18 +20,22 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.finance.PartnerBalances;
+import vn.mep.finance.PartnerBalances.Side;
 import vn.mep.finance.events.CustomerRefunded;
 import vn.mep.finance.events.PaymentReversed;
 import vn.mep.finance.events.SalaryPaid;
 import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.finance.events.SupplierPaymentMade.SettledLine;
 import vn.mep.finance.events.TaxPaid;
-import vn.mep.finance.internal.CustomerRefunds.Refundable;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.FinanceLocks;
+import vn.mep.finance.internal.PartnerDebts;
+import vn.mep.finance.internal.PartnerDebts.Debt;
 import vn.mep.finance.internal.Reversals;
 import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
@@ -47,6 +53,8 @@ import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScope;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -54,6 +62,7 @@ import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
 import vn.mep.platform.kernel.ReversalRequest;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Phiếu chi trả tiền nhà cung cấp FIN-PAY (ADR 0036, mục 4.2 và 6 của đặc tả): lập (đề nghị chi), sửa, xóa nháp, trình
@@ -92,7 +101,9 @@ public class PaymentService {
     /** Hóa đơn mua hàng (GĐ 2 lát 2): mỗi hóa đơn một khoản mở 331 mang hạn thanh toán. */
     static final String SUPPLIER_INVOICE = "SUPPLIER_INVOICE";
 
-    private static final Set<String> SETTLEABLE_TYPES = Set.of(JOURNAL_VOUCHER, SUPPLIER_INVOICE);
+    private static final String READ = "finance.payment:read";
+    private static final String CREATE = "finance.payment:create";
+    private static final String APPROVE = "finance.payment:approve";
 
     private final PaymentRepository payments;
     private final CashAccountRepository cashAccounts;
@@ -109,6 +120,8 @@ public class PaymentService {
     private final PendingTransfers transfers;
     private final FinanceLocks locks;
     private final StepUp stepUp;
+    private final PartnerDebts debts;
+    private final DataScopes scopes;
 
     PaymentService(
             PaymentRepository payments,
@@ -125,7 +138,9 @@ public class PaymentService {
             Reversals reversals,
             PendingTransfers transfers,
             FinanceLocks locks,
-            StepUp stepUp) {
+            StepUp stepUp,
+            PartnerDebts debts,
+            DataScopes scopes) {
         this.payments = payments;
         this.cashAccounts = cashAccounts;
         this.lifecycle = lifecycle;
@@ -141,6 +156,8 @@ public class PaymentService {
         this.transfers = transfers;
         this.locks = locks;
         this.stepUp = stepUp;
+        this.debts = debts;
+        this.scopes = scopes;
     }
 
     /** Chứng từ công nợ được đóng bởi một dòng của phiếu. */
@@ -216,22 +233,46 @@ public class PaymentService {
     }
 
     /**
-     * Phiếu có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
+     * Điều kiện của danh sách; trống là không lọc.
+     *
+     * @param settleDocId phiếu có dòng đóng chứng từ này
+     */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable PaymentKind kind,
+            @Nullable UUID supplierId,
+            @Nullable UUID customerId,
+            @Nullable UUID cashAccountId,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID settleDocId) {}
+
+    /**
+     * Phiếu có ngày trong {@code [from, to]}, ở phạm vi của người xem.
      *
      * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
      */
     @PreAuthorize("hasAuthority('finance.payment:read')")
     @Transactional(readOnly = true)
-    public Page<Payment> page(LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+    public Page<Payment> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessException(
                     CommonErrorCode.INVALID_PARAMETER,
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        Page<Payment> page = status == null
-                ? payments.findByDocDateBetween(from, to, pageable)
-                : payments.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Specification<Payment> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        Page<Payment> page = payments.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("kind", filter.kind()))
+                        .and(TextSearch.equal("supplierId", filter.supplierId()))
+                        .and(TextSearch.equal("customerId", filter.customerId()))
+                        .and(TextSearch.equal("cashAccountId", filter.cashAccountId()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(settling(filter.settleDocId()))
+                        .and(TextSearch.of(filter.q()).in("docNo", "payeeName", "description")),
+                pageable);
         Map<UUID, UUID> reversed = new HashMap<>();
         payments.findByReversalOfIdIn(page.map(Payment::requireId).getContent())
                 .forEach(reversal ->
@@ -240,10 +281,24 @@ public class PaymentService {
         return page;
     }
 
+    /** Phiếu có dòng đóng một chứng từ, kể cả khi dòng nêu khoản công nợ mở. */
+    private static Specification<Payment> settling(@Nullable UUID settleDocId) {
+        return (root, query, cb) -> {
+            if (settleDocId == null) {
+                return cb.conjunction();
+            }
+            Subquery<Integer> lines = Objects.requireNonNull(query).subquery(Integer.class);
+            Root<PaymentLine> line = lines.from(PaymentLine.class);
+            lines.select(cb.literal(1))
+                    .where(cb.equal(line.get("payment"), root), cb.equal(line.get("settleDocId"), settleDocId));
+            return cb.exists(lines);
+        };
+    }
+
     @PreAuthorize("hasAuthority('finance.payment:read')")
     @Transactional(readOnly = true)
     public Payment get(UUID id) {
-        return loaded(find(id));
+        return loaded(readable(id));
     }
 
     /**
@@ -254,6 +309,7 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional
     public Payment create(PaymentContent content) {
+        requireScope(CREATE, content.orgUnitId());
         List<PaymentLine.Content> lines = checked(content);
         List<PaymentTaxLine.Content> taxLines = checkedTaxLines(content);
         Payment payment = new Payment(header(content), lines);
@@ -273,6 +329,8 @@ public class PaymentService {
     @Transactional
     public Payment update(UUID id, long expectedVersion, PaymentContent content) {
         Payment payment = payments.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, payment.getOrgUnitId());
+        requireScope(CREATE, content.orgUnitId());
         // findForLineEdit đã tăng version của gốc một lần (xem SampleVoucherService.editLine).
         ETags.requireVersion(payment, expectedVersion + 1);
         if (payment.getStatus() != DocumentStatus.DRAFT) {
@@ -308,7 +366,7 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        Payment payment = find(id);
+        Payment payment = writable(id, CREATE);
         ETags.requireVersion(payment, expectedVersion);
         if (payment.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(DocumentErrorCode.DOCUMENT_INVALID_STATE, "Chỉ xóa được phiếu chi còn nháp.");
@@ -327,7 +385,7 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional
     public Payment submit(UUID id, @Nullable String comment) {
-        Payment payment = loaded(find(id));
+        Payment payment = loaded(writable(id, CREATE));
         UUID original = payment.getReversalOfId();
         if (original != null) {
             requireReversible(original);
@@ -352,7 +410,7 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:approve')")
     @Transactional
     public Payment approve(UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        Payment payment = find(id);
+        Payment payment = writable(id, APPROVE);
         ETags.requireVersion(payment, expectedVersion);
         loaded(payment);
         UUID original = payment.getReversalOfId();
@@ -397,7 +455,7 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:approve')")
     @Transactional
     public Payment returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        Payment payment = find(id);
+        Payment payment = writable(id, APPROVE);
         ETags.requireVersion(payment, expectedVersion);
         lifecycle.returnToDraft(payment, comment);
         if (payment.getReversalOfId() == null) {
@@ -419,6 +477,7 @@ public class PaymentService {
     public Payment reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         locks.lock(FinanceLocks.BANK_SETTLEMENT);
         Payment original = payments.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, original.getOrgUnitId());
         ReversalRequest request = reversals.checked(original, docDate, reason);
         requireReversible(original);
         payments.findByReversalOfId(id).ifPresent(existing -> {
@@ -465,27 +524,42 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Đợt chi lương và tạm ứng đang chờ chi, để chọn khi lập phiếu. */
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional(readOnly = true)
     public List<SalaryPayable> openPayables() {
-        return hr.openPayables();
+        DataScope scope = scopes.of(CREATE);
+        return hr.openPayables().stream()
+                .filter(payable -> scope.contains(payable.orgUnitId()))
+                .toList();
     }
 
     /** Từng khoản doanh nghiệp đang nợ khách hàng và số còn trả lại được, để chọn khi lập phiếu (ADR 0069). */
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional(readOnly = true)
-    public List<Refundable> customerCredits(UUID customerId) {
-        return refundRules.refundable(customerId);
+    public List<Debt> customerCredits(UUID customerId) {
+        return debts.open(Side.CUSTOMER_CREDIT, customerId, null);
+    }
+
+    /** Từng khoản doanh nghiệp đang nợ nhà cung cấp và số còn trả được, để chọn khi lập phiếu. */
+    @PreAuthorize("hasAuthority('finance.payment:create')")
+    @Transactional(readOnly = true)
+    public List<Debt> openDebts(UUID supplierId) {
+        return debts.open(Side.SUPPLIER_DEBT, supplierId, null);
     }
 
     /** Số thuế còn phải nộp của một kỳ theo từng tài khoản, để chọn khi lập phiếu nộp thuế (ADR 0071). */
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional(readOnly = true)
     public TaxPaymentRules.Dues taxDues(String period) {
+        if (!scopes.of(CREATE).isAll()) {
+            throw new BusinessException(
+                    CommonErrorCode.FORBIDDEN,
+                    "Số thuế còn phải nộp tính trên cả doanh nghiệp nên quyền lập phiếu chi phải được giao ở toàn doanh nghiệp");
+        }
         return taxRules.dues(period);
     }
 
@@ -493,7 +567,7 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:read')")
     @Transactional(readOnly = true)
     public SalaryPayable payable(UUID id) {
-        Payment payment = find(id);
+        Payment payment = readable(id);
         PayableKind kind = payment.getKind().payable();
         UUID payableId = payment.payroll().payableId();
         return (kind == null || payableId == null ? Optional.<SalaryPayable>empty() : hr.salaryPayable(kind, payableId))
@@ -505,6 +579,7 @@ public class PaymentService {
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional(readOnly = true)
     public ContributionAmounts contributionsDue(UUID legalEntityId, YearMonth month) {
+        requireScope(CREATE, legalEntityId);
         return hr.contributionsDue(legalEntityId, month);
     }
 
@@ -539,7 +614,7 @@ public class PaymentService {
         for (int i = 0; i < content.lines().size(); i++) {
             Allocation line = content.lines().get(i);
             String field = "lines[" + i + "]";
-            if (!(refund ? CustomerRefundRules.SETTLEABLE : SETTLEABLE_TYPES).contains(line.settleDocType())) {
+            if (!PartnerDebts.accepts(refund ? Side.CUSTOMER_CREDIT : Side.SUPPLIER_DEBT, line.settleDocType())) {
                 violations.add(new FieldViolation(
                         field + ".settleDocType",
                         "Loại chứng từ được đóng chưa hỗ trợ: " + line.settleDocType() + "."));
@@ -621,8 +696,8 @@ public class PaymentService {
     }
 
     /**
-     * Kiểm lại phiếu đã lập: tham chiếu còn dùng được, tài khoản nhận chưa đổi so với bản chụp, và phiếu trả khách không vượt số đang nợ
-     * khách.
+     * Kiểm lại phiếu đã lập: tham chiếu còn dùng được, tài khoản nhận chưa đổi so với bản chụp, và không dòng nào vượt số còn nợ của
+     * khoản nó đóng.
      *
      * @return tài khoản nhận hiện tại, hoặc {@code null} khi chi tiền mặt
      */
@@ -637,9 +712,11 @@ public class PaymentService {
                 partnerId,
                 payment.getPayeeAccountId(),
                 payment.payeeAccount());
-        if (kind == PaymentKind.CUSTOMER_REFUND) {
-            refundRules.requireCovered(payment);
-        }
+        debts.requireCovered(
+                kind == PaymentKind.CUSTOMER_REFUND ? Side.CUSTOMER_CREDIT : Side.SUPPLIER_DEBT,
+                partnerId,
+                payment.requireId(),
+                debtLines(payment));
         return payee;
     }
 
@@ -759,7 +836,8 @@ public class PaymentService {
                 payment.getAmount(),
                 payment.unallocatedAmount(),
                 settled(payment, JOURNAL_VOUCHER),
-                settled(payment, SUPPLIER_INVOICE));
+                settled(payment, SUPPLIER_INVOICE),
+                settled(payment, PartnerBalances.OPEN_ITEM));
     }
 
     /** Dòng đóng chứng từ của một loại: dòng quy tắc chỉ định loại cố định nên mỗi loại một danh sách trong sự kiện. */
@@ -770,8 +848,32 @@ public class PaymentService {
                 .toList();
     }
 
+    private static List<PartnerDebts.Line> debtLines(Payment payment) {
+        return payment.sortedLines().stream()
+                .map(line -> new PartnerDebts.Line(line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
+                .toList();
+    }
+
     static boolean isPositiveVnd(BigDecimal value) {
         return value.signum() > 0 && value.stripTrailingZeros().scale() <= 0;
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "phiếu chi");
+    }
+
+    private Payment readable(UUID id) {
+        Payment payment = find(id);
+        if (!scopes.of(READ).contains(payment.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return payment;
+    }
+
+    private Payment writable(UUID id, String permission) {
+        Payment payment = find(id);
+        requireScope(permission, payment.getOrgUnitId());
+        return payment;
     }
 
     private Payment find(UUID id) {
@@ -787,6 +889,8 @@ public class PaymentService {
         if (payment.getReversalOfId() == null && payment.getStatus() != DocumentStatus.POSTED) {
             if (payment.getKind() == PaymentKind.CUSTOMER_REFUND) {
                 payment.showWarnings(refundRules.warningsOf(payment));
+            } else if (payment.getKind() == PaymentKind.SUPPLIER) {
+                payment.showWarnings(debts.warnings(debtLines(payment)));
             } else if (payment.getKind() == PaymentKind.TAX) {
                 payment.showWarnings(taxRules.warningsOf(payment));
             }

@@ -307,7 +307,7 @@ class BoSungGateIT extends PayrollGateScenario {
         collect(customer2, invoice2, "2026-01-30", "22000000");
         JsonNode credits = ok(Who.ACCOUNTANT, get("/api/payments/customer-credits?customerId=" + customer1));
         assertThat(credits).hasSize(1);
-        assertThat(credits.get(0).get("docId").asString()).isEqualTo(collected3.toString());
+        assertThat(credits.get(0).get("settleDocId").asString()).isEqualTo(collected3.toString());
         assertAmount(credits.get(0), "availableAmount", "1100000");
         UUID repaid = pay(paid(
                 "CUSTOMER_REFUND",

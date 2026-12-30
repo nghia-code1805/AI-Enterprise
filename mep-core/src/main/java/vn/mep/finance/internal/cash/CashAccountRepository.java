@@ -3,18 +3,15 @@ package vn.mep.finance.internal.cash;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 /** Quỹ của tenant hiện tại. Gọi trong transaction của service. */
-public interface CashAccountRepository extends JpaRepository<CashAccount, UUID> {
+public interface CashAccountRepository extends JpaRepository<CashAccount, UUID>, JpaSpecificationExecutor<CashAccount> {
 
     boolean existsByCodeIgnoreCase(String code);
-
-    Page<CashAccount> findByStatus(CashAccountStatus status, Pageable pageable);
 
     /** Nạp và khóa dòng (FOR UPDATE): sửa, ngừng dùng quỹ xếp hàng với chứng từ đang chọn quỹ. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

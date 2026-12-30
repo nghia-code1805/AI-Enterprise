@@ -19,13 +19,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.FinanceLocks;
-import vn.mep.finance.internal.cash.CashAccountRepository;
+import vn.mep.finance.internal.cash.CashScopes;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Sao kê ngân hàng và đối chiếu (ADR 0037): nhập sao kê của một tài khoản ngân hàng, khớp từng dòng với phiếu thu (tiền vào) hoặc
@@ -37,12 +38,17 @@ public class BankStatementService {
 
     static final String TOPIC = "fin.bank_statement";
 
+    private static final String READ = "finance.bank-statement:read";
+    private static final String CREATE = "finance.bank-statement:create";
+    private static final String UPDATE = "finance.bank-statement:update";
+    private static final String CASH_ACCOUNT = "cashAccountId";
+
     private static final int SUGGESTION_LIMIT = 10;
 
     private final BankStatementImporter importer;
     private final BankStatementRepository statements;
     private final BankStatementLineRepository lines;
-    private final CashAccountRepository cashAccounts;
+    private final CashScopes scopes;
     private final FinanceLocks locks;
     private final MatchableDocuments documents;
     private final PlatformApi platform;
@@ -53,7 +59,7 @@ public class BankStatementService {
             BankStatementImporter importer,
             BankStatementRepository statements,
             BankStatementLineRepository lines,
-            CashAccountRepository cashAccounts,
+            CashScopes scopes,
             FinanceLocks locks,
             MatchableDocuments documents,
             PlatformApi platform,
@@ -62,7 +68,7 @@ public class BankStatementService {
         this.importer = importer;
         this.statements = statements;
         this.lines = lines;
-        this.cashAccounts = cashAccounts;
+        this.scopes = scopes;
         this.locks = locks;
         this.documents = documents;
         this.platform = platform;
@@ -82,21 +88,33 @@ public class BankStatementService {
     @PreAuthorize("hasAuthority('finance.bank-statement:read')")
     @Transactional(readOnly = true)
     public Page<BankStatement> page(@Nullable UUID cashAccountId, Pageable pageable) {
-        return cashAccountId == null
-                ? statements.findAll(pageable)
-                : statements.findByCashAccountId(cashAccountId, pageable);
+        return statements.findAll(
+                scopes.<BankStatement>in(READ, CASH_ACCOUNT).and(TextSearch.equal(CASH_ACCOUNT, cashAccountId)),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('finance.bank-statement:read')")
     @Transactional(readOnly = true)
     public BankStatement get(UUID id) {
-        return statements.findById(id).orElseThrow(() -> notFound("sao kê", id));
+        return statements
+                .findById(id)
+                .filter(statement ->
+                        scopes.visible(READ, statement.getCashAccountId()).isPresent())
+                .orElseThrow(() -> notFound("sao kê", id));
+    }
+
+    /** Nạp để đối chiếu: quyền sửa phải có hiệu lực ở đơn vị giữ quỹ. */
+    BankStatement writable(UUID id) {
+        BankStatement statement = statements.findById(id).orElseThrow(() -> notFound("sao kê", id));
+        scopes.requireWrite(UPDATE, statement.getCashAccountId());
+        return statement;
     }
 
     /** Số dòng theo trạng thái đối chiếu của sao kê {@code id}. */
     @PreAuthorize("hasAuthority('finance.bank-statement:read')")
     @Transactional(readOnly = true)
     public StatusCounts counts(UUID id) {
+        get(id);
         Map<BankMatchStatus, Long> byStatus = new EnumMap<>(BankMatchStatus.class);
         for (Object[] row : lines.countByStatus(id)) {
             byStatus.put((BankMatchStatus) row[0], (Long) row[1]);
@@ -119,6 +137,7 @@ public class BankStatementService {
     @PreAuthorize("hasAuthority('finance.bank-statement:read')")
     @Transactional(readOnly = true)
     public BankStatementLine line(UUID statementId, UUID lineId) {
+        get(statementId);
         return lines.findByIdAndStatementId(lineId, statementId).orElseThrow(() -> notFound("dòng sao kê", lineId));
     }
 
@@ -132,6 +151,7 @@ public class BankStatementService {
     @PreAuthorize("hasAuthority('finance.bank-statement:create')")
     @Transactional
     public BankStatement importStatement(BankStatementImport request) {
+        scopes.requireWrite(CREATE, request.cashAccountId());
         return importer.importStatement(request);
     }
 
@@ -188,7 +208,7 @@ public class BankStatementService {
     @Transactional
     public BankStatementLine match(UUID statementId, UUID lineId, long expectedVersion, UUID docId) {
         locks.lock(FinanceLocks.BANK_SETTLEMENT);
-        BankStatement statement = get(statementId);
+        BankStatement statement = writable(statementId);
         List<BankMatchDocType> readable = readableTypes(lines.findByIdAndStatementId(lineId, statementId)
                 .orElseThrow(() -> notFound("dòng sao kê", lineId))
                 .getDirection());
@@ -228,7 +248,7 @@ public class BankStatementService {
                     "Lý do bỏ qua không hợp lệ.",
                     List.of(new FieldViolation("reason", "Lý do phải dài từ 10 đến 500 ký tự.")));
         }
-        get(statementId);
+        writable(statementId);
         BankStatementLine line = lockedLine(statementId, lineId, expectedVersion);
         requireUnmatched(line, "bỏ qua");
         line.ignore(reason, CurrentUser.require().userId(), Instant.now(clock));
@@ -245,7 +265,7 @@ public class BankStatementService {
     @PreAuthorize("hasAuthority('finance.bank-statement:update')")
     @Transactional
     public BankStatementLine reset(UUID statementId, UUID lineId, long expectedVersion) {
-        get(statementId);
+        writable(statementId);
         BankStatementLine line = lockedLine(statementId, lineId, expectedVersion);
         if (line.getMatchStatus() == BankMatchStatus.UNMATCHED) {
             throw new BusinessException(FinanceErrorCode.MATCH_INVALID, "Dòng sao kê chưa được khớp hay bỏ qua");

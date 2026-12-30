@@ -91,11 +91,11 @@ class CustomerRefundIT extends BankStatementTestSupport {
         mvc.perform(get(PAYMENTS + "/customer-credits?customerId=" + company.customer())
                         .with(company.asPaymentMaker()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].docType").value("RECEIPT"))
+                .andExpect(jsonPath("$[0].settleDocType").value("RECEIPT"))
                 .andExpect(jsonPath("$[0].docNo").value("PT-2026-000001"))
                 .andExpect(jsonPath("$[0].heldAmount").value("10000000"))
                 .andExpect(jsonPath("$[0].availableAmount").value("0"))
-                .andExpect(jsonPath("$[1].docId").value(tl1.toString()))
+                .andExpect(jsonPath("$[1].settleDocId").value(tl1.toString()))
                 .andExpect(jsonPath("$[1].openAmount").value("22000000"))
                 .andExpect(jsonPath("$[1].heldAmount").value("15000000"))
                 .andExpect(jsonPath("$[1].availableAmount").value("7000000"));

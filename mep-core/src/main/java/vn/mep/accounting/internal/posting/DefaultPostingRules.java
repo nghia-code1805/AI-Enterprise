@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.accounting.internal.gl.PartnerType;
+import vn.mep.finance.PartnerBalances;
 import vn.mep.platform.kernel.TenantInitializer;
 
 /**
@@ -58,6 +59,17 @@ class DefaultPostingRules implements TenantInitializer {
                             PostingSide.CREDIT,
                             "131",
                             null,
+                            "line.amount",
+                            "openItemLines",
+                            PartnerType.CUSTOMER,
+                            "customerId",
+                            null,
+                            PartnerBalances.OPEN_ITEM,
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "131",
+                            null,
                             "unallocatedAmount",
                             null,
                             PartnerType.CUSTOMER,
@@ -92,6 +104,17 @@ class DefaultPostingRules implements TenantInitializer {
                             "supplierId",
                             null,
                             "SUPPLIER_INVOICE",
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.DEBIT,
+                            "331",
+                            null,
+                            "line.amount",
+                            "openItemLines",
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null,
+                            PartnerBalances.OPEN_ITEM,
                             "line.settleDocId"),
                     new PostingRuleLineSpec(
                             PostingSide.DEBIT,
@@ -313,6 +336,17 @@ class DefaultPostingRules implements TenantInitializer {
                             PostingSide.CREDIT,
                             "331",
                             null,
+                            "line.amount",
+                            "openItemLines",
+                            PartnerType.SUPPLIER,
+                            "supplierId",
+                            null,
+                            PartnerBalances.OPEN_ITEM,
+                            "line.settleDocId"),
+                    new PostingRuleLineSpec(
+                            PostingSide.CREDIT,
+                            "331",
+                            null,
                             "unallocatedAmount",
                             null,
                             PartnerType.SUPPLIER,
@@ -372,11 +406,11 @@ class DefaultPostingRules implements TenantInitializer {
                             "131",
                             null,
                             "line.amount",
-                            "openingLines",
+                            "openItemLines",
                             PartnerType.CUSTOMER,
                             "customerId",
                             null,
-                            "OPENING_BALANCE",
+                            PartnerBalances.OPEN_ITEM,
                             "line.settleDocId"),
                     new PostingRuleLineSpec(
                             PostingSide.CREDIT, null, "cashAccountCode", "amount", null, null, null, null)));

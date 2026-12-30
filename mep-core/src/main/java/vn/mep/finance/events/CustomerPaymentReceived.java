@@ -28,6 +28,7 @@ import vn.mep.platform.kernel.PostableEvent;
  * @param unallocatedAmount phần chưa phân bổ vào chứng từ nào
  * @param journalVoucherLines các phiếu kế toán (công nợ nhập tay) được đóng
  * @param salesInvoiceLines các hóa đơn bán được đóng
+ * @param openItemLines   các khoản công nợ mở được chỉ đích danh (nợ đầu kỳ, ghi tăng tài sản, chi phí chờ phân bổ)
  */
 public record CustomerPaymentReceived(
         String documentType,
@@ -41,7 +42,8 @@ public record CustomerPaymentReceived(
         BigDecimal amount,
         BigDecimal unallocatedAmount,
         List<SettledLine> journalVoucherLines,
-        List<SettledLine> salesInvoiceLines)
+        List<SettledLine> salesInvoiceLines,
+        List<SettledLine> openItemLines)
         implements PostableEvent {
 
     /** Loại chứng từ nguồn của sự kiện (khóa của bộ cấp số, luồng duyệt và cổng {@code DocumentPostingTarget}). */

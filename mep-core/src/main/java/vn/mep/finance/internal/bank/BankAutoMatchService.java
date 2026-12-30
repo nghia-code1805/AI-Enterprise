@@ -24,8 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.mep.finance.internal.FinanceLocks;
 import vn.mep.finance.internal.bank.MatchableDocuments.Document;
 import vn.mep.platform.PlatformApi;
-import vn.mep.platform.kernel.BusinessException;
-import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.CurrentUser;
 
 /**
@@ -35,7 +33,7 @@ import vn.mep.platform.kernel.CurrentUser;
 @Service
 public class BankAutoMatchService {
 
-    private final BankStatementRepository statements;
+    private final BankStatementService statements;
     private final BankStatementLineRepository lines;
     private final MatchableDocuments documents;
     private final FinanceLocks locks;
@@ -43,7 +41,7 @@ public class BankAutoMatchService {
     private final Clock clock;
 
     BankAutoMatchService(
-            BankStatementRepository statements,
+            BankStatementService statements,
             BankStatementLineRepository lines,
             MatchableDocuments documents,
             FinanceLocks locks,
@@ -73,10 +71,7 @@ public class BankAutoMatchService {
     @Transactional
     public Result autoMatch(UUID statementId) {
         locks.lock(FinanceLocks.BANK_SETTLEMENT);
-        BankStatement statement = statements
-                .findById(statementId)
-                .orElseThrow(
-                        () -> new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy sao kê " + statementId));
+        BankStatement statement = statements.writable(statementId);
         List<BankStatementLine> open = lines.findUnmatchedForUpdate(statementId);
         Map<BankStatementLine, AutoMatchReason> remaining =
                 new TreeMap<>(Comparator.comparingInt(BankStatementLine::getLineNo));

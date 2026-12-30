@@ -120,8 +120,8 @@ abstract class InvoiceReplacementTestSupport extends SalesInvoicingTestSupport {
                 .requireId();
     }
 
-    /** Phiếu thu nháp chỉ đích danh một hóa đơn. */
-    protected UUID receiptDraft(Company c, UUID cash, LocalDate day, UUID invoice, String amount) {
+    /** Phiếu thu nháp chỉ đích danh một hóa đơn; {@code invoice} trống là tiền trả trước. */
+    protected UUID receiptDraft(Company c, UUID cash, LocalDate day, @Nullable UUID invoice, String amount) {
         return as(
                         c,
                         c.maker(),
@@ -136,8 +136,10 @@ abstract class InvoiceReplacementTestSupport extends SalesInvoicingTestSupport {
                                 new BigDecimal(amount),
                                 "Thu tiền hóa đơn",
                                 null,
-                                List.of(new ReceiptService.Allocation(
-                                        "SALES_INVOICE", invoice, new BigDecimal(amount))),
+                                invoice == null
+                                        ? List.of()
+                                        : List.of(new ReceiptService.Allocation(
+                                                "SALES_INVOICE", invoice, new BigDecimal(amount))),
                                 List.of())),
                         TREASURER)
                 .requireId();
@@ -149,7 +151,7 @@ abstract class InvoiceReplacementTestSupport extends SalesInvoicingTestSupport {
         processor.processBatch();
     }
 
-    protected UUID received(Company c, UUID cash, LocalDate day, UUID invoice, String amount) {
+    protected UUID received(Company c, UUID cash, LocalDate day, @Nullable UUID invoice, String amount) {
         UUID receipt = receiptDraft(c, cash, day, invoice, amount);
         receiptPosted(c, receipt);
         return receipt;

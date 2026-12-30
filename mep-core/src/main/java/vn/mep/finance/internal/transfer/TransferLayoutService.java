@@ -12,6 +12,7 @@ import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.cash.CashAccount;
 import vn.mep.finance.internal.cash.CashAccountRepository;
 import vn.mep.finance.internal.cash.CashKind;
+import vn.mep.finance.internal.cash.CashScopes;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
@@ -29,11 +30,17 @@ public class TransferLayoutService {
 
     private final TransferLayoutRepository layouts;
     private final CashAccountRepository cashAccounts;
+    private final CashScopes scopes;
     private final PlatformApi platform;
 
-    TransferLayoutService(TransferLayoutRepository layouts, CashAccountRepository cashAccounts, PlatformApi platform) {
+    TransferLayoutService(
+            TransferLayoutRepository layouts,
+            CashAccountRepository cashAccounts,
+            CashScopes scopes,
+            PlatformApi platform) {
         this.layouts = layouts;
         this.cashAccounts = cashAccounts;
+        this.scopes = scopes;
         this.platform = platform;
     }
 
@@ -43,7 +50,8 @@ public class TransferLayoutService {
     @PreAuthorize("hasAuthority('finance.cash-account:read')")
     @Transactional(readOnly = true)
     public Declared get(UUID cashAccountId) {
-        requireBank(cashAccounts.findById(cashAccountId).orElseThrow(() -> notFound(cashAccountId)));
+        requireBank(
+                scopes.visible("finance.cash-account:read", cashAccountId).orElseThrow(() -> notFound(cashAccountId)));
         return layouts.findByCashAccountId(cashAccountId)
                 .map(TransferLayoutService::declared)
                 .orElse(new Declared(TransferFormat.DEFAULT, 0));
@@ -57,6 +65,7 @@ public class TransferLayoutService {
     @PreAuthorize("hasAuthority('finance.cash-account:update')")
     @Transactional
     public Declared change(UUID cashAccountId, long expectedRevision, TransferFormat format) {
+        scopes.requireWrite("finance.cash-account:update", cashAccountId);
         // Khóa quỹ: hai người cùng khai lần đầu thì người sau thấy mẫu của người trước.
         requireBank(cashAccounts.findForUpdate(cashAccountId).orElseThrow(() -> notFound(cashAccountId)));
         requireValid(format);

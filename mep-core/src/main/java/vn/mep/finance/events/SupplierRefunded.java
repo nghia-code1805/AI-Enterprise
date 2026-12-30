@@ -14,6 +14,7 @@ import vn.mep.platform.kernel.PostableEvent;
  *
  * @param documentType    {@link CustomerPaymentReceived#DOCUMENT_TYPE}: cùng loại chứng từ phiếu thu
  * @param cashAccountCode số hiệu tài khoản sổ cái của quỹ
+ * @param openItemLines   các khoản công nợ mở được chỉ đích danh (tiền trả trước, số dư đầu kỳ)
  */
 public record SupplierRefunded(
         String documentType,
@@ -26,7 +27,8 @@ public record SupplierRefunded(
         String cashAccountCode,
         BigDecimal amount,
         BigDecimal unallocatedAmount,
-        List<CustomerPaymentReceived.SettledLine> creditNoteLines)
+        List<CustomerPaymentReceived.SettledLine> creditNoteLines,
+        List<CustomerPaymentReceived.SettledLine> openItemLines)
         implements PostableEvent {
 
     public static final String EVENT_TYPE = "fin.SupplierRefunded";
@@ -35,5 +37,6 @@ public record SupplierRefunded(
 
     public SupplierRefunded {
         creditNoteLines = List.copyOf(creditNoteLines);
+        openItemLines = List.copyOf(openItemLines);
     }
 }
