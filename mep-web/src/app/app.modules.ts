@@ -51,7 +51,17 @@ export const MODULE_CATALOG = [
     pages: [{ path: 'orders', label: 'Đơn bán', permission: 'sales.order:read' }],
   },
   { code: 'purchasing', label: 'Mua hàng', icon: 'pi pi-shopping-bag', phase: 2 },
-  { code: 'inventory', label: 'Kho', icon: 'pi pi-box', phase: 2 },
+  {
+    code: 'inventory',
+    label: 'Kho',
+    icon: 'pi pi-box',
+    phase: 2,
+    pages: [
+      { path: 'work', label: 'Việc của kho', permission: 'inventory.stock-move:create' },
+      { path: 'moves', label: 'Phiếu kho', permission: 'inventory.stock-move:read' },
+      { path: 'balances', label: 'Tồn kho', permission: 'inventory.stock-balance:read' },
+    ],
+  },
   { code: 'manufacturing', label: 'Sản xuất', icon: 'pi pi-wrench', phase: 3 },
   { code: 'quality', label: 'Chất lượng', icon: 'pi pi-verified', phase: 3 },
   { code: 'hr', label: 'Nhân sự', icon: 'pi pi-users', phase: 4 },

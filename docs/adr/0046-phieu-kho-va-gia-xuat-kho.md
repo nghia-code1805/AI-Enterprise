@@ -94,3 +94,9 @@ Phương án đã loại: dùng phiếu chuyển kho với kho đi trùng kho đ
 5. **Số lượng tồn xem được ở mọi kho**, để người bán biết kho tổng còn hàng không. Giá trị tồn vẫn cần `inventory.cost:read`.
 6. **Kiểm kê:** người giữ `inventory.stock-count:create` thấy đơn giá do phiếu kiểm kê tự nhập cho hàng thừa. Trước đây ô này bị ẩn nên lần lưu sau xóa mất nó. Giá trị chênh lệch vẫn ẩn.
 7. **Phiếu cũ** được migration điền đơn vị liên quan một lần, cho mọi doanh nghiệp. Migration tạm tắt RLS bắt buộc và trigger khóa phiếu đã ghi sổ trong chính transaction của nó. Cột mới không nằm trong mã băm nên việc kiểm toàn vẹn chứng từ không bị ảnh hưởng.
+
+## Cập nhật 2026-12-30: phần lõi cho màn hình phiếu kho (giao diện C2, LO-37)
+
+1. **`GET /api/stock-moves/source-draft`** (`inventory.stock-move:create`) trả phần còn lại của một chứng từ nguồn để dựng phiếu, kèm ô nên cất và các phiếu đang làm dở của chứng từ đó. Đường này không ghi gì, không khóa dòng và không có giá. Lúc trình và lúc xác nhận, lõi vẫn kiểm lại như cũ.
+2. **Hạn dùng và ngày sản xuất của lô** sửa được khi lô mới chỉ nằm trên chính bản nháp đang lưu. Lô đã có ở phiếu khác thì hai ngày này không đổi.
+3. **Tồn kho** trả thêm đơn vị cơ sở; tồn theo ô trả thêm số lô và hạn dùng. Dòng phiếu trả hai ngày của lô, phiếu gốc trả id của phiếu đảo.

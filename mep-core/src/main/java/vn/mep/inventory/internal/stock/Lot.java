@@ -15,7 +15,7 @@ import vn.mep.platform.kernel.TenantEntity;
 
 /**
  * Lô hoặc serial của mặt hàng (ADR 0046): tạo khi lưu dòng phiếu nhập mang số lô mới; số lô không phân biệt hoa thường trong
- * một mặt hàng và không đổi; không xóa. Serial là lô có tồn 0 hoặc 1.
+ * một mặt hàng và không đổi; không xóa. Hạn dùng và ngày sản xuất chỉ sửa được khi lô chưa vào kho ({@link Lots#correctDates}). Serial là lô có tồn 0 hoặc 1.
  */
 @Entity
 @Table(schema = "inv", name = "lot")
@@ -32,10 +32,10 @@ public class Lot extends TenantEntity {
     @Column(name = "lot_no", nullable = false, updatable = false, length = 100)
     private String lotNo;
 
-    @Column(name = "expiry_date", updatable = false)
+    @Column(name = "expiry_date")
     private @Nullable LocalDate expiryDate;
 
-    @Column(name = "manufactured_on", updatable = false)
+    @Column(name = "manufactured_on")
     private @Nullable LocalDate manufacturedOn;
 
     protected Lot() {
@@ -78,6 +78,11 @@ public class Lot extends TenantEntity {
 
     public @Nullable LocalDate getManufacturedOn() {
         return manufacturedOn;
+    }
+
+    void changeDates(@Nullable LocalDate expiryDate, @Nullable LocalDate manufacturedOn) {
+        this.expiryDate = expiryDate;
+        this.manufacturedOn = manufacturedOn;
     }
 
     public boolean isSerial() {

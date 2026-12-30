@@ -1,6 +1,9 @@
 package vn.mep.inventory.internal.stock;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +36,31 @@ public class Lots {
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Lot> find(UUID itemId, String lotNo) {
         return lots.findByItemAndNo(itemId, lotNo.strip());
+    }
+
+    /** Các lô theo id, để hiện số lô và hạn dùng. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, Lot> byIds(Collection<UUID> lotIds) {
+        Map<UUID, Lot> found = new HashMap<>();
+        lots.findAllById(lotIds).forEach(lot -> found.put(lot.requireId(), lot));
+        return found;
+    }
+
+    /**
+     * Sửa hạn dùng, ngày sản xuất của lô mà chỉ phiếu {@code moveId} đang dùng. Lô được tạo ngay khi lưu phiếu nhập nháp, nên gõ nhầm ngày
+     * thì phải sửa lại được trước khi hàng vào kho.
+     *
+     * @param moveId phiếu nháp đang lưu; trống khi phiếu chưa có
+     * @return {@code false} khi lô đã có ở nơi khác: ngày giữ nguyên
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean correctDates(
+            Lot lot, @Nullable UUID moveId, @Nullable LocalDate expiryDate, @Nullable LocalDate manufacturedOn) {
+        if (lots.countUses(lot.requireId(), moveId == null ? new UUID(0, 0) : moveId) > 0) {
+            return false;
+        }
+        lot.changeDates(expiryDate, manufacturedOn);
+        return true;
     }
 
     /** Lô theo số, tạo mới khi chưa có. */

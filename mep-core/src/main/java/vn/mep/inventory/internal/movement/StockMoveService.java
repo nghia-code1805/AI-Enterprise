@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -325,7 +326,7 @@ public class StockMoveService {
                 warehouses.from().orgUnitId(),
                 "kho " + warehouses.from().code());
         List<StockMoveLine.Content> lines =
-                resolveLines(moveType, input.docDate(), warehouses, null, input.lines(), violations);
+                resolveLines(null, moveType, input.docDate(), warehouses, null, input.lines(), violations);
         throwIfAny(violations);
         StockMove move = StockMove.create(
                 new StockMove.Header(
@@ -373,7 +374,7 @@ public class StockMoveService {
                         .toList()
                 : input.lines();
         List<StockMoveLine.Content> lines =
-                resolveLines(moveType, input.docDate(), warehouses, draft, requested, violations);
+                resolveLines(null, moveType, input.docDate(), warehouses, draft, requested, violations);
         throwIfAny(violations);
         StockMove move = StockMove.create(
                 new StockMove.Header(
@@ -432,7 +433,7 @@ public class StockMoveService {
         requireAuthorScope(
                 UPDATE, warehouses.from().orgUnitId(), draft == null ? null : relatedUnit, warehouses.from());
         List<StockMoveLine.Content> lines =
-                resolveLines(move.getMoveType(), input.docDate(), warehouses, draft, input.lines(), violations);
+                resolveLines(id, move.getMoveType(), input.docDate(), warehouses, draft, input.lines(), violations);
         throwIfAny(violations);
         move.changeHeader(
                 warehouses.from().orgUnitId(),
@@ -669,18 +670,47 @@ public class StockMoveService {
                 LotDeviation::lineId);
     }
 
-    /** Số lô theo id của các dòng, cho phản hồi. */
+    /** Phiếu đảo (ở mọi trạng thái) của phiếu đã ghi sổ; trống khi chưa có. */
     @PreAuthorize("hasAuthority('inventory.stock-move:read')")
     @Transactional(readOnly = true)
-    public Map<UUID, String> lotNumbers(StockMove move) {
-        Map<UUID, String> numbers = new HashMap<>();
-        for (StockMoveLine line : move.sortedLines()) {
-            UUID lotId = line.getLotId();
-            if (lotId != null && !numbers.containsKey(lotId)) {
-                lots.byId(lotId).ifPresent(lot -> numbers.put(lotId, lot.getLotNo()));
-            }
-        }
-        return numbers;
+    public Optional<UUID> reversalOf(StockMove move) {
+        return move.getStatus() == DocumentStatus.POSTED && !move.isReversal()
+                ? moves.findByReversalOfId(move.requireId()).map(StockMove::requireId)
+                : Optional.empty();
+    }
+
+    /** Phần còn lại của chứng từ nguồn, để điền sẵn phiếu sắp lập, và các phiếu đang làm dở cho chính nó. */
+    public record SourceRemainder(StockMoveSource source, SourceDraft draft, List<StockMove> unfinished) {}
+
+    /**
+     * Đọc chứng từ nguồn trước khi lập phiếu. Transaction không khai chỉ đọc vì nguồn tra danh mục bằng khóa chia sẻ.
+     *
+     * @throws BusinessException {@code SOURCE_UNAVAILABLE}, {@code FORBIDDEN} (không lập được phiếu cho chứng từ này), lỗi của nguồn
+     */
+    @PreAuthorize("hasAuthority('inventory.stock-move:create')")
+    @Transactional
+    public SourceRemainder remainder(String sourceDocType, UUID sourceDocId, @Nullable MoveType moveType) {
+        StockMoveSource source = sources.require(sourceDocType, moveType);
+        SourceDraft draft = source.draft(sourceDocId);
+        WarehouseInfo warehouse = masterData.warehouse(draft.warehouseId()).orElseThrow();
+        requireAuthorScope(CREATE, warehouse.orgUnitId(), originUnit(draft), warehouse);
+        return new SourceRemainder(
+                source,
+                draft,
+                moves.findUnfinished(List.of(sourceDocId)).stream()
+                        .filter(move -> move.getMoveType() == source.moveType())
+                        .toList());
+    }
+
+    /** Các lô của phiếu theo id, cho phản hồi. */
+    @PreAuthorize("hasAuthority('inventory.stock-move:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, Lot> lotsOf(StockMove move) {
+        return lots.byIds(move.sortedLines().stream()
+                .map(StockMoveLine::getLotId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
     }
 
     private record Warehouses(WarehouseInfo from, @Nullable WarehouseInfo to) {}
@@ -741,6 +771,7 @@ public class StockMoveService {
      * cùng).
      */
     private List<StockMoveLine.Content> resolveLines(
+            @Nullable UUID moveId,
             MoveType moveType,
             LocalDate docDate,
             Warehouses warehouses,
@@ -762,9 +793,18 @@ public class StockMoveService {
             }
         }
         List<StockMoveLine.Content> result = new ArrayList<>();
+        SavedLots savedLots = new SavedLots(moveId, new HashSet<>());
         for (int i = 0; i < inputs.size(); i++) {
             StockMoveLine.Content content = resolveLine(
-                    "lines[" + i + "].", moveType, docDate, warehouses, draft, sourceLines, inputs.get(i), violations);
+                    "lines[" + i + "].",
+                    moveType,
+                    docDate,
+                    warehouses,
+                    draft,
+                    sourceLines,
+                    inputs.get(i),
+                    savedLots,
+                    violations);
             if (content != null) {
                 result.add(content);
             }
@@ -780,6 +820,7 @@ public class StockMoveService {
             @Nullable SourceDraft draft,
             Map<UUID, SourceDraft.Line> sourceLines,
             LineInput input,
+            SavedLots savedLots,
             List<FieldViolation> violations) {
         MoveDirection direction = moveType.direction();
         int before = violations.size();
@@ -889,7 +930,14 @@ public class StockMoveService {
         }
         SourceDraft.Line fromSource = sourceLineId == null ? null : sourceLines.get(sourceLineId);
         UUID lotId = resolveLot(
-                path, direction, item, baseQuantity, input, fromSource == null ? null : fromSource.lotId(), violations);
+                path,
+                direction,
+                item,
+                baseQuantity,
+                input,
+                fromSource == null ? null : fromSource.lotId(),
+                savedLots,
+                violations);
         OverheadUse overhead = input.overhead();
         if (overhead == null && moveType == MoveType.OVERHEAD && sourceLineId != null) {
             overhead = suggestedUse(sourceLines.get(sourceLineId));
@@ -1047,6 +1095,9 @@ public class StockMoveService {
         return account.startsWith("627") || account.startsWith("641") || account.startsWith("642");
     }
 
+    /** Phiếu đang lưu (trống khi lập mới) và các lô mà những dòng trước của nó đã dùng. */
+    private record SavedLots(@Nullable UUID moveId, Set<UUID> used) {}
+
     private @Nullable UUID resolveLot(
             String path,
             MoveDirection direction,
@@ -1054,6 +1105,7 @@ public class StockMoveService {
             BigDecimal baseQuantity,
             LineInput input,
             @Nullable UUID requiredLot,
+            SavedLots savedLots,
             List<FieldViolation> violations) {
         String lotNo = blankToNull(input.lotNo());
         if (item.tracking() == ItemTracking.NONE) {
@@ -1091,8 +1143,16 @@ public class StockMoveService {
             Lot lot = existing.get();
             LocalDate expiry = input.expiryDate();
             LocalDate manufactured = input.manufacturedOn();
-            if ((expiry != null && !expiry.equals(lot.getExpiryDate()))
-                    || (manufactured != null && !manufactured.equals(lot.getManufacturedOn()))) {
+            boolean firstUse = savedLots.used().add(lot.requireId());
+            boolean differs = (expiry != null && !expiry.equals(lot.getExpiryDate()))
+                    || (manufactured != null && !manufactured.equals(lot.getManufacturedOn()));
+            if (differs
+                    && !(firstUse
+                            && lots.correctDates(
+                                    lot,
+                                    savedLots.moveId(),
+                                    expiry == null ? lot.getExpiryDate() : expiry,
+                                    manufactured == null ? lot.getManufacturedOn() : manufactured))) {
                 violations.add(new FieldViolation(path + "expiryDate", "Lô " + lotNo + " đã có với ngày khác."));
                 return null;
             }
@@ -1103,8 +1163,10 @@ public class StockMoveService {
                     new FieldViolation(path + "expiryDate", "Mặt hàng " + item.code() + " cần hạn dùng của lô."));
             return null;
         }
-        return lots.findOrCreate(item.id(), item.tracking(), lotNo, input.expiryDate(), input.manufacturedOn())
+        UUID created = lots.findOrCreate(item.id(), item.tracking(), lotNo, input.expiryDate(), input.manufacturedOn())
                 .requireId();
+        savedLots.used().add(created);
+        return created;
     }
 
     private void checkLocation(

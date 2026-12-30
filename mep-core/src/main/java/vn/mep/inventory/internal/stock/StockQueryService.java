@@ -1,5 +1,6 @@
 package vn.mep.inventory.internal.stock;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -121,6 +122,24 @@ public class StockQueryService {
                 .limit(page.size())
                 .toList();
         return new PageImpl<>(content, PageRequest.of(page.page(), page.size()), total);
+    }
+
+    /** Đơn vị cơ sở của các mặt hàng trên một trang tồn: số lượng tồn luôn theo đơn vị này. */
+    @PreAuthorize("hasAuthority('inventory.stock-balance:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID> baseUoms(Collection<UUID> itemIds) {
+        Map<UUID, UUID> uoms = new HashMap<>();
+        masterData.items(itemIds).forEach((id, item) -> uoms.put(id, item.baseUomId()));
+        return uoms;
+    }
+
+    /** Các lô trên một trang tồn. */
+    @PreAuthorize("hasAuthority('inventory.stock-balance:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, Lot> lotsOf(Collection<UUID> lotIds) {
+        Map<UUID, Lot> found = new HashMap<>();
+        lots.findAllById(lotIds).forEach(lot -> found.put(lot.requireId(), lot));
+        return found;
     }
 
     @PreAuthorize("hasAuthority('inventory.stock-move:read')")

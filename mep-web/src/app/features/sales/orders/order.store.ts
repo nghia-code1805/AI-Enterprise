@@ -13,7 +13,7 @@ import type {
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withDocument, withPagedList } from '@core/state';
 import { signalStore, withMethods } from '@ngrx/signals';
-import { isIsoDate, monthEnd, monthStart, vietnamToday } from '@shared/dates';
+import { isIsoDate, recentRange } from '@shared/dates';
 import { isDocumentStatus } from '@shared/document';
 import { map, Observable } from 'rxjs';
 
@@ -28,18 +28,6 @@ export interface OrderFilter {
   customerId?: string;
 }
 
-/** Từ đầu tháng trước tới cuối tháng này. */
-export function defaultRange(): { from: string; to: string } {
-  const today = vietnamToday();
-  return { from: monthStart(today, -1), to: monthEnd(today) };
-}
-
-/** Mười hai tháng gần đây, tính cả tháng này. */
-export function lastYear(): { from: string; to: string } {
-  const today = vietnamToday();
-  return { from: monthStart(today, -11), to: monthEnd(today) };
-}
-
 /** Danh sách đơn bán; bộ lọc, trang và thứ tự nằm trên địa chỉ trang. Khoảng ngày luôn có vì lõi bắt buộc. */
 export const OrderListStore = signalStore(
   withPagedList<SalesOrderSummaryView, OrderFilter>(() => {
@@ -51,7 +39,7 @@ export const OrderListStore = signalStore(
         filterKeys: ['from', 'to', 'q', 'status', 'customerId'],
         sorts: ['docDate', 'docNo', 'createdAt'],
         readFilter: ({ from, to, q, status, customerId }) => {
-          const range = defaultRange();
+          const range = recentRange();
           return {
             from: isIsoDate(from) ? from : range.from,
             to: isIsoDate(to) ? to : range.to,

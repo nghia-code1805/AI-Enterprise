@@ -4,9 +4,9 @@ import type { DocumentApproval, SalesOrderLineView, SalesOrderSummaryView, Sales
 import { IDEMPOTENCY_KEY } from '@core/http';
 import { MfaGate } from '@core/session';
 import { ME, Screen } from '@core/testing/screen';
+import { lastYear, recentRange } from '@shared/dates';
 import { provideMepUi } from '@ui';
 import { SALES_ROUTES } from '../sales.routes';
-import { defaultRange, lastYear } from './order.store';
 
 const ORDER = '/api/sales-orders/d1';
 const APPROVAL = '/api/documents/SALES_ORDER/d1/approval';
@@ -136,7 +136,7 @@ describe('màn hình đơn bán', () => {
     it('mở ra theo khoảng ngày mặc định; bản nháp hiện "Chưa có số" và vẫn mở được', async () => {
       await screen.open('/sales/orders');
       const list = screen.request('GET', '/api/sales-orders');
-      const { from, to } = defaultRange();
+      const { from, to } = recentRange();
       expect(list.request.params.get('from')).toBe(from);
       expect(list.request.params.get('to')).toBe(to);
       expect(list.request.params.get('sort')).toBe('docDate,desc');
@@ -150,7 +150,7 @@ describe('màn hình đơn bán', () => {
     it('giá trị lạ trên địa chỉ trang bị bỏ, không gửi sang lõi', async () => {
       await screen.open('/sales/orders?from=2026-02-31&status=LA&customerId=1%27%20or&q=ghe');
       const { params } = screen.request('GET', '/api/sales-orders').request;
-      expect(params.get('from')).toBe(defaultRange().from);
+      expect(params.get('from')).toBe(recentRange().from);
       expect(params.has('status')).toBe(false);
       expect(params.has('customerId')).toBe(false);
       expect(params.get('q')).toBe('ghe');
@@ -168,7 +168,7 @@ describe('màn hình đơn bán', () => {
       await screen.click('Bỏ lọc');
       const back = screen.request('GET', '/api/sales-orders');
       expect(back.request.params.has('q')).toBe(false);
-      expect(back.request.params.get('from')).toBe(defaultRange().from);
+      expect(back.request.params.get('from')).toBe(recentRange().from);
     });
   });
 

@@ -134,7 +134,7 @@ test('đơn bán: lập bằng bàn phím, trả về, sửa, duyệt, phạm vi
     await expect(manager.locator('mep-document-status')).toContainText('Nháp');
   });
 
-  await test.step('Nhân viên thấy ở mục bị trả về, sửa rồi gửi lại; một trưởng phòng khác duyệt, đơn có số', async () => {
+  await test.step('Nhân viên thấy ở mục bị trả về, sửa rồi gửi lại; trưởng phòng duyệt, đơn có số', async () => {
     await seller.goto('/');
     const row = seller.getByTestId('mine-RETURNED').getByRole('row').filter({ hasText: 'Giảm còn 8 ghế giúp tôi' });
     await expect(row).toContainText(NAMES.manager);
@@ -145,18 +145,13 @@ test('đơn bán: lập bằng bàn phím, trả về, sửa, duyệt, phạm vi
     await expect(seller.locator('dl.mep-order-totals')).toContainText('3.800.000');
     await submit(seller);
 
-    // Người đã trả về không duyệt lượt sau (ADR 0022): trang nói rõ, và đơn không nằm trong hàng chờ của người đó.
-    await expect(manager.getByTestId('approve-blocked')).toContainText('Bạn từng trả chứng từ này về nháp', {
-      timeout: 40_000,
-    });
-    await expect(manager.getByRole('button', { name: 'Duyệt', exact: true })).toHaveCount(0);
-
-    const deputy = await signIn(browser, company.deputy, '/approvals');
-    await deputy.getByRole('row').filter({ hasText: 'Đơn bàn ghế đợt 1' }).getByRole('link').click();
-    await deputy.getByRole('button', { name: 'Duyệt', exact: true }).click();
-    await deputy.getByRole('dialog').getByRole('button', { name: 'Duyệt' }).click();
-    await expect(deputy.getByRole('heading', { level: 1 })).toHaveText(/^Đơn bán DBH-\d{4}-\d{6}$/);
-    await expect(deputy.locator('mep-approval-history')).toContainText('Giảm còn 8 ghế giúp tôi');
+    // Người đã trả về vẫn duyệt được lượt sau, vì không tự sửa đơn (TK-258).
+    await manager.goto('/approvals');
+    await manager.getByRole('row').filter({ hasText: 'Đơn bàn ghế đợt 1' }).getByRole('link').click();
+    await manager.getByRole('button', { name: 'Duyệt', exact: true }).click();
+    await manager.getByRole('dialog').getByRole('button', { name: 'Duyệt' }).click();
+    await expect(manager.getByRole('heading', { level: 1 })).toHaveText(/^Đơn bán DBH-\d{4}-\d{6}$/);
+    await expect(manager.locator('mep-approval-history')).toContainText('Giảm còn 8 ghế giúp tôi');
   });
 
   await test.step('Người chi nhánh B không thấy đơn, mở thẳng thì báo không tìm thấy', async () => {

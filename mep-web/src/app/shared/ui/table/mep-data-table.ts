@@ -43,8 +43,8 @@ export interface MepColumn<T> {
   dateMode?: 'date' | 'datetime';
   /** Chỉ cho `type: 'tag'`: chữ và sắc thái theo giá trị; giá trị không có ở đây hiện "Không rõ". */
   tags?: Readonly<Record<string, MepTagView>>;
-  /** Chỉ cho `type: 'ref'`. */
-  refKind?: LabelKind;
+  /** Chỉ cho `type: 'ref'`: một loại, hoặc theo từng dòng (đối tác là khách hàng hay nhà cung cấp); `null` thì ô trống. */
+  refKind?: LabelKind | ((row: T) => LabelKind | null);
   /** Chữ thay cho dấu gạch khi chưa có giá trị. Cần cho cột đầu của danh sách mở được chi tiết: chữ này là liên kết. */
   emptyText?: string;
 }
@@ -91,7 +91,7 @@ interface ColumnView {
   numeric: boolean;
   dateMode: 'date' | 'datetime';
   tags: Readonly<Record<string, MepTagView>>;
-  refKind: LabelKind | null;
+  refKind: ((row: unknown) => LabelKind | null) | null;
   emptyText: string | null;
 }
 
@@ -111,7 +111,7 @@ function resolveField(row: unknown, path: string): unknown {
 
 const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === '';
 
-function cellOf(column: ColumnView, value: unknown): CellView {
+function cellOf(column: ColumnView, value: unknown, row: unknown): CellView {
   const base = { raw: value, numeric: column.numeric, negative: false, invalid: false };
   if (isEmpty(value)) {
     return column.emptyText === null
@@ -126,7 +126,10 @@ function cellOf(column: ColumnView, value: unknown): CellView {
     return { ...base, kind: 'tag', text: '', tag: known ?? UNKNOWN_TAG };
   }
   if (column.type === 'ref' && column.refKind !== null && typeof value === 'string') {
-    return { ...base, kind: 'ref', text: '', ref: { kind: column.refKind, id: value } };
+    const kind = column.refKind(row);
+    return kind === null
+      ? { ...base, kind: 'empty', text: INVALID_PLACEHOLDER }
+      : { ...base, kind: 'ref', text: '', ref: { kind, id: value } };
   }
   const invalid: CellView = { ...base, kind: 'text', text: INVALID_PLACEHOLDER, invalid: true };
   if (column.type === 'text') {
@@ -383,7 +386,12 @@ export class MepDataTable<T extends object> {
         numeric: type === 'money' || type === 'quantity' || type === 'unitPrice',
         dateMode: column.dateMode ?? 'date',
         tags: column.tags ?? {},
-        refKind: column.refKind ?? null,
+        refKind:
+          typeof column.refKind === 'function'
+            ? (column.refKind as (row: unknown) => LabelKind | null)
+            : column.refKind === undefined
+              ? null
+              : () => column.refKind as LabelKind,
         emptyText: column.emptyText ?? null,
       };
     }),
@@ -399,7 +407,7 @@ export class MepDataTable<T extends object> {
         link: linkOf === undefined ? null : linkOf(row),
         struck: struck(row),
         key: typeof id === 'string' || typeof id === 'number' ? String(id) : `#${String(index)}`,
-        cells: columns.map((column) => cellOf(column, resolveField(row, column.field))),
+        cells: columns.map((column) => cellOf(column, resolveField(row, column.field), row)),
       };
     });
   });

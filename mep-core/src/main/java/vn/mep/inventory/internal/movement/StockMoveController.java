@@ -32,6 +32,7 @@ import vn.mep.inventory.MoveType;
 import vn.mep.inventory.StockPartnerType;
 import vn.mep.inventory.internal.CostVisibility;
 import vn.mep.inventory.internal.InventoryErrorCode;
+import vn.mep.inventory.internal.stock.Lot;
 import vn.mep.inventory.internal.stock.LotIssue;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.BusinessException;
@@ -266,7 +267,7 @@ public class StockMoveController {
 
     private StockMoveDetailView view(StockMove move) {
         boolean cost = CostVisibility.canSeeCost();
-        Map<UUID, String> lotNumbers = service.lotNumbers(move);
+        Map<UUID, Lot> lots = service.lotsOf(move);
         return new StockMoveDetailView(
                 move.requireId(),
                 move.direction(),
@@ -284,29 +285,36 @@ public class StockMoveController {
                 move.getPartnerId(),
                 move.getNote(),
                 move.getReversalOfId(),
+                service.reversalOf(move).orElse(null),
                 move.isSourceException(),
                 move.sortedLines().stream()
-                        .map(line -> new StockMoveLineView(
-                                line.requireId(),
-                                line.getLineNo(),
-                                line.getItemId(),
-                                line.getUomId(),
-                                line.getQuantity(),
-                                line.getBaseQuantity(),
-                                line.getLocationId(),
-                                line.getToLocationId(),
-                                line.getLotId(),
-                                line.getLotId() == null ? null : lotNumbers.get(line.getLotId()),
-                                cost ? line.getUnitCost() : null,
-                                cost ? line.getAmount() : null,
-                                line.getSourceLineId(),
-                                line.getOriginalLineId(),
-                                line.getRejectedQuantity(),
-                                line.getInspectionNote(),
-                                line.getOverhead(),
-                                line.getLotIssue(),
-                                line.getSkippedLotId()))
+                        .map(line -> line(line, line.getLotId() == null ? null : lots.get(line.getLotId()), cost))
                         .toList());
+    }
+
+    private static StockMoveLineView line(StockMoveLine line, @Nullable Lot lot, boolean cost) {
+        return new StockMoveLineView(
+                line.requireId(),
+                line.getLineNo(),
+                line.getItemId(),
+                line.getUomId(),
+                line.getQuantity(),
+                line.getBaseQuantity(),
+                line.getLocationId(),
+                line.getToLocationId(),
+                line.getLotId(),
+                lot == null ? null : lot.getLotNo(),
+                lot == null ? null : lot.getExpiryDate(),
+                lot == null ? null : lot.getManufacturedOn(),
+                cost ? line.getUnitCost() : null,
+                cost ? line.getAmount() : null,
+                line.getSourceLineId(),
+                line.getOriginalLineId(),
+                line.getRejectedQuantity(),
+                line.getInspectionNote(),
+                line.getOverhead(),
+                line.getLotIssue(),
+                line.getSkippedLotId());
     }
 
     private static StockMoveSummaryView summary(StockMove move) {
@@ -325,7 +333,8 @@ public class StockMoveController {
                 move.getPartnerType(),
                 move.getPartnerId(),
                 move.documentSummary(),
-                move.getReversalOfId());
+                move.getReversalOfId(),
+                move.getCreatedBy());
     }
 
     /**
@@ -405,6 +414,8 @@ public class StockMoveController {
             @Nullable UUID toLocationId,
             @Nullable UUID lotId,
             @Nullable String lotNo,
+            @Nullable LocalDate expiryDate,
+            @Nullable LocalDate manufacturedOn,
             @Nullable BigDecimal unitCost,
             @Nullable BigDecimal amount,
             @Nullable UUID sourceLineId,
@@ -422,6 +433,7 @@ public class StockMoveController {
             @Nullable UUID skippedLotId,
             @Nullable String skippedLotNo) {}
 
+    /** {@code reversedById} là phiếu đảo của phiếu này, kể cả phiếu đảo còn nháp. */
     public record StockMoveDetailView(
             UUID id,
             MoveDirection direction,
@@ -439,6 +451,7 @@ public class StockMoveController {
             @Nullable UUID partnerId,
             @Nullable String note,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             boolean sourceException,
             List<StockMoveLineView> lines) {}
 
@@ -457,5 +470,6 @@ public class StockMoveController {
             @Nullable StockPartnerType partnerType,
             @Nullable UUID partnerId,
             @Nullable String summary,
-            @Nullable UUID reversalOfId) {}
+            @Nullable UUID reversalOfId,
+            @Nullable UUID createdBy) {}
 }

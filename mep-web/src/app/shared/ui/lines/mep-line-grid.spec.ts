@@ -5,7 +5,7 @@ import { ApiClient } from '@api/api-client';
 import { of } from 'rxjs';
 import { provideMepUi } from '../provide-mep-ui';
 import { quietPrimeLicense } from '../testing/quiet-prime-license';
-import { MepLineColumn, MepLineGrid } from './mep-line-grid';
+import { MepLineColumn, MepLineGrid, MepRowAction } from './mep-line-grid';
 
 const newLine = (itemId: string | null = null, quantity: string | null = null) =>
   new FormGroup({
@@ -23,18 +23,33 @@ const newLine = (itemId: string | null = null, quantity: string | null = null) =
     [columns]="columns"
     [createLine]="create"
     [readonly]="readonly()"
+    [canAdd]="canAdd()"
+    [rowAction]="rowAction()"
+    (acted)="acted.push($event)"
   />`,
 })
 class Host {
   readonly lines = new FormArray<FormGroup>([newLine('i1', '1'), newLine('i2', '2')]);
   readonly create = () => newLine();
   readonly readonly = signal(false);
+  readonly canAdd = signal(true);
+  readonly rowAction = signal<MepRowAction | null>(null);
+  readonly acted: number[] = [];
   readonly units = signal([{ value: 'u1', label: 'Cái' }]);
+  private readonly hasNote = (line: FormGroup) => line.controls['itemId']?.value !== 'i2';
+  private readonly tooMany = (line: FormGroup) => (line.controls['quantity']?.value === '9' ? 'Chỉ còn 8' : null);
   readonly columns: readonly MepLineColumn[] = [
     { kind: 'lookup', field: 'itemId', header: 'Mặt hàng', required: true, refKind: 'ITEM', search: () => of([]) },
-    { kind: 'decimal', field: 'quantity', header: 'Số lượng', decimal: 'quantity', required: true },
+    {
+      kind: 'decimal',
+      field: 'quantity',
+      header: 'Số lượng',
+      decimal: 'quantity',
+      required: true,
+      warning: this.tooMany,
+    },
     { kind: 'display', field: 'double', header: 'Gấp đôi', numeric: true, text: (l) => `2×${String(l['quantity'])}` },
-    { kind: 'text', field: 'note', header: 'Ghi chú', maxLength: 100 },
+    { kind: 'text', field: 'note', header: 'Ghi chú', maxLength: 100, when: (l) => this.hasNote(l) },
     {
       kind: 'select',
       field: 'uomId',
@@ -171,5 +186,37 @@ describe('mep-line-grid', () => {
     await fixture.whenStable();
     expect(root.querySelector('input, button')).toBeNull();
     expect(root.textContent).toContain('G01 · Ghế');
+  });
+
+  it('ô không áp dụng cho dòng thì hiện dấu gạch, đổi mặt hàng thì hiện lại', async () => {
+    expect(cell(0, 'note')).not.toBeNull();
+    expect(cell(1, 'note')).toBeNull();
+    expect(root.querySelector('td[data-row="1"][data-field="note"]')?.textContent.trim()).toBe('—');
+    host.lines.at(1).controls['itemId']?.setValue('i1');
+    await fixture.whenStable();
+    expect(cell(1, 'note')).not.toBeNull();
+  });
+
+  it('câu nhắc hiện dưới ô, không làm ô thành sai', async () => {
+    await type(cell(0, 'quantity'), '9');
+    expect(root.querySelector('td[data-row="0"][data-field="quantity"]')?.textContent).toContain('Chỉ còn 8');
+    expect(cell(0, 'quantity').getAttribute('aria-invalid')).toBeNull();
+    await type(cell(0, 'quantity'), '7');
+    expect(root.textContent).not.toContain('Chỉ còn 8');
+  });
+
+  it('không cho thêm dòng thì không có nút thêm, Enter ở dòng cuối không làm gì', async () => {
+    host.canAdd.set(false);
+    await fixture.whenStable();
+    expect(root.textContent).not.toContain('Thêm dòng');
+    await press(cell(1, 'quantity'), 'Enter');
+    expect(host.lines).toHaveLength(2);
+  });
+
+  it('việc riêng của dòng báo đúng thứ tự dòng', async () => {
+    host.rowAction.set({ label: 'Tách dòng', icon: 'pi pi-clone' });
+    await fixture.whenStable();
+    root.querySelector<HTMLElement>('[aria-label="Tách dòng 2"]')?.click();
+    expect(host.acted).toEqual([1]);
   });
 });

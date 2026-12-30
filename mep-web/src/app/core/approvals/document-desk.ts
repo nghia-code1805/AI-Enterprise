@@ -20,16 +20,22 @@ export interface DeskStore<T, A extends string> {
 }
 
 export interface DeskOptions<T, A extends string> {
-  /** Mã loại chứng từ của lõi (`SALES_ORDER`). */
-  type: string;
+  /** Mã loại chứng từ của lõi (`SALES_ORDER`); là hàm khi chỉ biết sau khi tải (một trang cho cả phiếu nhập, xuất, chuyển). */
+  type: string | (() => string);
   /** Tên gọi viết thường, dùng trong câu hỏi và thông báo: `đơn bán`. */
-  noun: string;
+  noun: string | (() => string);
   store: DeskStore<T, A>;
   /** `GET …/history` của loại này. */
   history(id: string): Observable<DocumentHistoryEntry[]>;
   /** Bản nháp vừa xóa xong: rời trang. */
   removed(): void;
+  /** Câu hỏi riêng khi duyệt: động từ khác ("Xác nhận"), hoặc nói rõ duyệt xong thì chuyện gì xảy ra. */
+  approveQuestion?(): Partial<Pick<Question, 'title' | 'message' | 'acceptLabel'>>;
+  /** Người duyệt cần ghi gì khi trả về ("Ghi số thực nhận"). */
+  returnHint?: string;
 }
+
+const textOf = (value: string | (() => string)): string => (typeof value === 'function' ? value() : value);
 
 const REASON = { minLength: 10, required: true } as const;
 
@@ -83,7 +89,7 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
           return combineLatest([
             this.api.get<OperationData, { 200: DocumentApproval }>({
               url: '/api/documents/{type}/{id}/approval',
-              path: { type: options.type, id },
+              path: { type: textOf(options.type), id },
             }),
             options.history(id),
           ]).pipe(
@@ -135,9 +141,15 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
     if (!(await this.confirmIdentity())) {
       return;
     }
-    const { noun } = this.require();
-    this.askThen({ title: `Duyệt ${noun}?`, acceptLabel: 'Duyệt', comment: { label: 'Ý kiến' } }, (answer) =>
-      this.send('approve', { comment: answer.comment }, `Đã duyệt ${noun}`),
+    const { noun, approveQuestion } = this.require();
+    const question: Question = {
+      title: `Duyệt ${noun}?`,
+      acceptLabel: 'Duyệt',
+      ...approveQuestion?.(),
+      comment: { label: 'Ý kiến' },
+    };
+    this.askThen(question, (answer) =>
+      this.send('approve', { comment: answer.comment }, `Đã ${question.acceptLabel.toLowerCase()} ${noun}`),
     );
   }
 
@@ -159,17 +171,13 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
     );
   }
 
-  /**
-   * Báo trước là người trả về không duyệt được lượt sau (ADR 0022). Hai loại ở mức tách nhiệm `CREATOR` (đơn nghỉ, NCR) thì vẫn duyệt
-   * được: làm màn hình của chúng thì tách câu này ra thành tùy chọn.
-   */
+  /** Người trả về vẫn duyệt được ở lượt sau, miễn là không tự sửa nội dung (ADR 0022, TK-258). */
   returnToDraft(): void {
-    const { noun } = this.require();
+    const { noun, returnHint } = this.require();
     this.askThen(
       {
         title: `Trả ${noun} về nháp?`,
-        message:
-          'Người lập sẽ thấy ý kiến của bạn, sửa rồi gửi duyệt lại. Đã trả về thì lượt sau cần một người khác duyệt, bạn không duyệt được nữa.',
+        message: `Người lập sẽ thấy ý kiến của bạn, sửa rồi gửi duyệt lại.${returnHint === undefined ? '' : ` ${returnHint}`}`,
         acceptLabel: 'Trả về',
         comment: { label: 'Cần sửa gì', required: true },
       },
@@ -236,11 +244,11 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
     this.approvalState.set(null);
   }
 
-  private require(): DeskOptions<T, A | DocumentTransition> {
+  private require(): DeskOptions<T, A | DocumentTransition> & { noun: string } {
     const options = this.options();
     if (options === null) {
       throw new Error('DocumentDesk chưa được gọi open().');
     }
-    return options;
+    return { ...options, noun: textOf(options.noun) };
   }
 }

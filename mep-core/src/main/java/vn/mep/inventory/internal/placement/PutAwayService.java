@@ -1,14 +1,18 @@
 package vn.mep.inventory.internal.placement;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.inventory.internal.stock.LotAge;
 import vn.mep.inventory.internal.stock.StockPlaces;
@@ -97,6 +101,34 @@ public class PutAwayService {
         add(result, taken, bins, PutAwayReason.SAME_ITEM, sameItem::contains);
         add(result, taken, bins, PutAwayReason.EMPTY, id -> !unavailable.contains(id));
         return result;
+    }
+
+    /**
+     * Ô điền sẵn cho các mặt hàng sắp nhập: ô cố định, không có thì ô đang có cùng mặt hàng. Mặt hàng chưa có chỗ quen thì không có trong
+     * kết quả: người nhập tự chọn, vì ô trống nào cũng chỉ là đoán. Không kiểm quyền: người gọi đã kiểm.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Map<UUID, UUID> usualBins(UUID warehouseId, Collection<UUID> itemIds) {
+        List<UUID> bins = masterData.storageLocations(warehouseId).stream()
+                .filter(StorageLocation::bin)
+                .map(StorageLocation::id)
+                .toList();
+        Map<UUID, UUID> usual = new HashMap<>();
+        for (ItemWarehouseSetting setting : settings.findByWarehouseIdAndFixedLocationIdIsNotNull(warehouseId)) {
+            UUID location = setting.getFixedLocationId();
+            if (location != null && itemIds.contains(setting.getItemId()) && bins.contains(location)) {
+                usual.put(setting.getItemId(), location);
+            }
+        }
+        Map<UUID, UUID> current = new HashMap<>();
+        for (Spot spot : places.spots(warehouseId, itemIds)) {
+            UUID location = spot.locationId();
+            if (location != null && bins.contains(location)) {
+                current.merge(spot.itemId(), location, (a, b) -> bins.indexOf(a) <= bins.indexOf(b) ? a : b);
+            }
+        }
+        current.forEach(usual::putIfAbsent);
+        return usual;
     }
 
     private static void add(

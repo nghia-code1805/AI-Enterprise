@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -31,9 +32,23 @@ interface LineColumnBase {
   /** Bề rộng CSS (`8rem`); không có thì chia phần còn lại. */
   width?: string;
   required?: boolean;
+  /** Chỉ những dòng thỏa mới có ô nhập (số lô của mặt hàng theo dõi lô); dòng khác hiện dấu gạch. */
+  when?: (line: FormGroup) => boolean;
+  /** Câu nhắc hiện ngay dưới ô khi đang nhập; không chặn lưu. Đọc tín hiệu bên trong thì câu tự cập nhật. */
+  warning?: (line: FormGroup) => string | null;
 }
 
-/** Một cột của `mep-line-grid`. Cột `display` không phải ô nhập: chữ tính từ giá trị của dòng (đơn vị tính, thành tiền). */
+/** Việc riêng trên một dòng, hiện thành nút cạnh nút xóa: tách dòng để lấy từ hai lô. */
+export interface MepRowAction {
+  label: string;
+  /** Lớp biểu tượng `pi pi-…`. */
+  icon: string;
+}
+
+/**
+ * Một cột của `mep-line-grid`. Hai loại không phải ô nhập: `display` là chữ tính từ giá trị của dòng (thành tiền), `ref` là tên tra theo id
+ * (mặt hàng lấy từ chứng từ nguồn, và mọi id khi chỉ xem).
+ */
 export type MepLineColumn =
   | (LineColumnBase & {
       kind: 'lookup';
@@ -42,6 +57,7 @@ export type MepLineColumn =
       /** Để hiện mã và tên khi chỉ xem. */
       refKind: LabelKind;
     })
+  | (LineColumnBase & { kind: 'ref'; refKind: LabelKind; show?: 'full' | 'name' | 'code' })
   | (LineColumnBase & { kind: 'decimal'; decimal: MepDecimalKind })
   | (LineColumnBase & { kind: 'text'; maxLength: number })
   | (LineColumnBase & { kind: 'date' })
@@ -53,6 +69,8 @@ export type MepLineColumn =
       refKind?: LabelKind;
     })
   | (LineColumnBase & { kind: 'display'; numeric?: boolean; text: (line: Record<string, unknown>) => string });
+
+const isEditable = ({ kind }: MepLineColumn): boolean => kind !== 'display' && kind !== 'ref';
 
 /** Ô đang có focus, và giá trị trước khi sửa để `Esc` trả lại. */
 interface OpenCell {
@@ -134,6 +152,10 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                 >
                   @if (column.kind === 'display') {
                     {{ column.text(line.getRawValue()) }}
+                  } @else if (column.kind === 'ref') {
+                    <mep-ref [kind]="column.refKind" [id]="textOf(line, column.field)" [show]="column.show" />
+                  } @else if (!readonly() && !applies(line, column)) {
+                    <span class="mep-lines-none">—</span>
                   } @else if (readonly()) {
                     @if ((column.kind === 'lookup' || column.kind === 'select') && column.refKind; as refKind) {
                       <mep-ref
@@ -181,11 +203,26 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                         }
                       }
                     </mep-field>
+                    @if (column.warning?.(line); as text) {
+                      <p class="mep-lines-warning" role="status">{{ text }}</p>
+                    }
                   }
                 </td>
               }
               @if (!readonly()) {
                 <td class="mep-lines-tool">
+                  @if (rowAction(); as action) {
+                    <button
+                      type="button"
+                      class="mep-lines-remove"
+                      tabindex="-1"
+                      [attr.aria-label]="action.label + ' ' + (row + 1)"
+                      [title]="action.label"
+                      (click)="acted.emit(row)"
+                    >
+                      <i [class]="action.icon" aria-hidden="true"></i>
+                    </button>
+                  }
                   <button
                     type="button"
                     class="mep-lines-remove"
@@ -213,7 +250,7 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
         </tbody>
       </table>
     </div>
-    @if (!readonly()) {
+    @if (!readonly() && canAdd()) {
       <button type="button" class="mep-link-button mep-lines-add" (click)="add()">+ Thêm dòng</button>
     }
   `,
@@ -246,6 +283,17 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
     }
     .mep-lines-tool {
       width: 2rem;
+      white-space: nowrap;
+    }
+    .mep-lines-none {
+      color: var(--p-text-muted-color, #64748b);
+    }
+    .mep-lines-warning {
+      max-width: 16rem;
+      margin: 0.25rem 0 0;
+      color: var(--p-orange-900, #7c2d12);
+      font-size: 0.875rem;
+      text-align: left;
     }
     .mep-lines-required {
       color: var(--p-red-600, #dc2626);
@@ -269,6 +317,11 @@ export class MepLineGrid {
   readonly createLine = input.required<() => FormGroup>();
   readonly label = input('Các dòng');
   readonly readonly = input(false);
+  /** Tắt khi dòng chỉ lấy từ chứng từ nguồn: không có nút thêm, `Enter` ở dòng cuối không làm gì. */
+  readonly canAdd = input(true);
+  readonly rowAction = input<MepRowAction | null>(null);
+  /** Bấm `rowAction` ở một dòng (thứ tự từ 0). */
+  readonly acted = output<number>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
@@ -290,6 +343,11 @@ export class MepLineGrid {
 
   protected isNumeric(column: MepLineColumn): boolean {
     return column.kind === 'decimal' || (column.kind === 'display' && column.numeric === true);
+  }
+
+  protected applies(line: FormGroup, column: MepLineColumn): boolean {
+    this.tick();
+    return column.when?.(line) ?? true;
   }
 
   protected controlOf(line: FormGroup, field: string): FormControl {
@@ -373,7 +431,7 @@ export class MepLineGrid {
     const last = cell.row === this.lines().length - 1;
     if (!last) {
       this.focusCell(cell.row + 1, cell.field);
-    } else if (!this.isBlank(cell.line)) {
+    } else if (this.canAdd() && !this.isBlank(cell.line)) {
       this.add();
     }
   }
@@ -396,13 +454,12 @@ export class MepLineGrid {
     const fresh = this.createLine()();
     return this.columns().every(
       (column) =>
-        column.kind === 'display' ||
-        this.controlOf(line, column.field).value === this.controlOf(fresh, column.field).value,
+        !isEditable(column) || this.controlOf(line, column.field).value === this.controlOf(fresh, column.field).value,
     );
   }
 
   private firstField(): string {
-    return this.columns().find((column) => column.kind !== 'display')?.field ?? '';
+    return this.columns().find(isEditable)?.field ?? '';
   }
 
   /** Ô chứa một phần tử, hoặc `null` khi phần tử không nằm trong ô nhập nào của bảng. */
@@ -411,7 +468,7 @@ export class MepLineGrid {
     const field = td?.getAttribute('data-field') ?? null;
     const row = this.lines().controls.findIndex((_line, index) => String(index) === td?.getAttribute('data-row'));
     const line = this.lines().controls[row];
-    const editable = this.columns().some((column) => column.field === field && column.kind !== 'display');
+    const editable = this.columns().some((column) => column.field === field && isEditable(column));
     return field === null || line === undefined || !editable ? null : { row, field, line };
   }
 

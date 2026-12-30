@@ -5,6 +5,7 @@ import type {
   ItemView,
   PageResultCustomerView,
   PageResultItemView,
+  PageResultLocationView,
   PageResultOrgUnitView,
   PageResultRoleSummary,
   PageResultUomConversionView,
@@ -49,6 +50,21 @@ export class Lookups {
     this.api
       .get<OperationData, { 200: PageResultWarehouseView }>({ url: '/api/warehouses', query: active(q) })
       .pipe(map(({ items }) => items.map(named)));
+
+  /** Vị trí đang dùng của một kho; chưa chọn kho thì không có gợi ý. */
+  readonly locations =
+    (warehouseId: () => string | null) =>
+    (q: string): Observable<LookupChoice[]> => {
+      const warehouse = warehouseId();
+      return warehouse === null
+        ? of([])
+        : this.api
+            .get<OperationData, { 200: PageResultLocationView }>({
+              url: '/api/locations',
+              query: { ...active(q), warehouseId: warehouse },
+            })
+            .pipe(map(({ items }) => items.map(named)));
+    };
 
   readonly orgUnits = (q: string): Observable<LookupChoice[]> =>
     this.api

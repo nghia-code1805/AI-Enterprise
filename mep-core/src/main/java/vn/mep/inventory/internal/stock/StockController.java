@@ -5,9 +5,12 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -48,9 +51,13 @@ public class StockController {
             @RequestParam(defaultValue = "false") boolean includeEmpty,
             PageQuery pageQuery) {
         boolean cost = CostVisibility.canSeeCost();
-        return PageResult.of(queries.balances(q, itemId, warehouseId, includeEmpty, pageQuery))
+        Page<StockBalanceRow> page = queries.balances(q, itemId, warehouseId, includeEmpty, pageQuery);
+        Map<UUID, UUID> uoms = queries.baseUoms(
+                page.stream().map(StockBalanceRow::getItemId).distinct().toList());
+        return PageResult.of(page)
                 .map(row -> new StockBalanceView(
                         row.getItemId(),
+                        Objects.requireNonNull(uoms.get(row.getItemId()), "baseUomId"),
                         row.getWarehouseId(),
                         row.getQuantity(),
                         row.getReservedQuantity(),
@@ -68,14 +75,28 @@ public class StockController {
             @RequestParam(required = false) @Nullable UUID lotId,
             @RequestParam(defaultValue = "false") boolean includeEmpty,
             PageQuery pageQuery) {
-        return PageResult.of(queries.locationBalances(q, itemId, warehouseId, lotId, includeEmpty, pageQuery))
-                .map(row -> new StockLocationBalanceView(
-                        row.getItemId(),
-                        row.getWarehouseId(),
-                        row.getLocationId(),
-                        row.getLotId(),
-                        row.isSerial(),
-                        row.getQuantity()));
+        Page<StockLocationBalanceRow> page =
+                queries.locationBalances(q, itemId, warehouseId, lotId, includeEmpty, pageQuery);
+        Map<UUID, UUID> uoms = queries.baseUoms(
+                page.stream().map(StockLocationBalanceRow::getItemId).distinct().toList());
+        Map<UUID, Lot> lots = queries.lotsOf(page.stream()
+                .map(StockLocationBalanceRow::getLotId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        return PageResult.of(page).map(row -> {
+            Lot lot = row.getLotId() == null ? null : lots.get(row.getLotId());
+            return new StockLocationBalanceView(
+                    row.getItemId(),
+                    Objects.requireNonNull(uoms.get(row.getItemId()), "baseUomId"),
+                    row.getWarehouseId(),
+                    row.getLocationId(),
+                    row.getLotId(),
+                    lot == null ? null : lot.getLotNo(),
+                    lot == null ? null : lot.getExpiryDate(),
+                    row.isSerial(),
+                    row.getQuantity());
+        });
     }
 
     /** Lô và serial của một mặt hàng. */
@@ -112,8 +133,10 @@ public class StockController {
         return ResponseEntity.ok().eTag(ETags.of(current.version())).body(new CostingPolicyView(current.method()));
     }
 
+    /** Số lượng theo {@code baseUomId}. */
     public record StockBalanceView(
             UUID itemId,
+            UUID baseUomId,
             UUID warehouseId,
             BigDecimal quantity,
             BigDecimal reservedQuantity,
@@ -121,11 +144,15 @@ public class StockController {
             @Nullable BigDecimal value,
             @Nullable Instant lastMoveAt) {}
 
+    /** Số lượng theo {@code baseUomId}; {@code locationId} trống là hàng chưa xếp ô. */
     public record StockLocationBalanceView(
             UUID itemId,
+            UUID baseUomId,
             UUID warehouseId,
             @Nullable UUID locationId,
             @Nullable UUID lotId,
+            @Nullable String lotNo,
+            @Nullable LocalDate expiryDate,
             boolean serial,
             BigDecimal quantity) {}
 

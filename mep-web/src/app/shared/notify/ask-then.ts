@@ -1,5 +1,5 @@
 import type { Signal } from '@angular/core';
-import type { Notifier, Question } from './notifier';
+import type { Notifier, Question, QuestionAnswer } from './notifier';
 
 /**
  * Hỏi rồi làm, trên đúng bản người dùng vừa đọc: bản ghi đổi trong lúc hộp thoại còn mở thì không gửi mà mời xem lại. `ready` sai lúc
@@ -10,7 +10,7 @@ export function askThen(
   question: Question,
   record: Signal<unknown>,
   ready: () => boolean,
-  run: () => void,
+  run: (answer: QuestionAnswer) => void,
 ): void {
   const seen = record();
   notifier.ask(question).subscribe((answer) => {
@@ -21,6 +21,6 @@ export function askThen(
       notifier.info({ title: 'Thông tin vừa được cập nhật', detail: 'Hãy xem lại trên trang rồi bấm lại.' });
       return;
     }
-    run();
+    run(answer);
   });
 }

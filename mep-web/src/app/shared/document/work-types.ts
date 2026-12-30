@@ -31,6 +31,8 @@ const partnerTab =
     return path === undefined || party === null ? null : { path: `${path}/${party.id}`, query: { tab } };
   };
 
+const stockMove = ({ id }: WorkRef): WorkLink => ({ path: `/inventory/moves/${id}` });
+
 /**
  * Tên gọi của mọi loại chứng từ, loại luồng duyệt ngoại lệ và loại việc chờ duyệt mà lõi trả về, và trang mở được nó. Làm xong màn hình của một loại thì thêm
  * `link` ở đây. `scripts/work-types.test.mjs` đối chiếu với các lớp chứng từ của lõi: thêm loại mới mà quên dòng ở đây thì đỏ.
@@ -57,11 +59,13 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   SUPPLIER_INVOICE: { label: 'Hóa đơn mua' },
   SUPPLIER_CREDIT_NOTE: { label: 'Giảm công nợ nhà cung cấp' },
   // Kho
-  STOCK_RECEIPT: { label: 'Phiếu nhập kho' },
-  STOCK_ISSUE: { label: 'Phiếu xuất kho' },
+  STOCK_RECEIPT: { label: 'Phiếu nhập kho', link: stockMove },
+  STOCK_ISSUE: { label: 'Phiếu xuất kho', link: stockMove },
   STOCK_ISSUE_OVER_NORM: { label: 'Phiếu xuất kho vượt định mức' },
-  STOCK_TRANSFER: { label: 'Phiếu chuyển kho' },
+  STOCK_TRANSFER: { label: 'Phiếu chuyển kho', link: stockMove },
   STOCK_COUNT: { label: 'Kiểm kê kho' },
+  // Không phải chứng từ duyệt, nhưng là nguồn của phiếu xuất phụ tùng.
+  MAINTENANCE_ORDER: { label: 'Phiếu bảo trì' },
   // Tài chính
   RECEIPT: { label: 'Phiếu thu' },
   PAYMENT: { label: 'Phiếu chi' },

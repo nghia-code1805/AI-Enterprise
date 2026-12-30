@@ -23,7 +23,7 @@ export interface Company {
   seller: string;
   colleague: string;
   manager: string;
-  deputy: string;
+  keeper: string;
   director: string;
   outsider: string;
   admin: string;
@@ -40,7 +40,7 @@ export const NAMES = {
   seller: 'Nguyễn Thị Bán Hàng',
   colleague: 'Lê Văn Đồng Nghiệp',
   manager: 'Trần Văn Trưởng Phòng',
-  deputy: 'Hoàng Văn Phó Phòng',
+  keeper: 'Hoàng Văn Thủ Kho',
   director: 'Vũ Thị Giám Đốc',
   outsider: 'Phạm Thị Chi Nhánh B',
   admin: 'Đỗ Thị Quản Trị',
@@ -169,21 +169,28 @@ export async function createAccount(
   return id;
 }
 
+/** Gọi lõi bằng token của một người. `etagOf` là đường đọc bản ghi, cho thao tác cần `If-Match`. */
+export const coreAs =
+  (token: string) =>
+  async <T>(method: 'GET' | 'POST', path: string, body?: object, etagOf?: string): Promise<T> => {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (etagOf !== undefined) {
+      headers['If-Match'] = (await fetch(`${API_URL}${etagOf}`, { headers })).headers.get('ETag') ?? '';
+    }
+    if (method === 'POST') {
+      headers['Idempotency-Key'] = randomUUID();
+    }
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    const init = { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
+    return json<T>(await fetch(`${API_URL}${path}`, init), `${method} ${path}`);
+  };
+
 export async function createCompany(browser: Browser): Promise<Company> {
   const run = Date.now().toString(36);
   const token = await adminToken(browser);
-  const core = async <T>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> =>
-    json<T>(
-      await fetch(`${API_URL}${path}`, {
-        method,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
-      `${method} ${path}`,
-    );
+  const core = coreAs(token);
   const add = (path: string, body: object) => core<{ id: string }>('POST', path, body).then(({ id }) => id);
 
   const unit = (code: string, name: string, unitType: string, parentId: string | null) =>
@@ -240,7 +247,7 @@ export async function createCompany(browser: Browser): Promise<Company> {
     seller: await person('seller', 'Nhân viên bán hàng', branchA),
     colleague: await person('colleague', 'Nhân viên bán hàng', branchA),
     manager: await person('manager', 'Trưởng phòng kinh doanh', legalEntity),
-    deputy: await person('deputy', 'Trưởng phòng kinh doanh', legalEntity),
+    keeper: await person('keeper', 'Thủ kho', branchA),
     director: await person('director', 'Giám đốc', legalEntity),
     outsider: await person('outsider', 'Nhân viên bán hàng', branchB),
     admin: await person('admin', 'Quản trị doanh nghiệp', null),

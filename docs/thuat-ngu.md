@@ -146,6 +146,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Sổ tồn (nơi duy nhất đổi tồn, giá trị, lớp giá, giữ hàng) | `StockLedger` | — | inventory |
 | Cổng chứng từ nguồn của phiếu kho (đơn mua, đơn bán), module nguồn cài (ADR 0046) | `StockMoveSource` | — | inventory (khai), purchasing, sales (cài) |
 | Việc của kho: chứng từ đang chờ nhập, chờ xuất | `StockWorkService`, `PendingSource` | — | inventory |
+| Phần còn lại của chứng từ nguồn, để dựng phiếu kho | `MoveDraftService` | — | inventory |
 | Đơn vị liên quan của phiếu kho (của chứng từ nguồn, hoặc của kho đến) | `relatedOrgUnitId` | `inv.stock_move.related_org_unit_id` | inventory |
 | Đơn mua đã nhận hàng tới đâu | `ReceiptProgress` | — | purchasing |
 | Tài khoản hạch toán được | `PostableAccount` | — | accounting |

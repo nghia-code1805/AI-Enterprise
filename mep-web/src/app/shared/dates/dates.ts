@@ -35,3 +35,20 @@ export function monthEnd(date: string, offset = 0): string {
   const base = utc(date);
   return iso(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + offset + 1, 0)));
 }
+
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+/** Khoảng ngày mở sẵn của mọi danh sách chứng từ: từ đầu tháng trước tới cuối tháng này. */
+export function recentRange(): DateRange {
+  const today = vietnamToday();
+  return { from: monthStart(today, -1), to: monthEnd(today) };
+}
+
+/** Mười hai tháng gần đây, tính cả tháng này. */
+export function lastYear(): DateRange {
+  const today = vietnamToday();
+  return { from: monthStart(today, -11), to: monthEnd(today) };
+}

@@ -31,10 +31,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.mep.accounting.internal.gl.FiscalPeriodService;
 import vn.mep.inventory.MoveDirection;
 import vn.mep.inventory.MoveType;
+import vn.mep.inventory.internal.InventoryErrorCode;
 import vn.mep.inventory.internal.count.StockCount;
 import vn.mep.inventory.internal.count.StockCountLine;
 import vn.mep.inventory.internal.count.StockCountService;
 import vn.mep.inventory.internal.placement.BinTransferService;
+import vn.mep.inventory.internal.placement.MoveDraftService;
 import vn.mep.inventory.internal.placement.PickingListService;
 import vn.mep.inventory.internal.stock.StockBalanceRow;
 import vn.mep.inventory.internal.stock.StockQueryService;
@@ -110,6 +112,9 @@ class StockScopeIT {
 
     @Autowired
     StockWorkService work;
+
+    @Autowired
+    MoveDraftService drafts;
 
     @Autowired
     StockCountService counts;
@@ -394,6 +399,128 @@ class StockScopeIT {
     }
 
     @Test
+    void theSourceDraftHoldsWhatIsLeftTheUsualBinAndTheMovesAlreadyStarted() throws Exception {
+        PurchaseOrder buying = purchaseOrder(branchB, central, DAY.plusDays(5));
+        UUID sourceLine = buying.sortedLines().get(0).requireId();
+        assertThat(sourceDraft(branchB, buying).lines()).singleElement().satisfies(line -> {
+            assertThat(line.quantity()).isEqualByComparingTo("10");
+            assertThat(line.locationId()).as("mặt hàng chưa có ô quen").isNull();
+        });
+        forbidden(() -> sourceDraft(branchA, buying));
+
+        // Bàn đang nằm ở ô A-01 của kho tổng: lần nhập sau điền sẵn ô đó.
+        UUID bin = AsTenantUser.call(
+                tenant,
+                () -> {
+                    UUID zone = locations
+                            .create(central, "A", "Khu A", LocationType.ZONE, null, null)
+                            .requireId();
+                    return locations
+                            .create(central, "A-01", "Ô 1", LocationType.BIN, zone, null)
+                            .requireId();
+                },
+                "masterdata.location:create");
+        UUID first = at(
+                        branchB,
+                        () -> moves.createFromSource(new StockMoveService.SourceInput(
+                                PurchaseOrder.DOCUMENT_TYPE,
+                                buying.requireId(),
+                                DAY,
+                                null,
+                                List.of(new StockMoveService.LineInput(
+                                        sourceLine,
+                                        null,
+                                        null,
+                                        BigDecimal.valueOf(4),
+                                        null,
+                                        bin,
+                                        null,
+                                        null,
+                                        null,
+                                        null)))))
+                .requireId();
+        assertThat(sourceDraft(depot, buying).remainder().unfinished())
+                .extracting(BaseEntity::requireId)
+                .containsExactly(first);
+        StockMove pending = at(branchB, () -> moves.submit(first, null));
+        at(depot, () -> moves.approve(first, version(pending), null, null));
+
+        mvc.perform(get("/api/stock-moves/source-draft?sourceDocType=PURCHASE_ORDER&sourceDocId=" + buying.requireId())
+                        .with(authentication(
+                                TestPrincipals.user(tenant, UUID.randomUUID(), "inventory.stock-move:create"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sourceDocNo").value(buying.getDocNo()))
+                .andExpect(jsonPath("$.moveType").value("PURCHASE"))
+                .andExpect(jsonPath("$.direction").value("RECEIPT"))
+                .andExpect(jsonPath("$.lines[0].quantity").value("6.0000"))
+                .andExpect(jsonPath("$.lines[0].baseQuantity").value("6.0000"))
+                .andExpect(jsonPath("$.lines[0].tracking").value("NONE"))
+                .andExpect(jsonPath("$.lines[0].locationId").value(bin.toString()))
+                .andExpect(jsonPath("$.unfinished").isEmpty());
+        mvc.perform(get("/api/stock-moves/source-draft?sourceDocType=PURCHASE_ORDER&sourceDocId=" + buying.requireId())
+                        .with(authentication(
+                                TestPrincipals.user(tenant, UUID.randomUUID(), "inventory.stock-move:read"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aMistypedExpiryDateIsFixedOnTheDraftButNotOnceTheLotIsUsedElsewhere() throws Exception {
+        UUID glue = AsTenantUser.call(
+                tenant,
+                () -> items.create("KEO", "Keo dán", ItemType.MERCHANDISE, null, uom, ItemTracking.LOT, true, null)
+                        .requireId(),
+                "masterdata.item:create");
+        LocalDate wrong = LocalDate.of(2026, 1, 31);
+        LocalDate right = LocalDate.of(2027, 1, 31);
+        StockMove draft = at(depot, () -> moves.create(lotReceipt(glue, wrong)));
+        UUID id = draft.requireId();
+        StockMove fixed = at(
+                depot,
+                () -> moves.update(
+                        id,
+                        version(draft),
+                        new StockMoveService.UpdateInput(
+                                DAY, null, null, null, List.of(lotLine(glue, "3", right), lotLine(glue, "2", right)))));
+        assertThat(expiryOf(glue)).isEqualTo(right);
+        // Hai dòng cùng lô mà khác hạn dùng trong một phiếu: không biết dòng nào đúng.
+        refused(
+                InventoryErrorCode.STOCK_MOVE_INVALID,
+                () -> at(
+                        depot,
+                        () -> moves.update(
+                                id,
+                                version(fixed),
+                                new StockMoveService.UpdateInput(
+                                        DAY,
+                                        null,
+                                        null,
+                                        null,
+                                        List.of(lotLine(glue, "3", right), lotLine(glue, "2", wrong))))));
+
+        StockMove pending = at(depot, () -> moves.submit(id, null));
+        StockMove posted = at(depot, () -> moves.approve(id, version(pending), null, null));
+        refused(InventoryErrorCode.STOCK_MOVE_INVALID, () -> at(depot, () -> moves.create(lotReceipt(glue, wrong))));
+        assertThat(expiryOf(glue)).isEqualTo(right);
+
+        var reader = authentication(TestPrincipals.user(
+                tenant, UUID.randomUUID(), "inventory.stock-balance:read", "inventory.stock-move:read"));
+        mvc.perform(get("/api/stock-location-balances?itemId=" + glue).with(reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].lotNo").value("L1"))
+                .andExpect(jsonPath("$.items[0].expiryDate").value("2027-01-31"))
+                .andExpect(jsonPath("$.items[0].baseUomId").value(uom.toString()));
+        mvc.perform(get("/api/stock-balances?itemId=" + glue).with(reader))
+                .andExpect(jsonPath("$.items[0].baseUomId").value(uom.toString()));
+        mvc.perform(get("/api/stock-moves/" + id).with(reader))
+                .andExpect(jsonPath("$.lines[0].expiryDate").value("2027-01-31"))
+                .andExpect(jsonPath("$.reversedById").isEmpty());
+        UUID reversal = at(depot, () -> moves.reverse(posted.requireId(), null, "Nhập nhầm kho"))
+                .requireId();
+        mvc.perform(get("/api/stock-moves/" + id).with(reader))
+                .andExpect(jsonPath("$.reversedById").value(reversal.toString()));
+    }
+
+    @Test
     void countsStayInTheirBranchAndTheCounterKeepsTheUnitPriceTyped() throws Exception {
         StockMove first = opening(warehouseA, chair, "10");
         assertThat(first.getStatus()).isEqualTo(DocumentStatus.POSTED);
@@ -561,6 +688,27 @@ class StockScopeIT {
     private static StockMoveService.LineInput line(UUID sourceLine, String quantity) {
         return new StockMoveService.LineInput(
                 sourceLine, null, null, new BigDecimal(quantity), null, null, null, null, null, null);
+    }
+
+    private MoveDraftService.MoveDraft sourceDraft(UUID unit, PurchaseOrder order) {
+        return at(unit, () -> drafts.of(PurchaseOrder.DOCUMENT_TYPE, order.requireId(), null));
+    }
+
+    private StockMoveService.ManualInput lotReceipt(UUID item, LocalDate expiry) {
+        return new StockMoveService.ManualInput(
+                MoveType.OPENING, DAY, central, null, null, List.of(lotLine(item, "5", expiry)));
+    }
+
+    private StockMoveService.LineInput lotLine(UUID item, String quantity, LocalDate expiry) {
+        return new StockMoveService.LineInput(
+                null, item, uom, new BigDecimal(quantity), BigDecimal.TEN, null, null, "L1", expiry, null);
+    }
+
+    private LocalDate expiryOf(UUID item) {
+        return inTenant(() -> jdbc.sql("select expiry_date from inv.lot where item_id = :item")
+                .param("item", item)
+                .query(LocalDate.class)
+                .single());
     }
 
     private static StockMoveService.SourceInput issueFor(SalesOrder order) {

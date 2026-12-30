@@ -67,6 +67,7 @@ Mỗi phần một commit.
 | LO-34 | Chưa in được chứng từ nào | Mục 7.1 |
 | LO-35 | Không tra được nhiều mặt hàng theo mã một lần | Tra tối đa 50 mã mỗi lần, để dán từ Excel |
 | LO-36 | Hóa đơn phát hành lỗi chỉ có một trạng thái chung; **bị từ chối** và **không gửi được** chỉ khác nhau ở câu chữ | Trả rõ là loại nào, để màn hình biết có được hiện nút Hủy |
+| LO-37 | Phát hiện khi làm 1b. Màn hình lập phiếu chưa hỏi được một chứng từ nguồn còn lại những gì. Dòng phiếu không trả hạn dùng, ngày sản xuất; gõ nhầm hạn dùng ở bản nháp thì không sửa lại được. Tồn kho không nêu đơn vị tính và số lô | `GET /api/stock-moves/source-draft` trả phần còn lại, ô nên cất và các phiếu đang dở; dòng phiếu trả hai ngày của lô; ngày của lô sửa được khi chỉ bản nháp đang lưu dùng lô đó; tồn kho nêu đơn vị cơ sở, số lô, hạn dùng |
 
 ## 4. Luật mới ở lõi (1a, 2a)
 

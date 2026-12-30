@@ -1,0 +1,58 @@
+import { inject } from '@angular/core';
+import { ApiClient, OperationData } from '@api/api-client';
+import type {
+  PageResultStockBalanceView,
+  PageResultStockLocationBalanceView,
+  StockBalanceView,
+  StockLocationBalanceView,
+} from '@api/generated';
+import { ListUrlConfig, toListParams, withPagedList } from '@core/state';
+import { signalStore } from '@ngrx/signals';
+import { isUuid, MOVE_TOPIC } from '../moves/move.store';
+
+export interface BalanceFilter {
+  q?: string;
+  warehouseId?: string;
+}
+
+const url: ListUrlConfig<BalanceFilter> = {
+  filterKeys: ['q', 'warehouseId'],
+  readFilter: ({ q, warehouseId }) => ({
+    ...(q === undefined ? {} : { q }),
+    ...(isUuid(warehouseId) ? { warehouseId } : {}),
+  }),
+};
+
+/** Tồn của từng mặt hàng ở từng kho. */
+export const WarehouseBalanceStore = signalStore(
+  withPagedList<StockBalanceView, BalanceFilter>(() => {
+    const api = inject(ApiClient);
+    return {
+      topic: MOVE_TOPIC,
+      defaultSize: 50,
+      url,
+      load: (query) =>
+        api.get<OperationData, { 200: PageResultStockBalanceView }>({
+          url: '/api/stock-balances',
+          query: toListParams(query),
+        }),
+    };
+  }),
+);
+
+/** Tồn chia theo ô và lô. */
+export const LocationBalanceStore = signalStore(
+  withPagedList<StockLocationBalanceView, BalanceFilter>(() => {
+    const api = inject(ApiClient);
+    return {
+      topic: MOVE_TOPIC,
+      defaultSize: 50,
+      url,
+      load: (query) =>
+        api.get<OperationData, { 200: PageResultStockLocationBalanceView }>({
+          url: '/api/stock-location-balances',
+          query: toListParams(query),
+        }),
+    };
+  }),
+);

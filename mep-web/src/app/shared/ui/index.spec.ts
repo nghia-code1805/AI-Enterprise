@@ -20,6 +20,8 @@ describe('@ui (index.ts): API công khai của mep-ui', () => {
         'MepBreadcrumb',
         'MepDataTable',
         'MepDate',
+        'MepDocumentLink',
+        'MepDocumentList',
         'MepDocumentStatus',
         'MepFieldError',
         'MepLifecycleActions',

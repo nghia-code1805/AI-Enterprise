@@ -91,6 +91,8 @@ export class MepLifecycleActions {
   readonly can = input<MepLifecycleCan>({});
   /** Đang gửi lệnh: khóa mọi nút. */
   readonly busy = input(false);
+  /** Chữ riêng của loại chứng từ cho một vài nút: phiếu kho thì "Xác nhận" thay cho "Duyệt". */
+  readonly labels = input<Partial<Record<MepLifecycleAction, string>>>({});
 
   readonly edit = output();
   readonly submitForApproval = output();
@@ -107,9 +109,10 @@ export class MepLifecycleActions {
 
   protected readonly visible = computed(() => {
     const can = this.can();
+    const labels = this.labels();
     return this.allowed()
       .filter((action) => can[action] === true)
-      .map((action) => ({ action, view: VIEWS[action] }));
+      .map((action) => ({ action, view: { ...VIEWS[action], label: labels[action] ?? VIEWS[action].label } }));
   });
 
   protected fire(action: MepLifecycleAction): void {

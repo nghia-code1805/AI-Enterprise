@@ -32765,6 +32765,10 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "itemId" : {
             "format" : "uuid",
             "type" : "string"
@@ -32798,6 +32802,7 @@
         },
         "required" : [
           "availableQuantity",
+          "baseUomId",
           "itemId",
           "lastMoveAt",
           "quantity",
@@ -33182,6 +33187,17 @@
       },
       "StockLocationBalanceView" : {
         "properties" : {
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "expiryDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "itemId" : {
             "format" : "uuid",
             "type" : "string"
@@ -33200,6 +33216,12 @@
               "null"
             ]
           },
+          "lotNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "quantity" : {
             "format" : "decimal",
             "type" : "string"
@@ -33213,9 +33235,12 @@
           }
         },
         "required" : [
+          "baseUomId",
+          "expiryDate",
           "itemId",
           "locationId",
           "lotId",
+          "lotNo",
           "quantity",
           "serial",
           "warehouseId"
@@ -33375,6 +33400,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "sourceDocId" : {
             "format" : "uuid",
             "type" : [
@@ -33419,6 +33451,7 @@
           "partnerId",
           "partnerType",
           "reversalOfId",
+          "reversedById",
           "sourceDocId",
           "sourceDocType",
           "sourceException",
@@ -33648,6 +33681,13 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "expiryDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -33691,6 +33731,13 @@
             ]
           },
           "lotNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturedOn" : {
+            "format" : "date",
             "type" : [
               "string",
               "null"
@@ -33760,6 +33807,7 @@
         "required" : [
           "amount",
           "baseQuantity",
+          "expiryDate",
           "id",
           "inspectionNote",
           "itemId",
@@ -33768,6 +33816,7 @@
           "lotId",
           "lotIssue",
           "lotNo",
+          "manufacturedOn",
           "originalLineId",
           "overhead",
           "quantity",
@@ -33840,8 +33889,144 @@
         ],
         "type" : "object"
       },
+      "StockMoveSourceDraftView" : {
+        "properties" : {
+          "direction" : {
+            "$ref" : "#/components/schemas/MoveDirection"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StockMoveSourceLineView"
+            },
+            "type" : "array"
+          },
+          "moveType" : {
+            "$ref" : "#/components/schemas/MoveType"
+          },
+          "partnerId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "partnerType" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/StockPartnerType"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "sourceDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sourceDocNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sourceDocType" : {
+            "type" : "string"
+          },
+          "unfinished" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StockMoveUnfinishedView"
+            },
+            "type" : "array"
+          },
+          "warehouseId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "direction",
+          "lines",
+          "moveType",
+          "partnerId",
+          "partnerType",
+          "sourceDocId",
+          "sourceDocNo",
+          "sourceDocType",
+          "unfinished",
+          "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "StockMoveSourceLineView" : {
+        "properties" : {
+          "baseQuantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "baseUomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "hasExpiry" : {
+            "type" : "boolean"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "locationId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "lotNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "quantity" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "sourceLineId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "tracking" : {
+            "$ref" : "#/components/schemas/ItemTracking"
+          },
+          "uomId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "baseQuantity",
+          "baseUomId",
+          "hasExpiry",
+          "itemId",
+          "locationId",
+          "lotNo",
+          "quantity",
+          "sourceLineId",
+          "tracking",
+          "uomId"
+        ],
+        "type" : "object"
+      },
       "StockMoveSummaryView" : {
         "properties" : {
+          "createdBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "direction" : {
             "$ref" : "#/components/schemas/MoveDirection"
           },
@@ -33925,6 +34110,7 @@
           }
         },
         "required" : [
+          "createdBy",
           "direction",
           "docDate",
           "docNo",
@@ -33940,6 +34126,30 @@
           "summary",
           "toWarehouseId",
           "warehouseId"
+        ],
+        "type" : "object"
+      },
+      "StockMoveUnfinishedView" : {
+        "properties" : {
+          "createdBy" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/DocumentStatus"
+          }
+        },
+        "required" : [
+          "createdBy",
+          "id",
+          "status"
         ],
         "type" : "object"
       },
@@ -38529,7 +38739,7 @@
     },
     "/api/account-requests/{id}" : {
       "get" : {
-        "operationId" : "get_98",
+        "operationId" : "get_99",
         "parameters" : [
           {
             "in" : "path",
@@ -38908,7 +39118,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_97",
+        "operationId" : "get_98",
         "parameters" : [
           {
             "in" : "path",
@@ -40893,7 +41103,7 @@
     },
     "/api/bank-statement-requests/{id}" : {
       "get" : {
-        "operationId" : "get_96",
+        "operationId" : "get_97",
         "parameters" : [
           {
             "in" : "path",
@@ -41202,7 +41412,7 @@
     },
     "/api/bank-statements/{id}" : {
       "get" : {
-        "operationId" : "get_95",
+        "operationId" : "get_96",
         "parameters" : [
           {
             "in" : "path",
@@ -42747,7 +42957,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_94",
+        "operationId" : "get_95",
         "parameters" : [
           {
             "in" : "path",
@@ -47308,7 +47518,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_93",
+        "operationId" : "get_94",
         "parameters" : [
           {
             "in" : "path",
@@ -49659,7 +49869,7 @@
     },
     "/api/exchange-rates/{id}" : {
       "get" : {
-        "operationId" : "get_92",
+        "operationId" : "get_93",
         "parameters" : [
           {
             "in" : "path",
@@ -49752,7 +49962,7 @@
     },
     "/api/financial-statements/{form}" : {
       "get" : {
-        "operationId" : "get_91",
+        "operationId" : "get_92",
         "parameters" : [
           {
             "in" : "path",
@@ -49921,7 +50131,7 @@
     },
     "/api/fiscal-periods/{id}" : {
       "get" : {
-        "operationId" : "get_90",
+        "operationId" : "get_91",
         "parameters" : [
           {
             "in" : "path",
@@ -50419,7 +50629,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_89",
+        "operationId" : "get_90",
         "parameters" : [
           {
             "in" : "path",
@@ -51015,7 +51225,7 @@
     },
     "/api/import-batches/{id}" : {
       "get" : {
-        "operationId" : "get_88",
+        "operationId" : "get_89",
         "parameters" : [
           {
             "in" : "path",
@@ -52865,7 +53075,7 @@
     },
     "/api/inventory-reconciliation" : {
       "get" : {
-        "operationId" : "get_87",
+        "operationId" : "get_88",
         "parameters" : [
           {
             "in" : "query",
@@ -53986,7 +54196,7 @@
     },
     "/api/journal-entries/{id}" : {
       "get" : {
-        "operationId" : "get_86",
+        "operationId" : "get_87",
         "parameters" : [
           {
             "in" : "path",
@@ -55284,7 +55494,7 @@
     },
     "/api/ledger-books/{form}" : {
       "get" : {
-        "operationId" : "get_85",
+        "operationId" : "get_86",
         "parameters" : [
           {
             "in" : "path",
@@ -57021,7 +57231,7 @@
     },
     "/api/mrp-runs/{id}" : {
       "get" : {
-        "operationId" : "get_84",
+        "operationId" : "get_85",
         "parameters" : [
           {
             "in" : "path",
@@ -58575,7 +58785,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_83",
+        "operationId" : "get_84",
         "parameters" : [
           {
             "in" : "path",
@@ -61950,7 +62160,7 @@
     },
     "/api/payroll-reconciliation" : {
       "get" : {
-        "operationId" : "get_82",
+        "operationId" : "get_83",
         "parameters" : [
           {
             "in" : "query",
@@ -63198,7 +63408,7 @@
     },
     "/api/picking-list" : {
       "get" : {
-        "operationId" : "get_81",
+        "operationId" : "get_82",
         "parameters" : [
           {
             "in" : "query",
@@ -65423,7 +65633,7 @@
         ]
       },
       "get" : {
-        "operationId" : "get_80",
+        "operationId" : "get_81",
         "parameters" : [
           {
             "in" : "path",
@@ -71417,7 +71627,7 @@
     },
     "/api/salary-payouts/{id}" : {
       "get" : {
-        "operationId" : "get_79",
+        "operationId" : "get_80",
         "parameters" : [
           {
             "in" : "path",
@@ -74135,7 +74345,7 @@
     },
     "/api/schedule-runs/{id}" : {
       "get" : {
-        "operationId" : "get_78",
+        "operationId" : "get_79",
         "parameters" : [
           {
             "in" : "path",
@@ -76904,6 +77114,63 @@
         },
         "tags" : [
           "stock-move-controller"
+        ]
+      }
+    },
+    "/api/stock-moves/source-draft" : {
+      "get" : {
+        "operationId" : "get_78",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "sourceDocType",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "sourceDocId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "moveType",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/MoveType"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockMoveSourceDraftView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "move-draft-controller"
         ]
       }
     },
