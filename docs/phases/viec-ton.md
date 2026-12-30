@@ -60,7 +60,7 @@ Bản yêu cầu và các điểm cần chốt: [giao-dien/yeu-cau.md](giao-dien
 
 Mỗi đợt là một luồng dùng được từ đầu tới cuối. Đợt sau dùng lại màn hình danh sách, phiếu, duyệt của đợt trước.
 
-- [ ] **C1. Nền và quản trị:** mẫu danh sách, phiếu, hàng chờ duyệt, đăng nhập hai lớp; người dùng, vai trò, luồng duyệt; dữ liệu chủ; nhập tệp Excel
+- [x] **C1. Nền và quản trị:** mẫu danh sách, phiếu, hàng chờ duyệt, đăng nhập hai lớp; người dùng, vai trò, luồng duyệt; dữ liệu chủ; nhập tệp Excel
 - [ ] **C2. Mua, bán, kho:** từ đề nghị mua tới nhập kho và hóa đơn mua; từ báo giá tới giao hàng và hóa đơn bán; kiểm kê
 - [ ] **C3. Kế toán và tiền:** thu chi, công nợ, sao kê, chuyển tiền, các chứng từ cuối tháng, khóa kỳ, sổ và báo cáo tài chính
 - [ ] **C4. Sản xuất và chất lượng:** định mức, lệnh, MRP, lịch xưởng, phiếu báo, kiểm tra, giá thành; **màn hình trạm xưởng** trên máy tính bảng; bảo trì

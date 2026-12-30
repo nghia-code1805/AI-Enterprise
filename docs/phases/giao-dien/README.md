@@ -1,6 +1,6 @@
 # Giao diện nghiệp vụ
 
-- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Lát 1 của C1 (năm phần 1a–1e) đã xong. [Bản thiết kế lát 2](thiet-ke-c1-lat-2.md) (danh mục và nhập tệp) đã duyệt; phần 2a (lõi), 2b (danh mục nội bộ), 2c (nhà cung cấp, liên kết bù trừ) và 2d (nhập từ tệp) đã xong. [Bản thiết kế lát 3](thiet-ke-c1-lat-3.md) (người dùng, vai trò, luồng duyệt, cài đặt) đã duyệt và xong cả bốn phần 3a–3d. Đợt C1 qua cổng; kế tiếp là C2 (mua, bán, kho), viết thiết kế trước khi code.
+- **Trạng thái:** [Bản yêu cầu](yeu-cau.md) đã chốt 22 điểm; [bản thiết kế C1 lát 1](thiet-ke-c1-lat-1.md) và ADR 0072–0074 đã duyệt. Lát 1 của C1 (năm phần 1a–1e) đã xong. [Bản thiết kế lát 2](thiet-ke-c1-lat-2.md) (danh mục và nhập tệp) đã duyệt; phần 2a (lõi), 2b (danh mục nội bộ), 2c (nhà cung cấp, liên kết bù trừ) và 2d (nhập từ tệp) đã xong. [Bản thiết kế lát 3](thiet-ke-c1-lat-3.md) (người dùng, vai trò, luồng duyệt, cài đặt) đã duyệt và xong cả bốn phần 3a–3d. Đợt C1 qua cổng. [Bản thiết kế C2](thiet-ke-c2.md) (mua, bán, kho; ba lát) đã duyệt; đang làm lát 1.
 - **Nguồn:** nhóm C của [danh sách việc tồn](../viec-ton.md)
 
 ## Việc chính
@@ -10,6 +10,9 @@
   - [x] Lát 2: các danh mục còn lại và nhập tệp Excel (2a phần lõi, 2b danh mục nội bộ, 2c nhà cung cấp và liên kết bù trừ, 2d nhập tệp)
   - [x] Lát 3: người dùng, vai trò, luồng duyệt, cài đặt, yêu cầu tài khoản (3a phần lõi, 3b người dùng, 3c vai trò, 3d luồng duyệt, cài đặt, ngoại lệ)
 - [ ] **C2. Mua, bán, kho**
+  - [ ] Lát 1: mua và nhập kho (1a phần lõi, 1b phiếu kho và tồn, 1c đề nghị mua, hỏi giá, đơn mua, 1d hóa đơn mua, trả hàng)
+  - [ ] Lát 2: bán và xuất kho (2a phần lõi, 2b bảng giá, báo giá, giao hàng, 2c hóa đơn bán, hàng trả lại)
+  - [ ] Lát 3: kho nội bộ, in, dán, quét (3a phần lõi, 3b chuyển kho, kiểm kê, chuyển ô, tem, 3c quét, dán, in)
 - [ ] **C3. Kế toán và tiền**
 - [ ] **C4. Sản xuất và chất lượng**
 - [ ] **C5. Nhân sự và lương**
@@ -40,3 +43,4 @@
 | 2026-12-28 | Code phần 3b của lát 3: màn hình người dùng (tìm, lọc người chưa có vai trò), giao và thu hồi vai trò (buộc chọn nơi có hiệu lực, xung đột tách nhiệm thì Giám đốc nhập lý do hoặc quản trị sao chép liên kết gửi Giám đốc), khóa và mở lại tài khoản, yêu cầu tài khoản từng người hoặc từ tệp CSV, dòng nhắc ở trang chủ. Không đổi lõi. `npm run verify` qua (1.501 test giao diện, 157 test công cụ, gói đầu 922 kB); xem các màn hình trên bản production với máy chủ giả. Luồng với lõi thật viết ở phần 3d |
 | 2026-12-28 | Code phần 3c của lát 3: màn hình vai trò (danh sách có số người đang giữ; quyền xếp theo phân hệ, hiện bằng câu mô tả, tìm không dấu; chọn quyền ghi thì chọn theo quyền xem; tóm tắt trước khi lưu; sao chép; thẻ người đang giữ; cảnh báo vai trò tự chạm hai phía tách nhiệm). Sửa vai trò gây xung đột cho người đang giữ thì quản trị cũng gửi được liên kết cho Giám đốc, mang đúng phần quyền vừa đổi: thiết kế chỉ nêu liên kết này cho việc giao vai trò. Không đổi lõi. `npm run verify` qua (1.516 test giao diện, 157 test công cụ, gói đầu 922 kB); xem các màn hình với 309 quyền thật trên máy chủ giả. Luồng với lõi thật viết ở phần 3d |
 | 2026-12-28 | Code phần 3d, xong lát 3 và đợt C1: màn hình luồng duyệt (gom theo loại chứng từ, loại cần xem lại đứng trước kèm hậu quả; sắp cấp bằng nút), cài đặt (ba nhóm, thấy theo quyền), ngoại lệ (lúc duyệt chứng từ, lúc giao vai trò). Luồng sáu bước ở mục 7 của thiết kế viết ở `e2e/admin.spec.ts`: một doanh nghiệp mới đăng ký tự lập người dùng, vai trò, luồng duyệt, bộ kiểm đóng vai đội vận hành. Chạy thật và viết test tìm ra ba lỗi, đã sửa: sao chép vai trò mà gõ tên trước khi vai trò gốc tải xong thì tên bị ghi đè; nhân viên chỉ có quyền nhập tệp vẫn thấy mục Quản trị hệ thống trống ở menu; ô tra cứu bỏ trống có chữ báo lỗi nhưng trình đọc màn hình không biết và con trỏ không nhảy tới. Không đổi lõi, không có migration. `npm run verify` qua (1.536 test giao diện, 157 test công cụ, gói đầu 923 kB); tám kịch bản với lõi, core-worker và Keycloak thật qua |
+| 2026-12-30 | Viết thiết kế C2 (22 quyết định TK-258…TK-279). Khảo sát tìm ra 15 chỗ lõi chưa đủ (LO-22…LO-36), đáng kể nhất: mua hàng và hóa đơn bán chưa kiểm đơn vị cả khi ghi; người đã trả về phiếu thì không duyệt lại được nên kho một thủ kho bị kẹt; sửa phiếu kiểm kê làm mất đơn giá hàng thừa. Người dùng duyệt cả 22 quyết định |
