@@ -28,6 +28,7 @@ export interface Company {
   outsider: string;
   admin: string;
   buyer: string;
+  foreman: string;
   accountant: string;
   chief: string;
   chair: string;
@@ -45,6 +46,7 @@ export const NAMES = {
   outsider: 'Phạm Thị Chi Nhánh B',
   admin: 'Đỗ Thị Quản Trị',
   buyer: 'Bùi Văn Mua Hàng',
+  foreman: 'Phan Văn Quản Đốc',
   accountant: 'Ngô Thị Kế Toán',
   chief: 'Đặng Văn Kế Toán Trưởng',
 } as const;
@@ -252,6 +254,7 @@ export async function createCompany(browser: Browser): Promise<Company> {
     outsider: await person('outsider', 'Nhân viên bán hàng', branchB),
     admin: await person('admin', 'Quản trị doanh nghiệp', null),
     buyer: await person('buyer', 'Nhân viên mua hàng', null),
+    foreman: await person('foreman', 'Quản đốc, kế hoạch', branchA),
     accountant: await person('accountant', 'Kế toán viên', null),
     chief: await person('chief', 'Kế toán trưởng', null),
     chair: `GHE-${run}`,

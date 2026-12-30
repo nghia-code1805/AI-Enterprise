@@ -1,4 +1,4 @@
-import type { AccountingGroup, ItemTracking, ItemType, VatCategory } from '@api/generated';
+import type { AccountingGroup, ItemTracking, ItemType } from '@api/generated';
 
 export const ITEM_TYPE: Readonly<Record<ItemType, string>> = {
   RAW_MATERIAL: 'Nguyên vật liệu',
@@ -32,12 +32,4 @@ export const TRACKING: Readonly<Record<ItemTracking, string>> = {
   NONE: 'Không theo dõi riêng',
   LOT: 'Theo lô',
   SERIAL: 'Theo số seri',
-};
-
-export const VAT_CATEGORY: Readonly<Record<VatCategory, string>> = {
-  STANDARD: 'Thuế suất phổ thông',
-  REDUCED: 'Thuế suất giảm',
-  ZERO: 'Thuế suất 0%',
-  EXEMPT: 'Không chịu thuế',
-  NOT_DECLARED: 'Không kê khai, không tính thuế',
 };

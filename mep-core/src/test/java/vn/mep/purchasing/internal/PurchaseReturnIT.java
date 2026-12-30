@@ -225,8 +225,7 @@ class PurchaseReturnIT extends PurchasingApiScenario {
                 .isEqualTo(403);
         String note = make(c, NOTES, body);
         Reply hidden = call(
-                TestPrincipals.user(c.tenant(), UUID.randomUUID(), "purchasing.supplier-credit-note:read"),
-                get(NOTES + "/" + note));
+                TestPrincipals.newUser(c.tenant(), "purchasing.supplier-credit-note:read"), get(NOTES + "/" + note));
         assertThat(hidden.status()).isEqualTo(200);
         assertThat(hidden.body().path("totalAmount").isNull())
                 .as("thiếu quyền xem giá mua")
@@ -376,6 +375,40 @@ class PurchaseReturnIT extends PurchasingApiScenario {
                 .containsExactlyInAnyOrder("200", "MEP-PUR-NOT-REVERSIBLE");
         processor.processBatch();
         assertBalances(c, "3388 -40000", "331 -66000");
+    }
+
+    @Test
+    void anInvoiceAndItsCreditNoteLeadBackToTheOrder() {
+        Company c = company();
+        receive(c, "10", "10000");
+        String line = receiptLine(c);
+        String order = orderOf(c, line);
+        String invoice = post(c, INVOICES, goodsInvoice(c, "HD-1", line, "10", "10000"));
+        JsonNode shown =
+                maker(c, get(INVOICES + "/" + invoice)).body().path("lines").get(0);
+        assertThat(shown.path("purchaseOrderId").asString("")).isEqualTo(order);
+        assertThat(shown.path("stockMoveId").asString("")).hasSize(36);
+        assertThat(shown.path("receivedOn").asString("")).isNotEmpty();
+        post(c, NOTES, creditReturn(c, invoice, "DC-1", "4", null));
+        String range = NOTES + "?from=2000-01-01&to=2999-12-31&purchaseOrderId=";
+        assertThat(maker(c, get(range + order)).body().path("totalItems").asInt(-1))
+                .isEqualTo(1);
+        assertThat(maker(c, get(range + UUID.randomUUID()))
+                        .body()
+                        .path("totalItems")
+                        .asInt(-1))
+                .isZero();
+    }
+
+    @Test
+    void whoeverReadsSupplierInvoicesAlsoReadsThePriceTolerance() {
+        Company c = company();
+        String settings = "/api/purchasing-settings";
+        Reply seen = call(TestPrincipals.newUser(c.tenant(), "purchasing.supplier-invoice:read"), get(settings));
+        assertThat(seen.status()).isEqualTo(200);
+        assertThat(seen.text("priceTolerancePercent")).isNotEmpty();
+        Reply refused = call(TestPrincipals.newUser(c.tenant(), "purchasing.order:read"), get(settings));
+        assertThat(refused.status()).isEqualTo(403);
     }
 
     // ---- bước dùng chung

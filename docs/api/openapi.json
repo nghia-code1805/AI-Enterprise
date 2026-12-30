@@ -12088,8 +12088,16 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "purchaseOrderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "receiptLineId" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "receivedOn" : {
+            "format" : "date",
             "type" : "string"
           },
           "stockAdjustment" : {
@@ -12098,6 +12106,10 @@
               "string",
               "null"
             ]
+          },
+          "stockMoveId" : {
+            "format" : "uuid",
+            "type" : "string"
           }
         },
         "required" : [
@@ -12105,8 +12117,11 @@
           "id",
           "issuedAdjustment",
           "itemId",
+          "purchaseOrderId",
           "receiptLineId",
-          "stockAdjustment"
+          "receivedOn",
+          "stockAdjustment",
+          "stockMoveId"
         ],
         "type" : "object"
       },
@@ -35193,6 +35208,10 @@
               "null"
             ]
           },
+          "purchaseOrderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "purchaseOrderLineId" : {
             "format" : "uuid",
             "type" : "string"
@@ -35205,12 +35224,20 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "receivedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
           "stockAdjustment" : {
             "format" : "decimal",
             "type" : [
               "string",
               "null"
             ]
+          },
+          "stockMoveId" : {
+            "format" : "uuid",
+            "type" : "string"
           },
           "stockMoveLineId" : {
             "format" : "uuid",
@@ -35245,10 +35272,13 @@
           "itemId",
           "lineNo",
           "provisionalAmount",
+          "purchaseOrderId",
           "purchaseOrderLineId",
           "quantity",
           "receiptLineId",
+          "receivedOn",
           "stockAdjustment",
+          "stockMoveId",
           "stockMoveLineId",
           "unitPrice",
           "vatAmount",
@@ -77748,6 +77778,18 @@
           {
             "in" : "query",
             "name" : "supplierInvoiceId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "purchaseOrderId",
             "required" : false,
             "schema" : {
               "format" : "uuid",

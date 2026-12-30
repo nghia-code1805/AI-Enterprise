@@ -15,6 +15,7 @@ import type {
   PageResultUomView,
   PageResultUserSummary,
   PageResultWarehouseView,
+  PostableAccountListView,
 } from '@api/generated';
 import type { LabelKind } from '@shared/labels';
 import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, switchMap } from 'rxjs';
@@ -106,6 +107,21 @@ export class Lookups {
       .get<OperationData, { 200: PageResultItemView }>({ url: '/api/items', query: active(q) })
       .pipe(map(({ items }) => items.filter((row) => row.itemType !== 'SERVICE').map(named)));
 
+  /** Tài khoản hạch toán được có số hiệu bắt đầu bằng một trong `prefixes`; giá trị của ô là số hiệu. */
+  readonly accounts =
+    (...prefixes: readonly string[]) =>
+    (q: string): Observable<LookupChoice[]> =>
+      this.api
+        .get<OperationData, { 200: PostableAccountListView }>({
+          url: '/api/postable-accounts',
+          query: { q, prefixes },
+        })
+        .pipe(map(({ items }) => items.map(accountChoice)));
+
+  /** Tên của số hiệu đã có trong form; tài khoản không còn dùng được thì vẫn hiện số hiệu. */
+  readonly resolveAccount = (code: string): Observable<LookupChoice | null> =>
+    this.accounts(code)(code).pipe(map((found) => found.find(({ id }) => id === code) ?? { id: code, label: code }));
+
   /** Tra tên của giá trị đã có trong form. */
   readonly resolve =
     (kind: LabelKind) =>
@@ -128,6 +144,11 @@ const active = (q: string): object => ({ q, status: 'ACTIVE', page: 0, size: SUG
 function choiceOf({ id, code, name }: EntityLabel): LookupChoice {
   return { id, label: code === null ? name : `${code} · ${name}` };
 }
+
+const accountChoice = ({ code, name }: { code: string; name: string }): LookupChoice => ({
+  id: code,
+  label: `${code} · ${name}`,
+});
 
 /** Đơn vị tính dùng được cho một mặt hàng. */
 export interface ItemUnits {

@@ -59,6 +59,8 @@ export const MODULE_CATALOG = [
       { path: 'requisitions', label: 'Đề nghị mua', permission: 'purchasing.requisition:read' },
       { path: 'rfqs', label: 'Yêu cầu báo giá', permission: 'purchasing.rfq:read' },
       { path: 'orders', label: 'Đơn mua', permission: 'purchasing.order:read' },
+      { path: 'invoices', label: 'Hóa đơn mua', permission: 'purchasing.supplier-invoice:read' },
+      { path: 'credit-notes', label: 'Giảm công nợ', permission: 'purchasing.supplier-credit-note:read' },
     ],
   },
   {

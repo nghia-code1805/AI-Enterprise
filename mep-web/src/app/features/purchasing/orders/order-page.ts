@@ -30,7 +30,7 @@ import {
 import { combineLatest, map, of } from 'rxjs';
 import { SHOWN_ITEM_COLUMNS } from '../common/columns';
 import { noLine, shownLines } from '../common/lines';
-import { RECEIPT_STATE } from '../common/names';
+import { missingStep } from '../common/receipt-missing';
 import { OrderForm } from './order-form';
 import { OrderStore } from './order.store';
 
@@ -58,14 +58,16 @@ const REJECTED: MepLineColumn = {
   decimal: 'quantity',
 };
 
-const RECEIPT_COLUMNS: readonly MepColumn<GoodsReceiptLineView>[] = [
+type ReceiptRow = GoodsReceiptLineView & { missing: string };
+
+const RECEIPT_COLUMNS: readonly MepColumn<ReceiptRow>[] = [
   { field: 'receivedOn', header: 'Ngày nhận', type: 'date' },
   { field: 'itemId', header: 'Mặt hàng', type: 'ref', refKind: 'ITEM' },
   { field: 'baseQuantity', header: 'Đã nhận', type: 'quantity' },
   { field: 'returnedQuantity', header: 'Đã trả', type: 'quantity' },
   { field: 'invoicedQuantity', header: 'Đã có hóa đơn', type: 'quantity' },
   { field: 'creditedQuantity', header: 'Đã giảm công nợ', type: 'quantity' },
-  { field: 'state', header: 'Còn thiếu', type: 'tag', tags: RECEIPT_STATE, emptyText: 'Đủ chứng từ' },
+  { field: 'missing', header: 'Còn thiếu' },
 ];
 
 /** Trang của một đơn mua: xem, sửa bản nháp, duyệt, theo dõi nhận hàng, lập phiếu nhập và phiếu trả hàng, đóng đơn. */
@@ -106,6 +108,14 @@ const RECEIPT_COLUMNS: readonly MepColumn<GoodsReceiptLineView>[] = [
             routerLink="/inventory/moves/new"
             [queryParams]="moveParams('PURCHASE_RETURN')"
             >Trả hàng</a
+          >
+        }
+        @if (canInvoice()) {
+          <a class="mep-button" routerLink="/purchasing/invoices/new" [queryParams]="invoiceParams()">Lập hóa đơn</a>
+        }
+        @if (canCredit()) {
+          <a class="mep-button" routerLink="/purchasing/credit-notes/new" [queryParams]="{ purchaseOrderId: id() }"
+            >Lập giảm công nợ</a
           >
         }
         @if (canClose()) {
@@ -267,17 +277,31 @@ export class OrderPage extends DocumentPage<PurchaseOrderView, PurchaseOrderWrit
   });
   protected readonly lines = computed(() => shownLines(this.store.doc()?.lines ?? []));
 
-  protected readonly receipts = relatedData<PurchaseOrderView, readonly GoodsReceiptLineView[]>(
+  protected readonly receipts = relatedData<PurchaseOrderView, readonly ReceiptRow[]>(
     this.store.doc,
     ['pur.supplier_invoice', 'pur.supplier_credit_note'],
     [],
     ({ id, status }) =>
-      status === 'APPROVED' && this.session.can('purchasing.supplier-invoice:read') ? this.store.receipts(id) : of([]),
+      status === 'APPROVED' && this.session.can('purchasing.supplier-invoice:read')
+        ? this.store.receipts(id).pipe(map((lines) => lines.map((line) => ({ ...line, missing: missingStep(line) }))))
+        : of([]),
   );
-  /** Theo chiều đi của hàng: đề nghị mua, hỏi giá, phiếu kho, hóa đơn. */
+  protected readonly canInvoice = computed(
+    () =>
+      this.seesPrices() &&
+      this.session.can('purchasing.supplier-invoice:create') &&
+      this.receipts.data().some(({ state }) => state === 'AWAITING_INVOICE'),
+  );
+  protected readonly canCredit = computed(
+    () =>
+      this.seesPrices() &&
+      this.session.can('purchasing.supplier-credit-note:create') &&
+      this.receipts.data().some(({ state }) => state === 'AWAITING_CREDIT_NOTE'),
+  );
+  /** Theo chiều đi của hàng: đề nghị mua, hỏi giá, phiếu kho, hóa đơn, giảm công nợ. */
   protected readonly related = relatedData<PurchaseOrderView, readonly MepRelatedDocument[]>(
     this.store.doc,
-    ['inv.stock_move', 'pur.supplier_invoice'],
+    ['inv.stock_move', 'pur.supplier_invoice', 'pur.supplier_credit_note'],
     [],
     ({ id, status, requisitionId, rfqId }) => {
       const link = (type: string, documentId: string | null, permission: string): MepRelatedDocument[] =>
@@ -291,7 +315,8 @@ export class OrderPage extends DocumentPage<PurchaseOrderView, PurchaseOrderWrit
         : combineLatest([
             this.session.can('inventory.stock-move:read') ? this.store.moves(id) : of([]),
             this.session.can('purchasing.supplier-invoice:read') ? this.store.invoices(id) : of([]),
-          ]).pipe(map(([moves, invoices]) => [...sources, ...moves, ...invoices]));
+            this.session.can('purchasing.supplier-credit-note:read') ? this.store.creditNotes(id) : of([]),
+          ]).pipe(map(([moves, invoices, notes]) => [...sources, ...moves, ...invoices, ...notes]));
     },
   );
   protected readonly receiptLink = computed(() =>
@@ -323,6 +348,11 @@ export class OrderPage extends DocumentPage<PurchaseOrderView, PurchaseOrderWrit
 
   protected moveParams(moveType: string): Record<string, string> {
     return { sourceDocType: 'PURCHASE_ORDER', sourceDocId: this.id(), moveType };
+  }
+
+  protected invoiceParams(): Record<string, string | undefined> {
+    const order = this.store.doc();
+    return { kind: 'GOODS', supplierId: order?.supplierId, orgUnitId: order?.orgUnitId };
   }
 
   protected reloadRelated(): void {

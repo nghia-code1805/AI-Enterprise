@@ -58,8 +58,11 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   // Không phải chứng từ duyệt, nhưng là một bước giữa đề nghị mua và đơn mua.
   RFQ: { label: 'Yêu cầu báo giá', link: ({ id }) => ({ path: `/purchasing/rfqs/${id}` }) },
   PURCHASE_ORDER: { label: 'Đơn mua', link: ({ id }) => ({ path: `/purchasing/orders/${id}` }) },
-  SUPPLIER_INVOICE: { label: 'Hóa đơn mua' },
-  SUPPLIER_CREDIT_NOTE: { label: 'Giảm công nợ nhà cung cấp' },
+  SUPPLIER_INVOICE: { label: 'Hóa đơn mua', link: ({ id }) => ({ path: `/purchasing/invoices/${id}` }) },
+  SUPPLIER_CREDIT_NOTE: {
+    label: 'Giảm công nợ nhà cung cấp',
+    link: ({ id }) => ({ path: `/purchasing/credit-notes/${id}` }),
+  },
   // Kho
   STOCK_RECEIPT: { label: 'Phiếu nhập kho', link: stockMove },
   STOCK_ISSUE: { label: 'Phiếu xuất kho', link: stockMove },

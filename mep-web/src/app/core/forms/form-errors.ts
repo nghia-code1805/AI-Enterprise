@@ -11,7 +11,11 @@ export function focusFirstError(host: HTMLElement, injector: Injector): void {
 /**
  * Hiện lỗi của lần lưu ở đúng ô. `fieldOfCode` dành cho mã lỗi nói về một ô mà không kèm `errors[]` (`MEP-MD-CODE-TAKEN` là ô mã).
  */
-export function showFormErrors(form: FormGroup, error: ApiError, fieldOfCode: Readonly<Record<string, string>>): void {
+export function showFormErrors(
+  form: FormGroup,
+  error: Pick<ApiError, 'code' | 'detail' | 'errors'>,
+  fieldOfCode: Readonly<Record<string, string>>,
+): void {
   applyFieldErrors(form, error);
   const field = fieldOfCode[error.code];
   const control = field === undefined ? null : form.get(field);

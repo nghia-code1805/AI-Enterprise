@@ -52,8 +52,14 @@ export abstract class EntryForm {
     return true;
   }
 
+  /** Đường dẫn ô trên form của một lỗi lõi trả về, khi thân gửi đi không xếp y như form (chỉ gửi các dòng được chọn). */
+  protected fieldOf(field: string): string {
+    return field;
+  }
+
   protected showErrors(error: ApiError): void {
-    showFormErrors(this.form, error, this.fieldOfCode);
+    const errors = error.errors.map((item) => ({ ...item, field: this.fieldOf(item.field) }));
+    showFormErrors(this.form, { code: error.code, detail: error.detail, errors }, this.fieldOfCode);
     this.focusError();
   }
 

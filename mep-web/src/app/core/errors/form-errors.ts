@@ -46,7 +46,7 @@ function findControl(root: AbstractControl, tokens: readonly Step[]): AbstractCo
  * Lỗi này tự mất ở lần kiểm tra kế tiếp của ô (Angular chạy lại validator khi giá trị đổi và ghi đè `errors`), nên
  * không cần dọn tay.
  */
-export function applyFieldErrors(form: AbstractControl, error: ApiError): FieldViolation[] {
+export function applyFieldErrors(form: AbstractControl, error: Pick<ApiError, 'errors'>): FieldViolation[] {
   const unmatched: FieldViolation[] = [];
   const byControl = new Map<AbstractControl, string[]>();
   for (const violation of error.errors) {

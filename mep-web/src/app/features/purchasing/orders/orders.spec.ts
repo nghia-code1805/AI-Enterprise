@@ -14,6 +14,7 @@ const BUYER = [
   'purchasing.price:read',
   'purchasing.requisition:read',
   'purchasing.supplier-invoice:read',
+  'purchasing.supplier-credit-note:read',
   'inventory.stock-move:read',
   'inventory.stock-move:create',
 ];
@@ -106,12 +107,14 @@ describe('màn hình đơn mua', () => {
     receipts?: object[];
     moves?: object[];
     invoices?: object[];
+    notes?: object[];
   }
-  async function around({ receipts = [], moves = [], invoices = [] }: Around = {}): Promise<void> {
+  async function around({ receipts = [], moves = [], invoices = [], notes = [] }: Around = {}): Promise<void> {
     for (const [path, rows] of [
       ['/api/receipt-lines', receipts],
       ['/api/stock-moves', moves],
       ['/api/supplier-invoices', invoices],
+      ['/api/supplier-credit-notes', notes],
     ] as const) {
       for (const target of screen.pending(path)) {
         await screen.reply(target, pageOf(rows));
@@ -256,11 +259,13 @@ describe('màn hình đơn mua', () => {
           { id: 'px1', status: 'DRAFT', direction: 'ISSUE' },
         ],
         invoices: [{ id: 'hd1', status: 'APPROVED' }],
+        notes: [{ id: 'gcn1', status: 'DRAFT' }],
       },
     );
     expect(screen.text('td[data-field="receivedQuantity"]')).toContain('800 / 1.000');
     expect(screen.root().querySelector('progress')?.getAttribute('value')).toBe('800');
-    expect(screen.text()).toContain('Chờ hóa đơn điều chỉnh');
+    expect(screen.text()).toContain('Đã trả 10, chờ hóa đơn điều chỉnh cho 10');
+    expect(linkTo(screen, 'Lập giảm công nợ')).toBeNull();
     const move = `/inventory/moves/new?sourceDocType=PURCHASE_ORDER&sourceDocId=${ID}&moveType=`;
     expect(linkTo(screen, 'Lập phiếu nhập')).toBe(`${move}PURCHASE`);
     expect(linkTo(screen, 'Trả hàng')).toBe(`${move}PURCHASE_RETURN`);
@@ -268,9 +273,21 @@ describe('màn hình đơn mua', () => {
     expect(screen.text('.mep-page-actions')).toMatch(/Lập phiếu nhập.*Trả hàng.*Đóng đơn/);
     expect(screen.root().querySelector('h1 + mep-document-status')).not.toBeNull();
     const related = Array.from(screen.root().querySelectorAll('[data-testid="related"] li'));
-    expect(related).toHaveLength(4);
+    expect(related).toHaveLength(5);
     expect(related[0]?.querySelector('a')?.getAttribute('href')).toBe(`/purchasing/requisitions/${REQUISITION}`);
     expect(related[1]?.querySelector('a')?.getAttribute('href')).toBe('/inventory/moves/pn1');
+    expect(related[4]?.querySelector('a')?.getAttribute('href')).toBe('/purchasing/credit-notes/gcn1');
+  });
+
+  it('kế toán: lập hóa đơn cho phần chưa có, lập giảm công nợ cho phần đã trả', async () => {
+    await openPage(
+      order(APPROVED),
+      [...BUYER, 'purchasing.supplier-invoice:create', 'purchasing.supplier-credit-note:create'],
+      { receipts: [receipt(), receipt({ id: 'n2', state: 'AWAITING_INVOICE', invoicedQuantity: '0' })] },
+    );
+    expect(linkTo(screen, 'Lập hóa đơn')).toBe('/purchasing/invoices/new?kind=GOODS&supplierId=ncc&orgUnitId=cn-a');
+    expect(linkTo(screen, 'Lập giảm công nợ')).toBe(`/purchasing/credit-notes/new?purchaseOrderId=${ID}`);
+    expect(screen.text()).toContain('Chờ hóa đơn cho 790');
   });
 
   it('nhận đủ thì hết "Lập phiếu nhập" và "Đóng đơn", vẫn trả hàng được', async () => {

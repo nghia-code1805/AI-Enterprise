@@ -28,6 +28,7 @@ import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentParty;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.purchasing.events.SupplierInvoiceRecorded;
+import vn.mep.purchasing.internal.receipt.GoodsReceiptLine;
 
 /**
  * Hóa đơn mua vào, ánh xạ {@code pur.supplier_invoice}: chứng từ loại {@value SupplierInvoiceRecorded#DOCUMENT_TYPE}, số
@@ -95,6 +96,10 @@ public class SupplierInvoice extends DocumentEntity {
     /** Cảnh báo không chặn; service điền khi trả ra ngoài, không phải cột. */
     @Transient
     private List<String> warnings = List.of();
+
+    /** Các lần nhận hàng mà hóa đơn nhắc tới, theo id; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private Map<UUID, GoodsReceiptLine> receipts = Map.of();
 
     /** Các dòng đã kiểm của hóa đơn; chỉ danh sách của đúng loại hóa đơn có phần tử. */
     record Details(
@@ -349,6 +354,15 @@ public class SupplierInvoice extends DocumentEntity {
 
     void showWarnings(List<String> found) {
         this.warnings = List.copyOf(found);
+    }
+
+    /** Lần nhận hàng của một dòng hoặc một phần chi phí mua hàng; chỉ có ở hóa đơn do service trả ra. */
+    public GoodsReceiptLine receipt(UUID receiptLineId) {
+        return Objects.requireNonNull(receipts.get(receiptLineId), "receipt");
+    }
+
+    void showReceipts(Map<UUID, GoodsReceiptLine> found) {
+        this.receipts = Map.copyOf(found);
     }
 
     public List<SupplierInvoiceLine> sortedLines() {

@@ -219,4 +219,27 @@ describe('mep-line-grid', () => {
     root.querySelector<HTMLElement>('[aria-label="Tách dòng 2"]')?.click();
     expect(host.acted).toEqual([1]);
   });
+
+  it('cột ô tích: tên ô kèm số dòng, bấm thì đổi giá trị và đánh dấu đã sửa', async () => {
+    const lines = new FormArray<FormGroup>([
+      new FormGroup({ picked: new FormControl(true) }),
+      new FormGroup({ picked: new FormControl(false) }),
+    ]);
+    const grid = TestBed.createComponent(MepLineGrid);
+    grid.componentRef.setInput('label', 'Chọn dòng');
+    grid.componentRef.setInput('lines', lines);
+    grid.componentRef.setInput('columns', [{ kind: 'check', field: 'picked', header: 'Chọn' }]);
+    grid.componentRef.setInput('createLine', () => new FormGroup({}));
+    grid.componentRef.setInput('canAdd', false);
+    grid.componentRef.setInput('canRemove', false);
+    await grid.whenStable();
+    const boxes = Array.from(
+      (grid.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    );
+    expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual(['Chọn, dòng 1', 'Chọn, dòng 2']);
+    expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+    boxes[1]!.click();
+    expect(lines.value).toEqual([{ picked: true }, { picked: true }]);
+    expect(lines.dirty).toBe(true);
+  });
 });

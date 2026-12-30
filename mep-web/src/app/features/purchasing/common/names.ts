@@ -1,5 +1,6 @@
-import type { ReceiptLineState, RfqStatus } from '@api/generated';
-import type { MepTagView } from '@ui';
+import type { RfqStatus, SupplierCreditNoteKind, SupplierInvoiceKind } from '@api/generated';
+import { VAT_CATEGORY } from '@shared/document';
+import type { MepOption, MepTagView } from '@ui';
 
 export const RFQ_STATUS: Readonly<Record<RfqStatus, MepTagView>> = {
   OPEN: { label: 'Đang hỏi giá', tone: 'waiting' },
@@ -15,9 +16,28 @@ export const RECEIVING: Readonly<Record<'NONE' | 'PARTIAL' | 'FULL' | 'CLOSED', 
   CLOSED: { label: 'Đã đóng', tone: 'neutral' },
 };
 
-/** Bước còn thiếu của một lần nhận hàng. */
-export const RECEIPT_STATE: Readonly<Record<ReceiptLineState, MepTagView>> = {
-  AWAITING_INVOICE: { label: 'Chờ hóa đơn', tone: 'waiting' },
-  AWAITING_RETURN: { label: 'Chờ xuất trả hàng', tone: 'waiting' },
-  AWAITING_CREDIT_NOTE: { label: 'Chờ hóa đơn điều chỉnh', tone: 'waiting' },
+export const INVOICE_KIND: Readonly<Record<SupplierInvoiceKind, string>> = {
+  GOODS: 'Hàng hóa',
+  SERVICE: 'Dịch vụ',
+  ASSET: 'Tài sản cố định',
 };
+
+export const CREDIT_KIND: Readonly<Record<SupplierCreditNoteKind, string>> = {
+  RETURN: 'Trả hàng',
+  ALLOWANCE: 'Giảm giá',
+};
+
+/** Lựa chọn của ô chọn từ một bảng tên. */
+export const optionsOf = (names: Readonly<Record<string, string>>): readonly MepOption[] =>
+  Object.entries(names).map(([value, label]) => ({ value, label }));
+
+export const VAT_OPTIONS = optionsOf(VAT_CATEGORY);
+
+/** Ký hiệu và số của hóa đơn giấy: `1C26TAA 125`. */
+export const paperNumber = ({
+  invoiceSeries,
+  invoiceNo,
+}: {
+  invoiceSeries: string | null;
+  invoiceNo: string;
+}): string => (invoiceSeries === null ? invoiceNo : `${invoiceSeries} ${invoiceNo}`);

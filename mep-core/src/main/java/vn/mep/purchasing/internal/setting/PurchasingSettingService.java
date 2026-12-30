@@ -32,7 +32,8 @@ public class PurchasingSettingService {
     /** Cài đặt hiện tại và phiên bản (ETag). */
     public record Current(BigDecimal priceTolerancePercent, long version) {}
 
-    @PreAuthorize("hasAuthority('purchasing.setting:read')")
+    /** Cài đặt hiện tại; người xem hóa đơn mua cũng đọc được, để biết trước đơn giá lệch bao nhiêu thì cần thêm cấp duyệt. */
+    @PreAuthorize("hasAnyAuthority('purchasing.setting:read', 'purchasing.supplier-invoice:read')")
     @Transactional(readOnly = true)
     public Current current() {
         return settings.findCurrent()

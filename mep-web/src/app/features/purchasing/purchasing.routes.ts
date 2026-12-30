@@ -81,4 +81,54 @@ export const PURCHASING_ROUTES: Routes = [
       },
     ],
   },
+  {
+    path: 'invoices',
+    canMatch: [requirePermission('purchasing.supplier-invoice:read')],
+    data: { breadcrumb: 'Hóa đơn mua' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./invoices/invoices-page').then((m) => m.InvoicesPage),
+      },
+      {
+        path: 'new',
+        canMatch: [requirePermission('purchasing.supplier-invoice:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Lập mới' },
+        loadComponent: () => import('./invoices/invoice-new-page').then((m) => m.InvoiceNewPage),
+      },
+      {
+        path: ':id',
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./invoices/invoice-page').then((m) => m.InvoicePage),
+      },
+    ],
+  },
+  {
+    path: 'credit-notes',
+    canMatch: [requirePermission('purchasing.supplier-credit-note:read')],
+    data: { breadcrumb: 'Giảm công nợ nhà cung cấp' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./credit-notes/credit-notes-page').then((m) => m.CreditNotesPage),
+      },
+      {
+        path: 'new',
+        canMatch: [requirePermission('purchasing.supplier-credit-note:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Lập mới' },
+        loadComponent: () => import('./credit-notes/credit-note-new-page').then((m) => m.CreditNoteNewPage),
+      },
+      {
+        path: ':id',
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./credit-notes/credit-note-page').then((m) => m.CreditNotePage),
+      },
+    ],
+  },
 ];

@@ -2630,8 +2630,11 @@ export type LandedCostAllocationView = {
     id: string;
     issuedAdjustment: string | null;
     itemId: string;
+    purchaseOrderId: string;
     receiptLineId: string;
+    receivedOn: string;
     stockAdjustment: string | null;
+    stockMoveId: string;
 };
 
 export type LandedCostBasis = 'VALUE' | 'QUANTITY';
@@ -7636,10 +7639,13 @@ export type SupplierInvoiceLineView = {
     itemId: string;
     lineNo: number;
     provisionalAmount: string | null;
+    purchaseOrderId: string;
     purchaseOrderLineId: string;
     quantity: string;
     receiptLineId: string;
+    receivedOn: string;
     stockAdjustment: string | null;
+    stockMoveId: string;
     stockMoveLineId: string;
     unitPrice: string | null;
     vatAmount: string | null;
@@ -29667,6 +29673,7 @@ export type List12Data = {
         supplierId?: string | null;
         orgUnitId?: string | null;
         supplierInvoiceId?: string | null;
+        purchaseOrderId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/supplier-credit-notes';

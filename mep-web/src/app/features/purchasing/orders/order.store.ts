@@ -7,6 +7,7 @@ import type {
   PageResultGoodsReceiptLineView,
   PageResultPurchaseOrderSummaryView,
   PageResultStockMoveSummaryView,
+  PageResultSupplierCreditNoteSummaryView,
   PageResultSupplierInvoiceSummaryView,
   PurchaseOrderFromRequisitionRequest,
   PurchaseOrderSummaryView,
@@ -22,11 +23,9 @@ import { isDocumentStatus } from '@shared/document';
 import type { MepRelatedDocument } from '@ui';
 import { map, Observable } from 'rxjs';
 import { isUuid } from '../common/lines';
+import { ANY_DATE, FIRST_PAGE } from '../common/queries';
 
 const TOPIC = 'pur.purchase_order';
-/** Lõi đòi khoảng ngày ở mọi danh sách chứng từ; tìm theo một đơn mua cụ thể thì ngày nào cũng lấy. */
-const ANY_DATE = { from: '2000-01-01', to: '2999-12-31' };
-const FIRST_PAGE = { page: 0, size: 200 };
 
 export interface OrderFilter {
   from: string;
@@ -168,6 +167,18 @@ export const OrderStore = signalStore(
         })
         .pipe(
           map(({ items }) => items.map(({ id, status }) => ({ type: 'SUPPLIER_INVOICE', id, status, canOpen: true }))),
+        ),
+    /** Chứng từ giảm công nợ cho hàng của đơn. Cần `purchasing.supplier-credit-note:read`. */
+    creditNotes: (purchaseOrderId: string): Observable<MepRelatedDocument[]> =>
+      api
+        .get<OperationData, { 200: PageResultSupplierCreditNoteSummaryView }>({
+          url: '/api/supplier-credit-notes',
+          query: { ...ANY_DATE, purchaseOrderId, sort: 'docDate,asc', ...FIRST_PAGE },
+        })
+        .pipe(
+          map(({ items }) =>
+            items.map(({ id, status }) => ({ type: 'SUPPLIER_CREDIT_NOTE', id, status, canOpen: true })),
+          ),
         ),
   })),
 );

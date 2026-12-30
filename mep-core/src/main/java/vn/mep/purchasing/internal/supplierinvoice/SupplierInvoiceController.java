@@ -249,6 +249,9 @@ public class SupplierInvoiceController {
                                 line.getReceiptLineId(),
                                 line.getStockMoveLineId(),
                                 line.getPurchaseOrderLineId(),
+                                invoice.receipt(line.getReceiptLineId()).getPurchaseOrderId(),
+                                invoice.receipt(line.getReceiptLineId()).getStockMoveId(),
+                                invoice.receipt(line.getReceiptLineId()).getReceivedOn(),
                                 line.getItemId(),
                                 line.getQuantity(),
                                 shown(line.getUnitPrice(), price),
@@ -273,6 +276,12 @@ public class SupplierInvoiceController {
                                         .map(part -> new LandedCostAllocationView(
                                                 part.requireId(),
                                                 part.getReceiptLineId(),
+                                                invoice.receipt(part.getReceiptLineId())
+                                                        .getPurchaseOrderId(),
+                                                invoice.receipt(part.getReceiptLineId())
+                                                        .getStockMoveId(),
+                                                invoice.receipt(part.getReceiptLineId())
+                                                        .getReceivedOn(),
                                                 part.getItemId(),
                                                 shown(part.getAmount(), price),
                                                 shown(part.getStockAdjustment(), price),
@@ -391,6 +400,9 @@ public class SupplierInvoiceController {
             UUID receiptLineId,
             UUID stockMoveLineId,
             UUID purchaseOrderLineId,
+            UUID purchaseOrderId,
+            UUID stockMoveId,
+            LocalDate receivedOn,
             UUID itemId,
             BigDecimal quantity,
             @Nullable BigDecimal unitPrice,
@@ -420,6 +432,9 @@ public class SupplierInvoiceController {
     public record LandedCostAllocationView(
             UUID id,
             UUID receiptLineId,
+            UUID purchaseOrderId,
+            UUID stockMoveId,
+            LocalDate receivedOn,
             UUID itemId,
             @Nullable BigDecimal amount,
             @Nullable BigDecimal stockAdjustment,

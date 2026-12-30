@@ -20,6 +20,7 @@ import type {
   VatCategory,
 } from '@api/generated';
 import { UnsavedChanges } from '@core/forms';
+import { VAT_CATEGORY } from '@shared/document';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { Lookups } from '@shared/lookups/lookups';
 import { MepDecimalInput, MepField, MepLookup, MepRef, MepSelect, MepTab, MepTabs, MepTextInput } from '@ui';
@@ -29,7 +30,7 @@ import { optionsOf } from '../common/master-status';
 import { RecordFrame } from '../common/record-frame';
 import { MasterRecordMeta, MasterRecordPage } from '../common/record-page';
 import { ItemBarcodesTab } from './item-barcodes-tab';
-import { ACCOUNTING_GROUP, DEFAULT_GROUP, ITEM_TYPE, TRACKING, VAT_CATEGORY } from './item-names';
+import { ACCOUNTING_GROUP, DEFAULT_GROUP, ITEM_TYPE, TRACKING } from './item-names';
 import { ItemUnitsTab } from './item-units-tab';
 import { ItemStore } from './item.store';
 

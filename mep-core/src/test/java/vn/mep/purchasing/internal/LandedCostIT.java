@@ -62,6 +62,7 @@ class LandedCostIT extends PurchasingApiScenario {
                 .path("allocations");
         assertThat(parts.get(0).path("stockAdjustment").asString("")).isEqualTo("40000");
         assertThat(parts.get(0).path("issuedAdjustment").asString("")).isEqualTo("60000");
+        assertThat(parts.get(0).path("purchaseOrderId").asString("")).hasSize(36);
         assertMatches(a, "60000");
 
         consume(b, "30");

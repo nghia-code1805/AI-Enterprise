@@ -1065,21 +1065,15 @@ public class SupplierInvoiceService {
     }
 
     /** Cảnh báo của bản chưa duyệt: hóa đơn tính cả hàng đã trả nhà cung cấp, sẽ cần hóa đơn điều chỉnh. */
-    private List<String> warningsOf(SupplierInvoice invoice) {
+    private static List<String> warningsOf(SupplierInvoice invoice) {
         boolean open =
                 invoice.getStatus() == DocumentStatus.DRAFT || invoice.getStatus() == DocumentStatus.PENDING_APPROVAL;
         if (!open || invoice.getReversalOfId() != null || invoice.sortedLines().isEmpty()) {
             return List.of();
         }
-        Map<UUID, GoodsReceiptLine> receipts = new HashMap<>();
-        receiptLines
-                .findAllById(invoice.sortedLines().stream()
-                        .map(SupplierInvoiceLine::getReceiptLineId)
-                        .toList())
-                .forEach(receipt -> receipts.put(receipt.requireId(), receipt));
         List<String> warnings = new ArrayList<>();
         for (SupplierInvoiceLine line : invoice.sortedLines()) {
-            GoodsReceiptLine receipt = Objects.requireNonNull(receipts.get(line.getReceiptLineId()), "receipt");
+            GoodsReceiptLine receipt = invoice.receipt(line.getReceiptLineId());
             BigDecimal payable = receipt.getInvoicedQuantity()
                     .subtract(receipt.getCreditedQuantity())
                     .add(line.getQuantity());
@@ -1092,12 +1086,16 @@ public class SupplierInvoiceService {
     }
 
     private SupplierInvoice loaded(SupplierInvoice invoice) {
+        Set<UUID> receiptIds = new HashSet<>();
+        invoice.sortedLines().forEach(line -> receiptIds.add(line.getReceiptLineId()));
+        invoice.landedCosts().forEach(part -> receiptIds.add(part.getReceiptLineId()));
+        Map<UUID, GoodsReceiptLine> receipts = new HashMap<>();
+        receiptLines.findAllById(receiptIds).forEach(receipt -> receipts.put(receipt.requireId(), receipt));
+        invoice.showReceipts(receipts);
         invoice.showWarnings(warningsOf(invoice));
         invoice.showReversedBy(invoices.findByReversalOfId(invoice.requireId())
                 .map(SupplierInvoice::requireId)
                 .orElse(null));
-        invoice.sortedLines();
-        invoice.landedCosts();
         invoice.sortedAssetLines();
         return invoice;
     }

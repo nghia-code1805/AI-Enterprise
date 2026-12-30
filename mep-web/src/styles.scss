@@ -154,6 +154,23 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Một dòng nhiều ô của chứng từ, dựng thành khối thay vì hàng trong bảng (dịch vụ, tài sản của hóa đơn mua). */
+.mep-form-block {
+  max-width: 62rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--p-content-border-color, #e2e8f0);
+  border-radius: 0.375rem;
+}
+
+.mep-form-block > legend {
+  font-weight: 600;
+}
+
+.mep-form-block > button {
+  margin-top: 0.75rem;
+}
+
 /* Tổng dưới bảng dòng hàng khi đang nhập, và khối tổng cộng khi xem. */
 .mep-form-total {
   margin: 0.75rem 0 0;

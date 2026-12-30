@@ -1,4 +1,14 @@
-import { compare, dec, isValidDecimal, multiply, parseViDecimalInput, roundHalfUp, sum } from './decimal';
+import {
+  compare,
+  dec,
+  isValidDecimal,
+  divide,
+  multiply,
+  parseViDecimalInput,
+  roundHalfUp,
+  subtract,
+  sum,
+} from './decimal';
 
 describe('decimal', () => {
   describe('isValidDecimal', () => {
@@ -179,5 +189,21 @@ describe('decimal', () => {
     ])('từ chối "%s"', (text) => {
       expect(parseViDecimalInput(text)).toBeNull();
     });
+  });
+
+  it.each([
+    ['20000000', '1000', 4, '20000'],
+    ['1', '3', 4, '0.3333'],
+    ['2', '3', 0, '1'],
+    ['1', '2', 0, '1'],
+    ['-1', '2', 0, '-1'],
+    ['9007199254740993', '1', 0, '9007199254740993'],
+  ])('chia %s cho %s, lấy %i số lẻ → %s', (a, b, scale, expected) => {
+    expect(compare(divide(a, b, scale), expected)).toBe(0);
+  });
+
+  it('trừ chính xác', () => {
+    expect(subtract('9007199254740993', '0.1')).toBe('9007199254740992.9');
+    expect(subtract('1', '-2')).toBe('3');
   });
 });

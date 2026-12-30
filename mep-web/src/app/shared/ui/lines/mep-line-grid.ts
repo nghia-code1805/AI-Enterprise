@@ -48,20 +48,22 @@ export interface MepRowAction {
 
 /**
  * Một cột của `mep-line-grid`. Ba loại không phải ô nhập: `display` là chữ tính từ giá trị của dòng (thành tiền), `ref` là tên tra theo id
- * (mặt hàng lấy từ chứng từ nguồn, và mọi id khi chỉ xem), `progress` là thanh tiến độ (đã nhận trên số đặt).
+ * (mặt hàng lấy từ chứng từ nguồn, và mọi id khi chỉ xem), `progress` là thanh tiến độ (đã nhận trên số đặt). `check` chỉ dùng khi nhập.
  */
 export type MepLineColumn =
   | (LineColumnBase & {
       kind: 'lookup';
       search: (term: string) => Observable<LookupOption[]>;
       resolve?: (id: string) => Observable<LookupOption | null>;
-      /** Để hiện mã và tên khi chỉ xem. */
-      refKind: LabelKind;
+      /** Để hiện mã và tên khi chỉ xem; không có thì hiện nguyên giá trị (số hiệu tài khoản). */
+      refKind?: LabelKind;
     })
   | (LineColumnBase & { kind: 'ref'; refKind: LabelKind; show?: 'full' | 'name' | 'code' })
   | (LineColumnBase & { kind: 'decimal'; decimal: MepDecimalKind })
   | (LineColumnBase & { kind: 'text'; maxLength: number })
   | (LineColumnBase & { kind: 'date' })
+  /** Ô tích chọn dòng (`FormControl<boolean>`): các ô khác của dòng dùng `when` để chỉ mở khi đã tích. */
+  | (LineColumnBase & { kind: 'check' })
   | (LineColumnBase & {
       kind: 'select';
       /** Danh sách chung, hoặc theo từng dòng (đơn vị tính của mặt hàng); đọc tín hiệu bên trong hàm thì ô tự cập nhật. */
@@ -163,6 +165,13 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                     <mep-progress [done]="progress.done" [total]="progress.total" />
                   } @else if (column.kind === 'ref') {
                     <mep-ref [kind]="column.refKind" [id]="textOf(line, column.field)" [show]="column.show" />
+                  } @else if (column.kind === 'check') {
+                    <input
+                      type="checkbox"
+                      class="mep-lines-check"
+                      [formControl]="controlOf(line, column.field)"
+                      [attr.aria-label]="column.header + ', dòng ' + (row + 1)"
+                    />
                   } @else if (!readonly() && !applies(line, column)) {
                     <span class="mep-lines-none">—</span>
                   } @else if (readonly()) {
@@ -295,6 +304,11 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
     .mep-lines-tool {
       width: 2rem;
       white-space: nowrap;
+    }
+    .mep-lines-check {
+      width: 1.125rem;
+      height: 1.125rem;
+      margin: 0.5rem 0;
     }
     .mep-lines-none {
       color: var(--p-text-muted-color, #64748b);

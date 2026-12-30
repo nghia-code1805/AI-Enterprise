@@ -99,7 +99,7 @@ class PurchaseScopeIT {
     private static final SupplierInvoiceService.Filter ANY_INVOICE =
             new SupplierInvoiceService.Filter(null, null, null, null, null, null);
     private static final SupplierCreditNoteService.Filter ANY_NOTE =
-            new SupplierCreditNoteService.Filter(null, null, null, null, null);
+            new SupplierCreditNoteService.Filter(null, null, null, null, null, null);
 
     @Autowired
     RequisitionService requisitions;
@@ -378,7 +378,7 @@ class PurchaseScopeIT {
                         () -> notes.page(
                                 DAY,
                                 DAY,
-                                new SupplierCreditNoteService.Filter("giam ri", null, supplier, branchB, id),
+                                new SupplierCreditNoteService.Filter("giam ri", null, supplier, branchB, id, null),
                                 PAGE))))
                 .containsExactly(noteId);
         missing(() -> at(branchA, () -> notes.get(noteId)));

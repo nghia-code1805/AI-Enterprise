@@ -59,6 +59,7 @@ public class SupplierCreditNoteController {
             @RequestParam(required = false) @Nullable UUID supplierId,
             @RequestParam(required = false) @Nullable UUID orgUnitId,
             @RequestParam(required = false) @Nullable UUID supplierInvoiceId,
+            @RequestParam(required = false) @Nullable UUID purchaseOrderId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
@@ -67,7 +68,8 @@ public class SupplierCreditNoteController {
         return PageResult.of(service.page(
                         from,
                         to,
-                        new SupplierCreditNoteService.Filter(q, status, supplierId, orgUnitId, supplierInvoiceId),
+                        new SupplierCreditNoteService.Filter(
+                                q, status, supplierId, orgUnitId, supplierInvoiceId, purchaseOrderId),
                         pageQuery.toPageable()))
                 .map(note -> summary(note, price));
     }

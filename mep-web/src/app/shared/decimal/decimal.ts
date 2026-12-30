@@ -72,6 +72,11 @@ export function sum(values: readonly DecimalString[]): DecimalString {
   return exactResult(values.reduce((total, value) => total.plus(wide(value)), new Wide(0)));
 }
 
+/** Hiệu chính xác `a - b`, cùng giới hạn với `sum`. */
+export function subtract(a: DecimalString, b: DecimalString): DecimalString {
+  return exactResult(wide(a).minus(wide(b)));
+}
+
 /**
  * Tích chính xác (không làm tròn); làm tròn là việc của chỗ gọi, một lần ở cuối (ADR 0015). Ném lỗi khi tích có
  * quá 40 chữ số có nghĩa (không bao giờ âm thầm mất chữ số).
@@ -89,6 +94,19 @@ export function roundHalfUp(value: DecimalString, scale: number): DecimalString 
     throw new Error(`Scale phải là số nguyên không âm, nhận ${String(scale)}.`);
   }
   return withoutNegativeZero(dec(value).toFixed(scale, Decimal.ROUND_HALF_UP));
+}
+
+/**
+ * Thương làm tròn `HALF_UP` về `scale` chữ số thập phân, như `Amounts.divide` của lõi. Chia cho 0 thì ném lỗi: nơi gọi tự xét trước.
+ */
+export function divide(a: DecimalString, b: DecimalString, scale: number): DecimalString {
+  if (!Number.isInteger(scale) || scale < 0) {
+    throw new Error(`Scale phải là số nguyên không âm, nhận ${String(scale)}.`);
+  }
+  if (dec(b).isZero()) {
+    throw new Error('Không chia được cho 0.');
+  }
+  return withoutNegativeZero(wide(a).dividedBy(wide(b)).toFixed(scale, Decimal.ROUND_HALF_UP));
 }
 
 /** So sánh theo giá trị: `-1` khi `a < b`, `0` khi bằng, `1` khi `a > b`. */

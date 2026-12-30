@@ -1,6 +1,8 @@
 package vn.mep.purchasing.internal.creditnote;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -166,7 +168,8 @@ public class SupplierCreditNoteService {
             @Nullable DocumentStatus status,
             @Nullable UUID supplierId,
             @Nullable UUID orgUnitId,
-            @Nullable UUID supplierInvoiceId) {}
+            @Nullable UUID supplierInvoiceId,
+            @Nullable UUID purchaseOrderId) {}
 
     /** Phần đã giảm của một dòng hóa đơn, tính các chứng từ còn hiệu lực. */
     private record Credited(BigDecimal quantity, BigDecimal amount, BigDecimal vatAmount) {
@@ -178,12 +181,14 @@ public class SupplierCreditNoteService {
     @Transactional(readOnly = true)
     public Page<SupplierCreditNote> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
         Specification<SupplierCreditNote> inRange = PurchaseFilters.dated(from, to);
+        UUID purchaseOrderId = filter.purchaseOrderId();
         Page<SupplierCreditNote> page = notes.findAll(
                 inRange.and(scopes.of(READ).in("orgUnitId"))
                         .and(TextSearch.equal("status", filter.status()))
                         .and(TextSearch.equal("supplierId", filter.supplierId()))
                         .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
                         .and(TextSearch.equal("supplierInvoiceId", filter.supplierInvoiceId()))
+                        .and(purchaseOrderId == null ? Specification.unrestricted() : ofOrder(purchaseOrderId))
                         .and(TextSearch.of(filter.q()).in("docNo", "invoiceNo", "description")),
                 pageable);
         Map<UUID, UUID> reversed = new HashMap<>();
@@ -192,6 +197,21 @@ public class SupplierCreditNoteService {
                         reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
         page.forEach(note -> note.showReversedBy(reversed.get(note.requireId())));
         return page;
+    }
+
+    /** Chứng từ có dòng giảm cho hàng của đơn mua. */
+    private static Specification<SupplierCreditNote> ofOrder(UUID purchaseOrderId) {
+        return (root, query, cb) -> {
+            Subquery<Integer> lines = Objects.requireNonNull(query).subquery(Integer.class);
+            Root<SupplierCreditNoteLine> line = lines.from(SupplierCreditNoteLine.class);
+            Root<GoodsReceiptLine> receipt = lines.from(GoodsReceiptLine.class);
+            lines.select(cb.literal(1))
+                    .where(
+                            cb.equal(line.get("note"), root),
+                            cb.equal(line.get("receiptLineId"), receipt.get("id")),
+                            cb.equal(receipt.get("purchaseOrderId"), purchaseOrderId));
+            return cb.exists(lines);
+        };
     }
 
     @PreAuthorize("hasAuthority('purchasing.supplier-credit-note:read')")
