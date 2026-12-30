@@ -4,6 +4,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.DocumentPostingTarget;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.sales.events.SalesReturned;
@@ -17,10 +18,12 @@ class SalesReturnPostingTarget implements DocumentPostingTarget {
 
     private final SalesReturnRepository returns;
     private final DocumentLifecycle lifecycle;
+    private final PlatformApi platform;
 
-    SalesReturnPostingTarget(SalesReturnRepository returns, DocumentLifecycle lifecycle) {
+    SalesReturnPostingTarget(SalesReturnRepository returns, DocumentLifecycle lifecycle, PlatformApi platform) {
         this.returns = returns;
         this.lifecycle = lifecycle;
+        this.platform = platform;
     }
 
     @Override
@@ -40,5 +43,6 @@ class SalesReturnPostingTarget implements DocumentPostingTarget {
         salesReturn.sortedLines();
         lifecycle.markPosted(salesReturn);
         returns.saveAndFlush(salesReturn);
+        platform.notifyChange(SalesReturnService.TOPIC, documentId);
     }
 }

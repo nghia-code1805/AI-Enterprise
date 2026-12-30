@@ -81,4 +81,61 @@ export const SALES_ROUTES: Routes = [
       },
     ],
   },
+  {
+    path: 'invoices',
+    canMatch: [requirePermission('sales.invoice:read')],
+    data: { breadcrumb: 'Hóa đơn bán' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./invoices/invoices-page').then((m) => m.InvoicesPage),
+      },
+      {
+        path: 'new',
+        canMatch: [requirePermission('sales.invoice:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Lập mới' },
+        loadComponent: () => import('./invoices/invoice-new-page').then((m) => m.InvoiceNewPage),
+      },
+      {
+        path: ':id/replace',
+        canMatch: [requirePermission('sales.invoice:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Lập thay thế' },
+        loadComponent: () => import('./invoices/replacement-new-page').then((m) => m.ReplacementNewPage),
+      },
+      {
+        path: ':id',
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./invoices/invoice-page').then((m) => m.InvoicePage),
+      },
+    ],
+  },
+  {
+    path: 'returns',
+    canMatch: [requirePermission('sales.return:read')],
+    data: { breadcrumb: 'Hàng trả lại, giảm giá' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./returns/returns-page').then((m) => m.ReturnsPage),
+      },
+      {
+        path: 'new',
+        canMatch: [requirePermission('sales.return:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Lập mới' },
+        loadComponent: () => import('./returns/return-new-page').then((m) => m.ReturnNewPage),
+      },
+      {
+        path: ':id',
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./returns/return-page').then((m) => m.ReturnPage),
+      },
+    ],
+  },
 ];

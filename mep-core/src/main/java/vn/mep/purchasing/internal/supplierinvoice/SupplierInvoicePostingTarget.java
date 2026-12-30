@@ -4,6 +4,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.DocumentPostingTarget;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.purchasing.events.SupplierInvoiceRecorded;
@@ -17,10 +18,13 @@ class SupplierInvoicePostingTarget implements DocumentPostingTarget {
 
     private final SupplierInvoiceRepository invoices;
     private final DocumentLifecycle lifecycle;
+    private final PlatformApi platform;
 
-    SupplierInvoicePostingTarget(SupplierInvoiceRepository invoices, DocumentLifecycle lifecycle) {
+    SupplierInvoicePostingTarget(
+            SupplierInvoiceRepository invoices, DocumentLifecycle lifecycle, PlatformApi platform) {
         this.invoices = invoices;
         this.lifecycle = lifecycle;
+        this.platform = platform;
     }
 
     @Override
@@ -39,5 +43,6 @@ class SupplierInvoicePostingTarget implements DocumentPostingTarget {
         invoice.sortedLines();
         lifecycle.markPosted(invoice);
         invoices.saveAndFlush(invoice);
+        platform.notifyChange(SupplierInvoiceService.TOPIC, documentId);
     }
 }

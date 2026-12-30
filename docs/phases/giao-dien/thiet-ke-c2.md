@@ -71,6 +71,7 @@ Mỗi phần một commit.
 | LO-38 | Phát hiện khi làm 1c. Danh sách lần nhận hàng theo một đơn mua gồm cả lần nhận đã bị đảo, không có dấu gì để phân biệt, nên trang đơn mua hiện "Đủ chứng từ" cho hàng không còn trong kho | `GET /api/receipt-lines?purchaseOrderId=` bỏ lần nhận đã đảo |
 | LO-39 | Phát hiện khi làm 1d. Dòng hóa đơn mua chỉ có id lần nhận, không dẫn được về đơn mua và phiếu nhập. Kế toán viên không đọc được dung sai giá nên màn hình không báo trước được (TK-272). Không tìm được chứng từ giảm công nợ theo đơn mua | Dòng hóa đơn mua và dòng chia chi phí mua hàng trả thêm đơn mua, phiếu nhập, ngày nhận; `GET /api/purchasing-settings` mở cho người đọc được hóa đơn mua; `GET /api/supplier-credit-notes?purchaseOrderId=` |
 | LO-40 | Phát hiện khi làm 2a. Dòng hóa đơn bán chỉ có id lần giao. Hàng trả lại không nói đã về kho bao nhiêu. Báo giá không nói đã thành đơn bán chưa. Danh sách bảng giá bỏ qua trạng thái khi đã chọn khách hàng | Dòng hóa đơn bán trả thêm đơn bán, phiếu xuất, ngày giao; dòng trả lại có số đã về kho; báo giá có đơn bán lập từ nó; bảng giá lọc theo mọi điều kiện cùng lúc |
+| LO-41 | Phát hiện khi làm 2c. Lõi ghi sổ xong không báo cho giao diện, nên trang đang mở có thể đứng mãi ở "Đã duyệt". Có ở sáu loại: hóa đơn bán, hàng trả lại, hóa đơn mua, giảm công nợ, phiếu thu, phiếu chi | Báo thay đổi trong cùng lần ghi sổ; luật kiểm tự động lúc dựng chặn loại chứng từ sau quên báo |
 
 ## 4. Luật mới ở lõi (1a, 2a)
 

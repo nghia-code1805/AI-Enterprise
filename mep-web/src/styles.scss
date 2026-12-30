@@ -178,6 +178,10 @@ body {
   text-align: right;
 }
 
+.mep-form-total > .mep-money {
+  display: inline;
+}
+
 .mep-form-hint {
   color: var(--p-text-muted-color, #64748b);
   font-size: 0.875rem;

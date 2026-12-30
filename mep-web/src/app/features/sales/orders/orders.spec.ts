@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import type { DocumentApproval, SalesOrderLineView, SalesOrderSummaryView, SalesOrderView } from '@api/generated';
 import { IDEMPOTENCY_KEY } from '@core/http';
 import { MfaGate } from '@core/session';
+import { linkTo } from '@core/testing/documents';
 import { ME, Screen } from '@core/testing/screen';
 import { lastYear, recentRange } from '@shared/dates';
 import { provideMepUi } from '@ui';
@@ -415,8 +416,25 @@ describe('màn hình đơn bán', () => {
       expect(related.map((item) => item.querySelector('a')?.getAttribute('href') ?? null)).toEqual([
         '/sales/quotations/bg1',
         '/inventory/moves/px1',
-        null,
+        '/sales/invoices/hd1',
       ]);
+      // Người bán hàng không lập hóa đơn.
+      expect(linkTo(screen, 'Lập hóa đơn')).toBeNull();
+    });
+
+    it('kế toán lập hóa đơn từ trang đơn khi còn hàng đã giao chưa lên hóa đơn, kể cả đơn đã đóng', async () => {
+      const waiting = (remainingQuantity: string) => pageOf([{ id: 'g1', itemId: 'ghe', remainingQuantity }]);
+      const open = async (remaining: string) => {
+        start(['sales.order:read', 'sales.invoice:read', 'sales.invoice:create']);
+        await openOrder(approved({ deliveryProgress: 'PARTIAL', closedAt: '2026-12-28T02:00:00Z', closedBy: ME }));
+        await screen.reply(screen.request('GET', '/api/sales-invoices'), pageOf([]));
+        await screen.reply(screen.request('GET', '/api/delivery-lines'), waiting(remaining));
+      };
+      await open('3');
+      expect(linkTo(screen, 'Lập hóa đơn')).toBe('/sales/invoices/new?customerId=k1&orgUnitId=cn-a&salesOrderId=d1');
+      screen.dispose();
+      await open('0');
+      expect(linkTo(screen, 'Lập hóa đơn')).toBeNull();
     });
 
     it('giao đủ hoặc đã đóng thì không còn nút lập phiếu xuất; chưa giao lần nào thì không hỏi các lần giao', async () => {

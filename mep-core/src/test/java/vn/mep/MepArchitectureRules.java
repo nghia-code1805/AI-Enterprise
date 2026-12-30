@@ -13,6 +13,7 @@ import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.AccessTarget;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
+import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaField;
@@ -22,6 +23,8 @@ import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.domain.JavaParameterizedType;
 import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.core.domain.properties.CanBeAnnotated;
+import com.tngtech.archunit.core.domain.properties.HasName;
+import com.tngtech.archunit.core.domain.properties.HasOwner;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
@@ -83,9 +86,11 @@ import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.context.request.async.WebAsyncTask;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentLine;
+import vn.mep.platform.kernel.DocumentPostingTarget;
 import vn.mep.platform.kernel.TenantContext;
 
 /**
@@ -431,6 +436,22 @@ public final class MepArchitectureRules {
                             + " vẫn duyệt được chứng từ (mục 10.3, ADR 0022)")
             .allowEmptyShould(true);
 
+    /**
+     * Cài đặt {@code DocumentPostingTarget} phải gọi {@code PlatformApi.notifyChange}: ghi sổ do worker làm sau khi duyệt, không báo thì
+     * trang đang mở đứng mãi ở "Đã duyệt".
+     */
+    public static final ArchRule POSTING_TARGETS_NOTIFY_CHANGE = classes()
+            .that()
+            .areAssignableTo(DocumentPostingTarget.class)
+            .and()
+            .areNotInterfaces()
+            .should()
+            .callMethodWhere(JavaCall.Predicates.target(HasName.Predicates.name("notifyChange"))
+                    .and(JavaCall.Predicates.target(
+                            HasOwner.Predicates.With.<JavaClass>owner(assignableTo(PlatformApi.class)))))
+            .because("chứng từ sang POSTED ở worker; thiếu notifyChange thì giao diện không biết để tải lại (ADR 0033)")
+            .allowEmptyShould(true);
+
     /** Mọi gói đều khai báo không-null mặc định. */
     public static final ArchRule EVERY_PACKAGE_NULL_MARKED = classes()
             .should(resideInNullMarkedPackage())
@@ -492,6 +513,7 @@ public final class MepArchitectureRules {
             DOCUMENT_TRANSITIONS_ONLY_VIA_LIFECYCLE,
             DOCUMENT_ENTITY_SUBCLASSES_DO_NOT_SHADOW_LIFECYCLE,
             DOCUMENT_LINES_DECLARE_DOCUMENT_LINE,
+            POSTING_TARGETS_NOTIFY_CHANGE,
             EVERY_PACKAGE_NULL_MARKED,
             NO_ASYNC_REQUEST_HANDLING,
             NO_SPRING_DATA_PAGING_IN_CONTROLLERS);

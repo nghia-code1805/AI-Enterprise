@@ -4,6 +4,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.DocumentPostingTarget;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.purchasing.events.SupplierCreditNoteRecorded;
@@ -14,10 +15,13 @@ class SupplierCreditNotePostingTarget implements DocumentPostingTarget {
 
     private final SupplierCreditNoteRepository notes;
     private final DocumentLifecycle lifecycle;
+    private final PlatformApi platform;
 
-    SupplierCreditNotePostingTarget(SupplierCreditNoteRepository notes, DocumentLifecycle lifecycle) {
+    SupplierCreditNotePostingTarget(
+            SupplierCreditNoteRepository notes, DocumentLifecycle lifecycle, PlatformApi platform) {
         this.notes = notes;
         this.lifecycle = lifecycle;
+        this.platform = platform;
     }
 
     @Override
@@ -37,5 +41,6 @@ class SupplierCreditNotePostingTarget implements DocumentPostingTarget {
         note.sortedLines();
         lifecycle.markPosted(note);
         notes.saveAndFlush(note);
+        platform.notifyChange(SupplierCreditNoteService.TOPIC, documentId);
     }
 }

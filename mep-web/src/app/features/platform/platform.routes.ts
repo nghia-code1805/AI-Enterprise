@@ -96,6 +96,12 @@ export const PLATFORM_ROUTES: Routes = [
     loadComponent: () => import('./settings/settings-page').then((m) => m.SettingsPage),
   },
   {
+    path: 'integration-jobs',
+    canMatch: [requirePermission('platform.integration-job:read')],
+    data: { breadcrumb: 'Việc gửi hệ thống ngoài' },
+    loadComponent: () => import('./integration-jobs/integration-jobs-page').then((m) => m.IntegrationJobsPage),
+  },
+  {
     path: 'exceptions',
     canMatch: [requirePermission('platform.separation-exception:read')],
     data: { breadcrumb: 'Ngoại lệ' },

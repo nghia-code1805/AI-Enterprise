@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,7 @@ import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentLine;
+import vn.mep.platform.kernel.DocumentPostingTarget;
 import vn.mep.platform.kernel.PageQuery;
 import vn.mep.platform.kernel.RetentionClass;
 import vn.mep.platform.kernel.SortableBy;
@@ -1302,6 +1304,27 @@ public final class ArchFixtures {
             lifecycle.approve(document);
             lifecycle.markPosted(document);
             lifecycle.returnToDraft(document, "Cần sửa lại");
+        }
+    }
+
+    /** Vi phạm: đặt "Đã ghi sổ" mà không báo cho giao diện. */
+    public static class SilentPostingTarget implements DocumentPostingTarget {
+        private final DocumentLifecycle lifecycle;
+        private final Function<UUID, FixtureDocument> documents;
+
+        SilentPostingTarget(DocumentLifecycle lifecycle, Function<UUID, FixtureDocument> documents) {
+            this.lifecycle = lifecycle;
+            this.documents = documents;
+        }
+
+        @Override
+        public String documentType() {
+            return "SILENT";
+        }
+
+        @Override
+        public void markPosted(UUID documentId) {
+            lifecycle.markPosted(documents.apply(documentId));
         }
     }
 

@@ -23,6 +23,7 @@ export const MODULE_CATALOG = [
         permission: ['platform.tenant-setting:read', 'sales.setting:read', 'purchasing.setting:read'],
       },
       { path: 'exceptions', label: 'Ngoại lệ', permission: 'platform.separation-exception:read' },
+      { path: 'integration-jobs', label: 'Việc gửi hệ thống ngoài', permission: 'platform.integration-job:read' },
     ],
   },
   {
@@ -52,6 +53,8 @@ export const MODULE_CATALOG = [
       { path: 'price-lists', label: 'Bảng giá', permission: 'sales.price-list:read' },
       { path: 'quotations', label: 'Báo giá', permission: 'sales.quote:read' },
       { path: 'orders', label: 'Đơn bán', permission: 'sales.order:read' },
+      { path: 'invoices', label: 'Hóa đơn bán', permission: 'sales.invoice:read' },
+      { path: 'returns', label: 'Hàng trả lại, giảm giá', permission: 'sales.return:read' },
     ],
   },
   {

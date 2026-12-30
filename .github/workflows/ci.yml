@@ -143,8 +143,8 @@ jobs:
           cache: npm
           cache-dependency-path: mep-web/package-lock.json
 
-      - name: Dựng JAR của lõi (Dockerfile dùng JAR dựng sẵn)
-        run: sh ./mvnw -B -ntp -pl mep-core -am package -DskipTests
+      - name: Dựng JAR của lõi và gateway (Dockerfile dùng JAR dựng sẵn)
+        run: sh ./mvnw -B -ntp package -DskipTests
 
       - name: Cài gói theo package-lock.json
         working-directory: mep-web

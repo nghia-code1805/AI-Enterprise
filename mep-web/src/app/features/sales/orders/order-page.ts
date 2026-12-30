@@ -90,6 +90,9 @@ const missingStep = ({ remainingQuantity }: DeliveryLineView): string =>
         @if (canDeliver()) {
           <a class="mep-button" routerLink="/inventory/moves/new" [queryParams]="moveParams()">Lập phiếu xuất</a>
         }
+        @if (canInvoice()) {
+          <a class="mep-button" routerLink="/sales/invoices/new" [queryParams]="invoiceParams()">Lập hóa đơn</a>
+        }
         @if (canClose()) {
           <button type="button" class="mep-button mep-button-secondary" [disabled]="!desk.ready()" (click)="close()">
             Đóng đơn
@@ -254,6 +257,12 @@ export class OrderPage extends DocumentPage<OpenOrder, SalesOrderWriteRequest, '
         ? this.store.deliveries(id).pipe(map((rows) => rows.map((row) => ({ ...row, missing: missingStep(row) }))))
         : of([]),
   );
+  /** Có hàng đã giao chưa lên hóa đơn; đơn đã đóng vẫn lập được cho phần đã giao. */
+  protected readonly canInvoice = computed(
+    () =>
+      this.session.can('sales.invoice:create') &&
+      this.deliveries.data().some(({ remainingQuantity }) => compare(remainingQuantity, '0') > 0),
+  );
   protected readonly deliveryLink = computed(() =>
     this.session.can('inventory.stock-move:read')
       ? (row: DeliveryLineView): string => `/inventory/moves/${row.stockMoveId}`
@@ -291,6 +300,11 @@ export class OrderPage extends DocumentPage<OpenOrder, SalesOrderWriteRequest, '
 
   protected moveParams(): Record<string, string> {
     return { sourceDocType: 'SALES_ORDER', sourceDocId: this.id(), moveType: 'SALES' };
+  }
+
+  protected invoiceParams(): Record<string, string> {
+    const { customerId = '', orgUnitId = '' } = this.store.doc() ?? {};
+    return { customerId, orgUnitId, salesOrderId: this.id() };
   }
 
   protected reloadRelated(): void {

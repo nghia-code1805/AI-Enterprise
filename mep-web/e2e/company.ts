@@ -195,9 +195,10 @@ export async function createCompany(browser: Browser): Promise<Company> {
   const core = coreAs(token);
   const add = (path: string, body: object) => core<{ id: string }>('POST', path, body).then(({ id }) => id);
 
-  const unit = (code: string, name: string, unitType: string, parentId: string | null) =>
-    add('/api/org-units', { code: `${code}-${run}`, name, unitType, parentId, taxCode: null });
-  const legalEntity = await unit('PN', 'Pháp nhân E2E', 'LEGAL_ENTITY', null);
+  const unit = (code: string, name: string, unitType: string, parentId: string | null, taxCode: string | null = null) =>
+    add('/api/org-units', { code: `${code}-${run}`, name, unitType, parentId, taxCode });
+  // Người bán phải có mã số thuế thì hóa đơn mới gửi duyệt được; mã riêng cho từng lần chạy.
+  const legalEntity = await unit('PN', 'Pháp nhân E2E', 'LEGAL_ENTITY', null, `01${String(Date.now()).slice(-8)}`);
   const branchA = await unit('CNA', 'Chi nhánh A', 'BRANCH', legalEntity);
   const branchB = await unit('CNB', 'Chi nhánh B', 'BRANCH', legalEntity);
   const piece = await add('/api/uoms', { code: `CAI-${run}`, name: 'Cái', decimals: 0 });

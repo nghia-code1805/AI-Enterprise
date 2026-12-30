@@ -51,8 +51,8 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   QUOTATION: { label: 'Báo giá', link: ({ id }) => ({ path: `/sales/quotations/${id}` }) },
   SALES_ORDER: { label: 'Đơn bán', link: ({ id }) => ({ path: `/sales/orders/${id}` }) },
   SALES_ORDER_EXCEPTION: { label: 'Đơn bán vượt hạn mức hoặc chiết khấu' },
-  SALES_INVOICE: { label: 'Hóa đơn bán' },
-  SALES_RETURN: { label: 'Hàng bán trả lại, giảm giá' },
+  SALES_INVOICE: { label: 'Hóa đơn bán', link: ({ id }) => ({ path: `/sales/invoices/${id}` }) },
+  SALES_RETURN: { label: 'Hàng bán trả lại, giảm giá', link: ({ id }) => ({ path: `/sales/returns/${id}` }) },
   // Mua hàng
   REQUISITION: { label: 'Đề nghị mua', link: ({ id }) => ({ path: `/purchasing/requisitions/${id}` }) },
   // Không phải chứng từ duyệt, nhưng là một bước giữa đề nghị mua và đơn mua.

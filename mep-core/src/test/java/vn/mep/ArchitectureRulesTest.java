@@ -14,6 +14,7 @@ import static vn.mep.MepArchitectureRules.NO_FIELD_INJECTION;
 import static vn.mep.MepArchitectureRules.NO_FLOATING_POINT;
 import static vn.mep.MepArchitectureRules.NO_SPRING_DATA_PAGING_IN_CONTROLLERS;
 import static vn.mep.MepArchitectureRules.NO_SYSTEM_CLOCK;
+import static vn.mep.MepArchitectureRules.POSTING_TARGETS_NOTIFY_CHANGE;
 import static vn.mep.MepArchitectureRules.ROUNDING_ONLY_IN_AMOUNTS;
 import static vn.mep.MepArchitectureRules.SCHEDULED_CRON_HAS_ZONE;
 import static vn.mep.MepArchitectureRules.SCHEDULED_ONLY_IN_PLATFORM;
@@ -502,6 +503,12 @@ class ArchitectureRulesTest {
                 .isTrue();
         assertThat(violates(SCHEDULED_ONLY_IN_PLATFORM, IdempotencyPurgeJob.class))
                 .isFalse();
+    }
+
+    @Test
+    void postingTargetMustNotifyChange() {
+        assertThat(violates(POSTING_TARGETS_NOTIFY_CHANGE, ArchFixtures.SilentPostingTarget.class))
+                .isTrue();
     }
 
     @Test

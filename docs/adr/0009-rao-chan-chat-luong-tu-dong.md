@@ -25,6 +25,7 @@ Mục tiêu của base là mỗi mục tiêu chất lượng có một rào ch�
   - `NO_FIELD_INJECTION`: cấm field gắn `@Autowired`, `@Value`, `jakarta.inject.Inject` hay `jakarta.annotation.Resource` (field của `record` được loại trừ vì giá trị đến qua constructor);
   - `TENANT_NOT_FROM_REQUEST`: cấm mọi method và constructor (không chỉ controller) có tham số gắn annotation lấy từ request (`@RequestParam`, `@PathVariable`, `@RequestHeader`, `@CookieValue`, `@MatrixVariable`) mà tên chứa "tenant"; tên lấy từ `value`/`name` của annotation, hoặc từ tên tham số khi annotation không ghi tên (build giữ `-parameters`);
   - `TENANT_SCOPE_ONLY_IN_ENTRY_POINTS` (thêm ở M3, 2026-11-23): mở hoặc đổi phạm vi tenant (`TenantContext.runAs`/`callAs`, kể cả tham chiếu method) chỉ ở chính `TenantContext`, gói `vn.mep.platform.internal.security` (filter bảo mật đặt tenant từ JWT đã kiểm chứng) và lớp gắn `@Profile("worker")` (job tự mở phạm vi cho từng tenant); code khác đổi tenant là cách vượt cách ly dữ liệu (xem [ADR 0013](0013-keycloak-xac-thuc-quyen-o-loi.md));
+  - `POSTING_TARGETS_NOTIFY_CHANGE` (thêm 2026-12-30): lớp cài `DocumentPostingTarget` phải gọi `PlatformApi.notifyChange`, để trang đang mở thấy chứng từ đã ghi sổ;
   - `EVERY_PACKAGE_NULL_MARKED`: mọi gói có `@NullMarked`.
 
   Ba quy tắc `NO_SYSTEM_CLOCK`, `CONTROLLERS_DO_NOT_USE_REPOSITORIES` và `NO_FIELD_INJECTION` được mở rộng ở M2 so với bản đầu của M1; danh sách trên là bản hiện hành, nguồn là [`MepArchitectureRules`](../../mep-core/src/test/java/vn/mep/MepArchitectureRules.java).

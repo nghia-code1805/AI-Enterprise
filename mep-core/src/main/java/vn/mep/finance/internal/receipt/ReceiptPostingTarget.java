@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.mep.finance.events.CustomerPaymentReceived;
 import vn.mep.platform.DocumentLifecycle;
+import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.DocumentPostingTarget;
 import vn.mep.platform.kernel.DocumentStatus;
 
@@ -17,10 +18,12 @@ class ReceiptPostingTarget implements DocumentPostingTarget {
 
     private final ReceiptRepository receipts;
     private final DocumentLifecycle lifecycle;
+    private final PlatformApi platform;
 
-    ReceiptPostingTarget(ReceiptRepository receipts, DocumentLifecycle lifecycle) {
+    ReceiptPostingTarget(ReceiptRepository receipts, DocumentLifecycle lifecycle, PlatformApi platform) {
         this.receipts = receipts;
         this.lifecycle = lifecycle;
+        this.platform = platform;
     }
 
     @Override
@@ -38,5 +41,6 @@ class ReceiptPostingTarget implements DocumentPostingTarget {
         }
         lifecycle.markPosted(receipt);
         receipts.saveAndFlush(receipt);
+        platform.notifyChange(ReceiptService.TOPIC, documentId);
     }
 }

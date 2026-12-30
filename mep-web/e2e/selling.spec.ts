@@ -1,6 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { type Company, coreAs, createCompany, userToken } from './company';
 import { signIn } from './sign-in';
+
+/** core-worker gửi việc sang gateway, nhận kết quả rồi ghi sổ, mỗi bước theo nhịp riêng. */
+const ISSUED_WITHIN = { timeout: 90_000 };
 
 let company: Company;
 
@@ -35,9 +39,9 @@ interface Row {
   baseUomId: string;
 }
 
-/** Luồng bán (thiết kế C2, mục 9), bằng vai trò mẫu thật: từ bảng giá tới lúc giao hàng. */
-test('bán: bảng giá, báo giá, đơn bán, phiếu xuất, thủ kho giao hàng', async ({ browser }) => {
-  test.setTimeout(480_000);
+/** Luồng bán (thiết kế C2, mục 9), bằng vai trò mẫu thật: từ bảng giá tới lúc khách trả lại một phần. */
+test('bán: bảng giá, báo giá, đơn bán, giao hàng, hóa đơn điện tử, khách trả một phần', async ({ browser }) => {
+  test.setTimeout(600_000);
   const customer = `Nội thất Hòa Bình ${company.run}`;
   const buy = coreAs(await userToken(browser, company.buyer));
   const lead = coreAs(await userToken(browser, company.director));
@@ -67,6 +71,13 @@ test('bán: bảng giá, báo giá, đơn bán, phiếu xuất, thủ kho giao h
     const changes = await lead<{ items: Row[] }>('GET', `/api/customer-credit-limit-changes?customerId=${made.id}`);
     const changePath = `/api/customer-credit-limit-changes/${changes.items[0]!.id}`;
     await lead('POST', `${changePath}/approve`, undefined, changePath);
+
+    // Ghi sổ hóa đơn cần năm tài chính đang mở; bộ kiểm khác có thể đã mở.
+    const chief = coreAs(await userToken(browser, company.chief));
+    const year = Number(today().slice(0, 4));
+    if ((await chief<object[]>('GET', `/api/fiscal-periods?year=${year}`)).length === 0) {
+      await chief('POST', '/api/fiscal-years', { year });
+    }
 
     const supplier = await buy<Row>('POST', '/api/suppliers', {
       code: `NCCB-${company.run}`,
@@ -114,8 +125,12 @@ test('bán: bảng giá, báo giá, đơn bán, phiếu xuất, thủ kho giao h
 
   const manager = await signIn(browser, company.manager, '/sales/price-lists/new');
   const seller = await signIn(browser, company.seller, '/sales/quotations');
+  const accountant = await signIn(browser, company.accountant, '/');
+  const chief = await signIn(browser, company.chief, '/');
   let quotationPath = '';
   let orderPath = '';
+  let invoicePath = '';
+  let returnPath = '';
 
   await test.step('Trưởng phòng lập bảng giá chung', async () => {
     await manager.getByLabel('Mã bảng giá').fill(`BG-${company.run}`);
@@ -191,5 +206,90 @@ test('bán: bảng giá, báo giá, đơn bán, phiếu xuất, thủ kho giao h
     await expect(seller.getByRole('link', { name: 'Lập phiếu xuất' })).toBeVisible();
     await seller.goto('/sales/orders?awaitingDelivery=true');
     await expect(seller.getByRole('row').filter({ hasText: customer })).toContainText('Giao một phần');
+  });
+
+  await test.step('Kế toán lập hóa đơn từ danh sách hàng chờ, chỉ xem lại rồi gửi duyệt', async () => {
+    await accountant.goto('/sales/invoices?tab=awaiting');
+    const waiting = accountant.getByRole('row').filter({ hasText: customer });
+    await expect(waiting).toContainText('1 lần giao, 1 dòng hàng');
+    await waiting.getByRole('link', { name: 'Lập hóa đơn' }).click();
+    await expect(title(accountant)).toHaveText('Lập hóa đơn bán');
+    await expect(accountant.getByLabel('Số lượng, dòng 1')).toHaveValue('3');
+    await accountant.getByLabel('Diễn giải').fill('Bán ghế đợt một');
+    await accountant.getByRole('button', { name: 'Lưu nháp' }).click();
+    await expect(title(accountant)).toHaveText('Hóa đơn bán chưa có số');
+    await expect(accountant.locator('dl.mep-totals')).toContainText('360.000');
+    await confirm(accountant, 'Gửi duyệt');
+    invoicePath = pathOf(accountant);
+  });
+
+  await test.step('Kế toán trưởng duyệt; hóa đơn tự phát hành rồi ghi sổ, tải được XML', async () => {
+    await chief.goto(invoicePath);
+    await chief.getByRole('button', { name: 'Duyệt', exact: true }).click();
+    const dialog = chief.getByRole('dialog');
+    await expect(dialog).toContainText('gửi phát hành hóa đơn điện tử ngay');
+    await dialog.getByRole('button', { name: 'Duyệt', exact: true }).click();
+    await expect(title(chief)).toHaveText(/^Hóa đơn bán HDB-\d{4}-\d{6}$/);
+    await expect(chief.locator('mep-einvoice-note')).toContainText(/Đã phát hành số \d+, ký hiệu /, ISSUED_WITHIN);
+    await expect(chief.locator('mep-document-status')).toContainText('Đã ghi sổ', ISSUED_WITHIN);
+    const waiting = chief.waitForEvent('download');
+    await chief.getByRole('button', { name: 'Tải XML' }).click();
+    const file = await (await waiting).path();
+    expect(await readFile(file, 'utf8')).toContain(customer);
+
+    await chief.goto('/platform/integration-jobs');
+    const job = chief
+      .getByRole('row')
+      .filter({ hasText: /Hóa đơn bán HDB-/ })
+      .first();
+    await expect(job).toContainText('Phát hành hóa đơn');
+    await expect(job).toContainText('Xong');
+  });
+
+  await test.step('Khách trả một ghế: nhân viên bán lập từ hóa đơn, trưởng phòng duyệt', async () => {
+    await seller.goto(invoicePath);
+    await seller.getByRole('link', { name: 'Lập trả lại, giảm giá' }).click();
+    await expect(title(seller)).toHaveText('Lập hàng trả lại, giảm giá');
+    await seller.getByLabel('Chọn, dòng 1').check();
+    await expect(seller.getByLabel('Số trả, dòng 1')).toHaveValue('3');
+    await seller.getByLabel('Số trả, dòng 1').fill('1');
+    await pick(seller, /^Kho nhận hàng về/, company.warehouse);
+    await seller.getByLabel('Lý do').fill('Ghế gãy chân');
+    await seller.getByRole('button', { name: 'Lưu nháp' }).click();
+    await expect(title(seller)).toHaveText('Hàng trả lại, giảm giá chưa có số');
+    await expect(seller.locator('dl.mep-totals')).toContainText('120.000');
+    await confirm(seller, 'Gửi duyệt');
+    returnPath = pathOf(seller);
+
+    await manager.goto(returnPath);
+    await confirm(manager, 'Duyệt');
+    await expect(title(manager)).toHaveText(/^Hàng trả lại, giảm giá TL-\d{4}-\d{6}$/);
+    await expect(manager.locator('mep-document-status')).toContainText('Đã ghi sổ', ISSUED_WITHIN);
+    await expect(manager.locator('mep-einvoice-note')).toContainText('Đã phát hành số');
+  });
+
+  await test.step('Ghế về kho bằng phiếu nhập lập từ chứng từ trả lại; chuỗi chứng từ nối đủ', async () => {
+    await seller.goto(returnPath);
+    await seller.getByRole('link', { name: 'Lập phiếu nhập kho' }).click();
+    await expect(title(seller)).toHaveText('Lập phiếu nhập kho: nhập hàng bán trả lại');
+    await expect(seller.getByLabel('Số lượng, dòng 1')).toHaveValue('1');
+    await seller.getByRole('button', { name: 'Lưu nháp' }).click();
+    await expect(title(seller)).toHaveText('Phiếu nhập kho chưa có số');
+    await confirm(seller, 'Gửi duyệt');
+    const receiptPath = pathOf(seller);
+    const keeper = await signIn(browser, company.keeper, receiptPath);
+    await confirm(keeper, 'Xác nhận');
+    await expect(title(keeper)).toHaveText(/^Phiếu nhập kho PNK-/);
+
+    await seller.goto(returnPath);
+    await expect(seller.getByRole('table', { name: 'Hàng của chứng từ' })).toContainText('1 / 1');
+    await expect(seller.getByRole('link', { name: 'Lập phiếu nhập kho' })).toHaveCount(0);
+    await seller.goto(orderPath);
+    const related = seller.getByTestId('related');
+    for (const step of [/Báo giá BG-/, /Phiếu xuất kho PXK-/, /Hóa đơn bán HDB-/, /Hàng bán trả lại, giảm giá TL-/]) {
+      await expect(related).toContainText(step);
+    }
+    await accountant.goto(invoicePath);
+    await expect(accountant.getByRole('link', { name: 'Lập thay thế' })).toHaveCount(0);
   });
 });

@@ -11,6 +11,7 @@ import java.util.UUID;
  * toán khi hạch toán lại). Cài đặt phải:
  * <ul>
  *   <li>khóa chứng từ ({@code FOR UPDATE}), rồi chuyển {@code APPROVED → POSTED} bằng {@code DocumentLifecycle.markPosted};</li>
+ *   <li>gọi {@code PlatformApi.notifyChange} để trang đang mở thấy trạng thái mới;</li>
  *   <li>không làm gì khi chứng từ đã {@code POSTED} (sự kiện thứ hai của cùng chứng từ, chạy lại);</li>
  *   <li>không đòi quyền ({@code @PreAuthorize}) ngoài những gì bộ hạch toán đã kiểm;</li>
  *   <li>ném ngoại lệ khi chứng từ không có hoặc ở trạng thái khác: bộ hạch toán coi là lỗi kỹ thuật, rollback cả bút toán.</li>
