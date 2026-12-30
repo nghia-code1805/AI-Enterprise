@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
-import type { StockBalanceView, StockLocationBalanceView } from '@api/generated';
+import type { ScanMatch, StockBalanceView, StockLocationBalanceView } from '@api/generated';
 import { SessionStore } from '@core/session';
-import { MepColumn, MepPageHeader, MepTab, MepTabs } from '@ui';
+import { MepColumn, MepPageHeader, MepRef, MepTab, MepTabs } from '@ui';
+import { accepted, ScanAnswer, ScanBox, scanName } from '../common/scan-box';
 import { BalanceTable } from './balance-table';
 import { LocationBalanceStore, WarehouseBalanceStore } from './balance.store';
 
@@ -41,10 +42,17 @@ export class WarehouseBalances {
 /** Tồn theo từng ô, từng lô. */
 @Component({
   selector: 'mep-location-balances',
-  imports: [BalanceTable],
+  imports: [BalanceTable, MepRef],
   providers: [LocationBalanceStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<mep-balance-table label="Tồn theo ô và lô" [store]="store" [columns]="columns" />`,
+  template: `
+    @if (store.filter().locationId ?? null; as locationId) {
+      <p class="mep-note" data-testid="balance-scanned">Chỉ xem ô <mep-ref kind="LOCATION" [id]="locationId" />.</p>
+    } @else if (store.filter().lotId) {
+      <p class="mep-note" data-testid="balance-scanned">Chỉ xem một lô vừa quét.</p>
+    }
+    <mep-balance-table label="Tồn theo ô và lô" [store]="store" [columns]="columns" />
+  `,
 })
 export class LocationBalances {
   protected readonly store = inject(LocationBalanceStore);
@@ -66,10 +74,11 @@ export class LocationBalances {
 /** Tra tồn kho, xem được ở mọi kho (TK-260). */
 @Component({
   selector: 'mep-balances-page',
-  imports: [LocationBalances, MepPageHeader, MepTabs, WarehouseBalances],
+  imports: [LocationBalances, MepPageHeader, MepTabs, ScanBox, WarehouseBalances],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mep-page-header title="Tồn kho" />
+    <mep-scan-box hint="Quét hàng, lô hoặc tem ô để xem còn bao nhiêu." [take]="scanned" />
     <mep-tabs label="Cách xem tồn kho" [tabs]="tabs" [active]="active()" (activeChange)="open($event)" />
     <section role="tabpanel" [id]="'panel-' + active()" [attr.aria-labelledby]="'tab-' + active()">
       @if (active() === 'location') {
@@ -88,10 +97,22 @@ export class BalancesPage {
   protected readonly tabs = TABS;
   protected readonly active = computed(() => (this.tab() === 'location' ? 'location' : 'warehouse'));
 
+  /** Quét là xem đúng thứ vừa quét: bỏ mọi bộ lọc cũ. Kho đang chọn cũng bỏ, vì hàng có thể nằm ở kho khác. */
+  protected readonly scanned = (match: ScanMatch): ScanAnswer => {
+    void this.router.navigate([], {
+      queryParams: {
+        tab: 'location',
+        ...(match.kind === 'LOCATION' ? { locationId: match.locationId } : { q: match.itemCode, lotId: match.lotId }),
+      },
+      replaceUrl: true,
+    });
+    return accepted(scanName(match));
+  };
+
   /** Giữ chữ đang tìm và kho đang chọn; số trang của cách xem kia thì bỏ. */
   protected open(tab: string): void {
     void this.router.navigate([], {
-      queryParams: { tab, page: null, size: null },
+      queryParams: { tab, page: null, size: null, locationId: null, lotId: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

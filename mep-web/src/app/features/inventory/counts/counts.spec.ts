@@ -1,13 +1,28 @@
-import type { StockCountLineView, StockCountUpdateRequest, StockCountView } from '@api/generated';
+import type { ScanMatch, StockCountLineView, StockCountUpdateRequest, StockCountView } from '@api/generated';
 import { approval } from '@core/testing/documents';
 import { pageOf, pick, select } from '@core/testing/forms';
 import type { Screen } from '@core/testing/screen';
-import { cell, cellText, choose, inventoryScreen, pickItem } from '../common/inventory-screen';
+import {
+  cell,
+  cellText,
+  choose,
+  inventoryScreen,
+  pickItem,
+  scan,
+  scanAnswer,
+  scanBin,
+  scanMatch,
+} from '../common/inventory-screen';
 import { changedSince, differenceOf, isDifferent, itemsOutOfStock, problemsBySpot } from './count-lines';
 
 const ID = '01900000-0000-7000-8000-000000000001';
 const URL = `/api/stock-counts/${ID}`;
-const KEEPER = ['inventory.stock-count:read', 'inventory.stock-count:create', 'masterdata.location:read'];
+const KEEPER = [
+  'inventory.stock-count:read',
+  'inventory.stock-count:create',
+  'inventory.stock-balance:read',
+  'masterdata.location:read',
+];
 const LIST = 'Hàng cần đếm';
 const EXTRA = 'Hàng tìm thấy ngoài danh sách';
 const SEEN = 'Hàng đã đếm';
@@ -234,6 +249,61 @@ describe('màn hình kiểm kê', () => {
       await screen.type(cell(screen, LIST, 1, 'countedQuantity'), '120');
       expect(cellText(screen, LIST, 0, 'unitCost')).toContain('phải có đơn giá');
       expect(cellText(screen, LIST, 1, 'unitCost')).toBe('—');
+    });
+
+    describe('quét mã', () => {
+      const item = (id: string, extra: Partial<ScanMatch> = {}) => scanMatch({ itemId: id, itemCode: id, ...extra });
+
+      it('cộng vào đúng dòng, ở trang nào cũng được; hàng ngoài danh sách thì ghi ở bảng thứ hai kèm ô đang đếm', async () => {
+        await openPage(count({ lines: lines(120) }));
+        await screen.click('Nhập số đếm');
+        await scan(screen, [item('h1')], { baseUomId: 'kg' });
+        await scan(screen, [item('h1')]);
+        expect(cell(screen, LIST, 0, 'countedQuantity').value).toBe('2');
+        expect(scanAnswer(screen)).toContain('đã đếm 2.');
+        await scan(screen, [item('h120', { uomId: 'bao' })], { baseUomId: 'kg', factors: { bao: '25' } });
+        expect(cell(screen, LIST, 19, 'countedQuantity').value).toBe('25');
+        await screen.nameLabels();
+
+        await scan(screen, [scanBin('o1', 'A-01')]);
+        await scan(screen, [item('la', { kind: 'LOT', lotNo: 'L9' })], { baseUomId: 'kg' });
+        for (const target of [...screen.pending('/api/items/la'), ...screen.pending('/api/items/la/uom-conversions')]) {
+          await screen.reply(target, { id: 'la', baseUomId: 'kg', ...pageOf([]) });
+        }
+        await scan(screen, [item('la', { kind: 'LOT', lotNo: 'L9' })]);
+        expect(scanAnswer(screen)).toContain('Hàng tìm thấy ngoài danh sách');
+        expect(cell(screen, EXTRA, 0, 'countedQuantity').value).toBe('2');
+        await screen.click('Lưu số đếm');
+        const { lines: sent } = screen.request('PUT', URL).request.body as StockCountUpdateRequest;
+        expect(sent).toHaveLength(121);
+        expect(sent[120]).toMatchObject({ itemId: 'la', lotNo: 'L9', locationId: 'o1', countedQuantity: '2' });
+      });
+
+      it('hàng nằm ở nhiều ô, nhiều lô thì không đoán: đòi quét tem ô, rồi tem lô; ô của kho khác thì từ chối', async () => {
+        const at = (lineNo: number, locationId: string | null, lotNo: string | null) =>
+          line(lineNo, { itemId: 'son', locationId, lotNo });
+        await openPage(count({ lines: [at(1, 'o1', 'L1'), at(2, 'o1', 'L2'), at(3, 'o2', 'L1')] }));
+        await screen.click('Nhập số đếm');
+        await scan(screen, [item('son')], { baseUomId: 'kg' });
+        expect(scanAnswer(screen)).toContain('nằm ở 2 chỗ. Quét tem ô trước');
+        await scan(screen, [scanBin('o9', 'C-01', 'kho2')]);
+        expect(scanAnswer(screen)).toContain('thuộc kho KHO2');
+        await scan(screen, [scanBin('o1', 'A-01')]);
+        await scan(screen, [item('son')]);
+        expect(scanAnswer(screen)).toContain('có 2 lô ở đây');
+        await scan(screen, [item('son', { kind: 'LOT', lotNo: 'L2' })]);
+        expect(cell(screen, LIST, 1, 'countedQuantity').value).toBe('1');
+        expect(cell(screen, LIST, 0, 'countedQuantity').value).toBe('');
+      });
+
+      it('trang đang mở còn ô sai thì không nhảy trang', async () => {
+        await openPage(count({ lines: lines(120) }));
+        await screen.click('Nhập số đếm');
+        await screen.type(cell(screen, LIST, 0, 'countedQuantity'), 'abc');
+        await scan(screen, [item('h120')], { baseUomId: 'kg' });
+        expect(scanAnswer(screen)).toContain('Sửa ô đang sai');
+        expect(cell(screen, LIST, 0, 'countedQuantity').value).toBe('abc');
+      });
     });
 
     it('lưu lại không mất đơn giá đã nhập cho hàng thừa', async () => {

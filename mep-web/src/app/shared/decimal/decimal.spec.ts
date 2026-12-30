@@ -4,6 +4,7 @@ import {
   isValidDecimal,
   divide,
   multiply,
+  parsePastedDecimal,
   parseViDecimalInput,
   roundHalfUp,
   subtract,
@@ -205,5 +206,22 @@ describe('decimal', () => {
   it('trừ chính xác', () => {
     expect(subtract('9007199254740993', '0.1')).toBe('9007199254740992.9');
     expect(subtract('1', '-2')).toBe('3');
+  });
+});
+
+describe('parsePastedDecimal', () => {
+  it('đọc theo dấu thập phân đã biết, bỏ ký hiệu tiền, phần trăm và khoảng trắng', () => {
+    expect(parsePastedDecimal('1.250.000,5 ₫', ',')).toBe('1250000.5');
+    expect(parsePastedDecimal('1,250,000.5', '.')).toBe('1250000.5');
+    expect(parsePastedDecimal(' 1 250 đ', ',')).toBe('1250');
+    expect(parsePastedDecimal('5%', '.')).toBe('5');
+    expect(parsePastedDecimal('12 VND', ',')).toBe('12');
+  });
+
+  it('không đoán: sai dấu hoặc là chữ thì trả null', () => {
+    expect(parsePastedDecimal('12.5', ',')).toBeNull();
+    expect(parsePastedDecimal('12,5', '.')).toBeNull();
+    expect(parsePastedDecimal('5 cái', ',')).toBeNull();
+    expect(parsePastedDecimal('', ',')).toBeNull();
   });
 });

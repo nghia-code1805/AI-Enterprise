@@ -1,6 +1,6 @@
 import type { GoodsReceiptLineView, PurchaseOrderLineView, PurchaseOrderView } from '@api/generated';
 import { approval, itemUnits, linkTo } from '@core/testing/documents';
-import { pageOf, pick } from '@core/testing/forms';
+import { itemByCode, pageOf, pasteRows, pick } from '@core/testing/forms';
 import { Screen } from '@core/testing/screen';
 import { purchasingScreen } from '../common/purchasing-screen';
 import { lineAmount, totalAmount } from './order-amounts';
@@ -205,6 +205,18 @@ describe('màn hình đơn mua', () => {
     });
   });
 
+  it('dán từ Excel: đơn giá và chiết khấu vào đúng cột', async () => {
+    screen = purchasingScreen(BUYER);
+    await screen.open('/purchasing/orders/new');
+    await pasteRows(screen, 'THEP\tCái\t10\t20.000,5\t1.000', [itemByCode('THEP')]);
+    await screen.click('Thêm 1 dòng');
+    const value = (field: string) =>
+      screen.root().querySelector<HTMLInputElement>(`td[data-row="0"][data-field="${field}"] input`)?.value;
+    expect(value('quantity')).toBe('10');
+    expect(value('unitPrice')).toBe('20.000,5');
+    expect(value('discountAmount')).toBe('1.000');
+  });
+
   it('sửa bản nháp: tính tiền hàng, chiết khấu trống gửi null', async () => {
     await openPage(order());
     await screen.click('Sửa');
@@ -322,5 +334,11 @@ describe('màn hình đơn mua', () => {
     const post = screen.request('POST', `${URL}/close`);
     expect(post.request.body).toEqual({ reason: 'Nhà cung cấp hết hàng' });
     expect(post.request.headers.get('If-Match')).toBe('"3"');
+  });
+
+  it('tải bản in của đơn mua, cả khi không xem được giá', async () => {
+    await openPage(order(APPROVED), ['purchasing.order:read']);
+    await screen.click('Tải bản in');
+    expect(screen.request('GET', `${URL}/pdf`).request.responseType).toBe('arraybuffer');
   });
 });

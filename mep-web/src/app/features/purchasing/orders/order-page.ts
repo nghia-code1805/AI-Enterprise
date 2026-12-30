@@ -9,9 +9,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ApiClient } from '@api/api-client';
 import type { GoodsReceiptLineView, PurchaseOrderView, PurchaseOrderWriteRequest } from '@api/generated';
 import { DocumentDesk, DocumentPage } from '@core/approvals';
-import { noLine, SHOWN_ITEM_COLUMNS, shownLines } from '@core/documents';
+import { noLine, printout, SHOWN_ITEM_COLUMNS, shownLines } from '@core/documents';
+import { ErrorPresenter } from '@core/errors';
 import { UnsavedChanges } from '@core/forms';
 import { relatedData } from '@core/state';
 import { compare, sum } from '@shared/decimal/decimal';
@@ -20,6 +22,7 @@ import {
   MepDataTable,
   MepDate,
   MepDocumentFrame,
+  MepDownloadButton,
   MepLifecycleCan,
   MepLineColumn,
   MepLineGrid,
@@ -76,6 +79,7 @@ const RECEIPT_COLUMNS: readonly MepColumn<ReceiptRow>[] = [
     MepDataTable,
     MepDate,
     MepDocumentFrame,
+    MepDownloadButton,
     MepLineGrid,
     MepMoney,
     MepRef,
@@ -122,6 +126,12 @@ const RECEIPT_COLUMNS: readonly MepColumn<ReceiptRow>[] = [
             Đóng đơn
           </button>
         }
+        <mep-download-button
+          label="Tải bản in"
+          fallbackName="ban-in.pdf"
+          [load]="print"
+          (failed)="presenter.present($event)"
+        />
       </ng-container>
       @if (store.doc(); as order) {
         @if (order.closedAt !== null) {
@@ -229,6 +239,10 @@ export class OrderPage extends DocumentPage<PurchaseOrderView, PurchaseOrderWrit
 
   protected readonly store = inject(OrderStore);
   protected readonly form = viewChild(OrderForm);
+
+  protected readonly presenter = inject(ErrorPresenter);
+  private readonly client = inject(ApiClient);
+  protected readonly print = () => printout(this.client, 'purchase-order', this.id());
 
   protected readonly noLine = noLine;
   protected readonly receiptColumns = RECEIPT_COLUMNS;

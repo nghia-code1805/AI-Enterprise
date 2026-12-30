@@ -10,20 +10,29 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { PriceListCreateRequest, PriceListLineView, PriceListView } from '@api/generated';
-import { itemColumns, MAX_NUMBER } from '@core/documents';
+import type { PriceListCreateRequest, PriceListView } from '@api/generated';
+import { itemColumns, MAX_NUMBER, PASTE_UNIT_PRICE } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
-import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepTextInput } from '@ui';
+import {
+  MepDateInput,
+  MepField,
+  MepLineColumn,
+  MepLineGrid,
+  MepLookup,
+  MepTextInput,
+  MepPastedLine,
+  MepPasteLines,
+} from '@ui';
 
 type LineForm = FormGroup<Record<'itemId' | 'uomId' | 'unitPrice', FormControl<string | null>>>;
 
 /** Form bảng giá: lập mới (có thể chép từ một bảng khác) và sửa. Mã không đổi sau khi lập. */
 @Component({
   selector: 'mep-price-list-form',
-  imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepTextInput],
+  imports: [MepPasteLines, ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepTextInput],
   providers: [ItemUnitsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -62,6 +71,7 @@ type LineForm = FormGroup<Record<'itemId' | 'uomId' | 'unitPrice', FormControl<s
         </mep-field>
       </div>
       <h2>Giá bán, chưa thuế</h2>
+      <mep-paste-lines [columns]="pasteColumns" [max]="maxLines" (added)="paste($event)" />
       <!-- Bảng có thể dài hàng trăm dòng: đơn vị tính của dòng nào chỉ tải khi người dùng tới dòng đó. -->
       <mep-line-grid
         label="Giá bán"
@@ -103,6 +113,7 @@ export class PriceListForm extends LinesForm {
   protected override readonly maxLines = 1000;
 
   protected readonly resolveCustomer = this.lookups.resolve('CUSTOMER');
+  protected readonly pasteColumns = [{ ...PASTE_UNIT_PRICE, required: true }];
   protected readonly newLine = (): LineForm => this.line();
   protected readonly lines = new FormArray<LineForm>([]);
   protected readonly form = new FormGroup({
@@ -126,6 +137,12 @@ export class PriceListForm extends LinesForm {
       const template = this.template();
       untracked(() => this.fill(priceList, template));
     });
+  }
+
+  protected paste(lines: readonly MepPastedLine[]): void {
+    this.addPasted(
+      lines.map(({ itemId, uomId, values }) => this.line({ itemId, uomId, unitPrice: values['unitPrice'] ?? null })),
+    );
   }
 
   protected isBlank({ value }: FormGroup): boolean {
@@ -173,7 +190,7 @@ export class PriceListForm extends LinesForm {
     this.lines.push(((priceList ?? template)?.lines ?? [undefined]).map((line) => this.line(line)));
   }
 
-  private line(line?: PriceListLineView): LineForm {
+  private line(line?: Readonly<Record<'itemId' | 'uomId' | 'unitPrice', string | null>>): LineForm {
     const form: LineForm = new FormGroup({
       itemId: new FormControl(line?.itemId ?? null, Validators.required),
       uomId: new FormControl(line?.uomId ?? null, Validators.required),

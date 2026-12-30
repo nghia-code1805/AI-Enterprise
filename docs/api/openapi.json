@@ -77490,6 +77490,18 @@
           },
           {
             "in" : "query",
+            "name" : "locationId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "lotId",
             "required" : false,
             "schema" : {

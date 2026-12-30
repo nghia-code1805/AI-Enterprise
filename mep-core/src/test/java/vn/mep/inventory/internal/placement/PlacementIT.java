@@ -737,6 +737,11 @@ class PlacementIT {
         mvc.perform(get(settings + "khong co mat hang nay").with(keeper))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/stock-location-balances?locationId=" + c.bin("A-06"))
+                        .with(keeper))
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].locationId").value(c.bin("A-06").toString()))
+                .andExpect(jsonPath("$.items[0].quantity").value("10.0000"));
         mvc.perform(get("/api/bin-transfers?locationId=" + c.bin("A-06")).with(keeper))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1));

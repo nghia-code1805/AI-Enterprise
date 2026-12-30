@@ -63,6 +63,13 @@ Mẫu dữ liệu chủ: `features/masterdata/suppliers/` trên nền `partners/
 - **Người xem không thấy giá** thì không mở form có giá: số lõi trả là `null`, lưu lại là ghi đè giá đã có.
 - **Phiếu kho** (`features/inventory/moves`): phiếu lập từ đơn dựng từ `source-draft`, không tự tính phần còn lại. Lô và ô gộp thành một ô chọn, điền theo `pick-suggestions`; chọn khác thì nhắc, không chặn. Phòng mua, phòng bán không có `masterdata.location:read` nên ô cất hàng của họ chỉ để xem. Lập tay được phiếu chuyển kho và xuất dùng chung (`?moveType=OVERHEAD`: mỗi dòng một tài khoản và bộ phận, dòng qua 242 có khối lịch phân bổ); phiếu của xưởng chỉ xem và duyệt được.
 - **Bảng quá dài để vẽ một lượt** (kiểm kê tới 5.000 dòng, `features/inventory/counts/count-form.ts`): mỗi trang 100 dòng là một `FormArray` riêng nằm trong form, chuyển trang bằng `mep-line-pager`, `numbers` của lưới giữ đúng số thứ tự, và vẫn lưu một lần. Angular xóa lỗi gắn tay (`setErrors`) khi vẽ một ô, nên phải sang trang có lỗi, vẽ xong (`afterNextRender`) rồi mới gắn lỗi của lõi. Câu nhắc cho cả dòng đi qua `rowNote`, hiện được cả khi chỉ xem. Lõi đánh lại id dòng sau mỗi lần lưu, nên so trước với sau theo nội dung của dòng.
+- **Quét mã:** `mep-scan-box` (`features/inventory/common`) lo ô quét, tra `/api/scan`, hỏi khi khớp nhiều nơi, báo bằng chữ và âm thanh;
+  trang chỉ cài `take(match)` trả `accepted` hoặc `refused`. Mỗi lần quét là một đơn vị tính của mã, đổi đơn vị bằng `convert`: đổi ra số
+  lẻ quá 4 chữ số thì từ chối, không làm tròn. Luật nhận mặt hàng phải dùng chung cho chọn tay, dán và quét (`refuseItem`).
+- **Dán từ Excel:** `mep-paste-lines` với cột lấy ở `paste-columns.ts` (`@core/documents`) và `LinesForm.addPasted`. Phép đọc nằm ở
+  `pasted-rows.ts`, số chỉ đọc bằng `parsePastedDecimal` với dấu thập phân đã biết; không đoán dấu.
+- **Bản in:** `mep-download-button` với `printout(client, loại, id)` (`@core/documents`). Địa chỉ gọi lõi viết đủ chữ, không ghép chuỗi: `check:api`
+  đối chiếu từng địa chỉ với `openapi.json`.
 - **Bản ghi chưa khai bao giờ** (`settings/item-setting.store.ts`): `GET` trả 404 thì mở form trống với `ETag` `"0"`; lỗi khác vẫn báo như thường.
 - **Loại chứng từ:** tên gọi và đường dẫn của mỗi loại ở `shared/document/work-types.ts`; `scripts/work-types.test.mjs` đỏ khi lõi có loại mới mà bảng này chưa có, kể cả loại luồng ngoại lệ (`*_FLOW_TYPE`). Làm xong màn hình của một loại thì thêm đường dẫn ở đây, trang chủ và hàng chờ tự mở được.
 - **Số việc chờ duyệt** lấy từ `InboxCount`, danh sách ở trang chủ và hàng chờ tải lại qua `UpdatesService.watchAny`; không tự hỏi vòng.

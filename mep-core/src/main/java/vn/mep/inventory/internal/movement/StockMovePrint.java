@@ -80,7 +80,7 @@ class StockMovePrint {
                 throw new BusinessException(
                         InventoryErrorCode.STOCK_MOVE_INVALID, "Chỉ phiếu xuất bán mới in được biên bản giao hàng.");
             }
-            return printer.print(move, deliveryNote(move));
+            return printer.print(move, deliveryNote(move)).prefixed("giao-hang_");
         }
         return printer.print(move, voucher(move));
     }

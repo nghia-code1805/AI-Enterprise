@@ -1,11 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { RequisitionView, RfqCreateRequest, RfqUpdateRequest, RfqView } from '@api/generated';
-import { itemColumns, MAX_NUMBER, SHOWN_ITEM_COLUMNS } from '@core/documents';
+import { itemColumns, MAX_NUMBER, SHOWN_ITEM_COLUMNS, PASTE_QUANTITY } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
-import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepTextInput } from '@ui';
+import {
+  MepDateInput,
+  MepField,
+  MepLineColumn,
+  MepLineGrid,
+  MepLookup,
+  MepTextInput,
+  MepPastedLine,
+  MepPasteLines,
+} from '@ui';
 
 type LineForm = FormGroup<Record<'itemId' | 'uomId' | 'quantity', FormControl<string | null>>>;
 
@@ -18,7 +27,7 @@ const MAX_SUPPLIERS = 20;
  */
 @Component({
   selector: 'mep-rfq-form',
-  imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepTextInput],
+  imports: [MepPasteLines, ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepTextInput],
   providers: [ItemUnitsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -75,6 +84,9 @@ const MAX_SUPPLIERS = 20;
         <button type="button" class="mep-link-button" (click)="addSupplier()">+ Thêm nhà cung cấp</button>
       }
       <h2>Hàng cần hỏi giá</h2>
+      @if (!linesFixed()) {
+        <mep-paste-lines [columns]="pasteColumns" (added)="paste($event)" />
+      }
       <mep-line-grid
         label="Hàng cần hỏi giá"
         [lines]="lines"
@@ -131,6 +143,7 @@ export class RfqForm extends LinesForm {
   protected override readonly fieldOfCode = { 'MEP-PUR-RFQ-CODE-TAKEN': 'code' };
   protected readonly resolveSupplier = this.lookups.resolve('SUPPLIER');
   protected readonly resolveOrgUnit = this.lookups.resolve('ORG_UNIT');
+  protected readonly pasteColumns = [PASTE_QUANTITY];
   protected readonly newLine = (): LineForm => this.line(null);
 
   protected readonly suppliers = new FormArray<FormControl<string | null>>([]);
@@ -154,6 +167,12 @@ export class RfqForm extends LinesForm {
       const requisition = this.requisition();
       untracked(() => this.fill(rfq, requisition));
     });
+  }
+
+  protected paste(lines: readonly MepPastedLine[]): void {
+    this.addPasted(
+      lines.map(({ itemId, uomId, values }) => this.line({ itemId, uomId, quantity: values['quantity'] ?? null })),
+    );
   }
 
   protected isBlank({ value }: FormGroup): boolean {
@@ -235,13 +254,13 @@ export class RfqForm extends LinesForm {
     return new FormControl(id, Validators.required);
   }
 
-  private line(line: { itemId: string; uomId: string; quantity: string } | null): LineForm {
+  private line(line: { itemId: string; uomId: string; quantity: string | null } | null): LineForm {
     const form: LineForm = new FormGroup({
       itemId: new FormControl(line?.itemId ?? null, Validators.required),
       uomId: new FormControl(line?.uomId ?? null, Validators.required),
       quantity: new FormControl(line?.quantity ?? null, [Validators.required, decimalRange('0.0001', MAX_NUMBER)]),
     });
-    if (line === null) {
+    if (!this.linesFixed()) {
       this.units.follow(form.controls.itemId, form.controls.uomId);
     }
     return form;

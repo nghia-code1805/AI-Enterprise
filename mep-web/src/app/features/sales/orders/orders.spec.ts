@@ -4,6 +4,7 @@ import type { DocumentApproval, SalesOrderLineView, SalesOrderSummaryView, Sales
 import { IDEMPOTENCY_KEY } from '@core/http';
 import { MfaGate } from '@core/session';
 import { linkTo } from '@core/testing/documents';
+import { itemByCode, pasteRows } from '@core/testing/forms';
 import { ME, Screen } from '@core/testing/screen';
 import { lastYear, recentRange } from '@shared/dates';
 import { provideMepUi } from '@ui';
@@ -249,6 +250,87 @@ describe('màn hình đơn bán', () => {
       await screen.open('/sales/orders/new');
       await screen.nameLabels();
       expect(screen.field('Đơn vị').value).toBe('tên-cn-a');
+    });
+
+    describe('dán từ Excel', () => {
+      const PASTED = 'Mã\tĐVT\tSL\tĐơn giá\nGHE\tThùng\t2\t90.000,5\nLA\tCái\t1\nBAN\t\t3';
+      const rows = () => screen.root().querySelectorAll('mep-line-grid tbody td.mep-lines-no').length;
+
+      it('xem trước rồi mới thêm; dòng lỗi nằm lại để sửa; không tra lại từng mặt hàng; giá đã dán thì giữ', async () => {
+        await screen.open('/sales/orders/new');
+        await pasteRows(screen, PASTED, [itemByCode('GHE'), itemByCode('BAN')]);
+        expect(rows()).toBe(1);
+        expect(screen.text('[data-testid="paste-summary"]')).toBe('2 dòng dùng được, 1 dòng cần sửa.');
+        expect(screen.text('.mep-paste-preview')).toContain('Không có mặt hàng mã LA.');
+        await screen.click('Thêm 2 dòng');
+        await screen.nameLabels();
+        expect(rows()).toBe(2);
+        expect(screen.field('Dán vùng đã chép').value).toBe('LA\tCái\t1');
+        expect(screen.text('.mep-paste')).toContain('Đã thêm 2 dòng. Sửa các dòng còn lại dưới đây.');
+        expect(cell(0, 'uomId').value).toBe('thung');
+        expect(cell(0, 'quantity').value).toBe('2');
+        expect(cell(0, 'unitPrice').value).toBe('90.000,5');
+        expect(cell(1, 'uomId').value).toBe('cai');
+        expect(screen.pending('/api/items/ghe')).toHaveLength(0);
+        await pick(screen.field('Khách hàng'), '/api/customers', [
+          { id: 'k1', code: 'KH-01', name: 'Cơ khí A', taxCode: null },
+        ]);
+        expect(screen.pending('/api/price-lists/suggested-price')).toHaveLength(0);
+
+        await pasteRows(screen, 'BAN\tCái\t1', [itemByCode('BAN')]);
+        await screen.click('Thêm 1 dòng');
+        expect(rows()).toBe(3);
+        expect(screen.root().querySelector('.mep-paste')).toBeNull();
+        expect(screen.text('.mep-paste-done')).toBe('Đã thêm 1 dòng.');
+      });
+
+      it('1.250 thì hỏi trước khi cho thêm', async () => {
+        await screen.open('/sales/orders/new');
+        await pasteRows(screen, 'GHE\tCái\t1.250', [itemByCode('GHE')]);
+        expect(screen.buttons()).toContain('Thêm 0 dòng');
+        expect(screen.text('fieldset')).toContain('Số “1.250” là số nào?');
+        const [comma, dot] = Array.from(screen.root().querySelectorAll<HTMLInputElement>('fieldset input'));
+        dot?.click();
+        await screen.settle();
+        expect(screen.text('.mep-paste-preview tbody')).toContain('1,25');
+        comma?.click();
+        await screen.settle();
+        await screen.click('Thêm 1 dòng');
+        expect(cell(0, 'quantity').value).toBe('1.250');
+      });
+
+      it('mã tra không được thì thử lại; dịch vụ và quá 200 dòng thì không nhận', async () => {
+        await screen.open('/sales/orders/new');
+        await screen.click('Dán từ Excel');
+        await screen.type(screen.field('Dán vùng đã chép'), 'DV\t\t1');
+        await new Promise((resolve) => setTimeout(resolve, 320));
+        await screen.problem(screen.request('GET', '/api/items/by-codes'), 503, 'MEP-API-BUSY');
+        await screen.click('Thử lại');
+        await new Promise((resolve) => setTimeout(resolve, 320));
+        await screen.reply(screen.request('GET', '/api/items/by-codes'), [itemByCode('DV', { itemType: 'SERVICE' })]);
+        expect(screen.text('.mep-paste-preview')).toContain('Đây là dịch vụ');
+        await screen.type(screen.field('Dán vùng đã chép'), 'GHE\t\t1\n'.repeat(201));
+        await new Promise((resolve) => setTimeout(resolve, 320));
+        expect(screen.pending('/api/items/by-codes')).toHaveLength(0);
+        expect(screen.text('.mep-paste')).toContain('Đang dán 201 dòng');
+      });
+
+      it('hơn 50 mã thì tra làm nhiều lần', async () => {
+        await screen.open('/sales/orders/new');
+        const codes = Array.from({ length: 60 }, (_, at) => `H${String(at)}`);
+        await pasteRows(
+          screen,
+          codes.map((code) => `${code}\t\t1`).join('\n'),
+          codes.slice(0, 50).map((c) => itemByCode(c)),
+        );
+        const second = screen.request('GET', '/api/items/by-codes');
+        expect(second.request.params.getAll('codes')).toEqual(codes.slice(50));
+        await screen.reply(
+          second,
+          codes.slice(50).map((c) => itemByCode(c)),
+        );
+        expect(screen.buttons()).toContain('Thêm 60 dòng');
+      });
     });
 
     it('đơn không có dòng nào thì báo, không gửi', async () => {

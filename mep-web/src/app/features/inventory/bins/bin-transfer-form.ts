@@ -1,15 +1,17 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { BinTransferCreateRequest, StockLocationBalanceView } from '@api/generated';
+import type { BinTransferCreateRequest, ScanMatch, StockLocationBalanceView } from '@api/generated';
 import { itemColumns, MAX_NUMBER } from '@core/documents';
 import { LinesForm } from '@core/forms';
-import { compare } from '@shared/decimal/decimal';
+import { compare, sum } from '@shared/decimal/decimal';
 import { formatQuantity, formatViDate } from '@shared/format';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { LabelStore } from '@shared/labels';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
 import { MepField, MepLineColumn, MepLineGrid, MepLookup, MepOption, MepTextInput } from '@ui';
+import { forkJoin, map, Observable } from 'rxjs';
+import { accepted, refused, ScanAnswer, ScanBox, scanName } from '../common/scan-box';
 import { parsePlace, placeKey } from '../moves/pick-spots';
 import { BinPlaces } from './bin-places';
 
@@ -20,7 +22,7 @@ type LineForm = FormGroup<
 /** Chuyển hàng giữa các ô của một kho. Có hiệu lực ngay, không qua duyệt, không đổi tồn hay giá trị của kho. */
 @Component({
   selector: 'mep-bin-transfer-form',
-  imports: [ReactiveFormsModule, MepField, MepLineGrid, MepLookup, MepTextInput],
+  imports: [ReactiveFormsModule, MepField, MepLineGrid, MepLookup, MepTextInput, ScanBox],
   providers: [BinPlaces, ItemUnitsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -39,6 +41,13 @@ type LineForm = FormGroup<
         </mep-field>
       </div>
       <h2>Hàng cần chuyển</h2>
+      <mep-scan-box
+        hint="Quét tem của ô sẽ cất hàng trước, rồi quét hàng hoặc lô."
+        [take]="scanned"
+        [fits]="scanFits"
+        [place]="bin()?.name ?? null"
+        (placeCleared)="bin.set(null)"
+      />
       <mep-line-grid label="Hàng cần chuyển" [lines]="lines" [columns]="columns" [createLine]="newLine" />
       @if (linesError(); as text) {
         <p class="mep-form-error" role="alert">{{ text }}</p>
@@ -74,11 +83,14 @@ export class BinTransferForm extends LinesForm {
   });
 
   protected readonly columns: readonly MepLineColumn[] = this.buildColumns();
+  /** Ô mà các lần quét sau cất vào. */
+  protected readonly bin = signal<{ id: string; name: string } | null>(null);
 
   constructor() {
     super();
     this.lines.push(this.line());
     this.form.controls.warehouseId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.bin.set(null);
       for (const line of this.lines.controls) {
         line.controls.toLocationId.reset(null);
         this.loadPlaces(line);
@@ -155,6 +167,93 @@ export class BinTransferForm extends LinesForm {
         warning: (line) => this.binHint(line as LineForm),
       },
     ];
+  }
+
+  /**
+   * Quét tem ô là chọn nơi cất cho các lần quét sau (chưa chọn kho thì chọn luôn kho của ô); quét hàng, lô thì cộng một đơn vị. Hàng nằm ở
+   * nhiều chỗ thì người dùng tự chọn "Đang ở".
+   */
+  protected readonly scanned = (match: ScanMatch): ScanAnswer | Observable<ScanAnswer> => {
+    const { warehouseId } = this.form.controls;
+    const { itemId, uomId, locationId } = match;
+    if (match.kind === 'LOCATION') {
+      return this.takeBin(match, locationId);
+    }
+    if (itemId === null || uomId === null) {
+      return refused('Mã này không chỉ ra mặt hàng nào.');
+    }
+    if (warehouseId.value === null) {
+      return refused('Quét tem ô hoặc chọn kho trước.');
+    }
+    // Tra xong chỗ để và đơn vị tính rồi mới thêm dòng: các ô tự điền theo mặt hàng chạy ngay, không đè lên số vừa quét.
+    return forkJoin([this.places.loadPlaces(warehouseId.value, itemId), this.units.load(itemId)]).pipe(
+      map(([places]) => this.addScanned(match, itemId, uomId, places)),
+    );
+  };
+  protected readonly scanFits = ({ kind, warehouseId }: ScanMatch): boolean => {
+    const chosen = this.form.controls.warehouseId.value;
+    return kind !== 'LOCATION' || chosen === null || chosen === warehouseId;
+  };
+
+  private takeBin(match: ScanMatch, locationId: string | null): ScanAnswer {
+    const { warehouseId } = this.form.controls;
+    const code = match.locationCode ?? '';
+    if (locationId === null || !match.active) {
+      return refused(`Ô ${code} đã ngừng dùng.`);
+    }
+    if (warehouseId.value === null) {
+      warehouseId.setValue(match.warehouseId);
+      warehouseId.markAsDirty();
+    } else if (warehouseId.value !== match.warehouseId) {
+      return refused(`Ô ${code} thuộc kho ${match.warehouseCode ?? ''}, không phải kho đang chuyển.`);
+    }
+    this.bin.set({ id: locationId, name: `Cất vào ô ${code}` });
+    return accepted(`Các lần quét sau cất vào ô ${code}.`);
+  }
+
+  private addScanned(
+    match: ScanMatch,
+    itemId: string,
+    uomId: string,
+    places: readonly StockLocationBalanceView[],
+  ): ScanAnswer {
+    const bin = this.bin()?.id ?? null;
+    const from = places.filter(
+      (place) => place.locationId !== bin && (match.lotNo === null || place.lotNo === match.lotNo),
+    );
+    const [only] = from;
+    if (only === undefined) {
+      return refused(`Kho không có ${scanName(match)} ở ô khác để chuyển.`);
+    }
+    let line = this.lines.controls.find(
+      ({ value }) =>
+        value.itemId === itemId &&
+        value.uomId === uomId &&
+        value.toLocationId === bin &&
+        (match.lotNo === null || parsePlace(value.place ?? null).lotNo === match.lotNo),
+    );
+    if (line === undefined) {
+      line = this.line();
+      const { controls } = line;
+      // Đánh dấu trước: chọn chỗ để thì ô số lượng chưa ai sửa sẽ bị điền cả số đang có.
+      controls.quantity.markAsDirty();
+      controls.itemId.setValue(itemId);
+      controls.uomId.setValue(uomId);
+      controls.toLocationId.setValue(bin);
+      controls.place.setValue(from.length === 1 ? placeKey(only) : null);
+      for (let row = this.lines.length - 1; row >= 0; row--) {
+        if (this.isBlank(this.lines.at(row))) {
+          this.lines.removeAt(row);
+        }
+      }
+      this.lines.push(line);
+      this.lines.markAsDirty();
+    }
+    const { quantity, place } = line.controls;
+    quantity.setValue(sum([quantity.value ?? '0', '1']));
+    return accepted(
+      `${scanName(match)}: ${formatQuantity(quantity.value ?? '0')}.${place.value === null ? ' Chọn hàng đang ở chỗ nào.' : ''}`,
+    );
   }
 
   private line(): LineForm {

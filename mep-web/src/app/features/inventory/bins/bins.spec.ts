@@ -1,7 +1,17 @@
 import type { BinTransferCreateRequest, StockLocationBalanceView } from '@api/generated';
 import { pageOf, pick } from '@core/testing/forms';
 import type { Screen } from '@core/testing/screen';
-import { cell, cellText, choose, inventoryScreen, pickItem } from '../common/inventory-screen';
+import {
+  cell,
+  cellText,
+  choose,
+  inventoryScreen,
+  pickItem,
+  scan,
+  scanAnswer,
+  scanBin,
+  scanMatch,
+} from '../common/inventory-screen';
 
 const GRID = 'Hàng cần chuyển';
 const KEEPER = [
@@ -99,6 +109,35 @@ describe('màn hình chuyển ô', () => {
       { field: 'lines[0].quantity', message: 'Phiếu chờ duyệt đã chọn 2' },
     ]);
     expect(cellText(screen, GRID, 0, 'quantity')).toContain('Phiếu chờ duyệt đã chọn 2');
+  });
+
+  it('quét: tem ô chọn luôn kho và nơi cất, quét hàng cộng từng đơn vị chứ không điền cả số đang có', async () => {
+    const paint = scanMatch({ itemId: 'son', itemCode: 'SON', itemName: 'Sơn', uomId: 'hop', uomName: 'Hộp' });
+    const answerItem = async (places: readonly StockLocationBalanceView[]) => {
+      await screen.reply(screen.request('GET', '/api/stock-location-balances'), pageOf(places));
+      await screen.reply(screen.request('GET', '/api/items/son'), { id: 'son', baseUomId: 'hop' });
+      await screen.reply(screen.request('GET', '/api/items/son/uom-conversions'), pageOf([]));
+      await screen.nameLabels();
+    };
+    screen = inventoryScreen(KEEPER);
+    await screen.open('/inventory/bin-transfers/new');
+    await scan(screen, [paint]);
+    expect(scanAnswer(screen)).toContain('Quét tem ô hoặc chọn kho trước');
+    await scan(screen, [scanBin('o2', 'A-02', 'k1')]);
+    await screen.nameLabels();
+    expect(screen.field('Kho').value).toBe('tên-k1');
+    expect(screen.text('[data-testid="scan-place"]')).toContain('Cất vào ô A-02');
+    await scan(screen, [paint]);
+    await answerItem([place(null, null, '30'), place('o2', null, '5')]);
+    await scan(screen, [paint]);
+    expect(screen.root().querySelectorAll('td[data-field="quantity"]')).toHaveLength(1);
+    expect(cell(screen, GRID, 0, 'quantity').value).toBe('2');
+    await scan(screen, [scanBin('o9', 'C-09', 'k2')]);
+    expect(scanAnswer(screen)).toContain('không phải kho đang chuyển');
+    await screen.click('Chuyển ô');
+    expect((screen.request('POST', '/api/bin-transfers').request.body as BinTransferCreateRequest).lines).toEqual([
+      { itemId: 'son', uomId: 'hop', lotNo: null, fromLocationId: null, toLocationId: 'o2', quantity: '2' },
+    ]);
   });
 
   it('kho không còn mặt hàng thì nói ngay ở dòng', async () => {

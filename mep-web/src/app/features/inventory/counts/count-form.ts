@@ -15,6 +15,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
+  ScanMatch,
   StockCountLineRequest,
   StockCountLineView,
   StockCountUpdateRequest,
@@ -23,9 +24,14 @@ import type {
 import { MAX_NUMBER, noLine } from '@core/documents';
 import { EntryForm, Refusal } from '@core/forms';
 import { compare } from '@shared/decimal/decimal';
+import { formatQuantity } from '@shared/format';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
 import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLinePager, MepTextInput } from '@ui';
+import { catchError, map, Observable, of } from 'rxjs';
+import { accepted, refused, ScanAnswer, ScanBox, scanName } from '../common/scan-box';
+import { convert, UnitFactors } from '../common/unit-factors';
+import { countedLine, plus } from './count-scan';
 import { Counted, comparisonColumns, differenceOf, itemsOutOfStock, PAGE_SIZE, spotOf } from './count-lines';
 
 type LineForm = FormGroup<
@@ -70,8 +76,8 @@ const isSurplus = (line: FormGroup): boolean => {
  */
 @Component({
   selector: 'mep-count-form',
-  imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLinePager, MepTextInput],
-  providers: [ItemUnitsStore],
+  imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLinePager, MepTextInput, ScanBox],
+  providers: [ItemUnitsStore, UnitFactors],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="form" novalidate (ngSubmit)="submit()">
@@ -91,6 +97,13 @@ const isSurplus = (line: FormGroup): boolean => {
           dòng
         </label>
       </p>
+      <mep-scan-box
+        hint="Mỗi lần quét cộng thêm một đơn vị tính của mã đó."
+        [take]="scanned"
+        [fits]="scanFits"
+        [place]="bin()?.name ?? null"
+        (placeCleared)="bin.set(null)"
+      />
       <mep-line-pager [page]="page()" [size]="pageSize" [total]="total()" (pageChange)="open($event)" />
       <mep-line-grid
         label="Hàng cần đếm"
@@ -141,6 +154,7 @@ export class CountForm extends EntryForm {
 
   protected readonly lookups = inject(Lookups);
   private readonly units = inject(ItemUnitsStore);
+  private readonly factors = inject(UnitFactors);
   private readonly renderer = inject(Injector);
 
   protected readonly pageSize = PAGE_SIZE;
@@ -156,6 +170,8 @@ export class CountForm extends EntryForm {
   protected readonly linesError = signal<string | null>(null);
   protected readonly showAll = signal(false);
   protected readonly page = signal(0);
+  /** Ô mà các lần quét sau đang đếm. */
+  protected readonly bin = signal<{ id: string; name: string } | null>(null);
   /** Nhịp theo form: form không phải tín hiệu. */
   private readonly tick = signal(0);
   private readonly noPage = new FormArray<LineForm>([]);
@@ -243,6 +259,73 @@ export class CountForm extends EntryForm {
       const count = this.count();
       untracked(() => this.fill(count));
     });
+  }
+
+  /** Quét tem ô thì các lần sau đếm ở ô đó; quét hàng, lô thì cộng một đơn vị vào đúng dòng của nó, ở trang nào cũng được. */
+  protected readonly scanned = (match: ScanMatch): ScanAnswer | Observable<ScanAnswer> => {
+    const { itemId, uomId, locationId, locationCode, warehouseId, warehouseCode } = match;
+    if (match.kind === 'LOCATION') {
+      if (warehouseId !== this.count().warehouseId || locationId === null) {
+        return refused(`Ô ${locationCode ?? ''} thuộc kho ${warehouseCode ?? ''}, không phải kho đang kiểm kê.`);
+      }
+      this.bin.set({ id: locationId, name: `Ô ${locationCode ?? ''}` });
+      return accepted(`Đang đếm ở ô ${locationCode ?? ''}.`);
+    }
+    if (itemId === null || uomId === null) {
+      return refused('Mã này không chỉ ra mặt hàng nào.');
+    }
+    return this.factors.of(itemId).pipe(
+      map((factors) => {
+        const base = [...factors].find(([, factor]) => compare(factor, '1') === 0)?.[0];
+        const step = base === undefined ? null : convert(factors, '1', uomId, base);
+        return step === null
+          ? refused(`Không đổi được ${match.uomName ?? 'đơn vị này'} ra đơn vị cơ sở. Nhập số bằng tay.`)
+          : this.addCounted(match, step);
+      }),
+      catchError(() => of(refused(`Chưa tra được đơn vị tính của ${scanName(match)}. Quét lại.`))),
+    );
+  };
+  protected readonly scanFits = ({ kind, warehouseId }: ScanMatch): boolean =>
+    kind !== 'LOCATION' || warehouseId === this.count().warehouseId;
+
+  private addCounted(match: ScanMatch, step: string): ScanAnswer {
+    const bin = this.bin()?.id ?? null;
+    const listed = countedLine(
+      this.pages.controls.flatMap(({ controls }) => controls),
+      match,
+      bin,
+    );
+    if (listed !== null && 'ok' in listed) {
+      return listed;
+    }
+    if (listed !== null) {
+      const page = this.pages.controls.findIndex(({ controls }) => controls.includes(listed));
+      this.open(page);
+      return this.page() === page
+        ? this.addOne(listed, step, match)
+        : refused('Sửa ô đang sai ở trang này rồi quét lại.');
+    }
+    const extra = countedLine(this.extras.controls, match, bin);
+    if (extra !== null && 'ok' in extra) {
+      return extra;
+    }
+    let line = extra;
+    if (line === null) {
+      line = this.extra();
+      line.controls.lotNo.setValue(match.lotNo);
+      line.controls.locationId.setValue(bin);
+      line.controls.itemId.setValue(match.itemId);
+      this.extras.push(line);
+    }
+    const { ok, text } = this.addOne(line, step, match);
+    return { ok, text: `${text} Không có trong danh sách nên ghi ở “Hàng tìm thấy ngoài danh sách”.` };
+  }
+
+  private addOne({ controls: { countedQuantity } }: LineForm, step: string, match: ScanMatch): ScanAnswer {
+    const total = plus(countedQuantity.value, step);
+    countedQuantity.setValue(total);
+    countedQuantity.markAsDirty();
+    return accepted(`${scanName(match)}: đã đếm ${formatQuantity(total)}.`);
   }
 
   /** Sang trang khác. Ô gõ sai mà bị gỡ khỏi màn hình thì mất chữ đang gõ: phải sửa xong mới sang được. */

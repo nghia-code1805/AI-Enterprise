@@ -72,11 +72,12 @@ public class StockController {
             @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable UUID itemId,
             @RequestParam(required = false) @Nullable UUID warehouseId,
+            @RequestParam(required = false) @Nullable UUID locationId,
             @RequestParam(required = false) @Nullable UUID lotId,
             @RequestParam(defaultValue = "false") boolean includeEmpty,
             PageQuery pageQuery) {
         Page<StockLocationBalanceRow> page =
-                queries.locationBalances(q, itemId, warehouseId, lotId, includeEmpty, pageQuery);
+                queries.locationBalances(q, itemId, warehouseId, locationId, lotId, includeEmpty, pageQuery);
         Map<UUID, UUID> uoms = queries.baseUoms(
                 page.stream().map(StockLocationBalanceRow::getItemId).distinct().toList());
         Map<UUID, Lot> lots = queries.lotsOf(page.stream()

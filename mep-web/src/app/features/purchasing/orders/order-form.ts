@@ -13,19 +13,35 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
   PurchaseOrderFromRequisitionRequest,
-  PurchaseOrderLineView,
   PurchaseOrderView,
   PurchaseOrderWriteRequest,
   RequisitionView,
 } from '@api/generated';
-import { itemColumns, MAX_NUMBER, SHOWN_ITEM_COLUMNS } from '@core/documents';
+import {
+  itemColumns,
+  MAX_NUMBER,
+  SHOWN_ITEM_COLUMNS,
+  PASTE_DISCOUNT_AMOUNT,
+  PASTE_QUANTITY,
+  PASTE_UNIT_PRICE,
+} from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { compare } from '@shared/decimal/decimal';
 import { formatVnd } from '@shared/format';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
-import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepMoney, MepTextInput } from '@ui';
+import {
+  MepDateInput,
+  MepField,
+  MepLineColumn,
+  MepLineGrid,
+  MepLookup,
+  MepMoney,
+  MepTextInput,
+  MepPastedLine,
+  MepPasteLines,
+} from '@ui';
 import { lineAmount, totalAmount } from './order-amounts';
 
 type LineForm = FormGroup<
@@ -40,7 +56,7 @@ const isZero = (price: string | null): boolean => price !== null && compare(pric
  */
 @Component({
   selector: 'mep-purchase-order-form',
-  imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepMoney, MepTextInput],
+  imports: [MepPasteLines, ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepMoney, MepTextInput],
   providers: [ItemUnitsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -78,6 +94,9 @@ const isZero = (price: string | null): boolean => price !== null && compare(pric
         </mep-field>
       </div>
       <h2>Hàng mua</h2>
+      @if (requisition() === null) {
+        <mep-paste-lines [columns]="pasteColumns" (added)="paste($event)" />
+      }
       <mep-line-grid
         label="Hàng mua"
         [lines]="lines"
@@ -125,6 +144,7 @@ export class OrderForm extends LinesForm {
   protected readonly resolveSupplier = this.lookups.resolve('SUPPLIER');
   protected readonly resolveWarehouse = this.lookups.resolve('WAREHOUSE');
   protected readonly resolveOrgUnit = this.lookups.resolve('ORG_UNIT');
+  protected readonly pasteColumns = [PASTE_QUANTITY, PASTE_UNIT_PRICE, PASTE_DISCOUNT_AMOUNT];
   protected readonly newLine = (): LineForm => this.line();
 
   protected readonly lines = new FormArray<LineForm>([]);
@@ -178,6 +198,21 @@ export class OrderForm extends LinesForm {
       const requisition = this.requisition();
       untracked(() => (requisition === null ? this.fill(order) : this.copy(requisition)));
     });
+  }
+
+  protected paste(lines: readonly MepPastedLine[]): void {
+    this.addPasted(
+      lines.map(({ itemId, uomId, values }) =>
+        this.line({
+          itemId,
+          uomId,
+          quantity: values['quantity'] ?? null,
+          unitPrice: values['unitPrice'] ?? null,
+          discountAmount: values['discountAmount'] ?? null,
+          expectedDate: null,
+        }),
+      ),
+    );
   }
 
   protected isBlank({ value }: FormGroup): boolean {
@@ -247,7 +282,12 @@ export class OrderForm extends LinesForm {
     }
   }
 
-  private line(line?: PurchaseOrderLineView, unpriced = false): LineForm {
+  private line(
+    line?: Readonly<
+      Record<'itemId' | 'uomId' | 'quantity' | 'unitPrice' | 'discountAmount' | 'expectedDate', string | null>
+    >,
+    unpriced = false,
+  ): LineForm {
     const form = this.bare(
       line?.itemId ?? null,
       line?.uomId ?? null,

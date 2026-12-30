@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ApiClient } from '@api/api-client';
 import type { QuotationView, QuotationWriteRequest } from '@api/generated';
 import { DocumentDesk, DocumentPage } from '@core/approvals';
-import { noLine, relatedDocuments, shownLines } from '@core/documents';
+import { noLine, relatedDocuments, shownLines, printout } from '@core/documents';
+import { ErrorPresenter } from '@core/errors';
 import { UnsavedChanges } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import {
   MepDate,
   MepDocumentFrame,
+  MepDownloadButton,
   MepLifecycleCan,
   MepLineGrid,
   MepRef,
@@ -26,6 +29,7 @@ import { validityOn } from './validity';
   imports: [
     MepDate,
     MepDocumentFrame,
+    MepDownloadButton,
     MepLineGrid,
     MepRef,
     MepRelatedDocuments,
@@ -49,6 +53,12 @@ import { validityOn } from './validity';
         @if (canOrder()) {
           <a class="mep-button" routerLink="/sales/orders/new" [queryParams]="{ quotationId: id() }">Lập đơn bán</a>
         }
+        <mep-download-button
+          label="Tải bản in"
+          fallbackName="ban-in.pdf"
+          [load]="print"
+          (failed)="presenter.present($event)"
+        />
       </ng-container>
       @if (store.doc(); as quotation) {
         @if (editing()) {
@@ -112,6 +122,10 @@ import { validityOn } from './validity';
 export class QuotationPage extends DocumentPage<QuotationView, QuotationWriteRequest> {
   protected readonly store = inject(QuotationStore);
   protected readonly form = viewChild(QuotationForm);
+
+  protected readonly presenter = inject(ErrorPresenter);
+  private readonly client = inject(ApiClient);
+  protected readonly print = () => printout(this.client, 'quotation', this.id());
 
   protected readonly columns = SHOWN_PRICED_COLUMNS;
   protected readonly noLine = noLine;

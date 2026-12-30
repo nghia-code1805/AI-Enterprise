@@ -4,6 +4,7 @@ import type { FormControl } from '@angular/forms';
 import { ApiClient, OperationData } from '@api/api-client';
 import type {
   EntityLabel,
+  ItemByCodeView,
   ItemView,
   PageResultCustomerView,
   PageResultItemView,
@@ -18,7 +19,18 @@ import type {
   PostableAccountListView,
 } from '@api/generated';
 import { LabelKind, LabelStore } from '@shared/labels';
-import { catchError, distinctUntilChanged, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import {
+  catchError,
+  concatMap,
+  distinctUntilChanged,
+  forkJoin,
+  from,
+  map,
+  Observable,
+  of,
+  reduce,
+  switchMap,
+} from 'rxjs';
 
 /** Một dòng gợi ý; trùng dạng với `LookupOption` của `mep-lookup`. */
 export interface LookupChoice {
@@ -29,6 +41,8 @@ export interface LookupChoice {
 
 /** Số gợi ý mỗi lần tìm. Lõi đã đưa dòng có mã bắt đầu bằng chữ đang gõ lên đầu. */
 const SUGGESTIONS = 20;
+/** Lõi nhận tối đa chừng này mã mỗi lần tra. */
+const CODES_PER_CALL = 50;
 
 const named = ({ id, code, name }: { id: string; code: string; name: string }): LookupChoice => ({
   id,
@@ -110,6 +124,20 @@ export class Lookups {
   readonly consumables = (q: string): Observable<LookupChoice[]> =>
     this.items(q, ({ accountingGroup }) => accountingGroup === 'RAW_MATERIAL' || accountingGroup === 'TOOLS');
 
+  /** Mặt hàng theo mã, mỗi mã một dòng, không phân biệt hoa thường; mã không có thì vắng. Lõi nhận 50 mã một lần nên hỏi từng đợt. */
+  itemsByCodes(codes: readonly string[]): Observable<ItemByCodeView[]> {
+    const batches: string[][] = [];
+    for (let from = 0; from < codes.length; from += CODES_PER_CALL) {
+      batches.push(codes.slice(from, from + CODES_PER_CALL));
+    }
+    return from(batches).pipe(
+      concatMap((batch) =>
+        this.api.get<OperationData, { 200: ItemByCodeView[] }>({ url: '/api/items/by-codes', query: { codes: batch } }),
+      ),
+      reduce((all, found) => [...all, ...found], [] as ItemByCodeView[]),
+    );
+  }
+
   /** Tài khoản hạch toán được có số hiệu bắt đầu bằng một trong `prefixes`; giá trị của ô là số hiệu. */
   readonly accounts =
     (...prefixes: readonly string[]) =>
@@ -165,6 +193,14 @@ export interface ItemUnits {
   options: readonly { value: string; label: string }[];
 }
 
+/** Đơn vị cơ sở đứng đầu, bất kể lõi trả tên theo thứ tự nào. */
+const unitsOf = (baseUomId: string, labels: readonly EntityLabel[]): ItemUnits => ({
+  baseUomId,
+  options: labels
+    .map((label) => ({ value: label.id, label: label.name }))
+    .sort((a, b) => (a.value === baseUomId ? -1 : b.value === baseUomId ? 1 : 0)),
+});
+
 /**
  * Đơn vị tính của các mặt hàng đang có trên một form: đơn vị cơ sở và các đơn vị quy đổi được. Cấp ở component của form, để lần mở form
  * sau đọc lại.
@@ -195,6 +231,13 @@ export class ItemUnitsStore {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((units) => uomId.reset(units?.baseUomId ?? null));
+  }
+
+  /** Ghi nhận đơn vị tính đã biết từ nơi khác (dán từ bảng tính), để thêm 200 dòng không phải là 400 lần hỏi. */
+  learn(known: readonly ItemByCodeView[]): void {
+    this.known.update(
+      (all) => new Map([...all, ...known.map(({ item, uoms }) => [item.id, unitsOf(item.baseUomId, uoms)] as const)]),
+    );
   }
 
   /** Các lựa chọn đã tải; mặt hàng chưa tải xong thì chỉ có đơn vị đang chọn. Đọc tín hiệu nên chỗ dùng tự cập nhật. */
@@ -229,13 +272,7 @@ export class ItemUnitsStore {
       switchMap(([item, converted]) =>
         this.lookups.labels('UOM', [...new Set([item.baseUomId, ...converted])]).pipe(
           map((labels) => {
-            const units: ItemUnits = {
-              baseUomId: item.baseUomId,
-              // Đơn vị cơ sở đứng đầu, bất kể lõi trả tên theo thứ tự nào.
-              options: labels
-                .map((label) => ({ value: label.id, label: label.name }))
-                .sort((a, b) => (a.value === item.baseUomId ? -1 : b.value === item.baseUomId ? 1 : 0)),
-            };
+            const units = unitsOf(item.baseUomId, labels);
             this.known.update((all) => new Map(all).set(itemId, units));
             return units;
           }),

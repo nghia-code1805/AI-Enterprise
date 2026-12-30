@@ -70,14 +70,15 @@ public class StockQueryService {
             @Nullable String q,
             @Nullable UUID itemId,
             @Nullable UUID warehouseId,
+            @Nullable UUID locationId,
             @Nullable UUID lotId,
             boolean includeEmpty,
             PageQuery page) {
         return byItemCode(
-                locationBalances.countByItem(itemId, warehouseId, lotId, includeEmpty),
+                locationBalances.countByItem(itemId, warehouseId, locationId, lotId, includeEmpty),
                 q,
                 page,
-                items -> locationBalances.rows(items, warehouseId, lotId, includeEmpty),
+                items -> locationBalances.rows(items, warehouseId, locationId, lotId, includeEmpty),
                 StockLocationBalanceRow::getItemId,
                 StockLocationBalanceRow::getWarehouseId);
     }

@@ -169,4 +169,10 @@ describe('màn hình báo giá', () => {
       expect(screen.text('form')).toContain('Từ 05/01/2026 đến 31/01/2026');
     });
   });
+
+  it('tải bản in của báo giá', async () => {
+    await openPage(approved());
+    await screen.click('Tải bản in');
+    expect(screen.request('GET', `${URL}/pdf`).request.responseType).toBe('arraybuffer');
+  });
 });

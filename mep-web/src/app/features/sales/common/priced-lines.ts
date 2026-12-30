@@ -7,6 +7,7 @@ import { MAX_NUMBER } from '@core/documents';
 import { SessionStore } from '@core/session';
 import { decimalRange } from '@shared/forms';
 import { ItemUnitsStore } from '@shared/lookups';
+import type { MepPastedLine } from '@ui';
 import { catchError, filter, map, merge, Observable, of, Subject, switchMap } from 'rxjs';
 
 type LineField = 'itemId' | 'uomId' | 'quantity' | 'unitPrice' | 'discountPercent';
@@ -42,7 +43,22 @@ export class PricedLines {
     }
   }
 
-  create(line?: Readonly<Record<LineField, string>>): PricedLineForm {
+  /** Dòng dán từ bảng tính. Đơn giá đã dán là của người dùng: không bị thay khi đổi khách hàng. */
+  pasted({ itemId, uomId, values }: MepPastedLine): PricedLineForm {
+    const form = this.create({
+      itemId,
+      uomId,
+      quantity: values['quantity'] ?? null,
+      unitPrice: values['unitPrice'] ?? null,
+      discountPercent: values['discountPercent'] ?? null,
+    });
+    if (form.controls.unitPrice.value !== null) {
+      form.controls.unitPrice.markAsDirty();
+    }
+    return form;
+  }
+
+  create(line?: Readonly<Record<LineField, string | null>>): PricedLineForm {
     const form: PricedLineForm = new FormGroup({
       itemId: new FormControl(line?.itemId ?? null, Validators.required),
       uomId: new FormControl(line?.uomId ?? null, Validators.required),

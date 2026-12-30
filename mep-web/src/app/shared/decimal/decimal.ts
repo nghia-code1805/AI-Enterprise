@@ -133,3 +133,15 @@ export function parseViDecimalInput(input: string): DecimalString | null {
   const integer = grouped.replaceAll('.', '').replace(/^0+(?=\d)/, '');
   return withoutNegativeZero(`${sign}${integer}${fraction === undefined ? '' : `.${fraction}`}`);
 }
+
+/** Dấu thập phân của một bảng tính: theo cài đặt vùng của máy đã chép. */
+export type DecimalMark = ',' | '.';
+
+/**
+ * Đọc số chép từ bảng tính khi đã biết dấu thập phân; dấu kia là dấu nhóm nghìn. Bỏ khoảng trắng, `₫`, `đ`, `VND` và `%` mà bảng tính hiện
+ * kèm. `null` khi không đọc được.
+ */
+export function parsePastedDecimal(text: string, mark: DecimalMark): DecimalString | null {
+  const bare = text.replace(/[\s₫đ%]|vnd/giu, '');
+  return parseViDecimalInput(mark === ',' ? bare : bare.replace(/[.,]/g, (char) => (char === '.' ? ',' : '.')));
+}

@@ -10,11 +10,12 @@ import type {
   StockMoveSummaryView,
 } from '@api/generated';
 import { MfaGate } from '@core/session';
-import { pageOf, pick } from '@core/testing/forms';
+import { itemByCode, pageOf, pasteRows, pick } from '@core/testing/forms';
 import { Screen } from '@core/testing/screen';
 import { recentRange } from '@shared/dates';
 import { provideMepUi } from '@ui';
 import { INVENTORY_ROUTES } from '../inventory.routes';
+import { scan, scanAnswer, scanBin, scanMatch, typeScan } from '../common/inventory-screen';
 import { parseSerials } from './serial-entry';
 
 const KEEPER = [
@@ -246,6 +247,180 @@ describe('màn hình phiếu kho', () => {
       expect(screen.text()).not.toContain('Lập');
       await screen.go('/inventory/moves?moveType=TRANSFER');
       expect(screen.request('GET', '/api/stock-moves').request.params.get('moveType')).toBe('TRANSFER');
+    });
+  });
+
+  describe('quét mã', () => {
+    beforeEach(() => start());
+    const steel = { baseUomId: 'kg', factors: { cuon: '100', thanh: '30' } };
+    const paint = { baseUomId: 'hop', factors: { thung: '24' } };
+    const roll = scanMatch({ uomId: 'cuon', uomName: 'Cuộn' });
+    const box = scanMatch({ itemId: 'son', itemCode: 'SON', itemName: 'Sơn', uomId: 'hop', uomName: 'Hộp' });
+
+    async function openReceipt(view = draft()): Promise<void> {
+      await screen.open(NEW_RECEIPT);
+      await screen.reply(screen.request('GET', DRAFT), view);
+      await screen.nameLabels();
+    }
+
+    it('phiếu nhập: lần quét đầu bỏ số điền sẵn, mỗi lần cộng một; quét tem ô thì cất vào ô đó; Enter không lưu phiếu', async () => {
+      await openReceipt(draft({ lines: [sourceLine(), sourceLine({ sourceLineId: 's2', itemId: 'dinh' })] }));
+      const enter = await typeScan(screen, 'THEP');
+      expect(enter.defaultPrevented).toBe(true);
+      expect(screen.pending(SOURCE)).toHaveLength(0);
+      const asked = screen.request('GET', '/api/scan');
+      expect(asked.request.params.get('code')).toBe('THEP');
+      expect(screen.field('Quét mã').value).toBe('');
+      await screen.reply(asked, [roll]);
+      await screen.reply(screen.request('GET', '/api/items/thep'), { id: 'thep', baseUomId: 'kg' });
+      await screen.reply(
+        screen.request('GET', '/api/items/thep/uom-conversions'),
+        pageOf([{ uomId: 'cuon', factor: '100', status: 'ACTIVE' }]),
+      );
+      expect(rows()).toBe(1);
+      expect(cell(0, 'quantity').value).toBe('1');
+      expect(scanAnswer(screen)).toBe('THEP · Thép cuộn: 1.');
+      expect(screen.text('[data-testid="move-missing"]')).toContain('tên-dinh');
+      await scan(screen, [roll]);
+      expect(cell(0, 'quantity').value).toBe('2');
+
+      await scan(screen, [scanBin('o9', 'B-09')]);
+      expect(screen.text('[data-testid="scan-place"]')).toContain('Ô B-09');
+      await scan(screen, [roll]);
+      expect(rows()).toBe(2);
+      await screen.click('Lưu nháp');
+      expect(screen.request('POST', SOURCE).request.body).toMatchObject({
+        lines: [
+          { sourceLineId: 's1', quantity: '2', locationId: null },
+          { sourceLineId: 's1', quantity: '1', locationId: 'o9' },
+        ],
+      });
+    });
+
+    it('từ chối: hàng ngoài đơn, ô của kho khác, đã đủ số, đơn vị không cộng chẵn; số trên phiếu không đổi', async () => {
+      await openReceipt(draft({ lines: [sourceLine({ quantity: '1', baseQuantity: '100' })] }));
+      await scan(screen, [scanMatch({ itemId: 'la', itemCode: 'LA', itemName: 'Hàng lạ' })]);
+      expect(scanAnswer(screen)).toContain('LA · Hàng lạ không có trong phần còn lại của đơn.');
+      expect(cell(0, 'quantity').value).toBe('1');
+      await scan(screen, [scanBin('o1', 'A-01', 'kho2')]);
+      expect(scanAnswer(screen)).toContain('Ô A-01 thuộc kho KHO2');
+      await scan(screen, [roll], steel);
+      await scan(screen, [roll]);
+      expect(scanAnswer(screen)).toContain('đã đủ số còn lại của đơn');
+      expect(cell(0, 'quantity').value).toBe('1');
+    });
+
+    it('đơn tính theo đơn vị không quy ra chẵn thì bảo nhập tay', async () => {
+      await openReceipt(draft({ lines: [sourceLine({ uomId: 'bo', quantity: '4', baseQuantity: '28' })] }));
+      await scan(screen, [scanMatch()], { baseUomId: 'kg', factors: { bo: '7' } });
+      expect(scanAnswer(screen)).toContain('không cộng được một Kg. Nhập số bằng tay.');
+    });
+
+    it('không khớp thì báo; chữ có dấu thì nhắc tắt bộ gõ; lỗi mạng thì mã sau vẫn quét được', async () => {
+      await openReceipt();
+      await typeScan(screen, 'L|SƠN|1');
+      await screen.reply(screen.request('GET', '/api/scan'), []);
+      expect(scanAnswer(screen)).toContain('tắt bộ gõ tiếng Việt');
+      await typeScan(screen, 'KHONG');
+      await screen.problem(screen.request('GET', '/api/scan'), 503, 'MEP-API-BUSY');
+      expect(scanAnswer(screen)).toContain('Chưa tra được mã KHONG');
+      await scan(screen, []);
+      expect(scanAnswer(screen)).toBe('Không có gì khớp “MA”.');
+    });
+
+    it('khớp nhiều nơi: bỏ trước mặt hàng ngoài đơn; còn nhiều thì hỏi và khóa ô quét tới khi chọn', async () => {
+      await openReceipt(
+        draft({
+          lines: [sourceLine(), sourceLine({ sourceLineId: 's2', itemId: 'son', uomId: 'hop', quantity: '5' })],
+        }),
+      );
+      await scan(screen, [scanMatch({ itemId: 'la' }), roll], undefined);
+      for (const target of screen.pending('/api/items/thep')) {
+        await screen.reply(target, { id: 'thep', baseUomId: 'kg' });
+      }
+      await screen.reply(
+        screen.request('GET', '/api/items/thep/uom-conversions'),
+        pageOf([{ uomId: 'cuon', factor: '100', status: 'ACTIVE' }]),
+      );
+      expect(cell(0, 'quantity').value).toBe('1');
+
+      await scan(screen, [roll, box]);
+      expect(screen.field('Quét mã').disabled).toBe(true);
+      await screen.click('Mặt hàng: SON · Sơn');
+      await screen.reply(screen.request('GET', '/api/items/son'), { id: 'son', baseUomId: 'hop' });
+      await screen.reply(screen.request('GET', '/api/items/son/uom-conversions'), pageOf([]));
+      expect(cellText(1, 'itemId')).toBe('tên-son');
+      expect(cell(1, 'quantity').value).toBe('1');
+      expect(screen.field('Quét mã').disabled).toBe(false);
+    });
+
+    it('phiếu xuất: quét thùng thì cộng theo đơn vị cơ sở, lấy ở lô nên lấy trước, hết chỗ đó thì sang chỗ kế', async () => {
+      await screen.open(NEW_ISSUE);
+      await screen.reply(screen.request('GET', DRAFT), issueDraft());
+      const lines = [spot('L1', '24'), spot('L2', '30')];
+      await screen.reply(screen.request('GET', PICKS), {
+        warehouseId: 'kho1',
+        demands: [],
+        lines: lines.map((one) => ({ ...one, sourceLineId: 's1' })),
+      });
+      const carton = { ...box, uomId: 'thung', uomName: 'Thùng' };
+      await typeScan(screen, 'SON');
+      await screen.reply(screen.request('GET', '/api/scan'), [carton]);
+      await screen.reply(screen.request('GET', '/api/items/son'), { id: 'son', baseUomId: 'hop' });
+      await screen.reply(
+        screen.request('GET', '/api/items/son/uom-conversions'),
+        pageOf([{ uomId: 'thung', factor: '24', status: 'ACTIVE' }]),
+      );
+      for (const target of screen.pending(PICKS)) {
+        await screen.reply(target, { warehouseId: 'kho1', demands: [], lines });
+      }
+      expect(rows()).toBe(1);
+      expect(cell(0, 'quantity').value).toBe('24');
+      expect(cell(0, 'place').value).toBe('o1|L1');
+      await scan(screen, [carton]);
+      expect(rows()).toBe(2);
+      expect(cell(1, 'place').value).toBe('o1|L2');
+      await scan(screen, [{ ...box, kind: 'LOT', lotNo: 'L1' }], paint);
+      expect(scanAnswer(screen)).toContain('đã đủ số còn lại của đơn');
+    });
+
+    it('chuyển kho: chưa chọn kho thì nhắc; quét ô kho đi và ô kho đến; cùng hàng cùng chỗ thì cộng dồn', async () => {
+      await screen.open('/inventory/moves/new?moveType=TRANSFER');
+      await scan(screen, [scanMatch()]);
+      expect(scanAnswer(screen)).toContain('Chọn kho trước');
+      await pick(screen, 'Kho đi', '/api/warehouses', [{ id: 'kho1', code: 'K1', name: 'Kho 1' }]);
+      await pick(screen, 'Kho đến', '/api/warehouses', [{ id: 'kho2', code: 'K2', name: 'Kho 2' }]);
+      await scan(screen, [scanBin('o7', 'X-07', 'kho2')]);
+      expect(screen.text('[data-testid="scan-place"]')).toContain('Ô X-07');
+      await typeScan(screen, 'SON');
+      await screen.reply(screen.request('GET', '/api/scan'), [box]);
+      await screen.reply(screen.request('GET', '/api/items/son'), { id: 'son', baseUomId: 'hop' });
+      await screen.reply(screen.request('GET', '/api/items/son/uom-conversions'), pageOf([]));
+      await screen.reply(screen.request('GET', PICKS), { warehouseId: 'kho1', demands: [], lines: [spot(null, '3')] });
+      for (const target of screen.pending('/api/items/son')) {
+        await screen.reply(target, { id: 'son', baseUomId: 'hop' });
+      }
+      for (const target of screen.pending('/api/items/son/uom-conversions')) {
+        await screen.reply(target, pageOf([]));
+      }
+      await screen.nameLabels();
+      await scan(screen, [box]);
+      expect(rows()).toBe(1);
+      expect(cell(0, 'quantity').value).toBe('2');
+      await scan(screen, [box]);
+      await scan(screen, [box]);
+      expect(scanAnswer(screen)).toContain('đã lấy hết 3 ở kho này');
+      await screen.click('Lưu nháp');
+      expect(screen.request('POST', '/api/stock-moves').request.body).toMatchObject({
+        lines: [{ itemId: 'son', uomId: 'hop', quantity: '3', locationId: 'o1', toLocationId: 'o7' }],
+      });
+    });
+
+    it('không có quyền xem tồn thì không có ô quét', async () => {
+      screen.dispose();
+      start(KEEPER.filter((code) => code !== 'inventory.stock-balance:read'));
+      await openReceipt();
+      expect(screen.root().querySelector('mep-scan-box input')).toBeNull();
     });
   });
 
@@ -593,6 +768,45 @@ describe('màn hình phiếu kho', () => {
       await screen.nameLabels();
     }
 
+    it('quét thành phẩm thì từ chối như chọn tay', async () => {
+      await openForm('6272');
+      await typeScan(screen, 'BAN');
+      await screen.reply(screen.request('GET', '/api/scan'), [
+        scanMatch({ itemId: 'ban', itemCode: 'BAN', itemName: 'Bàn', uomId: 'cai' }),
+      ]);
+      await screen.reply(screen.request('GET', PICKS), {
+        warehouseId: 'k1',
+        demands: [],
+        lines: [spot(null, '9', { itemId: 'ban', uomId: 'cai' })],
+      });
+      await screen.reply(screen.request('GET', '/api/items/ban'), {
+        id: 'ban',
+        baseUomId: 'cai',
+        accountingGroup: 'FINISHED_GOODS',
+      });
+      await screen.reply(screen.request('GET', '/api/items/ban/uom-conversions'), pageOf([]));
+      expect(scanAnswer(screen)).toContain('Chỉ xuất dùng chung được nguyên vật liệu');
+      expect(rows()).toBe(1);
+    });
+
+    it('dán từ Excel: chỉ nhận nguyên vật liệu, công cụ; dòng dán theo tài khoản, bộ phận đang có', async () => {
+      await openForm('6272');
+      await pasteRows(screen, 'BAN\tCái\t1\nCUA\tCái\t2', [
+        itemByCode('BAN'),
+        itemByCode('CUA', { accountingGroup: 'TOOLS' }),
+      ]);
+      expect(screen.text('.mep-paste-preview')).toContain('Chỉ xuất dùng chung được nguyên vật liệu');
+      await screen.click('Thêm 1 dòng');
+      await screen.reply(screen.request('GET', PICKS), { warehouseId: 'k1', demands: [], lines: [] });
+      await screen.click('Lưu nháp');
+      expect(screen.request('POST', '/api/stock-moves').request.body).toMatchObject({
+        lines: [
+          { itemId: 'dau' },
+          { itemId: 'cua', uomId: 'cai', quantity: '2', expenseAccountCode: '6272', expenseOrgUnitId: 'xuong' },
+        ],
+      });
+    });
+
     it('gửi tài khoản, bộ phận của từng dòng; dòng mới theo dòng trên', async () => {
       await openForm('6272');
       expect(screen.text()).not.toContain('Phân bổ nhiều tháng');
@@ -852,6 +1066,33 @@ describe('màn hình phiếu kho', () => {
       await screen.reply(screen.request('GET', MOVE), reversed);
       await desk(reversed);
       expect(screen.buttons()).not.toContain('Lập phiếu đảo');
+    });
+  });
+
+  describe('bản in', () => {
+    const openPrintable = async (view: StockMoveDetailView) => {
+      start(['inventory.stock-move:read']);
+      await screen.open('/inventory/moves/p1');
+      await screen.reply(screen.request('GET', MOVE), view, 3);
+    };
+
+    it('phiếu xuất bán có thêm biên bản giao hàng; hai nút hỏi hai mẫu', async () => {
+      await openPrintable(move({ direction: 'ISSUE', documentType: 'STOCK_ISSUE', moveType: 'SALES' }));
+      await screen.click('Tải bản in');
+      expect(screen.request('GET', `${MOVE}/pdf`).request.params.get('form')).toBe('VOUCHER');
+      await screen.click('Biên bản giao hàng');
+      const delivery = screen.request('GET', `${MOVE}/pdf`);
+      expect(delivery.request.params.get('form')).toBe('DELIVERY_NOTE');
+      expect(delivery.request.responseType).toBe('arraybuffer');
+    });
+
+    it('phiếu nhập và phiếu đảo của lần xuất bán thì không có biên bản giao hàng', async () => {
+      await openPrintable(move());
+      expect(screen.buttons()).toContain('Tải bản in');
+      expect(screen.buttons()).not.toContain('Biên bản giao hàng');
+      screen.dispose();
+      await openPrintable(move({ moveType: 'SALES', direction: 'ISSUE', reversalOfId: 'p0' }));
+      expect(screen.buttons()).not.toContain('Biên bản giao hàng');
     });
   });
 });

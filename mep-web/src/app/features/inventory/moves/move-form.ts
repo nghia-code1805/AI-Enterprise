@@ -21,8 +21,11 @@ import type {
   StockMoveLineRequest,
   StockMoveLineView,
   StockMoveSourceDraftView,
+  ItemView,
+  ScanMatch,
   StockMoveSourceLineView,
 } from '@api/generated';
+import { PASTE_QUANTITY } from '@core/documents';
 import { ApiError, applyFieldErrors } from '@core/errors';
 import { focusFirstError, UnsavedChanges } from '@core/forms';
 import { SessionStore } from '@core/session';
@@ -32,6 +35,7 @@ import { formatQuantity } from '@shared/format';
 import { textOrNull, trimmedLength } from '@shared/forms';
 import { LabelStore } from '@shared/labels';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
+import type { Observable } from 'rxjs';
 import {
   MepDateInput,
   MepField,
@@ -39,11 +43,15 @@ import {
   MepLineGrid,
   MepLookup,
   MepOption,
+  MepPastedLine,
+  MepPasteLines,
   MepQuantity,
   MepRef,
   MepRowAction,
   MepTextInput,
 } from '@ui';
+import { ScanAnswer, ScanBox } from '../common/scan-box';
+import { UnitFactors } from '../common/unit-factors';
 import {
   isBlankLine,
   issueRequest,
@@ -56,6 +64,7 @@ import {
 import { checkExpenses, DeferredLines } from './deferred-lines';
 import { isDeferred, isInspected, ManualMoveType } from './move-types';
 import { parsePlace, PickSpots, placeKey, spotOption } from './pick-spots';
+import { MoveScan, MoveScanForm } from './move-scan';
 import { SerialEntry } from './serial-entry';
 
 /** Lõi nhận tối đa chừng này dòng mỗi phiếu. */
@@ -94,12 +103,14 @@ const remainingColumn: MepLineColumn = {
     MepField,
     MepLineGrid,
     MepLookup,
+    MepPasteLines,
     MepQuantity,
     MepRef,
     MepTextInput,
+    ScanBox,
     SerialEntry,
   ],
-  providers: [ItemUnitsStore, PickSpots, MoveLines],
+  providers: [ItemUnitsStore, PickSpots, MoveLines, UnitFactors, MoveScan],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="form" novalidate (ngSubmit)="submit()">
@@ -141,6 +152,17 @@ const remainingColumn: MepLineColumn = {
         </mep-field>
       </div>
       <h2>Hàng {{ direction() === 'RECEIPT' ? 'nhập' : direction() === 'ISSUE' ? 'xuất' : 'chuyển' }}</h2>
+      <mep-scan-box
+        [take]="scanned"
+        [fits]="scanFits"
+        [place]="scan.place()"
+        [hint]="
+          draft() !== null && move() === null
+            ? 'Lần quét hàng đầu tiên bỏ các số điền sẵn, phiếu chỉ ghi số đã quét.'
+            : 'Mỗi lần quét cộng thêm một đơn vị tính của mã đó.'
+        "
+        (placeCleared)="scan.clearPlace()"
+      />
       @if (picking()) {
         <p role="status">Đang tìm lô và ô nên lấy…</p>
       }
@@ -170,6 +192,9 @@ const remainingColumn: MepLineColumn = {
           [used]="entry.used"
           (added)="addSerials(entry.line, $event)"
         />
+      }
+      @if (draft() === null) {
+        <mep-paste-lines [columns]="pasteColumns" [max]="maxLines" [refuse]="refuseItem()" (added)="paste($event)" />
       }
       <mep-line-grid
         label="Hàng của phiếu"
@@ -255,6 +280,7 @@ export class MoveForm {
   private readonly units = inject(ItemUnitsStore);
   private readonly spots = inject(PickSpots);
   private readonly moveLines = inject(MoveLines);
+  protected readonly scan = inject(MoveScan);
   private readonly labels = inject(LabelStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
@@ -272,6 +298,19 @@ export class MoveForm {
       expenseOrgUnitId: last?.expenseOrgUnitId ?? null,
     });
   };
+
+  protected readonly maxLines = MAX_LINES;
+  protected readonly pasteColumns = [PASTE_QUANTITY];
+  /** Mặt hàng phiếu này không nhận, để báo ngay ở bản xem trước khi dán. */
+  protected readonly refuseItem = computed(() =>
+    this.moveType() === 'OVERHEAD'
+      ? ({ accountingGroup }: ItemView): string | null =>
+          accountingGroup === 'RAW_MATERIAL' || accountingGroup === 'TOOLS'
+            ? null
+            : 'Chỉ xuất dùng chung được nguyên vật liệu và công cụ dụng cụ.'
+      : ({ itemType }: ItemView): string | null =>
+          itemType === 'SERVICE' ? 'Đây là dịch vụ, không có tồn kho.' : null,
+  );
 
   protected readonly lines = this.moveLines.lines;
   protected readonly form = new FormGroup({
@@ -397,10 +436,12 @@ export class MoveForm {
   constructor() {
     inject(UnsavedChanges).track(() => this.form.dirty, this.destroyRef);
     this.form.events.pipe(takeUntilDestroyed()).subscribe(() => this.tick.update((value) => value + 1));
-    this.form.controls.warehouseId.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.moveLines.setWarehouse(id));
+    this.form.controls.warehouseId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
+      this.scan.clearPlace();
+      this.moveLines.setWarehouse(id);
+    });
     this.form.controls.toWarehouseId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.scan.clearPlace();
       for (const line of this.lines.controls) {
         line.controls.toLocationId.reset(null);
       }
@@ -422,6 +463,50 @@ export class MoveForm {
   /** Nội dung đã nằm ở lõi: rời trang không còn phải hỏi. */
   markSaved(): void {
     this.form.markAsPristine();
+  }
+
+  protected paste(lines: readonly MepPastedLine[]): void {
+    this.dropBlankLines();
+    const { expenseAccountCode, expenseOrgUnitId } = this.newLine().getRawValue();
+    for (const { itemId, uomId, values } of lines) {
+      this.lines.push(
+        this.moveLines.createManual({
+          itemId,
+          uomId,
+          quantity: values['quantity'] ?? null,
+          expenseAccountCode,
+          expenseOrgUnitId,
+        }),
+      );
+    }
+    this.lines.markAsDirty();
+  }
+
+  protected readonly scanned = (match: ScanMatch): ScanAnswer | Observable<ScanAnswer> =>
+    this.scan.take(this.scanForm(), match);
+  protected readonly scanFits = (match: ScanMatch): boolean => this.scan.fits(this.scanForm(), match);
+
+  private scanForm(): MoveScanForm {
+    const { warehouseId, toWarehouseId } = this.form.controls;
+    return {
+      draft: this.draft(),
+      saved: this.move() !== null,
+      warehouseId: this.draft()?.warehouseId ?? warehouseId.value,
+      toWarehouseId: this.direction() === 'TRANSFER' ? toWarehouseId.value : null,
+      refuse: this.refuseItem(),
+      addSource: (source, value) => {
+        const line = this.push({ ...this.keysOf(source), lotNo: source.lotNo, ...value });
+        this.lines.markAsDirty();
+        return line;
+      },
+      addManual: (value) => {
+        const { expenseAccountCode, expenseOrgUnitId } = this.newLine().getRawValue();
+        const line = this.moveLines.createManual({ expenseAccountCode, expenseOrgUnitId, ...value });
+        this.lines.push(line);
+        this.lines.markAsDirty();
+        return line;
+      },
+    };
   }
 
   protected isPositive(value: string): boolean {
@@ -594,6 +679,7 @@ export class MoveForm {
 
   private fill(draft: StockMoveSourceDraftView | null, move: StockMoveDetailView | null): void {
     this.lines.clear();
+    this.scan.reset();
     this.shortages.set([]);
     this.pickFailed.set(false);
     const { warehouseId, toWarehouseId } = this.form.controls;

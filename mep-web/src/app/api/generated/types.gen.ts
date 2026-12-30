@@ -29412,6 +29412,7 @@ export type LocationBalancesData = {
         q?: string | null;
         itemId?: string | null;
         warehouseId?: string | null;
+        locationId?: string | null;
         lotId?: string | null;
         includeEmpty?: boolean;
         pageQuery: PageQuery;

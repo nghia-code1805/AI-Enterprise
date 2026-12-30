@@ -73,6 +73,7 @@ Mỗi phần một commit.
 | LO-40 | Phát hiện khi làm 2a. Dòng hóa đơn bán chỉ có id lần giao. Hàng trả lại không nói đã về kho bao nhiêu. Báo giá không nói đã thành đơn bán chưa. Danh sách bảng giá bỏ qua trạng thái khi đã chọn khách hàng | Dòng hóa đơn bán trả thêm đơn bán, phiếu xuất, ngày giao; dòng trả lại có số đã về kho; báo giá có đơn bán lập từ nó; bảng giá lọc theo mọi điều kiện cùng lúc |
 | LO-41 | Phát hiện khi làm 2c. Lõi ghi sổ xong không báo cho giao diện, nên trang đang mở có thể đứng mãi ở "Đã duyệt". Có ở sáu loại: hóa đơn bán, hàng trả lại, hóa đơn mua, giảm công nợ, phiếu thu, phiếu chi | Báo thay đổi trong cùng lần ghi sổ; luật kiểm tự động lúc dựng chặn loại chứng từ sau quên báo |
 | LO-42 | Phát hiện khi làm 3a. Dòng kiểm kê, chuyển ô và lô lấy khác gợi ý không nói đơn vị tính; chuyển ô chỉ có id lô; danh sách kiểm kê thiếu ghi chú. Dòng kiểm kê không theo thứ tự đi trong kho. Cấu hình mặt hàng theo kho không tìm được theo chữ | Trả thêm đơn vị cơ sở, số lô, ghi chú; phiếu kiểm kê mới xếp dòng theo đường đi rồi theo mã hàng, hàng chưa xếp ô ở cuối; tìm bằng `q` |
+| LO-43 | Phát hiện khi làm 3c. Tồn theo ô không lọc được theo một ô, nên quét tem ô không xem được ô đó có gì. Phiếu xuất và biên bản giao hàng của cùng một phiếu tải về trùng tên tệp | `GET /api/stock-location-balances?locationId=`; tệp biên bản có tên `giao-hang_PXK-….pdf` |
 
 ## 4. Luật mới ở lõi (1a, 2a)
 
@@ -220,6 +221,13 @@ Bấm "Dán từ Excel" ở bảng dòng hàng, dán vùng đã chép. Cột: m�
 - Dòng lỗi (mã không có, mặt hàng ngừng dùng, sai đơn vị tính) không được thêm; các dòng đúng thêm được ngay.
 - Tối đa 200 dòng, bằng giới hạn của một chứng từ.
 
+Làm rõ khi code (3c):
+
+- Hỏi một lần cho cả vùng dán, và chỉ khi mọi số đều đọc được hai cách. Có một ô chỉ đọc được một cách (`2,5`, `1.250.000`) thì cả vùng theo ô đó.
+- Dòng lỗi nằm lại trong ô dán để sửa rồi thêm tiếp.
+- Đơn giá để trống ở báo giá, đơn bán thì lấy theo bảng giá khi lưu.
+- Dán được cả ở bảng giá, đề nghị mua, yêu cầu báo giá và phiếu kho lập tay. Phiếu lập từ đơn thì không dán, vì mặt hàng do đơn quyết định.
+
 ### 7.3 Quét mã
 
 Một ô "Quét mã" ở đầu phiếu kho, kiểm kê, chuyển ô và tồn kho. Máy quét gõ như bàn phím.
@@ -227,6 +235,10 @@ Một ô "Quét mã" ở đầu phiếu kho, kiểm kê, chuyển ô và tồn k
 - Quét mặt hàng đã có trên phiếu thì cộng thêm một đơn vị tính của mã đó; chưa có thì thêm dòng. Phiếu lập từ đơn thì không thêm mặt hàng lạ.
 - Quét tem ô thì các lần quét sau vào ô đó.
 - Một mã khớp nhiều nơi thì hỏi. Không khớp thì báo bằng chữ và âm thanh.
+- Làm rõ khi code (3c): phiếu mới lập từ đơn được điền sẵn cả phần còn lại. **Lần quét hàng đầu tiên bỏ các số điền sẵn chưa ai sửa**, để phiếu chỉ ghi số đã đếm; phần chưa quét hiện ở "Chưa có trên phiếu này".
+- Quét quá phần còn lại của đơn, hoặc quá số đang có ở chỗ lấy, thì từ chối ngay. Mã theo đơn vị không quy ra chẵn đơn vị của đơn cũng vậy.
+- Hàng theo serial khi nhập kho thì quét vào khung "Số serial", không quét ở ô chung.
+- Ô quét chỉ hiện khi người dùng có quyền xem tồn kho.
 - **Bộ gõ tiếng Việt có thể làm sai mã khi quét** (Telex đổi `AA` thành `Â`). Ô quét nhận ra chữ có dấu và nhắc tắt bộ gõ. Cần thử với máy quét thật.
 
 ## 8. Dùng lại

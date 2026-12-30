@@ -16,11 +16,26 @@ export interface BalanceFilter {
   warehouseId?: string;
 }
 
+/** Xem theo ô và lô thì thu hẹp được tới một ô hoặc một lô vừa quét. */
+export interface LocationBalanceFilter extends BalanceFilter {
+  locationId?: string;
+  lotId?: string;
+}
+
 const url: ListUrlConfig<BalanceFilter> = {
   filterKeys: ['q', 'warehouseId'],
   readFilter: ({ q, warehouseId }) => ({
     ...(q === undefined ? {} : { q }),
     ...(isUuid(warehouseId) ? { warehouseId } : {}),
+  }),
+};
+
+const locationUrl: ListUrlConfig<LocationBalanceFilter> = {
+  filterKeys: ['q', 'warehouseId', 'locationId', 'lotId'],
+  readFilter: ({ locationId, lotId, ...common }) => ({
+    ...url.readFilter(common),
+    ...(isUuid(locationId) ? { locationId } : {}),
+    ...(isUuid(lotId) ? { lotId } : {}),
   }),
 };
 
@@ -43,12 +58,12 @@ export const WarehouseBalanceStore = signalStore(
 
 /** Tồn chia theo ô và lô. */
 export const LocationBalanceStore = signalStore(
-  withPagedList<StockLocationBalanceView, BalanceFilter>(() => {
+  withPagedList<StockLocationBalanceView, LocationBalanceFilter>(() => {
     const api = inject(ApiClient);
     return {
       topic: MOVE_TOPIC,
       defaultSize: 50,
-      url,
+      url: locationUrl,
       load: (query) =>
         api.get<OperationData, { 200: PageResultStockLocationBalanceView }>({
           url: '/api/stock-location-balances',

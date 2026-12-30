@@ -370,6 +370,8 @@ class PrintedDocumentsIT {
                         "Bốn mươi nghìn đồng",
                         "Giám đốc")
                 .doesNotContain("(theo đơn bán");
+        assertThat(file(id, "stock-moves", "DELIVERY_NOTE", full).getHeader("Content-Disposition"))
+                .contains("giao-hang_PXK-");
         assertThat(printed(id, "stock-moves", "DELIVERY_NOTE", "bien-ban-giao-hang.pdf", full))
                 .contains(
                         "BIÊN BẢN GIAO HÀNG",

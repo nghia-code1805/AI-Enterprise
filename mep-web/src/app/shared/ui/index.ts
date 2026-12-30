@@ -37,6 +37,8 @@ export { MepLinePager } from './lines/mep-line-pager';
 export { MepLookup, type LookupOption } from './lookup/mep-lookup';
 export { MepMoney } from './money/mep-money';
 export { MepNotifyHost } from './notify/mep-notify-host';
+export { MepPasteLines } from './paste/mep-paste-lines';
+export { type MepPasteColumn, type MepPastedLine } from './paste/pasted-rows';
 export { type MepUiOptions, provideMepUi } from './provide-mep-ui';
 export { MepProblemNote } from './problem-note/mep-problem-note';
 export { MepProgress } from './progress/mep-progress';

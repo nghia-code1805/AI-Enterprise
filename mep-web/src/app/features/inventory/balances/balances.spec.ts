@@ -2,9 +2,12 @@ import type { StockBalanceView, StockLocationBalanceView } from '@api/generated'
 import { pageOf } from '@core/testing/forms';
 import { Screen } from '@core/testing/screen';
 import { provideMepUi } from '@ui';
+import { scan, scanBin, scanMatch } from '../common/inventory-screen';
 import { INVENTORY_ROUTES } from '../inventory.routes';
 
 const WAREHOUSE = '00000000-0000-7000-8000-0000000000b1';
+const LOCATION = '00000000-0000-7000-8000-0000000000c1';
+const LOT = '00000000-0000-7000-8000-0000000000d1';
 const balance: StockBalanceView = {
   itemId: 'son',
   warehouseId: 'kho1',
@@ -75,5 +78,28 @@ describe('tồn kho', () => {
     await screen.reply(list, pageOf([place]));
     await screen.nameLabels();
     expect(cells()).toEqual(['tên-son', 'tên-kho1', 'Chưa xếp ô', 'L-07', '31/12/2027', 'tên-hop', '30']);
+  });
+
+  it('quét tem ô, tem lô thì xem đúng ô, đúng lô đó; bỏ các bộ lọc cũ', async () => {
+    start();
+    await screen.open(`/inventory/balances?q=thep&warehouseId=${WAREHOUSE}`);
+    await screen.reply(screen.request('GET', '/api/stock-balances'), pageOf([balance]));
+    await scan(screen, [scanBin(LOCATION, 'A-01')]);
+    let list = screen.request('GET', '/api/stock-location-balances');
+    expect(list.request.params.get('locationId')).toBe(LOCATION);
+    expect(list.request.params.has('q')).toBe(false);
+    expect(list.request.params.has('warehouseId')).toBe(false);
+    await screen.reply(list, pageOf([place]));
+    await screen.nameLabels();
+    expect(screen.text('[data-testid="balance-scanned"]')).toBe(`Chỉ xem ô tên-${LOCATION}.`);
+
+    await scan(screen, [scanMatch({ kind: 'LOT', itemCode: 'SON', lotId: LOT, lotNo: 'L-07' })]);
+    list = screen.request('GET', '/api/stock-location-balances');
+    expect(list.request.params.get('lotId')).toBe(LOT);
+    expect(list.request.params.get('q')).toBe('SON');
+    expect(list.request.params.has('locationId')).toBe(false);
+    await screen.reply(list, pageOf([place]));
+    await screen.click('Theo kho');
+    expect(screen.request('GET', '/api/stock-balances').request.params.has('lotId')).toBe(false);
   });
 });

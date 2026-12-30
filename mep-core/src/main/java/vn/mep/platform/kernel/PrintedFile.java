@@ -16,6 +16,11 @@ public final class PrintedFile {
         this.content = content.clone();
     }
 
+    /** Cùng tệp, tên có thêm phần đầu: một chứng từ in được nhiều mẫu thì tải về không trùng tên. */
+    public PrintedFile prefixed(String prefix) {
+        return new PrintedFile(prefix + name, content);
+    }
+
     public ResponseEntity<byte[]> toResponse() {
         return ResponseEntity.ok()
                 .header(

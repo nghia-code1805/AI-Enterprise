@@ -1,19 +1,28 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { RequisitionLineView, RequisitionView, RequisitionWriteRequest } from '@api/generated';
-import { itemColumns, MAX_NUMBER } from '@core/documents';
+import { itemColumns, MAX_NUMBER, PASTE_QUANTITY } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
-import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepTextInput } from '@ui';
+import {
+  MepDateInput,
+  MepField,
+  MepLineColumn,
+  MepLineGrid,
+  MepLookup,
+  MepTextInput,
+  MepPastedLine,
+  MepPasteLines,
+} from '@ui';
 
 type LineForm = FormGroup<Record<'itemId' | 'uomId' | 'quantity' | 'needDate' | 'note', FormControl<string | null>>>;
 
 /** Form đề nghị mua, dùng cho lập mới (`requisition` là `null`) và sửa bản nháp. */
 @Component({
   selector: 'mep-requisition-form',
-  imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepTextInput],
+  imports: [MepPasteLines, ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepTextInput],
   providers: [ItemUnitsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -35,6 +44,7 @@ type LineForm = FormGroup<Record<'itemId' | 'uomId' | 'quantity' | 'needDate' | 
         </mep-field>
       </div>
       <h2>Hàng cần mua</h2>
+      <mep-paste-lines [columns]="pasteColumns" (added)="paste($event)" />
       <mep-line-grid label="Hàng cần mua" [lines]="lines" [columns]="columns" [createLine]="newLine" />
       @if (linesError(); as text) {
         <p class="mep-form-error" role="alert">{{ text }}</p>
@@ -60,6 +70,7 @@ export class RequisitionForm extends LinesForm {
   private readonly units = inject(ItemUnitsStore);
 
   protected readonly resolveOrgUnit = this.lookups.resolve('ORG_UNIT');
+  protected readonly pasteColumns = [PASTE_QUANTITY];
   protected readonly newLine = (): LineForm => this.line();
   protected readonly lines = new FormArray<LineForm>([]);
   protected readonly form = new FormGroup({
@@ -80,6 +91,14 @@ export class RequisitionForm extends LinesForm {
       const requisition = this.requisition();
       untracked(() => this.fill(requisition));
     });
+  }
+
+  protected paste(lines: readonly MepPastedLine[]): void {
+    this.addPasted(
+      lines.map(({ itemId, uomId, values }) =>
+        this.line({ itemId, uomId, quantity: values['quantity'] ?? null, needDate: null, note: null }),
+      ),
+    );
   }
 
   protected isBlank({ value }: FormGroup): boolean {
@@ -119,7 +138,7 @@ export class RequisitionForm extends LinesForm {
     }
   }
 
-  private line(line?: RequisitionLineView): LineForm {
+  private line(line?: Omit<RequisitionLineView, 'id' | 'lineNo' | 'quantity'> & { quantity: string | null }): LineForm {
     const form: LineForm = new FormGroup({
       itemId: new FormControl(line?.itemId ?? null, Validators.required),
       uomId: new FormControl(line?.uomId ?? null, Validators.required),

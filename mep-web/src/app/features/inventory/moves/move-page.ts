@@ -11,9 +11,11 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { ApiClient } from '@api/api-client';
 import type { StockMoveDetailView, StockMoveSourceDraftView } from '@api/generated';
 import { DocumentDesk } from '@core/approvals';
-import { noLine, shownLines } from '@core/documents';
+import { noLine, printout, shownLines } from '@core/documents';
+import { ErrorPresenter } from '@core/errors';
 import { TracksUnsavedChanges, UnsavedChanges } from '@core/forms';
 import { SessionStore } from '@core/session';
 import { toStoreError } from '@core/state';
@@ -28,6 +30,7 @@ import {
   MepDate,
   MepDocumentLink,
   MepDocumentStatus,
+  MepDownloadButton,
   MepLifecycleActions,
   MepLifecycleCan,
   MepLineColumn,
@@ -99,6 +102,7 @@ function scheduleText({ overhead }: Line): string {
     MepDate,
     MepDocumentLink,
     MepDocumentStatus,
+    MepDownloadButton,
     MepLifecycleActions,
     MepLineGrid,
     MepPageHeader,
@@ -144,6 +148,20 @@ function scheduleText({ overhead }: Line): string {
               >
                 In tem lô
               </a>
+            }
+            <mep-download-button
+              label="Tải bản in"
+              fallbackName="phieu-kho.pdf"
+              [load]="print"
+              (failed)="presenter.present($event)"
+            />
+            @if (move.moveType === 'SALES' && move.reversalOfId === null) {
+              <mep-download-button
+                label="Biên bản giao hàng"
+                fallbackName="bien-ban-giao-hang.pdf"
+                [load]="printDelivery"
+                (failed)="presenter.present($event)"
+              />
             }
           }
         </ng-container>
@@ -285,6 +303,10 @@ export class MovePage implements TracksUnsavedChanges {
   protected readonly desk = inject<DocumentDesk<StockMoveDetailView, 'reverse'>>(DocumentDesk);
   private readonly session = inject(SessionStore);
   private readonly labels = inject(LabelStore);
+  private readonly client = inject(ApiClient);
+  protected readonly presenter = inject(ErrorPresenter);
+  protected readonly print = () => printout(this.client, 'stock-move', this.id(), 'VOUCHER');
+  protected readonly printDelivery = () => printout(this.client, 'stock-move', this.id(), 'DELIVERY_NOTE');
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   private readonly form = viewChild(MoveForm);

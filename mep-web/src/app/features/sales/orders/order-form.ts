@@ -12,11 +12,21 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { SalesOrderView, SalesOrderWriteRequest } from '@api/generated';
+import { PASTE_DISCOUNT_PERCENT, PASTE_QUANTITY, PASTE_UNIT_PRICE } from '@core/documents';
 import { LinesForm } from '@core/forms';
 import { vietnamToday } from '@shared/dates';
 import { trimmedLength } from '@shared/forms';
 import { ItemUnitsStore, Lookups } from '@shared/lookups';
-import { MepDateInput, MepField, MepLineGrid, MepLookup, MepMoney, MepTextInput } from '@ui';
+import {
+  MepDateInput,
+  MepField,
+  MepLineGrid,
+  MepLookup,
+  MepMoney,
+  MepTextInput,
+  MepPastedLine,
+  MepPasteLines,
+} from '@ui';
 import { totalAmount } from '../common/amounts';
 import { pricedColumns } from '../common/priced-columns';
 import { isBlankLine, lineRequest, PricedLineForm, PricedLines } from '../common/priced-lines';
@@ -24,7 +34,7 @@ import { isBlankLine, lineRequest, PricedLineForm, PricedLines } from '../common
 /** Form đơn bán, dùng cho cả lập mới (`order` là `null`) và sửa bản nháp. Nhập được hoàn toàn bằng bàn phím. */
 @Component({
   selector: 'mep-order-form',
-  imports: [ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepMoney, MepTextInput],
+  imports: [MepPasteLines, ReactiveFormsModule, MepDateInput, MepField, MepLineGrid, MepLookup, MepMoney, MepTextInput],
   providers: [ItemUnitsStore, PricedLines],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -70,6 +80,7 @@ import { isBlankLine, lineRequest, PricedLineForm, PricedLines } from '../common
         </mep-field>
       </div>
       <h2>Hàng bán</h2>
+      <mep-paste-lines [columns]="pasteColumns" (added)="paste($event)" />
       <mep-line-grid label="Hàng bán" [lines]="lines" [columns]="columns" [createLine]="newLine" />
       @if (linesError(); as text) {
         <p class="mep-form-error" role="alert">{{ text }}</p>
@@ -100,6 +111,7 @@ export class OrderForm extends LinesForm {
   protected readonly resolveCustomer = this.lookups.resolve('CUSTOMER');
   protected readonly resolveWarehouse = this.lookups.resolve('WAREHOUSE');
   protected readonly resolveOrgUnit = this.lookups.resolve('ORG_UNIT');
+  protected readonly pasteColumns = [PASTE_QUANTITY, PASTE_UNIT_PRICE, PASTE_DISCOUNT_PERCENT];
   protected readonly newLine = (): PricedLineForm => this.pricedLines.create();
 
   protected readonly lines = new FormArray<PricedLineForm>([]);
@@ -130,6 +142,10 @@ export class OrderForm extends LinesForm {
       const order = this.order();
       untracked(() => this.fill(order));
     });
+  }
+
+  protected paste(lines: readonly MepPastedLine[]): void {
+    this.addPasted(lines.map((line) => this.pricedLines.pasted(line)));
   }
 
   protected isBlank(line: FormGroup): boolean {
