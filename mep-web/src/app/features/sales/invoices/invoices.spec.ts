@@ -347,6 +347,18 @@ describe('màn hình hóa đơn bán', () => {
       expect(screen.text('.mep-facts')).toContain('mã số thuế 0101234567');
     });
 
+    it('đã ghi sổ: người thu tiền lập phiếu thu với hóa đơn chọn sẵn, và thấy các phiếu thu', async () => {
+      const posted = invoice({ ...ISSUED, status: 'POSTED' });
+      await openPage(posted, [...CLERK, 'finance.receipt:read', 'finance.bank-receipt:create']);
+      const asked = screen.request('GET', '/api/receipts');
+      expect(asked.request.params.get('settleDocId')).toBe(ID);
+      await screen.reply(asked, pageOf([{ id: 'pt1', status: 'POSTED' }]));
+      expect(linkTo(screen, 'Lập phiếu thu')).toBe(
+        `/finance/receipts/new?kind=CUSTOMER&customerId=${posted.customerId}&settleDocId=${ID}`,
+      );
+      expect(screen.root().querySelector('[data-testid="related"] a[href="/finance/receipts/pt1"]')).not.toBeNull();
+    });
+
     it('đã có hàng trả lại thì không mời lập thay thế; chứng từ đã hủy thì vẫn mời', async () => {
       const back = (cancelledAt: string | null) => ({ id: 't1', status: 'APPROVED', cancelledAt });
       await openPage(invoice(ISSUED), CLERK, [back(null)]);

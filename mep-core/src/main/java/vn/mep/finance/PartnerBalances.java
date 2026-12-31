@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -40,6 +41,21 @@ public interface PartnerBalances {
 
     /** Chứng từ mà phiếu tiền sẽ thật sự đóng khi nêu {@code docId}: hóa đơn đã bị thay thế thì là hóa đơn mới nhất. */
     Target targetOf(String docType, UUID docId);
+
+    /** Khoản công nợ mở theo id, kể cả khoản đã đóng hết; id không có thì vắng. Để hiện dòng {@link #OPEN_ITEM} của phiếu đã lập. */
+    Map<UUID, Source> sourcesOf(Collection<UUID> openItemIds);
+
+    /**
+     * Nguồn của một khoản công nợ mở.
+     *
+     * @param docNo số chứng từ, hoặc số hóa đơn của nợ đầu kỳ
+     */
+    record Source(
+            String sourceDocType,
+            UUID sourceDocId,
+            @Nullable String docNo,
+            LocalDate docDate,
+            @Nullable LocalDate dueDate) {}
 
     /** @param posted chứng từ đã vào sổ công nợ */
     record Target(UUID docId, boolean posted) {}

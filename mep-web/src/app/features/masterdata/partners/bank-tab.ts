@@ -17,7 +17,7 @@ import { MfaGate, SessionStore } from '@core/session';
 import { trimmedLength } from '@shared/forms';
 import { Notifier } from '@shared/notify/notifier';
 import { MepField, MepSelect, MepTag, MepTextInput } from '@ui';
-import { MASTER_STATUS, MASTER_STATUS_OPTIONS } from '../common/master-status';
+import { MASTER_STATUS, MASTER_STATUS_OPTIONS } from '@shared/records';
 import { BankAccountListStore, BankAccountOwner, BankAccountStore, BankAccountView } from './bank.store';
 import { PARTNER, PartnerView } from './partner';
 

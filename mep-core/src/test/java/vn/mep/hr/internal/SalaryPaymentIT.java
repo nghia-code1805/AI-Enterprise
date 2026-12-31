@@ -394,6 +394,11 @@ class SalaryPaymentIT {
         assertThat(call(maker, get(PAYMENTS + "/contributions-due?orgUnitId=" + entity + "&month=2027-01-20"), MAKER)
                         .text("incomeTax"))
                 .isEqualTo("400000");
+        UUID branch = TenantFixtures.newBranch(tenant, entity);
+        assertThat(call(maker, get(PAYMENTS + "/contributions-due?orgUnitId=" + branch + "&month=2027-01-20"), MAKER)
+                        .text("incomeTax"))
+                .as("quỹ ở chi nhánh vẫn ra số của pháp nhân")
+                .isEqualTo("400000");
     }
 
     @Test

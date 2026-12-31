@@ -1,3 +1,4 @@
+import { optionsOf } from '@shared/records';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -5,7 +6,7 @@ import { SessionStore } from '@core/session';
 import { Lookups } from '@shared/lookups';
 import { MepColumn, MepDocumentList, MepLookup, MepPageHeader, MepSelect } from '@ui';
 import { ISSUE_FILTER, ISSUE_STATE } from '../common/einvoice';
-import { optionsOf, RETURN_KIND } from '../common/names';
+import { RETURN_KIND } from '../common/names';
 import { ReturnListStore, ReturnRow } from './return.store';
 
 /** Danh sách hàng bán bị trả lại và giảm giá. */

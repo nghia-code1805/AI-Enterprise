@@ -71,3 +71,4 @@ Mọi hóa đơn của số dư đầu kỳ dùng chung một id chứng từ, n
 
 - Loại có chứng từ riêng (phiếu kế toán, hóa đơn bán, hóa đơn mua, phiếu thu, hàng trả lại, chứng từ giảm công nợ) vẫn đóng **theo chứng từ**, vì chuỗi hóa đơn thay thế (ADR 0069) và chứng từ vào sổ sau đều dựa vào id chứng từ.
 - Mọi nguồn khác (nợ đầu kỳ, ghi tăng tài sản, ghi nhận 242, tiền trả trước) đóng bằng `OPEN_ITEM`.
+- Phiếu thu, phiếu chi trả kèm loại, số, ngày của chứng từ gốc ở mỗi dòng `OPEN_ITEM` (cổng `PartnerBalances.sourcesOf`), vì id của khoản mở không nói gì với người duyệt.

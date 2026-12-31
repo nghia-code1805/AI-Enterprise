@@ -1,3 +1,4 @@
+import { MepDecimalInput, MepField, MepRecordFrame, MepRef, MepSelect, MepTextInput } from '@ui';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,19 +13,16 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import type { LocationCreateRequest, LocationType, LocationUpdateRequest, LocationView } from '@api/generated';
 import { UnsavedChanges } from '@core/forms';
 import { decimalRange, trimmedLength } from '@shared/forms';
-import { MepDecimalInput, MepField, MepRef, MepSelect, MepTextInput } from '@ui';
-import { CODE_HINT, CODE_PATTERN } from '../common/codes';
-import { optionsOf } from '../common/master-status';
+import { CODE_HINT, CODE_PATTERN, optionsOf } from '@shared/records';
 import { parentOptions } from '../common/parent-options';
-import { RecordFrame } from '../common/record-frame';
-import { MasterRecordMeta, MasterRecordPage } from '../common/record-page';
+import { MasterRecordMeta, MasterRecordPage } from '@core/records';
 import { childLocationTypes, LOCATION_PARENTS, LOCATION_TYPE } from './warehouse-names';
 import { LocationStore, WarehouseLocations } from './warehouse.store';
 
 /** Lập mới và chi tiết một vị trí của kho. Lập mới từ "Thêm cấp dưới" mang `?parent=`; không có thì là khu. */
 @Component({
   selector: 'mep-location-page',
-  imports: [ReactiveFormsModule, MepDecimalInput, MepField, MepRef, MepSelect, MepTextInput, RecordFrame],
+  imports: [ReactiveFormsModule, MepDecimalInput, MepField, MepRef, MepSelect, MepTextInput, MepRecordFrame],
   providers: [LocationStore, UnsavedChanges, WarehouseLocations],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

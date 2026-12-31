@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,6 +10,7 @@ import { APP_MODULES } from '@core/layout';
 import { MfaGate, SessionStore } from '@core/session';
 import { UpdatesService } from '@core/updates';
 import { Notifier, Question, QuestionAnswer } from '@shared/notify/notifier';
+import { PERMISSIONS } from '@shared/permissions';
 import { provideMepUi } from '@ui';
 import { NEVER, of } from 'rxjs';
 import { AuthService } from '@core/auth';
@@ -84,6 +85,7 @@ describe('màn hình khách hàng', () => {
         { provide: AuthService, useValue: { isAuthenticated: signal(true) } },
         { provide: UpdatesService, useValue: { watch: () => () => undefined } },
         { provide: APP_MODULES, useValue: [] },
+        { provide: PERMISSIONS, useValue: computed(() => new Set(permissions())) },
         {
           provide: SessionStore,
           useValue: {

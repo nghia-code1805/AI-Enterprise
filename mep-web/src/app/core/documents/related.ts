@@ -1,5 +1,9 @@
 import { ApiClient, OperationData } from '@api/api-client';
-import type { PageResultStockMoveSummaryView } from '@api/generated';
+import type {
+  PageResultPaymentSummaryView,
+  PageResultReceiptSummaryView,
+  PageResultStockMoveSummaryView,
+} from '@api/generated';
 import type { MepRelatedDocument } from '@ui';
 import { map, Observable } from 'rxjs';
 
@@ -28,3 +32,21 @@ export const stockMovesOf = (api: ApiClient, sourceDocId: string): Observable<Me
         })),
       ),
     );
+
+/** Phiếu chi đóng một chứng từ công nợ, cũ nhất trước. Cần `finance.payment:read`. */
+export const paymentsOf = (api: ApiClient, settleDocId: string): Observable<MepRelatedDocument[]> =>
+  api
+    .get<OperationData, { 200: PageResultPaymentSummaryView }>({
+      url: '/api/payments',
+      query: { ...ANY_DATE, settleDocId, sort: 'docDate,asc', ...FIRST_PAGE },
+    })
+    .pipe(map(({ items }) => items.map(({ id, status }) => ({ type: 'PAYMENT', id, status, canOpen: true }))));
+
+/** Phiếu thu đóng một chứng từ công nợ, cũ nhất trước. Cần `finance.receipt:read`. */
+export const receiptsOf = (api: ApiClient, settleDocId: string): Observable<MepRelatedDocument[]> =>
+  api
+    .get<OperationData, { 200: PageResultReceiptSummaryView }>({
+      url: '/api/receipts',
+      query: { ...ANY_DATE, settleDocId, sort: 'docDate,asc', ...FIRST_PAGE },
+    })
+    .pipe(map(({ items }) => items.map(({ id, status }) => ({ type: 'RECEIPT', id, status, canOpen: true }))));

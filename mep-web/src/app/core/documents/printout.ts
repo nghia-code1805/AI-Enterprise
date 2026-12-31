@@ -6,6 +6,8 @@ const PRINTABLE = {
   quotation: '/api/quotations/{id}/pdf',
   'purchase-order': '/api/purchase-orders/{id}/pdf',
   'stock-move': '/api/stock-moves/{id}/pdf',
+  receipt: '/api/receipts/{id}/pdf',
+  payment: '/api/payments/{id}/pdf',
 } as const;
 
 /** Bản in PDF của một chứng từ, lõi dựng lúc hỏi (ADR 0075). `form` chỉ có ở phiếu kho: phiếu kho hay biên bản giao hàng. */

@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ApiClient } from '@api/api-client';
 import type { SalesInvoiceReplacementRequest, SalesInvoiceView, SalesInvoiceWriteRequest } from '@api/generated';
 import { DocumentDesk, DocumentPage } from '@core/approvals';
-import { noLine, relatedDocuments, shownLines } from '@core/documents';
+import { noLine, receiptsOf, relatedDocuments, shownLines } from '@core/documents';
 import { ErrorPresenter } from '@core/errors';
 import { UnsavedChanges } from '@core/forms';
 import { relatedData } from '@core/state';
@@ -15,6 +16,7 @@ import {
   MepLineGrid,
   MepRef,
   MepRelatedDocuments,
+  type MepRelatedDocument,
 } from '@ui';
 import { of } from 'rxjs';
 import {
@@ -90,6 +92,9 @@ const INCOME_COLUMNS: readonly MepLineColumn[] = [
           (cancelIssue)="cancelIssue()"
           (failed)="presenter.present($event)"
         />
+        @if (canCollect()) {
+          <a class="mep-button" routerLink="/finance/receipts/new" [queryParams]="receipt()">Lập phiếu thu</a>
+        }
         @if (canReturn()) {
           <a
             class="mep-button mep-button-secondary"
@@ -206,7 +211,7 @@ const INCOME_COLUMNS: readonly MepLineColumn[] = [
             [readonly]="true"
           />
           <mep-sales-totals [of]="invoice" />
-          @if (replaced.failed() || returns.failed()) {
+          @if (replaced.failed() || returns.failed() || receipts.failed()) {
             <p class="mep-note" role="alert">
               Chưa tải được chứng từ liên quan.
               <button type="button" class="mep-link-button" (click)="reloadRelated()">Thử lại</button>
@@ -220,6 +225,7 @@ const INCOME_COLUMNS: readonly MepLineColumn[] = [
 })
 export class InvoicePage extends DocumentPage<SalesInvoiceView, InvoiceChanges, 'reissue' | 'cancel'> {
   protected readonly store = inject(InvoiceStore);
+  private readonly client = inject(ApiClient);
   protected readonly presenter = inject(ErrorPresenter);
   private readonly contentForm = viewChild(InvoiceForm);
   private readonly replacementForm = viewChild(ReplacementForm);
@@ -263,6 +269,25 @@ export class InvoicePage extends DocumentPage<SalesInvoiceView, InvoiceChanges, 
     const invoice = this.store.doc();
     return invoice?.status === 'POSTED' && invoice.replacementId === null ? invoice : null;
   });
+  /** Các phiếu thu đã đóng hóa đơn này. */
+  protected readonly receipts = relatedData<SalesInvoiceView, readonly MepRelatedDocument[]>(
+    this.store.doc,
+    ['fin.receipt'],
+    [],
+    ({ id, status }) =>
+      status === 'POSTED' && this.session.can('finance.receipt:read') ? receiptsOf(this.client, id) : of([]),
+  );
+  protected readonly canCollect = computed(
+    () =>
+      this.current() !== null &&
+      (this.session.can('finance.receipt:create') || this.session.can('finance.bank-receipt:create')),
+  );
+  /** Phiếu thu mở ra với khách hàng và hóa đơn này đã chọn. */
+  protected readonly receipt = computed(() => ({
+    kind: 'CUSTOMER',
+    customerId: this.store.doc()?.customerId,
+    settleDocId: this.id(),
+  }));
   protected readonly canReturn = computed(
     () => this.current()?.kind === 'GOODS' && this.session.can('sales.return:create'),
   );
@@ -294,6 +319,7 @@ export class InvoicePage extends DocumentPage<SalesInvoiceView, InvoiceChanges, 
         this.session.can('inventory.stock-move:read'),
       ),
       ...this.returns.data(),
+      ...this.receipts.data(),
     ];
   });
 
@@ -345,5 +371,6 @@ export class InvoicePage extends DocumentPage<SalesInvoiceView, InvoiceChanges, 
   protected reloadRelated(): void {
     this.replaced.reload();
     this.returns.reload();
+    this.receipts.reload();
   }
 }

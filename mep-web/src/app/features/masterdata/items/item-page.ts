@@ -1,4 +1,15 @@
 import {
+  MepDecimalInput,
+  MepField,
+  MepLookup,
+  MepRecordFrame,
+  MepRef,
+  MepSelect,
+  MepTab,
+  MepTabs,
+  MepTextInput,
+} from '@ui';
+import {
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -23,12 +34,9 @@ import { UnsavedChanges } from '@core/forms';
 import { VAT_CATEGORY } from '@shared/document';
 import { decimalRange, trimmedLength } from '@shared/forms';
 import { Lookups } from '@shared/lookups/lookups';
-import { MepDecimalInput, MepField, MepLookup, MepRef, MepSelect, MepTab, MepTabs, MepTextInput } from '@ui';
 import { map, Observable } from 'rxjs';
-import { CODE_WITH_SLASH_PATTERN } from '../common/codes';
-import { optionsOf } from '../common/master-status';
-import { RecordFrame } from '../common/record-frame';
-import { MasterRecordMeta, MasterRecordPage } from '../common/record-page';
+import { CODE_WITH_SLASH_PATTERN, optionsOf } from '@shared/records';
+import { MasterRecordMeta, MasterRecordPage } from '@core/records';
 import { ItemBarcodesTab } from './item-barcodes-tab';
 import { ACCOUNTING_GROUP, DEFAULT_GROUP, ITEM_TYPE, TRACKING } from './item-names';
 import { ItemUnitsTab } from './item-units-tab';
@@ -53,7 +61,7 @@ type Expiry = 'YES' | 'NO';
     MepSelect,
     MepTabs,
     MepTextInput,
-    RecordFrame,
+    MepRecordFrame,
   ],
   providers: [ItemStore, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,9 +1,8 @@
+import { MepColumn, MepMasterList, MepSelect } from '@ui';
+import { changeFilter, MASTER_STATUS, optionsOf } from '@shared/records';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { ItemView } from '@api/generated';
-import { MepColumn, MepSelect } from '@ui';
-import { changeFilter, MasterList } from '../common/master-list';
-import { MASTER_STATUS, optionsOf } from '../common/master-status';
 import { ITEM_TYPE } from './item-names';
 import { isItemType, ItemListStore } from './item.store';
 
@@ -14,7 +13,7 @@ const TYPE_TAGS = Object.fromEntries(
 /** Danh sách mặt hàng, lọc thêm được theo loại. */
 @Component({
   selector: 'mep-items-page',
-  imports: [FormsModule, MasterList, MepSelect],
+  imports: [FormsModule, MepMasterList, MepSelect],
   providers: [ItemListStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

@@ -13,8 +13,8 @@ import type {
 import { withIdempotencyKey } from '@core/http';
 import { AllRows, allRows, toListParams, withPagedList, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
-import type { MasterFilter } from '../common/master-status';
-import { MASTER_LIST_URL, noTransition } from '../common/master-stores';
+import type { MasterFilter } from '@shared/records';
+import { MASTER_LIST_URL, noTransition } from '@core/records';
 
 const TOPIC = 'md.warehouse';
 const LOCATION_TOPIC = 'md.location';

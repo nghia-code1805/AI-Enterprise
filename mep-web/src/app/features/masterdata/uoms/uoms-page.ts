@@ -1,14 +1,13 @@
+import { type MepColumn, MepMasterList } from '@ui';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { UomView } from '@api/generated';
-import type { MepColumn } from '@ui';
-import { MasterList } from '../common/master-list';
-import { MASTER_STATUS } from '../common/master-status';
+import { MASTER_STATUS } from '@shared/records';
 import { UomListStore } from './uom.store';
 
 /** Danh sách đơn vị tính. */
 @Component({
   selector: 'mep-uoms-page',
-  imports: [MasterList],
+  imports: [MepMasterList],
   providers: [UomListStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

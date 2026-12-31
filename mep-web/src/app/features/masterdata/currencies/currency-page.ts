@@ -1,12 +1,11 @@
+import { MepField, MepRecordFrame, MepSelect, MepTextInput } from '@ui';
 import { ChangeDetectionStrategy, Component, computed, inject, numberAttribute, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { CurrencyCreateRequest, CurrencyUpdateRequest, CurrencyView } from '@api/generated';
 import { UnsavedChanges } from '@core/forms';
 import { trimmedLength } from '@shared/forms';
-import { MepField, MepSelect, MepTextInput } from '@ui';
-import { optionsOf } from '../common/master-status';
-import { RecordFrame } from '../common/record-frame';
-import { MasterRecordMeta, MasterRecordPage } from '../common/record-page';
+import { optionsOf } from '@shared/records';
+import { MasterRecordMeta, MasterRecordPage } from '@core/records';
 import { CurrencyRates } from './currency-rates';
 import { CurrencyStore } from './currency.store';
 
@@ -16,7 +15,7 @@ const CURRENCY_CODE = /^\s*(?!vnd\s*$)[a-z]{3}\s*$/i;
 /** Lập mới và chi tiết ngoại tệ, kèm bảng tỷ giá của nó. */
 @Component({
   selector: 'mep-currency-page',
-  imports: [ReactiveFormsModule, CurrencyRates, MepField, MepSelect, MepTextInput, RecordFrame],
+  imports: [ReactiveFormsModule, CurrencyRates, MepField, MepSelect, MepTextInput, MepRecordFrame],
   providers: [CurrencyStore, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

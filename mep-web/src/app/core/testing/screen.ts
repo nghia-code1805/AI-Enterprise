@@ -1,12 +1,13 @@
 import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { EnvironmentProviders, Provider, signal, WritableSignal } from '@angular/core';
+import { computed, EnvironmentProviders, Provider, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Routes, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { API_BASE_URL } from '@api/api-base-url';
 import type { GrantResponse } from '@api/generated';
 import { Notifier, Question, QuestionAnswer } from '@shared/notify/notifier';
+import { PERMISSIONS } from '@shared/permissions';
 import { NEVER, Observable, of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { APP_MODULES } from '../layout/app-module';
@@ -77,6 +78,7 @@ export class Screen {
         { provide: API_BASE_URL, useValue: BASE },
         { provide: AuthService, useValue: { isAuthenticated: signal(true) } },
         { provide: APP_MODULES, useValue: [] },
+        { provide: PERMISSIONS, useValue: computed(() => new Set(this.permissions())) },
         {
           provide: UpdatesService,
           useValue: {

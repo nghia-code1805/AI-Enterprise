@@ -14,9 +14,9 @@ import {
 import { FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
 import type { MasterStatus } from '@api/generated';
-import type { ApiError } from '@core/errors';
-import { focusFirstError, showFormErrors, TracksUnsavedChanges, UnsavedChanges } from '@core/forms';
-import { SessionStore } from '@core/session';
+import type { ApiError } from '../errors';
+import { focusFirstError, showFormErrors, TracksUnsavedChanges, UnsavedChanges } from '../forms';
+import { SessionStore } from '../session';
 import { Notifier, Question } from '@shared/notify/notifier';
 import { Observable, of } from 'rxjs';
 import { askThen } from '@shared/notify/ask-then';
@@ -59,7 +59,11 @@ export interface MasterRecordMeta {
   deactivateMessage: string;
 }
 
-const FIELD_OF_CODE = { 'MEP-MD-CODE-TAKEN': 'code', 'MEP-MD-PARENT-INVALID': 'parentId' };
+const FIELD_OF_CODE = {
+  'MEP-MD-CODE-TAKEN': 'code',
+  'MEP-FIN-CODE-TAKEN': 'code',
+  'MEP-MD-PARENT-INVALID': 'parentId',
+};
 
 /**
  * Nền của trang lập mới (`id` trống) và trang chi tiết của một danh mục không có bước duyệt: tải, sửa có `If-Match`, lỗi vào đúng ô, hỏi

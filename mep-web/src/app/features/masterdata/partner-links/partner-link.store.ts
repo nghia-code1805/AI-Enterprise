@@ -13,7 +13,7 @@ import { toListParams, withPagedList, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
 import type { MepOption, MepTagView } from '@ui';
 import { Observable, throwError } from 'rxjs';
-import { isKeyOf } from '../common/master-status';
+import { isKeyOf } from '@shared/records';
 
 const TOPIC = 'md.customer_supplier_link';
 

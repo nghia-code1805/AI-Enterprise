@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.finance.internal.OpenDebtView;
+import vn.mep.finance.internal.SettledItemView;
 import vn.mep.hr.ContributionAmounts;
 import vn.mep.hr.SalaryPayable;
 import vn.mep.platform.DocumentHistoryEntry;
@@ -205,7 +206,7 @@ public class PaymentController {
         return service.payable(id);
     }
 
-    /** Số còn phải nộp của pháp nhân trong tháng lương chứa ngày {@code month}. */
+    /** Số còn phải nộp của pháp nhân chứa đơn vị {@code orgUnitId}, trong tháng lương chứa ngày {@code month}. */
     @GetMapping("/contributions-due")
     public ContributionAmounts contributionsDue(
             @RequestParam UUID orgUnitId,
@@ -320,7 +321,11 @@ public class PaymentController {
                 payment.getDescription(),
                 payment.sortedLines().stream()
                         .map(line -> new PaymentLineView(
-                                line.getLineNo(), line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
+                                line.getLineNo(),
+                                line.getSettleDocType(),
+                                line.getSettleDocId(),
+                                line.getAmount(),
+                                SettledItemView.of(payment.openItemOf(line))))
                         .toList(),
                 payroll.payableId(),
                 payroll.lateReason(),
@@ -431,7 +436,13 @@ public class PaymentController {
             @Nullable UUID reversedById,
             long version) {}
 
-    public record PaymentLineView(int lineNo, String settleDocType, UUID settleDocId, BigDecimal amount) {}
+    /** {@code openItem} có khi {@code settleDocType} là {@code OPEN_ITEM}. */
+    public record PaymentLineView(
+            int lineNo,
+            String settleDocType,
+            UUID settleDocId,
+            BigDecimal amount,
+            @Nullable SettledItemView openItem) {}
 
     public record PaymentView(
             UUID id,

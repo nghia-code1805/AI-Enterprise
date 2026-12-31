@@ -1,6 +1,6 @@
-import type { ListUrlConfig } from '@core/state';
+import type { ListUrlConfig } from '../state';
 import { throwError } from 'rxjs';
-import { MasterFilter, readMasterFilter } from './master-status';
+import { MasterFilter, readMasterFilter } from '@shared/records';
 
 /** Bộ lọc chung và các cột sắp được của danh mục có mã và tên. */
 export const MASTER_LIST_URL: ListUrlConfig<MasterFilter> = {

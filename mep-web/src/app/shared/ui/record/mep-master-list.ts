@@ -1,19 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { ApiError } from '@core/errors';
-import { SessionStore } from '@core/session';
-import { MepColumn, MepDataTable, MepFilterBar, MepOption, MepPageHeader, MepSelect } from '@ui';
-import { MASTER_STATUS_OPTIONS } from './master-status';
-
-/** Bộ lọc của trang danh sách; mỗi danh mục thu hẹp `status` về bộ trạng thái của nó. */
-export interface ListFilter {
-  q?: string;
-  status?: string;
-}
+import { PERMISSIONS } from '@shared/permissions';
+import { changeFilter, ListFilter, MASTER_STATUS_OPTIONS } from '@shared/records';
+import { MepFilterBar } from '../filter/mep-filter-bar';
+import { MepOption, MepSelect } from '../input/mep-select';
+import { MepPageHeader } from '../layout/mep-page-header';
+import { MepColumn, MepDataTable } from '../table/mep-data-table';
 
 /** Phần của kho `withPagedList` mà trang danh sách cần. */
-export interface MasterListStore<T> {
+export interface MepMasterListStore<T> {
   readonly items: Signal<readonly T[]>;
   readonly totalItems: Signal<number>;
   readonly page: Signal<number>;
@@ -21,19 +17,11 @@ export interface MasterListStore<T> {
   readonly sort: Signal<string | null>;
   readonly filter: Signal<ListFilter>;
   readonly loading: Signal<boolean>;
-  readonly error: Signal<ApiError | null>;
+  readonly error: Signal<{ detail: string } | null>;
   reload(): void;
   setPage(page: number, size: number): void;
   setSort(sort: string): void;
   setFilter(filter: ListFilter): void;
-}
-
-/** Đổi một phần bộ lọc; `undefined` là bỏ điều kiện đó. */
-export function changeFilter<F extends ListFilter>(filter: F, change: { [K in keyof F]?: F[K] | undefined }): F {
-  const next: object = Object.fromEntries(
-    Object.entries({ ...filter, ...change }).filter(([, value]) => value !== undefined),
-  );
-  return next as F;
 }
 
 /**
@@ -93,13 +81,13 @@ export function changeFilter<F extends ListFilter>(filter: F, change: { [K in ke
     />
   `,
 })
-export class MasterList<T extends { id: string }> {
+export class MepMasterList<T extends { id: string }> {
   readonly title = input.required<string>();
   /** Đường dẫn của danh sách; trang thêm mới là `<path>/new`, trang chi tiết là `<path>/<id>`. */
   readonly path = input.required<string>();
   readonly addLabel = input.required<string>();
   readonly createPermission = input.required<string>();
-  readonly store = input.required<MasterListStore<T>>();
+  readonly store = input.required<MepMasterListStore<T>>();
   readonly columns = input.required<readonly MepColumn<T>[]>();
   readonly emptyText = input.required<string>();
   /** Chữ gợi ý ở ô tìm; không có thì danh mục này không tìm, không lọc được. */
@@ -111,11 +99,11 @@ export class MasterList<T extends { id: string }> {
   /** Các trạng thái lọc được. */
   readonly statuses = input<readonly MepOption[]>(MASTER_STATUS_OPTIONS);
 
-  private readonly session = inject(SessionStore);
+  private readonly permissions = inject(PERMISSIONS);
 
-  protected readonly canCreate = computed(() => this.session.can(this.createPermission()));
+  protected readonly canCreate = computed(() => this.permissions().has(this.createPermission()));
   protected readonly canImport = computed(
-    () => this.importKind() !== undefined && this.canCreate() && this.session.can('platform.import-batch:create'),
+    () => this.importKind() !== undefined && this.canCreate() && this.permissions().has('platform.import-batch:create'),
   );
   protected readonly filtered = computed(() => Object.keys(this.store().filter()).length > 0);
   protected readonly linkOf = (row: T): string => `${this.path()}/${row.id}`;

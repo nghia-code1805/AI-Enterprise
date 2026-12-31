@@ -1,12 +1,11 @@
+import { changeFilter, isMasterStatus, MASTER_STATUS, MASTER_STATUS_OPTIONS, MasterFilter } from '@shared/records';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { UrlTree } from '@angular/router';
 import type { AllRows } from '@core/state';
 import { flattenTree, pathTo, TreeItem } from '@shared/tree';
 import { MepFilterBar, MepSelect, MepTreeRow, MepTreeTable } from '@ui';
-import { changeFilter } from './master-list';
-import { isMasterStatus, MASTER_STATUS, MASTER_STATUS_OPTIONS, MasterFilter } from './master-status';
-import type { MasterView } from './record-page';
+import type { MasterView } from '@core/records';
 
 export type MasterTreeItem = MasterView & TreeItem;
 

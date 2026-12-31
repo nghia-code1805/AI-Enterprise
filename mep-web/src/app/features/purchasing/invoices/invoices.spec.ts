@@ -420,6 +420,18 @@ describe('màn hình hóa đơn mua', () => {
     expect(screen.pending(`/api/supplier-invoices/${reversal}`)).toHaveLength(1);
   });
 
+  it('đã ghi sổ: người chi tiền lập phiếu chi với hóa đơn chọn sẵn, và thấy các phiếu chi đã trả', async () => {
+    const posted = invoice({ status: 'POSTED', docNo: 'HDMV-2026-000001' });
+    await openPage(posted, [...CLERK, 'finance.payment:read', 'finance.payment:create']);
+    const asked = screen.request('GET', '/api/payments');
+    expect(asked.request.params.get('settleDocId')).toBe(ID);
+    await screen.reply(asked, pageOf([{ id: 'pc1', status: 'POSTED' }]));
+    expect(linkTo(screen, 'Lập phiếu chi')).toBe(
+      `/finance/payments/new?kind=SUPPLIER&supplierId=${posted.supplierId}&settleDocId=${ID}`,
+    );
+    expect(screen.root().querySelector('[data-testid="related"] a[href="/finance/payments/pc1"]')).not.toBeNull();
+  });
+
   it('phiếu đảo không có nút Sửa và chỉ về hóa đơn gốc; hóa đơn đã bị đảo không đảo lại', async () => {
     await openPage(invoice({ reversalOfId: 'goc' }));
     expect(screen.buttons()).not.toContain('Sửa');

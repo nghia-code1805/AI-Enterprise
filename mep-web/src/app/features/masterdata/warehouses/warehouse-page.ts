@@ -1,14 +1,12 @@
+import { MepField, MepLookup, MepRecordFrame, MepRef, MepSelect, MepTab, MepTabs, MepTextInput } from '@ui';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { WarehouseCreateRequest, WarehouseType, WarehouseUpdateRequest, WarehouseView } from '@api/generated';
 import { UnsavedChanges } from '@core/forms';
 import { textOrNull, trimmedLength } from '@shared/forms';
 import { Lookups } from '@shared/lookups/lookups';
-import { MepField, MepLookup, MepRef, MepSelect, MepTab, MepTabs, MepTextInput } from '@ui';
-import { CODE_HINT, CODE_PATTERN } from '../common/codes';
-import { optionsOf } from '../common/master-status';
-import { RecordFrame } from '../common/record-frame';
-import { MasterRecordMeta, MasterRecordPage } from '../common/record-page';
+import { CODE_HINT, CODE_PATTERN, optionsOf } from '@shared/records';
+import { MasterRecordMeta, MasterRecordPage } from '@core/records';
 import { LocationsTab } from './locations-tab';
 import { WAREHOUSE_TYPE } from './warehouse-names';
 import { WarehouseStore } from './warehouse.store';
@@ -25,7 +23,7 @@ import { WarehouseStore } from './warehouse.store';
     MepSelect,
     MepTabs,
     MepTextInput,
-    RecordFrame,
+    MepRecordFrame,
   ],
   providers: [WarehouseStore, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ApiClient } from '@api/api-client';
 import type { SupplierInvoiceView, SupplierInvoiceWriteRequest, VatCategory } from '@api/generated';
 import { askReversal, DocumentDesk, DocumentPage } from '@core/approvals';
-import { noLine, relatedDocuments, shownLines } from '@core/documents';
+import { noLine, paymentsOf, relatedDocuments, shownLines } from '@core/documents';
 import { UnsavedChanges } from '@core/forms';
 import { relatedData } from '@core/state';
 import { compare, subtract } from '@shared/decimal/decimal';
@@ -22,7 +22,7 @@ import {
   MepRelatedDocument,
   MepRelatedDocuments,
 } from '@ui';
-import { catchError, EMPTY, map, of } from 'rxjs';
+import { catchError, EMPTY, forkJoin, map, of } from 'rxjs';
 import { INVOICE_KIND, paperNumber } from '../common/names';
 import { InvoiceForm } from './invoice-form';
 import { InvoiceStore, priceTolerance } from './invoice.store';
@@ -99,8 +99,14 @@ const SHARE_COLUMNS: readonly MepLineColumn[] = [
       (edit)="startEditing()"
     >
       <ng-container actions>
+        @if (canPay()) {
+          <a class="mep-button" routerLink="/finance/payments/new" [queryParams]="payment()">Lập phiếu chi</a>
+        }
         @if (canCredit()) {
-          <a class="mep-button" routerLink="/purchasing/credit-notes/new" [queryParams]="{ supplierInvoiceId: id() }"
+          <a
+            class="mep-button mep-button-secondary"
+            routerLink="/purchasing/credit-notes/new"
+            [queryParams]="{ supplierInvoiceId: id() }"
             >Lập giảm công nợ</a
           >
         }
@@ -226,6 +232,7 @@ export class InvoicePage extends DocumentPage<SupplierInvoiceView, SupplierInvoi
   protected readonly store = inject(InvoiceStore);
   protected readonly form = viewChild(InvoiceForm);
 
+  private readonly api = inject(ApiClient);
   protected readonly noLine = noLine;
   protected readonly shareColumns = SHARE_COLUMNS;
   private readonly tolerance = signal<string | null>(null);
@@ -266,6 +273,13 @@ export class InvoicePage extends DocumentPage<SupplierInvoiceView, SupplierInvoi
       this.session.can('purchasing.supplier-credit-note:create') &&
       this.session.can('purchasing.price:read'),
   );
+  protected readonly canPay = computed(() => this.standing() && this.session.can('finance.payment:create'));
+  /** Phiếu chi mở ra với nhà cung cấp và hóa đơn này đã chọn. */
+  protected readonly payment = computed(() => ({
+    kind: 'SUPPLIER',
+    supplierId: this.store.doc()?.supplierId,
+    settleDocId: this.id(),
+  }));
   /** Lúc gửi duyệt lõi mới quyết; bản nháp thì báo trước theo dung sai hiện tại. */
   protected readonly varianceText = computed(() => {
     const invoice = this.store.doc();
@@ -335,10 +349,10 @@ export class InvoicePage extends DocumentPage<SupplierInvoiceView, SupplierInvoi
     return parts.length === 0 ? null : shownLines(parts);
   });
 
-  /** Theo chiều đi của hàng: đơn mua, phiếu nhập, giảm công nợ. */
+  /** Theo chiều đi của hàng: đơn mua, phiếu nhập, giảm công nợ, phiếu chi. */
   protected readonly related = relatedData<SupplierInvoiceView, readonly MepRelatedDocument[]>(
     this.store.doc,
-    ['pur.supplier_credit_note'],
+    ['pur.supplier_credit_note', 'fin.payment'],
     [],
     ({ id, kind, status, lines, serviceLines }) => {
       const receipts = [...lines, ...serviceLines.flatMap(({ allocations }) => allocations)];
@@ -354,9 +368,13 @@ export class InvoicePage extends DocumentPage<SupplierInvoiceView, SupplierInvoi
           this.session.can('inventory.stock-move:read'),
         ),
       ];
-      return kind === 'GOODS' && status === 'POSTED' && this.session.can('purchasing.supplier-credit-note:read')
-        ? this.store.creditNotes(id).pipe(map((notes) => [...sources, ...notes]))
-        : of(sources);
+      const posted = status === 'POSTED';
+      return forkJoin([
+        posted && kind === 'GOODS' && this.session.can('purchasing.supplier-credit-note:read')
+          ? this.store.creditNotes(id)
+          : of([]),
+        posted && this.session.can('finance.payment:read') ? paymentsOf(this.api, id) : of([]),
+      ]).pipe(map((later) => [...sources, ...later.flat()]));
     },
   );
 
@@ -369,7 +387,7 @@ export class InvoicePage extends DocumentPage<SupplierInvoiceView, SupplierInvoi
       history: (id) => this.store.history(id),
       approveQuestion: () => ({ message: this.effectText() }),
     });
-    priceTolerance(inject(ApiClient))
+    priceTolerance(this.api)
       .pipe(
         catchError(() => EMPTY),
         takeUntilDestroyed(),

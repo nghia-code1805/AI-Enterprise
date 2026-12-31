@@ -575,10 +575,11 @@ public class PaymentService {
                         CommonErrorCode.NOT_FOUND, "Phiếu chi " + id + " không trả lương hay tạm ứng."));
     }
 
-    /** Số bảo hiểm, thuế còn phải nộp của pháp nhân trong một tháng lương. */
+    /** Số bảo hiểm, thuế còn phải nộp trong một tháng lương của pháp nhân chứa đơn vị này; quyền phải bao trùm cả pháp nhân. */
     @PreAuthorize("hasAuthority('finance.payment:create')")
     @Transactional(readOnly = true)
-    public ContributionAmounts contributionsDue(UUID legalEntityId, YearMonth month) {
+    public ContributionAmounts contributionsDue(UUID orgUnitId, YearMonth month) {
+        UUID legalEntityId = payrollRules.legalEntity(orgUnitId);
         requireScope(CREATE, legalEntityId);
         return hr.contributionsDue(legalEntityId, month);
     }
@@ -883,6 +884,7 @@ public class PaymentService {
     private Payment loaded(Payment payment) {
         payment.sortedLines();
         payment.sortedTaxLines();
+        payment.showOpenItems(debts.sourcesOf(debtLines(payment)));
         payment.showReversedBy(payments.findByReversalOfId(payment.requireId())
                 .map(Payment::requireId)
                 .orElse(null));

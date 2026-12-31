@@ -163,6 +163,14 @@ public class PartnerDebts {
         }
     }
 
+    /** Nguồn của các dòng chỉ đích danh khoản công nợ mở, theo id của khoản: phiếu chỉ giữ id nên người duyệt cần biết đó là khoản nào. */
+    public Map<UUID, PartnerBalances.Source> sourcesOf(List<Line> lines) {
+        return balances.sourcesOf(lines.stream()
+                .filter(line -> line.settleDocType().equals(PartnerBalances.OPEN_ITEM))
+                .map(Line::settleDocId)
+                .toList());
+    }
+
     private static String problem(boolean refund, @Nullable Debt debt, BigDecimal available) {
         String what = refund ? "Vượt số còn trả lại được " : "Vượt số còn đóng được ";
         return what + available.toPlainString() + " của khoản này"

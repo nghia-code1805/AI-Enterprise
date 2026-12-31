@@ -1,14 +1,13 @@
+import { type MepColumn, MepMasterList } from '@ui';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { SupplierView } from '@api/generated';
-import type { MepColumn } from '@ui';
-import { MasterList } from '../common/master-list';
 import { PARTNER_STATUS, PARTNER_STATUS_OPTIONS } from '../partners/partner-status';
 import { SupplierListStore } from './supplier.store';
 
 /** Danh sách nhà cung cấp. Lọc "Chờ duyệt" là hàng chờ của người duyệt. */
 @Component({
   selector: 'mep-suppliers-page',
-  imports: [MasterList],
+  imports: [MepMasterList],
   providers: [SupplierListStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

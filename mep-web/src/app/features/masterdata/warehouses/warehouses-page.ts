@@ -1,8 +1,7 @@
+import { type MepColumn, MepMasterList } from '@ui';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { WarehouseView } from '@api/generated';
-import type { MepColumn } from '@ui';
-import { MasterList } from '../common/master-list';
-import { MASTER_STATUS } from '../common/master-status';
+import { MASTER_STATUS } from '@shared/records';
 import { WAREHOUSE_TYPE } from './warehouse-names';
 import { WarehouseListStore } from './warehouse.store';
 
@@ -13,7 +12,7 @@ const TYPE_TAGS = Object.fromEntries(
 /** Danh sách kho. */
 @Component({
   selector: 'mep-warehouses-page',
-  imports: [MasterList],
+  imports: [MepMasterList],
   providers: [WarehouseListStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

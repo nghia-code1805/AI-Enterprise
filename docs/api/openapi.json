@@ -22000,6 +22000,16 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "openItem" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/SettledItemView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "settleDocId" : {
             "format" : "uuid",
             "type" : "string"
@@ -22011,6 +22021,7 @@
         "required" : [
           "amount",
           "lineNo",
+          "openItem",
           "settleDocId",
           "settleDocType"
         ],
@@ -26704,6 +26715,16 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "openItem" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/SettledItemView"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "settleDocId" : {
             "format" : "uuid",
             "type" : "string"
@@ -26715,6 +26736,7 @@
         "required" : [
           "amount",
           "lineNo",
+          "openItem",
           "settleDocId",
           "settleDocType"
         ],
@@ -31749,6 +31771,42 @@
           "key",
           "value",
           "version"
+        ],
+        "type" : "object"
+      },
+      "SettledItemView" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sourceDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sourceDocType" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "docDate",
+          "docNo",
+          "dueDate",
+          "sourceDocId",
+          "sourceDocType"
         ],
         "type" : "object"
       },

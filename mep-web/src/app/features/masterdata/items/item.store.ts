@@ -4,8 +4,8 @@ import type { ItemCreateRequest, ItemType, ItemUpdateRequest, ItemView, PageResu
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withPagedList, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
-import { isKeyOf, MasterFilter, readMasterFilter } from '../common/master-status';
-import { MASTER_LIST_URL, noTransition } from '../common/master-stores';
+import { isKeyOf, MasterFilter, readMasterFilter } from '@shared/records';
+import { MASTER_LIST_URL, noTransition } from '@core/records';
 import { ITEM_TYPE } from './item-names';
 
 const TOPIC = 'md.item';

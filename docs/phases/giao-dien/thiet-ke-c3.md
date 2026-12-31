@@ -65,6 +65,8 @@ Mỗi phần một commit.
 | LO-55 | Từ một chứng từ không xem được bút toán của nó | Lọc sổ cái theo chứng từ nguồn và tài khoản |
 | LO-56 | Danh sách hạch toán lỗi chỉ có mã lỗi, không có lý do | Trả kèm lý do |
 | LO-57 | Chưa in được phiếu thu, phiếu chi | Mục 7 |
+| LO-58 | Dòng phiếu đóng nợ đầu kỳ chỉ có id: người duyệt không biết đang đóng hóa đơn nào (tìm ra ở 1b) | Dòng kèm loại, số, ngày của chứng từ gốc (`openItem`) |
+| LO-59 | Hỏi số bảo hiểm, thuế còn phải nộp bằng đơn vị của một quỹ chi nhánh thì ra 0 (tìm ra ở 1b) | Tra pháp nhân chứa đơn vị đó |
 
 ## 4. Luật mới ở lõi
 

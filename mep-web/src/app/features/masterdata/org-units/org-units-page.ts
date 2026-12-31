@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import type { OrgUnitView } from '@api/generated';
 import { SessionStore } from '@core/session';
 import { MepPageHeader } from '@ui';
-import { MasterFilter, readMasterFilter } from '../common/master-status';
+import { MasterFilter, readMasterFilter } from '@shared/records';
 import { MasterTree, MasterTreeView } from '../common/master-tree';
 import { childTypes, ORG_UNIT_TYPE } from './org-unit-types';
 import { OrgUnits } from './org-unit.store';

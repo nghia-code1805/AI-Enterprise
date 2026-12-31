@@ -88,6 +88,9 @@ class PartnerDebtIT extends BankStatementTestSupport {
                         .asString())
                 .as("phiếu đã duyệt chưa vào sổ vẫn giữ chỗ")
                 .isEqualTo("20000000");
+        mvc.perform(get(RECEIPTS + "/" + receipt).with(company.asReceiptMaker()))
+                .andExpect(jsonPath("$.lines[0].openItem.sourceDocType").value("OPENING_BALANCE"))
+                .andExpect(jsonPath("$.lines[0].openItem.docNo").value("HD-2"));
         processor.processBatch();
 
         assertThat(openAmounts(company, "OPENING_BALANCE"))
@@ -444,10 +447,12 @@ class PartnerDebtIT extends BankStatementTestSupport {
         return values;
     }
 
+    /** Số còn mở theo số chứng từ; một phiếu có nhiều khoản (phần đóng nợ, phần trả trước) thì cộng lại. */
     private Map<String, String> openAmounts(Company company, String docType) {
         Map<String, String> amounts = new HashMap<>();
         inTenant(company, () -> {
-            jdbc.sql("select source_doc_no, open_amount from acc.open_item where source_doc_type = :type")
+            jdbc.sql("select source_doc_no, sum(open_amount) from acc.open_item where source_doc_type = :type"
+                            + " group by source_doc_no")
                     .param("type", docType)
                     .query(rs -> {
                         amounts.put(

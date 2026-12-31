@@ -1,13 +1,18 @@
 import type { MasterStatus } from '@api/generated';
-import type { MepOption, MepTagView } from '@ui';
+
+/** Một lựa chọn của `mep-select`; `shared` không import `@ui` nên khai lại đúng dạng của `MepOption`. */
+export interface Choice {
+  value: string;
+  label: string;
+}
 
 /** Nhãn trạng thái của danh mục không có bước duyệt. */
-export const MASTER_STATUS: Readonly<Record<MasterStatus, MepTagView>> = {
+export const MASTER_STATUS: Readonly<Record<MasterStatus, { label: string; tone: 'good' | 'neutral' }>> = {
   ACTIVE: { label: 'Đang dùng', tone: 'good' },
   INACTIVE: { label: 'Ngừng dùng', tone: 'neutral' },
 };
 
-export const MASTER_STATUS_OPTIONS: readonly MepOption[] = optionsOf({
+export const MASTER_STATUS_OPTIONS: readonly Choice[] = optionsOf({
   ACTIVE: MASTER_STATUS.ACTIVE.label,
   INACTIVE: MASTER_STATUS.INACTIVE.label,
 });
@@ -26,7 +31,7 @@ export function readMasterFilter({ q, status }: Partial<Record<string, string>>)
 }
 
 /** Lựa chọn của `mep-select` từ bảng tên. */
-export function optionsOf(names: Readonly<Record<string, string>>): MepOption[] {
+export function optionsOf(names: Readonly<Record<string, string>>): Choice[] {
   return Object.entries(names).map(([value, label]) => ({ value, label }));
 }
 

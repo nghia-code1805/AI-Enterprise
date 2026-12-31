@@ -1,3 +1,4 @@
+import { optionsOf } from '@shared/records';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,7 +29,7 @@ import { Lookups } from '@shared/lookups';
 import { MepDateInput, MepField, MepLineColumn, MepLineGrid, MepLookup, MepMoney, MepSelect, MepTextInput } from '@ui';
 import { map } from 'rxjs';
 import { lineAmount } from '../common/amounts';
-import { optionsOf, RETURN_KIND } from '../common/names';
+import { RETURN_KIND } from '../common/names';
 import type { ReturnSource } from './return.store';
 
 type LineForm = FormGroup<{

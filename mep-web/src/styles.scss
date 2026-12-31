@@ -178,7 +178,11 @@ body {
   text-align: right;
 }
 
-.mep-form-total > .mep-money {
+// Số tiền nằm trong câu hoặc trong phần thông tin thì đi liền chữ; chỉ cột của bảng mới căn phải.
+.mep-form-total > .mep-money,
+.mep-facts .mep-money,
+p .mep-money,
+li .mep-money {
   display: inline;
 }
 

@@ -1,6 +1,7 @@
+import { optionsOf } from '@shared/records';
 import type { RfqStatus, SupplierCreditNoteKind, SupplierInvoiceKind } from '@api/generated';
 import { VAT_CATEGORY } from '@shared/document';
-import type { MepOption, MepTagView } from '@ui';
+import type { MepTagView } from '@ui';
 
 export const RFQ_STATUS: Readonly<Record<RfqStatus, MepTagView>> = {
   OPEN: { label: 'Đang hỏi giá', tone: 'waiting' },
@@ -26,10 +27,6 @@ export const CREDIT_KIND: Readonly<Record<SupplierCreditNoteKind, string>> = {
   RETURN: 'Trả hàng',
   ALLOWANCE: 'Giảm giá',
 };
-
-/** Lựa chọn của ô chọn từ một bảng tên. */
-export const optionsOf = (names: Readonly<Record<string, string>>): readonly MepOption[] =>
-  Object.entries(names).map(([value, label]) => ({ value, label }));
 
 export const VAT_OPTIONS = optionsOf(VAT_CATEGORY);
 

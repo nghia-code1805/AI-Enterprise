@@ -42,6 +42,8 @@ export { type MepPasteColumn, type MepPastedLine } from './paste/pasted-rows';
 export { type MepUiOptions, provideMepUi } from './provide-mep-ui';
 export { MepProblemNote } from './problem-note/mep-problem-note';
 export { MepProgress } from './progress/mep-progress';
+export { MepMasterList, type MepMasterListStore } from './record/mep-master-list';
+export { MepRecordFrame, type MepRecordFramePage } from './record/mep-record-frame';
 export { MepQuantity } from './quantity/mep-quantity';
 export {
   MepDataTable,

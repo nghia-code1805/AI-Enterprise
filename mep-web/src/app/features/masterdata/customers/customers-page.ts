@@ -1,14 +1,13 @@
+import { type MepColumn, MepMasterList } from '@ui';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { CustomerView } from '@api/generated';
-import type { MepColumn } from '@ui';
-import { MasterList } from '../common/master-list';
 import { PARTNER_STATUS, PARTNER_STATUS_OPTIONS } from '../partners/partner-status';
 import { CustomerListStore } from './customer.store';
 
 /** Danh sách khách hàng. Lọc "Chờ duyệt" là hàng chờ của người duyệt. */
 @Component({
   selector: 'mep-customers-page',
-  imports: [MasterList],
+  imports: [MepMasterList],
   providers: [CustomerListStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

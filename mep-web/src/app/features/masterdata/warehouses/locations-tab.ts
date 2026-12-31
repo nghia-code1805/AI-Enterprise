@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Router, RouterLink } from '@angular/router';
 import type { LocationView, WarehouseView } from '@api/generated';
 import { SessionStore } from '@core/session';
-import type { MasterFilter } from '../common/master-status';
+import type { MasterFilter } from '@shared/records';
 import { MasterTree, MasterTreeView } from '../common/master-tree';
 import { childLocationTypes, LOCATION_TYPE } from './warehouse-names';
 import { WarehouseLocations } from './warehouse.store';

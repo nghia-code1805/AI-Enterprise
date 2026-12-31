@@ -1,14 +1,13 @@
+import { type MepColumn, MepMasterList } from '@ui';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { CurrencyView } from '@api/generated';
-import type { MepColumn } from '@ui';
-import { MasterList } from '../common/master-list';
-import { MASTER_STATUS } from '../common/master-status';
+import { MASTER_STATUS } from '@shared/records';
 import { CurrencyListStore } from './currency.store';
 
 /** Danh sách ngoại tệ; bấm một dòng để xem và nhập tỷ giá. Đồng Việt Nam là tiền ghi sổ nên không có ở đây. */
 @Component({
   selector: 'mep-currencies-page',
-  imports: [MasterList],
+  imports: [MepMasterList],
   providers: [CurrencyListStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

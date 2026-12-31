@@ -1,6 +1,7 @@
+import { optionsOf } from '@shared/records';
 import type { InvoiceKind, PriceListStatus, SalesReturnKind } from '@api/generated';
 import { VAT_CATEGORY } from '@shared/document';
-import type { MepOption, MepTagView } from '@ui';
+import type { MepTagView } from '@ui';
 
 /** Tình trạng giao hàng của đơn bán; `CLOSED` là đơn đã đóng, không giao thêm. */
 export const DELIVERING: Readonly<Record<'NONE' | 'PARTIAL' | 'FULL' | 'CLOSED', MepTagView>> = {
@@ -24,9 +25,5 @@ export const RETURN_KIND: Readonly<Record<SalesReturnKind, string>> = {
   RETURN: 'Trả lại hàng',
   ALLOWANCE: 'Giảm giá',
 };
-
-/** Lựa chọn của ô chọn từ một bảng tên. */
-export const optionsOf = (names: Readonly<Record<string, string>>): readonly MepOption[] =>
-  Object.entries(names).map(([value, label]) => ({ value, label }));
 
 export const VAT_OPTIONS = optionsOf(VAT_CATEGORY);

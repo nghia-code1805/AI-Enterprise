@@ -1,16 +1,14 @@
+import { MepField, MepRecordFrame, MepRef, MepSelect, MepTextInput } from '@ui';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { OrgUnitCreateRequest, OrgUnitType, OrgUnitUpdateRequest, OrgUnitView } from '@api/generated';
 import { UnsavedChanges } from '@core/forms';
 import { textOrNull, trimmedLength } from '@shared/forms';
-import { MepField, MepRef, MepSelect, MepTextInput } from '@ui';
 import { map, Observable } from 'rxjs';
-import { CODE_HINT, CODE_PATTERN, TAX_CODE_PATTERN } from '../common/codes';
-import { optionsOf } from '../common/master-status';
+import { CODE_HINT, CODE_PATTERN, optionsOf, TAX_CODE_PATTERN } from '@shared/records';
 import { parentOptions } from '../common/parent-options';
-import { RecordFrame } from '../common/record-frame';
-import { MasterRecordMeta, MasterRecordPage } from '../common/record-page';
+import { MasterRecordMeta, MasterRecordPage } from '@core/records';
 import { ALLOWED_PARENTS, childTypes, hasContact, ORG_UNIT_TYPE } from './org-unit-types';
 import { OrgUnits, OrgUnitStore } from './org-unit.store';
 
@@ -20,7 +18,7 @@ import { OrgUnits, OrgUnitStore } from './org-unit.store';
  */
 @Component({
   selector: 'mep-org-unit-page',
-  imports: [ReactiveFormsModule, MepField, MepRef, MepSelect, MepTextInput, RecordFrame],
+  imports: [ReactiveFormsModule, MepField, MepRef, MepSelect, MepTextInput, MepRecordFrame],
   providers: [OrgUnits, OrgUnitStore, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

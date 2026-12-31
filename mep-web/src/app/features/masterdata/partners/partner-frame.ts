@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, viewChild } from '@angular/core';
-import { MepPageHeader, MepRef, MepTabs, MepTag, MepProblemNote } from '@ui';
-import { capitalize } from '../common/text';
+import { MepPageHeader, MepProblemNote, MepRef, MepTabs, MepTag } from '@ui';
+import { capitalize } from '@shared/records';
 import { PartnerBankTab } from './bank-tab';
 import { PartnerIdentityTab } from './identity-tab';
 import type { PartnerView } from './partner';

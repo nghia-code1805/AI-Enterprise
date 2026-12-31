@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import vn.mep.finance.PartnerBalances;
 import vn.mep.finance.events.CustomerPaymentReceived;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.AuditTrail;
@@ -80,6 +81,9 @@ public class Receipt extends DocumentEntity {
     /** Service điền khi trả ra ngoài, không phải cột. */
     @Transient
     private List<String> warnings = List.of();
+
+    @Transient
+    private Map<UUID, PartnerBalances.Source> openItems = Map.of();
 
     /** Phần đầu của phiếu khi lập hoặc sửa. */
     record Header(
@@ -269,6 +273,15 @@ public class Receipt extends DocumentEntity {
 
     void showWarnings(List<String> found) {
         this.warnings = List.copyOf(found);
+    }
+
+    /** Khoản công nợ mở mà một dòng chỉ đích danh; trống khi dòng nêu chứng từ. */
+    PartnerBalances.@Nullable Source openItemOf(ReceiptLine line) {
+        return openItems.get(line.getSettleDocId());
+    }
+
+    void showOpenItems(Map<UUID, PartnerBalances.Source> found) {
+        this.openItems = Map.copyOf(found);
     }
 
     /** Dòng theo số dòng (chỉ đọc). */

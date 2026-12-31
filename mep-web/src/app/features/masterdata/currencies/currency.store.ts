@@ -12,7 +12,7 @@ import { withIdempotencyKey } from '@core/http';
 import { PageResult, toListParams, withPagedList, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
 import { map, Observable, of, switchMap } from 'rxjs';
-import { noTransition } from '../common/master-stores';
+import { noTransition } from '@core/records';
 
 const TOPIC = 'md.currency';
 

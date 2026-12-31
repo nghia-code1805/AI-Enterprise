@@ -724,6 +724,7 @@ public class ReceiptService {
     private Receipt loaded(Receipt receipt) {
         receipt.sortedLines();
         receipt.sortedSalaryLines();
+        receipt.showOpenItems(debts.sourcesOf(debtLines(receipt)));
         receipt.showReversedBy(receipts.findByReversalOfId(receipt.requireId())
                 .map(Receipt::requireId)
                 .orElse(null));

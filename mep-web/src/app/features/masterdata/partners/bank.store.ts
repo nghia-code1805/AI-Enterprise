@@ -10,7 +10,7 @@ import type {
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withPagedList, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
-import { noTransition } from '../common/master-stores';
+import { noTransition } from '@core/records';
 import { PARTNER } from './partner';
 
 /** Tài khoản của khách hàng và của nhà cung cấp chỉ khác nhau ở id của chủ, mà màn hình không đọc tới. */

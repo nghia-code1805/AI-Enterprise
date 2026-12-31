@@ -22,7 +22,7 @@ import { decimalRange } from '@shared/forms';
 import { Lookups } from '@shared/lookups/lookups';
 import { Notifier } from '@shared/notify/notifier';
 import { MepDecimalInput, MepField, MepLookup, MepRef, MepTag } from '@ui';
-import { MASTER_STATUS } from '../common/master-status';
+import { MASTER_STATUS } from '@shared/records';
 import { ItemConversions } from './item-rows';
 
 /**

@@ -280,7 +280,8 @@ class PayrollPaymentRules {
         }
     }
 
-    private UUID legalEntity(UUID orgUnitId) {
+    /** @throws BusinessException {@code REFERENCE_INVALID} khi đơn vị không thuộc pháp nhân nào */
+    UUID legalEntity(UUID orgUnitId) {
         return masterData
                 .legalEntityOf(orgUnitId)
                 .map(LegalEntityInfo::orgUnitId)

@@ -25,7 +25,7 @@ import type { Observable } from 'rxjs';
 import { ChangeDecider } from './change-decider';
 import { ChangeList, ChangeRow } from './change-list';
 import { IdentityChangesStore } from './changes.store';
-import { TAX_CODE_HINT, TAX_CODE_PATTERN } from '../common/codes';
+import { TAX_CODE_HINT, TAX_CODE_PATTERN } from '@shared/records';
 import { PARTNER, PartnerView } from './partner';
 
 const NONE = '(không có)';

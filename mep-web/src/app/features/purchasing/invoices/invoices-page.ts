@@ -1,10 +1,11 @@
+import { optionsOf } from '@shared/records';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { SessionStore } from '@core/session';
 import { Lookups } from '@shared/lookups';
 import { MepColumn, MepDocumentList, MepLookup, MepPageHeader, MepSelect, MepTab, MepTabs } from '@ui';
-import { INVOICE_KIND, optionsOf } from '../common/names';
+import { INVOICE_KIND } from '../common/names';
 import { AwaitingInvoices } from './awaiting-invoices';
 import { InvoiceListStore, InvoiceRow } from './invoice.store';
 

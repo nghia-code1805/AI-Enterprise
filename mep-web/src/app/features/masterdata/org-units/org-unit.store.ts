@@ -4,8 +4,8 @@ import type { OrgUnitCreateRequest, OrgUnitUpdateRequest, OrgUnitView, PageResul
 import { withIdempotencyKey } from '@core/http';
 import { AllRows, allRows, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
-import type { MasterFilter } from '../common/master-status';
-import { noTransition } from '../common/master-stores';
+import type { MasterFilter } from '@shared/records';
+import { noTransition } from '@core/records';
 
 const TOPIC = 'md.org_unit';
 

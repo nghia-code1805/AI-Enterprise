@@ -18,7 +18,7 @@ import { ApiError } from '@core/errors';
 import { focusFirstError, showFormErrors, UnsavedChanges } from '@core/forms';
 import { decimalRange, textOrNull, trimmedLength } from '@shared/forms';
 import { MepDecimalInput, MepField, MepOption, MepSelect, MepTextInput } from '@ui';
-import { CODE_HINT, CODE_PATTERN, TAX_CODE_HINT, TAX_CODE_PATTERN } from '../common/codes';
+import { CODE_HINT, CODE_PATTERN, TAX_CODE_HINT, TAX_CODE_PATTERN } from '@shared/records';
 import { RATINGS } from './partner-status';
 import { PARTNER, PartnerView } from './partner';
 

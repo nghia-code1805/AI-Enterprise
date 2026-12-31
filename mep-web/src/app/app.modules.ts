@@ -43,7 +43,17 @@ export const MODULE_CATALOG = [
     ],
   },
   { code: 'accounting', label: 'Kế toán', icon: 'pi pi-calculator', phase: 1 },
-  { code: 'finance', label: 'Tài chính', icon: 'pi pi-wallet', phase: 1 },
+  {
+    code: 'finance',
+    label: 'Tài chính',
+    icon: 'pi pi-wallet',
+    phase: 1,
+    pages: [
+      { path: 'cash-accounts', label: 'Quỹ', permission: 'finance.cash-account:read' },
+      { path: 'receipts', label: 'Phiếu thu', permission: 'finance.receipt:read' },
+      { path: 'payments', label: 'Phiếu chi', permission: 'finance.payment:read' },
+    ],
+  },
   {
     code: 'sales',
     label: 'Bán hàng',

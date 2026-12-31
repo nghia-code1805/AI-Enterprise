@@ -1,19 +1,17 @@
+import { MepField, MepRecordFrame, MepSelect, MepTextInput } from '@ui';
 import { ChangeDetectionStrategy, Component, inject, numberAttribute, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { UomCreateRequest, UomUpdateRequest, UomView } from '@api/generated';
 import { UnsavedChanges } from '@core/forms';
 import { trimmedLength } from '@shared/forms';
-import { MepField, MepSelect, MepTextInput } from '@ui';
-import { CODE_HINT, CODE_WITH_SLASH_PATTERN } from '../common/codes';
-import { optionsOf } from '../common/master-status';
-import { RecordFrame } from '../common/record-frame';
-import { MasterRecordMeta, MasterRecordPage } from '../common/record-page';
+import { CODE_HINT, CODE_WITH_SLASH_PATTERN, optionsOf } from '@shared/records';
+import { MasterRecordMeta, MasterRecordPage } from '@core/records';
 import { UomStore } from './uom.store';
 
 /** Lập mới và chi tiết đơn vị tính. */
 @Component({
   selector: 'mep-uom-page',
-  imports: [ReactiveFormsModule, MepField, MepSelect, MepTextInput, RecordFrame],
+  imports: [ReactiveFormsModule, MepField, MepSelect, MepTextInput, MepRecordFrame],
   providers: [UomStore, UnsavedChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

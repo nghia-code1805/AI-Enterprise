@@ -4,8 +4,8 @@ import type { PageResultUomView, UomCreateRequest, UomUpdateRequest, UomView } f
 import { withIdempotencyKey } from '@core/http';
 import { toListParams, withPagedList, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
-import { MasterFilter } from '../common/master-status';
-import { MASTER_LIST_URL, noTransition } from '../common/master-stores';
+import { MasterFilter } from '@shared/records';
+import { MASTER_LIST_URL, noTransition } from '@core/records';
 
 const TOPIC = 'md.uom';
 

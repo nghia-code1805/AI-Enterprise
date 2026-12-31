@@ -27,6 +27,8 @@ describe('@ui (index.ts): API công khai của mep-ui', () => {
         'MepFieldError',
         'MepLifecycleActions',
         'MepLookup',
+        'MepMasterList',
+        'MepRecordFrame',
         'MepMoney',
         'MepNavMenu',
         'MepNotifyHost',

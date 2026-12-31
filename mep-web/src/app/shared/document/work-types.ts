@@ -72,8 +72,8 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   // Không phải chứng từ duyệt, nhưng là nguồn của phiếu xuất phụ tùng.
   MAINTENANCE_ORDER: { label: 'Phiếu bảo trì' },
   // Tài chính
-  RECEIPT: { label: 'Phiếu thu' },
-  PAYMENT: { label: 'Phiếu chi' },
+  RECEIPT: { label: 'Phiếu thu', link: ({ id }) => ({ path: `/finance/receipts/${id}` }) },
+  PAYMENT: { label: 'Phiếu chi', link: ({ id }) => ({ path: `/finance/payments/${id}` }) },
   // Kế toán
   JOURNAL_VOUCHER: { label: 'Phiếu kế toán' },
   NETTING_VOUCHER: { label: 'Bù trừ công nợ' },

@@ -3,7 +3,9 @@ package vn.mep.accounting.internal.openitem;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -73,6 +75,29 @@ class OpenItemPartnerBalances implements PartnerBalances {
                         .param("id", latest)
                         .query(Boolean.class)
                         .single());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, Source> sourcesOf(Collection<UUID> openItemIds) {
+        if (openItemIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Source> found = new HashMap<>();
+        jdbc.sql("""
+                        select id, source_doc_type, source_doc_id, source_doc_no, doc_date, due_date
+                        from acc.open_item where id = any (:ids)
+                        """).param("ids", openItemIds.toArray(UUID[]::new)).query(rs -> {
+            found.put(
+                    rs.getObject("id", UUID.class),
+                    new Source(
+                            rs.getString("source_doc_type"),
+                            rs.getObject("source_doc_id", UUID.class),
+                            rs.getString("source_doc_no"),
+                            rs.getObject("doc_date", LocalDate.class),
+                            rs.getObject("due_date", LocalDate.class)));
+        });
+        return found;
     }
 
     private JdbcClient.StatementSpec bound(Side side, UUID partnerId, String select, String rest) {

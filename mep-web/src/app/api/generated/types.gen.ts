@@ -4854,6 +4854,7 @@ export type PaymentKind = 'SUPPLIER' | 'SALARY' | 'SALARY_ADVANCE' | 'INSURANCE'
 export type PaymentLineView = {
     amount: string;
     lineNo: number;
+    openItem: SettledItemView | null;
     settleDocId: string;
     settleDocType: string;
 };
@@ -5884,6 +5885,7 @@ export type ReceiptLineState = 'AWAITING_RETURN' | 'AWAITING_INVOICE' | 'AWAITIN
 export type ReceiptLineView = {
     amount: string;
     lineNo: number;
+    openItem: SettledItemView | null;
     settleDocId: string;
     settleDocType: string;
 };
@@ -6931,6 +6933,14 @@ export type SettingView = {
     key: string;
     value: string;
     version: number | null;
+};
+
+export type SettledItemView = {
+    docDate: string;
+    docNo: string | null;
+    dueDate: string | null;
+    sourceDocId: string;
+    sourceDocType: string;
 };
 
 export type ShiftAssignmentCreateRequest = {

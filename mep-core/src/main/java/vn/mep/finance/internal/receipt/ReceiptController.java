@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.finance.internal.OpenDebtView;
+import vn.mep.finance.internal.SettledItemView;
 import vn.mep.hr.SalaryReturn;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.DocumentStatus;
@@ -238,7 +239,11 @@ public class ReceiptController {
                 receipt.getBankRef(),
                 receipt.sortedLines().stream()
                         .map(line -> new ReceiptLineView(
-                                line.getLineNo(), line.getSettleDocType(), line.getSettleDocId(), line.getAmount()))
+                                line.getLineNo(),
+                                line.getSettleDocType(),
+                                line.getSettleDocId(),
+                                line.getAmount(),
+                                SettledItemView.of(receipt.openItemOf(line))))
                         .toList(),
                 receipt.sortedSalaryLines().stream()
                         .map(line -> new ReceiptSalaryLineView(
@@ -308,7 +313,13 @@ public class ReceiptController {
             @Nullable UUID reversedById,
             long version) {}
 
-    public record ReceiptLineView(int lineNo, String settleDocType, UUID settleDocId, BigDecimal amount) {}
+    /** {@code openItem} có khi {@code settleDocType} là {@code OPEN_ITEM}. */
+    public record ReceiptLineView(
+            int lineNo,
+            String settleDocType,
+            UUID settleDocId,
+            BigDecimal amount,
+            @Nullable SettledItemView openItem) {}
 
     /** Một khoản lương bị trả lại; {@code accountSuffix} là bốn số cuối tài khoản nhận. */
     public record ReceiptSalaryLineView(
