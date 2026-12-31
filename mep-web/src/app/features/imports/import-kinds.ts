@@ -24,6 +24,7 @@ const OPENING_BALANCE: ImportKindInfo = {
   group: 'Dữ liệu đầu kỳ',
   permissions: ['accounting.opening-balance:create'],
   note: 'Cần có chứng từ số dư đầu kỳ còn ở Nháp. Các dòng của tệp thay toàn bộ phần này của chứng từ.',
+  result: { path: '/accounting/opening-balance', label: 'Về số dư đầu kỳ' },
 };
 
 /**

@@ -15,7 +15,9 @@ export type LabelKind =
   | 'CUSTOMER'
   | 'SUPPLIER'
   | 'EMPLOYEE'
-  | 'DOCUMENT';
+  | 'DOCUMENT'
+  | 'FIXED_ASSET'
+  | 'DEFERRED_EXPENSE';
 
 /** `undefined`: đang tra; `null`: không có, hoặc tra lỗi. */
 export type LabelLookup = EntityLabel | null | undefined;

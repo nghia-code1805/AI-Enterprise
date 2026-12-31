@@ -369,6 +369,34 @@ describe('withDocument', () => {
       expect(store.etag()).toBe('"4"');
     });
 
+    it('tải ngầm: cùng phiên bản thì giữ lý do lõi vừa từ chối, bản đã đổi thì xóa', () => {
+      topic = 'vouchers';
+      const store = create();
+      open(store);
+      store.save({ note: 'sửa' });
+      const failure = problem(422, 'MEP-API-VALIDATION');
+      http.expectOne(`${BASE}/api/vouchers/v1`).flush(failure.body, failure.init);
+      updates.listeners.get('vouchers')?.changed(['v1']);
+      http.expectOne(`${BASE}/api/vouchers/v1`).flush(voucher(), { headers: { ETag: '"3"' } });
+      expect(store.error()?.code).toBe('MEP-API-VALIDATION');
+      updates.listeners.get('vouchers')?.changed(['v1']);
+      http.expectOne(`${BASE}/api/vouchers/v1`).flush(voucher(), { headers: { ETag: '"4"' } });
+      expect(store.error()).toBeNull();
+    });
+
+    it('lỗi của lần tải trước hết khi tải ngầm được, dù phiên bản không đổi', () => {
+      topic = 'vouchers';
+      const store = create();
+      open(store);
+      const failure = problem(503, 'MEP-API-BUSY');
+      updates.listeners.get('vouchers')?.changed(['v1']);
+      http.expectOne(`${BASE}/api/vouchers/v1`).flush(failure.body, failure.init);
+      expect(store.error()?.code).toBe('MEP-API-BUSY');
+      updates.listeners.get('vouchers')?.changed(['v1']);
+      http.expectOne(`${BASE}/api/vouchers/v1`).flush(voucher(), { headers: { ETag: '"3"' } });
+      expect(store.error()).toBeNull();
+    });
+
     it('Thử lại giữ If-Match của lần bấm dù kho đã nhận ETag mới giữa chừng; lệch thì 409 và không ghi đè', () => {
       topic = 'vouchers';
       notifier.confirmConflict = vi.fn(() => of('cancel' as const));

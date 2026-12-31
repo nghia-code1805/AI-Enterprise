@@ -136,6 +136,15 @@ class AssetDisposalIT extends AssetCardTestSupport {
                 .containsExactly(
                         "2141 N 45000000", "1381 N 15000000", "6277 N 18000000", "211 C 60000000", "242 C 18000000");
         assertThat(maker(c, get("/api/deferred-expenses/" + c1)).text("status")).isEqualTo("ENDED");
+        // Dòng của chứng từ chỉ có id: màn hình tra mã, tên của hai loại thẻ ở nhãn dùng chung.
+        assertThat(maker(c, get("/api/labels/DEFERRED_EXPENSE").param("ids", c1.toString()))
+                        .body()
+                        .toString())
+                .contains("\"code\":\"C1\"", "\"inactive\":true");
+        assertThat(maker(c, get("/api/labels/FIXED_ASSET").param("ids", m5.toString()))
+                        .body()
+                        .toString())
+                .contains("\"code\":\"M5\"", "\"inactive\":true");
         cardsMatchTheLedger(c);
         // Bảng phân bổ tháng 6 không còn thẻ nào đến hạn.
         assertThat(maker(c, postJson(ALLOCATIONS, month(c, 6))).text("code")).isEqualTo("MEP-ACC-ALLOCATION-INVALID");

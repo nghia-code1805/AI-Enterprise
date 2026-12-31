@@ -6017,6 +6017,19 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "sourceDocId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sourceDocType" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DeferredExpenseStatus"
           },
@@ -6045,6 +6058,8 @@
           "periods",
           "recognitionId",
           "remainingAmount",
+          "sourceDocId",
+          "sourceDocType",
           "status",
           "totalAmount",
           "version"

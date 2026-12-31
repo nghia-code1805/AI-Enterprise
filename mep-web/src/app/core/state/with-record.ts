@@ -117,7 +117,7 @@ interface LoadRequest {
  * - 409 `MEP-API-CONFLICT`: `conflict = true`; hộp thoại "đã bị người khác sửa", chọn tải lại thì `reload()` (xóa
  *   `conflict`); không tự ghi đè. Cho tới khi tải lại, `idle` sai và change feed không tải ngầm.
  * - Mã `…-INVALID-STATE`: hiện thông báo rồi tải lại bản ghi (một lần).
- * - Lỗi khác: chỉ `error` và thông báo, không tải lại.
+ * - Lỗi khác: chỉ `error` và thông báo, không tải lại. Tải ngầm về đúng phiên bản đang giữ thì `error` ở lại.
  *
  * **Đang sửa thì không đổi bản đang giữ.** Màn hình gọi `beginEdit()` khi mở form và `endEdit()` khi đóng. Trong lúc đó change feed
  * không tải lại: nếu tải, `etag` mới sẽ được gửi kèm nội dung người dùng gõ trên bản cũ và lõi không còn cách nào biết là đang ghi
@@ -166,6 +166,15 @@ export function withRecord<T extends { id: string }, C, A extends string, N = C>
       /** Tăng mỗi khi mở bản ghi khác: phản hồi ghi của "thế hệ" trước bị bỏ. */
       let epoch = 0;
       let lastCommand: Posted<T> | null = null;
+      /** Lỗi của lần tải gần nhất; lỗi khác ở `error` là của một thao tác của người dùng. */
+      let loadError: ApiError | null = null;
+
+      /**
+       * Tải ngầm về đúng bản đang giữ (change feed báo lại một thay đổi đã có trên màn hình) thì lý do lõi vừa từ chối vẫn còn đúng và
+       * người dùng có thể đang đọc: giữ lại. Bản đã đổi thì lý do đó có thể hết đúng, nên xóa.
+       */
+      const errorAfterLoad = (silent: boolean, etag: string): ApiError | null =>
+        silent && etag === store.etag() && store.error() !== loadError ? store.error() : null;
 
       const loads = rxMethod<LoadRequest | null>(
         pipe(
@@ -178,11 +187,13 @@ export function withRecord<T extends { id: string }, C, A extends string, N = C>
             return defer(() => config.load(id)).pipe(
               tap((result) => {
                 if (store._id() === id) {
+                  const error = errorAfterLoad(silent, result.etag);
+                  loadError = null;
                   patchState(store, {
                     doc: result.body,
                     etag: result.etag,
                     loading: false,
-                    error: null,
+                    error,
                     conflict: false,
                     _missedChange: false,
                   });
@@ -191,6 +202,7 @@ export function withRecord<T extends { id: string }, C, A extends string, N = C>
               catchError((error: unknown) => {
                 if (store._id() === id) {
                   const apiError = toStoreError(error);
+                  loadError = apiError;
                   patchState(store, { loading: false, error: apiError });
                   if (!silent) {
                     const again = (): void => {

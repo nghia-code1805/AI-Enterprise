@@ -2,6 +2,8 @@ import { Routes } from '@angular/router';
 import { unsavedChangesGuard } from '@core/forms';
 import { requirePermission, requirePermissionEverywhere } from '@core/session';
 import { AccountingHome } from './accounting-home';
+import { ASSET_META, CARD, EXPENSE_META } from './cards/card';
+import { AssetCardApi, CardApi, ExpenseCardApi } from './cards/card-api';
 
 /** Route con của phân hệ Kế toán (nạp lazy từ `app.routes.ts`). */
 export const ACCOUNTING_ROUTES: Routes = [
@@ -81,6 +83,153 @@ export const ACCOUNTING_ROUTES: Routes = [
         canDeactivate: [unsavedChangesGuard],
         data: { breadcrumb: 'Chi tiết' },
         loadComponent: () => import('./nettings/netting-page').then((m) => m.NettingPage),
+      },
+    ],
+  },
+  {
+    path: 'fixed-assets',
+    canMatch: [
+      requirePermission(
+        'accounting.fixed-asset:read',
+        'accounting.asset-acquisition:read',
+        'accounting.asset-disposal:read',
+      ),
+    ],
+    data: { breadcrumb: 'Tài sản cố định' },
+    providers: [
+      { provide: CARD, useValue: ASSET_META },
+      { provide: CardApi, useClass: AssetCardApi },
+    ],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canMatch: [requirePermission('accounting.fixed-asset:read')],
+        loadComponent: () => import('./cards/cards-page').then((m) => m.CardsPage),
+      },
+      {
+        path: 'acquisitions',
+        canMatch: [requirePermission('accounting.asset-acquisition:read')],
+        data: { breadcrumb: 'Ghi tăng' },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./cards/sources-page').then((m) => m.SourcesPage),
+          },
+          {
+            path: 'new',
+            canMatch: [requirePermission('accounting.asset-acquisition:create')],
+            canDeactivate: [unsavedChangesGuard],
+            data: { breadcrumb: 'Lập mới' },
+            loadComponent: () => import('./cards/source-new-page').then((m) => m.SourceNewPage),
+          },
+          {
+            path: ':id',
+            canDeactivate: [unsavedChangesGuard],
+            data: { breadcrumb: 'Chi tiết' },
+            loadComponent: () => import('./cards/source-page').then((m) => m.SourcePage),
+          },
+        ],
+      },
+      {
+        path: 'disposals',
+        canMatch: [requirePermission('accounting.asset-disposal:read')],
+        data: { breadcrumb: 'Ghi giảm' },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./disposals/disposals-page').then((m) => m.DisposalsPage),
+          },
+          {
+            path: 'new',
+            canMatch: [requirePermission('accounting.asset-disposal:create')],
+            canDeactivate: [unsavedChangesGuard],
+            data: { breadcrumb: 'Lập mới' },
+            loadComponent: () => import('./disposals/disposal-new-page').then((m) => m.DisposalNewPage),
+          },
+          {
+            path: ':id',
+            canDeactivate: [unsavedChangesGuard],
+            data: { breadcrumb: 'Chi tiết' },
+            loadComponent: () => import('./disposals/disposal-page').then((m) => m.DisposalPage),
+          },
+        ],
+      },
+      {
+        path: ':id',
+        canMatch: [requirePermission('accounting.fixed-asset:read')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./cards/card-page').then((m) => m.CardPage),
+      },
+    ],
+  },
+  {
+    path: 'deferred-expenses',
+    canMatch: [requirePermission('accounting.deferred-expense:read', 'accounting.expense-recognition:read')],
+    data: { breadcrumb: 'Chi phí chờ phân bổ' },
+    providers: [
+      { provide: CARD, useValue: EXPENSE_META },
+      { provide: CardApi, useClass: ExpenseCardApi },
+    ],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canMatch: [requirePermission('accounting.deferred-expense:read')],
+        loadComponent: () => import('./cards/cards-page').then((m) => m.CardsPage),
+      },
+      {
+        path: 'recognitions',
+        canMatch: [requirePermission('accounting.expense-recognition:read')],
+        data: { breadcrumb: 'Ghi nhận' },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./cards/sources-page').then((m) => m.SourcesPage),
+          },
+          {
+            path: 'new',
+            canMatch: [requirePermission('accounting.expense-recognition:create')],
+            canDeactivate: [unsavedChangesGuard],
+            data: { breadcrumb: 'Lập mới' },
+            loadComponent: () => import('./cards/source-new-page').then((m) => m.SourceNewPage),
+          },
+          {
+            path: ':id',
+            canDeactivate: [unsavedChangesGuard],
+            data: { breadcrumb: 'Chi tiết' },
+            loadComponent: () => import('./cards/source-page').then((m) => m.SourcePage),
+          },
+        ],
+      },
+      {
+        path: ':id',
+        canMatch: [requirePermission('accounting.deferred-expense:read')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./cards/card-page').then((m) => m.CardPage),
+      },
+    ],
+  },
+  {
+    path: 'opening-balance',
+    canMatch: [requirePermissionEverywhere('accounting.opening-balance:read')],
+    data: { breadcrumb: 'Số dư đầu kỳ' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () => import('./opening/opening-page').then((m) => m.OpeningPage),
+      },
+      {
+        path: ':id',
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./opening/opening-balance-page').then((m) => m.OpeningBalancePage),
       },
     ],
   },

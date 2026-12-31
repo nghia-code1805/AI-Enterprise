@@ -86,8 +86,8 @@ export class OpenItemChoice {
         { emitEvent: false },
       );
     }
-    this.array.updateValueAndValidity({ emitEvent: false });
-    this.count();
+    // Báo một lần khi đã đủ dòng: lưới vẽ lại và tổng tính lại theo sự kiện này.
+    this.array.updateValueAndValidity();
   }
 
   /** Các khoản đang tích, đúng dạng thân gửi lõi. `before` là số dòng của bên kia đứng trước trong cùng thân. */

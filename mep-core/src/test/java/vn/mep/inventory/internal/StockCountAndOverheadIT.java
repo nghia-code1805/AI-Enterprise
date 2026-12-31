@@ -214,7 +214,7 @@ class StockCountAndOverheadIT {
     }
 
     @Test
-    void issuingToolsThrough242CreatesTheAllocationCardWithTheEntryAndCannotBeReversed() {
+    void issuingToolsThrough242CreatesTheAllocationCardWithTheEntryAndCannotBeReversed() throws Exception {
         Company c = company("CC", true);
         postMove(c, opening(c, c.tool(), "10", "1200000"));
         OverheadUse use = new OverheadUse("242", c.expenseOrg(), 12, LocalDate.of(2026, 7, 1), "6423");
@@ -232,6 +232,12 @@ class StockCountAndOverheadIT {
             assertThat((BigDecimal) card.get("total_amount")).isEqualByComparingTo("2400000");
             assertThat(card.get("periods")).isEqualTo(12);
         });
+        mvc.perform(get("/api/deferred-expenses")
+                        .with(authentication(
+                                TestPrincipals.user(c.tenant(), c.keeper(), "accounting.deferred-expense:read"))))
+                .andExpect(jsonPath("$.items[0].sourceDocType").value("STOCK_ISSUE"))
+                .andExpect(jsonPath("$.items[0].sourceDocId")
+                        .value(issue.requireId().toString()));
 
         assertThatThrownBy(() -> as(c, c.keeper(), () -> moves.reverse(issue.requireId(), DAY, "Nhầm"), KEEPER))
                 .satisfies(e -> assertCode(e, InventoryErrorCode.NOT_REVERSIBLE));

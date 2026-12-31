@@ -88,6 +88,8 @@ public class DeferredExpenseController {
                 card.getPeriods(),
                 card.getAllocationStart(),
                 card.getRecognitionId(),
+                card.getSourceDocType(),
+                card.getSourceDocId(),
                 card.getStatus(),
                 card.getEndedOn(),
                 card.getDisposalId(),
@@ -102,6 +104,7 @@ public class DeferredExpenseController {
             @NotNull UUID orgUnitId,
             @NotBlank @Size(max = 20) String expenseAccount) {}
 
+    /** Nguồn của thẻ: chứng từ ghi nhận, hoặc {@code sourceDoc…} (phiếu xuất dùng chung); trống cả hai là thẻ nhập đầu kỳ. */
     public record DeferredExpenseView(
             UUID id,
             String code,
@@ -115,6 +118,8 @@ public class DeferredExpenseController {
             int periods,
             LocalDate allocationStart,
             @Nullable UUID recognitionId,
+            @Nullable String sourceDocType,
+            @Nullable UUID sourceDocId,
             DeferredExpenseStatus status,
             @Nullable LocalDate endedOn,
             @Nullable UUID disposalId,

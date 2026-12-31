@@ -1322,6 +1322,8 @@ export type DeferredExpenseView = {
     periods: number;
     recognitionId: string | null;
     remainingAmount: string;
+    sourceDocId: string | null;
+    sourceDocType: string | null;
     status: DeferredExpenseStatus;
     totalAmount: string;
     version: number;

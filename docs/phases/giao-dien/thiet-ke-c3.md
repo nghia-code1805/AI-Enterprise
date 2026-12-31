@@ -73,6 +73,9 @@ Mỗi phần một commit.
 | LO-63 | Phiếu kế toán chọn được lệnh sản xuất cho dòng 154, 621, 622, 627 nhưng danh sách lệnh không tìm theo chữ, và vai trò mẫu Kế toán viên không xem được lệnh (tìm ra ở 2b) | Thêm `q` cho `GET /api/production-orders`; vai trò mẫu có `manufacturing.order:read` |
 | LO-64 | Dòng của chứng từ bù trừ và của lần khớp công nợ chỉ có id của khoản: người duyệt không biết đang bù trừ hóa đơn nào (tìm ra ở 2b) | Dòng kèm loại, số, ngày, hạn của chứng từ gốc (`openItem`) |
 | LO-65 | Lý do hạch toán lỗi có chỗ nêu id của chứng từ, không nêu lỗi nằm ở dòng nào (tìm ra ở 2b) | Câu lỗi nêu số dòng, không nêu id |
+| LO-66 | Dòng của chứng từ ghi giảm chỉ có id của thẻ: người duyệt không biết đang ghi giảm tài sản nào (tìm ra ở 2c) | Tra tên dùng chung có thêm hai loại `FIXED_ASSET`, `DEFERRED_EXPENSE` |
+| LO-67 | Thẻ 242 sinh từ phiếu xuất dùng chung không cho biết phiếu nào (tìm ra ở 2c) | `GET /api/deferred-expenses` trả thêm `sourceDocType`, `sourceDocId` |
+| LO-68 | Mẫu tệp nhập tài sản đầu kỳ ghi ví dụ tài khoản `2112`, số hiệu không có trong danh mục TT99, làm theo mẫu là bị từ chối (tìm ra ở 2c) | Ví dụ đổi thành `211` |
 
 ## 4. Luật mới ở lõi
 

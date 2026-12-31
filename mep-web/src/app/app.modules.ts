@@ -51,11 +51,19 @@ export const MODULE_CATALOG = [
       { path: 'journal-vouchers', label: 'Phiếu kế toán', permission: 'accounting.journal:read' },
       { path: 'open-items', label: 'Công nợ', permission: 'accounting.open-item:read' },
       { path: 'nettings', label: 'Bù trừ công nợ', permission: 'accounting.netting:read' },
+      { path: 'fixed-assets', label: 'Tài sản cố định', permission: 'accounting.fixed-asset:read' },
+      { path: 'deferred-expenses', label: 'Chi phí chờ phân bổ', permission: 'accounting.deferred-expense:read' },
       { path: 'posting-events', label: 'Hạch toán lỗi', permission: 'accounting.posting-event:read' },
       // Phiếu kế toán xem được theo đơn vị; sổ cái là của cả doanh nghiệp.
       { path: 'entries', label: 'Sổ cái', permission: 'accounting.journal:read', wholeTenant: true },
       { path: 'accounts', label: 'Hệ thống tài khoản', permission: 'accounting.account:read' },
       { path: 'posting-rules', label: 'Quy tắc hạch toán', permission: 'accounting.posting-rule:read' },
+      {
+        path: 'opening-balance',
+        label: 'Số dư đầu kỳ',
+        permission: 'accounting.opening-balance:read',
+        wholeTenant: true,
+      },
     ],
   },
   {

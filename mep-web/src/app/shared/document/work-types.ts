@@ -77,10 +77,19 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   // Kế toán
   JOURNAL_VOUCHER: { label: 'Phiếu kế toán', link: ({ id }) => ({ path: `/accounting/journal-vouchers/${id}` }) },
   NETTING_VOUCHER: { label: 'Bù trừ công nợ', link: ({ id }) => ({ path: `/accounting/nettings/${id}` }) },
-  ASSET_ACQUISITION: { label: 'Ghi tăng tài sản cố định' },
+  ASSET_ACQUISITION: {
+    label: 'Ghi tăng tài sản cố định',
+    link: ({ id }) => ({ path: `/accounting/fixed-assets/acquisitions/${id}` }),
+  },
   DEPRECIATION_RUN: { label: 'Khấu hao tháng' },
-  ASSET_DISPOSAL: { label: 'Ghi giảm tài sản' },
-  DEFERRED_EXPENSE_RECOGNITION: { label: 'Ghi nhận chi phí chờ phân bổ' },
+  ASSET_DISPOSAL: {
+    label: 'Ghi giảm tài sản',
+    link: ({ id }) => ({ path: `/accounting/fixed-assets/disposals/${id}` }),
+  },
+  DEFERRED_EXPENSE_RECOGNITION: {
+    label: 'Ghi nhận chi phí chờ phân bổ',
+    link: ({ id }) => ({ path: `/accounting/deferred-expenses/recognitions/${id}` }),
+  },
   ALLOCATION_RUN: { label: 'Phân bổ chi phí tháng' },
   VAT_DEDUCTION_RUN: { label: 'Khấu trừ thuế GTGT' },
   FX_REVALUATION_RUN: { label: 'Đánh giá lại ngoại tệ' },
@@ -90,7 +99,7 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   COSTING_RUN: { label: 'Giá thành tháng' },
   // Không phải chứng từ duyệt: bút toán chia lại chênh lệch giá mà lõi ghi khi đảo hóa đơn mua.
   PURCHASE_REVALUATION: { label: 'Chia lại chênh lệch giá mua' },
-  OPENING_BALANCE: { label: 'Số dư đầu kỳ' },
+  OPENING_BALANCE: { label: 'Số dư đầu kỳ', link: ({ id }) => ({ path: `/accounting/opening-balance/${id}` }) },
   // Sản xuất, chất lượng
   PRODUCTION_ORDER: { label: 'Lệnh sản xuất' },
   OPERATION_REPORT: { label: 'Phiếu báo công đoạn' },

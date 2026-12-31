@@ -84,7 +84,13 @@ Mẫu dữ liệu chủ: `features/masterdata/suppliers/` trên nền `partners/
 - **Kế toán** (`features/accounting`): khối "Bút toán" của một chứng từ là `mep-document-entries` với `DocumentDesk.entries` (tự tải khi chứng từ đã ghi sổ và người xem đọc
   được sổ cái ở toàn doanh nghiệp). Khớp công nợ và bù trừ dùng chung `OpenItemChoice` (`common/open-item-choice.ts`). Bộ lọc đổi thì ghi lên địa chỉ qua `changeFilter`
   (`common/filters.ts`). Tên của mã sự kiện ở `common/names.ts`; `scripts/event-names.test.mjs` đỏ khi lõi có mã mới mà bảng này chưa có.
+- **Thẻ tài sản và thẻ chi phí 242** (`features/accounting/cards`): hai loại cùng khuôn nên dùng chung trang, form và kho; phần khác nhau chỉ ở `CardMeta` (token `CARD`, cấp ở
+  route) và `CardApi` (đổi tên trường của lõi về tên chung). Trang danh sách của một mục hiện các danh sách anh em bằng `mep-card-tabs`. Ghi giảm (`disposals`) dùng cho cả hai loại;
+  số tiền của dòng luôn do lõi tính, form chỉ chọn thẻ.
+- **Lý do lõi từ chối ở lại trên trang:** `store.error()` của `withRecord`, `withDocument` còn đó khi change feed tải lại đúng phiên bản đang xem, và mất khi bản ghi đã đổi. Trang chứng từ
+  có thể bị từ chối lúc trình, duyệt vì nhiều lý do thì hiện `mep-problem-note` lúc xem, đừng chỉ dựa vào thông báo nổi.
 - **Lưới dòng:** cột `lookup` cần nguồn gợi ý khác nhau theo dòng thì khai `forLine`; bảng quá nhiều cột thì bật `keepWidths` để cuộn ngang thay vì ép cột.
+  Thay cả bộ dòng của một `FormArray` thì phải phát sự kiện một lần (`updateValueAndValidity()`, không `emitEvent: false`): lưới vẽ lại theo sự kiện, im lặng thì còn dòng cũ.
   Trang chi tiết quay về một thẻ của danh sách thì truyền `backQuery` cho `mep-page-header`.
 - **e2e cần sổ sách trống hoặc đăng nhập hai lớp** thì dựng doanh nghiệp riêng bằng `createOwnCompany` (`e2e/own-company.ts`): mọi người có OTP, `stepUp` bấm
   nút cần hai lớp (không làm gì khi stack tắt hai lớp, tức là mặc định; `MEP_E2E_MFA=true` thì bật), `importCsv` nhập tệp đầu kỳ.

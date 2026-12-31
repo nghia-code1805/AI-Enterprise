@@ -19,7 +19,7 @@ class OpeningAssetImportTarget extends OpeningImportTarget<OpeningBalance.Asset>
             new ImportColumn("code", true, "Mã thẻ, duy nhất, tối đa 30 ký tự", "TS-001"),
             new ImportColumn("name", true, "Tên tài sản, tối đa 200 ký tự", "Máy cưa CNC"),
             new ImportColumn("org_unit_code", true, "Mã đơn vị (bộ phận) sử dụng", "XUONG-1"),
-            new ImportColumn("asset_account", true, "Tài khoản nguyên giá 211… hoặc 213…", "2112"),
+            new ImportColumn("asset_account", true, "Tài khoản nguyên giá 211… hoặc 213…", "211"),
             new ImportColumn("accumulated_account", true, "Tài khoản hao mòn 214…", "2141"),
             new ImportColumn("expense_account", true, "Tài khoản chi phí khấu hao 627…, 641…, 642…", "6274"),
             new ImportColumn("original_cost", true, "Nguyên giá, số VND nguyên", "600000000"),

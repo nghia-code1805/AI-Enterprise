@@ -149,7 +149,12 @@ describe('màn hình công nợ', () => {
       });
       await screen.reply(sent, { clearing: clearing(), lines: clearingLines }, 1, 201);
       expect(screen.notifier.infos).toEqual(['Đã khớp công nợ']);
-      expect(screen.pending('/api/open-items')).toHaveLength(1);
+      // Bảng phải theo số còn mở mới, không giữ số trước khi khớp.
+      await screen.reply(screen.request('GET', '/api/open-items'), pageOf([openItem({ openAmount: '2000000' })]));
+      expect(screen.text('mep-open-item-table')).toContain('2.000.000');
+      expect(screen.text('mep-open-item-table')).not.toContain('3.000.000');
+      expect(checks()).toHaveLength(1);
+      expect(checks()[0]?.checked).toBe(false);
     });
 
     it('lõi từ chối thì nêu lý do ngay trên trang', async () => {
