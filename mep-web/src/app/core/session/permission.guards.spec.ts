@@ -6,7 +6,7 @@ import { API_BASE_URL } from '@api/api-base-url';
 import { Route, Router, UrlSegment, UrlTree, provideRouter } from '@angular/router';
 import { authGuard } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
-import { requireModule, requirePermission } from './permission.guards';
+import { requireModule, requirePermission, requirePermissionEverywhere } from './permission.guards';
 import { SessionStore } from './session.store';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
@@ -34,6 +34,7 @@ function fakeStore(initial: Status, codes: string[]) {
     ensureLoaded,
     release: () => release(),
     can: (code: string) => permissions().has(code),
+    canEverywhere: (code: string) => permissions().has(`${code}@toàn-doanh-nghiệp`),
     canAnyInModule: (module: string) => [...permissions()].some((c) => c.startsWith(`${module}.`)),
   };
 }
@@ -68,6 +69,13 @@ describe('permission guards', () => {
     expect(result).toBeInstanceOf(UrlTree);
     expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/khong-co-quyen');
   }
+
+  it('trang tính trên cả doanh nghiệp: quyền ở một đơn vị thì chưa đủ', async () => {
+    setup('ready', ['accounting.journal:read']);
+    expectDenied(await run(requirePermissionEverywhere('accounting.journal:read')));
+    store.permissions.set(new Set(['accounting.journal:read@toàn-doanh-nghiệp']));
+    expect(await run(requirePermissionEverywhere('accounting.journal:read'))).toBe(true);
+  });
 
   it('trang mở được bằng quyền của phân hệ khác: có một mã nào cũng đủ, cả ở trang lẫn ở phân hệ chứa nó', async () => {
     const codes = ['platform.tenant-setting:read', 'sales.setting:read'];

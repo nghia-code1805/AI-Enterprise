@@ -52,7 +52,7 @@ describe('màn hình ngoại lệ', () => {
     await screen.open('/platform/exceptions');
     await screen.reply(
       screen.request('GET', '/api/separation-exceptions'),
-      pageOf([entry(), entry({ id: 'e2', documentId: 'd2', documentType: 'JOURNAL_VOUCHER', conflicts: 'RETURN' })]),
+      pageOf([entry(), entry({ id: 'e2', documentId: 'd2', documentType: 'PAYROLL', conflicts: 'RETURN' })]),
     );
     const labels = screen.http.match((r) => r.url.endsWith('/api/labels/DOCUMENT'));
     labels[0]!.flush([{ id: 'd1', code: 'DBH-2026-000001', name: '', inactive: false }]);
@@ -60,7 +60,7 @@ describe('màn hình ngoại lệ', () => {
     const rows = Array.from(screen.root().querySelectorAll('tbody tr')).map((r) => r.textContent.replace(/\s+/g, ' '));
     expect(rows[0]).toContain('Đơn bán DBH-2026-000001');
     expect(rows[0]).toContain('Đã sửa chứng từ, Đã gửi duyệt');
-    expect(rows[1]).toContain('Phiếu kế toán (chưa có số)');
+    expect(rows[1]).toContain('Bảng lương (chưa có số)');
     const links = Array.from(screen.root().querySelectorAll('tbody a')).map((a) => a.getAttribute('href'));
     expect(links).toEqual(['/sales/orders/d1']);
   });

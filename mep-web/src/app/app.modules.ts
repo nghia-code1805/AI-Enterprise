@@ -42,7 +42,22 @@ export const MODULE_CATALOG = [
       { path: 'currencies', label: 'Ngoại tệ và tỷ giá', permission: 'masterdata.currency:read' },
     ],
   },
-  { code: 'accounting', label: 'Kế toán', icon: 'pi pi-calculator', phase: 1 },
+  {
+    code: 'accounting',
+    label: 'Kế toán',
+    icon: 'pi pi-calculator',
+    phase: 1,
+    pages: [
+      { path: 'journal-vouchers', label: 'Phiếu kế toán', permission: 'accounting.journal:read' },
+      { path: 'open-items', label: 'Công nợ', permission: 'accounting.open-item:read' },
+      { path: 'nettings', label: 'Bù trừ công nợ', permission: 'accounting.netting:read' },
+      { path: 'posting-events', label: 'Hạch toán lỗi', permission: 'accounting.posting-event:read' },
+      // Phiếu kế toán xem được theo đơn vị; sổ cái là của cả doanh nghiệp.
+      { path: 'entries', label: 'Sổ cái', permission: 'accounting.journal:read', wholeTenant: true },
+      { path: 'accounts', label: 'Hệ thống tài khoản', permission: 'accounting.account:read' },
+      { path: 'posting-rules', label: 'Quy tắc hạch toán', permission: 'accounting.posting-rule:read' },
+    ],
+  },
   {
     code: 'finance',
     label: 'Tài chính',

@@ -7,6 +7,8 @@ export interface MepModulePage {
   readonly label: string;
   /** Mã quyền để thấy mục này, nhiều mã là có một mã nào cũng được; route của trang khai cùng các mã ở `requirePermission`. */
   readonly permission: string | readonly string[];
+  /** Lõi đòi quyền này giao ở toàn doanh nghiệp: người chỉ giữ nó ở một đơn vị thì không thấy trang. */
+  readonly wholeTenant?: boolean;
 }
 
 /** Một phân hệ nghiệp vụ (một trong 12 module của lõi) trong menu và route của giao diện. */

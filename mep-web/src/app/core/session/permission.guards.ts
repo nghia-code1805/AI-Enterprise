@@ -20,6 +20,11 @@ export function requirePermission(...codes: readonly string[]): CanMatchFn {
   return () => decide((store) => codes.some((code) => store.can(code)));
 }
 
+/** Như `requirePermission`, cho trang mà lõi đòi quyền giao ở toàn doanh nghiệp (sổ cái). */
+export function requirePermissionEverywhere(code: string): CanMatchFn {
+  return () => decide((store) => store.canEverywhere(code));
+}
+
 /**
  * Như `requirePermission`, cho người có ít nhất một quyền của module (`sales` khớp `sales.*`). `alsoWith`: quyền của module khác mà
  * cũng mở được một trang ở đây, như chiết khấu tối đa (`sales.setting`) nằm ở trang cài đặt của phân hệ Quản trị.

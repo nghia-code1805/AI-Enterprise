@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,7 @@ import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.StockDateGuard;
+import vn.mep.platform.kernel.TextSearch;
 import vn.mep.sales.SalesApi;
 
 /**
@@ -139,16 +141,18 @@ public class ProductionOrderService {
     @PreAuthorize("hasAuthority('manufacturing.order:read')")
     @Transactional(readOnly = true)
     public Page<ProductionOrder> page(
-            LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+            LocalDate from, LocalDate to, @Nullable String q, @Nullable DocumentStatus status, Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessException(
                     CommonErrorCode.INVALID_PARAMETER,
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
-                ? orders.findByDocDateBetween(from, to, pageable)
-                : orders.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Specification<ProductionOrder> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        return orders.findAll(
+                inRange.and(TextSearch.equal("status", status))
+                        .and(TextSearch.of(q).in("docNo", "openingRef", "description")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('manufacturing.order:read')")

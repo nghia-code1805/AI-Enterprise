@@ -5,12 +5,15 @@ import type { MepModuleInfo, MepModulePage } from './app-module';
 export interface MenuPermissions {
   canAnyInModule(module: string): boolean;
   can(code: string): boolean;
+  canEverywhere(code: string): boolean;
 }
 
 /** Các trang của phân hệ mà người dùng mở được. */
-export function visiblePages(item: MepModuleInfo, session: Pick<MenuPermissions, 'can'>): MepModulePage[] {
-  return (item.pages ?? []).filter(({ permission }) =>
-    (typeof permission === 'string' ? [permission] : permission).some((code) => session.can(code)),
+export function visiblePages(item: MepModuleInfo, session: Omit<MenuPermissions, 'canAnyInModule'>): MepModulePage[] {
+  return (item.pages ?? []).filter(({ permission, wholeTenant }) =>
+    (typeof permission === 'string' ? [permission] : permission).some((code) =>
+      wholeTenant ? session.canEverywhere(code) : session.can(code),
+    ),
   );
 }
 

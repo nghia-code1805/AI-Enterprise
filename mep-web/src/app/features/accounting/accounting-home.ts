@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ModulePages } from '@core/layout';
 
-/** Trang giữ chỗ của phân hệ Kế toán: chức năng nghiệp vụ làm từ GĐ 1. */
+/** Trang đầu của phân hệ Kế toán: các trang người dùng mở được. */
 @Component({
   selector: 'mep-accounting-home',
+  imports: [ModulePages],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>Phân hệ Kế toán</h1>
-    <p>Chức năng của phân hệ này làm từ GĐ 1.</p>
+    <mep-module-pages code="accounting" />
   `,
 })
 export class AccountingHome {}

@@ -246,6 +246,19 @@ class ProductionOrderIT {
         assertThat(approved.body().path("shortages").size()).as("tồn 4.000 gỗ").isZero();
         assertThat(reserved(p, p.wood())).isEqualByComparingTo("2400");
 
+        // Kế toán chọn lệnh cho dòng 621 bằng cách gõ số lệnh (LO-63).
+        String found = "/api/production-orders?from=2026-01-01&to=2026-12-31&status=APPROVED&q=";
+        assertThat(call(p, p.planner(), get(found + "000001"), PLANNER)
+                        .body()
+                        .path("totalItems")
+                        .asInt())
+                .isEqualTo(1);
+        assertThat(call(p, p.planner(), get(found + "000009"), PLANNER)
+                        .body()
+                        .path("totalItems")
+                        .asInt())
+                .isZero();
+
         ProductionOrderService.Approved second = approve(p, submit(p, p.chair(), "600", null));
         assertThat(second.shortages()).singleElement().satisfies(line -> {
             assertThat(line.itemId()).isEqualTo(p.wood());

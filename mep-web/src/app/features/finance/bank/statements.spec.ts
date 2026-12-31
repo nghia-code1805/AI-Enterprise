@@ -135,6 +135,22 @@ describe('màn hình sao kê ngân hàng', () => {
       expect(screen.text('mep-match-panel')).not.toContain('Lập phiếu thu');
     });
 
+    it('phí ngân hàng: "Lập phiếu kế toán" mang sẵn tài khoản sổ cái của quỹ, số tiền và chiều', async () => {
+      await open([FEE], '', [...ACCOUNTANT, 'accounting.journal:create']);
+      await suggest('g2', []);
+      const link = Array.from(screen.root().querySelectorAll('a')).find(
+        (a) => a.textContent.trim() === 'Lập phiếu kế toán',
+      );
+      expect(Object.fromEntries(new URLSearchParams(link?.getAttribute('href')?.split('?')[1]))).toEqual({
+        orgUnitId: 'cn-a',
+        docDate: '2026-12-05',
+        description: 'PHI CK',
+        accountCode: '1121',
+        amount: '22000',
+        direction: 'OUT',
+      });
+    });
+
     it('bỏ qua phải có lý do và nói rõ là không ghi sổ gì', async () => {
       await open([FEE]);
       await suggest('g2', []);

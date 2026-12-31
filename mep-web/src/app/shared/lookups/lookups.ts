@@ -10,6 +10,7 @@ import type {
   PageResultItemView,
   PageResultLocationView,
   PageResultOrgUnitView,
+  PageResultProductionOrderSummaryView,
   PageResultRoleSummary,
   PageResultSupplierView,
   PageResultUomConversionView,
@@ -148,6 +149,31 @@ export class Lookups {
           query: { q, prefixes },
         })
         .pipe(map(({ items }) => items.map(accountChoice)));
+
+  /** Lệnh sản xuất đã duyệt, tìm theo số lệnh, số ở sổ cũ, diễn giải; lệnh mới nhất đứng trước. */
+  readonly productionOrders = (q: string): Observable<LookupChoice[]> =>
+    this.api
+      .get<OperationData, { 200: PageResultProductionOrderSummaryView }>({
+        url: '/api/production-orders',
+        query: {
+          q,
+          from: '2000-01-01',
+          to: '2999-12-31',
+          status: 'APPROVED',
+          sort: 'docDate,desc',
+          page: 0,
+          size: SUGGESTIONS,
+        },
+      })
+      .pipe(
+        map(({ items }) =>
+          items.map(({ id, docNo, openingRef, description }) => ({
+            id,
+            label: docNo ?? openingRef ?? '(chưa có số)',
+            description,
+          })),
+        ),
+      );
 
   /** Tên của số hiệu đã có trong form; tài khoản không còn dùng được thì vẫn hiện số hiệu. */
   readonly resolveAccount = (code: string): Observable<LookupChoice | null> =>

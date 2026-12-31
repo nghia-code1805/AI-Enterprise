@@ -262,6 +262,7 @@ class PostingEngineIT {
         Event unbalanced = publish(company, "2026-04-02", "1000000", List.of(credit("982", "999999")));
         Event fractional = publish(company, "2026-04-03", "1000000.5", List.of(credit("982", "1000000.5")));
         Event floating = publish(company, "2026-04-04", 1000000.0, List.of(credit("982", "1000000")));
+        Event unknownAccount = publish(company, "2026-04-05", "1000000", List.of(credit("98299", "1000000")));
         processor.processBatch();
 
         assertThat(postingEvent(company.tenant(), unbalanced.eventId()).get("error_code"))
@@ -270,6 +271,12 @@ class PostingEngineIT {
                 .isEqualTo("MEP-ACC-POSTING-FIELD-INVALID");
         assertThat(postingEvent(company.tenant(), floating.eventId()).get("error_code"))
                 .isEqualTo("MEP-ACC-POSTING-FIELD-INVALID");
+        Map<String, Object> wrongLine = postingEvent(company.tenant(), unknownAccount.eventId());
+        assertThat(wrongLine.get("error_code")).isEqualTo("MEP-ACC-ACCOUNT-NOT-POSTABLE");
+        assertThat(wrongLine.get("error_detail").toString())
+                .as("nói dòng thứ mấy, không nêu tên trường")
+                .contains("Dòng 2: ")
+                .doesNotContain("lines[");
         assertThat(count(company.tenant(), "select count(*) from acc.journal_entry"))
                 .isZero();
     }

@@ -3332,6 +3332,7 @@ export type NettingVoucherLineView = {
     accountCode: string;
     amount: string;
     lineNo: number;
+    openItem: OpenItemSourceView;
     openItemId: string;
     partnerType: PartnerType;
 };
@@ -3431,6 +3432,7 @@ export type OpenItemClearingItemRequest = {
 
 export type OpenItemClearingLineView = {
     amount: string;
+    openItem: OpenItemSourceView;
     openItemId: string;
 };
 
@@ -3463,6 +3465,15 @@ export type OpenItemClearingView = {
 export type OpenItemDetailView = {
     clearings: Array<OpenItemClearingRefView>;
     item: OpenItemView;
+};
+
+export type OpenItemSourceView = {
+    docDate: string;
+    docNo: string | null;
+    dueDate: string | null;
+    side: ItemSide;
+    sourceDocId: string;
+    sourceDocType: string;
 };
 
 export type OpenItemStatus = 'OPEN' | 'CLEARED';
@@ -23331,6 +23342,7 @@ export type List32Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
         pageQuery: PageQuery;
     };

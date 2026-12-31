@@ -496,6 +496,8 @@ class OpenItemIT {
                 .andExpect(jsonPath("$.clearing.amount").value("700000"))
                 .andExpect(jsonPath("$.clearing.note").value("Đối chiếu tháng 5"))
                 .andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines[0].openItem.sourceDocId").isNotEmpty())
+                .andExpect(jsonPath("$.lines[1].openItem.sourceDocId").isNotEmpty())
                 .andReturn();
         String clearingId = json.readTree(created.getResponse().getContentAsString())
                 .get("clearing")

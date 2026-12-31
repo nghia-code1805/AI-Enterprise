@@ -28,6 +28,7 @@ import {
   MepApprovalHistory,
   MepApprovalNote,
   MepDate,
+  MepDocumentEntries,
   MepDocumentLink,
   MepDocumentStatus,
   MepDownloadButton,
@@ -100,6 +101,7 @@ function scheduleText({ overhead }: Line): string {
     MepApprovalHistory,
     MepApprovalNote,
     MepDate,
+    MepDocumentEntries,
     MepDocumentLink,
     MepDocumentStatus,
     MepDownloadButton,
@@ -275,6 +277,7 @@ function scheduleText({ overhead }: Line): string {
           [createLine]="noLine"
           [readonly]="true"
         />
+        <mep-document-entries [entries]="desk.entries()" (retry)="desk.reloadEntries()" />
         <h2>Lịch sử</h2>
         <mep-approval-history [entries]="desk.history()" />
       }

@@ -115,7 +115,7 @@ describe('trang chủ và hàng chờ duyệt', () => {
       await screen.open('/');
       await answerMine({
         RETURNED: pageOf([mine({ returnComment: 'Sai giá', returnedBy: 'u3', returnedAt: '2026-12-28T02:00:00Z' })]),
-        DRAFT: pageOf([mine({ type: 'JOURNAL_VOUCHER', id: 'p1', summary: '<b>chi</b>' })]),
+        DRAFT: pageOf([mine({ type: 'PAYROLL', id: 'p1', summary: '<b>chi</b>' })]),
       });
       expect(screen.text('[data-testid="mine-RETURNED"]')).toContain('Sai giá');
       expect(screen.text('[data-testid="mine-RETURNED"]')).toContain('tên-u3');

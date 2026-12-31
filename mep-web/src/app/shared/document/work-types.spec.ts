@@ -21,7 +21,7 @@ const approval = (extra: Partial<DocumentApproval> = {}): DocumentApproval => ({
 describe('loại việc', () => {
   it('chứng từ có màn hình thì có địa chỉ; chưa có thì null; loại lạ hiện nguyên mã', () => {
     expect(workLink({ type: 'SALES_ORDER', id: 'd1', party: null })).toEqual({ path: '/sales/orders/d1' });
-    expect(workLink({ type: 'JOURNAL_VOUCHER', id: 'p1', party: null })).toBeNull();
+    expect(workLink({ type: 'PAYROLL', id: 'p1', party: null })).toBeNull();
     expect(workTypeLabel('LOAI_MOI')).toBe('LOAI_MOI');
     expect(workLink({ type: 'constructor', id: 'x', party: null })).toBeNull();
   });

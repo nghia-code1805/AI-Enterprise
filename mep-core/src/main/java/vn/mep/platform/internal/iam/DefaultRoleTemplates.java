@@ -476,6 +476,7 @@ public final class DefaultRoleTemplates {
                             "accounting.ledger-book:export",
                             "accounting.inventory-reconciliation:read",
                             "accounting.payroll-reconciliation:read",
+                            "manufacturing.order:read",
                             "manufacturing.planned-cost:read",
                             "manufacturing.planned-cost:create",
                             "masterdata.currency:read",

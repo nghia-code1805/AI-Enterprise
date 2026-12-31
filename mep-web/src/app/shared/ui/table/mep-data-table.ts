@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Location } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, UrlTree } from '@angular/router';
 import { formatQuantity, formatUnitPrice, formatViDate, formatVnd } from '@shared/format';
 import type { LabelKind } from '@shared/labels';
 import { Table, TableModule } from 'primeng/table';
@@ -78,6 +78,8 @@ interface ViewRow {
   key: string;
   /** Địa chỉ trang chi tiết của dòng, hoặc `null`. */
   link: string | null;
+  /** Cùng địa chỉ, đã tách phần tham số (`?partnerId=…`) để dùng cho thẻ liên kết. */
+  target: UrlTree | null;
   /** Dòng không còn hiệu lực. */
   struck: boolean;
   cells: CellView[];
@@ -254,9 +256,9 @@ function parseSort(sort: string | null): { field: string; order: 1 | -1 } | null
             @for (cell of item.cells; track $index) {
               <td [class.mep-cell-numeric]="cell.numeric">
                 @if ($first && item.link !== null && cell.kind === 'text') {
-                  <a class="mep-row-anchor" [routerLink]="item.link">{{ cell.text }}</a>
+                  <a class="mep-row-anchor" [routerLink]="item.target">{{ cell.text }}</a>
                 } @else if ($first && item.link !== null && cell.kind === 'ref') {
-                  <a class="mep-row-anchor" [routerLink]="item.link"
+                  <a class="mep-row-anchor" [routerLink]="item.target"
                     ><mep-ref [kind]="cell.ref.kind" [id]="cell.ref.id"
                   /></a>
                 } @else {
@@ -407,8 +409,10 @@ export class MepDataTable<T extends object> {
     const struck = this.rowStruck();
     return this.rows().map((row, index) => {
       const id = resolveField(row, 'id');
+      const link = linkOf === undefined ? null : linkOf(row);
       return {
-        link: linkOf === undefined ? null : linkOf(row),
+        link,
+        target: link === null ? null : this.router.parseUrl(link),
         struck: struck(row),
         key: typeof id === 'string' || typeof id === 'number' ? String(id) : `#${String(index)}`,
         cells: columns.map((column) => cellOf(column, resolveField(row, column.field), row)),

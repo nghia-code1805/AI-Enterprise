@@ -1,11 +1,12 @@
 import { computed, DestroyRef, effect, inject, Injectable, Injector, Signal, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiClient, OperationData } from '@api/api-client';
-import type { DocumentApproval, DocumentHistoryEntry } from '@api/generated';
+import type { DocumentApproval, DocumentHistoryEntry, JournalEntryDetailView } from '@api/generated';
 import type { DocumentStatus } from '@shared/document';
 import { Notifier, Question, QuestionAnswer } from '@shared/notify/notifier';
 import { catchError, combineLatest, EMPTY, Observable, of, Subject, switchMap } from 'rxjs';
 import { MfaGate } from '../session/mfa-gate';
+import { SessionStore } from '../session/session.store';
 import type { DocumentTransition } from '../state/with-document';
 import type { TransitionInput } from '../state/with-record';
 import { InboxCount } from './inbox-count';
@@ -39,6 +40,9 @@ const textOf = (value: string | (() => string)): string => (typeof value === 'fu
 
 const REASON = { minLength: 10, required: true } as const;
 
+/** Bút toán của chứng từ trong sổ cái; `failed` là chưa tải được. */
+export type DocumentEntries = readonly JournalEntryDetailView[] | 'failed';
+
 /**
  * Bàn làm việc của một trang chứng từ, dùng chung cho mọi loại: trạng thái duyệt (ai đang phải duyệt, tôi duyệt được không, vì sao),
  * lịch sử, và các việc trình, duyệt, trả về, xóa nháp kèm hộp thoại hỏi. Cấp ở **component của trang**, gọi `open` một lần.
@@ -51,6 +55,7 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
   private readonly api = inject(ApiClient);
   private readonly notifier = inject(Notifier);
   private readonly mfa = inject(MfaGate);
+  private readonly session = inject(SessionStore);
   private readonly inbox = inject(InboxCount);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -59,12 +64,16 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
   private readonly approvalState = signal<DocumentApproval | null>(null);
   private readonly historyState = signal<readonly DocumentHistoryEntry[]>([]);
   private readonly failedState = signal(false);
+  private readonly entriesState = signal<DocumentEntries | null>(null);
   private readonly loads = new Subject<string | null>();
+  private readonly entryLoads = new Subject<string | null>();
   private shownId: string | null = null;
 
   readonly history = this.historyState.asReadonly();
   /** Không tải được trạng thái duyệt hoặc lịch sử: các nút duyệt không hiện, trang mời thử lại. */
   readonly failed = this.failedState.asReadonly();
+  /** Bút toán của chứng từ đã ghi sổ (TK-298); `null` khi chưa ghi sổ, đang tải, hoặc người xem không xem được sổ cái. */
+  readonly entries = this.entriesState.asReadonly();
   /** Trạng thái duyệt; `null` khi chứng từ không chờ duyệt hoặc chưa tải xong. */
   readonly approval = computed(() => {
     const approval = this.approvalState();
@@ -105,6 +114,23 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
         this.approvalState.set(result?.[0] ?? null);
         this.historyState.set(result?.[1] ?? []);
       });
+    this.entryLoads
+      .pipe(
+        switchMap((id) => {
+          const options = this.options();
+          if (id === null || options === null) {
+            return of(null);
+          }
+          return this.api
+            .get<OperationData, { 200: JournalEntryDetailView[] }>({
+              url: '/api/journal-entries/of-document',
+              query: { documentType: textOf(options.type), documentId: id },
+            })
+            .pipe(catchError(() => of('failed' as const)));
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((entries) => this.entriesState.set(entries));
   }
 
   open(options: DeskOptions<T, A | DocumentTransition>): void {
@@ -116,6 +142,7 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
           if (id !== this.shownId) {
             this.forget();
             this.historyState.set([]);
+            this.entriesState.set(null);
             this.shownId = id;
           }
           this.reload();
@@ -128,6 +155,13 @@ export class DocumentDesk<T extends { id: string; status: DocumentStatus }, A ex
   reload(): void {
     this.failedState.set(false);
     this.loads.next(this.doc()?.id ?? null);
+    this.reloadEntries();
+  }
+
+  reloadEntries(): void {
+    const doc = this.doc();
+    const shown = doc?.status === 'POSTED' && this.session.canEverywhere('accounting.journal:read');
+    this.entryLoads.next(shown ? doc.id : null);
   }
 
   submit(): void {

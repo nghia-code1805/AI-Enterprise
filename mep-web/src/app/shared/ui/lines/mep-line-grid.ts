@@ -26,6 +26,11 @@ import { LookupOption, MepLookup } from '../lookup/mep-lookup';
 import { MepProgress } from '../progress/mep-progress';
 import { MepRef } from '../ref/mep-ref';
 
+interface LineLookup {
+  search: (term: string) => Observable<LookupOption[]>;
+  resolve?: (id: string) => Observable<LookupOption | null>;
+}
+
 interface LineColumnBase {
   /** Tên ô trong `FormGroup` của dòng, trùng tên trường của lõi để lỗi `lines[2].quantity` về đúng ô. */
   field: string;
@@ -51,13 +56,14 @@ export interface MepRowAction {
  * (mặt hàng lấy từ chứng từ nguồn, và mọi id khi chỉ xem), `progress` là thanh tiến độ (đã nhận trên số đặt). `check` chỉ dùng khi nhập.
  */
 export type MepLineColumn =
-  | (LineColumnBase & {
-      kind: 'lookup';
-      search: (term: string) => Observable<LookupOption[]>;
-      resolve?: (id: string) => Observable<LookupOption | null>;
-      /** Để hiện mã và tên khi chỉ xem; không có thì hiện nguyên giá trị (số hiệu tài khoản). */
-      refKind?: LabelKind;
-    })
+  | (LineColumnBase &
+      LineLookup & {
+        kind: 'lookup';
+        /** Nguồn gợi ý khác nhau theo dòng (khách hàng hay nhà cung cấp, tùy tài khoản). Trả về cùng một đối tượng cho cùng một loại. */
+        forLine?: (line: FormGroup) => LineLookup;
+        /** Để hiện mã và tên khi chỉ xem; không có thì hiện nguyên giá trị (số hiệu tài khoản). */
+        refKind?: LabelKind;
+      })
   | (LineColumnBase & { kind: 'ref'; refKind: LabelKind; show?: 'full' | 'name' | 'code' })
   | (LineColumnBase & { kind: 'decimal'; decimal: MepDecimalKind })
   | (LineColumnBase & { kind: 'text'; maxLength: number })
@@ -138,6 +144,7 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
             @for (column of columns(); track column.field) {
               <th
                 [style.width]="column.width ?? null"
+                [style.min-width]="keepWidths() ? (column.width ?? null) : null"
                 [class.mep-lines-numeric]="isNumeric(column)"
                 [class.mep-lines-name]="!readonly() && isName(column)"
               >
@@ -198,10 +205,11 @@ const DECIMAL_FORMAT: Readonly<Record<MepDecimalKind, (value: string) => string>
                     >
                       @switch (column.kind) {
                         @case ('lookup') {
+                          @let source = column.forLine?.(line) ?? column;
                           <mep-lookup
                             [formControl]="controlOf(line, column.field)"
-                            [search]="column.search"
-                            [resolve]="column.resolve"
+                            [search]="source.search"
+                            [resolve]="source.resolve"
                             [appendToBody]="true"
                             [compact]="true"
                           />
@@ -362,6 +370,8 @@ export class MepLineGrid {
   readonly readonly = input(false);
   /** Tắt khi dòng chỉ lấy từ chứng từ nguồn: không có nút thêm, `Enter` ở dòng cuối không làm gì. */
   readonly canAdd = input(true);
+  /** Bảng nhiều cột: giữ đúng bề rộng đã khai và cuộn ngang, thay vì ép cột còn vài chữ. */
+  readonly keepWidths = input(false);
   /** Tắt khi mọi dòng phải giữ nguyên (ghi giá cho các dòng đã hỏi): không có nút xóa, `Ctrl+Delete` không làm gì. */
   readonly canRemove = input(true);
   readonly rowAction = input<MepRowAction | null>(null);

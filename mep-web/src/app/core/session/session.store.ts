@@ -96,6 +96,11 @@ export const SessionStore = signalStore(
         return store.permissions().has(code);
       },
 
+      /** Giữ quyền này ở toàn doanh nghiệp, không chỉ ở một đơn vị: số liệu tính trên cả doanh nghiệp đòi vậy (ADR 0074). */
+      canEverywhere(code: string): boolean {
+        return store.me()?.grants.some((grant) => grant.permission === code && grant.orgUnitId === null) ?? false;
+      },
+
       /** Có ít nhất một quyền có tiền tố `<module>.` (`sales` khớp `sales.order:read`, `sal` thì không). */
       canAnyInModule(module: string): boolean {
         if (module === '') {

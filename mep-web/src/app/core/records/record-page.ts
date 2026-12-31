@@ -63,6 +63,10 @@ const FIELD_OF_CODE = {
   'MEP-MD-CODE-TAKEN': 'code',
   'MEP-FIN-CODE-TAKEN': 'code',
   'MEP-MD-PARENT-INVALID': 'parentId',
+  'MEP-ACC-CODE-TAKEN': 'code',
+  'MEP-ACC-PARENT-INVALID': 'under',
+  'MEP-ACC-ACCOUNT-HAS-ENTRIES': 'under',
+  'MEP-ACC-REPORT-TAG-INVALID': 'reportTag',
 };
 
 /**

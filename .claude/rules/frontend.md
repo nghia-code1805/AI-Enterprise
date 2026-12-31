@@ -79,6 +79,13 @@ Mẫu dữ liệu chủ: `features/masterdata/suppliers/` trên nền `partners/
   (`…BlockedReason`), giao diện không tự xét ai đã duyệt, ai đã xuất. Xuất tệp là hai bước: `POST` ghi nhận lần xuất, rồi `GET` tải tệp; lưu tệp bằng
   `saveFile` (`@shared/files`). Sửa một dòng sao kê thì đọc lại dòng đó để lấy `ETag` rồi mới gửi (`BankStatements.change`). Tệp bảng tính người dùng chọn kiểm ở
   `refuseSheet` (`@shared/files`). Form nhận điền sẵn từ địa chỉ thì kiểm từng tham số, giá trị lạ coi như không có (`receipt-new-page.ts`).
+- **Số liệu tính trên cả doanh nghiệp** (sổ cái, công nợ, hạch toán lỗi, quy tắc, số dư đầu kỳ, báo cáo): trang khai `wholeTenant: true` ở `MepModulePage` và route
+  dùng `requirePermissionEverywhere`; hỏi bằng code thì `session.canEverywhere(mã)`. `session.can` chỉ đúng cho chứng từ thuộc một đơn vị.
+- **Kế toán** (`features/accounting`): khối "Bút toán" của một chứng từ là `mep-document-entries` với `DocumentDesk.entries` (tự tải khi chứng từ đã ghi sổ và người xem đọc
+  được sổ cái ở toàn doanh nghiệp). Khớp công nợ và bù trừ dùng chung `OpenItemChoice` (`common/open-item-choice.ts`). Bộ lọc đổi thì ghi lên địa chỉ qua `changeFilter`
+  (`common/filters.ts`). Tên của mã sự kiện ở `common/names.ts`; `scripts/event-names.test.mjs` đỏ khi lõi có mã mới mà bảng này chưa có.
+- **Lưới dòng:** cột `lookup` cần nguồn gợi ý khác nhau theo dòng thì khai `forLine`; bảng quá nhiều cột thì bật `keepWidths` để cuộn ngang thay vì ép cột.
+  Trang chi tiết quay về một thẻ của danh sách thì truyền `backQuery` cho `mep-page-header`.
 - **e2e cần sổ sách trống hoặc đăng nhập hai lớp** thì dựng doanh nghiệp riêng bằng `createOwnCompany` (`e2e/own-company.ts`): mọi người có OTP, `stepUp` bấm
   nút cần hai lớp (không làm gì khi stack tắt hai lớp, tức là mặc định; `MEP_E2E_MFA=true` thì bật), `importCsv` nhập tệp đầu kỳ.
 - **Bản ghi chưa khai bao giờ** (`settings/item-setting.store.ts`): `GET` trả 404 thì mở form trống với `ETag` `"0"`; lỗi khác vẫn báo như thường.

@@ -14,6 +14,7 @@ import { askThen } from '@shared/notify/ask-then';
 import { Notifier } from '@shared/notify/notifier';
 import { MepDate, MepMoney, MepRef } from '@ui';
 import { of } from 'rxjs';
+import { CashAccounts } from '../common/cash-accounts';
 import { AUTO_MATCH_REASON, MATCH_DOC } from '../common/names';
 import { BankStatements } from './bank-statement.store';
 import { signedAmount } from './transaction';
@@ -117,6 +118,15 @@ const RECEIPT_ENTRY = ['finance.receipt:create', 'finance.bank-receipt:create'];
               Lập phiếu thu
             </a>
           }
+          @if (voucherStart(); as query) {
+            <a
+              class="mep-button mep-button-secondary"
+              routerLink="/accounting/journal-vouchers/new"
+              [queryParams]="query"
+            >
+              Lập phiếu kế toán
+            </a>
+          }
           <button type="button" class="mep-button mep-button-secondary" [disabled]="commands.busy()" (click)="ignore()">
             Bỏ qua
           </button>
@@ -173,6 +183,7 @@ export class MatchPanel {
   protected readonly commands = inject(RowCommands);
   private readonly api = inject(BankStatements);
   private readonly session = inject(SessionStore);
+  private readonly accounts = inject(CashAccounts);
   private readonly notifier = inject(Notifier);
 
   protected readonly amount = computed(() => `${signedAmount(this.line())} đồng`);
@@ -202,6 +213,21 @@ export class MatchPanel {
     const { direction, txDate, amount, bankRef, description } = this.line();
     return direction === 'IN' && RECEIPT_ENTRY.some((code) => this.session.can(code))
       ? { cashAccountId: this.statement().cashAccountId, docDate: txDate, amount, bankRef, description }
+      : null;
+  });
+  /** Phí, lãi ngân hàng: phiếu kế toán có sẵn dòng của tài khoản ngân hàng, người lập chỉ chọn tài khoản đối ứng. */
+  protected readonly voucherStart = computed(() => {
+    const { direction, txDate, amount, description } = this.line();
+    const account = this.accounts.find(this.statement().cashAccountId);
+    return account !== null && this.session.can('accounting.journal:create')
+      ? {
+          orgUnitId: account.orgUnitId,
+          docDate: txDate,
+          description,
+          accountCode: account.ledgerAccountCode,
+          amount,
+          direction,
+        }
       : null;
   });
   protected readonly nameOf = nameOf;

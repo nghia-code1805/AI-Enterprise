@@ -130,6 +130,8 @@ class NettingVoucherIT {
                 .andExpect(jsonPath("$.amount").value("700000"))
                 .andExpect(jsonPath("$.lines[0].partnerType").value("CUSTOMER"))
                 .andExpect(jsonPath("$.lines[0].accountCode").value("131"))
+                .andExpect(jsonPath("$.lines[0].openItem.sourceDocId").isNotEmpty())
+                .andExpect(jsonPath("$.lines[0].openItem.side").value("DEBIT"))
                 .andExpect(jsonPath("$.lines[1].partnerType").value("SUPPLIER"))
                 .andExpect(jsonPath("$.lines[1].accountCode").value("331"))
                 .andReturn();

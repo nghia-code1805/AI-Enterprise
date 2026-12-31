@@ -19,6 +19,7 @@ const MODULES: readonly MepModuleInfo[] = [
 const allowing = (...modules: string[]) => ({
   canAnyInModule: (module: string) => modules.includes(module),
   can: () => false,
+  canEverywhere: () => false,
 });
 
 function meOf(permissions: string[]): MeResponse {
@@ -52,6 +53,14 @@ describe('workMenu', () => {
   });
 });
 
+const MODULES_WITH_PAGE = {
+  code: 'accounting',
+  path: 'accounting',
+  label: 'Kế toán',
+  icon: 'pi pi-book',
+  phase: 1,
+} as const;
+
 describe('buildMenu', () => {
   it('phân hệ mà người dùng chỉ mở được một trang bằng quyền của phân hệ khác vẫn hiện, với đúng trang đó', () => {
     const platform: MepModuleInfo = {
@@ -64,7 +73,7 @@ describe('buildMenu', () => {
         { path: 'settings', label: 'Cài đặt', permission: ['platform.tenant-setting:read', 'sales.setting:read'] },
       ],
     };
-    const session = { canAnyInModule: () => false, can: (code: string) => code === 'sales.setting:read' };
+    const session = { ...allowing(), can: (code: string) => code === 'sales.setting:read' };
     expect(buildMenu([platform], session)[0]?.children?.map((item) => item.label)).toEqual(['Cài đặt']);
     expect(buildMenu([platform], allowing())).toEqual([]);
     // Có quyền trong phân hệ mà không mở được trang nào (ví dụ chỉ được nhập tệp).
@@ -99,7 +108,7 @@ describe('buildMenu', () => {
         ],
       },
     ];
-    const session = { canAnyInModule: () => true, can: (code: string) => code === 'sales.order:read' };
+    const session = { ...allowing('sales'), can: (code: string) => code === 'sales.order:read' };
     expect(buildMenu(modules, session)[0]?.children).toEqual([{ label: 'Đơn bán', routerLink: '/sales/orders' }]);
     // Có quyền trong phân hệ nhưng chưa trang nào của quyền đó được làm: vẫn vào được trang giữ chỗ.
     expect(buildMenu(modules, allowing('sales'))[0]).not.toHaveProperty('children');
@@ -145,5 +154,17 @@ describe('buildMenu với SessionStore thật', () => {
 
   it('chưa tải phiên (không quyền): menu rỗng', () => {
     expect(buildMenu(MODULES, store)).toEqual([]);
+  });
+
+  it('trang tính trên cả doanh nghiệp chỉ hiện với người có quyền ở toàn doanh nghiệp', () => {
+    const modules: MepModuleInfo[] = [
+      {
+        ...MODULES_WITH_PAGE,
+        pages: [{ path: 'entries', label: 'Sổ cái', permission: 'accounting.journal:read', wholeTenant: true }],
+      },
+    ];
+    const session = { ...allowing('accounting'), can: () => true };
+    expect(buildMenu(modules, session)[0]).not.toHaveProperty('children');
+    expect(buildMenu(modules, { ...session, canEverywhere: () => true })[0]?.children).toHaveLength(1);
   });
 });

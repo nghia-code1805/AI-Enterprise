@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, Signal } from '@angular/core';
-import type { DocumentApproval, DocumentHistoryEntry } from '@api/generated';
+import type { DocumentApproval, DocumentHistoryEntry, JournalEntryDetailView } from '@api/generated';
 import type { DocumentStatus } from '@shared/document';
 import { MepApprovalHistory } from '../approval-history/mep-approval-history';
 import { MepApprovalNote } from '../approval-note/mep-approval-note';
 import { MepDocumentStatus } from '../document-status/mep-document-status';
 import { MepPageHeader } from '../layout/mep-page-header';
+import { MepDocumentEntries } from '../ledger/mep-document-entries';
 import { MepLifecycleAction, MepLifecycleActions, MepLifecycleCan } from '../lifecycle/mep-lifecycle-actions';
 
 /** Phần của kho `withDocument` mà khung dùng. */
@@ -20,7 +21,10 @@ export interface MepDocumentFrameDesk {
   failed: Signal<boolean>;
   approval: Signal<DocumentApproval | null>;
   history: Signal<readonly DocumentHistoryEntry[]>;
+  /** Bút toán của chứng từ đã ghi sổ; `null` khi không có gì để hiện. */
+  entries: Signal<readonly JournalEntryDetailView[] | 'failed' | null>;
   reload(): void;
+  reloadEntries(): void;
   submit(): void;
   approve(): unknown;
   approveByException(): unknown;
@@ -42,7 +46,14 @@ export interface MepDocumentFrameDesk {
  */
 @Component({
   selector: 'mep-document-frame',
-  imports: [MepApprovalHistory, MepApprovalNote, MepDocumentStatus, MepLifecycleActions, MepPageHeader],
+  imports: [
+    MepApprovalHistory,
+    MepApprovalNote,
+    MepDocumentEntries,
+    MepDocumentStatus,
+    MepLifecycleActions,
+    MepPageHeader,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let doc = store().doc();
@@ -79,6 +90,7 @@ export interface MepDocumentFrameDesk {
       }
       <ng-content />
       @if (!editing()) {
+        <mep-document-entries [entries]="desk().entries()" (retry)="desk().reloadEntries()" />
         <h2>Lịch sử</h2>
         <mep-approval-history [entries]="desk().history()" />
       }

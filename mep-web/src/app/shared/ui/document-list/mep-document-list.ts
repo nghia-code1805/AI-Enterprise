@@ -53,13 +53,15 @@ export interface MepDocumentListStore<T, F extends MepDocumentListFilter> {
       (searchChange)="set('q', $event)"
       (cleared)="clear()"
     >
-      <mep-select
-        ariaLabel="Trạng thái"
-        emptyLabel="Mọi trạng thái"
-        [options]="statuses"
-        [ngModel]="store().filter().status ?? null"
-        (ngModelChange)="set('status', $event)"
-      />
+      @if (withStatus()) {
+        <mep-select
+          ariaLabel="Trạng thái"
+          emptyLabel="Mọi trạng thái"
+          [options]="statuses"
+          [ngModel]="store().filter().status ?? null"
+          (ngModelChange)="set('status', $event)"
+        />
+      }
       <ng-content />
       <span class="mep-document-range">
         {{ dateLabel() }} từ
@@ -115,6 +117,8 @@ export class MepDocumentList<T extends object, F extends MepDocumentListFilter> 
   readonly label = input.required<string>();
   readonly emptyText = input.required<string>();
   readonly placeholder = input('Tìm số, diễn giải');
+  /** Tắt cho danh sách không có vòng duyệt (bút toán của sổ cái). */
+  readonly withStatus = input(true);
   /** Tên của ngày đang lọc: "Ngày đơn". */
   readonly dateLabel = input('Ngày');
 

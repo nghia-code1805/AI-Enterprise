@@ -70,6 +70,9 @@ Mỗi phần một commit.
 | LO-60 | Lệnh chuyển tiền không cho biết người đang xem có xuất, hủy, ghi "chưa trả" được không và vì sao: bấm rồi mới bị từ chối (tìm ra ở 1c) | Trả kèm lý do của từng việc: `exportBlockedReason`, `cancelBlockedReason`, `failBlockedReason` |
 | LO-61 | Dòng sao kê đã khớp chỉ có id của chứng từ (tìm ra ở 1c) | Kèm số chứng từ (`matchedDocNo`) |
 | LO-62 | Vai trò kế toán giao ở một chi nhánh thì phần quyền trên số liệu cả doanh nghiệp không có hiệu lực mà người quản trị không biết (tìm ra ở 2a) | Lần giao hiện số quyền không dùng được; danh mục quyền có nhãn "Chỉ giao toàn doanh nghiệp" |
+| LO-63 | Phiếu kế toán chọn được lệnh sản xuất cho dòng 154, 621, 622, 627 nhưng danh sách lệnh không tìm theo chữ, và vai trò mẫu Kế toán viên không xem được lệnh (tìm ra ở 2b) | Thêm `q` cho `GET /api/production-orders`; vai trò mẫu có `manufacturing.order:read` |
+| LO-64 | Dòng của chứng từ bù trừ và của lần khớp công nợ chỉ có id của khoản: người duyệt không biết đang bù trừ hóa đơn nào (tìm ra ở 2b) | Dòng kèm loại, số, ngày, hạn của chứng từ gốc (`openItem`) |
+| LO-65 | Lý do hạch toán lỗi có chỗ nêu id của chứng từ, không nêu lỗi nằm ở dòng nào (tìm ra ở 2b) | Câu lỗi nêu số dòng, không nêu id |
 
 ## 4. Luật mới ở lõi
 

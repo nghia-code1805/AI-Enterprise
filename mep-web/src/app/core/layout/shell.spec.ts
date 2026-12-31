@@ -78,6 +78,7 @@ describe('Shell', () => {
             tenantName,
             canAnyInModule: (module: string) => allowed().includes(module),
             can: () => false,
+            canEverywhere: () => false,
           },
         },
         {

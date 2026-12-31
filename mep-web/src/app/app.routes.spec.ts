@@ -97,6 +97,7 @@ describe('routes', () => {
               ensureLoaded: () => Promise.resolve(),
               canAnyInModule: (module: string) => allowed().includes(module),
               can: () => false,
+              canEverywhere: () => false,
             },
           },
           {

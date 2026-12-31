@@ -32,6 +32,8 @@ export { MepNavMenu, type MepMenuItem } from './layout/mep-nav-menu';
 export { MepPageHeader } from './layout/mep-page-header';
 export { MepTabs, type MepTab } from './layout/mep-tabs';
 export { MepLifecycleActions, type MepLifecycleAction, type MepLifecycleCan } from './lifecycle/mep-lifecycle-actions';
+export { MepDocumentEntries } from './ledger/mep-document-entries';
+export { MepLedgerLines, type MepLedgerLine } from './ledger/mep-ledger-lines';
 export { MepLineGrid, type MepLineColumn, type MepRowAction } from './lines/mep-line-grid';
 export { MepLinePager } from './lines/mep-line-pager';
 export { MepLookup, type LookupOption } from './lookup/mep-lookup';

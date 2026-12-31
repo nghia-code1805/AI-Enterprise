@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ApiClient } from '@api/api-client';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { provideMepUi } from '../provide-mep-ui';
 import { quietPrimeLicense } from '../testing/quiet-prime-license';
 import { MepLineColumn, MepLineGrid, MepRowAction } from './mep-line-grid';
@@ -263,5 +263,40 @@ describe('mep-line-grid', () => {
     expect(table.textContent).toContain('Tồn vừa đổi');
     // Dòng hàng và hàng chứa câu nhắc.
     expect(table.querySelectorAll('tr.mep-lines-marked')).toHaveLength(2);
+  });
+
+  it('cột tra cứu lấy nguồn gợi ý theo từng dòng', async () => {
+    const asked: string[] = [];
+    const source = (name: string) => ({
+      search: (q: string) => {
+        asked.push(`${name}:${q}`);
+        return NEVER;
+      },
+    });
+    const [first, second] = [source('khách'), source('nhà cung cấp')];
+    const grid = TestBed.createComponent(MepLineGrid);
+    grid.componentRef.setInput('label', 'Định khoản');
+    grid.componentRef.setInput('lines', new FormArray<FormGroup>([newLine('i1'), newLine('i2')]));
+    grid.componentRef.setInput('createLine', newLine);
+    grid.componentRef.setInput('columns', [
+      {
+        kind: 'lookup',
+        field: 'note',
+        header: 'Đối tượng',
+        ...first,
+        forLine: (line: FormGroup) => (line.controls['itemId']?.value === 'i1' ? first : second),
+      } satisfies MepLineColumn,
+    ]);
+    document.body.append(grid.nativeElement as HTMLElement);
+    await grid.whenStable();
+    const inputs = Array.from((grid.nativeElement as HTMLElement).querySelectorAll('input'));
+    for (const input of inputs) {
+      input.focus();
+      input.value = 'ab';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      await grid.whenStable();
+    }
+    expect(asked).toEqual(['khách:ab', 'nhà cung cấp:ab']);
   });
 });

@@ -97,6 +97,18 @@ describe('SessionStore', () => {
     expect(store.canAnyInModule('hr')).toBe(true);
   });
 
+  it('canEverywhere chỉ đúng khi quyền giao ở toàn doanh nghiệp', async () => {
+    const journal = 'accounting.journal:read';
+    await loadWith({
+      ...SALES_A,
+      grants: [{ permission: journal, orgUnitId: '0193a000-0000-7000-8000-0000000000b1' }],
+    });
+    expect(store.can(journal)).toBe(true);
+    expect(store.canEverywhere(journal)).toBe(false);
+    await loadWith({ ...SALES_A, grants: [{ permission: journal, orgUnitId: null }] });
+    expect(store.canEverywhere(journal)).toBe(true);
+  });
+
   it('displayName và tenantId lấy từ /api/me; displayName rỗng thì dùng name', async () => {
     await loadWith(SALES_A);
     expect(store.displayName()).toBe('Nhân viên bán hàng A');

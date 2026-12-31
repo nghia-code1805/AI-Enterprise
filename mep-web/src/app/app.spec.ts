@@ -35,6 +35,7 @@ describe('App', () => {
             ensureLoaded: () => Promise.resolve(),
             canAnyInModule: () => false,
             can: () => false,
+            canEverywhere: () => false,
           },
         },
         {

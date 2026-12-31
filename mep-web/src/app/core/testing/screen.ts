@@ -107,6 +107,8 @@ export class Screen {
             }),
             permissions: () => new Set(this.permissions()),
             can: (code: string) => this.permissions().includes(code),
+            canEverywhere: (code: string) =>
+              this.grants().some((grant) => grant.permission === code && grant.orgUnitId === null),
             canAnyInModule: () => true,
             ensureLoaded: () => Promise.resolve(),
           },

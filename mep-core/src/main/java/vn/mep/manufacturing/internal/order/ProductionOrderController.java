@@ -53,12 +53,13 @@ public class ProductionOrderController {
     public PageResult<ProductionOrderSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
             @SortableBy(
                             value = {"docDate", "docNo", "startDate", "dueDate", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(from, to, q, status, pageQuery.toPageable()))
                 .map(ProductionOrderController::summary);
     }
 

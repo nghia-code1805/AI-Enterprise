@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.accounting.internal.openitem.OpenItemBook.Part;
+import vn.mep.accounting.internal.openitem.OpenItemSourceView;
+import vn.mep.accounting.internal.openitem.OpenItemSources;
 import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -45,9 +48,11 @@ public class NettingVoucherController {
     static final String BASE_PATH = "/api/netting-vouchers";
 
     private final NettingVoucherService service;
+    private final OpenItemSources openItems;
 
-    NettingVoucherController(NettingVoucherService service) {
+    NettingVoucherController(NettingVoucherService service, OpenItemSources openItems) {
         this.service = service;
+        this.openItems = openItems;
     }
 
     /** Chứng từ có ngày trong {@code [from, to]}, {@code q} tìm trong số chứng từ và diễn giải (không kèm dòng). */
@@ -166,7 +171,7 @@ public class NettingVoucherController {
                         .toList());
     }
 
-    private static ResponseEntity<NettingVoucherView> withETag(NettingVoucher voucher) {
+    private ResponseEntity<NettingVoucherView> withETag(NettingVoucher voucher) {
         return ResponseEntity.ok().eTag(ETags.of(voucher)).body(view(voucher));
     }
 
@@ -186,7 +191,10 @@ public class NettingVoucherController {
                 Objects.requireNonNull(voucher.getVersion(), "version"));
     }
 
-    private static NettingVoucherView view(NettingVoucher voucher) {
+    private NettingVoucherView view(NettingVoucher voucher) {
+        Map<UUID, OpenItemSourceView> sources = openItems.of(voucher.sortedLines().stream()
+                .map(NettingVoucherLine::getOpenItemId)
+                .toList());
         return new NettingVoucherView(
                 voucher.requireId(),
                 voucher.getDocNo(),
@@ -207,7 +215,8 @@ public class NettingVoucherController {
                                 line.getOpenItemId(),
                                 line.getPartnerType(),
                                 line.getAccountCode(),
-                                line.getAmount()))
+                                line.getAmount(),
+                                Objects.requireNonNull(sources.get(line.getOpenItemId()), "openItem")))
                         .toList(),
                 Objects.requireNonNull(voucher.getVersion(), "version"));
     }
@@ -253,7 +262,12 @@ public class NettingVoucherController {
             long version) {}
 
     public record NettingVoucherLineView(
-            int lineNo, UUID openItemId, PartnerType partnerType, String accountCode, BigDecimal amount) {}
+            int lineNo,
+            UUID openItemId,
+            PartnerType partnerType,
+            String accountCode,
+            BigDecimal amount,
+            OpenItemSourceView openItem) {}
 
     public record NettingVoucherView(
             UUID id,

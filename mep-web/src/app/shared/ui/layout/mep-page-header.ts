@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink, UrlTree } from '@angular/router';
+import { Params, RouterLink, UrlTree } from '@angular/router';
 
 /**
  * Đầu trang: tiêu đề, đường về danh sách, nhãn trạng thái và các nút.
@@ -17,7 +17,7 @@ import { RouterLink, UrlTree } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (backLink(); as link) {
-      <a class="mep-page-back" [routerLink]="link">‹ {{ backLabel() }}</a>
+      <a class="mep-page-back" [routerLink]="link" [queryParams]="backQuery()">‹ {{ backLabel() }}</a>
     }
     <div class="mep-page-row">
       <h1>{{ title() }}</h1>
@@ -60,5 +60,7 @@ import { RouterLink, UrlTree } from '@angular/router';
 export class MepPageHeader {
   readonly title = input.required<string>();
   readonly backLink = input<string | UrlTree>();
+  /** Tham số của đường về, ví dụ thẻ đang mở của danh sách. */
+  readonly backQuery = input<Params | null>(null);
   readonly backLabel = input('Quay lại');
 }

@@ -11457,10 +11457,7 @@
           "DEBIT",
           "CREDIT"
         ],
-        "type" : [
-          "string",
-          "null"
-        ]
+        "type" : "string"
       },
       "ItemTracking" : {
         "enum" : [
@@ -15422,6 +15419,9 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "openItem" : {
+            "$ref" : "#/components/schemas/OpenItemSourceView"
+          },
           "openItemId" : {
             "format" : "uuid",
             "type" : "string"
@@ -15434,6 +15434,7 @@
           "accountCode",
           "amount",
           "lineNo",
+          "openItem",
           "openItemId",
           "partnerType"
         ],
@@ -15876,6 +15877,9 @@
             "format" : "decimal",
             "type" : "string"
           },
+          "openItem" : {
+            "$ref" : "#/components/schemas/OpenItemSourceView"
+          },
           "openItemId" : {
             "format" : "uuid",
             "type" : "string"
@@ -15883,6 +15887,7 @@
         },
         "required" : [
           "amount",
+          "openItem",
           "openItemId"
         ],
         "type" : "object"
@@ -16023,6 +16028,46 @@
         "required" : [
           "clearings",
           "item"
+        ],
+        "type" : "object"
+      },
+      "OpenItemSourceView" : {
+        "properties" : {
+          "docDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "docNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate" : {
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "side" : {
+            "$ref" : "#/components/schemas/ItemSide"
+          },
+          "sourceDocId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sourceDocType" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "docDate",
+          "docNo",
+          "dueDate",
+          "side",
+          "sourceDocId",
+          "sourceDocType"
         ],
         "type" : "object"
       },
@@ -66462,6 +66507,17 @@
             "schema" : {
               "format" : "date",
               "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
@@ -167,7 +169,7 @@ public class PostingEngine {
         if (original.isEmpty()) {
             row.failed(
                     AccountingErrorCode.REVERSAL_BLOCKED.code(),
-                    "Chứng từ gốc " + reversedDocumentId + " chưa có bút toán trong sổ cái.",
+                    "Chứng từ gốc chưa có bút toán trong sổ cái: hạch toán chứng từ gốc trước, rồi chạy lại.",
                     null);
             return;
         }
@@ -182,8 +184,8 @@ public class PostingEngine {
         if (!manual.isEmpty()) {
             row.failed(
                     AccountingErrorCode.REVERSAL_BLOCKED.code(),
-                    "Công nợ của chứng từ gốc đang được khớp tay hoặc bù trừ (" + ids(manual)
-                            + "). Hủy lần khớp đó rồi hạch toán lại.",
+                    "Công nợ của chứng từ gốc đang được khớp tay hoặc bù trừ ở " + manual.size()
+                            + " lần khớp. Hủy các lần khớp đó rồi hạch toán lại.",
                     null);
             return;
         }
@@ -227,8 +229,11 @@ public class PostingEngine {
         return problem.isPresent();
     }
 
-    private static String ids(List<UUID> clearings) {
-        return clearings.stream().map(UUID::toString).collect(Collectors.joining(", "));
+    private static String describe(FieldViolation violation) {
+        Matcher line = LINE_FIELD.matcher(violation.field());
+        return line.matches()
+                ? "Dòng " + (Integer.parseInt(line.group(1)) + 1) + ": " + violation.message()
+                : violation.message();
     }
 
     private static String description(PostingEvent row, PostingEnvelope envelope) {
@@ -240,15 +245,15 @@ public class PostingEngine {
         return docNo == null ? row.getEventCode() : row.getEventCode() + " " + docNo;
     }
 
-    /** Lý do của lỗi kèm các trường bị lỗi (đường dẫn {@code lines[i]…} theo dòng đã dựng). */
+    private static final Pattern LINE_FIELD = Pattern.compile("lines\\[(\\d+)].*");
+
+    /** Lý do của lỗi kèm từng chỗ sai, viết để kế toán đọc: "Dòng 2: …" là dòng thứ hai của bút toán đã dựng. */
     private static String describe(BusinessException problem) {
         List<FieldViolation> violations = problem.violations();
         if (violations.isEmpty()) {
             return problem.detail();
         }
         return problem.detail() + " "
-                + violations.stream()
-                        .map(v -> v.field() + ": " + v.message())
-                        .collect(Collectors.joining("; ", "(", ")"));
+                + violations.stream().map(PostingEngine::describe).collect(Collectors.joining("; ", "(", ")"));
     }
 }

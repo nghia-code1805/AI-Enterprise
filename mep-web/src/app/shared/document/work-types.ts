@@ -75,8 +75,8 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   RECEIPT: { label: 'Phiếu thu', link: ({ id }) => ({ path: `/finance/receipts/${id}` }) },
   PAYMENT: { label: 'Phiếu chi', link: ({ id }) => ({ path: `/finance/payments/${id}` }) },
   // Kế toán
-  JOURNAL_VOUCHER: { label: 'Phiếu kế toán' },
-  NETTING_VOUCHER: { label: 'Bù trừ công nợ' },
+  JOURNAL_VOUCHER: { label: 'Phiếu kế toán', link: ({ id }) => ({ path: `/accounting/journal-vouchers/${id}` }) },
+  NETTING_VOUCHER: { label: 'Bù trừ công nợ', link: ({ id }) => ({ path: `/accounting/nettings/${id}` }) },
   ASSET_ACQUISITION: { label: 'Ghi tăng tài sản cố định' },
   DEPRECIATION_RUN: { label: 'Khấu hao tháng' },
   ASSET_DISPOSAL: { label: 'Ghi giảm tài sản' },
@@ -88,6 +88,8 @@ const WORK_TYPES: Readonly<Record<string, WorkType>> = {
   PROFIT_TRANSFER: { label: 'Chuyển lợi nhuận đầu năm' },
   INCOME_TAX_RUN: { label: 'Thuế thu nhập doanh nghiệp' },
   COSTING_RUN: { label: 'Giá thành tháng' },
+  // Không phải chứng từ duyệt: bút toán chia lại chênh lệch giá mà lõi ghi khi đảo hóa đơn mua.
+  PURCHASE_REVALUATION: { label: 'Chia lại chênh lệch giá mua' },
   OPENING_BALANCE: { label: 'Số dư đầu kỳ' },
   // Sản xuất, chất lượng
   PRODUCTION_ORDER: { label: 'Lệnh sản xuất' },

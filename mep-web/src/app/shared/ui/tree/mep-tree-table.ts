@@ -6,12 +6,13 @@ import { MepTag, MepTagView } from '../tag/mep-tag';
 export interface MepTreeRow {
   id: string;
   depth: number;
-  /** Mã, là liên kết mở bản ghi. */
+  /** Mã, là liên kết mở bản ghi; `link` là `null` khi dòng không có trang riêng. */
   code: string;
-  link: string | UrlTree;
+  link: string | UrlTree | null;
   /** Chữ của các cột tiếp theo, đúng thứ tự `headers`. */
   cells: readonly string[];
-  tag: MepTagView;
+  /** Trạng thái; `null` cho dòng không có trạng thái (tài khoản do luật quy định). */
+  tag: MepTagView | null;
   /** Đường dẫn từ gốc, hiện dưới mã khi danh sách đang phẳng (đang tìm). */
   path?: string;
   /** Mở form thêm cấp dưới; không có thì dòng này không thêm được. */
@@ -66,7 +67,11 @@ export interface MepTreeRow {
                   } @else {
                     <span class="mep-tree-toggle"></span>
                   }
-                  <a [routerLink]="row.link">{{ row.code }}</a>
+                  @if (row.link !== null) {
+                    <a [routerLink]="row.link">{{ row.code }}</a>
+                  } @else {
+                    {{ row.code }}
+                  }
                 </span>
                 @if (row.path) {
                   <span class="mep-tree-path">{{ row.path }}</span>
@@ -75,7 +80,11 @@ export interface MepTreeRow {
               @for (cell of row.cells; track $index) {
                 <td>{{ cell }}</td>
               }
-              <td><mep-tag [label]="row.tag.label" [tone]="row.tag.tone" /></td>
+              <td>
+                @if (row.tag !== null) {
+                  <mep-tag [label]="row.tag.label" [tone]="row.tag.tone" />
+                }
+              </td>
               @if (canAdd()) {
                 <td>
                   @if (row.addLink; as add) {

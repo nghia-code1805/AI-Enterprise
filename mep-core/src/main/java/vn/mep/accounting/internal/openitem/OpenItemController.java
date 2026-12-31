@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,9 +39,11 @@ import vn.mep.platform.kernel.SortableBy;
 public class OpenItemController {
 
     private final OpenItemService service;
+    private final OpenItemSources sources;
 
-    OpenItemController(OpenItemService service) {
+    OpenItemController(OpenItemService service, OpenItemSources sources) {
         this.service = service;
+        this.sources = sources;
     }
 
     /** Khoản mở; {@code status=OPEN} là công nợ còn phải thu, phải trả, {@code q} tìm trong số chứng từ gốc. */
@@ -149,7 +152,7 @@ public class OpenItemController {
         return withETag(service.cancel(id, expected, request.reason()));
     }
 
-    private static ResponseEntity<OpenItemClearingDetailView> withETag(OpenItemService.ClearingDetail detail) {
+    private ResponseEntity<OpenItemClearingDetailView> withETag(OpenItemService.ClearingDetail detail) {
         return ResponseEntity.ok()
                 .eTag(ETags.of(detail.clearing().getVersion()))
                 .body(detailView(detail));
@@ -209,11 +212,16 @@ public class OpenItemController {
                 clearing.getVersion());
     }
 
-    private static OpenItemClearingDetailView detailView(OpenItemService.ClearingDetail detail) {
+    private OpenItemClearingDetailView detailView(OpenItemService.ClearingDetail detail) {
+        Map<UUID, OpenItemSourceView> found = sources.of(
+                detail.lines().stream().map(ClearingLine::getOpenItemId).toList());
         return new OpenItemClearingDetailView(
                 clearingView(detail.clearing()),
                 detail.lines().stream()
-                        .map(line -> new OpenItemClearingLineView(line.getOpenItemId(), line.getAmount()))
+                        .map(line -> new OpenItemClearingLineView(
+                                line.getOpenItemId(),
+                                line.getAmount(),
+                                Objects.requireNonNull(found.get(line.getOpenItemId()), "openItem")))
                         .toList());
     }
 
@@ -294,7 +302,7 @@ public class OpenItemController {
             UUID createdBy,
             long version) {}
 
-    public record OpenItemClearingLineView(UUID openItemId, BigDecimal amount) {}
+    public record OpenItemClearingLineView(UUID openItemId, BigDecimal amount, OpenItemSourceView openItem) {}
 
     public record OpenItemClearingDetailView(OpenItemClearingView clearing, List<OpenItemClearingLineView> lines) {}
 }
