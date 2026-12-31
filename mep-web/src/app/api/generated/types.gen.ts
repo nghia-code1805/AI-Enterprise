@@ -480,6 +480,7 @@ export type BankStatementLineView = {
     matchedAt: string | null;
     matchedBy: string | null;
     matchedDocId: string | null;
+    matchedDocNo: string | null;
     matchedDocType: BankMatchDocType | null;
     statementId: string;
     txDate: string;
@@ -8181,10 +8182,13 @@ export type TransferOrderSummaryView = {
 };
 
 export type TransferOrderView = {
+    cancelBlockedReason: string | null;
     cancelReason: string | null;
     cashAccountId: string;
     code: string;
+    exportBlockedReason: string | null;
     exports: Array<TransferExportView>;
+    failBlockedReason: string | null;
     id: string;
     kind: TransferKind;
     lines: Array<TransferOrderLineView>;

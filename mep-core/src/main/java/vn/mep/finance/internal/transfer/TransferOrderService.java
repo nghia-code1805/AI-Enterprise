@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -25,6 +26,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.finance.events.SupplierPaymentMade;
 import vn.mep.finance.internal.FinanceErrorCode;
 import vn.mep.finance.internal.FinanceLocks;
 import vn.mep.finance.internal.cash.CashAccount;
@@ -41,7 +43,6 @@ import vn.mep.hr.HrApi;
 import vn.mep.hr.PayableKind;
 import vn.mep.hr.SalaryPayee;
 import vn.mep.masterdata.MasterDataApi;
-import vn.mep.platform.DocumentHistoryEntry;
 import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
@@ -121,7 +122,17 @@ public class TransferOrderService {
     }
 
     /** Lệnh kèm phiếu chi và các lần xuất. */
-    public record Detail(TransferOrder order, List<DetailLine> lines, List<TransferOrderExport> exports) {}
+    public record Detail(
+            TransferOrder order, List<DetailLine> lines, List<TransferOrderExport> exports, Blocked blocked) {}
+
+    /**
+     * Vì sao người đang xem không làm được từng việc với lệnh còn hiệu lực; {@code null} là không vướng gì. Chỉ để hiển thị và không nói
+     * về quyền: mỗi thao tác tự kiểm lại dưới khóa.
+     */
+    public record Blocked(
+            @Nullable String export,
+            @Nullable String cancel,
+            @Nullable String fail) {}
 
     public record DetailLine(
             TransferOrderLine line, @Nullable String paymentNo, String payeeName) {}
@@ -594,35 +605,72 @@ public class TransferOrderService {
     }
 
     private void requireNotApprover(Collection<Payment> paid) {
-        UUID user = CurrentUser.require().userId();
-        for (Payment payment : paid) {
-            boolean approved = lifecycle.history(payment).stream()
-                    .anyMatch(entry -> entry.action() == DocumentHistoryEntry.Action.APPROVE
-                            && entry.actorId().equals(user));
-            if (approved) {
-                throw new BusinessException(
-                        FinanceErrorCode.TRANSFER_ORDER_SEPARATION,
-                        "Bạn đã duyệt phiếu " + payment.getDocNo() + " nên người khác phải xuất tệp.");
-            }
-        }
+        requireSeparate(approverProblem(paid));
     }
 
     private void requireNotExporter(UUID orderId) {
-        UUID user = CurrentUser.require().userId();
-        if (exports.findByTransferOrderIdOrderByExportNo(orderId).stream()
-                .anyMatch(export -> user.equals(export.getCreatedBy()))) {
-            throw new BusinessException(
-                    FinanceErrorCode.TRANSFER_ORDER_SEPARATION,
-                    "Bạn đã xuất tệp của lệnh nên người khác phải làm việc này.");
+        requireSeparate(exporterProblem(exports.findByTransferOrderIdOrderByExportNo(orderId)));
+    }
+
+    private static void requireSeparate(@Nullable String problem) {
+        if (problem != null) {
+            throw new BusinessException(FinanceErrorCode.TRANSFER_ORDER_SEPARATION, problem);
         }
     }
 
     private void requireUnsettled(TransferOrder order, List<TransferOrderLine> affected, String action) {
-        List<UUID> ids = affected.stream().map(TransferOrderLine::getPaymentId).toList();
-        if (transferable.orderSettled(order.requireId())
-                || !transferable.settled(ids).isEmpty()) {
-            throw invalidState("Ngân hàng đã trả (sao kê đã khớp) nên không " + action + " được.");
+        String problem = settledProblem(order, affected, action);
+        if (problem != null) {
+            throw invalidState(problem);
         }
+    }
+
+    private @Nullable String approverProblem(Collection<Payment> paid) {
+        Set<UUID> approved = lifecycle.approvedBy(
+                CurrentUser.require().userId(),
+                SupplierPaymentMade.DOCUMENT_TYPE,
+                paid.stream().map(Payment::requireId).toList());
+        return paid.stream()
+                .filter(payment -> approved.contains(payment.requireId()))
+                .findFirst()
+                .map(payment -> "Bạn đã duyệt phiếu " + payment.getDocNo() + " nên người khác phải xuất tệp.")
+                .orElse(null);
+    }
+
+    private static @Nullable String exporterProblem(List<TransferOrderExport> done) {
+        UUID user = CurrentUser.require().userId();
+        return done.stream().anyMatch(export -> user.equals(export.getCreatedBy()))
+                ? "Bạn đã xuất tệp của lệnh nên người khác phải làm việc này."
+                : null;
+    }
+
+    private @Nullable String settledProblem(TransferOrder order, List<TransferOrderLine> affected, String action) {
+        List<UUID> ids = affected.stream().map(TransferOrderLine::getPaymentId).toList();
+        return transferable.orderSettled(order.requireId())
+                        || !transferable.settled(ids).isEmpty()
+                ? "Ngân hàng đã trả (sao kê đã khớp) nên không " + action + " được."
+                : null;
+    }
+
+    private Blocked blocked(
+            TransferOrder order, List<TransferOrderLine> all, Map<UUID, Payment> paid, List<TransferOrderExport> done) {
+        if (order.getStatus() == TransferStatus.CANCELLED) {
+            return new Blocked(null, null, null);
+        }
+        List<TransferOrderLine> active =
+                all.stream().filter(TransferOrderLine::isActive).toList();
+        List<Payment> inForce = active.stream()
+                .map(line -> Objects.requireNonNull(paid.get(line.getPaymentId()), "payment"))
+                .toList();
+        String exporter = order.getStatus() == TransferStatus.OPEN ? null : exporterProblem(done);
+        return new Blocked(
+                first(settledProblem(order, active, "xuất tệp"), () -> approverProblem(inForce)),
+                first(exporter, () -> settledProblem(order, active, "hủy")),
+                first(exporter, () -> settledProblem(order, List.of(), "ghi phiếu chưa trả")));
+    }
+
+    private static @Nullable String first(@Nullable String problem, Supplier<@Nullable String> next) {
+        return problem != null ? problem : next.get();
     }
 
     private List<TransferOrderLine> activeLines(UUID orderId) {
@@ -641,6 +689,7 @@ public class TransferOrderService {
     private Detail detail(TransferOrder order) {
         List<TransferOrderLine> all = lines.findByTransferOrderIdOrderByLineNo(order.requireId());
         Map<UUID, Payment> paid = paymentsOf(all);
+        List<TransferOrderExport> done = exports.findByTransferOrderIdOrderByExportNo(order.requireId());
         return new Detail(
                 order,
                 all.stream()
@@ -649,7 +698,8 @@ public class TransferOrderService {
                             return new DetailLine(line, payment.getDocNo(), payment.getPayeeName());
                         })
                         .toList(),
-                exports.findByTransferOrderIdOrderByExportNo(order.requireId()));
+                done,
+                blocked(order, all, paid, done));
     }
 
     static BigDecimal total(List<TransferOrderLine> of) {

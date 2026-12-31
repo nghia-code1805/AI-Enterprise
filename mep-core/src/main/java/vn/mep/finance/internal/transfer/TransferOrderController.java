@@ -199,6 +199,9 @@ public class TransferOrderController {
                                 Objects.requireNonNull(export.getCreatedAt(), "createdAt"),
                                 Objects.requireNonNull(export.getCreatedBy(), "createdBy")))
                         .toList(),
+                detail.blocked().export(),
+                detail.blocked().cancel(),
+                detail.blocked().fail(),
                 Objects.requireNonNull(order.getVersion(), "version"));
     }
 
@@ -235,6 +238,11 @@ public class TransferOrderController {
             int paymentCount,
             BigDecimal total) {}
 
+    /**
+     * @param exportBlockedReason vì sao người đang xem không xuất được tệp dù có quyền; {@code null} là không vướng gì
+     * @param cancelBlockedReason như trên, cho việc hủy lệnh
+     * @param failBlockedReason   như trên, cho việc ghi phiếu ngân hàng chưa trả
+     */
     public record TransferOrderView(
             UUID id,
             String code,
@@ -246,6 +254,9 @@ public class TransferOrderController {
             BigDecimal total,
             List<TransferOrderLineView> lines,
             List<TransferExportView> exports,
+            @Nullable String exportBlockedReason,
+            @Nullable String cancelBlockedReason,
+            @Nullable String failBlockedReason,
             long version) {}
 
     public record TransferOrderLineView(

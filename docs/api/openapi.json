@@ -2175,6 +2175,12 @@
               "null"
             ]
           },
+          "matchedDocNo" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "matchedDocType" : {
             "anyOf" : [
               {
@@ -2207,6 +2213,7 @@
           "matchedAt",
           "matchedBy",
           "matchedDocId",
+          "matchedDocNo",
           "matchedDocType",
           "statementId",
           "txDate"
@@ -37802,6 +37809,12 @@
       },
       "TransferOrderView" : {
         "properties" : {
+          "cancelBlockedReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "cancelReason" : {
             "type" : [
               "string",
@@ -37815,11 +37828,23 @@
           "code" : {
             "type" : "string"
           },
+          "exportBlockedReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "exports" : {
             "items" : {
               "$ref" : "#/components/schemas/TransferExportView"
             },
             "type" : "array"
+          },
+          "failBlockedReason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "id" : {
             "format" : "uuid",
@@ -37851,10 +37876,13 @@
           }
         },
         "required" : [
+          "cancelBlockedReason",
           "cancelReason",
           "cashAccountId",
           "code",
+          "exportBlockedReason",
           "exports",
+          "failBlockedReason",
           "id",
           "kind",
           "lines",

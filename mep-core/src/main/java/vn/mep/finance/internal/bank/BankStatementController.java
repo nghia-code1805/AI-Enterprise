@@ -10,9 +10,11 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -178,14 +180,15 @@ public class BankStatementController {
                             value = {"lineNo", "txDate", "amount"},
                             defaultSort = "lineNo,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.linesOf(id, status, pageQuery.toPageable()))
-                .map(BankStatementController::lineView);
+        Page<BankStatementLine> page = service.linesOf(id, status, pageQuery.toPageable());
+        Map<UUID, String> numbers = service.matchedNumbers(page.getContent());
+        return PageResult.of(page).map(line -> lineView(line, numbers));
     }
 
     @GetMapping("/{id}/lines/{lineId}")
     public ResponseEntity<BankStatementLineView> line(@PathVariable UUID id, @PathVariable UUID lineId) {
         BankStatementLine line = service.line(id, lineId);
-        return ResponseEntity.ok().eTag(ETags.of(line)).body(lineView(line));
+        return withETag(line);
     }
 
     @GetMapping("/{id}/lines/{lineId}/suggestions")
@@ -209,7 +212,7 @@ public class BankStatementController {
             @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch,
             @Valid @RequestBody BankMatchRequest request) {
         BankStatementLine line = service.match(id, lineId, ETags.parseIfMatch(ifMatch), request.docId());
-        return ResponseEntity.ok().eTag(ETags.of(line)).body(lineView(line));
+        return withETag(line);
     }
 
     @PostMapping("/{id}/lines/{lineId}/ignore")
@@ -220,7 +223,7 @@ public class BankStatementController {
             @Valid @RequestBody BankIgnoreRequest request) {
         BankStatementLine line = service.ignore(
                 id, lineId, ETags.parseIfMatch(ifMatch), request.reason().strip());
-        return ResponseEntity.ok().eTag(ETags.of(line)).body(lineView(line));
+        return withETag(line);
     }
 
     /** Đưa dòng đã khớp hoặc đã bỏ qua về chưa xử lý. */
@@ -230,7 +233,7 @@ public class BankStatementController {
             @PathVariable UUID lineId,
             @RequestHeader(name = ETags.IF_MATCH_HEADER, required = false) @Nullable String ifMatch) {
         BankStatementLine line = service.reset(id, lineId, ETags.parseIfMatch(ifMatch));
-        return ResponseEntity.ok().eTag(ETags.of(line)).body(lineView(line));
+        return withETag(line);
     }
 
     private static BankStatementView view(BankStatement statement, BankStatementService.StatusCounts counts) {
@@ -249,7 +252,12 @@ public class BankStatementController {
                 counts.unmatched() == 0);
     }
 
-    private static BankStatementLineView lineView(BankStatementLine line) {
+    private ResponseEntity<BankStatementLineView> withETag(BankStatementLine line) {
+        return ResponseEntity.ok().eTag(ETags.of(line)).body(lineView(line, service.matchedNumbers(List.of(line))));
+    }
+
+    private static BankStatementLineView lineView(BankStatementLine line, Map<UUID, String> numbers) {
+        UUID docId = line.getMatchedDocId();
         return new BankStatementLineView(
                 line.requireId(),
                 line.getStatementId(),
@@ -261,7 +269,8 @@ public class BankStatementController {
                 line.getBankRef(),
                 line.getMatchStatus(),
                 line.getMatchedDocType(),
-                line.getMatchedDocId(),
+                docId,
+                docId == null ? null : numbers.get(docId),
                 line.getMatchMethod(),
                 line.getMatchedAt(),
                 line.getMatchedBy(),
@@ -327,6 +336,7 @@ public class BankStatementController {
             BankMatchStatus matchStatus,
             @Nullable BankMatchDocType matchedDocType,
             @Nullable UUID matchedDocId,
+            @Nullable String matchedDocNo,
             @Nullable BankMatchMethod matchMethod,
             @Nullable Instant matchedAt,
             @Nullable UUID matchedBy,

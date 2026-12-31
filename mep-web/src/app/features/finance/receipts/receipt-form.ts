@@ -26,11 +26,29 @@ import { DebtLines } from '../common/debt-lines';
 import { DebtTable } from '../common/debt-table';
 import { moneyControls, MoneyHeader } from '../common/money-header';
 
-/** Điều đã biết khi mở form lập mới: bấm từ một hóa đơn bán thì có sẵn khách hàng và khoản nợ. */
+/**
+ * Điều đã biết khi mở form lập mới: bấm từ một hóa đơn bán thì có sẵn khách hàng và khoản nợ, bấm từ một giao dịch trên sao kê thì có sẵn
+ * quỹ, ngày, số tiền, số tham chiếu và nội dung.
+ */
 export interface ReceiptStart {
   partnerId: string | null;
   settleDocId: string | null;
+  cashAccountId: string | null;
+  docDate: string | null;
+  amount: string | null;
+  bankRef: string | null;
+  description: string | null;
 }
+
+const NOTHING_KNOWN: ReceiptStart = {
+  partnerId: null,
+  settleDocId: null,
+  cashAccountId: null,
+  docDate: null,
+  amount: null,
+  bankRef: null,
+  description: null,
+};
 
 type PartnerReceipt = Exclude<ReceiptKind, 'SALARY_RETURN'>;
 
@@ -101,7 +119,7 @@ export class ReceiptForm extends DebtForm {
   readonly kind = input.required<PartnerReceipt>();
   /** Bản nháp đang sửa; `null` là lập mới. */
   readonly receipt = input<ReceiptView | null>(null);
-  readonly start = input<ReceiptStart>({ partnerId: null, settleDocId: null });
+  readonly start = input<ReceiptStart>(NOTHING_KNOWN);
   readonly submitted = output<ReceiptWriteRequest>();
 
   protected readonly lookups = inject(Lookups);
@@ -179,17 +197,20 @@ export class ReceiptForm extends DebtForm {
   }
 
   private fill(receipt: ReceiptView | null): void {
-    const { partnerId: known, settleDocId } = this.start();
-    const partner = receipt === null ? known : (receipt.customerId ?? receipt.supplierId);
+    const start = this.start();
+    const { settleDocId } = start;
+    const partner = receipt === null ? start.partnerId : (receipt.customerId ?? receipt.supplierId);
     this.debts.begin(receipt === null ? null : partner, receipt?.lines ?? [], receipt === null ? settleDocId : null);
-    this.startAmount(receipt?.amount ?? null, allocatedOf(receipt));
+    // Bản nháp để trống ô nào thì ô đó vẫn trống; điều đã biết chỉ điền khi lập mới.
+    const saved = receipt ?? start;
+    this.startAmount(saved.amount, allocatedOf(receipt));
     const { partyName, partnerId, ...others } = this.form.controls;
     partyName.reset(receipt?.payerName ?? null);
     partnerId.reset(partner);
-    others.cashAccountId.reset(receipt?.cashAccountId ?? null);
-    others.docDate.reset(receipt?.docDate ?? vietnamToday());
-    others.description.reset(receipt?.description ?? null);
-    others.bankRef.reset(receipt?.bankRef ?? null);
+    others.cashAccountId.reset(saved.cashAccountId);
+    others.docDate.reset(saved.docDate ?? vietnamToday());
+    others.description.reset(saved.description);
+    others.bankRef.reset(saved.bankRef);
     this.showDebts(partner);
   }
 

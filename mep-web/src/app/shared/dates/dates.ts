@@ -24,6 +24,10 @@ export function vietnamDayStart(date: string, daysAfter = 0): string {
   return new Date(utc(date).getTime() + daysAfter * 24 * 60 * 60_000 - VIETNAM_OFFSET_MS).toISOString();
 }
 
+export function dayBefore(date: string): string {
+  return iso(new Date(utc(date).getTime() - 24 * 60 * 60_000));
+}
+
 /** Ngày đầu của tháng cách tháng chứa `date` một số tháng (`-1` là tháng trước). */
 export function monthStart(date: string, offset = 0): string {
   const base = utc(date);

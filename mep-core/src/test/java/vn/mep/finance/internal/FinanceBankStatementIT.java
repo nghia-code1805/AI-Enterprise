@@ -71,7 +71,8 @@ class FinanceBankStatementIT extends BankStatementTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.matchStatus").value("MATCHED"))
                 .andExpect(jsonPath("$.matchedDocType").value("RECEIPT"))
-                .andExpect(jsonPath("$.matchedDocId").value(receipt));
+                .andExpect(jsonPath("$.matchedDocId").value(receipt))
+                .andExpect(jsonPath("$.matchedDocNo").value("PT-2026-000001"));
         match(company, id, lines.get(1), payment)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.matchedDocType").value("PAYMENT"));
@@ -95,6 +96,10 @@ class FinanceBankStatementIT extends BankStatementTestSupport {
         mvc.perform(get(STATEMENTS + "/" + id + "/lines?status=IGNORED").with(company.asAccountant()))
                 .andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].lineNo").value(3));
+        mvc.perform(get(STATEMENTS + "/" + id + "/lines").with(company.asAccountant()))
+                .andExpect(jsonPath("$.items[0].matchedDocNo").value("PT-2026-000001"))
+                .andExpect(jsonPath("$.items[1].matchedDocNo").value("PC-2026-000001"))
+                .andExpect(jsonPath("$.items[2].matchedDocNo").isEmpty());
         mvc.perform(get(STATEMENTS + "?cashAccountId=" + company.bank()).with(company.asAccountant()))
                 .andExpect(jsonPath("$.items[0].id").value(id))
                 .andExpect(jsonPath("$.items[0].reconciled").value(true));

@@ -3,6 +3,7 @@ package vn.mep.platform.internal.document;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -291,6 +292,11 @@ class DefaultDocumentLifecycle implements DocumentLifecycle {
                         event.comment(),
                         event.separationException()))
                 .toList();
+    }
+
+    @Override
+    public Set<UUID> approvedBy(UUID userId, String documentType, Collection<UUID> documentIds) {
+        return events.approvedBy(userId, documentType, documentIds);
     }
 
     /**

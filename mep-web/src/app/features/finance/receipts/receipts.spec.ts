@@ -128,6 +128,36 @@ describe('màn hình phiếu thu', () => {
       });
     });
 
+    it('mở từ một giao dịch trên sao kê: có sẵn quỹ, ngày, số tiền, số tham chiếu', async () => {
+      await openNew(
+        ACCOUNTANT,
+        `?cashAccountId=${BANK}&docDate=2026-12-05&amount=3400000&bankRef=FT01&description=CK%20tien%20hang&customerId=${CUSTOMER}`,
+      );
+      await screen.reply(screen.request('GET', '/api/receipts/open-debts'), [debt(), OLD]);
+      await screen.nameLabels();
+      expect(screen.field('Ngày chứng từ').value).toBe('05/12/2026');
+      expect(screen.field('Số tiền thu').value).toBe('3.400.000');
+      expect(screen.field('Số tham chiếu của ngân hàng').value).toBe('FT01');
+      expect(screen.field('Diễn giải').value).toBe('CK tien hang');
+      await tick(0);
+      await tick(1);
+      expect(screen.field('Số tiền thu').value).toBe('3.400.000');
+      await screen.click('Lưu nháp');
+      expect(screen.request('POST', '/api/receipts').request.body).toMatchObject({
+        cashAccountId: BANK,
+        docDate: '2026-12-05',
+        amount: '3400000',
+        bankRef: 'FT01',
+        lines: [{ amount: '3000000' }, { amount: '400000' }],
+      });
+    });
+
+    it('giá trị lạ trên địa chỉ thì bỏ', async () => {
+      await openNew(ACCOUNTANT, '?cashAccountId=x&docDate=2026-13-40&amount=abc');
+      expect(screen.field('Số tiền thu').value).toBe('');
+      expect(screen.field('Ngày chứng từ').value).not.toBe('');
+    });
+
     it('gõ số tiền trước thì chỉ điền phần còn lại; phần thừa là tiền trả trước', async () => {
       await openNew(CASHIER, `?customerId=${CUSTOMER}`);
       await screen.type(screen.field('Số tiền thu'), '3400000');

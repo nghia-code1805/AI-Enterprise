@@ -3,7 +3,7 @@ import { MfaGate } from '@core/session';
 import { ME, Screen } from '@core/testing/screen';
 import { provideMepUi } from '@ui';
 import { importKindInfo } from './import-kinds';
-import { MAX_FILE_BYTES } from './import.store';
+import { MAX_FILE_MIB } from './import.store';
 import { IMPORT_ROUTES } from './imports.routes';
 
 const ALL = ['read', 'create', 'post', 'cancel'].map((action) => `platform.import-batch:${action}`);
@@ -129,7 +129,7 @@ describe('nhập từ tệp', () => {
     it.each([
       ['mat-hang.xls', 3, 'dạng cũ của Excel'],
       ['mat-hang.pdf', 3, 'Chỉ nhận tệp Excel'],
-      ['mat-hang.csv', MAX_FILE_BYTES + 1, 'lớn hơn 10 MB'],
+      ['mat-hang.csv', MAX_FILE_MIB * 1024 * 1024 + 1, 'lớn hơn 10 MB'],
     ])('không gửi %s (%d byte): %s', async (name, size, reason) => {
       const file = xlsx(name);
       Object.defineProperty(file, 'size', { value: size });

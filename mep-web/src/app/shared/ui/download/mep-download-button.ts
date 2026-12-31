@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, DOCUMENT, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { DownloadedFile } from '@api/api-client';
 import { defer, Observable } from 'rxjs';
+import { saveFile } from '@shared/files';
 
 /**
  * Nút tải tệp: `<mep-download-button label="Tải Excel" [load]="exportXlsx" (failed)="presenter.present($event)" />`. `load` thường là
@@ -34,7 +35,7 @@ export class MepDownloadButton {
       .subscribe({
         next: (file) => {
           this.busy.set(false);
-          this.save(file);
+          saveFile(this.document, file, this.fallbackName());
         },
         error: (error: unknown) => {
           this.busy.set(false);
@@ -43,15 +44,5 @@ export class MepDownloadButton {
         // `load` trả `EMPTY` khi chưa đủ điều kiện để tải (đã báo chỗ thiếu ở form).
         complete: () => this.busy.set(false),
       });
-  }
-
-  private save(file: DownloadedFile): void {
-    const url = URL.createObjectURL(file.blob);
-    const link = this.document.createElement('a');
-    link.href = url;
-    link.download = file.fileName ?? this.fallbackName();
-    link.click();
-    // Trình duyệt đọc nội dung sau cú bấm: thu hồi ngay thì vài trình duyệt lưu ra tệp rỗng.
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 }

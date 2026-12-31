@@ -6,6 +6,8 @@ services:
     environment:
       MEP_WEB_ORIGIN: http://localhost:4300
       MEP_SECURITY_USER_CLIENTS: mep-web
+      # Profile dev tắt đăng nhập hai lớp. MEP_E2E_MFA=true bật lại để chạy riêng e2e/money.spec.ts; người dùng của các bộ khác không có OTP.
+      MEP_SECURITY_MFA_ENABLED: ${MEP_E2E_MFA:-false}
       # Bộ kiểm quản trị đóng vai đội vận hành (đăng ký doanh nghiệp, xử lý yêu cầu tài khoản). Realm chưa có client riêng cho mep-ops
       # nên cấp thêm quyền operator.* cho client dịch vụ có sẵn, CHỈ ở stack thử này.
       SPRING_APPLICATION_JSON: >-

@@ -1,6 +1,9 @@
 package vn.mep.platform;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import vn.mep.platform.kernel.DocumentEntity;
 import vn.mep.platform.kernel.DocumentStatus;
@@ -106,6 +109,12 @@ public interface DocumentLifecycle {
      * ở đầu interface, vì hàm này không ghi gì).
      */
     List<DocumentHistoryEntry> history(DocumentEntity document);
+
+    /**
+     * Các chứng từ loại {@code documentType} trong {@code documentIds} mà {@code userId} đã duyệt ít nhất một cấp, kể cả ở lượt trình trước.
+     * Không kiểm quyền, như {@link #history}.
+     */
+    Set<UUID> approvedBy(UUID userId, String documentType, Collection<UUID> documentIds);
 
     /**
      * Ghi sổ chứng từ đã duyệt: tính SHA-256 của {@code contentForHash()} và đặt vào chứng từ; từ đây database chặn mọi sửa

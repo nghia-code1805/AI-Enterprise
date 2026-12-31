@@ -306,6 +306,37 @@ class FinanceTransferOrderIT extends BankStatementTestSupport {
     }
 
     @Test
+    void theOrderTellsEachViewerWhatTheyCannotDoAndWhy() throws Exception {
+        String order = idOf(create(pay(steel, "1000000", "Đợt 1"), pay(paint, "2000000", "Đợt 1"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.exportBlockedReason").isEmpty())
+                .andExpect(jsonPath("$.cancelBlockedReason").isEmpty())
+                .andReturn());
+        String path = ORDERS + "/" + order;
+        mvc.perform(get(path).with(user(company.approver(), TREASURY)))
+                .andExpect(jsonPath("$.exportBlockedReason", containsString("đã duyệt phiếu PC-2027-000001")))
+                .andExpect(jsonPath("$.cancelBlockedReason").isEmpty());
+
+        exported(order, 1);
+        mvc.perform(get(path).with(treasury()))
+                .andExpect(jsonPath("$.exportBlockedReason").isEmpty())
+                .andExpect(jsonPath("$.cancelBlockedReason", containsString("đã xuất tệp")))
+                .andExpect(jsonPath("$.failBlockedReason", containsString("đã xuất tệp")));
+        mvc.perform(get(path).with(user(chief, CHIEF)))
+                .andExpect(jsonPath("$.cancelBlockedReason").isEmpty())
+                .andExpect(jsonPath("$.failBlockedReason").isEmpty());
+
+        String statement = importStatement("3000000", line("2027-02-04", "OUT", "3000000", "LCT-2027-000001", "R1"));
+        autoMatch(statement).andExpect(jsonPath("$.matched").value(1));
+        mvc.perform(get(path).with(user(chief, CHIEF)))
+                .andExpect(jsonPath("$.exportBlockedReason", containsString("sao kê đã khớp")))
+                .andExpect(jsonPath("$.cancelBlockedReason", containsString("sao kê đã khớp")))
+                .andExpect(jsonPath("$.failBlockedReason", containsString("sao kê đã khớp")));
+        mvc.perform(get(STATEMENTS + "/" + statement + "/lines").with(company.asAccountant()))
+                .andExpect(jsonPath("$.items[0].matchedDocNo").value("LCT-2027-000001"));
+    }
+
+    @Test
     void aPaymentTheBankDidNotPayMovesToAnotherOrder() throws Exception {
         String first = pay(steel, "1000000", "Đợt 1");
         String second = pay(paint, "2000000", "Đợt 1");

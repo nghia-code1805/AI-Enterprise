@@ -15,20 +15,16 @@ import { withIdempotencyKey } from '@core/http';
 import { MfaGate, SessionStore } from '@core/session';
 import { toListParams, toStoreError, withPagedList, withRecord } from '@core/state';
 import { signalStore } from '@ngrx/signals';
+import { refuseSheet, sheetContentType, UNREADABLE_FILE } from '@shared/files';
 import { Notifier } from '@shared/notify/notifier';
 import type { MepTagView } from '@ui';
 import { Observable, throwError } from 'rxjs';
 import { importKindInfo } from './import-kinds';
 
 /** Bằng giới hạn của lõi (`mep.imports.max-bytes`); lõi vẫn kiểm. */
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILE_MIB = 10;
 
 const DUPLICATE_FILE = 'MEP-PLT-IMPORT-DUPLICATE-FILE';
-
-const CONTENT_TYPES: Readonly<Record<ImportFormat, string>> = {
-  XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  CSV: 'text/csv',
-};
 
 export const BATCH_STATUS: Readonly<Record<ImportBatchStatus, MepTagView>> = {
   STAGED: { label: 'Chưa ghi', tone: 'waiting' },
@@ -171,21 +167,6 @@ export class ImportKinds {
   }
 }
 
-function formatOf(fileName: string): ImportFormat | null {
-  const name = fileName.toLowerCase();
-  return name.endsWith('.xlsx') ? 'XLSX' : name.endsWith('.csv') ? 'CSV' : null;
-}
-
-/** Vì sao chưa gửi được tệp này, xét ngay ở trình duyệt; `null` là gửi được. */
-function rejection(file: File): string | null {
-  if (formatOf(file.name) === null) {
-    return file.name.toLowerCase().endsWith('.xls')
-      ? 'Tệp .xls là dạng cũ của Excel. Hãy mở tệp, chọn Lưu thành, chọn dạng .xlsx rồi nạp lại.'
-      : 'Chỉ nhận tệp Excel (.xlsx) hoặc CSV (.csv).';
-  }
-  return file.size > MAX_FILE_BYTES ? 'Tệp lớn hơn 10 MB. Hãy chia thành nhiều tệp nhỏ hơn.' : null;
-}
-
 /**
  * Nạp một tệp vào vùng tạm. Lõi nhận ra tệp trùng theo nội dung chứ không theo khóa của lần gửi (ADR 0030): mạng đứt giữa chừng thì
  * gửi lại chính tệp đó, đã tới nơi từ lần trước thì trang mở đúng lần nhập ấy.
@@ -205,7 +186,7 @@ export class ImportUpload {
     if (this.busy()) {
       return;
     }
-    const rejected = rejection(file);
+    const rejected = refuseSheet(file, MAX_FILE_MIB);
     this.problem.set(rejected);
     if (rejected !== null) {
       return;
@@ -217,7 +198,7 @@ export class ImportUpload {
       content = await file.arrayBuffer();
     } catch {
       this.busy.set(false);
-      this.problem.set('Không đọc được tệp. Có thể tệp vừa bị sửa hoặc đang bị khóa: hãy lưu, đóng tệp rồi chọn lại.');
+      this.problem.set(UNREADABLE_FILE);
       return;
     }
     this.post(kind, file.name, content, done);
@@ -230,7 +211,7 @@ export class ImportUpload {
       .upload<OperationData, { 201: ImportBatchView }>(
         { url: '/api/import-batches', query: { kind, fileName } },
         content,
-        CONTENT_TYPES[formatOf(fileName) ?? 'CSV'],
+        sheetContentType(fileName),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

@@ -24,6 +24,8 @@ async function confirm(page: Page, button: string, accept = button, comment?: st
   }
   await dialog.getByRole('button', { name: accept, exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // Hộp thoại đóng trước khi lõi ghi xong: nút mất đi mới là xong, người kế tiếp mở trang mới thấy đúng trạng thái.
+  await expect(page.getByRole('button', { name: button, exact: true })).toHaveCount(0);
 }
 
 /** Phần nhập của luồng mua và phần xuất của luồng bán (thiết kế C2, mục 9), bằng vai trò mẫu thật; đơn mua, đơn bán lập qua API. */

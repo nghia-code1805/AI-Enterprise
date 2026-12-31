@@ -54,10 +54,16 @@ async function operatorToken(): Promise<string> {
 }
 
 /** Đăng ký một doanh nghiệp có đúng một người quản trị; core-worker tạo vai trò mẫu và giao vai trò cho người đó. */
-export async function registerTenant(code: string, name: string, admin: string, adminName: string): Promise<string> {
+export async function registerTenant(
+  code: string,
+  name: string,
+  admin: string,
+  adminName: string,
+  otpSecret?: string,
+): Promise<string> {
   const master = await keycloakAdminToken();
   // Tài khoản phải có trước vì lúc đăng ký cần `sub`; mã doanh nghiệp chỉ biết sau khi đăng ký nên gắn lại.
-  const sub = await createAccount(master, admin, adminName, randomUUID());
+  const sub = await createAccount(master, admin, adminName, randomUUID(), otpSecret);
   const { data } = await call<{ id: string }>(await operatorToken(), 'POST', '/api/operator/tenants', {
     code,
     name,

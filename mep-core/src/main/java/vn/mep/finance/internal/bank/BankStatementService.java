@@ -3,8 +3,11 @@ package vn.mep.finance.internal.bank;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -139,6 +142,23 @@ public class BankStatementService {
     public BankStatementLine line(UUID statementId, UUID lineId) {
         get(statementId);
         return lines.findByIdAndStatementId(lineId, statementId).orElseThrow(() -> notFound("dòng sao kê", lineId));
+    }
+
+    /** Số chứng từ mà các dòng đã khớp tới, theo id chứng từ; dòng chưa khớp thì không có. */
+    @PreAuthorize("hasAuthority('finance.bank-statement:read')")
+    @Transactional(readOnly = true)
+    public Map<UUID, String> matchedNumbers(Collection<BankStatementLine> of) {
+        Map<BankMatchDocType, List<UUID>> byType = new EnumMap<>(BankMatchDocType.class);
+        for (BankStatementLine line : of) {
+            BankMatchDocType type = line.getMatchedDocType();
+            UUID docId = line.getMatchedDocId();
+            if (type != null && docId != null) {
+                byType.computeIfAbsent(type, key -> new ArrayList<>()).add(docId);
+            }
+        }
+        Map<UUID, String> numbers = new HashMap<>();
+        byType.forEach((type, ids) -> numbers.putAll(documents.numbers(type, ids)));
+        return numbers;
     }
 
     /**

@@ -46,8 +46,12 @@ export class CashAccounts {
   }
 
   /** Mọi quỹ, kể cả đã ngừng dùng: để lọc danh sách phiếu. */
-  readonly everyOption = computed<MepOption[]>(() =>
-    this.items().map((account) => ({ value: account.id, label: nameOf(account) })),
+  readonly everyOption = computed(() => this.items().map(optionOf));
+  /** Như trên, chỉ tài khoản ngân hàng: để lọc sao kê, lệnh chuyển tiền. */
+  readonly everyBank = computed(() =>
+    this.items()
+      .filter(({ kind }) => kind === 'BANK')
+      .map(optionOf),
   );
 
   /** Các quỹ đang dùng để chọn. `kept` là quỹ của phiếu đang sửa: đã ngừng dùng vẫn hiện, để người sửa thấy mà đổi. */
@@ -56,9 +60,11 @@ export class CashAccounts {
       .filter(
         (account) => account.id === kept || (account.status === 'ACTIVE' && (kind === null || account.kind === kind)),
       )
-      .map((account) => ({ value: account.id, label: nameOf(account) }));
+      .map(optionOf);
   }
 }
+
+const optionOf = (account: CashAccountView): MepOption => ({ value: account.id, label: nameOf(account) });
 
 export const nameOf = ({ code, name }: { code: string; name: string }): string => `${code} · ${name}`;
 

@@ -7,8 +7,10 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -92,6 +94,23 @@ class DocumentEventStore {
                 .param("document", documentId)
                 .query((rs, rowNum) -> read(rs))
                 .list();
+    }
+
+    /** Chứng từ trong {@code documentIds} mà {@code userId} đã duyệt. */
+    Set<UUID> approvedBy(UUID userId, String documentType, Collection<UUID> documentIds) {
+        if (documentIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(jdbc.sql("""
+                        select distinct document_id from plt.document_event
+                        where document_type = :type and document_id in (:documents)
+                            and action = 'APPROVE' and actor_id = :user
+                        """)
+                .param("type", documentType)
+                .param("documents", documentIds)
+                .param("user", userId)
+                .query(UUID.class)
+                .list());
     }
 
     private static DocumentEvent read(ResultSet rs) throws SQLException {

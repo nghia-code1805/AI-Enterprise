@@ -5,8 +5,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -90,6 +92,19 @@ class MatchableDocuments {
                 .param("id", id)
                 .query((rs, row) -> document(type, rs))
                 .optional();
+    }
+
+    /** Số của các phiếu theo id. */
+    Map<UUID, String> numbers(BankMatchDocType type, Collection<UUID> ids) {
+        Map<UUID, String> numbers = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.sql("select d.id, d.doc_no from (" + type.source() + ") d where d.id in (:ids)")
+                    .param("ids", ids)
+                    .query(rs -> {
+                        numbers.put(rs.getObject("id", UUID.class), rs.getString("doc_no"));
+                    });
+        }
+        return numbers;
     }
 
     /** Phiếu có số trong {@code docNos}, hoặc đảo phiếu có số trong đó, ở mọi quỹ và trạng thái. */

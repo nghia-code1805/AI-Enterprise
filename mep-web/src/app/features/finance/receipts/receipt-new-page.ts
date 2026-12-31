@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import type { ReceiptWriteRequest } from '@api/generated';
 import { isUuid } from '@core/documents';
 import { TracksUnsavedChanges, UnsavedChanges } from '@core/forms';
+import { isIsoDate } from '@shared/dates';
+import { isValidDecimal } from '@shared/decimal/decimal';
 import { Notifier } from '@shared/notify/notifier';
 import { MepPageHeader, MepTabs } from '@ui';
 import { CashAccounts } from '../common/cash-accounts';
@@ -13,7 +15,7 @@ import { SalaryReturnForm } from './salary-return-form';
 
 const TABS = Object.entries(RECEIPT_KIND).map(([key, label]) => ({ key, label }));
 
-/** Lập phiếu thu: chọn loại, hoặc mở từ một hóa đơn bán với khách hàng và khoản nợ có sẵn. */
+/** Lập phiếu thu: chọn loại, hoặc mở từ một hóa đơn bán, một giao dịch trên sao kê với các ô đã điền sẵn. */
 @Component({
   selector: 'mep-receipt-new-page',
   imports: [MepPageHeader, MepTabs, ReceiptForm, SalaryReturnForm],
@@ -52,6 +54,13 @@ export class ReceiptNewPage implements TracksUnsavedChanges {
   /** Từ `?settleDocId=`: hóa đơn cần tích sẵn. */
   readonly settleDocId = input<string>();
 
+  /** Từ một giao dịch tiền vào trên sao kê: quỹ, ngày, số tiền, số tham chiếu, nội dung. */
+  readonly cashAccountId = input<string>();
+  readonly docDate = input<string>();
+  readonly amount = input<string>();
+  readonly bankRef = input<string>();
+  readonly description = input<string>();
+
   readonly unsaved = inject(UnsavedChanges);
   protected readonly store = inject(ReceiptStore);
   private readonly partnerForm = viewChild(ReceiptForm);
@@ -71,9 +80,17 @@ export class ReceiptNewPage implements TracksUnsavedChanges {
   protected readonly start = computed<ReceiptStart>(() => {
     const partnerId = this.shownKind() === 'CUSTOMER' ? this.customerId() : this.supplierId();
     const settleDocId = this.settleDocId();
+    const cashAccountId = this.cashAccountId();
+    const docDate = this.docDate();
+    const amount = this.amount();
     return {
       partnerId: isUuid(partnerId) ? partnerId : null,
       settleDocId: isUuid(settleDocId) ? settleDocId : null,
+      cashAccountId: isUuid(cashAccountId) ? cashAccountId : null,
+      docDate: isIsoDate(docDate) ? docDate : null,
+      amount: amount !== undefined && isValidDecimal(amount) ? amount : null,
+      bankRef: this.bankRef()?.slice(0, 100) ?? null,
+      description: this.description()?.slice(0, 1000) ?? null,
     };
   });
 

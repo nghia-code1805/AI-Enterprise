@@ -67,6 +67,8 @@ Mỗi phần một commit.
 | LO-57 | Chưa in được phiếu thu, phiếu chi | Mục 7 |
 | LO-58 | Dòng phiếu đóng nợ đầu kỳ chỉ có id: người duyệt không biết đang đóng hóa đơn nào (tìm ra ở 1b) | Dòng kèm loại, số, ngày của chứng từ gốc (`openItem`) |
 | LO-59 | Hỏi số bảo hiểm, thuế còn phải nộp bằng đơn vị của một quỹ chi nhánh thì ra 0 (tìm ra ở 1b) | Tra pháp nhân chứa đơn vị đó |
+| LO-60 | Lệnh chuyển tiền không cho biết người đang xem có xuất, hủy, ghi "chưa trả" được không và vì sao: bấm rồi mới bị từ chối (tìm ra ở 1c) | Trả kèm lý do của từng việc: `exportBlockedReason`, `cancelBlockedReason`, `failBlockedReason` |
+| LO-61 | Dòng sao kê đã khớp chỉ có id của chứng từ (tìm ra ở 1c) | Kèm số chứng từ (`matchedDocNo`) |
 
 ## 4. Luật mới ở lõi
 
@@ -127,7 +129,8 @@ Giao dịch chưa khớp                     │ Phiếu có thể khớp
 ```
 
 - Tiền vào chưa có phiếu: "Lập phiếu thu" điền sẵn quỹ, ngày, số tiền, số tham chiếu. Phiếu được duyệt rồi quay lại khớp.
-- Phí, lãi ngân hàng: lập phiếu kế toán điền sẵn, rồi bỏ qua dòng sao kê kèm lý do.
+- Phí, lãi ngân hàng: lập phiếu kế toán điền sẵn, rồi bỏ qua dòng sao kê kèm lý do. Nút lập phiếu kế toán nối ở lát 2, khi có màn hình phiếu kế toán; ở 1c trang chỉ nhắc và cho bỏ qua.
+- Sao kê chỉ nạp từ tệp hoặc lấy từ ngân hàng, không có form gõ tay từng dòng.
 - **Lệnh chuyển tiền:** gom phiếu chi đã duyệt, xuất tệp (hai lớp), đánh dấu phiếu ngân hàng không trả được. Người đã duyệt phiếu trong lệnh thì nút Xuất bị khóa kèm lý do.
 
 ### 5.2 Sổ sách (lát 2)

@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { type Browser } from '@playwright/test';
+import { type Browser, type Page } from '@playwright/test';
 import { API_URL, OIDC_AUTHORITY, WEB_ORIGIN } from './stack-env.mjs';
 
 /**
@@ -59,6 +59,23 @@ function totp(secret: string): string {
   return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
+/** Gõ mã OTP ở trang Keycloak rồi chờ quay về `back`. */
+export async function enterOtp(page: Page, secret: string, back: string): Promise<void> {
+  const enter = async () => {
+    await page.locator('#otp').fill(totp(secret));
+    await page.locator('#kc-login').click();
+  };
+  await enter();
+  const refused = page.locator('#otp[aria-invalid="true"]');
+  await Promise.race([page.waitForURL(back), refused.waitFor({ timeout: 30_000 })]);
+  if (await refused.isVisible()) {
+    // Keycloak không nhận lại một mã đã dùng: người này vừa dùng mã của 30 giây này, nên chờ mã kế tiếp.
+    await page.waitForTimeout(30_500 - (Date.now() % 30_000));
+    await enter();
+    await page.waitForURL(back);
+  }
+}
+
 export async function json<T>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     throw new Error(`${what}: ${response.status} ${await response.text()}`);
@@ -91,18 +108,7 @@ export async function userToken(browser: Browser, username: string, otpSecret?: 
     await page.locator('#password').fill(username);
     await page.locator('#kc-login').click();
     if (otpSecret !== undefined) {
-      const enter = async () => {
-        await page.locator('#otp').fill(totp(otpSecret));
-        await page.locator('#kc-login').click();
-      };
-      await enter();
-      const refused = page.locator('#otp[aria-invalid="true"]');
-      await Promise.race([page.waitForURL(`${redirect}?**`), refused.waitFor({ timeout: 30_000 })]);
-      if (await refused.isVisible()) {
-        // Keycloak không nhận lại một mã đã dùng: bài kiểm chạy ngay trước đó vừa dùng mã của 30 giây này, nên chờ mã kế tiếp.
-        await page.waitForTimeout(30_500 - (Date.now() % 30_000));
-        await enter();
-      }
+      await enterOtp(page, otpSecret, `${redirect}?**`);
     }
     await page.waitForURL(`${redirect}?**`);
     const code = new URL(page.url()).searchParams.get('code');
@@ -143,12 +149,13 @@ export async function keycloakAdminToken(): Promise<string> {
   return access_token;
 }
 
-/** Tạo tài khoản ở Keycloak như bên vận hành làm; trả `sub`. */
+/** Tạo tài khoản ở Keycloak như bên vận hành làm; trả `sub`. Có `otpSecret` thì tài khoản đã khai sẵn ứng dụng OTP. */
 export async function createAccount(
   master: string,
   username: string,
   displayName: string,
   tenant = TENANT,
+  otpSecret?: string,
 ): Promise<string> {
   const response = await fetch(`${KEYCLOAK}/admin/realms/mep/users`, {
     method: 'POST',
@@ -161,7 +168,24 @@ export async function createAccount(
       firstName: displayName,
       lastName: 'E2E',
       attributes: { tenant_id: [tenant] },
-      credentials: [{ type: 'password', value: username, temporary: false }],
+      credentials: [
+        { type: 'password', value: username, temporary: false },
+        ...(otpSecret === undefined
+          ? []
+          : [
+              {
+                type: 'otp',
+                secretData: JSON.stringify({ value: otpSecret }),
+                credentialData: JSON.stringify({
+                  subType: 'totp',
+                  digits: 6,
+                  period: 30,
+                  algorithm: 'HmacSHA1',
+                  counter: 0,
+                }),
+              },
+            ]),
+      ],
     }),
   });
   const id = response.headers.get('Location')?.split('/').pop();

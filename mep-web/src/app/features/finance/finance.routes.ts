@@ -81,4 +81,57 @@ export const FINANCE_ROUTES: Routes = [
       },
     ],
   },
+  {
+    path: 'bank-statements',
+    canMatch: [requirePermission('finance.bank-statement:read')],
+    data: { breadcrumb: 'Sao kê ngân hàng' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./bank/statements-page').then((m) => m.StatementsPage),
+      },
+      {
+        path: 'new',
+        canMatch: [requirePermission('finance.bank-statement:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Nạp từ tệp' },
+        loadComponent: () => import('./bank/statement-import-page').then((m) => m.StatementImportPage),
+      },
+      {
+        path: 'requests',
+        data: { breadcrumb: 'Lấy từ ngân hàng' },
+        loadComponent: () => import('./bank/statement-requests-page').then((m) => m.StatementRequestsPage),
+      },
+      {
+        path: ':id',
+        data: { breadcrumb: 'Đối chiếu' },
+        loadComponent: () => import('./bank/statement-page').then((m) => m.StatementPage),
+      },
+    ],
+  },
+  {
+    path: 'transfer-orders',
+    canMatch: [requirePermission('finance.transfer-order:read')],
+    data: { breadcrumb: 'Lệnh chuyển tiền' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./transfers/transfer-orders-page').then((m) => m.TransferOrdersPage),
+      },
+      {
+        path: 'new',
+        canMatch: [requirePermission('finance.transfer-order:create')],
+        canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'Lập mới' },
+        loadComponent: () => import('./transfers/transfer-new-page').then((m) => m.TransferNewPage),
+      },
+      {
+        path: ':id',
+        data: { breadcrumb: 'Chi tiết' },
+        loadComponent: () => import('./transfers/transfer-page').then((m) => m.TransferPage),
+      },
+    ],
+  },
 ];

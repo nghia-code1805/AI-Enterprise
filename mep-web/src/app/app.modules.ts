@@ -48,10 +48,13 @@ export const MODULE_CATALOG = [
     label: 'Tài chính',
     icon: 'pi pi-wallet',
     phase: 1,
+    complete: true,
     pages: [
       { path: 'cash-accounts', label: 'Quỹ', permission: 'finance.cash-account:read' },
       { path: 'receipts', label: 'Phiếu thu', permission: 'finance.receipt:read' },
       { path: 'payments', label: 'Phiếu chi', permission: 'finance.payment:read' },
+      { path: 'transfer-orders', label: 'Lệnh chuyển tiền', permission: 'finance.transfer-order:read' },
+      { path: 'bank-statements', label: 'Sao kê ngân hàng', permission: 'finance.bank-statement:read' },
     ],
   },
   {

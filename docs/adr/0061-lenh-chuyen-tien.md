@@ -36,3 +36,7 @@ Phương án đã loại:
 - Tệp có thể bị sửa sau khi tải về. Người duyệt lệnh trên trang ngân hàng phải so tổng tiền và số dòng với màn hình của MEP.
 - Tiền bị trả lại sau khi ngân hàng đã ghi nợ thì không dùng lại phiếu chi cũ: kế toán ghi phiếu kế toán hoàn tiền rồi lập phiếu chi mới.
 - Xem lại khi: nối thẳng một ngân hàng, hoặc cần chuyển khoản giữa hai quỹ.
+
+## Cập nhật 2026-12-31 (giao diện C3, phần 1c)
+
+`GET /api/transfer-orders/{id}` trả thêm lý do người đang xem chưa xuất, chưa hủy hoặc chưa ghi "ngân hàng chưa trả" được. Lý do lấy từ đúng các luật ở điểm 5 và 7, nên màn hình và lúc bấm không thể nói khác nhau. Luật không đổi.

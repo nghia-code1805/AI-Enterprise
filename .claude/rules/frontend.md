@@ -75,6 +75,12 @@ Mẫu dữ liệu chủ: `features/masterdata/suppliers/` trên nền `partners/
   của quỹ, đọc ở `CashAccounts` (quỹ không có trong `/api/labels`). Dòng `OPEN_ITEM` hiện theo `openItem`, không theo id. Chi quá số dư quỹ chỉ nhắc
   bằng `mep-balance-note`, không chặn. Mỗi loại phiếu chi một form, chọn ở `payment-entry.ts`. Ô chọn có giá trị chưa có trong danh sách (đang tải,
   ngoài phạm vi) phải thêm một dòng chữ cho nó, không để hiện id.
+- **Sao kê và lệnh chuyển tiền** (`features/finance/bank`, `features/finance/transfers`): việc người xem không làm được thì ẩn nút và hiện lý do lõi trả
+  (`…BlockedReason`), giao diện không tự xét ai đã duyệt, ai đã xuất. Xuất tệp là hai bước: `POST` ghi nhận lần xuất, rồi `GET` tải tệp; lưu tệp bằng
+  `saveFile` (`@shared/files`). Sửa một dòng sao kê thì đọc lại dòng đó để lấy `ETag` rồi mới gửi (`BankStatements.change`). Tệp bảng tính người dùng chọn kiểm ở
+  `refuseSheet` (`@shared/files`). Form nhận điền sẵn từ địa chỉ thì kiểm từng tham số, giá trị lạ coi như không có (`receipt-new-page.ts`).
+- **e2e cần sổ sách trống hoặc đăng nhập hai lớp** thì dựng doanh nghiệp riêng bằng `createOwnCompany` (`e2e/own-company.ts`): mọi người có OTP, `stepUp` bấm
+  nút cần hai lớp (không làm gì khi stack tắt hai lớp, tức là mặc định; `MEP_E2E_MFA=true` thì bật), `importCsv` nhập tệp đầu kỳ.
 - **Bản ghi chưa khai bao giờ** (`settings/item-setting.store.ts`): `GET` trả 404 thì mở form trống với `ETag` `"0"`; lỗi khác vẫn báo như thường.
 - **Loại chứng từ:** tên gọi và đường dẫn của mỗi loại ở `shared/document/work-types.ts`; `scripts/work-types.test.mjs` đỏ khi lõi có loại mới mà bảng này chưa có, kể cả loại luồng ngoại lệ (`*_FLOW_TYPE`). Làm xong màn hình của một loại thì thêm đường dẫn ở đây, trang chủ và hàng chờ tự mở được.
 - **Số việc chờ duyệt** lấy từ `InboxCount`, danh sách ở trang chủ và hàng chờ tải lại qua `UpdatesService.watchAny`; không tự hỏi vòng.

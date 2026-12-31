@@ -26,6 +26,8 @@ async function confirm(page: Page, button: string, accept = button, comment?: st
   }
   await dialog.getByRole('button', { name: accept, exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // Hộp thoại đóng trước khi lõi ghi xong: nút mất đi mới là xong, người kế tiếp mở trang mới thấy đúng trạng thái.
+  await expect(page.getByRole('button', { name: button, exact: true })).toHaveCount(0);
 }
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
