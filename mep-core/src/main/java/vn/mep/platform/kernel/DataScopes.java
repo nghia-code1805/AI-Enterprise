@@ -29,4 +29,20 @@ public interface DataScopes {
                     CommonErrorCode.FORBIDDEN, "Bạn không được giao quyền này ở đơn vị của " + what);
         }
     }
+
+    /**
+     * Bảo đảm {@code permission} có hiệu lực ở cả doanh nghiệp, cho số liệu không chia được theo đơn vị. Quyền chỉ dùng cho số liệu loại này
+     * thì đặt {@code whole_tenant} ở danh mục quyền, không cần gọi hàm này.
+     *
+     * @param what dữ liệu đang xem hoặc ghi: "sổ cái"
+     * @throws BusinessException {@code MEP-API-FORBIDDEN} khi quyền chỉ được giao ở một số đơn vị
+     */
+    default void requireWholeTenant(String permission, String what) {
+        if (!of(permission).isAll()) {
+            throw new BusinessException(
+                    CommonErrorCode.FORBIDDEN,
+                    "Số liệu của " + what
+                            + " tính trên cả doanh nghiệp, còn quyền của bạn chỉ được giao ở một số đơn vị.");
+        }
+    }
 }

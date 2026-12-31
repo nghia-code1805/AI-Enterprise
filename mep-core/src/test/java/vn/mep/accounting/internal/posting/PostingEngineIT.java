@@ -200,6 +200,15 @@ class PostingEngineIT {
                 .andExpect(jsonPath("$.payload.total").value("500000"))
                 .andReturn();
 
+        // Danh sách nói luôn lý do bằng câu, không phải mở từng sự kiện (LO-56).
+        mvc.perform(get("/api/posting-events?status=ERROR&documentId=" + event.documentId())
+                        .with(company.asChief()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].errorDetail").isNotEmpty());
+        mvc.perform(get("/api/posting-events?q=khong co chung tu nay").with(company.asChief()))
+                .andExpect(jsonPath("$.totalItems").value(0));
+
         createRule(company, "2026-01-01", "981");
         mvc.perform(postJson("/api/posting-events/" + id + "/retry", "{}")
                         .header("If-Match", etag(detail))

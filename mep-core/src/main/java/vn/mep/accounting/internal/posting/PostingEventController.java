@@ -42,17 +42,20 @@ public class PostingEventController {
         this.json = json;
     }
 
-    /** Sự kiện (không kèm nội dung), lọc theo trạng thái và mã sự kiện; {@code ?status=ERROR} là hàng đợi lỗi. */
+    /** Sự kiện (không kèm nội dung), kèm lý do lỗi; {@code ?status=ERROR} là hàng đợi lỗi. */
     @GetMapping
     public PageResult<PostingEventSummaryView> listPostingEvents(
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable PostingEventStatus status,
             @RequestParam(required = false) @Nullable @Pattern(regexp = PostingRuleController.EVENT_CODE)
                     String eventCode,
+            @RequestParam(required = false) @Nullable UUID documentId,
             @SortableBy(
                             value = {"createdAt", "docDate", "eventCode"},
                             defaultSort = "createdAt,desc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(status, eventCode, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        new PostingEventService.Filter(q, status, eventCode, documentId), pageQuery.toPageable()))
                 .map(PostingEventController::summary);
     }
 
@@ -93,6 +96,7 @@ public class PostingEventController {
                 event.getDocNo(),
                 event.getDocDate(),
                 event.getErrorCode(),
+                event.getErrorDetail(),
                 event.getJournalEntryId(),
                 event.getAttempts(),
                 Objects.requireNonNull(event.getCreatedAt(), "createdAt"),
@@ -133,6 +137,7 @@ public class PostingEventController {
             @Nullable String docNo,
             @Nullable LocalDate docDate,
             @Nullable String errorCode,
+            @Nullable String errorDetail,
             @Nullable UUID journalEntryId,
             int attempts,
             Instant createdAt,

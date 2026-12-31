@@ -5,15 +5,15 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Thẻ chi phí chờ phân bổ của tenant hiện tại. Gọi trong transaction của service. */
-interface DeferredExpenseRepository extends JpaRepository<DeferredExpense, UUID> {
+interface DeferredExpenseRepository
+        extends JpaRepository<DeferredExpense, UUID>, JpaSpecificationExecutor<DeferredExpense> {
 
     /** Mã đang được một thẻ chưa hủy giữ; mã của thẻ đã hủy dùng lại được (ADR 0070). */
     @Query("""
@@ -38,7 +38,4 @@ interface DeferredExpenseRepository extends JpaRepository<DeferredExpense, UUID>
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from DeferredExpense d where d.recognitionId = :id")
     Optional<DeferredExpense> findByRecognitionForUpdate(@Param("id") UUID recognitionId);
-
-    @Query("select d from DeferredExpense d where d.orgUnitId = :orgUnitId")
-    Page<DeferredExpense> findByOrgUnit(@Param("orgUnitId") UUID orgUnitId, Pageable pageable);
 }

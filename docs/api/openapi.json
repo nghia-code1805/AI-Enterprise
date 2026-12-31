@@ -934,6 +934,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -977,6 +984,7 @@
           "invoiceNo",
           "orgUnitId",
           "reversalOfId",
+          "reversedById",
           "status",
           "supplierId",
           "usefulLifeMonths",
@@ -1433,6 +1441,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -1458,6 +1473,7 @@
           "orgUnitId",
           "reason",
           "reversalOfId",
+          "reversedById",
           "status",
           "totalInitial",
           "totalWrittenOff",
@@ -1527,6 +1543,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -1560,6 +1583,7 @@
           "reason",
           "result",
           "reversalOfId",
+          "reversedById",
           "status",
           "totalDepreciation",
           "totalInitial",
@@ -1619,6 +1643,10 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "ineffectivePermissions" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "orgUnitId" : {
             "format" : "uuid",
             "type" : [
@@ -1642,6 +1670,7 @@
           "grantedAt",
           "grantedBy",
           "id",
+          "ineffectivePermissions",
           "orgUnitId",
           "roleId",
           "roleName",
@@ -5540,6 +5569,58 @@
         ],
         "type" : "string"
       },
+      "DebtAmountsView" : {
+        "properties" : {
+          "noDueDate" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "notDue" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overdue" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overdue1To30" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overdue31To60" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overdue61To90" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "overdueOver90" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "prepaid" : {
+            "format" : "decimal",
+            "type" : "string"
+          },
+          "total" : {
+            "format" : "decimal",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "noDueDate",
+          "notDue",
+          "overdue",
+          "overdue1To30",
+          "overdue31To60",
+          "overdue61To90",
+          "overdueOver90",
+          "prepaid",
+          "total"
+        ],
+        "type" : "object"
+      },
       "DeferredExpenseRecognitionApproveRequest" : {
         "properties" : {
           "comment" : {
@@ -5668,6 +5749,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -5707,6 +5795,7 @@
           "orgUnitId",
           "periods",
           "reversalOfId",
+          "reversedById",
           "status",
           "supplierId",
           "vatAccount",
@@ -11368,7 +11457,10 @@
           "DEBIT",
           "CREDIT"
         ],
-        "type" : "string"
+        "type" : [
+          "string",
+          "null"
+        ]
       },
       "ItemTracking" : {
         "enum" : [
@@ -12034,8 +12126,19 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
+          },
+          "totalDebit" : {
+            "format" : "decimal",
+            "type" : "string"
           },
           "version" : {
             "format" : "int64",
@@ -12049,7 +12152,9 @@
           "id",
           "orgUnitId",
           "reversalOfId",
+          "reversedById",
           "status",
+          "totalDebit",
           "version"
         ],
         "type" : "object"
@@ -12090,6 +12195,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -12110,6 +12222,7 @@
           "lines",
           "orgUnitId",
           "reversalOfId",
+          "reversedById",
           "status",
           "totalDebit",
           "version"
@@ -15388,6 +15501,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -15409,6 +15529,7 @@
           "id",
           "orgUnitId",
           "reversalOfId",
+          "reversedById",
           "status",
           "supplierId",
           "version"
@@ -15466,6 +15587,13 @@
               "null"
             ]
           },
+          "reversedById" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "status" : {
             "$ref" : "#/components/schemas/DocumentStatus"
           },
@@ -15490,6 +15618,7 @@
           "minutesNo",
           "orgUnitId",
           "reversalOfId",
+          "reversedById",
           "status",
           "supplierId",
           "version"
@@ -19551,6 +19680,40 @@
         ],
         "type" : "object"
       },
+      "PageResultPartnerDebtView" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PartnerDebtView"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "PageResultPartnerIdentityChangeView" : {
         "properties" : {
           "items" : {
@@ -21350,6 +21513,42 @@
           "size",
           "totalItems",
           "totalPages"
+        ],
+        "type" : "object"
+      },
+      "PartnerDebtSummaryView" : {
+        "properties" : {
+          "asOf" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "partners" : {
+            "$ref" : "#/components/schemas/PageResultPartnerDebtView"
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/DebtAmountsView"
+          }
+        },
+        "required" : [
+          "asOf",
+          "partners",
+          "totals"
+        ],
+        "type" : "object"
+      },
+      "PartnerDebtView" : {
+        "properties" : {
+          "amounts" : {
+            "$ref" : "#/components/schemas/DebtAmountsView"
+          },
+          "partnerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amounts",
+          "partnerId"
         ],
         "type" : "object"
       },
@@ -23293,6 +23492,9 @@
           },
           "sensitive" : {
             "type" : "boolean"
+          },
+          "wholeTenant" : {
+            "type" : "boolean"
           }
         },
         "required" : [
@@ -23302,7 +23504,8 @@
           "feature",
           "module",
           "requiresMfa",
-          "sensitive"
+          "sensitive",
+          "wholeTenant"
         ],
         "type" : "object"
       },
@@ -23932,6 +24135,12 @@
               "null"
             ]
           },
+          "errorDetail" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "eventCode" : {
             "type" : "string"
           },
@@ -23962,6 +24171,7 @@
           "documentId",
           "documentType",
           "errorCode",
+          "errorDetail",
           "eventCode",
           "id",
           "journalEntryId",
@@ -40337,10 +40547,45 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -40851,10 +41096,33 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -47092,10 +47360,45 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -47586,6 +47889,25 @@
       "get" : {
         "operationId" : "list_97",
         "parameters" : [
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/DeferredExpenseStatus"
+            }
+          },
           {
             "in" : "query",
             "name" : "orgUnitId",
@@ -51043,6 +51365,25 @@
       "get" : {
         "operationId" : "list_94",
         "parameters" : [
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/FixedAssetStatus"
+            }
+          },
           {
             "in" : "query",
             "name" : "orgUnitId",
@@ -54925,10 +55266,56 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "source",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/LedgerSource"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "accountCode",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -54946,6 +55333,58 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResultJournalEntryView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "journal-entry-controller"
+        ]
+      }
+    },
+    "/api/journal-entries/of-document" : {
+      "get" : {
+        "operationId" : "ofDocument",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "documentType",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "documentId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/JournalEntryDetailView"
+                  },
+                  "type" : "array"
                 }
               }
             },
@@ -55032,10 +55471,56 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "accountCode",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -58640,10 +59125,57 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "orgUnitId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "customerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "supplierId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -59337,6 +59869,25 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerType",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/PartnerType"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "partnerId",
             "required" : false,
             "schema" : {
@@ -59360,10 +59911,27 @@
           },
           {
             "in" : "query",
+            "name" : "side",
+            "required" : false,
+            "schema" : {
+              "$ref" : "#/components/schemas/ItemSide"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
               "$ref" : "#/components/schemas/OpenItemStatus"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "overdue",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
             }
           },
           {
@@ -59381,6 +59949,75 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResultOpenItemView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md"
+          }
+        },
+        "tags" : [
+          "open-item-controller"
+        ]
+      }
+    },
+    "/api/open-items/by-partner" : {
+      "get" : {
+        "operationId" : "summarizeOpenItems",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "partnerType",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PartnerType"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "partnerId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "overdueOnly",
+            "required" : false,
+            "schema" : {
+              "default" : false,
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PageQuery"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PartnerDebtSummaryView"
                 }
               }
             },
@@ -64894,6 +65531,17 @@
         "parameters" : [
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
             "name" : "status",
             "required" : false,
             "schema" : {
@@ -64906,6 +65554,18 @@
             "required" : false,
             "schema" : {
               "pattern" : "^[A-Z]{2,4}(-[A-Z]{2,6}){1,2}$",
+              "type" : [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "documentId",
+            "required" : false,
+            "schema" : {
+              "format" : "uuid",
               "type" : [
                 "string",
                 "null"

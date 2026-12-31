@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -41,6 +42,10 @@ public class JournalVoucher extends DocumentEntity {
     /** Dòng của phiếu (phía nghịch đảo); nạp lười, lưu và xóa theo phiếu. */
     @OneToMany(mappedBy = "journalVoucher", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<JournalVoucherLine> lines = new ArrayList<>();
+
+    /** Phiếu đảo của chứng từ này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID reversedById;
 
     /** Dành cho JPA. */
     protected JournalVoucher() {
@@ -157,5 +162,13 @@ public class JournalVoucher extends DocumentEntity {
         for (int i = newLines.size(); i < current.size(); i++) {
             lines.remove(current.get(i));
         }
+    }
+
+    public @Nullable UUID getReversedById() {
+        return reversedById;
+    }
+
+    void showReversedBy(@Nullable UUID reversalId) {
+        this.reversedById = reversalId;
     }
 }

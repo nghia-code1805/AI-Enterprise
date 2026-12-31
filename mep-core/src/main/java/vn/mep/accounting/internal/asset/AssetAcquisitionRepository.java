@@ -2,18 +2,20 @@ package vn.mep.accounting.internal.asset;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.mep.platform.kernel.DocumentStatus;
 
 /** Chứng từ ghi tăng TSCĐ của tenant hiện tại. Gọi trong transaction của service. */
-interface AssetAcquisitionRepository extends JpaRepository<AssetAcquisition, UUID> {
+interface AssetAcquisitionRepository
+        extends JpaRepository<AssetAcquisition, UUID>, JpaSpecificationExecutor<AssetAcquisition> {
 
     /** Nạp và khóa dòng ({@code FOR UPDATE}): hai người không cùng lập phiếu đảo. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -22,10 +24,7 @@ interface AssetAcquisitionRepository extends JpaRepository<AssetAcquisition, UUI
 
     Optional<AssetAcquisition> findByReversalOfId(UUID reversalOfId);
 
-    Page<AssetAcquisition> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
-
-    Page<AssetAcquisition> findByDocDateBetweenAndStatus(
-            LocalDate from, LocalDate to, DocumentStatus status, Pageable pageable);
+    List<AssetAcquisition> findByReversalOfIdIn(Collection<UUID> originals);
 
     /** Có chứng từ ghi tăng khác chưa ghi sổ đang giữ mã thẻ này không (không phân biệt hoa thường). */
     @Query("""

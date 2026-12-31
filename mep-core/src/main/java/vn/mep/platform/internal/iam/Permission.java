@@ -39,6 +39,9 @@ public class Permission {
     @Column(name = "requires_mfa", nullable = false, updatable = false)
     private boolean requiresMfa;
 
+    @Column(name = "whole_tenant", nullable = false, updatable = false)
+    private boolean wholeTenant;
+
     @Column(name = "description", nullable = false, updatable = false)
     private String description;
 
@@ -79,6 +82,11 @@ public class Permission {
     /** Quyền chỉ dùng được sau khi đăng nhập hai lớp (ADR 0023). */
     public boolean isRequiresMfa() {
         return requiresMfa;
+    }
+
+    /** Quyền chỉ có hiệu lực khi vai trò được giao ở toàn doanh nghiệp (ADR 0074). */
+    public boolean isWholeTenant() {
+        return wholeTenant;
     }
 
     public String getDescription() {

@@ -4,12 +4,16 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,12 +31,14 @@ import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.ReversalRequest;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Chứng từ ghi tăng TSCĐ FA-ACQ (ADR 0038): lập, sửa, xóa nháp, trình ({@code accounting.asset-acquisition:create}), duyệt và trả
@@ -44,6 +50,10 @@ import vn.mep.platform.kernel.StepUp;
 public class AssetAcquisitionService {
 
     static final String TOPIC = "acc.asset_acquisition";
+
+    private static final String READ = "accounting.asset-acquisition:read";
+    private static final String CREATE = "accounting.asset-acquisition:create";
+    private static final String APPROVE = "accounting.asset-acquisition:approve";
     static final int MAX_LIFE_MONTHS = 1200;
 
     /** Tài khoản phải trả người bán; số hiệu cấp 1, danh mục TT99 không có tài khoản con. */
@@ -58,6 +68,7 @@ public class AssetAcquisitionService {
     private final OpenItemBook openItems;
     private final Clock clock;
     private final StepUp stepUp;
+    private final DataScopes scopes;
 
     AssetAcquisitionService(
             AssetAcquisitionRepository acquisitions,
@@ -68,7 +79,8 @@ public class AssetAcquisitionService {
             PlatformApi platform,
             OpenItemBook openItems,
             Clock clock,
-            StepUp stepUp) {
+            StepUp stepUp,
+            DataScopes scopes) {
         this.acquisitions = acquisitions;
         this.assets = assets;
         this.lifecycle = lifecycle;
@@ -78,32 +90,53 @@ public class AssetAcquisitionService {
         this.openItems = openItems;
         this.clock = clock;
         this.stepUp = stepUp;
+        this.scopes = scopes;
     }
 
+    /** Điều kiện lọc danh sách; trường trống là không lọc. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID supplierId) {}
+
     /**
-     * Chứng từ có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
+     * Chứng từ có ngày trong {@code [from, to]}, ở phạm vi của người xem.
      *
      * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
      */
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:read')")
     @Transactional(readOnly = true)
-    public Page<AssetAcquisition> page(
-            LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+    public Page<AssetAcquisition> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessException(
                     CommonErrorCode.INVALID_PARAMETER,
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
-                ? acquisitions.findByDocDateBetween(from, to, pageable)
-                : acquisitions.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Specification<AssetAcquisition> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        Page<AssetAcquisition> page = acquisitions.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("supplierId", filter.supplierId()))
+                        .and(TextSearch.of(filter.q())
+                                .in("docNo", "assetCode", "assetName", "invoiceNo", "description")),
+                pageable);
+        List<UUID> ids = page.map(AssetAcquisition::requireId).getContent();
+        Map<UUID, UUID> reversed = new HashMap<>();
+        acquisitions
+                .findByReversalOfIdIn(ids)
+                .forEach(reversal ->
+                        reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
+        page.forEach(document -> document.showReversedBy(reversed.get(document.requireId())));
+        return page;
     }
 
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:read')")
     @Transactional(readOnly = true)
     public AssetAcquisition get(UUID id) {
-        return find(id);
+        return withReversal(readable(id));
     }
 
     /**
@@ -114,6 +147,7 @@ public class AssetAcquisitionService {
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:create')")
     @Transactional
     public AssetAcquisition create(AssetAcquisition.Content content) {
+        requireScope(CREATE, content.orgUnitId());
         AssetAcquisition.Content checked = checked(content);
         locks.exclusiveRecord(codeLock(checked.assetCode()));
         requireCodeFree(checked.assetCode(), new UUID(0, 0));
@@ -131,8 +165,9 @@ public class AssetAcquisitionService {
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:create')")
     @Transactional
     public AssetAcquisition update(UUID id, long expectedVersion, AssetAcquisition.Content content) {
-        AssetAcquisition acquisition = find(id);
+        AssetAcquisition acquisition = writable(id, CREATE);
         ETags.requireVersion(acquisition, expectedVersion);
+        requireScope(CREATE, content.orgUnitId());
         requireNotReversal(acquisition);
         requireDraft(acquisition, "Chỉ sửa được chứng từ ghi tăng còn nháp.");
         AssetAcquisition.Content checked = checked(content);
@@ -152,7 +187,7 @@ public class AssetAcquisitionService {
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        AssetAcquisition acquisition = find(id);
+        AssetAcquisition acquisition = writable(id, CREATE);
         ETags.requireVersion(acquisition, expectedVersion);
         requireDraft(acquisition, "Chỉ xóa được chứng từ ghi tăng còn nháp.");
         acquisitions.delete(acquisition);
@@ -168,7 +203,7 @@ public class AssetAcquisitionService {
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:create')")
     @Transactional
     public AssetAcquisition submit(UUID id, @Nullable String comment) {
-        AssetAcquisition acquisition = find(id);
+        AssetAcquisition acquisition = writable(id, CREATE);
         UUID originalId = acquisition.getReversalOfId();
         if (originalId == null) {
             requireCodeFree(acquisition.getAssetCode(), id);
@@ -194,7 +229,7 @@ public class AssetAcquisitionService {
     @Transactional
     public AssetAcquisition approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        AssetAcquisition acquisition = find(id);
+        AssetAcquisition acquisition = writable(id, APPROVE);
         ETags.requireVersion(acquisition, expectedVersion);
         UUID originalId = acquisition.getReversalOfId();
         if (originalId != null) {
@@ -247,7 +282,7 @@ public class AssetAcquisitionService {
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:approve')")
     @Transactional
     public AssetAcquisition returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        AssetAcquisition acquisition = find(id);
+        AssetAcquisition acquisition = writable(id, APPROVE);
         ETags.requireVersion(acquisition, expectedVersion);
         lifecycle.returnToDraft(acquisition, comment);
         AssetAcquisition saved = acquisitions.saveAndFlush(acquisition);
@@ -264,6 +299,7 @@ public class AssetAcquisitionService {
     @Transactional
     public AssetAcquisition reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         AssetAcquisition original = acquisitions.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, original.getOrgUnitId());
         ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
         acquisitions.findByReversalOfId(id).ifPresent(existing -> {
             throw new BusinessException(
@@ -280,7 +316,7 @@ public class AssetAcquisitionService {
     @PreAuthorize("hasAuthority('accounting.asset-acquisition:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Ghi sổ phiếu đảo và hủy thẻ. Thứ tự khóa của {@link AccountingLocks}: cây tài khoản, kỳ, đối tượng công nợ, rồi thẻ. */
@@ -477,6 +513,33 @@ public class AssetAcquisitionService {
                 reversalOfEntryId,
                 acquisition.getDescription(),
                 lines);
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "chứng từ ghi tăng");
+    }
+
+    private AssetAcquisition readable(UUID id) {
+        AssetAcquisition document = find(id);
+        if (!scopes.of(READ).contains(document.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return document;
+    }
+
+    private AssetAcquisition writable(UUID id, String permission) {
+        AssetAcquisition document = find(id);
+        requireScope(permission, document.getOrgUnitId());
+        return document;
+    }
+
+    /** Điền phiếu đảo để màn hình biết còn đảo được không. */
+    private AssetAcquisition withReversal(AssetAcquisition document) {
+        document.showReversedBy(acquisitions
+                .findByReversalOfId(document.requireId())
+                .map(AssetAcquisition::requireId)
+                .orElse(null));
+        return document;
     }
 
     private AssetAcquisition find(UUID id) {

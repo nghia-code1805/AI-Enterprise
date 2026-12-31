@@ -43,18 +43,42 @@ public class OpenItemController {
         this.service = service;
     }
 
-    /** Khoản mở, lọc theo đối tượng, số hiệu tài khoản, trạng thái ({@code OPEN} là công nợ còn phải thu, phải trả). */
+    /** Khoản mở; {@code status=OPEN} là công nợ còn phải thu, phải trả, {@code q} tìm trong số chứng từ gốc. */
     @GetMapping("/api/open-items")
     public PageResult<OpenItemView> listOpenItems(
+            @RequestParam(required = false) @Nullable String q,
+            @RequestParam(required = false) @Nullable PartnerType partnerType,
             @RequestParam(required = false) @Nullable UUID partnerId,
             @RequestParam(required = false) @Nullable String accountCode,
+            @RequestParam(required = false) @Nullable ItemSide side,
             @RequestParam(required = false) @Nullable OpenItemStatus status,
+            @RequestParam(defaultValue = "false") boolean overdue,
             @SortableBy(
                             value = {"docDate", "dueDate", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery page) {
-        return PageResult.of(service.pageItems(partnerId, accountCode, status, page.toPageable()))
+        return PageResult.of(service.pageItems(
+                        new OpenItemService.Filter(q, partnerType, partnerId, accountCode, side, status, overdue),
+                        page.toPageable()))
                 .map(OpenItemController::itemView);
+    }
+
+    /** Công nợ còn mở gom theo đối tác, chia theo tuổi nợ tính tới hôm nay; đối tác quá hạn nhiều nhất đứng trước. */
+    @GetMapping("/api/open-items/by-partner")
+    public PartnerDebtSummaryView summarizeOpenItems(
+            @RequestParam PartnerType partnerType,
+            @RequestParam(required = false) @Nullable UUID partnerId,
+            @RequestParam(defaultValue = "false") boolean overdueOnly,
+            @SortableBy(
+                            value = {"overdue", "total", "prepaid"},
+                            defaultSort = "overdue,desc")
+                    PageQuery page) {
+        PartnerDebtSummary summary = service.debtsByPartner(partnerType, partnerId, overdueOnly, page.toPageable());
+        return new PartnerDebtSummaryView(
+                summary.asOf(),
+                debtView(summary.totals()),
+                PageResult.of(summary.partners())
+                        .map(row -> new PartnerDebtView(row.partnerId(), debtView(row.amounts()))));
     }
 
     /** Một khoản mở kèm các lần khớp đã chạm nó. */
@@ -131,6 +155,19 @@ public class OpenItemController {
                 .body(detailView(detail));
     }
 
+    private static DebtAmountsView debtView(PartnerDebtSummary.Amounts amounts) {
+        return new DebtAmountsView(
+                amounts.total(),
+                amounts.notDue(),
+                amounts.overdue(),
+                amounts.overdue1To30(),
+                amounts.overdue31To60(),
+                amounts.overdue61To90(),
+                amounts.overdueOver90(),
+                amounts.noDueDate(),
+                amounts.prepaid());
+    }
+
     private static OpenItemView itemView(OpenItem item) {
         return new OpenItemView(
                 item.getId(),
@@ -179,6 +216,27 @@ public class OpenItemController {
                         .map(line -> new OpenItemClearingLineView(line.getOpenItemId(), line.getAmount()))
                         .toList());
     }
+
+    /** {@code totals} là tổng của mọi đối tác khớp bộ lọc, không chỉ của trang này. */
+    public record PartnerDebtSummaryView(
+            LocalDate asOf, DebtAmountsView totals, PageResult<PartnerDebtView> partners) {}
+
+    public record PartnerDebtView(UUID partnerId, DebtAmountsView amounts) {}
+
+    /**
+     * {@code total} = chưa tới hạn + quá hạn + không khai hạn. {@code prepaid} là tiền trả trước hoặc trả thừa, để riêng, không trừ vào
+     * {@code total}.
+     */
+    public record DebtAmountsView(
+            BigDecimal total,
+            BigDecimal notDue,
+            BigDecimal overdue,
+            BigDecimal overdue1To30,
+            BigDecimal overdue31To60,
+            BigDecimal overdue61To90,
+            BigDecimal overdueOver90,
+            BigDecimal noDueDate,
+            BigDecimal prepaid) {}
 
     /** Thân khớp tay: các khoản mở và số khớp của từng khoản. */
     public record OpenItemClearingCreateRequest(

@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Hàng đợi sự kiện hạch toán của kế toán ({@code /api/posting-events}, ADR 0033, mục 2): xem, hạch toán lại sự kiện lỗi sau khi đã
@@ -40,16 +42,22 @@ public class PostingEventService {
         this.platform = platform;
     }
 
+    /** Điều kiện lọc sự kiện; trường trống là không lọc, {@code q} tìm trong số chứng từ và lý do lỗi. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable PostingEventStatus status,
+            @Nullable String eventCode,
+            @Nullable UUID documentId) {}
+
     @PreAuthorize("hasAuthority('accounting.posting-event:read')")
     @Transactional(readOnly = true)
-    public Page<PostingEvent> page(@Nullable PostingEventStatus status, @Nullable String eventCode, Pageable pageable) {
-        if (status != null && eventCode != null) {
-            return events.findByStatusAndEventCode(status, eventCode, pageable);
-        }
-        if (status != null) {
-            return events.findByStatus(status, pageable);
-        }
-        return eventCode != null ? events.findByEventCode(eventCode, pageable) : events.findAll(pageable);
+    public Page<PostingEvent> page(Filter filter, Pageable pageable) {
+        Specification<PostingEvent> matching = TextSearch.equal("status", filter.status());
+        return events.findAll(
+                matching.and(TextSearch.equal("eventCode", filter.eventCode()))
+                        .and(TextSearch.equal("documentId", filter.documentId()))
+                        .and(TextSearch.of(filter.q()).in("docNo", "errorDetail")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('accounting.posting-event:read')")

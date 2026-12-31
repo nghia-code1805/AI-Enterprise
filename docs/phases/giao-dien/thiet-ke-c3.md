@@ -69,6 +69,7 @@ Mỗi phần một commit.
 | LO-59 | Hỏi số bảo hiểm, thuế còn phải nộp bằng đơn vị của một quỹ chi nhánh thì ra 0 (tìm ra ở 1b) | Tra pháp nhân chứa đơn vị đó |
 | LO-60 | Lệnh chuyển tiền không cho biết người đang xem có xuất, hủy, ghi "chưa trả" được không và vì sao: bấm rồi mới bị từ chối (tìm ra ở 1c) | Trả kèm lý do của từng việc: `exportBlockedReason`, `cancelBlockedReason`, `failBlockedReason` |
 | LO-61 | Dòng sao kê đã khớp chỉ có id của chứng từ (tìm ra ở 1c) | Kèm số chứng từ (`matchedDocNo`) |
+| LO-62 | Vai trò kế toán giao ở một chi nhánh thì phần quyền trên số liệu cả doanh nghiệp không có hiệu lực mà người quản trị không biết (tìm ra ở 2a) | Lần giao hiện số quyền không dùng được; danh mục quyền có nhãn "Chỉ giao toàn doanh nghiệp" |
 
 ## 4. Luật mới ở lõi
 

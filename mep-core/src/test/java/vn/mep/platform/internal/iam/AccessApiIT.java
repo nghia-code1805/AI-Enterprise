@@ -30,6 +30,7 @@ import tools.jackson.databind.ObjectMapper;
 import vn.mep.platform.internal.security.MepAuthenticationToken;
 import vn.mep.testsupport.MepIntegrationTest;
 import vn.mep.testsupport.MepPostgres;
+import vn.mep.testsupport.TenantFixtures;
 import vn.mep.testsupport.TestPrincipals;
 
 /**
@@ -249,6 +250,30 @@ class AccessApiIT {
         mvc.perform(get("/api/users/" + user).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(header().string("ETag", matchesPattern("\"\\d+\"")));
+    }
+
+    /** ADR 0074: giao ở một đơn vị thì nói ngay bao nhiêu quyền của vai trò không có hiệu lực. */
+    @Test
+    void assigningWholeTenantPermissionsToAUnitTellsHowManyHaveNoEffect() throws Exception {
+        String user = registerUser();
+        String role = createRole(
+                "{\"name\":\"" + uniqueName()
+                        + "\",\"permissions\":[\"accounting.closing:read\",\"accounting.period:read\",\"accounting.journal:read\"]}");
+        UUID unit = TenantFixtures.ensureOrgUnit(TENANT_A, UUID.randomUUID());
+        String roles = "/api/users/" + user + "/roles";
+
+        mvc.perform(postJson(roles, "{\"roleId\":\"" + role + "\",\"orgUnitId\":\"" + unit + "\"}")
+                        .with(admin()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ineffectivePermissions").value(2));
+        mvc.perform(postJson(roles, "{\"roleId\":\"" + role + "\"}").with(admin()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ineffectivePermissions").value(0));
+        mvc.perform(get("/api/permissions").with(admin()))
+                .andExpect(jsonPath("$[?(@.code == 'accounting.closing:read')].wholeTenant")
+                        .value(true))
+                .andExpect(jsonPath("$[?(@.code == 'accounting.journal:read')].wholeTenant")
+                        .value(false));
     }
 
     @Test

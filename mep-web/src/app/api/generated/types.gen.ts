@@ -208,6 +208,7 @@ export type AssetAcquisitionView = {
     invoiceNo: string | null;
     orgUnitId: string;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
     supplierId: string;
     usefulLifeMonths: number;
@@ -315,6 +316,7 @@ export type AssetDisposalSummaryView = {
     orgUnitId: string;
     reason: string;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
     totalInitial: string;
     totalWrittenOff: string;
@@ -334,6 +336,7 @@ export type AssetDisposalView = {
     reason: string;
     result: AssetDisposalResultView | null;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
     totalDepreciation: string;
     totalInitial: string;
@@ -351,6 +354,7 @@ export type AssignmentView = {
     grantedAt: string | null;
     grantedBy: string | null;
     id: string;
+    ineffectivePermissions: number;
     orgUnitId: string | null;
     roleId: string;
     roleName: string;
@@ -1224,6 +1228,18 @@ export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDA
 
 export type DayType = 'NORMAL' | 'REST' | 'HOLIDAY';
 
+export type DebtAmountsView = {
+    noDueDate: string;
+    notDue: string;
+    overdue: string;
+    overdue1To30: string;
+    overdue31To60: string;
+    overdue61To90: string;
+    overdueOver90: string;
+    prepaid: string;
+    total: string;
+};
+
 export type DeferredExpenseRecognitionApproveRequest = {
     comment: string | null;
     exceptionReason: string | null;
@@ -1255,6 +1271,7 @@ export type DeferredExpenseRecognitionView = {
     orgUnitId: string;
     periods: number;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
     supplierId: string;
     vatAccount: string | null;
@@ -2622,7 +2639,9 @@ export type JournalVoucherSummaryView = {
     id: string;
     orgUnitId: string;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
+    totalDebit: string;
     version: number;
 };
 
@@ -2634,6 +2653,7 @@ export type JournalVoucherView = {
     lines: Array<JournalVoucherLineView>;
     orgUnitId: string;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
     totalDebit: string;
     version: number;
@@ -3330,6 +3350,7 @@ export type NettingVoucherSummaryView = {
     id: string;
     orgUnitId: string;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
     supplierId: string;
     version: number;
@@ -3347,6 +3368,7 @@ export type NettingVoucherView = {
     minutesNo: string;
     orgUnitId: string;
     reversalOfId: string | null;
+    reversedById: string | null;
     status: DocumentStatus;
     supplierId: string;
     version: number;
@@ -4284,6 +4306,14 @@ export type PageResultOrgUnitView = {
     totalPages: number;
 };
 
+export type PageResultPartnerDebtView = {
+    items: Array<PartnerDebtView>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+};
+
 export type PageResultPartnerIdentityChangeView = {
     items: Array<PartnerIdentityChangeView>;
     page: number;
@@ -4708,6 +4738,17 @@ export type PageResultWorkCenterView = {
     totalPages: number;
 };
 
+export type PartnerDebtSummaryView = {
+    asOf: string;
+    partners: PageResultPartnerDebtView;
+    totals: DebtAmountsView;
+};
+
+export type PartnerDebtView = {
+    amounts: DebtAmountsView;
+    partnerId: string;
+};
+
 export type PartnerIdentityChangeDecisionRequest = {
     note: string | null;
 };
@@ -5123,6 +5164,7 @@ export type PermissionView = {
     module: string;
     requiresMfa: boolean;
     sensitive: boolean;
+    wholeTenant: boolean;
 };
 
 export type PickDemandView = {
@@ -5265,6 +5307,7 @@ export type PostingEventSummaryView = {
     documentId: string | null;
     documentType: string | null;
     errorCode: string | null;
+    errorDetail: string | null;
     eventCode: string;
     id: string;
     journalEntryId: string | null;
@@ -9230,7 +9273,10 @@ export type List79Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        orgUnitId?: string | null;
+        supplierId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/asset-acquisitions';
@@ -9511,7 +9557,9 @@ export type List78Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        orgUnitId?: string | null;
         kind?: AssetDisposalKind;
         missingInvoice?: boolean;
         pageQuery: PageQuery;
@@ -12927,7 +12975,10 @@ export type List65Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        orgUnitId?: string | null;
+        supplierId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/deferred-expense-recognitions';
@@ -13206,6 +13257,8 @@ export type List97Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        status?: DeferredExpenseStatus;
         orgUnitId?: string | null;
         pageQuery: PageQuery;
     };
@@ -15090,6 +15143,8 @@ export type List94Data = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        status?: FixedAssetStatus;
         orgUnitId?: string | null;
         pageQuery: PageQuery;
     };
@@ -17253,7 +17308,11 @@ export type List89Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         source?: LedgerSource;
+        orgUnitId?: string | null;
+        partnerId?: string | null;
+        accountCode?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/journal-entries';
@@ -17276,6 +17335,34 @@ export type List89Responses = {
 };
 
 export type List89Response = List89Responses[keyof List89Responses];
+
+export type OfDocumentData = {
+    body?: never;
+    path?: never;
+    query: {
+        documentType: string;
+        documentId: string;
+    };
+    url: '/api/journal-entries/of-document';
+};
+
+export type OfDocumentErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type OfDocumentError = OfDocumentErrors[keyof OfDocumentErrors];
+
+export type OfDocumentResponses = {
+    /**
+     * OK
+     */
+    200: Array<JournalEntryDetailView>;
+};
+
+export type OfDocumentResponse = OfDocumentResponses[keyof OfDocumentResponses];
 
 export type Get87Data = {
     body?: never;
@@ -17310,7 +17397,11 @@ export type List48Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        orgUnitId?: string | null;
+        partnerId?: string | null;
+        accountCode?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/journal-vouchers';
@@ -19229,7 +19320,11 @@ export type List41Data = {
     query: {
         from: string;
         to: string;
+        q?: string | null;
         status?: DocumentStatus;
+        orgUnitId?: string | null;
+        customerId?: string | null;
+        supplierId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/netting-vouchers';
@@ -19619,9 +19714,13 @@ export type ListOpenItemsData = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
+        partnerType?: PartnerType;
         partnerId?: string | null;
         accountCode?: string | null;
+        side?: ItemSide;
         status?: OpenItemStatus;
+        overdue?: boolean;
         page: PageQuery;
     };
     url: '/api/open-items';
@@ -19644,6 +19743,36 @@ export type ListOpenItemsResponses = {
 };
 
 export type ListOpenItemsResponse = ListOpenItemsResponses[keyof ListOpenItemsResponses];
+
+export type SummarizeOpenItemsData = {
+    body?: never;
+    path?: never;
+    query: {
+        partnerType: PartnerType;
+        partnerId?: string | null;
+        overdueOnly?: boolean;
+        page: PageQuery;
+    };
+    url: '/api/open-items/by-partner';
+};
+
+export type SummarizeOpenItemsErrors = {
+    /**
+     * Lỗi: mã MEP-… ở trường code, danh mục ở docs/api/ma-loi.md
+     */
+    default: ProblemDetail;
+};
+
+export type SummarizeOpenItemsError = SummarizeOpenItemsErrors[keyof SummarizeOpenItemsErrors];
+
+export type SummarizeOpenItemsResponses = {
+    /**
+     * OK
+     */
+    200: PartnerDebtSummaryView;
+};
+
+export type SummarizeOpenItemsResponse = SummarizeOpenItemsResponses[keyof SummarizeOpenItemsResponses];
 
 export type GetOpenItemData = {
     body?: never;
@@ -22710,8 +22839,10 @@ export type ListPostingEventsData = {
     body?: never;
     path?: never;
     query: {
+        q?: string | null;
         status?: PostingEventStatus;
         eventCode?: string | null;
+        documentId?: string | null;
         pageQuery: PageQuery;
     };
     url: '/api/posting-events';

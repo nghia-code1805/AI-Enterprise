@@ -36,15 +36,18 @@ public class FixedAssetController {
         this.service = service;
     }
 
-    /** Thẻ của tenant, lọc theo bộ phận sử dụng nếu có. */
+    /** Thẻ ở phạm vi của người xem; {@code q} tìm trong mã và tên. */
     @GetMapping
     public PageResult<FixedAssetView> list(
+            @RequestParam(required = false) @Nullable String q,
+            @RequestParam(required = false) @Nullable FixedAssetStatus status,
             @RequestParam(required = false) @Nullable UUID orgUnitId,
             @SortableBy(
                             value = {"code", "name", "inServiceDate", "originalCost"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(orgUnitId, pageQuery.toPageable())).map(FixedAssetController::view);
+        return PageResult.of(service.page(q, status, orgUnitId, pageQuery.toPageable()))
+                .map(FixedAssetController::view);
     }
 
     @GetMapping("/{id}")

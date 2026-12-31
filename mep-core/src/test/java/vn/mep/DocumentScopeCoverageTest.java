@@ -22,28 +22,14 @@ import vn.mep.testsupport.CoversDocumentScope;
 class DocumentScopeCoverageTest {
 
     private static final Set<String> NOT_YET_SCOPED = Set.of(
-            "ALLOCATION_RUN",
-            "ASSET_ACQUISITION",
-            "ASSET_DISPOSAL",
-            "CLOSING_RUN",
-            "COSTING_RUN",
-            "DEFERRED_EXPENSE_RECOGNITION",
-            "DEPRECIATION_RUN",
             "EMPLOYMENT_CONTRACT",
-            "FX_REVALUATION_RUN",
-            "INCOME_TAX_RUN",
-            "JOURNAL_VOUCHER",
             "LEAVE_REQUEST",
             "NCR",
-            "NETTING_VOUCHER",
-            "OPENING_BALANCE",
             "OPERATION_REPORT",
             "PAYROLL",
             "PRODUCTION_ORDER",
-            "PROFIT_TRANSFER",
             "SALARY_ADVANCE",
-            "TIMESHEET",
-            "VAT_DEDUCTION_RUN");
+            "TIMESHEET");
 
     @Test
     void everyDocumentTypeIsScopedAndTestedOrStillOnTheList() throws ReflectiveOperationException {

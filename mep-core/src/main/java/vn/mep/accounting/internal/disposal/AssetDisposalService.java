@@ -3,11 +3,15 @@ package vn.mep.accounting.internal.disposal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +27,7 @@ import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
@@ -30,6 +35,7 @@ import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.ReversalRequest;
 import vn.mep.platform.kernel.StepUp;
 import vn.mep.platform.kernel.StockDateGuard;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Chứng từ ghi giảm tài sản cố định và chi phí chờ phân bổ (ADR 0070): lập, sửa, tính lại, xóa nháp, trình, đảo
@@ -41,6 +47,10 @@ public class AssetDisposalService {
 
     static final String TOPIC = "acc.asset_disposal";
 
+    private static final String READ = "accounting.asset-disposal:read";
+    private static final String CREATE = "accounting.asset-disposal:create";
+    private static final String APPROVE = "accounting.asset-disposal:approve";
+
     private final AssetDisposalRepository disposals;
     private final DisposalCards cards;
     private final DisposalInvoices invoices;
@@ -51,6 +61,7 @@ public class AssetDisposalService {
     private final PlatformApi platform;
     private final Clock clock;
     private final StepUp stepUp;
+    private final DataScopes scopes;
 
     AssetDisposalService(
             AssetDisposalRepository disposals,
@@ -62,7 +73,8 @@ public class AssetDisposalService {
             StockDateGuard costingDates,
             PlatformApi platform,
             Clock clock,
-            StepUp stepUp) {
+            StepUp stepUp,
+            DataScopes scopes) {
         this.disposals = disposals;
         this.cards = cards;
         this.invoices = invoices;
@@ -73,42 +85,69 @@ public class AssetDisposalService {
         this.platform = platform;
         this.clock = clock;
         this.stepUp = stepUp;
+        this.scopes = scopes;
     }
 
+    /** Điều kiện lọc danh sách; trường trống là không lọc. {@code missingInvoice} chỉ lấy lần nhượng bán đang có hiệu lực mà chưa gắn hóa đơn bán. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable UUID orgUnitId,
+            @Nullable AssetDisposalKind kind,
+            boolean missingInvoice) {}
+
     /**
-     * @param missingInvoice {@code true}: chỉ lấy lần nhượng bán đang có hiệu lực mà chưa gắn hóa đơn bán
+     * Chứng từ có ngày trong {@code [from, to]}, ở phạm vi của người xem.
+     *
      * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
      */
     @PreAuthorize("hasAuthority('accounting.asset-disposal:read')")
     @Transactional(readOnly = true)
-    public Page<AssetDisposal> page(
-            LocalDate from,
-            LocalDate to,
-            @Nullable DocumentStatus status,
-            @Nullable AssetDisposalKind kind,
-            boolean missingInvoice,
-            Pageable pageable) {
+    public Page<AssetDisposal> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessException(
                     CommonErrorCode.INVALID_PARAMETER,
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return disposals.page(from, to, status, kind, missingInvoice, pageable);
+        Specification<AssetDisposal> missing = Specification.unrestricted();
+        if (filter.missingInvoice()) {
+            List<UUID> ids = disposals.findSalesWithoutInvoice(from, to);
+            missing = (root, query, cb) ->
+                    ids.isEmpty() ? cb.disjunction() : root.get("id").in(ids);
+        }
+        Specification<AssetDisposal> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        Page<AssetDisposal> page = disposals.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("kind", filter.kind()))
+                        .and(missing)
+                        .and(TextSearch.of(filter.q()).in("docNo", "minutesNo", "reason")),
+                pageable);
+        List<UUID> ids = page.map(AssetDisposal::requireId).getContent();
+        Map<UUID, UUID> reversed = new HashMap<>();
+        disposals
+                .findByReversalOfIdIn(ids)
+                .forEach(reversal ->
+                        reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
+        page.forEach(document -> document.showReversedBy(reversed.get(document.requireId())));
+        return page;
     }
 
     @PreAuthorize("hasAuthority('accounting.asset-disposal:read')")
     @Transactional(readOnly = true)
     public AssetDisposalDetail get(UUID id) {
-        return invoices.detail(loaded(find(id)));
+        return invoices.detail(loaded(withReversal(readable(id))));
     }
 
     /** @throws BusinessException {@code ASSET_DISPOSAL_INVALID} */
     @PreAuthorize("hasAuthority('accounting.asset-disposal:create')")
     @Transactional
     public AssetDisposalDetail create(AssetDisposal.Header header, List<DisposalCards.Selection> selections) {
+        requireScope(CREATE, header.orgUnitId());
         requireValid(header);
-        return changed(new AssetDisposal(header, cards.compute(header.kind(), header.docDate(), selections, false)));
+        return changed(new AssetDisposal(header, computed(header, selections)));
     }
 
     /**
@@ -121,8 +160,9 @@ public class AssetDisposalService {
     public AssetDisposalDetail update(
             UUID id, long expectedVersion, AssetDisposal.Header header, List<DisposalCards.Selection> selections) {
         AssetDisposal disposal = editable(id, expectedVersion, "Chỉ sửa được chứng từ ghi giảm còn nháp.");
+        requireScope(CREATE, header.orgUnitId());
         requireValid(header);
-        disposal.change(header, cards.compute(header.kind(), header.docDate(), selections, false));
+        disposal.change(header, computed(header, selections));
         return changed(disposal);
     }
 
@@ -143,7 +183,7 @@ public class AssetDisposalService {
     @PreAuthorize("hasAuthority('accounting.asset-disposal:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        AssetDisposal disposal = find(id);
+        AssetDisposal disposal = writable(id, CREATE);
         ETags.requireVersion(disposal, expectedVersion);
         requireDraft(disposal, "Chỉ xóa được chứng từ ghi giảm còn nháp.");
         disposals.delete(disposal);
@@ -160,7 +200,7 @@ public class AssetDisposalService {
     @PreAuthorize("hasAuthority('accounting.asset-disposal:create')")
     @Transactional
     public AssetDisposalDetail submit(UUID id, @Nullable String comment) {
-        AssetDisposal disposal = loaded(find(id));
+        AssetDisposal disposal = loaded(writable(id, CREATE));
         List<LedgerLine> lines = DisposalEntry.of(disposal);
         requireCostingOpen(disposal, lines);
         requireCurrent(disposal, false);
@@ -179,7 +219,7 @@ public class AssetDisposalService {
     @Transactional
     public AssetDisposalDetail approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        AssetDisposal disposal = loaded(find(id));
+        AssetDisposal disposal = loaded(writable(id, APPROVE));
         ETags.requireVersion(disposal, expectedVersion);
         UUID originalId = disposal.getReversalOfId();
         if (originalId != null) {
@@ -215,7 +255,7 @@ public class AssetDisposalService {
     @PreAuthorize("hasAuthority('accounting.asset-disposal:approve')")
     @Transactional
     public AssetDisposalDetail returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        AssetDisposal disposal = find(id);
+        AssetDisposal disposal = writable(id, APPROVE);
         ETags.requireVersion(disposal, expectedVersion);
         lifecycle.returnToDraft(disposal, comment);
         return changed(disposal);
@@ -230,6 +270,7 @@ public class AssetDisposalService {
     @Transactional
     public AssetDisposalDetail reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         AssetDisposal original = disposals.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, original.getOrgUnitId());
         ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
         disposals.findByReversalOfId(id).ifPresent(existing -> {
             throw new BusinessException(
@@ -250,6 +291,7 @@ public class AssetDisposalService {
     @Transactional
     public AssetDisposalDetail attachInvoice(UUID id, DisposalInvoiceType type, String docNo) {
         AssetDisposal disposal = disposals.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, disposal.getOrgUnitId());
         boolean reversed = disposals
                 .findByReversalOfId(id)
                 .filter(reversal -> reversal.getStatus() == DocumentStatus.POSTED)
@@ -269,6 +311,7 @@ public class AssetDisposalService {
     @Transactional
     public AssetDisposalDetail removeInvoice(UUID id, UUID linkId, String reason) {
         AssetDisposal disposal = disposals.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, disposal.getOrgUnitId());
         invoices.remove(disposal, linkId, reason);
         platform.notifyChange(TOPIC, id);
         return invoices.detail(loaded(disposal));
@@ -277,7 +320,17 @@ public class AssetDisposalService {
     @PreAuthorize("hasAuthority('accounting.asset-disposal:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
+    }
+
+    /** Dòng của các thẻ người lập chọn; thẻ ở đơn vị ngoài phạm vi của người đó thì không ghi giảm được. */
+    private List<AssetDisposalLine.Content> computed(
+            AssetDisposal.Header header, List<DisposalCards.Selection> selections) {
+        List<AssetDisposalLine.Content> lines = cards.compute(header.kind(), header.docDate(), selections, false);
+        for (int i = 0; i < lines.size(); i++) {
+            scopes.requireWriteScope(CREATE, lines.get(i).orgUnitId(), "thẻ ở dòng " + (i + 1));
+        }
+        return lines;
     }
 
     /** Thẻ và số lúc này phải đúng như trên chứng từ; {@code locked} thì khóa thẻ trước khi đọc. */
@@ -367,6 +420,7 @@ public class AssetDisposalService {
     /** Nạp để sửa dòng; khóa này đã tăng {@code version} một lần nên so với số người gọi gửi cộng một. */
     private AssetDisposal editable(UUID id, long expectedVersion, String message) {
         AssetDisposal disposal = disposals.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, disposal.getOrgUnitId());
         ETags.requireVersion(disposal, expectedVersion + 1);
         requireDraft(disposal, message);
         if (disposal.getReversalOfId() != null) {
@@ -387,6 +441,33 @@ public class AssetDisposalService {
         AssetDisposal saved = disposals.saveAndFlush(disposal);
         platform.notifyChange(TOPIC, saved.requireId());
         return invoices.detail(loaded(saved));
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "chứng từ ghi giảm");
+    }
+
+    private AssetDisposal readable(UUID id) {
+        AssetDisposal document = find(id);
+        if (!scopes.of(READ).contains(document.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return document;
+    }
+
+    private AssetDisposal writable(UUID id, String permission) {
+        AssetDisposal document = find(id);
+        requireScope(permission, document.getOrgUnitId());
+        return document;
+    }
+
+    /** Điền phiếu đảo để màn hình biết còn đảo được không. */
+    private AssetDisposal withReversal(AssetDisposal document) {
+        document.showReversedBy(disposals
+                .findByReversalOfId(document.requireId())
+                .map(AssetDisposal::requireId)
+                .orElse(null));
+        return document;
     }
 
     private AssetDisposal find(UUID id) {

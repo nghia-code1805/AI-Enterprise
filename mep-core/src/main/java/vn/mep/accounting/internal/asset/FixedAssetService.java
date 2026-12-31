@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +14,11 @@ import vn.mep.accounting.internal.AccountingErrorCode;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.OrgUnitDirectory;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Đọc thẻ TSCĐ ({@code accounting.fixed-asset:read}) và đổi tên, bộ phận sử dụng, tài khoản chi phí ({@code :update}; ADR 0038). Thẻ
@@ -26,29 +29,42 @@ public class FixedAssetService {
 
     static final String TOPIC = "acc.fixed_asset";
 
+    private static final String READ = "accounting.fixed-asset:read";
+    private static final String UPDATE = "accounting.fixed-asset:update";
+
     private final FixedAssetRepository assets;
     private final OrgUnitDirectory orgUnits;
     private final PlatformApi platform;
+    private final DataScopes scopes;
 
-    FixedAssetService(FixedAssetRepository assets, OrgUnitDirectory orgUnits, PlatformApi platform) {
+    FixedAssetService(FixedAssetRepository assets, OrgUnitDirectory orgUnits, PlatformApi platform, DataScopes scopes) {
         this.assets = assets;
         this.orgUnits = orgUnits;
         this.platform = platform;
+        this.scopes = scopes;
     }
 
-    /** Thẻ của tenant, lọc theo bộ phận sử dụng nếu có. */
+    /** Thẻ ở phạm vi của người xem; {@code q} tìm trong mã và tên. */
     @PreAuthorize("hasAuthority('accounting.fixed-asset:read')")
     @Transactional(readOnly = true)
-    public Page<FixedAsset> page(@Nullable UUID orgUnitId, Pageable pageable) {
-        return orgUnitId == null ? assets.findAll(pageable) : assets.findByOrgUnit(orgUnitId, pageable);
+    public Page<FixedAsset> page(
+            @Nullable String q, @Nullable FixedAssetStatus status, @Nullable UUID orgUnitId, Pageable pageable) {
+        Specification<FixedAsset> visible = scopes.of(READ).in("orgUnitId");
+        return assets.findAll(
+                visible.and(TextSearch.equal("status", status))
+                        .and(TextSearch.equal("orgUnitId", orgUnitId))
+                        .and(TextSearch.of(q).in("code", "name")),
+                pageable);
     }
 
     @PreAuthorize("hasAuthority('accounting.fixed-asset:read')")
     @Transactional(readOnly = true)
     public FixedAsset get(UUID id) {
-        return assets.findById(id)
-                .orElseThrow(() ->
-                        new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy thẻ tài sản cố định " + id));
+        FixedAsset asset = find(id);
+        if (!scopes.of(READ).contains(asset.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return asset;
     }
 
     /**
@@ -60,10 +76,10 @@ public class FixedAssetService {
     @PreAuthorize("hasAuthority('accounting.fixed-asset:update')")
     @Transactional
     public FixedAsset update(UUID id, long expectedVersion, String name, UUID orgUnitId, String expenseAccount) {
-        FixedAsset asset = assets.findById(id)
-                .orElseThrow(() ->
-                        new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy thẻ tài sản cố định " + id));
+        FixedAsset asset = find(id);
+        requireScope(asset.getOrgUnitId());
         ETags.requireVersion(asset, expectedVersion);
+        requireScope(orgUnitId);
         List<FieldViolation> violations = new ArrayList<>();
         if (asset.getStatus() == FixedAssetStatus.CANCELLED) {
             violations.add(new FieldViolation("status", "Thẻ đã hủy vì hóa đơn mua bị đảo, không sửa được."));
@@ -88,5 +104,17 @@ public class FixedAssetService {
         FixedAsset saved = assets.saveAndFlush(asset);
         platform.notifyChange(TOPIC, id);
         return saved;
+    }
+
+    private void requireScope(UUID orgUnitId) {
+        scopes.requireWriteScope(UPDATE, orgUnitId, "thẻ tài sản cố định");
+    }
+
+    private FixedAsset find(UUID id) {
+        return assets.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static BusinessException notFound(UUID id) {
+        return new BusinessException(CommonErrorCode.NOT_FOUND, "Không tìm thấy thẻ tài sản cố định " + id);
     }
 }

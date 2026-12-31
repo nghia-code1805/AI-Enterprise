@@ -162,10 +162,8 @@ public class AccessController {
      */
     @PostMapping("/users/{id}/roles")
     public ResponseEntity<AssignmentView> assign(@PathVariable UUID id, @Valid @RequestBody AssignRequest request) {
-        UserRole assigned =
-                service.assignRole(id, request.roleId(), request.orgUnitId(), exception(request.exception()));
-        return ResponseEntity.created(URI.create("/api/users/" + id + "/roles"))
-                .body(view(new Assignment(assigned, "")));
+        Assignment assigned = service.assign(id, request.roleId(), request.orgUnitId(), exception(request.exception()));
+        return ResponseEntity.created(URI.create("/api/users/" + id + "/roles")).body(view(assigned));
     }
 
     @DeleteMapping("/user-roles/{id}")
@@ -192,6 +190,7 @@ public class AccessController {
                 permission.getAction(),
                 permission.isSensitive(),
                 permission.isRequiresMfa(),
+                permission.isWholeTenant(),
                 permission.getDescription());
     }
 
@@ -240,6 +239,7 @@ public class AccessController {
                 userRole.getRoleId(),
                 assignment.roleName(),
                 userRole.getOrgUnitId(),
+                assignment.ineffectivePermissions(),
                 userRole.getCreatedBy(),
                 userRole.getCreatedAt());
     }
@@ -250,7 +250,7 @@ public class AccessController {
 
     // ---------------------------------------------------------------- DTO
 
-    /** Một quyền trong danh mục. */
+    /** Một quyền trong danh mục; {@code wholeTenant} là chỉ có hiệu lực khi vai trò được giao ở toàn doanh nghiệp. */
     public record PermissionView(
             String code,
             String module,
@@ -258,6 +258,7 @@ public class AccessController {
             String action,
             boolean sensitive,
             boolean requiresMfa,
+            boolean wholeTenant,
             String description) {}
 
     /** Một cặp việc phải tách nhiệm (mục 10.3). */
@@ -321,13 +322,17 @@ public class AccessController {
             @NotBlank @Size(max = 200) String displayName,
             @NotNull AppUserStatus status) {}
 
-    /** Một lần giao vai trò; {@code orgUnitId} {@code null} là toàn tenant. */
+    /**
+     * Một lần giao vai trò; {@code orgUnitId} {@code null} là toàn tenant. {@code ineffectivePermissions} là số quyền của vai trò không có
+     * hiệu lực ở lần giao này, vì chỉ dùng được khi giao ở toàn doanh nghiệp (ADR 0074).
+     */
     public record AssignmentView(
             UUID id,
             UUID userId,
             UUID roleId,
             String roleName,
             @Nullable UUID orgUnitId,
+            int ineffectivePermissions,
             @Nullable UUID grantedBy,
             @Nullable Instant grantedAt) {}
 

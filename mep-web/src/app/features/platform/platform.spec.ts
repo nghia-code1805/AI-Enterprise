@@ -13,6 +13,7 @@ const assignment = (extra: Partial<AssignmentView> = {}): AssignmentView => ({
   roleId: 'r1',
   roleName: 'Thủ kho',
   orgUnitId: null,
+  ineffectivePermissions: 0,
   grantedBy: 'u9',
   grantedAt: '2026-12-20T02:00:00Z',
   ...extra,
@@ -168,9 +169,11 @@ describe('người dùng và yêu cầu tài khoản', () => {
       expect(post.request.body).toEqual({ roleId: 'r1', orgUnitId: 'cn', exception: null });
       await screen.reply(post, assignment({ orgUnitId: 'cn' }), 1, 201);
       expect(screen.notifier.infos).toEqual(['Đã giao vai trò cho Nguyễn Văn An']);
-      await screen.reply(screen.request('GET', ROLES), [assignment({ orgUnitId: 'cn' })]);
+      await screen.reply(screen.request('GET', ROLES), [assignment({ orgUnitId: 'cn', ineffectivePermissions: 12 })]);
       await screen.nameLabels();
-      expect(screen.text('[aria-label="Vai trò đang giữ"]')).toContain('Thủ kho · tên-cn');
+      const held = screen.text('[aria-label="Vai trò đang giữ"]');
+      expect(held).toContain('Thủ kho · tên-cn');
+      expect(held).toContain('12 quyền của vai trò này không dùng được');
     });
 
     it('không tải được cây đơn vị thì nói rõ và cho thử lại', async () => {

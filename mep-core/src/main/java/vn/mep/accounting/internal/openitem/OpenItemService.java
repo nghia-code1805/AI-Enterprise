@@ -1,6 +1,8 @@
 package vn.mep.accounting.internal.openitem;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -9,12 +11,15 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
 import vn.mep.platform.kernel.FieldViolation;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Đọc công nợ mở, khớp tay và hủy lần khớp (ADR 0034). Quyền {@code accounting.open-item:read|update|cancel}; ghi đi qua
@@ -35,21 +40,61 @@ public class OpenItemService {
     private final OpenItemRepository items;
     private final ClearingRepository clearings;
     private final OpenItemBook book;
+    private final PartnerDebtReader debts;
+    private final Clock clock;
 
-    OpenItemService(OpenItemRepository items, ClearingRepository clearings, OpenItemBook book) {
+    OpenItemService(
+            OpenItemRepository items,
+            ClearingRepository clearings,
+            OpenItemBook book,
+            PartnerDebtReader debts,
+            Clock clock) {
         this.items = items;
         this.clearings = clearings;
         this.book = book;
+        this.debts = debts;
+        this.clock = clock;
     }
+
+    /**
+     * Điều kiện lọc khoản mở; trường trống là không lọc.
+     *
+     * @param q       tìm trong số chứng từ gốc
+     * @param overdue chỉ lấy khoản còn mở đã quá hạn thanh toán
+     */
+    public record Filter(
+            @Nullable String q,
+            @Nullable PartnerType partnerType,
+            @Nullable UUID partnerId,
+            @Nullable String accountCode,
+            @Nullable ItemSide side,
+            @Nullable OpenItemStatus status,
+            boolean overdue) {}
 
     @PreAuthorize("hasAuthority('accounting.open-item:read')")
     @Transactional(readOnly = true)
-    public Page<OpenItem> pageItems(
-            @Nullable UUID partnerId,
-            @Nullable String accountCode,
-            @Nullable OpenItemStatus status,
-            Pageable pageable) {
-        return items.search(partnerId, accountCode == null ? null : accountCode.strip(), status, pageable);
+    public Page<OpenItem> pageItems(Filter filter, Pageable pageable) {
+        String account = filter.accountCode();
+        Specification<OpenItem> matching = TextSearch.equal("partnerId", filter.partnerId());
+        matching = matching.and(TextSearch.equal("partnerType", filter.partnerType()))
+                .and(TextSearch.equal("accountCode", account == null ? null : account.strip()))
+                .and(TextSearch.equal("side", filter.side()))
+                .and(TextSearch.equal("status", filter.status()))
+                .and(TextSearch.of(filter.q()).in("sourceDocNo"));
+        if (filter.overdue()) {
+            LocalDate today = LocalDate.now(clock);
+            matching = matching.and((root, query, cb) ->
+                    cb.and(cb.equal(root.get("status"), OpenItemStatus.OPEN), cb.lessThan(root.get("dueDate"), today)));
+        }
+        return items.findAll(matching, pageable);
+    }
+
+    /** Công nợ còn mở của từng khách hàng hoặc nhà cung cấp, chia theo tuổi nợ tính tới hôm nay. */
+    @PreAuthorize("hasAuthority('accounting.open-item:read')")
+    @Transactional(readOnly = true)
+    public PartnerDebtSummary debtsByPartner(
+            PartnerType partnerType, @Nullable UUID partnerId, boolean overdueOnly, Pageable pageable) {
+        return debts.read(partnerType, LocalDate.now(clock), partnerId, overdueOnly, pageable);
     }
 
     @PreAuthorize("hasAuthority('accounting.open-item:read')")

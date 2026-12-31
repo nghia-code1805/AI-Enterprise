@@ -178,6 +178,96 @@ class OpenItemIT {
         assertBalancesMatchLedger(company, customer);
     }
 
+    /** LO-54, TK-296: chia tuổi nợ tính tới hôm nay (01/06/2026); tiền trả trước để riêng, không trừ vào nợ. */
+    @Test
+    void debtsAreSummedByPartnerAndAge() throws Exception {
+        Company company = company();
+        UUID late = customer(company, "KH-TN1");
+        UUID early = customer(company, "KH-TN2");
+        UUID supplier = supplier(company, "NCC-TN");
+        Object[][] debts = {
+            {"2026-06-01", "1000"}, // tới hạn hôm nay: chưa quá hạn
+            {"2026-05-31", "20"}, // quá 1 ngày
+            {"2026-05-02", "30"}, // quá 30 ngày
+            {"2026-05-01", "400"}, // quá 31 ngày
+            {"2026-04-02", "500"}, // quá 60 ngày
+            {"2026-04-01", "6000"}, // quá 61 ngày
+            {"2026-03-03", "7000"}, // quá 90 ngày
+            {"2026-03-02", "80000"}, // quá 91 ngày
+            {null, "900000"}
+        };
+        for (Object[] debt : debts) {
+            invoice(company, late, (String) debt[0], (String) debt[1]);
+        }
+        invoice(company, early, "2026-07-01", "5000000");
+        post(
+                company,
+                RECEIPT,
+                UUID.randomUUID(),
+                "2026-03-20",
+                null,
+                null,
+                line("112", "70", "0"),
+                customerLine("131", "0", "70", early, null));
+        post(
+                company,
+                "TST_BILL",
+                UUID.randomUUID(),
+                "2026-03-01",
+                LocalDate.parse("2026-03-31"),
+                null,
+                line("511", "250", "0"),
+                new LedgerLine(
+                        "331", BigDecimal.ZERO, new BigDecimal("250"), null, PartnerType.SUPPLIER, supplier, null));
+
+        String base = "/api/open-items/by-partner?partnerType=";
+        mvc.perform(get(base + "CUSTOMER").with(company.as(READER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.asOf").value("2026-06-01"))
+                .andExpect(jsonPath("$.partners.totalItems").value(2))
+                .andExpect(jsonPath("$.partners.items[0].partnerId").value(late.toString()))
+                .andExpect(jsonPath("$.partners.items[0].amounts.total").value("994950"))
+                .andExpect(jsonPath("$.partners.items[0].amounts.notDue").value("1000"))
+                .andExpect(jsonPath("$.partners.items[0].amounts.overdue1To30").value("50"))
+                .andExpect(jsonPath("$.partners.items[0].amounts.overdue31To60").value("900"))
+                .andExpect(jsonPath("$.partners.items[0].amounts.overdue61To90").value("13000"))
+                .andExpect(jsonPath("$.partners.items[0].amounts.overdueOver90").value("80000"))
+                .andExpect(jsonPath("$.partners.items[0].amounts.overdue").value("93950"))
+                .andExpect(jsonPath("$.partners.items[0].amounts.noDueDate").value("900000"))
+                .andExpect(jsonPath("$.partners.items[1].amounts.total").value("5000000"))
+                .andExpect(jsonPath("$.partners.items[1].amounts.prepaid").value("70"))
+                .andExpect(jsonPath("$.totals.total").value("5994950"))
+                .andExpect(jsonPath("$.totals.prepaid").value("70"));
+        mvc.perform(get(base + "CUSTOMER&sort=total,desc&size=1&page=1").with(company.as(READER)))
+                .andExpect(jsonPath("$.partners.items.length()").value(1))
+                .andExpect(jsonPath("$.partners.items[0].partnerId").value(late.toString()))
+                .andExpect(jsonPath("$.totals.total").value("5994950"));
+        mvc.perform(get(base + "CUSTOMER&overdueOnly=true").with(company.as(READER)))
+                .andExpect(jsonPath("$.partners.totalItems").value(1))
+                .andExpect(jsonPath("$.totals.total").value("994950"));
+        mvc.perform(get(base + "SUPPLIER").with(company.as(READER)))
+                .andExpect(jsonPath("$.partners.items[0].amounts.overdue61To90").value("250"));
+
+        // Bộ lọc của danh sách khoản mở đếm cùng số khoản quá hạn.
+        mvc.perform(get("/api/open-items?partnerType=CUSTOMER&side=DEBIT&overdue=true")
+                        .with(company.as(READER)))
+                .andExpect(jsonPath("$.totalItems").value(7));
+        mvc.perform(get("/api/open-items?partnerType=CUSTOMER&side=CREDIT").with(company.as(READER)))
+                .andExpect(jsonPath("$.totalItems").value(1));
+    }
+
+    private void invoice(Company company, UUID customer, @Nullable String dueDate, String amount) {
+        post(
+                company,
+                INVOICE,
+                UUID.randomUUID(),
+                "2026-02-01",
+                dueDate == null ? null : LocalDate.parse(dueDate),
+                null,
+                customerLine("131", amount, "0", customer, null),
+                line("511", "0", amount));
+    }
+
     @Test
     void aReceiptPostedBeforeItsInvoiceIsClosedWhenTheInvoiceArrives() throws Exception {
         Company company = company();

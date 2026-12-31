@@ -5,12 +5,16 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +32,14 @@ import vn.mep.platform.DocumentLifecycle;
 import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.ReversalRequest;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Chứng từ ghi nhận chi phí chờ phân bổ (ADR 0039): lập, sửa, xóa nháp, trình ({@code accounting.expense-recognition:create}),
@@ -45,6 +51,10 @@ import vn.mep.platform.kernel.StepUp;
 public class DeferredExpenseRecognitionService {
 
     static final String TOPIC = "acc.deferred_expense_recognition";
+
+    private static final String READ = "accounting.expense-recognition:read";
+    private static final String CREATE = "accounting.expense-recognition:create";
+    private static final String APPROVE = "accounting.expense-recognition:approve";
     static final int MAX_PERIODS = 1200;
 
     /** Tài khoản phải trả người bán; số hiệu cấp 1, danh mục TT99 không có tài khoản con. */
@@ -59,6 +69,7 @@ public class DeferredExpenseRecognitionService {
     private final OpenItemBook openItems;
     private final Clock clock;
     private final StepUp stepUp;
+    private final DataScopes scopes;
 
     DeferredExpenseRecognitionService(
             DeferredExpenseRecognitionRepository recognitions,
@@ -69,7 +80,8 @@ public class DeferredExpenseRecognitionService {
             PlatformApi platform,
             OpenItemBook openItems,
             Clock clock,
-            StepUp stepUp) {
+            StepUp stepUp,
+            DataScopes scopes) {
         this.recognitions = recognitions;
         this.cards = cards;
         this.lifecycle = lifecycle;
@@ -79,32 +91,53 @@ public class DeferredExpenseRecognitionService {
         this.openItems = openItems;
         this.clock = clock;
         this.stepUp = stepUp;
+        this.scopes = scopes;
     }
 
+    /** Điều kiện lọc danh sách; trường trống là không lọc. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID supplierId) {}
+
     /**
-     * Chứng từ có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
+     * Chứng từ có ngày trong {@code [from, to]}, ở phạm vi của người xem.
      *
      * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
      */
     @PreAuthorize("hasAuthority('accounting.expense-recognition:read')")
     @Transactional(readOnly = true)
-    public Page<DeferredExpenseRecognition> page(
-            LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+    public Page<DeferredExpenseRecognition> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessException(
                     CommonErrorCode.INVALID_PARAMETER,
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
-                ? recognitions.findByDocDateBetween(from, to, pageable)
-                : recognitions.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Specification<DeferredExpenseRecognition> inRange =
+                (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        Page<DeferredExpenseRecognition> page = recognitions.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("supplierId", filter.supplierId()))
+                        .and(TextSearch.of(filter.q()).in("docNo", "cardCode", "cardName", "invoiceNo", "description")),
+                pageable);
+        List<UUID> ids = page.map(DeferredExpenseRecognition::requireId).getContent();
+        Map<UUID, UUID> reversed = new HashMap<>();
+        recognitions
+                .findByReversalOfIdIn(ids)
+                .forEach(reversal ->
+                        reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
+        page.forEach(document -> document.showReversedBy(reversed.get(document.requireId())));
+        return page;
     }
 
     @PreAuthorize("hasAuthority('accounting.expense-recognition:read')")
     @Transactional(readOnly = true)
     public DeferredExpenseRecognition get(UUID id) {
-        return find(id);
+        return withReversal(readable(id));
     }
 
     /**
@@ -115,6 +148,7 @@ public class DeferredExpenseRecognitionService {
     @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
     @Transactional
     public DeferredExpenseRecognition create(DeferredExpenseRecognition.Content content) {
+        requireScope(CREATE, content.orgUnitId());
         DeferredExpenseRecognition.Content checked = checked(content);
         locks.exclusiveRecord(codeLock(checked.cardCode()));
         requireCodeFree(checked.cardCode(), new UUID(0, 0));
@@ -133,8 +167,9 @@ public class DeferredExpenseRecognitionService {
     @Transactional
     public DeferredExpenseRecognition update(
             UUID id, long expectedVersion, DeferredExpenseRecognition.Content content) {
-        DeferredExpenseRecognition recognition = find(id);
+        DeferredExpenseRecognition recognition = writable(id, CREATE);
         ETags.requireVersion(recognition, expectedVersion);
+        requireScope(CREATE, content.orgUnitId());
         requireNotReversal(recognition);
         requireDraft(recognition, "Chỉ sửa được chứng từ ghi nhận còn nháp.");
         DeferredExpenseRecognition.Content checked = checked(content);
@@ -154,7 +189,7 @@ public class DeferredExpenseRecognitionService {
     @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        DeferredExpenseRecognition recognition = find(id);
+        DeferredExpenseRecognition recognition = writable(id, CREATE);
         ETags.requireVersion(recognition, expectedVersion);
         requireDraft(recognition, "Chỉ xóa được chứng từ ghi nhận còn nháp.");
         recognitions.delete(recognition);
@@ -170,7 +205,7 @@ public class DeferredExpenseRecognitionService {
     @PreAuthorize("hasAuthority('accounting.expense-recognition:create')")
     @Transactional
     public DeferredExpenseRecognition submit(UUID id, @Nullable String comment) {
-        DeferredExpenseRecognition recognition = find(id);
+        DeferredExpenseRecognition recognition = writable(id, CREATE);
         UUID originalId = recognition.getReversalOfId();
         if (originalId == null) {
             requireCodeFree(recognition.getCardCode(), id);
@@ -196,7 +231,7 @@ public class DeferredExpenseRecognitionService {
     @Transactional
     public DeferredExpenseRecognition approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        DeferredExpenseRecognition recognition = find(id);
+        DeferredExpenseRecognition recognition = writable(id, APPROVE);
         ETags.requireVersion(recognition, expectedVersion);
         UUID originalId = recognition.getReversalOfId();
         if (originalId != null) {
@@ -248,7 +283,7 @@ public class DeferredExpenseRecognitionService {
     @PreAuthorize("hasAuthority('accounting.expense-recognition:approve')")
     @Transactional
     public DeferredExpenseRecognition returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        DeferredExpenseRecognition recognition = find(id);
+        DeferredExpenseRecognition recognition = writable(id, APPROVE);
         ETags.requireVersion(recognition, expectedVersion);
         lifecycle.returnToDraft(recognition, comment);
         DeferredExpenseRecognition saved = recognitions.saveAndFlush(recognition);
@@ -265,6 +300,7 @@ public class DeferredExpenseRecognitionService {
     @Transactional
     public DeferredExpenseRecognition reverse(UUID id, @Nullable LocalDate docDate, @Nullable String reason) {
         DeferredExpenseRecognition original = recognitions.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, original.getOrgUnitId());
         ReversalRequest request = ReversalRequest.of(original, docDate, reason, clock);
         recognitions.findByReversalOfId(id).ifPresent(existing -> {
             throw new BusinessException(
@@ -281,7 +317,7 @@ public class DeferredExpenseRecognitionService {
     @PreAuthorize("hasAuthority('accounting.expense-recognition:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Tài khoản chi phí được phân bổ vào: 627, 641 hoặc 642. */
@@ -482,6 +518,33 @@ public class DeferredExpenseRecognitionService {
                 reversalOfEntryId,
                 recognition.getDescription(),
                 lines);
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "chứng từ ghi nhận");
+    }
+
+    private DeferredExpenseRecognition readable(UUID id) {
+        DeferredExpenseRecognition document = find(id);
+        if (!scopes.of(READ).contains(document.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return document;
+    }
+
+    private DeferredExpenseRecognition writable(UUID id, String permission) {
+        DeferredExpenseRecognition document = find(id);
+        requireScope(permission, document.getOrgUnitId());
+        return document;
+    }
+
+    /** Điền phiếu đảo để màn hình biết còn đảo được không. */
+    private DeferredExpenseRecognition withReversal(DeferredExpenseRecognition document) {
+        document.showReversedBy(recognitions
+                .findByReversalOfId(document.requireId())
+                .map(DeferredExpenseRecognition::requireId)
+                .orElse(null));
+        return document;
     }
 
     private DeferredExpenseRecognition find(UUID id) {

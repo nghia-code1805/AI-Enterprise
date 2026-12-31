@@ -50,17 +50,24 @@ public class DeferredExpenseRecognitionController {
         this.service = service;
     }
 
-    /** Chứng từ có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có. */
+    /** Chứng từ có ngày trong {@code [from, to]}, {@code q} tìm trong số chứng từ, số hóa đơn, mã thẻ, tên và diễn giải. */
     @GetMapping
     public PageResult<DeferredExpenseRecognitionView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID supplierId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new DeferredExpenseRecognitionService.Filter(q, status, orgUnitId, supplierId),
+                        pageQuery.toPageable()))
                 .map(DeferredExpenseRecognitionController::view);
     }
 
@@ -193,6 +200,7 @@ public class DeferredExpenseRecognitionController {
                 r.getAllocationStart(),
                 r.getDescription(),
                 r.getReversalOfId(),
+                r.getReversedById(),
                 Objects.requireNonNull(r.getVersion(), "version"));
     }
 
@@ -247,5 +255,6 @@ public class DeferredExpenseRecognitionController {
             LocalDate allocationStart,
             String description,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 }

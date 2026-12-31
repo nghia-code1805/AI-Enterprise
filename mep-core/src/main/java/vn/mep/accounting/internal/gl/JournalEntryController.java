@@ -29,24 +29,43 @@ public class JournalEntryController {
         this.service = service;
     }
 
-    /** Bút toán có ngày hạch toán trong {@code [from, to]} (bắt buộc), lọc theo nguồn nếu có. */
+    /** Bút toán có ngày hạch toán trong {@code [from, to]} (bắt buộc); {@code accountCode} là số hiệu bắt đầu bằng. */
     @GetMapping
     public PageResult<JournalEntryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable LedgerSource source,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID partnerId,
+            @RequestParam(required = false) @Nullable String accountCode,
             @SortableBy(
                             value = {"entryDate", "createdAt"},
                             defaultSort = "entryDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, source, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new JournalEntryService.Filter(q, source, orgUnitId, partnerId, accountCode),
+                        pageQuery.toPageable()))
                 .map(JournalEntryController::view);
     }
 
     /** Một bút toán kèm các dòng. */
     @GetMapping("/{id}")
     public JournalEntryDetailView get(@PathVariable UUID id) {
-        JournalEntryService.EntryWithLines found = service.get(id);
+        return detail(service.get(id));
+    }
+
+    /** Mọi bút toán của một chứng từ kèm dòng, theo thứ tự ghi sổ; chứng từ chưa vào sổ thì danh sách trống. */
+    @GetMapping("/of-document")
+    public List<JournalEntryDetailView> ofDocument(@RequestParam String documentType, @RequestParam UUID documentId) {
+        return service.ofDocument(documentType, documentId).stream()
+                .map(JournalEntryController::detail)
+                .toList();
+    }
+
+    private static JournalEntryDetailView detail(JournalEntryService.EntryWithLines found) {
         return new JournalEntryDetailView(
                 view(found.entry()),
                 found.lines().stream().map(JournalEntryController::lineView).toList());

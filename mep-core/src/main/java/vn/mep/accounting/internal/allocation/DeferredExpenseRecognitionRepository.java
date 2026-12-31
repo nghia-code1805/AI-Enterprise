@@ -2,18 +2,20 @@ package vn.mep.accounting.internal.allocation;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.mep.platform.kernel.DocumentStatus;
 
 /** Chứng từ ghi nhận chi phí chờ phân bổ của tenant hiện tại. Gọi trong transaction của service. */
-interface DeferredExpenseRecognitionRepository extends JpaRepository<DeferredExpenseRecognition, UUID> {
+interface DeferredExpenseRecognitionRepository
+        extends JpaRepository<DeferredExpenseRecognition, UUID>, JpaSpecificationExecutor<DeferredExpenseRecognition> {
 
     /** Nạp và khóa dòng ({@code FOR UPDATE}): hai người không cùng lập phiếu đảo. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -22,10 +24,7 @@ interface DeferredExpenseRecognitionRepository extends JpaRepository<DeferredExp
 
     Optional<DeferredExpenseRecognition> findByReversalOfId(UUID reversalOfId);
 
-    Page<DeferredExpenseRecognition> findByDocDateBetween(LocalDate from, LocalDate to, Pageable pageable);
-
-    Page<DeferredExpenseRecognition> findByDocDateBetweenAndStatus(
-            LocalDate from, LocalDate to, DocumentStatus status, Pageable pageable);
+    List<DeferredExpenseRecognition> findByReversalOfIdIn(Collection<UUID> originals);
 
     /** Có chứng từ ghi nhận khác chưa ghi sổ đang giữ mã thẻ này không (không phân biệt hoa thường). */
     @Query("""

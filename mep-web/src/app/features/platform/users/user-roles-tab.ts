@@ -76,6 +76,13 @@ const WHOLE = 'all';
                 <mep-ref kind="ORG_UNIT" [id]="row.orgUnitId" />
               }
               <br />
+              @if (row.ineffectivePermissions > 0) {
+                <small>
+                  {{ row.ineffectivePermissions }} quyền của vai trò này không dùng được vì chỉ có hiệu lực khi giao ở
+                  toàn doanh nghiệp (kỳ kế toán, sổ cái, báo cáo tài chính…).
+                </small>
+                <br />
+              }
               <small class="mep-muted">
                 <mep-ref kind="USER" [id]="row.grantedBy" /> giao lúc
                 <mep-date [value]="row.grantedAt" mode="datetime" />

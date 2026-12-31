@@ -39,15 +39,18 @@ public class DeferredExpenseController {
         this.service = service;
     }
 
-    /** Thẻ của tenant, lọc theo bộ phận chịu chi phí nếu có. */
+    /** Thẻ ở phạm vi của người xem; {@code q} tìm trong mã và tên. */
     @GetMapping
     public PageResult<DeferredExpenseView> list(
+            @RequestParam(required = false) @Nullable String q,
+            @RequestParam(required = false) @Nullable DeferredExpenseStatus status,
             @RequestParam(required = false) @Nullable UUID orgUnitId,
             @SortableBy(
                             value = {"code", "name", "allocationStart", "totalAmount"},
                             defaultSort = "code,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(orgUnitId, pageQuery.toPageable())).map(DeferredExpenseController::view);
+        return PageResult.of(service.page(q, status, orgUnitId, pageQuery.toPageable()))
+                .map(DeferredExpenseController::view);
     }
 
     @GetMapping("/{id}")

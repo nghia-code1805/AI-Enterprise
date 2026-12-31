@@ -40,6 +40,7 @@ import vn.mep.accounting.internal.gl.PartnerType;
 import vn.mep.accounting.internal.gl.SettledDocument;
 import vn.mep.testsupport.AsTenantUser;
 import vn.mep.testsupport.Concurrency;
+import vn.mep.testsupport.CoversDocumentScope;
 import vn.mep.testsupport.MepPostgres;
 import vn.mep.testsupport.MepWorkerIntegrationTest;
 import vn.mep.testsupport.MutableClock;
@@ -53,6 +54,7 @@ import vn.mep.testsupport.TestPrincipals;
  * như trước; cách ly tenant; khóa kỳ chờ chứng từ chưa ghi sổ.
  */
 @MepWorkerIntegrationTest
+@CoversDocumentScope("NETTING_VOUCHER")
 class NettingVoucherIT {
 
     private static final String BASE = "/api/netting-vouchers";
@@ -209,6 +211,81 @@ class NettingVoucherIT {
                                 company.tenant(), company.approver(), "accounting.open-item:cancel"))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MEP-ACC-CLEARING-INVALID-STATE"));
+    }
+
+    /** ADR 0074, TK-287: người của chi nhánh A không thấy, không mở, không ghi được chứng từ bù trừ của chi nhánh B. */
+    @Test
+    void nettingVouchersStayInTheirBranch() throws Exception {
+        Company base = company();
+        Pair pair = linkedPair(base, "2026-01-01");
+        UUID sale = UUID.randomUUID();
+        UUID purchase = UUID.randomUUID();
+        postSale(base, sale, pair.customer(), "900000");
+        postPurchase(base, purchase, pair.supplier(), "900000");
+        String[] lines = {line(itemId(base, SALE, sale), "100000"), line(itemId(base, PURCHASE, purchase), "100000")};
+        Company a = branchOf(base);
+        Company b = branchOf(base);
+        RequestPostProcessor inA = scoped(a);
+        RequestPostProcessor inB = scoped(b);
+        String ofA = body(a, pair, "2026-05-10", lines);
+        String ofB = body(b, pair, "2026-05-10", lines);
+        String own = idOf(mvc.perform(postJson(BASE, ofA).with(inA))
+                .andExpect(status().isCreated())
+                .andReturn());
+        String other = idOf(mvc.perform(postJson(BASE, ofB).with(inB))
+                .andExpect(status().isCreated())
+                .andReturn());
+
+        String list = BASE + "?from=2026-05-01&to=2026-05-31";
+        mvc.perform(get(list).with(inA))
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(own));
+        mvc.perform(get(list + "&q=bb-01&customerId=" + pair.customer()).with(base.asMaker()))
+                .andExpect(jsonPath("$.totalItems").value(2));
+        mvc.perform(get(list + "&supplierId=" + UUID.randomUUID()).with(base.asMaker()))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(get(BASE + "/" + other).with(inA)).andExpect(status().isNotFound());
+        mvc.perform(get(BASE + "/" + other + "/history").with(inA)).andExpect(status().isNotFound());
+        mvc.perform(postJson(BASE, ofB).with(inA)).andExpect(status().isForbidden());
+        for (String[] change : new String[][] {{other, ofA}, {other, ofB}, {own, ofB}}) {
+            mvc.perform(put(BASE + "/" + change[0])
+                            .header("If-Match", "\"0\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(change[1])
+                            .with(inA))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(delete(BASE + "/" + other).header("If-Match", "\"0\"").with(inA))
+                .andExpect(status().isForbidden());
+        mvc.perform(postJson(BASE + "/" + other + "/submit", "{}").with(inA)).andExpect(status().isForbidden());
+        mvc.perform(postJson(BASE + "/" + other + "/submit", "{}").with(inB)).andExpect(status().isOk());
+        for (String action : List.of("approve", "return")) {
+            mvc.perform(postJson(BASE + "/" + other + "/" + action, "{\"comment\":\"Sai số tiền\"}")
+                            .header("If-Match", "\"1\"")
+                            .with(inA))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(postJson(BASE + "/" + other + "/approve", "{}")
+                        .header("If-Match", "\"1\"")
+                        .with(scoped(b)))
+                .andExpect(status().isOk());
+        mvc.perform(postJson(BASE + "/" + other + "/reverse", "{}").with(inA)).andExpect(status().isForbidden());
+    }
+
+    private static Company branchOf(Company base) {
+        return new Company(
+                base.tenant(), TenantFixtures.newBranch(base.tenant(), base.orgUnit()), base.maker(), base.approver());
+    }
+
+    /** Người mới, đủ quyền bù trừ, giao ở đơn vị của {@code company}. */
+    private static RequestPostProcessor scoped(Company company) {
+        return authentication(TestPrincipals.scopedUser(
+                company.tenant(),
+                UUID.randomUUID(),
+                company.orgUnit(),
+                "accounting.netting:read",
+                "accounting.netting:create",
+                "accounting.netting:approve"));
     }
 
     @Test

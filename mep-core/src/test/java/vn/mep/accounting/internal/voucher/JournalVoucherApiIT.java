@@ -164,6 +164,22 @@ class JournalVoucherApiIT {
                 .andExpect(jsonPath("$.lines[0].debit").value("1500000"))
                 .andExpect(jsonPath("$.lines[1].credit").value("1500000"));
 
+        String document = "/api/journal-entries/of-document?documentType=JOURNAL_VOUCHER&documentId=";
+        mvc.perform(get(document + id).with(company.asMaker()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].entry.sourceDocNo").value(docNo))
+                .andExpect(jsonPath("$[0].lines.length()").value(2))
+                .andExpect(jsonPath("$[0].lines[1].accountCode").value("982"));
+        mvc.perform(get(document + UUID.randomUUID()).with(company.asMaker()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        String march = "/api/journal-entries?from=2026-03-01&to=2026-03-31";
+        mvc.perform(get(march + "&accountCode=98&q=" + docNo).with(company.asMaker()))
+                .andExpect(jsonPath("$.totalItems").value(1));
+        mvc.perform(get(march + "&accountCode=99").with(company.asMaker()))
+                .andExpect(jsonPath("$.totalItems").value(0));
+
         mvc.perform(get("/api/journal-vouchers/" + id + "/history").with(company.asMaker()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.action == 'APPROVE')].comment").value("Đồng ý"));

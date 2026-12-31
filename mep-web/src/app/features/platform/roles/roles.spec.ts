@@ -10,12 +10,26 @@ import { PLATFORM_ROUTES } from '../platform.routes';
 const permission = (code: string, description: string, extra: Partial<PermissionView> = {}): PermissionView => {
   const [feature = '', action = ''] = code.split(':');
   const [module = '', name = ''] = feature.split('.');
-  return { code, module, feature: name, action, description, sensitive: false, requiresMfa: false, ...extra };
+  return {
+    code,
+    module,
+    feature: name,
+    action,
+    description,
+    sensitive: false,
+    requiresMfa: false,
+    wholeTenant: false,
+    ...extra,
+  };
 };
 const CATALOG = [
   permission('inventory.stock-move:read', 'Xem phiếu kho'),
   permission('masterdata.customer:read', 'Xem khách hàng'),
-  permission('masterdata.customer-credit-limit:update', 'Đặt hạn mức công nợ', { sensitive: true, requiresMfa: true }),
+  permission('masterdata.customer-credit-limit:update', 'Đặt hạn mức công nợ', {
+    sensitive: true,
+    requiresMfa: true,
+    wholeTenant: true,
+  }),
   permission('sales.order:approve', 'Duyệt đơn bán'),
   permission('sales.order:create', 'Lập đơn bán'),
   permission('sales.order:read', 'Xem đơn bán'),
@@ -99,7 +113,9 @@ describe('màn hình vai trò', () => {
         h.textContent.replace(/\s+/g, ' ').trim(),
       );
       expect(headings).toEqual(['▾ Danh mục 1 / 2 quyền', '▾ Bán hàng 1 / 3 quyền']);
-      expect(screen.text('[aria-label="Quyền Danh mục"]')).toMatch(/^Đặt hạn mức công nợ ?Nhạy cảm ?Cần hai lớp$/);
+      expect(screen.text('[aria-label="Quyền Danh mục"]')).toMatch(
+        /^Đặt hạn mức công nợ ?Nhạy cảm ?Cần hai lớp ?Chỉ giao toàn doanh nghiệp$/,
+      );
       expect(screen.root().querySelector('mep-permission-list li input')).toBeNull();
       expect(screen.text()).toContain('3 người đang giữ');
     });

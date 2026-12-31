@@ -119,7 +119,7 @@ public class AccessService {
             boolean withoutRole) {}
 
     /** Một lần giao vai trò kèm tên vai trò. */
-    public record Assignment(UserRole userRole, String roleName) {}
+    public record Assignment(UserRole userRole, String roleName, int ineffectivePermissions) {}
 
     // ---------------------------------------------------------------- danh mục quyền
 
@@ -337,11 +337,21 @@ public class AccessService {
     }
 
     private List<Assignment> named(List<UserRole> assigned) {
+        List<UUID> roleIds =
+                assigned.stream().map(UserRole::getRoleId).distinct().toList();
         Map<UUID, String> names = new HashMap<>();
-        roles.findByIdIn(assigned.stream().map(UserRole::getRoleId).toList())
-                .forEach(role -> names.put(role.requireId(), role.getName()));
+        roles.findByIdIn(roleIds).forEach(role -> names.put(role.requireId(), role.getName()));
+        Map<UUID, Long> wholeTenant = new HashMap<>();
+        rolePermissions
+                .countWholeTenant(roleIds)
+                .forEach(count -> wholeTenant.put(count.getRoleId(), count.getPermissions()));
         return assigned.stream()
-                .map(a -> new Assignment(a, names.getOrDefault(a.getRoleId(), "")))
+                .map(a -> new Assignment(
+                        a,
+                        names.getOrDefault(a.getRoleId(), ""),
+                        a.getOrgUnitId() == null
+                                ? 0
+                                : wholeTenant.getOrDefault(a.getRoleId(), 0L).intValue()))
                 .toList();
     }
 
@@ -388,6 +398,13 @@ public class AccessService {
                     CurrentUser.require().userId());
         }
         return saved;
+    }
+
+    /** Như {@link #assignRole}, trả kèm tên vai trò và số quyền không có hiệu lực ở phạm vi vừa giao. */
+    @PreAuthorize("hasAnyAuthority('platform.user-role:create', '" + APPROVE_EXCEPTION + "')")
+    @Transactional
+    public Assignment assign(UUID userId, UUID roleId, @Nullable UUID orgUnitId, @Nullable DutyException exception) {
+        return named(List.of(assignRole(userId, roleId, orgUnitId, exception))).getFirst();
     }
 
     /** Thu hồi một lần giao vai trò. */

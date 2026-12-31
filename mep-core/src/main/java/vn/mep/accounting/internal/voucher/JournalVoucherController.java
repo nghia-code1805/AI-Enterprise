@@ -57,17 +57,25 @@ public class JournalVoucherController {
         this.service = service;
     }
 
-    /** Phiếu có ngày chứng từ trong {@code [from, to]}, lọc theo trạng thái nếu có (không kèm dòng). */
+    /** Phiếu có ngày chứng từ trong {@code [from, to]}, {@code q} tìm trong số chứng từ và diễn giải (không kèm dòng). */
     @GetMapping
     public PageResult<JournalVoucherSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID partnerId,
+            @RequestParam(required = false) @Nullable String accountCode,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new JournalVoucherService.Filter(q, status, orgUnitId, partnerId, accountCode),
+                        pageQuery.toPageable()))
                 .map(JournalVoucherController::summary);
     }
 
@@ -194,7 +202,8 @@ public class JournalVoucherController {
         return ResponseEntity.ok().eTag(ETags.of(voucher)).body(view(voucher));
     }
 
-    private static JournalVoucherSummaryView summary(JournalVoucher voucher) {
+    private static JournalVoucherSummaryView summary(JournalVoucherService.Listed listed) {
+        JournalVoucher voucher = listed.voucher();
         return new JournalVoucherSummaryView(
                 voucher.requireId(),
                 voucher.getDocNo(),
@@ -202,7 +211,9 @@ public class JournalVoucherController {
                 voucher.getOrgUnitId(),
                 voucher.getStatus(),
                 voucher.getDescription(),
+                listed.totalDebit(),
                 voucher.getReversalOfId(),
+                voucher.getReversedById(),
                 Objects.requireNonNull(voucher.getVersion(), "version"));
     }
 
@@ -215,6 +226,7 @@ public class JournalVoucherController {
                 voucher.getStatus(),
                 voucher.getDescription(),
                 voucher.getReversalOfId(),
+                voucher.getReversedById(),
                 voucher.totalDebit(),
                 voucher.sortedLines().stream()
                         .map(line -> new JournalVoucherLineView(
@@ -278,7 +290,9 @@ public class JournalVoucherController {
             UUID orgUnitId,
             DocumentStatus status,
             String description,
+            BigDecimal totalDebit,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 
     public record JournalVoucherLineView(
@@ -303,6 +317,7 @@ public class JournalVoucherController {
             DocumentStatus status,
             String description,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             BigDecimal totalDebit,
             List<JournalVoucherLineView> lines,
             long version) {}

@@ -54,3 +54,8 @@ Phương án đã loại (lúc này): năm tài chính bắt đầu ở tháng t
 ## Cập nhật 2026-12-17: duyệt phiếu đảo cần MFA
 
 Phiếu đảo vẫn duyệt bằng `accounting.journal:approve` chung với phiếu thường (không có `accounting.journal:reverse`), nhưng `JournalVoucherService.approve` đòi đăng nhập hai lớp ở mọi cấp khi phiếu có `reversalOfId` ([ADR 0023](0023-bat-buoc-mfa-theo-quyen.md), mục "Cập nhật 2026-12-17"). Lập phiếu đảo không đòi.
+
+## Cập nhật 2026-12-31: ai xem được sổ cái, và bút toán của một chứng từ
+
+- Phiếu kế toán xem và ghi theo đơn vị của phiếu. Sổ cái, kỳ kế toán cần quyền giao ở toàn doanh nghiệp ([ADR 0074](0074-pham-vi-don-vi-khi-xem-va-ghi-chung-tu.md), mục "Cập nhật 2026-12-31: kế toán").
+- `GET /api/journal-entries/of-document?documentType=&documentId=` trả mọi bút toán của một chứng từ kèm dòng, cho khối "Bút toán" ở trang chứng từ. Danh sách sổ cái lọc thêm theo số hiệu tài khoản, đối tượng, đơn vị và chữ.

@@ -3,6 +3,7 @@ package vn.mep.accounting.internal.asset;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -110,6 +111,10 @@ public class AssetAcquisition extends DocumentEntity {
 
     @Column(name = "description", nullable = false)
     private String description;
+
+    /** Phiếu đảo của chứng từ này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID reversedById;
 
     /** Dành cho JPA. */
     protected AssetAcquisition() {
@@ -304,5 +309,13 @@ public class AssetAcquisition extends DocumentEntity {
 
     public String getDescription() {
         return description;
+    }
+
+    public @Nullable UUID getReversedById() {
+        return reversedById;
+    }
+
+    void showReversedBy(@Nullable UUID reversalId) {
+        this.reversedById = reversalId;
     }
 }

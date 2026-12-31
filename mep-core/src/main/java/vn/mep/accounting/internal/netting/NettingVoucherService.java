@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,11 +34,13 @@ import vn.mep.platform.PlatformApi;
 import vn.mep.platform.kernel.Amounts;
 import vn.mep.platform.kernel.BusinessException;
 import vn.mep.platform.kernel.CommonErrorCode;
+import vn.mep.platform.kernel.DataScopes;
 import vn.mep.platform.kernel.DocumentErrorCode;
 import vn.mep.platform.kernel.DocumentStatus;
 import vn.mep.platform.kernel.ETags;
 import vn.mep.platform.kernel.FieldViolation;
 import vn.mep.platform.kernel.StepUp;
+import vn.mep.platform.kernel.TextSearch;
 
 /**
  * Chứng từ bù trừ công nợ ACC-NET (ADR 0034, mục 3 của đặc tả): lập, sửa, xóa nháp, trình và đảo
@@ -58,6 +62,10 @@ public class NettingVoucherService {
 
     static final String TOPIC = "acc.netting_voucher";
 
+    private static final String READ = "accounting.netting:read";
+    private static final String CREATE = "accounting.netting:create";
+    private static final String APPROVE = "accounting.netting:approve";
+
     private final NettingVoucherRepository vouchers;
     private final DocumentLifecycle lifecycle;
     private final GeneralLedger ledger;
@@ -66,6 +74,7 @@ public class NettingVoucherService {
     private final PlatformApi platform;
     private final Clock clock;
     private final StepUp stepUp;
+    private final DataScopes scopes;
 
     NettingVoucherService(
             NettingVoucherRepository vouchers,
@@ -75,7 +84,8 @@ public class NettingVoucherService {
             MasterDataApi masterData,
             PlatformApi platform,
             Clock clock,
-            StepUp stepUp) {
+            StepUp stepUp,
+            DataScopes scopes) {
         this.vouchers = vouchers;
         this.lifecycle = lifecycle;
         this.ledger = ledger;
@@ -84,6 +94,7 @@ public class NettingVoucherService {
         this.platform = platform;
         this.clock = clock;
         this.stepUp = stepUp;
+        this.scopes = scopes;
     }
 
     /** Nội dung của chứng từ nháp khi lập hoặc sửa; dòng chỉ gồm khoản mở và số bù trừ. */
@@ -109,29 +120,50 @@ public class NettingVoucherService {
         }
     }
 
+    /** Điều kiện lọc danh sách; trường trống là không lọc. */
+    public record Filter(
+            @Nullable String q,
+            @Nullable DocumentStatus status,
+            @Nullable UUID orgUnitId,
+            @Nullable UUID customerId,
+            @Nullable UUID supplierId) {}
+
     /**
-     * Chứng từ có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có.
+     * Chứng từ có ngày trong {@code [from, to]}, ở phạm vi của người xem.
      *
      * @throws BusinessException {@code INVALID_PARAMETER} khi {@code from} sau {@code to}
      */
     @PreAuthorize("hasAuthority('accounting.netting:read')")
     @Transactional(readOnly = true)
-    public Page<NettingVoucher> page(LocalDate from, LocalDate to, @Nullable DocumentStatus status, Pageable pageable) {
+    public Page<NettingVoucher> page(LocalDate from, LocalDate to, Filter filter, Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessException(
                     CommonErrorCode.INVALID_PARAMETER,
                     "Khoảng ngày không hợp lệ.",
                     List.of(new FieldViolation("from", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")));
         }
-        return status == null
-                ? vouchers.findByDocDateBetween(from, to, pageable)
-                : vouchers.findByDocDateBetweenAndStatus(from, to, status, pageable);
+        Specification<NettingVoucher> inRange = (root, query, cb) -> cb.between(root.get("docDate"), from, to);
+        Page<NettingVoucher> page = vouchers.findAll(
+                inRange.and(scopes.of(READ).in("orgUnitId"))
+                        .and(TextSearch.equal("status", filter.status()))
+                        .and(TextSearch.equal("orgUnitId", filter.orgUnitId()))
+                        .and(TextSearch.equal("customerId", filter.customerId()))
+                        .and(TextSearch.equal("supplierId", filter.supplierId()))
+                        .and(TextSearch.of(filter.q()).in("docNo", "minutesNo", "description")),
+                pageable);
+        List<UUID> ids = page.map(NettingVoucher::requireId).getContent();
+        Map<UUID, UUID> reversed = new HashMap<>();
+        vouchers.findByReversalOfIdIn(ids)
+                .forEach(reversal ->
+                        reversed.put(Objects.requireNonNull(reversal.getReversalOfId()), reversal.requireId()));
+        page.forEach(document -> document.showReversedBy(reversed.get(document.requireId())));
+        return page;
     }
 
     @PreAuthorize("hasAuthority('accounting.netting:read')")
     @Transactional(readOnly = true)
     public NettingVoucher get(UUID id) {
-        return loaded(find(id));
+        return loaded(withReversal(readable(id)));
     }
 
     /**
@@ -142,6 +174,7 @@ public class NettingVoucherService {
     @PreAuthorize("hasAuthority('accounting.netting:create')")
     @Transactional
     public NettingVoucher create(VoucherContent content) {
+        requireScope(CREATE, content.orgUnitId());
         List<NettingVoucherLine.Content> lines = checkedLines(content);
         NettingVoucher saved = vouchers.saveAndFlush(new NettingVoucher(header(content), lines));
         platform.notifyChange(TOPIC, saved.requireId());
@@ -157,8 +190,10 @@ public class NettingVoucherService {
     @Transactional
     public NettingVoucher update(UUID id, long expectedVersion, VoucherContent content) {
         NettingVoucher voucher = vouchers.findForLineEdit(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, voucher.getOrgUnitId());
         // findForLineEdit đã tăng version của gốc một lần (xem SampleVoucherService.editLine).
         ETags.requireVersion(voucher, expectedVersion + 1);
+        requireScope(CREATE, content.orgUnitId());
         if (voucher.getReversalOfId() != null) {
             throw new BusinessException(
                     DocumentErrorCode.DOCUMENT_INVALID_STATE,
@@ -184,7 +219,7 @@ public class NettingVoucherService {
     @PreAuthorize("hasAuthority('accounting.netting:create')")
     @Transactional
     public void delete(UUID id, long expectedVersion) {
-        NettingVoucher voucher = find(id);
+        NettingVoucher voucher = writable(id, CREATE);
         ETags.requireVersion(voucher, expectedVersion);
         if (voucher.getStatus() != DocumentStatus.DRAFT) {
             throw new BusinessException(
@@ -204,7 +239,7 @@ public class NettingVoucherService {
     @PreAuthorize("hasAuthority('accounting.netting:create')")
     @Transactional
     public NettingVoucher submit(UUID id, @Nullable String comment) {
-        NettingVoucher voucher = loaded(find(id));
+        NettingVoucher voucher = loaded(writable(id, CREATE));
         if (voucher.getReversalOfId() == null) {
             requireValid(voucher);
         }
@@ -227,7 +262,7 @@ public class NettingVoucherService {
     @Transactional
     public NettingVoucher approve(
             UUID id, long expectedVersion, @Nullable String comment, @Nullable String exceptionReason) {
-        NettingVoucher voucher = find(id);
+        NettingVoucher voucher = writable(id, APPROVE);
         ETags.requireVersion(voucher, expectedVersion);
         if (voucher.getReversalOfId() != null) {
             stepUp.require();
@@ -259,7 +294,7 @@ public class NettingVoucherService {
     @PreAuthorize("hasAuthority('accounting.netting:approve')")
     @Transactional
     public NettingVoucher returnToDraft(UUID id, long expectedVersion, @Nullable String comment) {
-        NettingVoucher voucher = find(id);
+        NettingVoucher voucher = writable(id, APPROVE);
         ETags.requireVersion(voucher, expectedVersion);
         lifecycle.returnToDraft(voucher, comment);
         NettingVoucher saved = vouchers.saveAndFlush(voucher);
@@ -277,6 +312,7 @@ public class NettingVoucherService {
     @Transactional
     public NettingVoucher reverse(UUID id, @Nullable LocalDate docDate, @Nullable String description) {
         NettingVoucher original = vouchers.findForUpdate(id).orElseThrow(() -> notFound(id));
+        requireScope(CREATE, original.getOrgUnitId());
         if (original.getStatus() != DocumentStatus.POSTED) {
             throw new BusinessException(AccountingErrorCode.NOT_REVERSIBLE, "Chỉ đảo được chứng từ bù trừ đã ghi sổ.");
         }
@@ -302,7 +338,7 @@ public class NettingVoucherService {
     @PreAuthorize("hasAuthority('accounting.netting:read')")
     @Transactional(readOnly = true)
     public List<DocumentHistoryEntry> history(UUID id) {
-        return lifecycle.history(find(id));
+        return lifecycle.history(readable(id));
     }
 
     /** Kiểm dạng, liên kết và nội dung; trả dòng kèm loại đối tượng và tài khoản của khoản mở. */
@@ -427,6 +463,32 @@ public class NettingVoucherService {
                 content.minutesNo(),
                 content.minutesDate(),
                 content.description());
+    }
+
+    private void requireScope(String permission, UUID orgUnitId) {
+        scopes.requireWriteScope(permission, orgUnitId, "chứng từ bù trừ");
+    }
+
+    private NettingVoucher readable(UUID id) {
+        NettingVoucher document = find(id);
+        if (!scopes.of(READ).contains(document.getOrgUnitId())) {
+            throw notFound(id);
+        }
+        return document;
+    }
+
+    private NettingVoucher writable(UUID id, String permission) {
+        NettingVoucher document = find(id);
+        requireScope(permission, document.getOrgUnitId());
+        return document;
+    }
+
+    /** Điền phiếu đảo để màn hình biết còn đảo được không. */
+    private NettingVoucher withReversal(NettingVoucher document) {
+        document.showReversedBy(vouchers.findByReversalOfId(document.requireId())
+                .map(NettingVoucher::requireId)
+                .orElse(null));
+        return document;
     }
 
     private NettingVoucher find(UUID id) {

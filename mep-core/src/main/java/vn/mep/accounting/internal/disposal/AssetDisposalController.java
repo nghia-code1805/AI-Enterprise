@@ -51,14 +51,20 @@ public class AssetDisposalController {
     public PageResult<AssetDisposalSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
             @RequestParam(required = false) @Nullable AssetDisposalKind kind,
             @RequestParam(defaultValue = "false") boolean missingInvoice,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, kind, missingInvoice, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new AssetDisposalService.Filter(q, status, orgUnitId, kind, missingInvoice),
+                        pageQuery.toPageable()))
                 .map(AssetDisposalController::summary);
     }
 
@@ -182,6 +188,7 @@ public class AssetDisposalController {
                 disposal.getTotalInitial(),
                 disposal.getTotalWrittenOff(),
                 disposal.getReversalOfId(),
+                disposal.getReversedById(),
                 Objects.requireNonNull(disposal.getVersion(), "version"));
     }
 
@@ -201,6 +208,7 @@ public class AssetDisposalController {
                 disposal.getTotalDepreciation(),
                 disposal.getTotalWrittenOff(),
                 disposal.getReversalOfId(),
+                disposal.getReversedById(),
                 disposal.sortedLines().stream()
                         .map(line -> new AssetDisposalLineView(
                                 line.getLineNo(),
@@ -287,6 +295,7 @@ public class AssetDisposalController {
             BigDecimal totalInitial,
             BigDecimal totalWrittenOff,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 
     /**
@@ -344,6 +353,7 @@ public class AssetDisposalController {
             BigDecimal totalDepreciation,
             BigDecimal totalWrittenOff,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             List<AssetDisposalLineView> lines,
             List<AssetDisposalInvoiceView> invoices,
             @Nullable AssetDisposalResultView result,

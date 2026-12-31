@@ -18,6 +18,9 @@ import vn.mep.platform.kernel.PermissionGrant;
  * lõi chặn người đã nghỉ việc trong vòng thời gian giữ cache quyền, sớm hơn hiệu lực khóa tài khoản ở Keycloak (tới
  * 330 giây, mục 10.5).
  * <p>
+ * Quyền trên số liệu của cả doanh nghiệp ({@code plt.permission.whole_tenant}, ADR 0074) giao kèm một đơn vị thì bị bỏ qua: chặn ở đây
+ * nên mọi API, menu và hàng chờ duyệt cùng theo một luật.
+ * <p>
  * Chạy trong một transaction chỉ đọc do lớp này tự mở: {@link PermissionResolver#grantsOf} được gọi ngoài transaction,
  * mà {@code app.tenant_id} do transaction đặt ({@code TenantSessionJpaDialect}), nên không có transaction thì RLS cho
  * 0 dòng và người dùng mất hết quyền mà không báo lỗi. Điều kiện {@code tenant_id} viết tường minh cạnh RLS.
@@ -31,6 +34,7 @@ final class DatabasePermissionResolver implements PermissionResolver {
             join plt.role_permission rp on rp.tenant_id = ur.tenant_id and rp.role_id = ur.role_id
             join plt.permission p on p.id = rp.permission_id
             where u.tenant_id = :tenantId and u.id = :userId and u.status = 'ACTIVE'
+              and not (p.whole_tenant and ur.org_unit_id is not null)
             """;
 
     private final JdbcClient jdbc;

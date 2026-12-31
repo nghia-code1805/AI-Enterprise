@@ -59,3 +59,13 @@ Phương án đã loại:
 - **Sao kê, yêu cầu lấy sao kê, lệnh chuyển tiền, mẫu tệp** không có đơn vị riêng: xét theo đơn vị giữ quỹ (`CashScopes`).
 - Danh sách khoản còn nợ của một đối tác (`open-debts`) **không** lọc theo đơn vị: công nợ tính trên cả doanh nghiệp, lọc bớt thì hai chi nhánh cùng trả một hóa đơn.
 - Số thuế còn phải nộp (`tax-dues`) đòi quyền ở toàn doanh nghiệp; số bảo hiểm còn phải nộp đòi quyền ở pháp nhân đó.
+
+## Cập nhật 2026-12-31: kế toán (giao diện C3 phần 2a)
+
+- **Theo đơn vị của chứng từ hoặc của thẻ:** phiếu kế toán, chứng từ bù trừ, ghi tăng tài sản, ghi nhận 242, ghi giảm, thẻ tài sản, thẻ 242. Ghi giảm chỉ chọn được thẻ thuộc đơn vị mình có quyền.
+- **Chỉ có hiệu lực khi giao ở toàn doanh nghiệp:** tám chứng từ chạy tháng, số dư đầu kỳ, kỳ kế toán, công nợ, quy tắc hạch toán, hạch toán lỗi, sổ và báo cáo tài chính, hai bảng đối chiếu. Giao ở đơn vị cao nhất vẫn là giao ở một đơn vị. Danh mục quyền có cờ `plt.permission.whole_tenant`; lúc nạp quyền, lần giao kèm đơn vị của quyền có cờ bị bỏ qua. Chặn ở một chỗ nên API, menu và hàng chờ duyệt cùng theo một luật, và phương thức viết thêm sau này không quên được.
+- **Sổ cái** (`/api/journal-entries`) dùng chung `accounting.journal:read` với phiếu kế toán nên không đặt cờ được: service gọi `DataScopes.requireWholeTenant`.
+- Vai trò có cả hai nhóm quyền vẫn giao được ở chi nhánh; phần không có hiệu lực hiện số lượng ở lần giao (`ineffectivePermissions`) để người quản trị biết.
+- Còn 8 loại chứng từ chưa áp, đều của sản xuất, chất lượng và nhân sự.
+
+Đã loại: gọi hàm kiểm ở từng phương thức (khoảng một trăm chỗ, sót một chỗ là lộ số liệu cả doanh nghiệp mà không ai biết).

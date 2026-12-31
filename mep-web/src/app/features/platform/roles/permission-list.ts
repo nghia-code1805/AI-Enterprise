@@ -85,6 +85,9 @@ const SHORT_LIST = 30;
                 @if (permission.requiresMfa) {
                   <mep-tag label="Cần hai lớp" tone="info" />
                 }
+                @if (permission.wholeTenant) {
+                  <mep-tag label="Chỉ giao toàn doanh nghiệp" />
+                }
               </li>
             }
           </ul>

@@ -43,6 +43,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Việc chờ duyệt không phải chứng từ, do module góp vào hàng chờ | `ApprovalSource`, `ApprovalRequest` | — | platform (`kernel`), masterdata cài |
 | Trạng thái duyệt của một chứng từ đối với người xem, và lý do không duyệt được | `DocumentApproval`, `ApprovalBlocker` | — | platform |
 | Phạm vi đơn vị của một quyền (ADR 0074) | `DataScope`, `DataScopes` | — | platform (`kernel`) |
+| Quyền chỉ có hiệu lực khi giao ở toàn doanh nghiệp (ADR 0074) | (`Permission.wholeTenant`) | `plt.permission.whole_tenant` | platform |
 | Việc gửi sang hệ thống ngoài qua integration-gateway và kết quả gateway ghi về (ADR 0049) | `IntegrationJob`, `IntegrationResult` | `plt.integration_job`, `plt.integration_result` | platform |
 | Cổng áp kết quả tích hợp của một loại việc, module nghiệp vụ cài (ADR 0049) | `IntegrationResultHandler` | — | platform (`kernel`) |
 | Cổng gọi nhà cung cấp hóa đơn điện tử ở gateway (ADR 0049) | `EInvoiceProvider` | — | integration-gateway |
@@ -284,6 +285,7 @@ Tài liệu viết tiếng Việt, code đặt tên tiếng Anh. Bảng này gi�
 | Lần khớp công nợ (đích danh `REFERENCE`, khi đảo `REVERSAL`, bằng tay `MANUAL`, bù trừ `NETTING`; hủy bằng tay được trừ `NETTING`, lần `NETTING` chỉ hủy khi đảo chứng từ bù trừ) | `Clearing` | `acc.clearing` | accounting |
 | Dòng của lần khớp (khoản mở và phần được khớp; chỉ thêm) | `ClearingLine` | `acc.clearing_line` | accounting |
 | Chứng từ mà dòng sổ cái chỉ đích danh là đóng (thu tiền cho hóa đơn X) | `SettledDocument` | `acc.open_item.settles_doc_*`, `acc.posting_rule_line.settle_doc_*` | accounting |
+| Công nợ gom theo đối tác, chia theo tuổi nợ (ADR 0034) | `PartnerDebtSummary` | (`acc.open_item`) | accounting |
 | Sổ công nợ mở: nơi duy nhất ghi khoản mở và lần khớp (sinh khoản, khớp tự động, khớp tay, hủy, khớp bù trừ) | `OpenItemBook` | — | accounting |
 | Chứng từ bù trừ công nợ ACC-NET (chứng từ `NETTING_VOUCHER`, số `BTCN-…`; cặp đã liên kết, mỗi dòng một khoản mở phải thu hoặc phải trả; duyệt đủ cấp thì ghi Nợ 331 / Có 131 và khớp `NETTING`; ADR 0034) | `NettingVoucher`, `NettingVoucherLine` | `acc.netting_voucher`, `acc.netting_voucher_line` | accounting |
 | Bên nghe bút toán vừa ghi, chạy trong transaction của `GeneralLedger.post` | `PostedEntryListener` | — | accounting |

@@ -50,17 +50,25 @@ public class NettingVoucherController {
         this.service = service;
     }
 
-    /** Chứng từ có ngày trong {@code [from, to]}, lọc theo trạng thái nếu có (không kèm dòng). */
+    /** Chứng từ có ngày trong {@code [from, to]}, {@code q} tìm trong số chứng từ và diễn giải (không kèm dòng). */
     @GetMapping
     public PageResult<NettingVoucherSummaryView> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable DocumentStatus status,
+            @RequestParam(required = false) @Nullable UUID orgUnitId,
+            @RequestParam(required = false) @Nullable UUID customerId,
+            @RequestParam(required = false) @Nullable UUID supplierId,
             @SortableBy(
                             value = {"docDate", "docNo", "createdAt"},
                             defaultSort = "docDate,asc")
                     PageQuery pageQuery) {
-        return PageResult.of(service.page(from, to, status, pageQuery.toPageable()))
+        return PageResult.of(service.page(
+                        from,
+                        to,
+                        new NettingVoucherService.Filter(q, status, orgUnitId, customerId, supplierId),
+                        pageQuery.toPageable()))
                 .map(NettingVoucherController::summary);
     }
 
@@ -174,6 +182,7 @@ public class NettingVoucherController {
                 voucher.getAmount(),
                 voucher.getDescription(),
                 voucher.getReversalOfId(),
+                voucher.getReversedById(),
                 Objects.requireNonNull(voucher.getVersion(), "version"));
     }
 
@@ -191,6 +200,7 @@ public class NettingVoucherController {
                 voucher.getAmount(),
                 voucher.getDescription(),
                 voucher.getReversalOfId(),
+                voucher.getReversedById(),
                 voucher.sortedLines().stream()
                         .map(line -> new NettingVoucherLineView(
                                 line.getLineNo(),
@@ -239,6 +249,7 @@ public class NettingVoucherController {
             BigDecimal amount,
             String description,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             long version) {}
 
     public record NettingVoucherLineView(
@@ -257,6 +268,7 @@ public class NettingVoucherController {
             BigDecimal amount,
             String description,
             @Nullable UUID reversalOfId,
+            @Nullable UUID reversedById,
             List<NettingVoucherLineView> lines,
             long version) {}
 }

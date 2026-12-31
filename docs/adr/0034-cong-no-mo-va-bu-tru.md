@@ -72,3 +72,10 @@ Mọi hóa đơn của số dư đầu kỳ dùng chung một id chứng từ, n
 - Loại có chứng từ riêng (phiếu kế toán, hóa đơn bán, hóa đơn mua, phiếu thu, hàng trả lại, chứng từ giảm công nợ) vẫn đóng **theo chứng từ**, vì chuỗi hóa đơn thay thế (ADR 0069) và chứng từ vào sổ sau đều dựa vào id chứng từ.
 - Mọi nguồn khác (nợ đầu kỳ, ghi tăng tài sản, ghi nhận 242, tiền trả trước) đóng bằng `OPEN_ITEM`.
 - Phiếu thu, phiếu chi trả kèm loại, số, ngày của chứng từ gốc ở mỗi dòng `OPEN_ITEM` (cổng `PartnerBalances.sourcesOf`), vì id của khoản mở không nói gì với người duyệt.
+
+## Cập nhật 2026-12-31: công nợ theo đối tác và tuổi nợ
+
+`GET /api/open-items/by-partner` gom khoản còn mở theo khách hàng hoặc nhà cung cấp, tính lúc xem, tới hôm nay (giao diện C3 phần 2a, TK-296 **[CM]**):
+
+- Tuổi nợ theo hạn thanh toán: chưa tới hạn (gồm cả hạn đúng hôm nay), quá hạn 1–30, 31–60, 61–90, trên 90 ngày. Khoản không khai hạn ở cột riêng, không đoán.
+- Tiền trả trước hoặc trả thừa ở cột riêng và **không** trừ vào nợ: trừ đi thì che mất khoản quá hạn. Tổng nợ trừ trả trước bằng số dư sổ cái của đối tác.

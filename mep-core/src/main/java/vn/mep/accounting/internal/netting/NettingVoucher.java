@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -78,6 +79,10 @@ public class NettingVoucher extends DocumentEntity {
             Objects.requireNonNull(description, "description");
         }
     }
+
+    /** Phiếu đảo của chứng từ này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID reversedById;
 
     /** Dành cho JPA. */
     protected NettingVoucher() {
@@ -232,5 +237,13 @@ public class NettingVoucher extends DocumentEntity {
                 .filter(NettingVoucherLine.Content::receivable)
                 .map(NettingVoucherLine.Content::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    public @Nullable UUID getReversedById() {
+        return reversedById;
+    }
+
+    void showReversedBy(@Nullable UUID reversalId) {
+        this.reversedById = reversalId;
     }
 }

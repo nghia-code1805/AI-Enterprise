@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -70,6 +71,10 @@ public class AssetDisposal extends DocumentEntity {
     /** Dòng của chứng từ; nạp lười, lưu và xóa theo chứng từ. */
     @OneToMany(mappedBy = "assetDisposal", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<AssetDisposalLine> lines = new ArrayList<>();
+
+    /** Phiếu đảo của chứng từ này, kể cả còn nháp; service điền khi trả ra ngoài, không phải cột. */
+    @Transient
+    private @Nullable UUID reversedById;
 
     /** Dành cho JPA. */
     protected AssetDisposal() {
@@ -231,5 +236,13 @@ public class AssetDisposal extends DocumentEntity {
 
     public BigDecimal getTotalWrittenOff() {
         return totalWrittenOff;
+    }
+
+    public @Nullable UUID getReversedById() {
+        return reversedById;
+    }
+
+    void showReversedBy(@Nullable UUID reversalId) {
+        this.reversedById = reversalId;
     }
 }
